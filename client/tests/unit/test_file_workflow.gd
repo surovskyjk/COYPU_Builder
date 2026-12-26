@@ -1014,13 +1014,29 @@ func test_kept_work_stays_with_later_and_goes_with_delete() -> void:
 ## After the VR software's end the same project's work opens unasked; an older session's, or another project's, does not.
 func test_only_the_work_just_left_opens_by_itself() -> void:
 	var now := Time.get_unix_time_from_system()
-	var files := _offering(RecoveryOffer.LATER, [_KEPT, _KEPT.merged({"path": "/other.coypub", "kept_at": now}, true)])
-	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT)).is_false()
+	var older := Time.get_ticks_msec() / 1000.0 + 60.0  # before this process: a copy the user has put off
+	var files := _offering(RecoveryOffer.LATER, [_KEPT.merged({"kept_at": now - older}, true),
+			_KEPT.merged({"path": "/other.coypub", "kept_at": now}, true)])
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "")).is_false()
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "f".repeat(32))).is_false()
+	_methods.clear()
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, ProjectFiles.NO_COPY)).is_false()
+	assert_array(_methods).is_empty()
 	_replies["recovery.list"] = _envelope("res", {"copies": [_KEPT.merged({"kept_at": now}, true)]})
 	_replies["recovery.open"] = _envelope("res", _open_result(_ABSOLUTE_PROJECT, []))
-	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT)).is_true()
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "")).is_true()
+	assert_bool(await files.open_left_work("", _KEPT["recovery_id"])).is_true()
 	assert_int(_reloads).is_equal(0)
 	assert_str(Session.project_id()).is_equal("p-1")
+
+
+## A start that enters VR asks nothing, but the work of a backend that stops later in it is offered.
+func test_which_starts_ask() -> void:
+	var main := preload("res://scene/main.gd")
+	assert_bool(main.asks_with({}, false)).is_true()
+	assert_bool(main.asks_with({"vr_resume": true}, false)).is_false()
+	assert_bool(main.asks_with({"vr_resume": true}, true)).is_true()
+	assert_bool(main.asks_with({"capture": "a.json"}, true)).is_false()
 
 
 ## Delete asks once more, and Back returns to the offer.

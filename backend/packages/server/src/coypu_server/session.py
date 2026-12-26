@@ -613,6 +613,9 @@ class ProjectState:
     # the project: it is unsaved until it is saved.
     saved_position: tuple[int, int] | None = (0, 0)
     recovered: bool = False  # opened from a recovery copy and not saved since: unsaved work (T-326)
+    # The user's file whose folder the links start from while the project has no `path`: a recovery copy whose
+    # own file is not written any more (T-326).
+    links_from: str | None = None
     cursor_revision: int = 0
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).
@@ -758,6 +761,11 @@ class ProjectState:
         if self.imagery.fingerprint != fingerprint:
             self.imagery = ImageryCache(fingerprint=fingerprint)
         return self.imagery
+
+
+def links_path(project: ProjectState) -> str | None:
+    """The file whose folder the project's links start from (T-312)."""
+    return project.links_from if project.path is None else project.path
 
 
 @dataclass(eq=False)

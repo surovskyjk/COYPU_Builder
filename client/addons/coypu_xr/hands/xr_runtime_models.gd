@@ -10,6 +10,7 @@ extends Node3D
 ## The engine's node may only be made while its extension is active: without it, it reports an error each time it moves. So
 ## [method start] asks first.
 
+const LOOKS := 90
 const EXTENSION := &"OpenXRRenderModelExtension"
 
 ## The words that name a control in a part's name, as a whole word. The lower and the upper button go by their letters, which the hand decides.
@@ -20,7 +21,9 @@ const NAMES := {
 
 var _models := {XrInput.LEFT: 0, XrInput.RIGHT: 0}
 var _managers := {}
-var _nodes := {XrInput.LEFT: {}, XrInput.RIGHT: {}}  # side -> control -> Node3D, all of them or none
+var _nodes := {XrInput.LEFT: {}, XrInput.RIGHT: {}}  # side -> control -> [Node3D, its middle in its own frame], all of them or none
+var _roots := {XrInput.LEFT: null, XrInput.RIGHT: null}  # what the models of each hand are under
+var _looks := {XrInput.LEFT: 0, XrInput.RIGHT: 0}  # how often the buttons are still looked for
 var _before_panel := {XrInput.LEFT: false, XrInput.RIGHT: false}
 
 
@@ -60,9 +63,23 @@ func stop() -> void:
 ## A model of the hand `side` came (`by` 1) or went (-1), under `root`.
 func count(side: StringName, by: int, root: Node3D) -> void:
 	_models[side] = maxi(int(_models[side]) + by, 0)
-	_nodes[side] = buttons_of(root, side) if int(_models[side]) > 0 else {}
-	root.visible = not (_nodes[side] as Dictionary).is_empty()
-	if int(_models[side]) > 0 and not root.visible:
+	_roots[side] = root
+	_looks[side] = LOOKS if int(_models[side]) > 0 else 0
+	_nodes[side] = {}
+	_look_for_buttons(side)
+
+
+## Finds the buttons of the hand `side`, or tries again in the next frames: a model may be put together only after it was announced.
+func _look_for_buttons(side: StringName) -> void:
+	var root: Variant = _roots[side]
+	if int(_looks[side]) == 0 or not is_instance_valid(root):
+		return
+	_looks[side] -= 1
+	_nodes[side] = buttons_of(root, side)
+	(root as Node3D).visible = not (_nodes[side] as Dictionary).is_empty()
+	if (root as Node3D).visible:
+		_looks[side] = 0
+	elif int(_looks[side]) == 0:
 		print("XrRuntimeModels: the runtime's %s controller does not name its buttons; Builder's own is drawn" % side)
 
 
@@ -71,8 +88,11 @@ static func buttons_of(root: Node, side: StringName) -> Dictionary:
 	var out := {}
 	for part: Node3D in root.find_children("*", "Node3D", true, false):
 		var control := control_named(part.name, side)
-		if not control.is_empty() and not out.has(control) and _box_of(part).has_surface():
-			out[control] = part
+		if control.is_empty() or out.has(control):
+			continue
+		var box := _box_of(part)
+		if box.has_surface():
+			out[control] = [part, box.get_center()]
 	for control: StringName in XrActions.CONTROLS:
 		if not out.has(control) and (control != XrActions.MENU or side == XrInput.LEFT):
 			return {}
@@ -98,10 +118,10 @@ static func control_named(part: String, side: StringName) -> StringName:
 func places(side: StringName) -> Dictionary:
 	var out := {}
 	for control: StringName in _nodes[side]:
-		var part: Variant = _nodes[side][control]
+		var part: Variant = _nodes[side][control][0]
 		if not is_instance_valid(part) or not (part as Node3D).is_inside_tree():
 			return {}
-		out[control] = global_transform.affine_inverse() * (part as Node3D).global_transform * _box_of(part).get_center()
+		out[control] = global_transform.affine_inverse() * (part as Node3D).global_transform * (_nodes[side][control][1] as Vector3)
 	return out
 
 
@@ -146,6 +166,7 @@ static func over_panel(material: Material) -> Material:
 	return over
 
 
-## Whether the runtime draws the controller of the hand `side` now.
+## Whether the runtime draws the controller of the hand `side` now. The rig asks once a frame.
 func draws(side: StringName) -> bool:
+	_look_for_buttons(side)
 	return int(_models[side]) > 0 and not (_nodes[side] as Dictionary).is_empty()

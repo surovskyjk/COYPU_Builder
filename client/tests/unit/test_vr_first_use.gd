@@ -368,6 +368,20 @@ func test_a_model_without_named_buttons_gives_way_to_our_own() -> void:
 	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
 
 
+## A model that is put together a little after it was announced is taken then.
+func test_a_model_that_comes_in_parts_is_waited_for() -> void:
+	_enter()
+	var root := _runtime_model(XrInput.RIGHT, [])
+	_rig().runtime_models().count(XrInput.RIGHT, 1, root)
+	_frames(3)
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	var whole := _runtime_model(XrInput.RIGHT, ["trigger", "SqueezeGrip", "thumbstick_root", "a_button", "button_b"])
+	whole.reparent(root)
+	_frames(2)
+	assert_bool(root.visible).is_true()
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_false()
+
+
 func test_the_names_of_a_models_parts() -> void:
 	for name: String in ["ButtonA", "a_button", "button.a"]:
 		assert_str(String(XrRuntimeModels.control_named(name, XrInput.RIGHT))).is_equal(String(XrActions.LOWER))

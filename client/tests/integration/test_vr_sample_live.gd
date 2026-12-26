@@ -97,5 +97,5 @@ func test_entering_and_leaving_leaves_nothing_behind(timeout := 300000) -> void:
 	# The first two rounds make what is kept for the next.
 	print("T-326 live: objects, nodes and orphans after each round of VR: %s" % str(counts))
 	assert_int(counts[-1].x - counts[2].x).is_less(ROUNDS * 3)
-	assert_int(counts[-1].y - counts[2].y).is_less(ROUNDS)
+	assert_int(counts[-1].y).is_equal(counts[3].y)
 	assert_int(counts[-1].z).is_equal(counts[2].z)

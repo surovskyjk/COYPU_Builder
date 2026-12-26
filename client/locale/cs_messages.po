@@ -4548,27 +4548,27 @@ msgstr "Krok historie {seq} nevznikl příkazem, proto historii nelze zapsat jak
 
 #. Only the app itself may use its recovery copies or close its project.
 msgid "recovery.app_only"
-msgstr "Zálohy neuložených změn může používat a projekt zavřít jen sama aplikace."
+msgstr "Zachované změny může používat a projekt zavřít jen sama aplikace."
 
-#. '{name}' was recovered, but its file has changed since. Save it under another name to keep both.
+#. '{name}' was opened with its kept changes, but its file has changed since. Save it under another name to keep both.
 msgid "recovery.file_changed"
-msgstr "Projekt „{name}“ byl obnoven, ale jeho soubor se mezitím změnil. Chcete-li zachovat obojí, uložte ho pod jiným názvem."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor se mezitím změnil. Chcete-li zachovat obojí, uložte ho pod jiným názvem."
 
-#. '{name}' was recovered, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.
+#. '{name}' was opened with its kept changes, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.
 msgid "recovery.file_locked"
-msgstr "Projekt „{name}“ byl obnoven, ale do jeho souboru teď nelze zapisovat: je jen pro čtení nebo otevřený jinde. Uložte ho pod jiným názvem."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale do jeho souboru teď nelze zapisovat: je jen pro čtení nebo otevřený jinde. Uložte ho pod jiným názvem."
 
-#. '{name}' was recovered, but its file is no longer where it was. Save it to choose a place.
+#. '{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.
 msgid "recovery.file_missing"
-msgstr "Projekt „{name}“ byl obnoven, ale jeho soubor už není na svém místě. Uložte ho a zvolte, kam."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor už není na svém místě. Uložte ho a zvolte, kam."
 
-#. The recovered project is no longer there.
+#. The kept changes are no longer there.
 msgid "recovery.gone"
-msgstr "Obnovovaný projekt už neexistuje."
+msgstr "Zachované změny už neexistují."
 
-#. The recovered project could not be deleted: another program holds it.
+#. The kept changes could not be deleted: another program holds them.
 msgid "recovery.not_deleted"
-msgstr "Obnovený projekt nelze smazat: používá ho jiný program."
+msgstr "Zachované změny nelze smazat: používá je jiný program."
 
 #. '{name}' is already {storage}
 msgid "reference.already"

@@ -6,7 +6,7 @@ extends RefCounted
 ## Before VR begins the pointing collision has only the ground, so the meshes round a place are asked directly
 ## ([method XrPointingCollision.mesh_cast]), and the scene's own pick for the objects and the buildings.
 
-## How far ahead of the train's front, or along the track from the place looked at, a place is looked for, in this order.
+## How far ahead of the train's front, the way it runs, or along the track from the place looked at, a place is looked for, in this order.
 const AHEAD_M: Array[float] = [12.0, 8.0, 18.0, 30.0, 50.0, 80.0, 120.0, -10.0, -30.0]
 const ALONG_M: Array[float] = [0.0, 10.0, -10.0, 25.0, -25.0, 60.0, -60.0, 120.0, -120.0]
 ## Without a line, how far from the place looked at.
@@ -37,16 +37,17 @@ func find(eye: PackedFloat64Array, focus: PackedFloat64Array, yaw: float) -> Dic
 	var front := _train_front()
 	var from := _rig.playback().lead_station() if not front.is_empty() else XrTourLine.station_near(line, focus)
 	var side := 1.0 if XrTourLine.offset(line, eye, from) >= 0.0 else -1.0
+	var way := float(_rig.playback().direction()) if not front.is_empty() else 1.0
 	for open: bool in [true, false]:
 		for ahead: float in (AHEAD_M if not front.is_empty() else ALONG_M):
-			var station := clampf(from + ahead, line.station_start(), line.station_end())
-			if absf(station - from - ahead) > 1.0:
+			var station := clampf(from + ahead * way, line.station_start(), line.station_end())
+			if absf(station - from - ahead * way) > 1.0:
 				continue  # the line ends before
 			for beside: float in XrWalkMode.SIDES_M:
 				var spot := _stand(line, station, beside * side)
 				if not spot.is_empty() and _is_free(spot, open, front):
 					return {"spot": spot, "yaw": _yaw_to(spot, front, yaw)}
-	return _on_track(line, from, front, yaw)
+	return _on_track(line, from, way, front, yaw)
 
 
 ## The front of the bound train at eye height above the rails (float64, base-relative), or empty without one.
@@ -89,10 +90,10 @@ func _is_free(spot: PackedFloat64Array, open: bool, front: PackedFloat64Array) -
 
 
 ## Where the ground beside the track is nowhere near it, as on a long bridge: on the track itself, ahead of the train or behind it.
-func _on_track(line: AlignmentTable, from: float, front: PackedFloat64Array, yaw: float) -> Dictionary:
+func _on_track(line: AlignmentTable, from: float, way: float, front: PackedFloat64Array, yaw: float) -> Dictionary:
 	var spot := line.position64_at(from)
 	for ahead: float in (AHEAD_M if not front.is_empty() else [0.0]):
-		var station := from + ahead
+		var station := from + ahead * way
 		if station < line.station_start() or station > line.station_end():
 			continue
 		var on := line.position64_at(station)

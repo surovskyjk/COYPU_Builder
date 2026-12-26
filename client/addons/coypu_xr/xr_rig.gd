@@ -484,7 +484,11 @@ func stand_on_ground() -> void:
 		return
 	var head := head_position64()
 	var floor_y := _anchor[1] - _lift
-	var ground := XrWalkMode.ground_below(self, head, floor_y)
+	# From the eyes down: a bridge or a roof overhead is not the ground.
+	var under := cast(Origin.local(head[0], maxf(head[1], floor_y + 1.0), head[2]), Origin.local(head[0], floor_y - XrWalkMode.PROBE_UP_M, head[2]))
+	if under.is_empty():
+		return
+	var ground := Origin.render_to_base(under["position"])[1]
 	if absf(ground - floor_y) < 0.02:
 		return
 	if mode == Mode.WALK:

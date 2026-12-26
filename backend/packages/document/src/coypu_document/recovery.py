@@ -8,8 +8,10 @@ a backend that died, the working copy moves to the recovery folder of the user's
     <recovery folder>/<id>/project.coypub
     <recovery folder>/<id>/record.json
 
-`project.coypub` is a complete project file. The folder is built under a `.new-` name and renamed last, so a
-folder with an id always holds both files. A store without a note is never looked at: its session was ended
+`project.coypub` is a complete project file. The folder is built under a `.new-` name, the record first and
+the database by one rename, and gets its id last. So a folder with an id always holds both files, and a
+process that dies in between leaves either the store as it was or a `.new-` folder with both files, which the
+next start finishes. A store without a note is never looked at: its session was ended
 on purpose, or it was not the app's.
 """
 
@@ -36,6 +38,7 @@ log = logging.getLogger("coypu_builder.recovery")
 RECORD_FILE = "record.json"
 PROJECT_FILE = "project.coypub"
 NEW_PREFIX = ".new-"
+GOING_PREFIX = ".gone-"
 KEEP_DAYS = 30
 KEEP_COPIES = 10
 ABANDONED_AFTER_S = 2 * store.KEEP_FRESH_EVERY_S
@@ -50,13 +53,15 @@ SAME, CHANGED, MISSING, NONE = "same", "changed", "missing", "none"
 class SessionNote:
     """What a session of the app says of the project it holds. `position` is the history position the user's
     file holds, as (cursor, the revision of the entry there), or None when no file holds the project's state:
-    it is unsaved whatever its history says, as after a recovery copy was opened."""
+    it is unsaved whatever its history says, as after a recovery copy was opened. `links_from` is the file
+    whose folder the links start from while there is no `path`."""
 
     name: str
     path: str | None
     size: int | None
     modified_ns: int | None
     position: tuple[int, int] | None
+    links_from: str | None = None
 
 
 @dataclass(frozen=True)
@@ -91,11 +96,15 @@ def _stamp(path: Path) -> tuple[int | None, int | None]:
     return found.st_size, found.st_mtime_ns
 
 
-def note_session(root: Path, name: str, path: str | None, position: tuple[int, int] | None) -> None:
+def note_session(
+    root: Path, name: str, path: str | None, position: tuple[int, int] | None, links_from: str | None = None
+) -> None:
     """Write the note of the store at `root`. Never raises: without it the work is only not recovered."""
     size, modified = _stamp(Path(path)) if path is not None else (None, None)
     try:
-        _write_json(root / store.NOTE_FILE, asdict(SessionNote(name, path, size, modified, position)))
+        _write_json(
+            root / store.NOTE_FILE, asdict(SessionNote(name, path, size, modified, position, links_from))
+        )
     except OSError as exc:
         log.warning("the note for a recovery copy could not be written: %s", type(exc).__name__)
 
@@ -139,6 +148,7 @@ def _note_from(raw: object) -> SessionNote | None:
         size if type(size) is int else None,
         modified if type(modified) is int else None,
         position,
+        raw["links_from"] if isinstance(raw.get("links_from"), str) else None,
     )
 
 
@@ -196,6 +206,7 @@ def _move(working: Path, note: SessionNote) -> str:
     target = building / PROJECT_FILE
     moved = False
     try:
+        _write_json(building / RECORD_FILE, {"kept_at": time.time(), "note": asdict(note)})
         try:
             working_copy.set_journal_mode(
                 working, "DELETE"
@@ -203,12 +214,14 @@ def _move(working: Path, note: SessionNote) -> str:
             os.rename(working, target)
             moved = True
         except (OSError, sqlite3.Error, coypub.ProjectFileError):  # another volume, or held open
-            working_copy.copy_working_to(working, target)
-            working_copy.set_journal_mode(target, "DELETE")
-        record = {"kept_at": time.time(), "note": asdict(note)}
-        _write_json(building / RECORD_FILE, record)
+            half = building / f"{PROJECT_FILE}.part"  # never taken for a whole one
+            working_copy.copy_working_to(working, half)
+            working_copy.set_journal_mode(half, "DELETE")
+            os.rename(half, target)
         os.rename(building, folder / recovery_id)
     except BaseException:
+        if (folder / recovery_id).is_dir():  # another backend's start has finished it already
+            return recovery_id
         if moved:
             os.rename(target, working)
         shutil.rmtree(building, ignore_errors=True)
@@ -216,9 +229,22 @@ def _move(working: Path, note: SessionNote) -> str:
     return recovery_id
 
 
+def _finish_moves() -> None:
+    """Give the copies their ids whose process died before it could. The caller holds `_ONE_AT_A_TIME`."""
+    with contextlib.suppress(OSError):
+        for child in paths.recovery_dir().iterdir():
+            recovery_id = child.name.removeprefix(NEW_PREFIX)
+            if recovery_id == child.name or not _ID.fullmatch(recovery_id) or _copy_in(child) is None:
+                continue
+            with contextlib.suppress(OSError):
+                os.rename(child, child.with_name(recovery_id))
+
+
 def rescue_dead() -> None:
     """Keep the unsaved work of every noted store whose backend is gone. A store of a living backend is locked
-    and passed over. Never raises."""
+    and passed over. A copy that was being made is finished. Never raises."""
+    with _ONE_AT_A_TIME:
+        _finish_moves()
     try:
         children = [child for child in store.stores_root().iterdir() if has_note(child)]
     except OSError:
@@ -281,7 +307,7 @@ def delete(recovery_id: str) -> bool:
     if find(recovery_id) is None:
         return False
     folder = paths.recovery_dir() / recovery_id
-    going = folder.with_name(f"{NEW_PREFIX}{uuid4().hex}")
+    going = folder.with_name(f"{GOING_PREFIX}{uuid4().hex}")
     os.rename(folder, going)
     shutil.rmtree(going, ignore_errors=True)
     return True
@@ -297,7 +323,10 @@ def _prune() -> None:
     with contextlib.suppress(OSError):
         for child in paths.recovery_dir().iterdir():
             size, modified = _stamp(child)
-            if child.name.startswith(NEW_PREFIX) and size is not None and modified / 1e9 < time.time() - 3600:
+            half_made = child.name.startswith(NEW_PREFIX) and not (child / PROJECT_FILE).exists()
+            if not half_made and not child.name.startswith(GOING_PREFIX):
+                continue
+            if size is not None and modified / 1e9 < time.time() - 3600:
                 shutil.rmtree(child, ignore_errors=True)
 
 

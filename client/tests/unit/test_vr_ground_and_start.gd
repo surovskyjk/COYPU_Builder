@@ -13,6 +13,10 @@ const _SPEC := {
 
 class FakePlayback extends PlaybackController:
 	var station := 500.0
+	var way := 1
+
+	func direction() -> int:
+		return way
 
 	func is_bound() -> bool:
 		return true
@@ -250,7 +254,7 @@ func test_at_the_end_of_the_line_vr_begins_beside_the_train() -> void:
 	assert_bool(XrWalkMode.is_in_train(_rig(), Vector3(spot[0], spot[1] + 1.0, spot[2]), 0.5)).is_false()
 
 
-## A hall round the first places, then a wall that hides the train, then a building of the scene's own pick.
+## A hall round the first places, then a building of the scene's own pick.
 func test_vr_begins_outside_a_building_and_with_the_train_in_view() -> void:
 	_block(Vector3(3.0, _height(512.0) + 3.0, -512.0), Vector3(5.0, 12.0, 12.0))
 	var spot: PackedFloat64Array = _find([20.0, 120.0, -500.0], [0.0, 110.0, -500.0])["spot"]
@@ -263,6 +267,37 @@ func test_vr_begins_outside_a_building_and_with_the_train_in_view() -> void:
 	spot = _find([20.0, 120.0, -500.0], [0.0, 110.0, -500.0], pick)["spot"]
 	assert_float(spot[0]).is_greater(0.0)
 	assert_float(-spot[2]).is_not_equal(512.0)
+
+
+## A wall between the first places and the train: the next place from which the train is seen.
+func test_vr_begins_where_the_train_is_seen() -> void:
+	_block(Vector3(0.0, _height(509.0) + 3.0, -509.5), Vector3(40.0, 8.0, 0.4))
+	assert_float(-(_find([20.0, 120.0, -500.0], [0.0, 110.0, -500.0])["spot"] as PackedFloat64Array)[2]).is_equal_approx(508.0, 0.01)
+
+
+## A run against the stations has its front at the other end.
+func test_a_train_that_runs_the_other_way_is_met_from_its_front() -> void:
+	_playback.way = -1
+	for index in 2:
+		var middle := 500.0 + 10.0 + 21.0 * index
+		var pose := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, _height(middle), -middle))
+		_trainset.car(index).apply_pose(pose, pose, pose)
+	var start := _find([20.0, 120.0, -500.0], [0.0, 110.0, -500.0])
+	assert_float(-(start["spot"] as PackedFloat64Array)[2]).is_equal_approx(488.0, 0.01)
+	assert_float((Basis(Vector3.UP, start["yaw"]) * Vector3.FORWARD).z).is_less(-0.9)
+
+
+## The tour's ground under a bridge: the user goes down to it, not up on the deck.
+func test_the_user_stands_under_a_bridge_not_on_it() -> void:
+	_session.enter()
+	_rig().set_process(false)
+	_rig().advance(1.0 / 90.0)
+	var head := _rig().head_position64()
+	_session.pointing().add_static("deck", PackedVector3Array([Vector3(-30, 0, -30), Vector3(30, 0, -30), Vector3(0, 0, 40)]),
+			PackedFloat64Array([head[0], head[1] + 5.0, head[2]]), "deck", "structure")
+	await get_tree().physics_frame
+	_rig().tour().start(_rig(), XrTourChapters.Chapter.TRACK)
+	assert_float(_rig().head_position64()[1]).is_between(head[1] - 3.0, head[1] + 1.0)
 
 
 ## On a long bridge there is no ground beside the track: on the track, before the train.

@@ -1,7 +1,7 @@
 """The recovery copies of unsaved work on the wire (T-326, ADR 0014 §6).
 
 `RECOVERY_METHODS` joins the method table through `messages.FEATURE_METHODS`. This module imports `spec.py`
-only. All four are the app's own: a joined connection is refused them.
+only. All four are the app's own: every other connection is refused them.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ class ProjectCloseParams(msgspec.Struct, frozen=True):
 
 class ProjectCloseResult(msgspec.Struct, frozen=True):
     kept: bool  # whether there was unsaved work and a copy of it was made
+    recovery_id: str = ""  # that copy
 
 
 class RecoveryCopyDTO(msgspec.Struct, frozen=True):
@@ -93,5 +94,6 @@ def recovery_methods(project_result: type) -> tuple[MethodSpec, ...]:
             params=RecoveryParams,
             result=RecoveryDeleteResult,
             errors=(*refusals, ErrorCode.INTERNAL),
+            effects=("file_write",),
         ),
     )

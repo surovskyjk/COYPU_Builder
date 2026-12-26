@@ -32,7 +32,7 @@ async def handle_project_close(session: Session, params: dict[str, Any] | None) 
     handlers._require_hello(session)
     req = handlers._convert(params, ProjectCloseParams)
     project = session.project
-    kept = False
+    kept = None
     if project is not None:
         if req.keep:
             try:
@@ -45,7 +45,7 @@ async def handle_project_close(session: Session, params: dict[str, Any] | None) 
         session.project = None
         handlers.release_working(project)  # on this thread, which its connection belongs to
         kept = await handlers._offload(session, handlers.keep_and_release, project)
-    return msgspec.to_builtins(ProjectCloseResult(kept=kept)), {}
+    return msgspec.to_builtins(ProjectCloseResult(kept=kept is not None, recovery_id=kept or "")), {}
 
 
 async def handle_recovery_list(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
@@ -78,6 +78,7 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
         raise refusal(ErrorCode.NOT_FOUND, keyed(MESSAGES, "recovery.gone"))
     name = copy.note.name
     original = None if copy.note.path is None else Path(copy.note.path)
+    links_from = copy.note.path or copy.note.links_from
     state = await handlers._offload(session, copy.file_state)
     lock = handlers.NO_LOCK
     warnings: list[str] = []
@@ -93,7 +94,13 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     recovered = handlers.Recovered(
         name=name, path=str(original) if lock.held is not None else None, warnings=tuple(warnings)
     )
-    reply = await handlers.open_file(session, copy.file, lock, links_from=original, recovered=recovered)
+    reply = await handlers.open_file(
+        session,
+        copy.file,
+        lock,
+        links_from=None if links_from is None else Path(links_from),
+        recovered=recovered,
+    )
     if session.project is not None and session.project.store is not None:
         if recovery.has_note(session.project.store.root):
             await handlers._offload(session, _delete_quietly, copy.recovery_id)

@@ -57,8 +57,10 @@ static func sentence_by_code() -> Dictionary:
 
 ## How long the end of a project may take before the app ends without it: the backend's store then keeps the work (T-326).
 const CLOSE_TIMEOUT_SEC := 3.0
-## Work kept this short a time ago is what the VR software's end left behind, not an older session's.
-const LEFT_WORK_S := 180.0
+## [method close_project] kept nothing, since nothing was unsaved.
+const NO_COPY := "none"
+## How long before this start the backend of the app that ended may have made its last copy.
+const BEFORE_START_S := 15.0
 
 const PICK_OPEN := &"open"
 const PICK_SAVE := &"save"
@@ -520,9 +522,12 @@ func confirm_close() -> bool:
 
 
 ## The end of the project before the app ends (T-326): the backend lets its file go, and keeps unsaved changes when `keep` says so.
-## Returns whether the backend answered in time.
-func close_project(keep: bool, timeout_sec: float = CLOSE_TIMEOUT_SEC) -> bool:
-	return (await _call("project.close", {"keep": keep}, timeout_sec)).type == "res"
+## Returns the id of the copy that was made, [constant NO_COPY] when there was nothing to keep, or "" when the backend did not say in time.
+func close_project(keep: bool, timeout_sec: float = CLOSE_TIMEOUT_SEC) -> String:
+	var closed := await _call("project.close", {"keep": keep}, timeout_sec)
+	if closed.type != "res":
+		return ""
+	return String(closed.result.get("recovery_id", "")) if bool(closed.result.get("kept", false)) else NO_COPY
 
 
 ## Offers the newest work that an earlier start, or a backend that stopped by itself, left unsaved (T-326).
@@ -552,12 +557,25 @@ func offer_recovery() -> void:
 
 
 ## Opens, without a question, the work that the end of the VR software left unsaved in the project at `path` ("" for one without a file).
-## Returns false when none was left: the file itself then holds the project.
-func open_left_work(path: String) -> bool:
+## `left` is what [method close_project] said in the app that ended. When its backend did not answer, this start has made the copy, or that
+## backend did at its very end: an older copy is somebody's *Later* and is not touched. Returns false when no work was left: the file itself
+## then holds the project.
+func open_left_work(path: String, left: String) -> bool:
+	if left == NO_COPY:
+		return false
+	var started := Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1000.0
 	for copy: Dictionary in await _kept_copies():
-		if String(copy.get("path", "")) == path and Time.get_unix_time_from_system() - float(copy.get("kept_at", 0.0)) <= LEFT_WORK_S:
+		var is_it := String(copy.get("recovery_id", "")) == left
+		if left.is_empty():
+			is_it = String(copy.get("path", "")) == path and float(copy.get("kept_at", 0.0)) >= started - BEFORE_START_S
+		if is_it:
 			return await _open_kept(copy, false)
 	return false
+
+
+## Whether a backend that stopped by itself held unsaved changes, and nobody has been asked about them yet.
+static func has_changes_at_risk() -> bool:
+	return _changes_at_risk
 
 
 ## The kept work, newest first (`recovery.list`). Empty when the backend cannot say.

@@ -43,7 +43,7 @@ func delete_button() -> Button:
 ## What the offer says of `copy`: whose changes, from when, and what became of the project's file meanwhile.
 static func text_of(copy: Dictionary) -> String:
 	var kept := Fmt.local_time(Time.get_datetime_string_from_unix_time(int(copy.get("kept_at", 0.0))))
-	var text := TranslationServer.translate("Builder ended before the changes in “%s” were saved. They were kept on this computer (%s).") % [
+	var text := TranslationServer.translate("The changes in “%s” were not saved. They were kept on this computer (%s).") % [
 		String(copy.get("name", "")), kept]
 	match String(copy.get("file_state", "")):
 		"changed":

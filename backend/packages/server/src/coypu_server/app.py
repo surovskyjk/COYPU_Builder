@@ -433,8 +433,8 @@ REPLACING_METHODS = frozenset({"project.open", "project.new", "recovery.open"})
 
 
 APP_ONLY = frozenset({"project.close", "recovery.list", "recovery.open", "recovery.delete"})
-"""A joined connection is refused these (T-326): the copies are the user's, and only the app ends its
-project."""
+"""Every connection but the app's own is refused these (T-326): the copies are the user's, and only the app
+ends its project."""
 
 
 def _refused_for_unsaved_work(conn: Connection, session: Session, method: str) -> bool:
@@ -922,7 +922,7 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
                     _error_frame(envelope.id, envelope.method, ErrorCode.NO_SESSION, SESSION_ENDED_MESSAGE),
                 )
                 continue
-            if conn.join and envelope.method in APP_ONLY:
+            if conn.role != "app" and envelope.method in APP_ONLY:
                 _send(
                     conn,
                     _refusal_frame(

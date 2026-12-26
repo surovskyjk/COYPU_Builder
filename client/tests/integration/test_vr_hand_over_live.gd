@@ -32,29 +32,30 @@ func test_the_work_goes_from_the_app_in_vr_to_the_next_start(timeout := 300000) 
 	var started := Time.get_ticks_msec()
 	mock.quit_runtime()
 	assert_bool(await until(func() -> bool: return _next.size() == 1, 5.0)).append_failure_message("nothing was handed over in 5 s").is_true()
-	assert_int(Time.get_ticks_msec() - started).is_less(4000)
+	assert_float(float(Time.get_ticks_msec() - started)).is_less(TimingBudget.scaled(self, 4000.0))
 	assert_bool(main.xr_session().is_in_vr()).is_false()
 	assert_bool("--vr-left" in _next[0]).is_true()
+	var left := _next[0][_next[0].find("--vr-left-work") + 1]
+	assert_int(left.length()).is_equal(32)
 	assert_str((await Backend.request("project.get", {})).error["code"]).is_equal("E_NO_PROJECT")
 	# The next process: a new backend, and nothing known of the project.
 	MockXRInterface.unregister()
 	await _next_process()
-	assert_bool(await main.shell().project_files().open_left_work("")).is_true()
+	assert_bool(await main.shell().project_files().open_left_work("", left)).is_true()
 	assert_int(Session.alignments().size()).is_equal(1)
 	assert_bool(bool(Session.project_state()["dirty"])).is_true()
 
 
 ## The backend does not answer (stopped, as one that hangs): the hand-over is not held up, and the next start finds the work in the store.
-func test_a_backend_that_hangs_costs_nothing(timeout := 300000) -> void:
-	if OS.get_name() == "Windows":
-		return  # no signal to stop a process with
+func test_a_backend_that_hangs_costs_nothing(timeout := 300000, do_skip := OS.get_name() == "Windows",
+		skip_reason := "no signal to stop a process with") -> void:
 	var hung := Backend._supervisor.backend_pid()
 	OS.execute("kill", ["-STOP", str(hung)])
 	var started := Time.get_ticks_msec()
 	await main.hand_over(PackedStringArray())
-	assert_int(Time.get_ticks_msec() - started).is_less(3500)
+	assert_float(float(Time.get_ticks_msec() - started)).is_less(TimingBudget.scaled(self, 3500.0))
 	await _next_process()
-	assert_bool(await main.shell().project_files().open_left_work("")).is_true()
+	assert_bool(await main.shell().project_files().open_left_work("", "")).is_true()
 	assert_int(Session.alignments().size()).is_equal(1)
 
 

@@ -23,7 +23,8 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
 ## Deliverables
 
 - `coypu_document/recovery.py`, `coypu_protocol/messages_recovery.py`, `coypu_server/recovery_handlers.py`, `paths.recovery_dir()`.
-- `coypu_cli/__main__.py`, `coypu_server/{watchdog,app,handlers,session,features}.py`, `coypu_document/store.py`, `coypu_mcp/exclusions.py`.
+- `coypu_cli/__main__.py`, `coypu_server/{watchdog,app,handlers,session,features}.py`, `coypu_document/{store,working_copy}.py`, `coypu_mcp/exclusions.py`.
+- `coypu_protocol/messages.py`, the link context in `coypu_server/{session,steps,reference_*,project_pack}.py`, `coypu_server/message_keys.py`, `coypu_viewport/playback/playback_controller.gd`.
 - `coypu_core/{core/backend,core/cli_args,ipc/process_supervisor}.gd`, `coypu_shell/ui/shell/project_files.gd`,
   `coypu_shell/ui/dialogs/recovery_offer.gd`.
 - `coypu_xr/{xr_session,xr_start_place,xr_rig,level_ground,pointing_collision,teleport_arc}.gd`, `modes/walk_mode.gd`,
@@ -46,13 +47,14 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
 
      | Method | Params | Result |
      |---|---|---|
-     | `project.close` | `keep: bool` | `kept: bool` |
+     | `project.close` | `keep: bool` | `kept: bool`, `recovery_id` |
      | `recovery.list` | none | `copies: [{recovery_id, name, path, kept_at, size_bytes, file_state}]`, newest first |
      | `recovery.open` | `recovery_id` | the project, as `project.open` gives it; unsaved |
      | `recovery.delete` | `recovery_id` | `deleted: bool` |
 
      `file_state` is `same`, `changed`, `missing` or `none` (never saved). `recovery.open` opens at the original path when the file is as it was
-     and its lock is free; otherwise it opens without a path and says why, so a save never overwrites a newer file unasked. The copy goes once
+     and its lock is free; otherwise it opens without a path and says why, so a save never overwrites a newer file unasked. Linked files are found from
+     the original folder either way. The copy goes once
      the project is open: the open project keeps it safe from then on.
    - At the next start, and after a backend that ended by itself, the app offers the newest copy: *Open it*, *Delete it*, *Later*.
 3. **The VR software closes.** `XrSession.runtime_quit` comes once, in VR or on the desktop, when the runtime ends its session for good. Builder
@@ -61,9 +63,9 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
    within 2 s, the copy is made by the next start instead.
 4. **Memory.** Measured with the sample: opening and closing, entering and leaving VR, long play. Growth is repaired and held by short tests.
    Libraries that reserve memory for each processor core are told to use one thread, for the whole process tree.
-5. **Ground everywhere.** In a project without terrain, a ray in VR that hits nothing else meets a level plane at the height of the track
-   nearest to where it lands. A jump and a markup take it. In a project with terrain nothing changes. While the tour runs in a project without
-   terrain, a made-up ground is drawn beside the line; it is never part of the project.
+5. **Ground everywhere.** In a project without terrain, a ray in VR that hits nothing else meets a level plane at the height of the line VR
+   is on, at its point nearest to where the ray lands. A jump and a markup take it. In a project with terrain nothing changes. While the
+   tour runs in a project without terrain, a made-up ground is drawn beside the line; it is never part of the project.
 6. **Labels on the drawn button.** With the runtime's own controller drawn, a label points at that model's button. When the model does not say
    where its buttons are, our own controller is drawn on that hand instead.
 7. **The start.** VR begins beside the track with the train in view, and never inside a vehicle, a building or a structure. A VR that the

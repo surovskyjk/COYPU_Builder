@@ -2523,9 +2523,6 @@ msgstr "Builder nemohl přečíst, jaký software pro VR je nainstalovaný. Zda 
 msgid "Builder draws without a graphics card (%s). VR needs one: install its driver."
 msgstr "Builder kreslí bez grafické karty (%s). VR ji potřebuje: nainstalujte její ovladač."
 
-msgid "Builder ended before the changes in “%s” were saved. They were kept on this computer (%s)."
-msgstr "Builder skončil dřív, než se uložily změny v projektu „%s“. Zůstaly zachované v tomto počítači (%s)."
-
 msgid "Builder holds the headset itself now, so there is nothing to test."
 msgstr "Brýle teď používá sám Builder, takže není co testovat."
 
@@ -10965,8 +10962,8 @@ msgstr "Software pro VR běží, ale Builderu neodpověděl. Zavřete ho, znovu 
 msgid "The VR software of this PC did not start. Do step 1 first."
 msgstr "Software pro VR se nespustil. Nejdřív udělejte krok 1."
 
-msgid "The VR software was closed, so Builder left VR. The project is as it was."
-msgstr "Software brýlí byl zavřen, proto Builder opustil VR. Projekt je takový, jaký byl."
+msgid "The VR software was closed, so Builder started again on the desktop. The project is as it was."
+msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače. Projekt je takový, jaký byl."
 
 msgid "The VR software was closed. Builder continues on the desktop with this project."
 msgstr "Software brýlí byl zavřen. Builder pokračuje s tímto projektem na ploše počítače."
@@ -11180,6 +11177,9 @@ msgstr "Změna byla odmítnuta."
 
 msgid "The changed stretch is marked in the [Profile]. Move the mouse slowly along it: in the cross-section the bottom of the slab sinks and comes back. Where it sinks or rises, the line under the drawing says how deep it is."
 msgstr "Změněný kus trati je vyznačený v panelu [Profile]. Jeďte po něm pomalu myší: v příčném řezu spodek desky klesne a zase se vrátí. Kde klesá nebo stoupá, říká řádek pod kresbou, jak je hluboko."
+
+msgid "The changes in “%s” were not saved. They were kept on this computer (%s)."
+msgstr "Změny v projektu „%s“ nebyly uloženy. Zůstaly zachované v tomto počítači (%s)."
 
 msgid "The checks are running; cancel keeps the previous result"
 msgstr "Kontroly běží; po zrušení zůstane předchozí výsledek"

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -16,9 +18,10 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_document import recovery, store
+from coypu_document import recovery, store, working_copy
 from coypu_protocol import discovery, paths
 from coypu_server import app as server_app
+from test_references import SETTINGS, _las
 from test_session_join import Link, _app, _code, _connect, server_url  # noqa: F401 (a fixture)
 
 KRALUPY_XML = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
@@ -93,6 +96,47 @@ async def test_unsaved_work_of_a_closed_app_opens_again_with_its_history(server_
     await _leave(stack)
 
 
+async def _linked_files_are_found(app: Link) -> None:
+    for _ in range(100):  # they are looked at after the open
+        (reference,) = (await _ok(app, "reference.list"))["references"]
+        if reference["state"] == "ok":
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(reference)
+
+
+@pytest.mark.parametrize("how", ["same", "missing"])
+async def test_a_copy_still_finds_the_linked_files(server_url, tmp_path, how):  # noqa: F811
+    """A link is written from the folder of the project file, and the copy lies in another folder."""
+    stack: list = []
+    las = _las(tmp_path / "data" / "ground.las")
+    target = tmp_path / "p.coypub"
+    app = await _app(server_url, stack)
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    ground = {"paths": [str(las)], "kind": "terrain", "settings": SETTINGS, "storage": "linked"}
+    await _ok(app, "import.run", ground)
+    await _ok(app, "project.save", {"path": str(target)})
+    tiles = (await _ok(app, "terrain.tiles", {"level": 0}))["tiles"]
+    await _ok(app, "project.set_setting", SETTING)
+    app = await _reopened(server_url, stack)
+    if how == "missing":
+        target.unlink()
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    await _linked_files_are_found(app)
+    assert (await _ok(app, "terrain.tiles", {"level": 0}))["tiles"] == tiles
+    if how == "missing":  # the app dies again, and then the work goes to another folder
+        app = await _reopened(server_url, stack)
+        (copy,) = (await _ok(app, "recovery.list"))["copies"]
+        await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+        (tmp_path / "other").mkdir()
+        await _ok(app, "project.save", {"path": str(tmp_path / "other" / "q.coypub")})
+        app = await _reopened(server_url, stack)
+        await _ok(app, "project.open", {"path": str(tmp_path / "other" / "q.coypub")})
+        await _linked_files_are_found(app)
+    await _leave(stack)
+
+
 async def test_a_recovered_project_is_kept_again_when_the_app_dies_again(server_url):  # noqa: F811
     stack: list = []
     app = await _app(server_url, stack)
@@ -123,7 +167,10 @@ async def test_saved_empty_and_dropped_projects_leave_no_copy(server_url, tmp_pa
     await _ok(app, "project.new", {})  # the app asks before this, so the changes are dropped on purpose
     await _ok(app, "project.open", {"path": str(tmp_path / "a.coypub")})
     await _ok(app, "project.set_setting", SETTING)
-    assert (await _ok(app, "project.close", {"keep": False})) == {"kept": False}
+    assert (await _ok(app, "project.close", {"keep": False})) == {
+        "kept": False,
+        "recovery_id": "",
+    }
     app = await _reopened(server_url, stack)
     assert (await _ok(app, "recovery.list"))["copies"] == []
     await _leave(stack)
@@ -135,11 +182,12 @@ async def test_project_close_keeps_the_work_and_lets_the_file_go(server_url, tmp
     app = await _app(server_url, stack)
     await _saved(app, target)
     await _ok(app, "project.set_setting", SETTING)
-    assert (await _ok(app, "project.close", {"keep": True})) == {"kept": True}
+    closed = await _ok(app, "project.close", {"keep": True})
     assert not list(tmp_path.glob("*.lock"))
     assert _code(await app.call("project.get")) == "E_NO_PROJECT"
-    assert (await _ok(app, "project.close", {"keep": True})) == {"kept": False}
-    assert len((await _ok(app, "recovery.list"))["copies"]) == 1
+    assert not (await _ok(app, "project.close", {"keep": True}))["kept"]
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    assert closed == {"kept": True, "recovery_id": copy["recovery_id"]}
     await _leave(stack)
 
 
@@ -174,7 +222,9 @@ async def test_a_damaged_copy_is_refused_and_stays(server_url):  # noqa: F811
     await _ok(app, "project.close", {"keep": True})
     (copy,) = recovery.copies()
     copy.file.write_bytes(b"not a project" * 100)
-    assert _code(await app.call("recovery.open", {"recovery_id": copy.recovery_id})) == "E_BAD_PARAMS"
+    refused = await app.call("recovery.open", {"recovery_id": copy.recovery_id})
+    assert _code(refused) == "E_BAD_PARAMS"
+    assert "'Untitled'" in refused.error.message and recovery.PROJECT_FILE not in refused.error.message
     assert len(recovery.copies()) == 1
     for bad in ("../" + copy.recovery_id, "", "0" * 32):
         assert _code(await app.call("recovery.open", {"recovery_id": bad})) == "E_NOT_FOUND"
@@ -184,12 +234,15 @@ async def test_a_damaged_copy_is_refused_and_stays(server_url):  # noqa: F811
     await _leave(stack)
 
 
-async def test_a_joined_program_can_use_none_of_it(server_url):  # noqa: F811
+async def test_only_the_app_can_use_any_of_it(server_url):  # noqa: F811
     stack: list = []
     await _app(server_url, stack)
-    joined = await _connect(server_url, {"join": "app", "scope": "full"}, stack)
-    for method in server_app.APP_ONLY:
-        assert _code(await joined.call(method, {"keep": False, "recovery_id": "0" * 32})) == "E_FORBIDDEN"
+    kept = _copy_kept(1)
+    for hello in ({"join": "app", "scope": "full"}, {"scope": "read"}, {"scope": "full"}):
+        other = await _connect(server_url, hello, stack)
+        for method in server_app.APP_ONLY:
+            assert _code(await other.call(method, {"keep": False, "recovery_id": kept})) == "E_FORBIDDEN"
+    assert recovery.find(kept) is not None
     await _leave(stack)
 
 
@@ -222,9 +275,71 @@ def test_work_that_cannot_be_moved_waits_for_the_next_start(monkeypatch):
     assert recovery.has_note(root)
     old = time.time() - store.STALE_AFTER_S - 60
     os.utime(root / "marker", (old, old))
+    recovery.start_up()
+    assert recovery.has_note(root)  # a week, after which another store goes
+    old = time.time() - store.WORK_KEPT_S - 60
+    os.utime(root / "marker", (old, old))
     os.utime(root, (old, old))
     recovery.start_up()
     assert not root.exists()
+
+
+KILLED_MOVE = """
+import os, sys
+from pathlib import Path
+from coypu_document import recovery
+steps = int(sys.argv[2])
+def counted(function):
+    def call(*args):
+        global steps
+        if steps == 0:
+            os._exit(9)
+        steps -= 1
+        return function(*args)
+    return call
+recovery._write_json = counted(recovery._write_json)
+recovery.os.rename = counted(os.rename)
+if sys.argv[3] == "copy":  # the recovery folder is on another volume
+    rename = recovery.os.rename
+    def refuse(source, target):
+        if Path(source).name == "working.coypub":
+            raise OSError("another volume")
+        rename(source, target)
+    recovery.os.rename = refuse
+recovery.keep_if_unsaved(Path(sys.argv[1]))
+os._exit(0)
+"""
+
+
+@pytest.mark.parametrize("how", ["move", "copy"])
+@pytest.mark.parametrize("steps", range(4))
+def test_a_kill_at_any_moment_of_the_move_loses_nothing(own_home, steps, how):
+    """The process dies before the record, before the database moves, before the folder gets its id, and
+    after."""
+    root = store.stores_root() / "dead"
+    root.mkdir(parents=True)
+    (root / "marker").touch()
+    with contextlib.closing(sqlite3.connect(root / working_copy.WORKING_FILE)) as conn:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("CREATE TABLE work (what TEXT)")
+        conn.execute("INSERT INTO work VALUES ('unsaved')")
+        conn.commit()
+    recovery.note_session(root, "n", None, None)
+    done = subprocess.run([sys.executable, "-c", KILLED_MOVE, str(root), str(steps), how], timeout=60)
+    assert done.returncode == (9 if steps < 3 else 0)
+    old = time.time() - 7200
+    for path in (root / "marker", root, *paths.recovery_dir().glob(".*")):
+        os.utime(path, (old, old))
+    recovery.start_up()
+    kept = recovery.copies()
+    assert len(kept) in ((1,) if how == "move" else (1, 2))  # a copy beside its own store may come twice
+    for copy in kept:
+        assert copy.note.name == "n"
+        with contextlib.closing(sqlite3.connect(copy.file)) as conn:
+            assert conn.execute("SELECT what FROM work").fetchall() == [("unsaved",)]
+    assert not root.exists()
+    recovery.start_up()
+    assert len(recovery.copies()) == len(kept)
 
 
 APP_PROGRAM = """
@@ -239,9 +354,12 @@ time.sleep(600)
 
 
 @pytest.mark.parametrize("between", ["directly", "launcher"])
-@pytest.mark.parametrize("dies", ["app", "both"])
-async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(own_home, monkeypatch, between, dies):
-    """The app is killed, and with it, in the worst case, the backend. Nothing of the token is in the copy."""
+@pytest.mark.parametrize(("dies", "saved"), [("app", False), ("both", False), ("app", True), ("both", True)])
+async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(
+    own_home, tmp_path, monkeypatch, between, dies, saved
+):
+    """The app is killed, and with it, in the worst case, the backend. Nothing of the token is in the copy,
+    and saved work leaves none."""
     monkeypatch.setattr(store, "stores_root", lambda: own_home / "cache" / "projects")  # the backend's own
     parent = subprocess.Popen(
         [sys.executable, "-c", APP_PROGRAM, between],
@@ -261,6 +379,8 @@ async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(own_home, mo
         await _ok(link, "session.hello", hello)
         await _ok(link, "project.new", {"crs": "EPSG:5514"})
         await _ok(link, "project.set_setting", SETTING)
+        if saved:
+            await _ok(link, "project.save", {"path": str(tmp_path / "saved.coypub")})
         killed = signal.SIGTERM if sys.platform == "win32" else signal.SIGKILL
         if dies == "both":
             os.kill(backend, killed)
@@ -270,6 +390,9 @@ async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(own_home, mo
             await asyncio.sleep(0.05)
         assert not discovery.pid_alive(backend), "the backend outlived its app"
         recovery.rescue_dead()
+        if saved:
+            assert recovery.copies() == []
+            return
         (copy,) = recovery.copies()
         for file in paths.recovery_dir().rglob("*"):
             assert not file.is_file() or started["token"].encode() not in file.read_bytes()

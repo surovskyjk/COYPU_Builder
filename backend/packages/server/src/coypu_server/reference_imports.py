@@ -126,6 +126,7 @@ def files_folder(project_path: str | None) -> Path:
 def linking_of(
     project_id: str,
     project_path: str | None,
+    links_from: str | None,
     req: Any,
     paths: Sequence[Path | str],
     previous: SourceEntry | None,
@@ -141,7 +142,7 @@ def linking_of(
     if storage != LINKED:
         return None
     beside = files_folder(project_path) if req.place == BESIDE else None
-    return Linking(reference_files.context_of(project_id, project_path), beside)
+    return Linking(reference_files.context_of(project_id, links_from), beside)
 
 
 def known(project: ProjectState, files: Iterable[StoredFile], state: str = OK) -> None:

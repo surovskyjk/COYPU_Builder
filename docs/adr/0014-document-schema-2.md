@@ -119,14 +119,16 @@ Save and Close flush everything.
   time, and the history position that the file holds. Work is unsaved when the working copy's position is another one.
 - **When it is made.** When the app's session ends, or at the next start for the store of a backend that died. The
   working copy then moves to `<app data>/recovery/<id>/` as `project.coypub`, a complete project file, with
-  `record.json` beside it. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, and the
+  `record.json` beside it. A process that dies in the middle of the move leaves the store as it was, or a copy that the
+  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, and the
   next start tries again.
 - **How it comes back.** The app offers the newest copy at its next start: open, delete or later. It opens as an unsaved
   project at its own path. When the file has changed, is gone or is locked by then, it opens without a path, so a save
-  never replaces a newer file unasked. The copy goes once the project is open, since the open project keeps it safe.
-- **How long.** 30 days, and the 10 newest.
-- **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last commits, as §2
-  says.
+  never replaces a newer file unasked. Its links still start from the folder of its own file until it is saved. The copy
+  goes once the project is open, since the open project keeps it safe.
+- **How long.** 30 days, and the 10 newest. Work that could not be moved stays in its store for 30 days too.
+- **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last
+  commits, as §2 says.
 
 ## Alternatives rejected
 

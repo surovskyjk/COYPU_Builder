@@ -10,7 +10,7 @@ const MAX_AGE_S := 900
 ## The user arguments that are not carried over: the new start opens its own backend, and has its own project and purpose.
 const DROPPED := {
 	"--attach": 0, "--backend-url": 1, "--project": 1, "--capture": 1, "--capture-out": 1, "--xr-route": 1, "--xr-mock": 0, "--vr": 0,
-	"--vr-resume": 0, "--vr-left": 0,
+	"--vr-resume": 0, "--vr-left": 0, "--vr-left-work": 1,
 }
 
 

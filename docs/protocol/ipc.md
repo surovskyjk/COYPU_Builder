@@ -5704,6 +5704,7 @@ Close the project before the app ends (T-326). With `keep`, unsaved changes are 
 | Field | Type | Default |
 |---|---|---|
 | `kept` | `bool` | required |
+| `recovery_id` | `str` | `''` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
 
@@ -5761,7 +5762,7 @@ Open a recovery copy in place of the project (T-326), as `project.open` opens a 
 
 ### `recovery.delete`
 
-**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: none
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: `file_write`
 
 Delete a recovery copy (T-326). The app's own connection only.
 

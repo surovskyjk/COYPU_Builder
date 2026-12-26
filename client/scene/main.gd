@@ -556,7 +556,9 @@ const HAND_OVER_CLOSE_S := 2.0
 ## The VR software ends, and with it this process (T-326): the project goes to a new one, started with `next_args`. It is a process of its
 ## own rather than the engine's restart on exit, which a killed process does not reach.
 func hand_over(next_args: PackedStringArray) -> void:
-	await _shell.project_files().close_project(true, HAND_OVER_CLOSE_S)
+	var left := await _shell.project_files().close_project(true, HAND_OVER_CLOSE_S)
+	if not left.is_empty():
+		next_args = next_args + PackedStringArray(["--vr-left-work", left])
 	if _hand_over_seam.is_valid():
 		_hand_over_seam.call(next_args)
 		return
@@ -1902,7 +1904,7 @@ func _bootstrap_session() -> void:
 	var took_over := not _took_over and CliArgs.from_cmdline().has("vr_left")
 	if took_over:
 		_took_over = true
-		if await _shell.project_files().open_left_work(startup):
+		if await _shell.project_files().open_left_work(startup, String(CliArgs.from_cmdline().get("vr_left_work", ""))):
 			startup = ""
 			_shell.show_switch_notices()
 	match CliArgs.project_kind(startup):
@@ -1940,15 +1942,19 @@ func _bootstrap_session() -> void:
 	if not start.is_empty() and _alignment_editor != null:
 		await _alignment_editor.resume_start(start)
 	if took_over:
-		_shell.show_message(tr("The VR software was closed, so Builder left VR. The project is as it was."))
+		_shell.show_message(tr("The VR software was closed, so Builder started again on the desktop. The project is as it was."))
 	elif is_inside_tree() and _asks_at_start():
 		_shell.project_files().offer_recovery()
 
 
 ## Whether somebody is there to answer a question at the start: not in a headless run, a capture, a played VR route or a start that enters VR.
+## In that last one the work of a backend that has stopped since is offered all the same.
 func _asks_at_start() -> bool:
-	var args := CliArgs.from_cmdline()
-	return DisplayServer.get_name() != "headless" and not (args.has("capture") or args.has("xr_route") or args.has("vr_resume"))
+	return DisplayServer.get_name() != "headless" and asks_with(CliArgs.from_cmdline(), ProjectFiles.has_changes_at_risk())
+
+
+static func asks_with(args: Dictionary, at_risk: bool) -> bool:
+	return not (args.has("capture") or args.has("xr_route") or (args.has("vr_resume") and not at_risk))
 
 
 ## Builds [TrackCorridor] for the first alignment Session knows about, once (T-121). A later

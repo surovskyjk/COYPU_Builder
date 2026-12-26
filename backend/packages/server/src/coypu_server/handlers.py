@@ -491,6 +491,7 @@ from coypu_server.session import (
     check_job,
     current_job,
     job_cancelled,
+    links_path,
     next_generation,
     report_progress,
 )
@@ -841,19 +842,19 @@ def note_for_recovery(session: Session, project: ProjectState) -> None:
     position = project.saved_position
     if position is None and not project.recovered:  # what an open read differently is not the user's work
         position = (project.history_cursor, project.cursor_revision)
-    recovery.note_session(project.store.root, project.name, project.path, position)
+    recovery.note_session(project.store.root, project.name, project.path, position, project.links_from)
 
 
-def keep_and_release(project: ProjectState | None) -> bool:
+def keep_and_release(project: ProjectState | None) -> str | None:
     """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
     recovery folder, then the project is released. Work that cannot be moved now stays in its store for the
-    next start. Returns whether a copy was made. Never raises."""
+    next start. Returns the id of the copy that was made, or None. Never raises."""
     if project is None:
-        return False
+        return None
     release_working(project)  # the log is in the file, and nothing holds the file open
-    kept = False
+    kept = None
     if project.store is not None:
-        kept = recovery.keep_if_unsaved(project.store.root) is not None
+        kept = recovery.keep_if_unsaved(project.store.root)
         if recovery.has_note(project.store.root):
             project.store.leave()
             project.store = None
@@ -1997,6 +1998,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.saved_position = (project.history_cursor, project.cursor_revision)
     project.dirty = False
     project.recovered = False
+    project.links_from = None
     note_for_recovery(session, project)
     _settle_saved(project)
     info = msgspec.to_builtins(_project_info(project, session.epoch))
@@ -2123,12 +2125,16 @@ async def open_file(
         )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
+        shown = path.name
+        if recovered is not None:  # the user knows the project's name, not the copy's file
+            shown = recovered.name
+            reason = reason.replace(path.name, shown)
         store.discard()
         _release_failed_open(lock)
         if isinstance(exc, coypub.ProjectFileError):
             raise ProtocolError(ErrorCode.BAD_PARAMS, reason) from exc
         if isinstance(exc, (OSError, sqlite3.Error)):
-            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {reason}") from exc
+            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{shown}': {reason}") from exc
         raise
     read_only = lock.held is None and recovered is None
     changed = changed or recovered is not None
@@ -2192,6 +2198,7 @@ async def open_file(
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
             recovered=recovered is not None,
+            links_from=None if links_from is None else str(links_from),
             working=working,
             lock=lock.held,
             read_only=read_only,
@@ -3341,7 +3348,14 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         project.store = ProjectStore.create()  # the working copies of this project's files (T-145, A2)
     store = project.store
     linking = await _offload(
-        session, reference_imports.linking_of, project.project_id, project.path, req, paths, previous
+        session,
+        reference_imports.linking_of,
+        project.project_id,
+        project.path,
+        links_path(project),
+        req,
+        paths,
+        previous,
     )
     store.pending += 1  # a group an import is still writing is not pruned (see ProjectStore.prune)
     try:

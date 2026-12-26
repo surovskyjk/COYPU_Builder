@@ -145,7 +145,7 @@ Decision 4 is replaced by §3 here.
 - **Walkthrough**: teleport with an arc to valid ground, and snap turns. Valid ground is found by ray casts
   against collision built from the displayed terrain tiles and the nearby track, corridor and structure meshes.
   That collision is built from data the backend sent, as the heightfield mesh is (ADR 0007), and is used for
-  pointing only. In a project without terrain a level surface at the height of the nearest track is the ground, for a
+  pointing only. In a project without terrain a level surface at the height of the line VR is on is the ground, for a
   ray that meets nothing else (T-326). It is not drawn. The tour draws a made-up ground there while it runs, which is
   the same surface with gentle waves; neither is ever part of the project.
 - **Table-top**: the scene, scaled down (1:500 by default), on a virtual table at waist height, which the user

@@ -1,4 +1,4 @@
-"""T-326: opening and closing projects leaves nothing behind in the backend: objects, parsed files, folders."""
+"""T-326: opening and closing projects leaves no objects, parsed files or folders behind in the backend."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ async def test_rounds_of_open_and_close_leave_the_counts_where_they_were(server_
             counts.append(_counts())
         first, last = counts[WARM_UP - 1], counts[-1]
         assert last[1] == first[1], counts
-        assert last[0] - first[0] < 100 * ROUNDS, counts
+        assert last[0] - first[0] < 5 * ROUNDS, counts
         registry = sys.modules.get("coypu_io_gis.sources.registry")
         assert registry is None or len(registry.PARSE_CACHE) == 0
         for _ in range(100):  # a folder goes in the background

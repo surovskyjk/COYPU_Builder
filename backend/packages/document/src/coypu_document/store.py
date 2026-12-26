@@ -59,6 +59,7 @@ LONG_PATH_LIMIT = (
 )
 DATA_STEM = "data"
 STALE_AFTER_S = 7 * 24 * 60 * 60
+WORK_KEPT_S = 30 * 24 * 60 * 60  # unsaved work that could not be moved waits as long as a copy is kept
 FRESH_AFTER_S = 60  # a younger store may not be locked yet, so no clean-up touches it (fourth review, V3)
 KEEP_FRESH_EVERY_S = 60 * 60
 CHUNK = 1 << 20
@@ -965,7 +966,7 @@ def remove_stale(now: float | None = None) -> None:
         state, fd = take_lock(child)
         if state == FREE:
             release_lock(fd)  # released before the deletion, so Windows can delete the folder
-            if not _holds_work(child, cutoff):
+            if not _holds_work(child):
                 drop_folder(child)
             continue
         if state == HELD:
@@ -984,12 +985,12 @@ def remove_stale(now: float | None = None) -> None:
         _drop_trash_in(child)
 
 
-def _holds_work(root: Path, cutoff: float) -> bool:
+def _holds_work(root: Path) -> bool:
     try:
         return (
             (root / NOTE_FILE).is_file()
             and not (root / CLOSED_MARKER).exists()
-            and (root / MARKER).stat().st_mtime >= cutoff
+            and (root / MARKER).stat().st_mtime >= time.time() - WORK_KEPT_S
         )
     except OSError:
         return False

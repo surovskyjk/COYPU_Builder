@@ -22,6 +22,7 @@ extends RefCounted
 ## argument to itself (`OS.get_cmdline_args()` does not list it), and Enter VR has to know whether VR was asked for. `--vr-resume` says that
 ## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready. `--vr-left` (T-326) says the reverse:
 ## the VR software ended, and this normal start takes the project over from the app that was in VR, with its unsaved work and its view.
+## `--vr-left-work` beside it names the recovery copy that work is in, or `none`; without it the backend did not say.
 ##
 ## `--xr-route <route.json>` (T-240) plays a VR route (`coypu/xr_route/1`) once the project is shown, and under `--xr-mock` quits after
 ## writing its log: the GPU stereo proxy of `tools/run_vr_proxy.ps1`.
@@ -41,6 +42,7 @@ const _FLAGS := {
 	"--capture": "capture",
 	"--capture-out": "capture_out",
 	"--xr-route": "xr_route",
+	"--vr-left-work": "vr_left_work",
 }
 
 
