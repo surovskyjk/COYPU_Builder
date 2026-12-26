@@ -37,7 +37,7 @@ GROUND_M = 202.0
 """A level ground 2 m above the rails: both sides are in cut, so each has a ditch."""
 BUILTIN_SHA256 = {
     "neutral": "80aa8c8a5aac4dbb2de9027eb4946e13702b59d5b6a8dc98fbb6e46b5ec48f3a",
-    "neutral_cs": "4cb88c2e3054b3c9381dc2998e00911fa368c628c18a59b2edd66f873f6c51c4",
+    "neutral_cs": "87d0f15621ae5185078e9e6b3095464377d198f4caf68d4b9df894ca51a61f42",
 }
 """The built-in style files' SHA-256 since T-317 (the rows of a corridor not measured) and T-315 (the Czech
 areas' words). Since T-269 thin hatched parts are solid below `solid_fill_below_mm`: the default lives in the

@@ -176,12 +176,17 @@ UUID4_SITES = {
     ),
     "packages/document/src/coypu_document/cache.py": (1, "a temporary file name in the provider cache"),
     "packages/document/src/coypu_document/coypub.py": (2, "temporary file names beside a project file"),
+    "packages/document/src/coypu_document/link_settings.py": (
+        1,
+        "the name a damaged settings file is kept under, on this computer alone",
+    ),
     "packages/document/src/coypu_document/lock.py": (1, "a staged name for a lock record: a lock token"),
     "packages/document/src/coypu_document/store.py": (
         4,
         "temporary, trash and read folders of the store: never part of a document",
     ),
     "packages/document/src/coypu_document/working_copy.py": (1, "a temporary file name of the working copy"),
+    "packages/server/src/coypu_server/project_pack.py": (1, "a temporary file name beside a pack"),
     "packages/server/src/coypu_server/ifc_views.py": (
         1,
         "the IFC export's temporary file, renamed into place",

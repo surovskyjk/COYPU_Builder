@@ -72,7 +72,7 @@ def server_url(server) -> str:
     return f"ws://127.0.0.1:{port}"
 
 
-async def test_import_coypu_matches_both_vehicles_to_the_catalogue_with_no_warnings(server_url):
+async def test_import_coypu_matches_both_vehicles_to_the_catalogue_without_a_warning_of_them(server_url):
     async with connect(server_url) as ws:
         await _hello_and_project(ws)
         imported, _ = await _call(ws, "1", "import.coypu", {"path": str(KRALUPY_COYPU)})
@@ -83,7 +83,8 @@ async def test_import_coypu_matches_both_vehicles_to_the_catalogue_with_no_warni
         assert len(result["runs"]) == 2
         assert len(result["trainsets"]) == 2
         assert len(result["stops"]) == 6
-        assert result["warnings"] == []
+        # two vertical curves of the file overlap their neighbours (T-309)
+        assert result["warnings"] == ["vertical curves shortened: 2, first at 16601 m"]
 
         trainset_keys = {t["spec_key"] for t in result["trainsets"]}
         assert trainset_keys == {"dmu_br650_cd840", "generic_bemu"}

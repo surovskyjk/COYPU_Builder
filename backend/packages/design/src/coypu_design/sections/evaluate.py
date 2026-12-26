@@ -638,13 +638,19 @@ def _mirrors(section: Section) -> tuple[int, ...]:
     return (1, -1) if track.side == EITHER else (track.sign,)
 
 
+COINCIDENT_M = 1e-3
+"""Two tracks closer than this lie in one place, so neither is beside the other."""
+
+
 def _mirror_at(section: Section, fr: _Frames, bound: str | None, row: int) -> int:
     """How the section is placed at a row (see `_mirrors`): with the side `either`, by the side its bound
-    track lies on, and as written where the section line misses it."""
+    track lies on, and as written where the section line misses it. A track that coincides with this one lies
+    on no side: its offset is rounding error, whose sign changed from section to section, and a body lofted
+    between them turned inside out."""
     mirrors = _mirrors(section)
     if len(mirrors) == 1 or bound is None:
         return mirrors[0]
-    return -1 if float(fr.targets[bound][row, 0]) < 0.0 else 1
+    return -1 if float(fr.targets[bound][row, 0]) < -COINCIDENT_M else 1
 
 
 def line_keys(design: CorridorDesign) -> tuple[tuple[str, int], ...]:
