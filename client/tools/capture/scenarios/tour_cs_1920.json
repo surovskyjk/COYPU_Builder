@@ -36,6 +36,21 @@
         "step": "along"
       },
       {
+        "name": "dimension",
+        "lesson": "section_and_volumes",
+        "step": "dimension"
+      },
+      {
+        "name": "stretch",
+        "lesson": "section_and_volumes",
+        "step": "stretch"
+      },
+      {
+        "name": "seen",
+        "lesson": "section_and_volumes",
+        "step": "seen"
+      },
+      {
         "name": "table",
         "lesson": "section_and_volumes",
         "step": "table"

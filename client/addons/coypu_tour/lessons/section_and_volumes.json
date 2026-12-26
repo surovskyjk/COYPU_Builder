@@ -33,22 +33,22 @@
       "show_me": "read_profile"
     },
     {
-      "id": "split",
-      "title": "Divide the line",
-      "text": "To change only a part of the line, make that part a region of its own. [Split at cursor] cuts the region in two at the place you pointed at last.",
-      "targets": ["regions.split", "layers.line"],
+      "id": "dimension",
+      "title": "Choose a dimension",
+      "text": "Most dimensions of the section can change along the track. In [Inspector] open [Parameters] under the line's region, then the group [Formation]. Under [Formation below rail] open the small menu and choose [Change from here to there…].",
+      "targets": ["change.menu", "layers.line"],
       "requires": "corridor.built",
-      "until": "regions.two",
-      "show_me": "split_region"
+      "until": "change.open",
+      "show_me": "open_change"
     },
     {
-      "id": "depth",
-      "title": "Make one part deeper",
-      "text": "Open the list of parameters of the second region and find formation_depth: how far the bottom of the slab, the formation, lies under the top of the rail. Type 0.9 m in place of 0.7 m and press Enter. An empty field keeps the section's own value.",
-      "targets": ["regions.depth", "layers.line"],
-      "requires": "regions.two",
-      "until": "depth.changed",
-      "show_me": "change_depth"
+      "id": "stretch",
+      "title": "Make a stretch deeper",
+      "text": "The change starts where the cut stands. Type +20 cm as [New value]: over 10 m the bottom of the slab sinks from 0.7 m to 0.9 m below the rail, stays there for 30 m and comes back over another 10 m. The sentence under the graph says from where to where; then press [Change|the button that changes a value].",
+      "targets": ["change.next", "change.menu", "layers.line"],
+      "requires": "corridor.built",
+      "until": "stretch.made",
+      "show_me": "change_stretch"
     },
     {
       "id": "rebuild",
@@ -58,6 +58,15 @@
       "requires": "corridor.built",
       "until": "corridor.fresh",
       "show_me": "command:corridor.build"
+    },
+    {
+      "id": "seen",
+      "title": "Watch the change",
+      "text": "The changed stretch is marked in the [Profile]. Move the mouse slowly along it: in the cross-section the bottom of the slab sinks and comes back. Where it sinks or rises, the line under the drawing says how deep it is.",
+      "targets": ["profile.stretch", "tab.profile", "profile.plot"],
+      "requires": "stretch.made",
+      "until": "cut.deep",
+      "show_me": "cut_the_stretch"
     },
     {
       "id": "compute",
@@ -72,7 +81,7 @@
       "id": "table",
       "pictured": true,
       "title": "Read the table",
-      "text": "Each row is one kind of work: the earth to dig out and to fill up, the layers, the rails. The part you made 20 cm deeper takes about a quarter more slab in each metre than the rest. After a change of the line a dot beside the button says that the numbers are old: then compute again.",
+      "text": "Each row is one kind of work: the earth to dig out and to fill up, the layers, the rails. The stretch you made 20 cm deeper adds about 40 m³ to the slab. After a change of the line a dot beside the button says that the numbers are old: then compute again.",
       "targets": ["quantities.table", "quantities.toggle"]
     }
   ],

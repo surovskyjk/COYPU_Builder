@@ -82,18 +82,22 @@ minutes)
    lie in and the ground, which the slopes meet on both sides. Press it.
 3. **Move the cut.** The cut stands where you point. Move the mouse along the **Profile** and watch the
    cross-section follow.
-4. **Divide the line.** To change only a part of the line, make that part a region of its own. **Split at
-   cursor** cuts the region in two at the place you pointed at last.
-5. **Make one part deeper.** Open the list of parameters of the second region and find formation_depth: how
-   far the bottom of the slab, the formation, lies under the top of the rail. Type 0.9 m in place of 0.7 m and
-   press Enter. An empty field keeps the section's own value.
+4. **Choose a dimension.** Most dimensions of the section can change along the track. In **Inspector** open
+   **Parameters** under the line's region, then the group **Formation**. Under **Formation below rail** open
+   the small menu and choose **Change from here to there**.
+5. **Make a stretch deeper.** The change starts where the cut stands. Type +20 cm as **New value**: over 10 m
+   the bottom of the slab sinks from 0.7 m to 0.9 m below the rail, stays there for 30 m and comes back over
+   another 10 m. The sentence under the graph says from where to where; then press **Change**.
 6. **Build again.** The track body still has the old shape. Press **Build corridor**: only the changed places
    are computed.
-7. **Count the material.** Press **Compute quantities**. The app measures the whole line: cut and fill, the
+7. **Watch the change.** The changed stretch is marked in the **Profile**. Move the mouse slowly along it: in
+   the cross-section the bottom of the slab sinks and comes back. Where it sinks or rises, the line under the
+   drawing says how deep it is.
+8. **Count the material.** Press **Compute quantities**. The app measures the whole line: cut and fill, the
    slab, the rails.
-8. **Read the table.** Each row is one kind of work: the earth to dig out and to fill up, the layers, the
-   rails. The part you made 20 cm deeper takes about a quarter more slab in each metre than the rest. After a
-   change of the line a dot beside the button says that the numbers are old: then compute again.
+9. **Read the table.** Each row is one kind of work: the earth to dig out and to fill up, the layers, the
+   rails. The stretch you made 20 cm deeper adds about 40 m³ to the slab. After a change of the line a dot
+   beside the button says that the numbers are old: then compute again.
 
 ![Lesson 3: the card of the step “Read the table” beside its control](../img/41-section-and-volumes.png)
 

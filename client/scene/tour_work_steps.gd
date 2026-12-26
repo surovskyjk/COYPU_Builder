@@ -4,7 +4,8 @@ extends Node
 ## sheets and exports, and VR. Part of the composition root, beside [TourWiring].
 
 const DEPTH := "formation_depth"
-const DEPTH_TEXT := "0.9 m"
+const DEEPER_M := 0.2
+const LATE_FRAMES := 30
 ## The ground of the practice line: a made-up surface of gentle waves, this far to each side of the line.
 const GROUND_MARGIN_M := 120.0
 const GROUND_CELL_M := 20.0
@@ -54,8 +55,9 @@ func _add_section() -> void:
 	var corridor: CorridorEditor = _main.corridor_editor()
 	var quantities: QuantitiesEditor = _main.quantities_editor()
 	var no_regions := tr("Click the line in the 3D view or in [Layers]: its regions stand in [Inspector].")
-	_registry.add_target("regions.split", func() -> Control: return _split_button(), no_regions)
-	_registry.add_target("regions.depth", func() -> Control: return _depth_control(), no_regions)
+	_registry.add_target("change.menu", _way_to_menu, no_regions)
+	_registry.add_target("change.next", _next_of_change, tr("The dialog is closed. Choose [Change from here to there…] in the small menu to open it again."))
+	_registry.add_target("profile.stretch", _stretch_rect, tr("Open the tab [Profile] under the view first."))
 	_registry.add_target("layers.line", func() -> Rect2: return _line_row())
 	_registry.add_ribbon_target("quantities.compute", func() -> Control: return quantities.group().compute_button(), Ribbon.TAB_REVIEW)
 	_registry.add_target("quantities.table", func() -> Control: return quantities.panel().table(), tr("The table is closed. Press [Table] on the tab [Review]."))
@@ -68,20 +70,19 @@ func _add_section() -> void:
 				base["at"] = corridor.view().station()
 			return corridor.is_panel_shown() and not is_nan(base["at"]) and not is_equal_approx(base["at"], corridor.view().station()),
 		func() -> Dictionary: return {"at": corridor.view().station()})
-	_registry.add_condition("regions.two", func(_base: Variant) -> bool: return _regions().size() > 1, Callable(),
-		tr("The line has one region only. Press [Back] and split it first."))
-	_registry.add_condition("depth.changed", func(_base: Variant) -> bool:
-		return _regions().any(func(region: Dictionary) -> bool: return (region.get("parameter_overrides", {}) as Dictionary).has(DEPTH)))
+	_registry.add_condition("change.open", func(_base: Variant) -> bool: return _next_of_change() != null or _registry.holds("stretch.made"))
+	_registry.add_condition("stretch.made", func(_base: Variant) -> bool: return not _depth_table().is_empty(), Callable(),
+		tr("Nothing changes along the line yet. Press [Back] and make the change first."))
+	_registry.add_condition("cut.deep", func(_base: Variant) -> bool: return _is_cut_deep())
 	_registry.add_condition("corridor.fresh", func(_base: Variant) -> bool:
 		return _registry.holds("corridor.built") and not corridor.is_stale())
 	_registry.add_condition("quantities.fresh", func(_base: Variant) -> bool:
 		return quantities.session().has_result() and not quantities.session().is_stale() and not quantities.session().is_computing())
 	_registry.add_condition("ground.laid", func(_base: Variant) -> bool: return _has_ground() and not _laying and _registry.holds("corridor.fresh"))
 	_registry.add_action("lay_ground", _lay_ground)
-	_registry.add_action("split_region", _split_region)
-	_registry.add_action("change_depth", func() -> void:
-		if await _show_line():
-			await _regions_panel().set_override(1, DEPTH, DEPTH_TEXT))
+	_registry.add_action("open_change", _open_change)
+	_registry.add_action("change_stretch", _change_stretch)
+	_registry.add_action("cut_the_stretch", _cut_the_stretch)
 	_registry.add_action("compute_quantities", func() -> void:
 		_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
 		_registry.press(quantities.group().compute_button()))
@@ -177,31 +178,124 @@ func _line_row() -> Rect2:
 	return at.intersection(tree.get_global_rect())
 
 
-func _split_button() -> Control:
-	return _region_control(0, "Actions", 0) if not _regions().is_empty() else null
+## The region the cut stands in: its parameters are the ones the lesson changes.
+func _region_of_cut() -> int:
+	var cut: float = _main.corridor_editor().view().station()
+	for index in _regions().size():
+		if cut >= float(_regions()[index]["station_from"]) and cut <= float(_regions()[index]["station_to"]):
+			return index
+	return 0
 
 
-## The field of the second region's depth, or the button that opens the region's parameters.
-func _depth_control() -> Control:
-	if _regions().size() < 2:
+func _depth_table() -> Array:
+	for region: Dictionary in _regions():
+		var pairs := SectionValues.numbers(Array(SectionValues.profiles_of(region).get(DEPTH, [])))
+		if pairs.any(func(pair: Array) -> bool: return not is_equal_approx(float(pair[1]), float(pairs[0][1]))):
+			return pairs
+	return []
+
+
+## What leads to the menu of the depth: the region's parameters, their group, the search that hides it, and the menu itself.
+func _way_to_menu() -> Control:
+	if _regions().is_empty():
 		return null
-	var field := _regions_panel().override_field(1, DEPTH)
-	return field if field != null else _region_control(1, "OverridesToggle")
+	var block := _regions_panel().parameters_node(_region_of_cut())
+	if block == null:
+		return _regions_panel().get_node_or_null("Regions/Region%d/OverridesToggle" % _region_of_cut()) as Control
+	var menu := block.menu(DEPTH)
+	if menu == null or menu.is_visible_in_tree():
+		return menu
+	return block.get_node_or_null("Groups/%s/Head/Toggle" % SectionParameterGroups.FORMATION) as Control if block.search_field().text.is_empty() else block.search_field()
 
 
-func _region_control(index: int, path: String, child := -1) -> Control:
-	var at := _regions_panel().get_node_or_null("Regions/Region%d/%s" % [index, path]) as Control
-	return at.get_child(child) as Control if at != null and child >= 0 else at
+## The next thing to do in the dialog of the change: the new value, then the button that writes it.
+func _next_of_change() -> Control:
+	if _regions_panel() == null or _regions_panel().change_parameter() != DEPTH:
+		return null
+	var dialog := _regions_panel().change_dialog()
+	return dialog.field("To") if dialog.table().is_empty() else dialog.get_ok_button() as Control
 
 
-func _split_region() -> void:
+## Goes to the menu of the depth and chooses the change from here to there, as the user does.
+func _open_change() -> void:
 	if not await _show_line():
 		return
-	var ends := CorridorEditor.station_range(_wiring.design())
-	var middle := lerpf(ends.x, ends.y, 0.5)
-	EventBus.station_hovered.emit(_wiring.design(), middle, ProfilePanel.HOVER_SOURCE)
+	if _regions_panel().change_dialog().visible:
+		if _regions_panel().change_parameter() == DEPTH:
+			return
+		_regions_panel().change_dialog().hide()
+	if _regions_panel().parameters_node(_region_of_cut()) == null:
+		_registry.press(_way_to_menu() as BaseButton)
+		if not await _wiring.wait(func() -> bool: return _regions_panel() != null and _regions_panel().parameters_node(_region_of_cut()) != null):
+			return
+	# The dialog takes the value before the change from the row: it must have been read.
+	if not await _wiring.wait(func() -> bool:
+			var block := _regions_panel().parameters_node(_region_of_cut()) if _regions_panel() != null else null
+			return block != null and not block.plain_value(DEPTH).is_empty()):
+		return
+	_regions_panel().parameters_node(_region_of_cut()).search_field().clear()
+	if _way_to_menu() is Button and not _way_to_menu() is MenuButton:
+		_registry.press(_way_to_menu() as BaseButton)
+	var menu := _way_to_menu() as MenuButton
+	if menu == null or not _registry.can_press(menu):
+		return
+	menu.get_popup().id_pressed.emit(RegionParameters.ITEM_CHANGE)
+	if await _wiring.wait(func() -> bool: return _regions_panel() != null and _regions_panel().change_parameter() == DEPTH):
+		return
+	for _frame in LATE_FRAMES:  # the tour ended just now, and the dialog it asked for may still come
+		if _regions_panel() != null and _regions_panel().change_parameter() == DEPTH:
+			_regions_panel().change_dialog().hide()
+		await get_tree().process_frame
+
+
+## Fills in the change and writes it. When the tour ends meanwhile, nothing is written and the dialog goes.
+func _change_stretch() -> void:
+	await _open_change()
+	if _regions_panel() == null or _regions_panel().change_parameter() != DEPTH:
+		return
+	var dialog := _regions_panel().change_dialog()
+	var field := dialog.field("To") as LineEdit
+	field.text = "+" + SectionValues.label(DEEPER_M, "1 cm", "m")
+	field.text_changed.emit(field.text)
+	var ready := await _wiring.wait(func() -> bool: return not is_instance_valid(dialog) or not dialog.visible or not dialog.get_ok_button().disabled)
+	if not is_instance_valid(dialog) or not dialog.visible:
+		return
+	if ready:
+		_registry.press(dialog.get_ok_button())
+		await _wiring.wait(func() -> bool: return not is_instance_valid(dialog) or not dialog.visible or not dialog.error_text().is_empty())
+	else:
+		dialog.hide()
+
+
+## Whether the cut stands in the deeper half of the change.
+func _is_cut_deep() -> bool:
+	var pairs := _depth_table()
+	if pairs.is_empty() or not _main.corridor_editor().is_panel_shown():
+		return false
+	var depths := pairs.map(func(pair: Array) -> float: return float(pair[1]))
+	return SectionValues.value_at(pairs, _main.corridor_editor().view().station()) > (depths.min() + depths.max()) * 0.5
+
+
+func _cut_the_stretch() -> void:
+	_shell.select_bottom_tab(UiShell.BOTTOM_TAB_PROFILE)
 	await get_tree().process_frame
-	await _regions_panel().split_at_cursor(0)
+	var pairs := _depth_table()
+	if pairs.is_empty():
+		return
+	var depths := pairs.map(func(pair: Array) -> float: return float(pair[1]))
+	var deepest: Array = pairs.filter(func(pair: Array) -> bool: return is_equal_approx(float(pair[1]), depths.max()))
+	EventBus.station_hovered.emit(_wiring.design(), (float(deepest[0][0]) + float(deepest[-1][0])) * 0.5, ProfilePanel.HOVER_SOURCE)
+
+
+## The changed stretch in the profile, wide enough to be seen.
+func _stretch_rect() -> Variant:
+	var panel := _shell.profile_panel()
+	var pairs := _depth_table()
+	if pairs.is_empty() or not panel.is_visible_in_tree():
+		return null
+	var rect := panel.stretch_rect(float(pairs[0][0]), float(pairs[-1][0]))
+	rect.position += panel.global_position
+	return rect if rect.has_area() else null
 
 
 # --- what several lessons use --------------------------------------------------------------------------------
@@ -512,9 +606,11 @@ func _add_exports() -> void:
 		if not drawings.visible:
 			await _registry.run("command:sheets.export")
 		drawings.path_field().text = _file("tram.pdf")
+		var ticked := drawings.overwrite_check().button_pressed
 		drawings.overwrite_check().button_pressed = true
 		if _wiring.tour().may_touch() and _registry.can_press(drawings.get_ok_button()):
-			await drawings.run_export())
+			await drawings.run_export()
+		drawings.overwrite_check().button_pressed = ticked)
 	_registry.add_action("open_ifc", func() -> void:
 		if _registry.can_press(_shell.ribbon().button(Ribbon.CMD_IFC_MENU)):
 			_shell.ribbon().command_invoked.emit(Ribbon.CMD_IFC_EXPORT))

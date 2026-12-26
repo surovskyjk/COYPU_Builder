@@ -422,6 +422,15 @@ func plot_rect() -> Rect2:
 	return Rect2(left, top, maxf(right - left, 0.0), maxf(bottom - top, 0.0))
 
 
+## The part of the drawing area over the stations `from` to `to`, in the panel's own coordinates; empty where the window shows none of them.
+func stretch_rect(from: float, to: float) -> Rect2:
+	var plot := plot_rect()
+	if _state != State.READY or not plot.has_area():
+		return Rect2()
+	var left := _x_of(from, plot, _window_bounds())
+	return Rect2(left, plot.position.y, _x_of(to, plot, _window_bounds()) - left, plot.size.y).intersection(plot)
+
+
 ## The height the bands take under the station axis: none outside edit mode.
 func strip_height() -> float:
 	if _strip == null or not _strip.visible:
