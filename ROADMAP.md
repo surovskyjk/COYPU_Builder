@@ -708,6 +708,7 @@ on master since 2026-12-15.
 | T-316 | The Czech manual speaks the Czech interface's words (docs) — [task_316](docs/tasks/task_316_czech_manual.md) | `done` (landed 2026-12-25, this landing: all 37 chapters name the commands as the Czech interface does, with a test for it) | T-307 |
 | T-317 | Quantities and placement that tell the truth (backend) — [task_317](docs/tasks/task_317_quantities_and_placement_truth.md) | `in progress` | T-303, T-304 |
 | T-318 | Surroundings one wants to look at (client) — [task_318](docs/tasks/task_318_surroundings.md) | `in progress` | T-245, T-306 |
+| T-319 | Photogrammetric meshes as sources (backend, client) — [task_319](docs/tasks/task_319_photogrammetric_meshes.md) | `in progress` | T-312, T-314 |
 
 **Why T-244 exists.** Scenario 1 doubles only a few kilometres of the line, but a derived track runs the
 reference's whole length. T-244 adds an optional station extent whose ends lie on straights, so that the
