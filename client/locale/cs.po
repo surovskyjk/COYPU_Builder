@@ -2523,6 +2523,9 @@ msgstr "Builder nemohl přečíst, jaký software pro VR je nainstalovaný. Zda 
 msgid "Builder draws without a graphics card (%s). VR needs one: install its driver."
 msgstr "Builder kreslí bez grafické karty (%s). VR ji potřebuje: nainstalujte její ovladač."
 
+msgid "Builder ended before the changes in “%s” were saved. They were kept on this computer (%s)."
+msgstr "Builder skončil dřív, než se uložily změny v projektu „%s“. Zůstaly zachované v tomto počítači (%s)."
+
 msgid "Builder holds the headset itself now, so there is nothing to test."
 msgstr "Brýle teď používá sám Builder, takže není co testovat."
 
@@ -3903,6 +3906,9 @@ msgstr "Smaže kamerovou dráhu."
 msgid "Delete the duty, keep its trips"
 msgstr "Smazat výkon, spoje ponechat"
 
+msgid "Delete the kept changes?"
+msgstr "Smazat zachované změny?"
+
 msgid "Delete the line…"
 msgstr "Smazat linku…"
 
@@ -3956,6 +3962,9 @@ msgstr "Smazat variantu „%s“? Zmizí s ní i %s. Příkaz Zpět je vrátí."
 
 msgid "Delete the viewport %s from this sheet? Undo brings it back."
 msgstr "Smazat z tohoto listu výřez %s? Příkaz Zpět ho vrátí."
+
+msgid "Delete them…"
+msgstr "Smazat je…"
 
 msgid "Delete this cable. Undo brings it back."
 msgstr "Smaže tento kabel. Příkaz Zpět ho vrátí."
@@ -6345,6 +6354,9 @@ msgstr "Poslední sekunda, p99: GPU %s ms, CPU %s ms"
 msgid "Last side %s, %s"
 msgstr "Poslední strana %s, %s"
 
+msgid "Later"
+msgstr "Později"
+
 msgid "Layer"
 msgstr "Vrstva"
 
@@ -8129,6 +8141,9 @@ msgstr "Otevřete jízdní řád"
 
 msgid "Open the user manual that comes with the application"
 msgstr "Otevře uživatelskou příručku dodanou s aplikací"
+
+msgid "Open them"
+msgstr "Otevřít je"
 
 msgid "OpenStreetMap copyright and licence"
 msgstr "Autorská práva a licence OpenStreetMap"
@@ -10950,6 +10965,12 @@ msgstr "Software pro VR běží, ale Builderu neodpověděl. Zavřete ho, znovu 
 msgid "The VR software of this PC did not start. Do step 1 first."
 msgstr "Software pro VR se nespustil. Nejdřív udělejte krok 1."
 
+msgid "The VR software was closed, so Builder left VR. The project is as it was."
+msgstr "Software brýlí byl zavřen, proto Builder opustil VR. Projekt je takový, jaký byl."
+
+msgid "The VR software was closed. Builder continues on the desktop with this project."
+msgstr "Software brýlí byl zavřen. Builder pokračuje s tímto projektem na ploše počítače."
+
 msgid "The VR software works, but no headset is connected to it. Do what step 2 lists until the headset shows the PC's room, then test again."
 msgstr "Software pro VR funguje, ale žádné brýle k němu nejsou připojené. Udělejte, co je vypsáno v kroku 2, až brýle ukážou prostředí z počítače, a test zopakujte."
 
@@ -11787,6 +11808,12 @@ msgstr "Spojení „{junction}“ je označené: {reason}"
 msgid "The junction “{junction}” would depend on its own legs."
 msgstr "Spojení „{junction}“ by záviselo na vlastních větvích."
 
+msgid "The kept changes in “%s” are deleted for good."
+msgstr "Zachované změny v projektu „%s“ se smažou natrvalo."
+
+msgid "The kept changes were deleted"
+msgstr "Zachované změny byly smazány"
+
 msgid "The kilometres leave out %s trip: the stops of its direction have no place on a run."
 msgid_plural "The kilometres leave out %s trips: the stops of their directions have no place on a run."
 msgstr[0] "Kilometry nezahrnují %s spoj: zastávky jeho směru nemají polohu na jízdě."
@@ -12323,6 +12350,12 @@ msgstr "Projekt se otevírá na preferované variantě."
 
 msgid "The project still shows what it read before."
 msgstr "Projekt stále ukazuje, co načetl dříve."
+
+msgid "The project's file has been saved since. The kept version opens without a file, so saving it does not replace the newer one."
+msgstr "Soubor projektu byl mezitím uložen. Zachovaná verze se otevře bez souboru, takže její uložení novější soubor nepřepíše."
+
+msgid "The project's file is no longer where it was. The kept version opens without a file."
+msgstr "Soubor projektu už není na svém místě. Zachovaná verze se otevře bez souboru."
 
 msgid "The project's lists"
 msgstr "Ceníky projektu"
@@ -13685,6 +13718,9 @@ msgstr "Nepojmenovaný stavební objekt"
 
 msgid "Unpriced"
 msgstr "Neoceněno"
+
+msgid "Unsaved changes were kept"
+msgstr "Neuložené změny zůstaly zachované"
 
 msgid "Until now the line is only a track in the air. A section says what lies under and beside it. Press [Build corridor]: the app finds that the line has no section and offers one."
 msgstr "Zatím je trasa jen kolej ve vzduchu. Co je pod ní a vedle ní, říká řez. Stiskněte [Build corridor]: aplikace zjistí, že trasa řez nemá, a nějaký nabídne."

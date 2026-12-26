@@ -921,7 +921,7 @@ func pick_ray(origin: Vector3, direction: Vector3, max_m: float = XrPointer.MAX_
 			_context.occluder() if _context != null else Callable())
 
 
-## [method pick_ray] over the given sources, any of which may be null: what a test runs without the scene.
+## [method pick_ray] over the given sources, any of which may be null: what a test runs without the scene. The level ground of a project without terrain answers only where nothing else does (T-326).
 ##
 ## With a valid `occluder` (T-268, [method ContextPicker.set_occluder]'s, `(from, direction, max_t) -> float`), the nearest hit that is
 ## not the terrain's is dropped when it lies behind the occluder's terrain by more than [constant TerrainOcclusion.BEHIND_SLACK_M], as a
@@ -937,7 +937,7 @@ static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointin
 				hits.append(near)
 	elif pointing != null:
 		var near := pointing.cast(origin, origin + ray * max_m)
-		if not near.is_empty():
+		if not near.is_empty() and near["kind"] != XrLevelGround.KIND:
 			hits.append(near)
 	if objects != null:
 		var object := objects.pick_ray(origin, ray, max_m)
@@ -962,6 +962,8 @@ static func pick_ray_in(origin: Vector3, direction: Vector3, pointing: XrPointin
 			best = hit
 	if occluder.is_valid():
 		best = _unhidden(origin, ray, hits, max_m, occluder, best)
+	if best.is_empty() and pointing != null:
+		best = pointing.level_cast(origin, origin + ray * max_m)
 	if best.is_empty():
 		return {}
 	var out := best.duplicate()

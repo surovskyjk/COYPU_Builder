@@ -546,7 +546,8 @@ func offer_recovery() -> void:
 		await _open_kept(copy, true)
 	elif choice == RecoveryOffer.DELETE:
 		var deleted := await _call("recovery.delete", {"recovery_id": copy["recovery_id"]})
-		EventBus.status_message.emit(tr("The kept changes were deleted") if deleted.type == "res" else _message(deleted))
+		var gone := deleted.type == "res"
+		EventBus.status_message.emit(tr("The kept changes were deleted") if gone else _message(deleted))
 	_end()
 
 

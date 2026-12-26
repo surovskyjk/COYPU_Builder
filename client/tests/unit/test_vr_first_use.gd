@@ -331,10 +331,69 @@ func test_the_runtimes_models_replace_the_neutral_ones() -> void:
 	assert_bool(XrRuntimeModels.offered(_mock)).is_false()
 	assert_int(_rig().runtime_models().get_child_count()).is_equal(0)
 	_frames(5)
-	_rig().runtime_models().count(XrInput.LEFT, 1)
+	var model := _runtime_model(XrInput.LEFT, ["left_controller", "trigger", "SqueezeGrip", "thumbstick_root", "x_button", "button_y", "menu"])
+	_rig().runtime_models().count(XrInput.LEFT, 1, model)
 	_frames(1)
 	assert_bool(_rig().hand_model(XrInput.LEFT).visible).is_false()
 	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	assert_bool(model.visible).is_true()
+
+
+## A label's line ends on the button that is drawn, wherever the runtime's model has it and however the hand is held (T-326).
+func test_a_label_points_at_the_runtimes_button() -> void:
+	_enter()
+	var names := ["trigger", "SqueezeGrip", "thumbstick_root", "a_button", "button_b"]
+	var model := _runtime_model(XrInput.RIGHT, names)
+	_rig().runtime_models().count(XrInput.RIGHT, 1, model)
+	for pose: Transform3D in [Transform3D(Basis(), Vector3(0.2, 1.2, -0.3)), Transform3D(Basis(Vector3.UP, 1.1), Vector3(-0.4, 1.0, 0.2))]:
+		model.transform = pose
+		_frames(1)
+		for index in names.size():
+			var control: StringName = [XrActions.TRIGGER, XrActions.GRIP, XrActions.STICK, XrActions.LOWER, XrActions.UPPER][index]
+			assert_vector(_rig().hand_model(XrInput.RIGHT).anchor_of(control)).is_equal_approx(pose * _part_at(index), Vector3.ONE * 1e-4)
+	# It goes: our own controller is drawn, and its own places hold again.
+	_rig().runtime_models().count(XrInput.RIGHT, -1, model)
+	_frames(1)
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	assert_dict(_rig().hand_model(XrInput.RIGHT).places).is_empty()
+
+
+## A model that does not say where its buttons are is not drawn: a label would miss them.
+func test_a_model_without_named_buttons_gives_way_to_our_own() -> void:
+	_enter()
+	var model := _runtime_model(XrInput.RIGHT, ["trigger", "SqueezeGrip", "thumbstick_root", "mesh_04", "button_b"])
+	_rig().runtime_models().count(XrInput.RIGHT, 1, model)
+	_frames(1)
+	assert_bool(model.visible).is_false()
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+
+
+func test_the_names_of_a_models_parts() -> void:
+	for name: String in ["ButtonA", "a_button", "button.a"]:
+		assert_str(String(XrRuntimeModels.control_named(name, XrInput.RIGHT))).is_equal(String(XrActions.LOWER))
+	for name: String in ["base", "a_trigger", "touchpad", "strap", "x_button"]:
+		assert_str(String(XrRuntimeModels.control_named(name, XrInput.RIGHT))).is_empty()
+
+
+## A model as the runtime gives it: parts with a mesh off their own origin, not where our controller has its buttons.
+func _runtime_model(side: StringName, parts: Array) -> Node3D:
+	var root := Node3D.new()
+	_rig().runtime_models().add_child(root)
+	for index in parts.size():
+		var part := Node3D.new()
+		part.name = parts[index]
+		root.add_child(part)
+		var drawn := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * 0.01
+		drawn.mesh = box
+		drawn.position = _part_at(index)
+		part.add_child(drawn)
+	return root
+
+
+static func _part_at(index: int) -> Vector3:
+	return Vector3(0.03 * index, 0.05, 0.1)
 
 
 ## The labels' life: the first 20 s of a mode, then only while the user looks at a raised controller for half a second, or with Help.

@@ -27,9 +27,10 @@ konzoli, ze které jste spustili klienta.
 | **Backend: selhal** | Klient to vzdal. Zavřete okno a spusťte aplikaci znovu. Pokud klient nemůže najít `uv`, jeho konzole ukáže *Backend: could not locate the 'uv' executable* (nelze najít spustitelný soubor uv): nainstalujte `uv` ([kapitola 1](01-installation.md)). Klient hledá `uv` v proměnné `PATH` a ve složkách nástroje winget pod `%LOCALAPPDATA%\Microsoft\WinGet`. |
 | **Backend: odpojen** | Žádný backend. S volbou `--attach` nejprve nějaký spusťte (`tools\run_dev.ps1` to udělá za vás). |
 
-Hlášení *Backend se restartoval, proto se projekt zavřel.* (s doplněním *Změny od posledního uložení jsou
-ztracené.*, pokud byly v projektu neuložené změny) znamená, že se backend zastavil a byl spuštěn znovu; otevřete
-projekt znovu.
+Hlášení *Backend se restartoval, proto se projekt zavřel.* znamená, že se backend zastavil a byl spuštěn znovu; otevřete
+projekt znovu. Pokud v něm byly neuložené změny, Builder nabídne, že je otevře
+([Zachované neuložené změny](03-projects-and-alignments.md#zachované-neuložené-změny)). Jen když se je nepodařilo
+zachovat, doplní *Změny od posledního uložení jsou ztracené.*
 
 ## Projekty a soubory
 

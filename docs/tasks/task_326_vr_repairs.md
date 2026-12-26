@@ -24,8 +24,10 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
 
 - `coypu_document/recovery.py`, `coypu_protocol/messages_recovery.py`, `coypu_server/recovery_handlers.py`, `paths.recovery_dir()`.
 - `coypu_cli/__main__.py`, `coypu_server/{watchdog,app,handlers,session,features}.py`, `coypu_document/store.py`, `coypu_mcp/exclusions.py`.
-- `coypu_core/{core/backend,core/cli_args,ipc/process_supervisor}.gd`, `coypu_shell/ui/shell/{project_files,recovery_offer}.gd`.
-- `coypu_xr/{xr_session,xr_rig,level_ground,teleport_arc}.gd`, `desktop/{xr_desktop,xr_restart}.gd`, `guide/xr_tour_ground.gd`,
+- `coypu_core/{core/backend,core/cli_args,ipc/process_supervisor}.gd`, `coypu_shell/ui/shell/project_files.gd`,
+  `coypu_shell/ui/dialogs/recovery_offer.gd`.
+- `coypu_xr/{xr_session,xr_start_place,xr_rig,level_ground,pointing_collision,teleport_arc}.gd`, `modes/walk_mode.gd`,
+  `desktop/{xr_desktop,xr_restart}.gd`, `guide/{xr_tour,xr_tour_ground}.gd`,
   `hands/{xr_button_labels,xr_runtime_models,xr_hand_model}.gd`, `testing/mock_xr_interface.gd`, `client/scene/main.gd`.
 - Tests, ADR 0003, 0014 and 0026, the manual (en, cs), `docs/xr/headset_sessions.md`, both catalogues, the generated protocol documents.
 

@@ -275,7 +275,7 @@ func _refresh_bar() -> void:
 	_restart.visible = _restart_helps()
 	_connect.visible = _restart.visible and _helper.is_valid()
 	if _handing_over:
-		_bar_text.text = tr("The VR software was closed. Builder goes on on the desktop with this project.")
+		_bar_text.text = tr("The VR software was closed. Builder continues on the desktop with this project.")
 	elif in_vr:
 		_bar_text.text = tr("The headset's view")
 	elif _restart.visible:

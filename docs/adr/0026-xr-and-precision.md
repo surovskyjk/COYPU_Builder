@@ -70,6 +70,15 @@ Decision 4 is replaced by §3 here.
 - **Enter VR** switches the 3D view's `SubViewport` to the headset (`use_xr`), puts the XR rig in place, and
   switches the view's look to `vr` (§5). The desktop shell keeps running; the 3D view shows the left eye as a
   mirror. **Leave VR** restores the previous rig and look.
+- **The runtime ends for good** (T-326), as when the user closes the VR software. The runtime then ends every program that
+  still holds it some seconds later, and the engine lets go of it only with the process. So Builder leaves VR, has the
+  backend keep the unsaved work (ADR 0014 §6), starts itself again as a normal desktop app and ends. The new process
+  opens the same work at the same view without a question. It waits at most 2 s for the backend; the next start
+  makes the copy when it does not answer. A session that only stops, or is lost with the runtime still there, is
+  waited for as before.
+- **Where VR begins** (T-326): on the ground beside the track, a few metres ahead of the bound train and turned to it;
+  without a train, beside the track nearest to what the desktop looked at. Every place is checked against the cars, the
+  structures, the platforms, the objects and the buildings. A VR that the runtime interrupted goes on where it was.
 - The client uses whichever OpenXR runtime is active. Supported paths: the headset vendor's runtime, by cable or
   over Wi-Fi, and a PC VR platform's runtime with its own streaming. The acceptance (§6) is measured over cable.
 - The new addon is `coypu_xr`: the rig, the controllers and their action map, the wrist panel, the VR tools,
@@ -136,7 +145,9 @@ Decision 4 is replaced by §3 here.
 - **Walkthrough**: teleport with an arc to valid ground, and snap turns. Valid ground is found by ray casts
   against collision built from the displayed terrain tiles and the nearby track, corridor and structure meshes.
   That collision is built from data the backend sent, as the heightfield mesh is (ADR 0007), and is used for
-  pointing only.
+  pointing only. In a project without terrain a level surface at the height of the nearest track is the ground, for a
+  ray that meets nothing else (T-326). It is not drawn. The tour draws a made-up ground there while it runs, which is
+  the same surface with gentle waves; neither is ever part of the project.
 - **Table-top**: the scene, scaled down (1:500 by default), on a virtual table at waist height, which the user
   turns, moves and scales with both hands. The floating origin applies to the table's own frame.
 - **Measuring**: two points picked by the ray. The panel shows the distance and its horizontal and vertical
@@ -146,6 +157,8 @@ Decision 4 is replaced by §3 here.
   a snapshot, and the head's pose as the viewpoint. It becomes a review topic through the same command the
   desktop uses (ADR 0028 §5), so it exports to BCF.
 
+- **A label points at the button that is drawn** (T-326). With the runtime's own controller model its named parts say
+  where the buttons are; a model that does not name them all gives way to Builder's own.
 - **What the buttons do** is one table, `XrActions` (T-313): the labels beside the controllers, the panel's Help, the
   manual's table and the tests read it. A new action of a controller is a row there and a binding in the action map.
 

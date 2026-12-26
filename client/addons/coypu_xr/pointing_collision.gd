@@ -59,6 +59,7 @@ var active := false
 var _sources: Array[Dictionary] = []  # {kind, provider}
 var _terrain_source := Callable()
 var _viewpoint_source := Callable()
+var _level: XrLevelGround
 var _entries := {}  # mesh instance id -> entry (see _entry_for)
 var _queue: Array[int] = []
 var _jobs := {}  # WorkerThreadPool task id -> mesh instance id
@@ -89,6 +90,15 @@ func add_source(kind: String, provider: Callable) -> void:
 ## The displayed terrain tiles: `source` is `() -> Array` of [TerrainTile] (the visible ones).
 func set_terrain_source(source: Callable) -> void:
 	_terrain_source = source
+
+
+## The ground of a project without terrain: what a ray meets that meets nothing else (T-326). Null: none.
+func set_level_ground(level: XrLevelGround) -> void:
+	_level = level
+
+
+func level_ground() -> XrLevelGround:
+	return _level
 
 
 ## Where the viewer is: `source` is `() -> Vector3`, render space in this node's frame (the head).
@@ -225,12 +235,49 @@ func remove_static(key: String) -> void:
 
 
 ## The nearest hit of the segment `from` → `to` (render space, this node's frame) on the terrain or a pointing body: `{position: Vector3,
-## normal: Vector3, entity_id: String, kind: String, distance: float}`, or an empty dictionary.
+## normal: Vector3, entity_id: String, kind: String, distance: float}`, or an empty dictionary. Where it meets neither, the level ground of a
+## project without terrain answers.
 func cast(from: Vector3, to: Vector3) -> Dictionary:
 	var best := body_cast(from, to)
 	var ground := terrain_cast(from, to)
 	if not ground.is_empty() and (best.is_empty() or float(ground["distance"]) < float(best["distance"])):
 		best = ground
+	return best if not best.is_empty() else level_cast(from, to)
+
+
+## The hit of the segment on the level ground, as [method cast] gives it, kind `level`; empty in a project with terrain.
+func level_cast(from: Vector3, to: Vector3) -> Dictionary:
+	return _level.cast(from, to) if _level != null else {}
+
+
+## The nearest hit of the segment on the sources' meshes themselves, whether their bodies are built or not, as [method cast] gives it. It
+## makes the triangles of each mesh the segment's box touches, so it is for a single question (where VR begins), not for each frame.
+func mesh_cast(from: Vector3, to: Vector3) -> Dictionary:
+	var best := {}
+	for source: Dictionary in _sources:
+		for item: Dictionary in (source["provider"] as Callable).call():
+			var root := item["node"] as Node3D
+			if root == null or not is_instance_valid(root) or not root.is_visible_in_tree():
+				continue
+			var parts: Array[Node] = root.find_children("*", "MeshInstance3D", true, false)
+			if root is MeshInstance3D:
+				parts.append(root)
+			for part: MeshInstance3D in parts:
+				if part.mesh == null or not part.is_visible_in_tree():
+					continue
+				var pose := world_local(part)
+				var a := pose.affine_inverse() * from
+				var b := pose.affine_inverse() * to
+				if part.mesh.get_aabb().grow(0.01).intersects_segment(a, b) == null:
+					continue
+				var triangles := part.mesh.generate_triangle_mesh()
+				var met := triangles.intersect_segment(a, b) if triangles != null else {}
+				if met.is_empty():
+					continue
+				var at := pose * (met["position"] as Vector3)
+				if best.is_empty() or from.distance_to(at) < float(best["distance"]):
+					best = {"position": at, "normal": (pose.basis * (met["normal"] as Vector3)).normalized(),
+						"entity_id": String(item["entity_id"]), "kind": String(source["kind"]), "distance": from.distance_to(at)}
 	return best
 
 

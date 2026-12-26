@@ -44,9 +44,9 @@ nejsou. Během VR totéž okno ukazuje obnovovací frekvenci, čas na jeden sní
    skupiny **Zobrazení** na kartě **Domů** (Home). Builder oznámí, že se musí znovu spustit v režimu VR, a
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
    projektem a stejným pohledem.
-3. **Nasaďte si brýle.** Stojíte tam, kde byla kamera na ploše počítače. Byla-li vysoko nad zemí, stojíte na zemi
-   v místě, na které se dívala; dívala-li se na kolej, stojíte vedle ní. Jakmile hlavu na okamžik zklidníte,
-   objeví se před vámi panel:
+3. **Nasaďte si brýle.** Stojíte vedle koleje a před sebou máte vlak. Není-li v projektu vlak, stojíte vedle koleje
+   nejblíž místu, na které se dívala kamera na ploše počítače. Jakmile hlavu na okamžik zklidníte, objeví se před
+   vámi panel:
 
    ![Uvítací panel ve VR: jízda v kabině, chůze, model na stole, ukázka ovládání a volby pohodlí](../img/30-vr-welcome.png)
 
@@ -69,6 +69,12 @@ Zpátky se vždy dostanete takto:
 Brýle si mezitím můžete sundat. Jedoucí vlak se zastaví a znovu ho rozjedete jen vy. Když brýle usnou, ukáže plocha
 počítače svůj vlastní pohled a čeká. Nasaďte si je znovu a prohlídka pokračuje sama: v kabině, při chůzi nebo u
 stolu, na místě, kde jste skončili, i s vaším měřením.
+
+**Software brýlí můžete kdykoli zavřít.** Builder pak opustí VR, zavře se a sám se znovu otevře na ploše počítače se
+stejným projektem a stejným pohledem. Změny, které jste neuložili, v něm zůstanou a dál budou neuložené.
+
+**Projekt bez terénu** má ve VR také rovnou zem, ve výšce koleje. Není vidět, ale můžete se na ni přesunout a umístit
+na ni poznámku.
 
 ## Průvodce
 
@@ -100,6 +106,9 @@ okraji karty ukazuje, kam se otočit.
 - **Brýle si můžete kdykoli sundat.** Průvodce pokračuje stejným krokem.
 - **Co v projektu není, to průvodce vynechá** a karta řekne proč: bez jízdy se soupravou není jízda v kabině, na
   silnici nejsou kolejnice, které by se daly měřit, a do projektu otevřeného jen pro čtení nejde uložit poznámka.
+
+V projektu bez terénu položí průvodce vymyšlenou, mírně zvlněnou zem. Je tam, jen dokud průvodce běží, a součástí
+projektu se nikdy nestane.
 
 Projekt změní jen poznámka a poslední krok její kapitoly nabídne, že ji zase smaže, i s dalšími, které jste
 s průvodcem uložili. Když smazat nejde, karta to řekne a nabídku ponechá. Skončíte-li průvodce dřív, nabízí to seznam
