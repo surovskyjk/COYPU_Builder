@@ -56,7 +56,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:584
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:586
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -4940,7 +4940,7 @@ msgstr ""
 msgid "Drape on the terrain"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:821
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:823
 msgid "Draped imagery is not compressed in this build."
 msgstr ""
 
@@ -6684,7 +6684,7 @@ msgstr ""
 msgid "Imagery (orthophoto)"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1020
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1022
 msgid "Imagery level %s has too many tiles to list; those tiles show without imagery."
 msgid_plural "Imagery levels %s have too many tiles to list; those tiles show without imagery."
 msgstr[0] ""
@@ -11976,7 +11976,7 @@ msgstr[1] ""
 msgid "Some depths and distances were not checked: the active rule pack gives no limit for them."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:816
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:818
 msgid "Some imagery could not be shown."
 msgstr ""
 
@@ -12532,7 +12532,7 @@ msgstr ""
 msgid "Terrain is a height surface; imagery is a picture laid on it."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1022
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1024
 msgid "Terrain level %s has too many tiles to list; showing coarser levels."
 msgid_plural "Terrain levels %s have too many tiles to list; showing coarser levels."
 msgstr[0] ""

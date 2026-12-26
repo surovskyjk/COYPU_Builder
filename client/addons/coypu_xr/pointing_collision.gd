@@ -18,7 +18,8 @@ extends Node3D
 ## A ray cast right after a placement or a shift would meet the body where it was, so each placement, and each shift, gives the server
 ## the body's transform at once ([method _sync]).
 ##
-## The faces are prepared on a worker thread (the triangles in the anchor's frame, cut into pieces of [constant PIECE_TRIANGLES]). The
+## The faces are prepared on a worker thread (the triangles in the anchor's frame, cut into pieces of [constant PIECE_TRIANGLES]), as a
+## high-priority task, so the ray meets the rails even while the engine's few ordinary places are taken by its shaders (F547). The
 ## main thread takes the mesh's arrays and makes the shapes, and spends at most [constant FRAME_BUDGET_USEC] µs a frame on it all: it
 ## starts a read or a shape only when its predicted cost fits in what is left of the frame's budget. The cost is predicted from the
 ## size (vertices read, triangles shaped) at the rate measured so far, which rises at once with a slower sample and falls slowly. The
@@ -448,7 +449,7 @@ func _start_reads(started: int) -> void:
 			_read_rate = _rated(_read_rate, float(took) / maxf(float(vertices), 1.0))
 		entry["anchor"] = Origin.render_to_base(placed.origin)
 		entry["state"] = "preparing"
-		var task_id := WorkerThreadPool.add_task(_prepare_job.bind(job), false, "pointing faces")
+		var task_id := WorkerThreadPool.add_task(_prepare_job.bind(job), true, "pointing faces")
 		_jobs[task_id] = [id, job]
 
 

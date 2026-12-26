@@ -101,13 +101,14 @@ def _write_record(target: Path, **fields) -> None:
 # --- the lock file ----------------------------------------------------------------------------------------
 
 
-def test_the_lock_is_a_record_beside_the_file_with_the_five_fields(tmp_path):
+def test_the_lock_is_a_record_beside_the_file_with_its_fields(tmp_path):
     target = tmp_path / "project.coypub"
     acquisition = lock.acquire(target)
     assert acquisition.held is not None and acquisition.holder is None
     assert lock.lock_path(target) == tmp_path / "project.coypub.lock"
     record = _record(target)
-    assert set(record) == {"pid", "host", "user", "time", "app_version"}
+    assert set(record) == {"pid", "host", "user", "time", "app_version", "started"}
+    assert record["started"] == discovery.process_started(os.getpid()) != ""
     assert (record["pid"], record["host"], record["app_version"]) == (
         os.getpid(),
         socket.gethostname(),
@@ -115,6 +116,34 @@ def test_the_lock_is_a_record_beside_the_file_with_the_five_fields(tmp_path):
     )
     lock.release(acquisition.held)
     assert not lock.lock_path(target).exists()
+
+
+def test_a_process_that_got_the_holders_number_later_does_not_keep_the_lock(tmp_path):
+    """After a restart the system may give the number of a killed backend to any program: its start differs. A
+    record without a start, of an older version, is judged by the number alone."""
+    target = tmp_path / "project.coypub"
+    parent = os.getppid()
+    started = discovery.process_started(parent)
+    assert started
+    for kept in ({"started": started}, {"started": ""}, {}, {"started": 7}):
+        _write_record(target, pid=parent, **kept)
+        found = lock.acquire(target)
+        assert found.held is None and found.holder is not None and found.holder.pid == parent, kept
+    _write_record(target, pid=parent, started=started + "1")
+    taken = lock.acquire(target)
+    assert taken.held is not None and taken.took_over is True
+    lock.release(taken.held)
+
+
+def test_the_start_of_a_process(tmp_path):
+    assert discovery.process_started(os.getpid()) == discovery.process_started(os.getpid()) != ""
+    assert discovery.process_started(0) == discovery.process_started(-1) == ""
+    proc = _spawn_holder(tmp_path / "project.coypub")
+    try:
+        pid = _await_editable(proc)
+        assert discovery.process_started(pid) not in ("", discovery.process_started(os.getpid()))
+    finally:
+        proc.communicate(timeout=30)
 
 
 def test_the_same_process_cannot_take_the_lock_twice(tmp_path):
