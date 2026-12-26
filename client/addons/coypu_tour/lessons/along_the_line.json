@@ -1,0 +1,86 @@
+{
+  "id": "along_the_line",
+  "title": "Things along the line",
+  "summary": "Place a lamp, let a rule put up a row of masts, run the checks and go to a place they found.",
+  "minutes": 4,
+  "works_in": "practice",
+  "steps": [
+    {
+      "id": "library",
+      "title": "Open the library",
+      "text": "[Library] holds what stands along a line: lamps, signs, shelters, benches, trees. Press it.",
+      "targets": ["command:model.library"],
+      "until": "library.shown",
+      "show_me": "command:model.library"
+    },
+    {
+      "id": "choose",
+      "title": "Choose a lamp",
+      "text": "Type street lamp into the search field. Then click the first one in the list.",
+      "targets": ["library.next", "command:model.library"],
+      "until": "item.chosen",
+      "show_me": "choose_lamp"
+    },
+    {
+      "id": "place",
+      "title": "Place it",
+      "text": "Press [Place], then click close beside the track, at most 20 m from it. The lamp keeps its place on the line, so it follows when you move the track. Esc stops placing.",
+      "targets": ["view.placing", "command:model.place"],
+      "requires": "item.chosen",
+      "until": "object.placed",
+      "show_me": "place_lamp"
+    },
+    {
+      "id": "rule",
+      "title": "Let a rule do the work",
+      "text": "Nobody places a hundred masts one by one. Press [Catenary]: a rule works out where the masts stand and hangs the wire on them.",
+      "targets": ["systems.catenary"],
+      "until": "dialog.rule",
+      "show_me": "open_masts"
+    },
+    {
+      "id": "masts",
+      "title": "Put the masts up",
+      "text": "A rule reads its limits, such as the longest span, from a rule pack: press the button with the example one. [Whole design] takes the line from end to end. Then press [Place].",
+      "targets": ["rule.next", "systems.catenary"],
+      "until": "masts.placed",
+      "show_me": "place_masts"
+    },
+    {
+      "id": "checks",
+      "title": "Check the line",
+      "text": "The app compares the line with a rule pack: radii, slopes, distances. It does so by itself after every change. [Run checks] does it at once: press it.",
+      "targets": ["checks.run", "checks.pack"],
+      "until": "checks.asked",
+      "show_me": "run_checks"
+    },
+    {
+      "id": "speed",
+      "title": "Ask too much of it",
+      "text": "Now ask for more than the line can give. In [Inspector] type 60 under [Line speed] and press Enter. The curves are too sharp for that speed, and the app finds it by itself.",
+      "targets": ["inspector.speed", "layers.line"],
+      "requires": "rules.active",
+      "until": "speed.found",
+      "show_me": "set_speed"
+    },
+    {
+      "id": "issues",
+      "title": "See what was found",
+      "text": "The button beside [Run checks] counts the issues: errors in red, warnings in amber. Press it to open the list.",
+      "targets": ["checks.count"],
+      "until": "issues.shown",
+      "show_me": "open_issues"
+    },
+    {
+      "id": "go",
+      "pictured": true,
+      "title": "Go to the place",
+      "text": "Click an issue in the list: under it you read what is wrong and by how much. [Go to] flies to the place.",
+      "targets": ["issues.next", "checks.count"],
+      "requires": "issues.any",
+      "until": "issue.visited",
+      "show_me": "go_to_issue"
+    }
+  ],
+  "end": "You can place things by hand and by a rule, and find what is wrong. Next a tram will run on your line."
+}

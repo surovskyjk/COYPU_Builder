@@ -132,6 +132,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     kontrola, spoje jako vlaky, tabulkové soubory a GTFS
 40. [Jak je to přesné?](40-accuracy.md) — k čemu čísla stačí, délky v mapě a ve skutečnosti, výškové systémy,
     vytyčovací tabulka
+41. [Průvodce](41-walkthrough.md) — lekce průvodce, který je v aplikaci: rozhlédnutí, vlastní trasa, řez a objemy,
+    co stojí podél trasy, vlaky a jízdní řády, výkresy a exporty, VR
 
 ---
 

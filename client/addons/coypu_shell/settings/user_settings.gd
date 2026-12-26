@@ -37,6 +37,8 @@ extends RefCounted
 ## The quantities' station-range breakpoints (T-214 B) are in `[quantities]`, per project: one track and its stations, at most
 ## [constant BREAKPOINT_PROJECTS_MAX] projects. They are the user's view of the quantities, never part of a project.
 ##
+## The tutorial's progress (T-323) is in `[tour]`: the ids of the finished lessons, and whether the Start card has offered it.
+##
 ## Where the files of a project's drawings were (F416) is in `[drawings]`: per project and source, their absolute paths, at most
 ## [constant DRAWINGS_MAX] sources. A project file keeps a drawing's name only, so a folder of this computer never goes with a project.
 
@@ -78,6 +80,7 @@ const REVIEW_AUTHOR_MAX := 200
 const QUANTITIES_SECTION := "quantities"
 const DRAWINGS_SECTION := "drawings"
 const DRAWINGS_MAX := 256
+const TOUR_SECTION := "tour"  # T-323
 const BREAKPOINT_PROJECTS_MAX := 64
 const BREAKPOINTS_MAX := 64
 const _BREAKPOINTS_KEY_PREFIX := "breakpoints_"
@@ -123,6 +126,9 @@ var _point_budget := 0  # T-314: the points of the scans drawn at once; 0 is the
 var _mesh_detail := -1  # T-319: how much of the photogrammetric meshes is drawn; -1 is the default of their addon
 var _source_boundaries := false  # View > Source boundaries (T-135 Part B)
 var _recent := PackedStringArray()
+var _tour_finished := PackedStringArray()  # T-323: the ids of the finished lessons of the tutorial
+var _tour_resume := ""  # T-323: where the tutorial goes on when the app starts again for VR
+var _tour_offered := false  # T-323: the Start card has offered the tutorial once
 var _limits := default_diagnostics_limits()  # T-144 C: mode -> {cant_mm, min_radius_m, gradient_permille}
 var _overpass_endpoint := OVERPASS_DEFAULT_ENDPOINT  # T-154 C: the Overpass server the OSM provider queries
 var _favourites := PackedStringArray()  # T-193: the library's favourite entries, by SHA-256
@@ -784,6 +790,42 @@ static func is_project_key(key: String) -> bool:
 	return true
 
 
+## The finished lessons of the tutorial (T-323), in the order they were finished.
+func tour_finished() -> PackedStringArray:
+	return PackedStringArray(_tour_finished)
+
+
+func set_tour_finished(lessons: PackedStringArray) -> void:
+	if lessons == _tour_finished:
+		return
+	_tour_finished = PackedStringArray(lessons)
+	changed.emit()
+
+
+## Whether the Start card has offered the tutorial to a new user already.
+func tour_offered() -> bool:
+	return _tour_offered
+
+
+## The lesson and step at which the app was left to start again for VR, `lesson:step`; empty when it was not.
+func tour_resume() -> String:
+	return _tour_resume
+
+
+func set_tour_resume(at: String) -> void:
+	if at == _tour_resume:
+		return
+	_tour_resume = at
+	changed.emit()
+
+
+func set_tour_offered(on: bool) -> void:
+	if on == _tour_offered:
+		return
+	_tour_offered = on
+	changed.emit()
+
+
 ## Writes the file. False when memory-only or when the write fails (the caller may carry on: a preference
 ## that cannot be stored is not worth interrupting the user for).
 func save() -> bool:
@@ -843,6 +885,12 @@ func save() -> bool:
 		var kept: Dictionary = _breakpoints[project_id]
 		config.set_value(QUANTITIES_SECTION, _BREAKPOINTS_KEY_PREFIX + project_id,
 			JSON.stringify({"track": kept["track"], "stations": Array(kept["stations"])}))
+	if not _tour_finished.is_empty():
+		config.set_value(TOUR_SECTION, "finished", ",".join(_tour_finished))
+	if not _tour_resume.is_empty():
+		config.set_value(TOUR_SECTION, "resume", _tour_resume)
+	if _tour_offered:
+		config.set_value(TOUR_SECTION, "offered", true)
 	var err := config.save(_path)
 	if err != OK:
 		push_warning("UserSettings: could not write %s (%s)" % [_path, error_string(err)])
@@ -923,6 +971,16 @@ func _load() -> void:
 			continue
 		if section == DRAWINGS_SECTION:
 			_load_drawing(key, value)
+			continue
+		if section == TOUR_SECTION:
+			if key == "finished":
+				for lesson in _unquoted(value).split(",", false):
+					if lesson.is_valid_identifier() and not _tour_finished.has(lesson):
+						_tour_finished.append(lesson)
+			elif key == "resume":
+				_tour_resume = _unquoted(value)
+			elif key == "offered":
+				_tour_offered = value == "true"
 			continue
 		if section == REVIEW_SECTION:
 			if key == "author":

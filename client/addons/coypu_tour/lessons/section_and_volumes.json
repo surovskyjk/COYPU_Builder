@@ -1,0 +1,80 @@
+{
+  "id": "section_and_volumes",
+  "title": "Section and volumes",
+  "summary": "Read the cross-section, change it in one part of the line, build again and count the material.",
+  "minutes": 4,
+  "works_in": "practice",
+  "steps": [
+    {
+      "id": "ground",
+      "title": "Give the line some ground",
+      "text": "There is nothing to dig yet: this project has no terrain. Press [Show me]: the app lays a piece of made-up ground under the line and builds the line again. In your own project you bring real ground in with [Import…].",
+      "targets": ["view"],
+      "requires": "corridor.built",
+      "until": "ground.laid",
+      "show_me": "lay_ground"
+    },
+    {
+      "id": "cross",
+      "title": "Cut the line across",
+      "text": "[Cross-section] shows the line cut across at one place: the rails, the slab they lie in and the ground, which the slopes meet on both sides. Press it.",
+      "targets": ["command:corridor.cross_section"],
+      "requires": "corridor.built",
+      "until": "cross.shown",
+      "show_me": "command:corridor.cross_section"
+    },
+    {
+      "id": "along",
+      "title": "Move the cut",
+      "text": "The cut stands where you point. Move the mouse along the [Profile] and watch the cross-section follow.",
+      "targets": ["profile.plot", "tab.profile"],
+      "requires": "corridor.built",
+      "until": "cross.moved",
+      "show_me": "read_profile"
+    },
+    {
+      "id": "split",
+      "title": "Divide the line",
+      "text": "To change only a part of the line, make that part a region of its own. [Split at cursor] cuts the region in two at the place you pointed at last.",
+      "targets": ["regions.split", "layers.line"],
+      "requires": "corridor.built",
+      "until": "regions.two",
+      "show_me": "split_region"
+    },
+    {
+      "id": "depth",
+      "title": "Make one part deeper",
+      "text": "Open the list of parameters of the second region and find formation_depth: how far the bottom of the slab, the formation, lies under the top of the rail. Type 0.9 m in place of 0.7 m and press Enter. An empty field keeps the section's own value.",
+      "targets": ["regions.depth", "layers.line"],
+      "requires": "regions.two",
+      "until": "depth.changed",
+      "show_me": "change_depth"
+    },
+    {
+      "id": "rebuild",
+      "title": "Build again",
+      "text": "The track body still has the old shape. Press [Build corridor]: only the changed places are computed.",
+      "targets": ["command:corridor.build"],
+      "requires": "corridor.built",
+      "until": "corridor.fresh",
+      "show_me": "command:corridor.build"
+    },
+    {
+      "id": "compute",
+      "title": "Count the material",
+      "text": "Press [Compute quantities]. The app measures the whole line: cut and fill, the slab, the rails.",
+      "targets": ["quantities.compute"],
+      "requires": "corridor.built",
+      "until": "quantities.fresh",
+      "show_me": "compute_quantities"
+    },
+    {
+      "id": "table",
+      "pictured": true,
+      "title": "Read the table",
+      "text": "Each row is one kind of work: the earth to dig out and to fill up, the layers, the rails. The part you made 20 cm deeper takes about a quarter more slab in each metre than the rest. After a change of the line a dot beside the button says that the numbers are old: then compute again.",
+      "targets": ["quantities.table", "quantities.toggle"]
+    }
+  ],
+  "end": "You can change one part of the line and see what it costs in material. Next you will put things along the line."
+}

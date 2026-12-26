@@ -113,7 +113,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	(_shell as Node if _shell != null else self as Node).add_child(_dialog)
 	(_shell as Node if _shell != null else self as Node).add_child(_region_offer)
 	_region_offer.setup(Callable(self, "_send"))
-	_region_offer.added.connect(func(id: String) -> void: await build(id))
+	_region_offer.added.connect(func(id: String) -> void:
+		_reload_inspector()  # the design's first region (T-323): the Inspector may still say that there is none
+		await build(id))
 	_view.build_requested.connect(func() -> void: build(_view.design_id()))
 	_view.station_stepped.connect(_on_station_stepped)
 	_view.link_clicked.connect(_on_link_clicked)

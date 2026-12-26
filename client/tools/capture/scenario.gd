@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -221,6 +221,8 @@ var run_plans: Dictionary = {}
 var section_tables: Dictionary = {}
 ## T-311: the pictures of the timetables as tables (see [TimetableCapture]); empty when the file has none.
 var timetable: Dictionary = {}
+## T-323: the pictures of the tutorial's steps (see [TourCapture]); empty when the file has none.
+var tour: Dictionary = {}
 var vr_first_use: Dictionary = {}
 ## T-324: the window *Connect a headset* over made-up facts: `{way}`, "cable" or "wireless".
 var headset_helper: Dictionary = {}
@@ -803,7 +805,11 @@ func _read(root: Dictionary) -> void:
 			_read_section_tables(root["section_tables"] as Dictionary)
 		else:
 			_errors.append("section_tables must be an object")
-
+	if root.has("tour"):
+		if root["tour"] is Dictionary:
+			_read_tour(root["tour"] as Dictionary)
+		else:
+			_errors.append("tour must be an object")
 	if root.has("timetable"):
 		if root["timetable"] is Dictionary:
 			_read_timetable(root["timetable"] as Dictionary)
@@ -2129,6 +2135,18 @@ func _read_timetable(raw: Dictionary) -> void:
 	if not raw.get("stops") is Array or (raw["stops"] as Array).size() < 2:
 		_errors.append("timetable: stops must name two stops or more")
 	timetable = raw
+
+
+## T-323: `tour` names the steps to picture, `{name, lesson, step}` each, in the order of the lessons; `start` pictures the Start card.
+func _read_tour(raw: Dictionary) -> void:
+	_reject_unknown_keys("tour", raw, ["start", "preset", "pictures"] as Array[String])
+	if not raw.get("pictures") is Array:
+		_errors.append("tour: pictures must be a list")
+		return
+	for picture: Variant in raw["pictures"]:
+		if not picture is Dictionary or not (picture as Dictionary).has_all(["name", "lesson", "step"]):
+			_errors.append("tour: a picture needs a name, a lesson and a step")
+	tour = raw
 
 
 ## T-313: `vr_first_use` pictures VR through the scripted headset: the cab at the run's `time_s`, the walk and the table at `station_m`. With
