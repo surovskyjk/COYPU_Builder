@@ -650,13 +650,14 @@ FOR_READING_WARNING = (
 )
 """The warning of a read-only open (`project.open` with `read_only`, the assistant's read-only open)."""
 STALE_LOCK_WARNING = "'{name}': its lock was left by {holder}, which has stopped; the lock is taken over"
-"""The warning an open or a save gives when it takes over the lock of a process that has stopped."""
+"""The warning an open or a save gives when it takes over the lock of a process of another user that has
+stopped. This user's own is taken over in silence: the app ends its backend at every exit, which leaves one."""
 UNREADABLE_LOCK_HOLDER = "a process whose lock record is unreadable"
 READ_ONLY_REFUSAL = "'{name}' is open read-only: {why}, so '{method}' is refused"
 
 
 def _lock_warnings(name: str, acquisition: project_lock.Acquisition) -> tuple[str, ...]:
-    if not acquisition.took_over:
+    if not acquisition.took_over or (acquisition.previous is not None and project_lock.own(acquisition.previous)):
         return ()
     who = UNREADABLE_LOCK_HOLDER if acquisition.previous is None else acquisition.previous.describe()
     return (STALE_LOCK_WARNING.format(name=name, holder=who),)
@@ -5913,7 +5914,9 @@ def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> Hand
     trainset = project.trainsets.get(req.trainset_id)
     if trainset is None:
         raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown trainset_id '{req.trainset_id}'")
-    return msgspec.to_builtins(_trainset_dto(trainset)), {}
+    # The id asked for, which is the project's key: an old file may hold another one inside the trainset.
+    dto = msgspec.structs.replace(_trainset_dto(trainset), trainset_id=req.trainset_id)
+    return msgspec.to_builtins(dto), {}
 
 
 # --- variants, status, stages and property sets (T-167) ---------------------------------------------------
