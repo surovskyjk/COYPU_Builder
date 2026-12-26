@@ -18,6 +18,7 @@ from shapely.geometry import Polygon
 from coypu_design.sections.evaluate import (
     CorridorDesign,
     SectionRegion,
+    check_regions,
     earthwork_surface,
     section_at,
 )
@@ -364,6 +365,28 @@ def test_a_transition_moves_the_depths_and_needs_the_same_zones():
     to = [6.0 * depth + 1.5 * depth**2 for depth in (0.35, (0.35 + 1.0) / 2.0, 1.0)]
     assert areas == pytest.approx(to, abs=0.25)
     assert areas[0] < areas[1] < areas[2]
+
+
+def test_a_depth_follows_a_table_along_the_track_and_is_refused_where_it_passes_the_next():
+    """T-320 with T-322: `frost` runs from 0.7 m to 2 m, so the capping layer from 0.35 m to 1 m."""
+    line = straight(100.0)
+    table = {"frost": ((0.0, "0.7 m"), (100.0, "2 m"))}
+    heights = ground(190.0, 0.0, 0.0)
+    varying = CorridorDesign(line, (whole(line, load(text()), parameter_profiles=table),), heights=heights)
+    for station, frost in ((0.0, 0.7), (50.0, 1.35), (100.0, 2.0)):
+        fixed = whole(line, load(text()), parameter_overrides={"frost": f"{frost} m"})
+        held = section_at(CorridorDesign(line, (fixed,), heights=heights), station)
+        found = section_at(varying, station)
+        assert found.fill_zones[0].area == pytest.approx(held.fill_zones[0].area, abs=TOL)
+        assert found.fill_zones[1].area == pytest.approx(held.fill_zones[1].area, abs=TOL)
+    swept = sweep(varying).sections
+    areas = [item.fill_zones[0].area for item in swept]
+    assert areas == sorted(areas)
+    for item in swept:
+        assert sum(zone.area for zone in item.fill_zones) == pytest.approx(item.fill_area, abs=TOL)
+    deep = {"frost": ((0.0, "0.7 m"), (100.0, "5 m"))}  # past the 2 m of the next zone
+    with pytest.raises(SectionError, match="'core' is not deeper"):
+        check_regions(CorridorDesign(line, (whole(line, load(text()), parameter_profiles=deep),)))
 
 
 def test_the_depths_count_from_the_bottom_of_the_sub_ballast():

@@ -9,7 +9,7 @@ matches without a second lookup.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final
 
@@ -42,6 +42,26 @@ class Pairs:
     used: np.ndarray  # (n - 1,) bool: the pairs the volume sums
 
 
+@dataclass(frozen=True, eq=False)
+class Course:
+    """How a quantity per length that changes along the track runs (T-320): its rate at stations in order,
+    straight between them, in any unit. A split shares the quantity by it. Never on the wire."""
+
+    stations: np.ndarray  # (n,) float64
+    rates: np.ndarray  # (n,) float64
+
+    def over(self, lo: float, hi: float, without: Iterable[tuple[float, float, float]] = ()) -> float:
+        """The rate's integral over `[lo, hi]`, less the share of each range of `without` inside it."""
+        inside = ((max(lo, a), min(hi, b), share) for a, b, share in without)
+        gone = (share * self._between(a, b) for a, b, share in inside if b > a)
+        return self._between(lo, hi) - math.fsum(gone)
+
+    def _between(self, lo: float, hi: float) -> float:
+        s = self.stations
+        at = np.concatenate([[lo], s[(s > lo) & (s < hi)], [hi]])
+        return float(np.trapezoid(np.interp(at, s, self.rates), at))
+
+
 @dataclass(frozen=True)
 class Other:
     """What a record's quantity is by another value of the measuring rule it depends on (T-322, `rules`),
@@ -57,9 +77,10 @@ class Quantity:
     """One quantity of one entity: its code, dimension and SI value, where it lies, and its facts. `pairs`
     is set on a volume by average end area and is not compared. `without` holds the ranges a quantity per
     length is not measured over, each `(from, to, share)` with the share of it that is left out (T-297), so
-    that a split gives each part its own length. `basis` is the value of the project's measuring rule that
-    `value` is measured by, empty for a quantity no rule changes; `other` holds the quantity by the rule's
-    other values, and `sleepers` says whose volume a bed's sleepers have (T-322, `rules`)."""
+    that a split gives each part its own length. `course` is set where such a quantity changes along the
+    track (T-320). `basis` is the value of the project's measuring rule that `value` is measured by, empty
+    for a quantity no rule changes; `other` holds the quantity by the rule's other values, and `sleepers`
+    says whose volume a bed's sleepers have (T-322, `rules`)."""
 
     entity_id: str
     lineage: str
@@ -80,6 +101,7 @@ class Quantity:
     sleepers: str = ""
     without: tuple[tuple[float, float, float], ...] = field(default=(), compare=False, repr=False)
     pairs: Pairs | None = field(default=None, compare=False, repr=False)
+    course: Course | None = field(default=None, compare=False, repr=False)
 
 
 JUNCTION_BED: Final = "layer.ballast.volume"

@@ -37,3 +37,6 @@ class TrackRangeDTO(msgspec.Struct, frozen=True):
     # with no ballast.
     ballast_half_width_m: float = 0.0
     ballast_run: float = 0.0
+    # What the sections' own ballast beds along the whole track are made from (T-320), "" with none: another
+    # text means another drawn bed, though the sizes above are a section's plain ones.
+    beds_key: str = ""

@@ -360,6 +360,7 @@ def _track_nodes(
             spacing_m=TRACK_SPACING_M,
             excluded=excluded,
             ranges=track_detail.ranges_of(project, row.id, alignment),
+            beds=track_detail.beds_under(project, row.id, alignment),
         )
         children = []
         for chunk_index in range(layout.chunk_count):

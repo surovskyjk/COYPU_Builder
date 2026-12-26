@@ -101,6 +101,28 @@ async def test_a_streets_section_gives_its_carriageway_edges_and_the_rest_the_mo
     assert spans[1][2] == pytest.approx(LANE_M, abs=1e-9) and spans[1][3] == pytest.approx(LANE_M, abs=1e-9)
 
 
+async def test_a_table_cuts_the_street_at_its_points_and_keeps_the_widest_and_the_narrowest():
+    """T-320: 2.25 m up to 200 m, 3.45 m from 300 m to 500 m, and 3 m from 501 m on."""
+    session, ids = await _project()
+    await _assign(session, ids["trolleybus"], 0.0, LENGTH_M)
+    region = (await ok(session, "design.get", {"design_id": ids["trolleybus"]}))["section_regions"][0]
+    points = [(200.0, "2.25 m"), (300.0, "3.45 m"), (500.0, "3.45 m"), (501.0, "3 m")]
+    region["parameter_overrides"] = {}
+    region["parameter_profiles"] = {"lane_width": [{"station": s, "value": v} for s, v in points]}
+    await ok(session, "section.assign", {"design_id": ids["trolleybus"], "regions": [region]})
+    spans = await _spans(session, ids["trolleybus"])
+    assert spans[0] == (0.0, 200.0, pytest.approx(2.25), pytest.approx(2.25))
+    (wide,) = [k for k, span in enumerate(spans) if span[:2] == (300.0, 500.0)]
+    assert spans[wide][2:] == (pytest.approx(3.45), pytest.approx(3.45))
+    assert spans[-1] == (501.0, pytest.approx(LENGTH_M), pytest.approx(3.0), pytest.approx(3.0))
+    ramp = spans[1:wide]
+    assert [a[1] for a in spans[:-1]] == [b[0] for b in spans[1:]]
+    assert len(ramp) == 13 and [span[2] for span in ramp] == sorted(span[2] for span in ramp)
+    for lo, hi, left, _right in ramp:  # each piece as wide as the street in it
+        assert 2.25 + 0.012 * (lo - 200.0) - 1e-6 <= left <= 2.25 + 0.012 * (hi - 200.0) + 1e-6
+    assert (ramp[0][2], ramp[-1][2]) == pytest.approx((2.25, 3.45), abs=1e-4)
+
+
 async def _project_section(session: Session, lane_m: float) -> str:
     """A copy of `trolleybus_road` the project holds, with its lane width set; its name."""
     listed = await ok(session, "section.list")

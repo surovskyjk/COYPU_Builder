@@ -5518,6 +5518,30 @@ msgstr "„{surface}“ není povrch, na který lze úsek napojit: zadejte „st
 msgid "section.daylights_differ"
 msgstr "Svahy k terénu v řezech „{first}“ a „{second}“ jsou sestaveny různě, proto mezi nimi nelze vytvořit přechod: vložte mezi ně samostatný úsek"
 
+#. the length that eases the steps of '{name}' must be a length of at least 0
+msgid "section.ease_length"
+msgstr "délka, na které se skoky „{name}“ vyrovnají, musí být délka alespoň 0"
+
+#. '{name}' takes no easing: it names a type, or it follows the real second track
+msgid "section.ease_stepless"
+msgstr "„{name}“ nelze vyrovnat: je to název typu, nebo se řídí skutečnou druhou kolejí"
+
+#. '{name}' is not a parameter, so its steps cannot be eased
+msgid "section.ease_unknown"
+msgstr "„{name}“ není parametr, jeho skoky tedy nelze vyrovnat"
+
+#. '{component}' ends at '{name}', which is no other component
+msgid "section.ends_at_unknown"
+msgstr "„{component}“ končí na „{name}“, což není jiná součást"
+
+#. a point of '{component}' falls to a level: only a point between two others takes that, in a component attached to an axis, and no other rule places it or the next one
+msgid "section.falls_to_place"
+msgstr "bod součásti „{component}“ klesá na výšku jiného bodu: to může jen bod mezi dvěma dalšími, v součásti připojené k ose, a jeho ani následující bod nesmí umisťovat jiné pravidlo"
+
+#. a point of '{component}' falls to point {point} of '{name}', which is no point of another component on one side
+msgid "section.falls_to_unknown"
+msgstr "bod součásti „{component}“ klesá na bod {point} součásti „{name}“, což není bod jiné součásti na jedné straně"
+
 #. the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them
 msgid "section.fill_break_berms"
 msgstr "Pravidlo násypu {side?left=vlevo|right=vpravo|both=na obou stranách} má lom svahu (break_height) i lavičky (berm_every_m): zadejte jen jedno z nich"
@@ -5582,6 +5606,46 @@ msgstr "Změněná hodnota „{name}“: {reason:keyed}"
 msgid "section.parameter_wrong"
 msgstr "Parametr „{name}“ řezu „{section}“: {reason:keyed}"
 
+#. region {region}: '{name}' has {count} points; a table holds 1 to {limit}
+msgid "section.profile_count"
+msgstr "úsek {region}: „{name}“ má {count} bodů; tabulka má 1 až {limit}"
+
+#. region {region}: the value of '{name}' at {station:.3f} m is {found}, but the parameter is {wanted}
+msgid "section.profile_dimension"
+msgstr "úsek {region}: hodnota „{name}“ v {station:.3f} m je {found}, ale parametr je {wanted}"
+
+#. region {region}: the value of '{name}' at {station:.3f} m names '{used}'; write a number with its unit
+msgid "section.profile_names"
+msgstr "úsek {region}: hodnota „{name}“ v {station:.3f} m se odkazuje na „{used}“; zadejte číslo s jednotkou"
+
+#. region {region}: the stations of '{name}' must rise from point to point; the one at {station:.3f} m does not
+msgid "section.profile_order"
+msgstr "úsek {region}: staničení bodů „{name}“ musí od bodu k bodu růst; v {station:.3f} m neroste"
+
+#. region {region}: '{name}' has both one value of its own and values along the track: keep one of them
+msgid "section.profile_overridden"
+msgstr "úsek {region}: „{name}“ má vlastní hodnotu i hodnoty podél koleje: ponechte jen jedno"
+
+#. region {region}: the section cannot take the value of '{name}' at {station:.3f} m: {reason}
+msgid "section.profile_refused"
+msgstr "úsek {region}: řez nemůže přijmout hodnotu „{name}“ v {station:.3f} m: {reason}"
+
+#. region {region}: '{name}' is the distance of the two tracks, which follows the real second track: it takes no values along the track
+msgid "section.profile_spacing"
+msgstr "úsek {region}: „{name}“ je osová vzdálenost kolejí, která se řídí skutečnou druhou kolejí: hodnoty podél koleje nepřijímá"
+
+#. region {region}: '{name}' names a type, which cannot change gradually: start a new region instead
+msgid "section.profile_type"
+msgstr "úsek {region}: „{name}“ je název typu, který se nemůže měnit postupně: začněte nový úsek"
+
+#. region {region}: '{section}' has no parameter '{name}' to give values to
+msgid "section.profile_unknown"
+msgstr "úsek {region}: „{section}“ nemá parametr „{name}“, kterému by šlo zadat hodnoty"
+
+#. region {region}: the value of '{name}' at {station:.3f} m: {reason}
+msgid "section.profile_value"
+msgstr "úsek {region}: hodnota „{name}“ v {station:.3f} m: {reason}"
+
 #. the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count
 msgid "section.quantity_unit"
 msgstr "Množství „{name}“ má veličinu {dimension:word}, což není délka, plocha, objem, hmotnost ani počet"
@@ -5605,6 +5669,10 @@ msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá ko
 #. region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section of one track is laid there
 msgid "section.second_track_missing"
 msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá kolej; leží tam řez jedné koleje"
+
+#. '{name}' of '{section}' is {value:g}; it must lie between 0 and 1
+msgid "section.share_range"
+msgstr "„{name}“ řezu „{section}“ je {value:g}; musí ležet mezi 0 a 1"
 
 #. the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3
 msgid "section.sleeper_volume"
@@ -5641,6 +5709,10 @@ msgstr "Bod součásti „{component}“ hledá cíl {side?left=vlevo|right=vpra
 #. no design '{design}' in the active variant
 msgid "section.targets_unknown_design"
 msgstr "V aktivní variantě není návrh „{design}“"
+
+#. a point of '{component}' has a tilt: only a point of a component on the track plane that no target or other point places takes one
+msgid "section.tilt_place"
+msgstr "bod součásti „{component}“ má tilt: ten může mít jen bod součásti v rovině koleje, který neumisťuje cíl ani jiný bod"
 
 #. the parameter '{name}' takes one of these names: {options}
 msgid "section.track_type"

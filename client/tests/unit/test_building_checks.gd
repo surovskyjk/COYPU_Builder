@@ -6,7 +6,7 @@ const _CHECKS: Array[String] = [
 	"track_spacing.station_min", "radius.station.min", "radius.at_platform.min", "gradient.station.max", "gradient.at_platform.max",
 	"platform.edge_height", "platform.edge_offset", "ballast.depth", "ballast.crown", "free_space.obstacle", "track_end.buffer_stop",
 	"crossing.speed", "crossing.protection", "crossing.angle", "crossing.road_width", "crossing.road_gradient",
-	"crossing.equipment_distance",
+	"crossing.equipment_distance", "track.welded_radius",
 ]
 const _ARGS := {"design": "d-1", "at": 1234.5, "other": "d-2", "object": "o-1", "road": "r-1", "bound": "min", "reach": 10.0}
 
@@ -26,6 +26,25 @@ func test_every_check_has_a_name_and_a_sentence_with_every_place_filled() -> voi
 		assert_str(sentence).append_failure_message(check).is_not_equal("english")
 		assert_bool(sentence.contains("{") or sentence.is_empty()).append_failure_message(sentence).is_false()
 	assert_str(ChecksSession.check_title("unknown.check")).is_equal("unknown.check")
+
+
+func test_welded_rail_says_which_sleepers_need_an_anchor() -> void:
+	for note: String in ["anchor_1:every sleeper", "anchor_2:every second sleeper", "anchor_3:every third sleeper"]:
+		var item := _item("track.welded_radius", 250.0, 290.0, "m")
+		item["key"] = "check.track.welded_radius." + note.get_slice(":", 0)
+		assert_str(ChecksSession.sentence(item)).contains(note.get_slice(":", 1)).contains(Fmt.station(1234.5))
+	assert_str(ChecksSession.value_text(_item("track.welded_radius", 189.9, 190.0, "m"))).is_equal("189.9 m, limit 190 m")
+
+
+func test_the_least_radii_name_the_sleepers_they_belong_to_and_those_laid() -> void:
+	var item := _item("track.welded_radius", 667.0, 0.0, "mm", {"design": "d", "at": 0.0, "region": 2, "own_sleeper": "concrete_mono",
+		"own_spacing_mm": 600.0, "own_rail": "rail_heavy", "sleeper": "timber", "spacing_mm": 667.0, "rail": "rail_medium"})
+	item["key"] = "check.track.welded_radius.other_sleepers"
+	item["limit"] = null
+	assert_str(ChecksSession.sentence(item)).is_equal(
+		"The least radii of region 2 belong to concrete sleepers 600 mm apart with the heavy rail; check them for "
+		+ "timber sleepers 667 mm apart with the medium rail")
+	assert_str(ChecksSession.value_text(item)).is_equal("667.0 mm")
 
 
 func test_a_sentence_names_the_station_and_the_road() -> void:

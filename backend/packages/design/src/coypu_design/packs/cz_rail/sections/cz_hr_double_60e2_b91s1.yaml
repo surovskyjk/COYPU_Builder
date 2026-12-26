@@ -34,6 +34,23 @@ parameters:
   ballast_min_depth: 350 mm
   ballast_crown: 1.7 m
   ballast_slope: "1:1.25"
+  # the bed in a curve: on the outer side, welded rail (1; 0 is jointed track) takes a crown wider by
+  # bed_widening below radius_basic, and one raised at its edge by bed_heaping as well below radius_widened;
+  # below radius_heaped the sleepers need anchors, on every third, every second or every one; the radii are
+  # those of this section's own sleepers, spacing and rail: change them with it
+  welded_rail: "1"
+  bed_widening: 50 mm
+  bed_heaping: 100 mm
+  radius_basic: 480 m
+  radius_widened: 430 m
+  radius_heaped: 290 m
+  radius_anchor_3: 240 m
+  radius_anchor_2: 220 m
+  radius_anchor_1: 190 m
+  # with steel Y sleepers, which take no anchors and leave the bed as it is
+  radius_steel_y: 150 m
+  # the length over which the bed changes from one shape to the next
+  bed_run_out: 5 m
   # formation (PTŽS, the top of the sub-ballast)
   crossfall: 5 %
   cess_min: 0.55 m
@@ -62,15 +79,57 @@ parameters:
   # formation's high side
   formation_depth: sleeper_bottom_depth + ballast_min_depth + rail_head_half * crossfall
   mid: track_spacing / 2
-  # the inner side of each bed: up to mid in a common bed, else its own shoulder and slope
   common_bed_to: 5.5 m
-  beds_apart: if track_spacing > common_bed_to then 1 else 0
-  crown_in: if track_spacing > common_bed_to then ballast_crown else mid
-  toe_out: (formation_depth - sleeper_top_depth + ballast_crown * ballast_slope) / (ballast_slope - crossfall)
-  trough_inner: max(cable_offset, toe_out + trough_gap)
+  # the crown's outer edge in a curve, seen from the track: how much wider it is, and how much higher; each
+  # track by its own radius, so the same names with _2 are the second track's
+  changes: if welded_rail > 0.5 and sleeper_type != steel_y and curve_radius > 0 m then 1 else 0
+  widened: if changes > 0 and curve_radius < radius_basic then bed_widening else 0 m
+  raised: if changes > 0 and curve_radius < radius_widened then bed_heaping else 0 m
+  changes_2: if welded_rail > 0.5 and sleeper_type != steel_y and other_curve_radius > 0 m then 1 else 0
+  widened_2: if changes_2 > 0 and other_curve_radius < radius_basic then bed_widening else 0 m
+  raised_2: if changes_2 > 0 and other_curve_radius < radius_widened then bed_heaping else 0 m
+  wider_l: if other_curve_side < 0 then widened_2 else 0 m
+  higher_l: if other_curve_side < 0 then raised_2 else 0 m
+  wider_r: if curve_side > 0 then widened else 0 m
+  higher_r: if curve_side > 0 then raised else 0 m
+  # the same at the edges between the tracks: the own track's left one, and the second's right one
+  wider_in_l: if curve_side < 0 then widened else 0 m
+  raised_in_l: if curve_side < 0 then raised else 0 m
+  wider_in_r: if other_curve_side > 0 then widened_2 else 0 m
+  raised_in_r: if other_curve_side > 0 then raised_2 else 0 m
+  # the inner side of each bed: bed_split 0 is one common bed, 1 two beds with a crown and a slope each, and
+  # between them the notch opens from the middle; a region sets it freely, or by a table along the track
+  bed_split: if track_spacing > common_bed_to then 1 else 0
+  # how far each crown's end goes back from the middle to its own edge, and how far its slope is drawn
+  # to be cut at the other bed or at the formation; where one track is laid, neither bed has an inner side
+  crown_back: if track_spacing > 0 m then bed_split else 1
+  slope_in: if track_spacing > 0 m then 5 m else 0 m
+  edge_in_l: min(ballast_crown + wider_in_l, mid)
+  higher_in_l: if track_spacing > 0 m then raised_in_l else 0 m
+  edge_in_r: min(ballast_crown + wider_in_r, mid)
+  higher_in_r: if track_spacing > 0 m then raised_in_r else 0 m
+  # the outer toe of the basic bed, and how much further out the wider or raised one ends; the path beside it
+  # keeps its width
+  toe_basic: (formation_depth - sleeper_top_depth + ballast_crown * ballast_slope) / (ballast_slope - crossfall)
+  toe_more_l: (higher_l + wider_l * ballast_slope) / (ballast_slope - crossfall)
+  toe_more_r: (higher_r + wider_r * ballast_slope) / (ballast_slope - crossfall)
+  toe_out: toe_basic + toe_more_r
+  toe_out_2: toe_basic + toe_more_l
+  trough_basic: max(cable_offset, toe_basic + trough_gap)
+  trough_inner: trough_basic + toe_more_r
   trough_outer: trough_inner + trough_width
-  edge_out: round(max(edge_outer, toe_out + cess_min, trough_outer) + 0.0249 m, 0.05 m)
-  edge_out_2: round(max(edge_outer, toe_out + cess_min) + 0.0249 m, 0.05 m)
+  edge_out: round(max(edge_outer, toe_basic + cess_min, trough_basic + trough_width) + 0.0249 m, 0.05 m) + toe_more_r
+  edge_out_2: round(max(edge_outer, toe_basic + cess_min) + 0.0249 m, 0.05 m) + toe_more_l
+ease:
+  # a change of the bed's shape along the track is spread over bed_run_out, on the narrower bed's side
+  wider_l: bed_run_out
+  higher_l: bed_run_out
+  wider_r: bed_run_out
+  higher_r: bed_run_out
+  wider_in_l: bed_run_out
+  raised_in_l: bed_run_out
+  wider_in_r: bed_run_out
+  raised_in_r: bed_run_out
 other_track:
   target: other_track
   side: either
@@ -114,55 +173,80 @@ components:
       - code: formation_edge
         dx: edge_out
         dy: -crossfall * edge_out - formation_depth
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast_in
     side: left
     plane: track
+    ends_at: [ballast_in_2, formation_in, formation_in_2]
     points:
       - code: ballast_axis
         dx: 0 m
         dy: -sleeper_top_depth
+      - code: ballast_end_in
+        dx: min(sleeper_length / 2, mid)
+        dy: -sleeper_top_depth
+      # the crown's own edge; from here the higher of two beds runs down to the crown of the lower, which goes
+      # on level to the offset where its slope begins
+      - code: ballast_edge
+        dx: edge_in_l
+        dy: higher_in_l - sleeper_top_depth
+        tilt: {rising: welded_rail, falling: "0"}
+      - code: ballast_step
+        dx: edge_in_l + 5 m
+        dy: higher_in_l - sleeper_top_depth - 5 m * ballast_slope
+        tilt: {rising: "0", falling: "0"}
+        falls_to: {component: ballast_in_2, point: 2, back: crown_back}
       - code: ballast_mid
-        dx: crown_in
+        dx: mid
         dy: -sleeper_top_depth
       - code: ballast_foot
-        # down its slope to the formation, or to the ridge in a common bed
-        dx: crown_in + 1 m
-        dy: -sleeper_top_depth - 1 m * ballast_slope
-        extend_to: {component: formation_in, link: 0, within: true}
+        dx: mid + slope_in
+        dy: -sleeper_top_depth - slope_in * ballast_slope
+        tilt: {rising: "0", falling: "0"}
     links:
       - {from: 0, to: 1, code: top}
-      - {from: 1, to: 2, code: top, when: beds_apart}
+      - {from: 1, to: 2, code: top}
+      - {from: 2, to: 3, code: top}
+      - {from: 3, to: 4, code: top}
+      - {from: 4, to: 5, code: top}
+  # the formation between the two beds, where neither covers it; in a common bed, only the ridge
   - id: path_in
     side: left
-    attach: formation_ridge
     plane: level
+    ends_at: [ballast_in, ballast_in_2, ballast_out, ballast_out_2]
     points:
-      - dx: 0 m
-        dy: 0 m
-      - dx: 0 m
-        dy: 0 m
-        meets: {component: ballast_in, point: 2}
+      - code: ballast_side
+        dx: 0 m
+        dy: -formation_depth
+      - dx: mid
+        dy: crossfall * mid - formation_depth
+        meets: {component: formation_in, point: 1}
     links:
-      - {from: 0, to: 1, code: top, when: beds_apart}
+      - {from: 0, to: 1, code: top}
   - id: ballast_out
     side: right
     plane: track
     points:
       - dx: 0 m
         dy: -sleeper_top_depth
-      - code: ballast_shoulder
-        dx: ballast_crown
+      - code: ballast_end_out
+        dx: min(sleeper_length / 2, ballast_crown)
         dy: -sleeper_top_depth
+      - code: ballast_shoulder
+        dx: ballast_crown + wider_r
+        dy: higher_r - sleeper_top_depth
+        tilt: {rising: welded_rail, falling: "0"}
       - code: ballast_toe
         dx: toe_out
         dy: -crossfall * toe_out - formation_depth
+        tilt: {rising: "0", falling: "0"}
         extend_to: {component: formation_out, link: 0}
     links:
       - {from: 0, to: 1, code: top}
       - {from: 1, to: 2, code: top}
+      - {from: 2, to: 3, code: top}
   - id: cess_out
     side: right
     attach: formation_edge
@@ -173,7 +257,7 @@ components:
         dy: 0 m
       - dx: toe_out - edge_out
         dy: -crossfall * (toe_out - edge_out)
-        extend_to: {component: ballast_out, link: 1}
+        extend_to: {component: ballast_out, link: 2}
     links:
       - {from: 1, to: 0, code: top}
   - id: subgrade_in
@@ -197,7 +281,7 @@ components:
       - code: subgrade_edge
         dx: edge_out
         dy: -crossfall * edge_out - formation_depth - sub_ballast
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
     links:
       - {from: 0, to: 1, code: subgrade}
   - id: cable_trough
@@ -207,19 +291,19 @@ components:
       - code: trough_inner_top
         dx: trough_inner
         dy: -crossfall * trough_inner - formation_depth
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
       - code: trough_inner_bottom
         dx: trough_inner
         dy: -crossfall * trough_inner - formation_depth - trough_depth
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
       - code: trough_outer_bottom
         dx: trough_outer
         dy: -crossfall * trough_inner - formation_depth - trough_depth
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
       - code: trough_outer_top
         dx: trough_outer
         dy: -crossfall * trough_inner - formation_depth
-        moves_with: {component: ballast_out, point: 2}
+        moves_with: {component: ballast_out, point: 3}
     links:
       - {from: 0, to: 1, code: cable_trough}
       - {from: 1, to: 2, code: cable_trough}
@@ -268,39 +352,57 @@ components:
       - code: formation_edge
         dx: edge_out_2
         dy: -crossfall * edge_out_2 - formation_depth
-        moves_with: {component: ballast_out_2, point: 2}
+        moves_with: {component: ballast_out_2, point: 3}
     links:
       - {from: 0, to: 1, code: formation}
   - id: ballast_in_2
     side: right
     plane: track
     target: other_track
+    ends_at: [ballast_in, formation_in, formation_in_2]
     points:
       - code: ballast_axis_2
         dx: 0 m
         dy: -sleeper_top_depth
+      - code: ballast_end_in_2
+        dx: min(sleeper_length / 2, mid)
+        dy: -sleeper_top_depth
+      - code: ballast_edge_2
+        dx: edge_in_r
+        dy: higher_in_r - sleeper_top_depth
+        tilt: {rising: welded_rail, falling: "0"}
+      - code: ballast_step_2
+        dx: edge_in_r + 5 m
+        dy: higher_in_r - sleeper_top_depth - 5 m * ballast_slope
+        tilt: {rising: "0", falling: "0"}
+        falls_to: {component: ballast_in, point: 2, back: crown_back}
       - code: ballast_mid_2
-        dx: crown_in
+        dx: mid
         dy: -sleeper_top_depth
       - code: ballast_foot_2
-        dx: crown_in + 1 m
-        dy: -sleeper_top_depth - 1 m * ballast_slope
-        extend_to: {component: formation_in_2, link: 0, within: true}
+        dx: mid + slope_in
+        dy: -sleeper_top_depth - slope_in * ballast_slope
+        tilt: {rising: "0", falling: "0"}
     links:
       - {from: 0, to: 1, code: top}
-      - {from: 1, to: 2, code: top, when: beds_apart}
+      - {from: 1, to: 2, code: top}
+      - {from: 2, to: 3, code: top}
+      - {from: 3, to: 4, code: top}
+      - {from: 4, to: 5, code: top}
   - id: path_in_2
     side: right
-    attach: formation_ridge_2
     plane: level
+    target: other_track
+    ends_at: [ballast_in, ballast_in_2, ballast_out, ballast_out_2]
     points:
-      - dx: 0 m
-        dy: 0 m
-      - dx: 0 m
-        dy: 0 m
-        meets: {component: ballast_in_2, point: 2}
+      - code: ballast_side_2
+        dx: 0 m
+        dy: -formation_depth
+      - dx: mid
+        dy: crossfall * mid - formation_depth
+        meets: {component: formation_in, point: 1}
     links:
-      - {from: 0, to: 1, code: top, when: beds_apart}
+      - {from: 0, to: 1, code: top}
   - id: ballast_out_2
     side: left
     plane: track
@@ -308,16 +410,22 @@ components:
     points:
       - dx: 0 m
         dy: -sleeper_top_depth
-      - code: ballast_shoulder_2
-        dx: ballast_crown
+      - code: ballast_end_out_2
+        dx: min(sleeper_length / 2, ballast_crown)
         dy: -sleeper_top_depth
+      - code: ballast_shoulder_2
+        dx: ballast_crown + wider_l
+        dy: higher_l - sleeper_top_depth
+        tilt: {rising: welded_rail, falling: "0"}
       - code: ballast_toe_2
-        dx: toe_out
-        dy: -crossfall * toe_out - formation_depth
+        dx: toe_out_2
+        dy: -crossfall * toe_out_2 - formation_depth
+        tilt: {rising: "0", falling: "0"}
         extend_to: {component: formation_out_2, link: 0}
     links:
       - {from: 0, to: 1, code: top}
       - {from: 1, to: 2, code: top}
+      - {from: 2, to: 3, code: top}
   - id: cess_out_2
     side: left
     attach: formation_edge
@@ -326,9 +434,9 @@ components:
       - code: cess_edge_2
         dx: 0 m
         dy: 0 m
-      - dx: toe_out - edge_out_2
-        dy: -crossfall * (toe_out - edge_out_2)
-        extend_to: {component: ballast_out_2, link: 1}
+      - dx: toe_out_2 - edge_out_2
+        dy: -crossfall * (toe_out_2 - edge_out_2)
+        extend_to: {component: ballast_out_2, link: 2}
     links:
       - {from: 1, to: 0, code: top}
   - id: subgrade_in_2
@@ -355,14 +463,16 @@ components:
       - code: subgrade_edge_2
         dx: edge_out_2
         dy: -crossfall * edge_out_2 - formation_depth - sub_ballast
-        moves_with: {component: ballast_out_2, point: 2}
+        moves_with: {component: ballast_out_2, point: 3}
     links:
       - {from: 0, to: 1, code: subgrade}
 areas:
   - code: ballast
-    points: [ballast_axis, ballast_mid, ballast_foot, formation_axis, ballast_toe, ballast_shoulder]
+    points: [ballast_axis, ballast_end_in, ballast_edge, ballast_step, ballast_mid, ballast_foot,
+      ballast_side, formation_axis, ballast_toe, ballast_shoulder, ballast_end_out]
   - code: ballast_2
-    points: [ballast_axis_2, ballast_mid_2, ballast_foot_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
+    points: [ballast_axis_2, ballast_end_in_2, ballast_edge_2, ballast_step_2, ballast_mid_2, ballast_foot_2,
+      ballast_side_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2, ballast_end_out_2]
   - code: sub_ballast
     # around the cable trough, which takes its place in the layer
     points: [formation_edge, trough_outer_top, trough_outer_bottom, trough_inner_bottom, trough_inner_top,
@@ -444,6 +554,39 @@ sources:
   ballast_slope:
     ref: "SŽDC S3 díl X čl. 44 and Obr. 4 to 11"
     note: "the ballast bed's slopes 1:1.25"
+  welded_rail:
+    ref: "SŽDC S3 díl XI Tab. 2"
+    note: "continuous welded rail, as the sleeper spacing; set 0 for jointed track"
+  bed_widening:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 7, Obr. 1 and 2"
+    note: "outer crown 1 750 mm from the axis"
+  bed_heaping:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 7, Obr. 1 and 2"
+    note: "the outer crown's edge 100 mm higher, rising from the sleeper's end; none with steel Y sleepers"
+  radius_basic:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius of the basic bed: 2.6 m concrete sleepers of at least 280 kg, 60 E2, spacing up to 611 mm; for this section's own sleepers, spacing and rail only"
+  radius_widened:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius of the widened bed; a tighter curve has the raised one; for this section's own sleepers, spacing and rail only"
+  radius_heaped:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius without sleeper anchors; for this section's own sleepers, spacing and rail only"
+  radius_anchor_3:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius with an anchor on every third sleeper; for this section's own sleepers, spacing and rail only"
+  radius_anchor_2:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius with an anchor on every second sleeper; for this section's own sleepers, spacing and rail only"
+  radius_anchor_1:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius of welded rail at all, with an anchor on every sleeper; for this section's own sleepers, spacing and rail only"
+  radius_steel_y:
+    ref: "SŽ S3/2 (2024, změna č. 1) čl. 8, Tab. 1 to 3"
+    note: "least radius of welded rail on steel Y sleepers, without anchors"
+  bed_run_out:
+    typical: true
+    note: "no cited source gives the length over which the bed changes its shape"
   crossfall:
     ref: "KTD Ž1 čl. 2.3"
     note: "basic 5 %, reduced 4 %, minimum 3 %, whole per cent only; SŽ S4 čl. 20(1) for the earth formation"

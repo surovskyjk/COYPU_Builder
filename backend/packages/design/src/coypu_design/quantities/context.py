@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from coypu_design.message_keys import MESSAGES
-from coypu_design.quantities.records import Other, Pairs, Quantity, chosen
+from coypu_design.quantities.records import Course, Other, Pairs, Quantity, chosen
 from coypu_design.quantities.view import EntityFact, QuantityView
 from coypu_design.wbs.template import Resolver, Subject
 from coypu_kernel.messages import keyed
@@ -66,6 +66,7 @@ class Context:
         mode: str | None = None,
         pairs: Pairs | None = None,
         without: tuple[tuple[float, float, float], ...] = (),
+        course: Course | None = None,
     ) -> Quantity:
         """The record of `code` for `entity`, with the entity's lineage, status, stage and effective WBS."""
         return Quantity(
@@ -85,6 +86,7 @@ class Context:
             facts=dict(facts),
             without=without,
             pairs=pairs,
+            course=course,
         )
 
     def ruled(

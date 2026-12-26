@@ -222,6 +222,51 @@ MESSAGES: Final[dict[str, str]] = {
         "take its name"
     ),
     "section.track_type": "the parameter '{name}' takes one of these names: {options}",
+    "section.tilt_place": (
+        "a point of '{component}' has a tilt: only a point of a component on the track plane that no target "
+        "or other point places takes one"
+    ),
+    "section.falls_to_place": (
+        "a point of '{component}' falls to a level: only a point between two others takes that, in a "
+        "component attached to an axis, and no other rule places it or the next one"
+    ),
+    "section.falls_to_unknown": (
+        "a point of '{component}' falls to point {point} of '{name}', which is no point of another component "
+        "on one side"
+    ),
+    "section.ends_at_unknown": "'{component}' ends at '{name}', which is no other component",
+    # values along the track (T-320)
+    "section.ease_unknown": "'{name}' is not a parameter, so its steps cannot be eased",
+    "section.ease_stepless": "'{name}' takes no easing: it names a type, or it follows the real second track",
+    "section.ease_length": "the length that eases the steps of '{name}' must be a length of at least 0",
+    "section.profile_unknown": "region {region}: '{section}' has no parameter '{name}' to give values to",
+    "section.profile_overridden": (
+        "region {region}: '{name}' has both one value of its own and values along the track: keep one of them"
+    ),
+    "section.profile_spacing": (
+        "region {region}: '{name}' is the distance of the two tracks, which follows the real second track: "
+        "it takes no values along the track"
+    ),
+    "section.profile_type": (
+        "region {region}: '{name}' names a type, which cannot change gradually: start a new region instead"
+    ),
+    "section.profile_count": "region {region}: '{name}' has {count} points; a table holds 1 to {limit}",
+    "section.profile_order": (
+        "region {region}: the stations of '{name}' must rise from point to point; the one at {station:.3f} m "
+        "does not"
+    ),
+    "section.profile_names": (
+        "region {region}: the value of '{name}' at {station:.3f} m names '{used}'; write a number with its "
+        "unit"
+    ),
+    "section.profile_value": "region {region}: the value of '{name}' at {station:.3f} m: {reason}",
+    "section.profile_refused": (
+        "region {region}: the section cannot take the value of '{name}' at {station:.3f} m: {reason}"
+    ),
+    "section.share_range": "'{name}' of '{section}' is {value:g}; it must lie between 0 and 1",
+    "section.profile_dimension": (
+        "region {region}: the value of '{name}' at {station:.3f} m is {found}, but the parameter is {wanted}"
+    ),
     # the quantity engine (T-211 A, ADR 0027 §1)
     "quantities.unknown_measure": "'{name}' is not a measure family of the quantity engine",
     "quantities.unknown_key": "'{name}' is not a grouping key",

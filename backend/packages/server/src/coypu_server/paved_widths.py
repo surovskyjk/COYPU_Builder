@@ -3,6 +3,9 @@ a tram crossing takes as the street's width.
 
 A street is a design of a street mode (`STREET_MODES`). Its carriageway reaches, on each side, to the
 outermost point coded `carriageway_edge` of its section, read at the middle of each region it is assigned.
+Where the region's values change along the street (T-320), its spans are cut at the points of its tables, at
+the ends of its ramps, and between them wherever a side has moved by `WIDTH_STEP_M`: each piece reads its own
+middle, and the pieces beside a point or an end read that, so the widest and the narrowest place are kept.
 A stretch with no region, and an imported street alignment over its whole range, read the same points of the
 mode's section (`mode_section`): the project's own section of that mode, else the built-in example's. Only
 where that section has no such point on a side does the fixed width apply (`DEFAULT_WIDTH_M`, round synthetic
@@ -23,6 +26,7 @@ a paved panel at the rail head by offsetting the street's own rows. Gaps that ov
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Final
 
@@ -31,6 +35,7 @@ import numpy as np
 from coypu_design.junctions import JunctionInfeasible
 from coypu_design.sections.evaluate import CorridorDesign, SectionError, SectionRegion, section_at
 from coypu_design.sections.schema import Section
+from coypu_design.sections.sweep import along_stations
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import project_xy, to_xyz
 from coypu_kernel.modes import Mode
@@ -53,6 +58,11 @@ GAP_JOIN_M: Final = 1.0
 MIN_SPAN_M: Final = 1e-3
 """No span is shorter than this: a region that ends this close to the next one, or to the street's end, is
 taken up to it, and a piece this short beside a gap is left out."""
+
+
+WIDTH_STEP_M: Final = 0.1
+"""How far a side may move within one span of a region whose width changes along the street (T-320)."""
+MOST_PIECES: Final = 50
 
 
 @dataclass(frozen=True)
@@ -177,6 +187,39 @@ def _filled(alignment: Alignment, section: Section | None, lo: float, hi: float,
     return _span(lo, hi, (None, None), _section_edges(alignment, section, lo, hi), half, MODE_SECTION)
 
 
+def _pieces(
+    design: CorridorDesign, index: int, lo: float, hi: float
+) -> list[tuple[float, float, tuple[float | None, float | None]]]:
+    """The stretch `[lo, hi]` of a region in pieces of one width each (module docstring), with the edges each
+    piece takes; a region with no value along the street is one piece."""
+
+    def edges(station: float) -> tuple[float | None, float | None]:
+        try:
+            cut = section_at(design, station, index)
+        except SectionError:
+            return None, None
+        return _edges(cut.offset, cut.code)
+
+    inner = [s for s in along_stations(design, index) if lo + MIN_SPAN_M < s < hi - MIN_SPAN_M]
+    if not inner:
+        return [(lo, hi, edges(0.5 * (lo + hi)))]
+    marks = [lo, *sorted(inner), hi]
+    # a table or a ramp may step at its point: each stretch is read just inside its own ends
+    out: list[tuple[float, float, tuple[float | None, float | None]]] = []
+    for a, b in zip(marks, marks[1:], strict=False):
+        nudge = min(MIN_SPAN_M, (b - a) / 4.0)
+        ends = edges(a + nudge), edges(b - nudge)
+        moved = [abs(p - q) for p, q in zip(*ends, strict=True) if p is not None and q is not None]
+        by = max(moved, default=0.0)
+        count = min(MOST_PIECES, 1 + math.ceil(by / WIDTH_STEP_M - 1e-6)) if by > STATION_EPS_M else 1
+        count = max(1, min(count, int((b - a) / MIN_SPAN_M)))
+        cuts = [a + (b - a) * k / count for k in range(count + 1)]
+        for k, (p, q) in enumerate(zip(cuts, cuts[1:], strict=False)):
+            at = a + nudge if k == 0 else b - nudge if k == count - 1 else 0.5 * (p + q)
+            out.append((p, q, edges(at)))
+    return out
+
+
 def paved_spans(project: ProjectState, entry: DesignEntry) -> tuple[PavedSpan, ...]:
     """The street's carriageway along it, in station order, covering its whole range with no gap; () for a
     design that is not a street."""
@@ -205,13 +248,9 @@ def paved_spans(project: ProjectState, entry: DesignEntry) -> tuple[PavedSpan, .
             continue
         if lo > at:
             spans.append(_filled(alignment, fallback, at, lo, half))
-        try:
-            cut = section_at(design, 0.5 * (lo + hi), index)
-            own = _edges(cut.offset, cut.code)
-        except SectionError:
-            own = (None, None)
-        mode_edges = (None, None) if None not in own else _section_edges(alignment, fallback, lo, hi)
-        spans.append(_span(lo, hi, own, mode_edges, half, SECTION))
+        for a, b, own in _pieces(design, index, lo, hi):
+            mode_edges = (None, None) if None not in own else _section_edges(alignment, fallback, a, b)
+            spans.append(_span(a, b, own, mode_edges, half, SECTION))
         at = hi
     if at < end:
         spans.append(_filled(alignment, fallback, at, end, half))

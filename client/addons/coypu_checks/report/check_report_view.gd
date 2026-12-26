@@ -272,6 +272,8 @@ static func reason_text(reason: String, missing := "") -> String:
 			return TranslationServer.translate("the corridor is out of date")
 		"no_terrain":
 			return TranslationServer.translate("a terrain of the project is not available")
+		"no_parameters":
+			return TranslationServer.translate("a section has no parameters for this check")
 		"junction_geometry":
 			return TranslationServer.translate("set by the junction's own geometry")
 		"other_speed":

@@ -97,6 +97,8 @@ each family, each track's corridor, each region and the surface areas, and raise
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region, from the
   same joins the surface uses.
 - `section.<name>`: a section's own quantity (`quantities`), per region, with `length` the region's length.
+  Where a parameter it reads changes along the track, by a table or with the curve, the value is the mean over the
+  region of what the expression gives at each section (T-320), so `mass_per_metre * length` is the mass laid.
 - **Where a junction lies** (T-297). The junction counts its own rails, sleepers and fastenings, so a section
   leaves out the ranges that the track's drawing leaves out: its quantities whose name begins with `rail`,
   `sleeper`, `fastening` or `ballast`, and its layers named so (`ballast`, `ballast_2`). A section of two tracks
@@ -151,7 +153,9 @@ last closed at the track's end (`coypu_design/quantities/split.py`):
   station between the pair's two sections, so the parts of a pair sum to its volume. A volume keeps its per-pair
   areas in `pairs` (float64 arrays), which are not compared and never sent on the wire;
 - a per-length quantity (`track.length`, `section.*`, `surface.*`, a structure's length or area) is split in
-  proportion to each range's length, less the part of it a junction takes (`without`, T-297);
+  proportion to each range's length, less the part of it a junction takes (`without`, T-297). One that changes along
+  the track (T-320) carries its `course`, its rate at each section, and each range takes the rate's integral over it, so
+  the parts sum to the whole;
 - a point quantity goes to the range that holds its station, and a station on a breakpoint to the range that
   starts there;
 - a record on another track, or with no station, is kept whole with no range (the `no station` row).

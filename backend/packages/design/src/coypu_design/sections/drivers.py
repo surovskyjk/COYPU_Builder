@@ -63,12 +63,14 @@ def _expr_names(exprs: Iterable[object]) -> set[str]:
 def _point_names(point: PointDef) -> set[str]:
     target = point.target_offset
     bounds = () if target is None else (target.min, target.max)
-    return _expr_names((point.dx, point.dy, *bounds))
+    turns = () if point.tilt is None else (point.tilt.rising, point.tilt.falling)
+    return _expr_names((point.dx, point.dy, *bounds, *turns))
 
 
 def _end_names(section: Section, component: ComponentDef, index: int, side: int) -> set[str]:
-    """The names behind a point that ends on a link (T-303): its line's other point and the link's points; and
-    those behind the point it moves out with or lies on (T-317)."""
+    """The names behind a point that ends on a link (T-303): its line's other point and the link's points;
+    those behind the point it moves out with or lies on (T-317); and those behind the point it falls to, with
+    its line's other point (T-320)."""
     move = component.points[index].moves_with
     leader = None if move is None else section.component(move.component)
     if move is not None and leader is not None:
@@ -77,6 +79,11 @@ def _end_names(section: Section, component: ComponentDef, index: int, side: int)
     met = None if meets is None else section.component(meets.component)
     if meets is not None and met is not None:
         return _point_names(met.points[meets.point])
+    falls = component.points[index].falls_to
+    lower = None if falls is None else section.component(falls.component)
+    if falls is not None and lower is not None:
+        around = _point_names(lower.points[falls.point]) | _point_names(component.points[index - 1])
+        return around | _expr_names((falls.back,))
     extend = component.points[index].extend_to
     held = None if extend is None else section.component(extend.component)
     if extend is None or held is None:
@@ -152,6 +159,7 @@ def _daylight_names(section: Section, code: str, kind: str, side: int, index: in
 
 def _closure(section: Section, names: set[str]) -> tuple[str, ...]:
     exprs = dict(section.parameters)
+    eased = dict(section.ease)  # T-320: the length over which a parameter's steps are spread
     found: set[str] = set()
     stack = [name for name in names if name in exprs]
     while stack:
@@ -159,5 +167,6 @@ def _closure(section: Section, names: set[str]) -> tuple[str, ...]:
         if name in found:
             continue
         found.add(name)
-        stack.extend(other for other in getattr(exprs[name], "names", ()) if other in exprs)
+        behind = _expr_names((exprs[name], eased.get(name)))
+        stack.extend(other for other in behind if other in exprs)
     return tuple(name for name, _expr in section.parameters if name in found)

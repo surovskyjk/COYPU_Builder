@@ -84,6 +84,20 @@ their codes. The format is decided here, before P2.M3.
      a point outwards by as much as the cant moved the other one: the formation's edge follows the ballast's
      toe, so the path beside the track keeps its straight-track width. It never narrows the formation. The two
      tracks of a double section meet at one shared point.
+   - **Shapes that change along the track (amended 2026-12-26, T-320).**
+     - **Values.** A region may give a parameter as a table over stations (`parameter_profiles`), linear between its
+       points. It is a value of the region, not of the section file, so one file serves many places. The points move with
+       the ground when the alignment is edited.
+     - **Steps.** A section file may spread a step that comes from the track's own geometry over a length (`ease`). The
+       ramp lies outside the stretch that asks for the larger value.
+     - **Many stations at once.** Expressions are evaluated for a whole block of stations in arrays, equal to the bit to
+       one station alone. This is what makes a value of its own at every station affordable.
+     - **One bed or two, wider and raised beds** are written in the section files with ordinary parameters. The
+       evaluator got three general rules for it and knows nothing of ballast: `tilt` (how far a line turns with the
+       cant), `falls_to` (a line that runs down to another point's level) and `ends_at` (a component cut where it
+       meets another). A cut leaves closed links and never removes a key, so surfaces join across a shape's change.
+     - Rejected: a component of its own kind for a ballast bed, which would put a rail-only rule into the generic
+       evaluator; and separate regions for each shape, which gives a user ten regions for one curve.
    - **Daylight surface (amended 2026-12-22, T-260).** A region's `daylight_surface` names the ground that
      its daylight meets:
      - `stack`, the default, is the terrain stack as before;
@@ -142,7 +156,7 @@ their codes. The format is decided here, before P2.M3.
    `basis` field (`template` or `corridor`).
 10. **Station variables and a broken fill (amended 2026-12-22, T-262).**
     - A section's expressions may read `cant_side`, `curve_side` and `cant_m`, the evaluated station's cant
-      side, curve hand and signed cant (`data-contracts/sections.md`). They come from `lrs.frames`, the one
+      side, curve hand and signed cant, and since T-320 `curve_radius` and the other track's two (`data-contracts/sections.md`). They come from `lrs.frames`, the one
       place the cant's roll is applied, so a section reads the same side the track plane tilts to. They are 0
       without a station.
     - A section that reads none of them is resolved once per region, as before, so every built-in section and

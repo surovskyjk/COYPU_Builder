@@ -384,7 +384,9 @@ class RegionRecord:
     of its definition text (the `definition` table, ADR 0014), the target bindings (role -> alignment id),
     the parameter overrides (name -> expression text), the transition length and the surface its daylight
     runs to (T-260: `stack`, a terrain source id or a design id). A region on the stack keeps no
-    `daylight_surface` member, so its row is the row it was before T-260."""
+    `daylight_surface` member, so its row is the row it was before T-260. `profiles` are the parameters'
+    values along the track (T-320): name -> (station, expression text) in station order; a region without any
+    keeps no `parameter_profiles` member."""
 
     station_from: float
     station_to: float
@@ -393,10 +395,12 @@ class RegionRecord:
     overrides: tuple[tuple[str, str], ...] = ()
     transition_m: float = 0.0
     daylight_surface: str = DAYLIGHT_STACK
+    profiles: tuple[tuple[str, tuple[tuple[float, str], ...]], ...] = ()
 
 
 _REGION_KEYS = {"station_from", "station_to", "section", "bindings", "overrides", "transition_m"}
 _DAYLIGHT_KEY = "daylight_surface"
+_PROFILES_KEY = "parameter_profiles"
 
 
 def region_to_builtin(region: RegionRecord) -> dict[str, Any]:
@@ -410,7 +414,22 @@ def region_to_builtin(region: RegionRecord) -> dict[str, Any]:
     }
     if region.daylight_surface != DAYLIGHT_STACK:
         value[_DAYLIGHT_KEY] = region.daylight_surface
+    if region.profiles:
+        value[_PROFILES_KEY] = {
+            name: [[_number(s, f"a station of '{name}'"), text] for s, text in points]
+            for name, points in sorted(region.profiles)
+        }
     return value
+
+
+def _profiles(value: Any, where: str) -> tuple[tuple[str, tuple[tuple[float, str], ...]], ...]:
+    found = []
+    for name, rows in sorted(_mapping(value, where).items()):
+        held = _rows(rows, f"{where} '{name}'", 2)
+        _texts({str(k): text for k, (_, text) in enumerate(held)}, f"{where} '{name}'")
+        points = [(_number(station, f"a station of {where} '{name}'"), text) for station, text in held]
+        found.append((str(name), tuple(points)))
+    return tuple(found)
 
 
 def _texts(value: Any, where: str) -> tuple[tuple[str, str], ...]:
@@ -429,10 +448,13 @@ def region_from_builtin(value: Any, k: int) -> RegionRecord:
         and bool(surface)
         and (surface != DAYLIGHT_STACK or _DAYLIGHT_KEY not in item)
     )
-    if set(item) - {_DAYLIGHT_KEY} != _REGION_KEYS or not named:
+    profiles = item.get(_PROFILES_KEY)
+    held = _PROFILES_KEY not in item or (isinstance(profiles, dict) and profiles and all(profiles.values()))
+    if set(item) - {_DAYLIGHT_KEY, _PROFILES_KEY} != _REGION_KEYS or not named or not held:
         raise DesignCodecError(
             f"{where} must hold exactly {', '.join(sorted(_REGION_KEYS))}, and may hold a "
-            f"{_DAYLIGHT_KEY} that names a surface other than the stack"
+            f"{_DAYLIGHT_KEY} that names a surface other than the stack, and {_PROFILES_KEY} with "
+            "a parameter and its points"
         )
     section = item["section"]
     if not (
@@ -447,6 +469,7 @@ def region_from_builtin(value: Any, k: int) -> RegionRecord:
         overrides=_texts(item["overrides"], f"{where}'s overrides"),
         transition_m=_number(item["transition_m"], f"{where}'s transition_m"),
         daylight_surface=surface,
+        profiles=_profiles(item.get(_PROFILES_KEY, {}), f"{where}'s values along the track"),
     )
 
 

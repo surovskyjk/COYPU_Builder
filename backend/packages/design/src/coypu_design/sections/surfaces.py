@@ -3,7 +3,9 @@
 Between two consecutive sections of one region, each link that both hold under the same key becomes a quad of
 two triangles. The `top` surface (finished ground, I6) takes the `top` links and every daylight link (`ditch`,
 `slope`, `berm`); any other code takes its own links. A link that only one of the two sections holds (a ditch
-that appears where the cut starts, a berm that appears with height) leaves a gap there. No surface joins a
+that appears where the cut starts, a berm that appears with height) leaves a gap there, but where the other
+section holds its two end points in one place, as where two ballast beds part (T-320): the surface closes to
+that point. No surface joins a
 section inside a structure's cleared range (flag 32, T-195): the surfaces stop at a bridge or a tunnel, as
 the earthworks do (T-180).
 
@@ -32,7 +34,13 @@ from typing import Final
 import numpy as np
 
 from coypu_design.earthworks import FLAG_STRUCTURE
-from coypu_design.sections.evaluate import DAYLIGHT_CODES, STATION_TOL_M, TOP_CODE, CrossSection
+from coypu_design.sections.evaluate import (
+    CLOSED_LINK_M,
+    DAYLIGHT_CODES,
+    STATION_TOL_M,
+    TOP_CODE,
+    CrossSection,
+)
 
 DEFAULT_CHUNK_LENGTH_M: Final = 250.0
 MIN_CHUNK_FRACTION: Final = 0.5
@@ -105,15 +113,44 @@ def _quads(a: CrossSection, b: CrossSection, codes: frozenset[str]) -> tuple[np.
     pairs = [
         (i, keys_b[key]) for i, key in enumerate(a.link_key) if a.link_code[i] in codes and key in keys_b
     ]
-    if not pairs:
+    corners = [(*a.links[i], *b.links[j][::-1]) for i, j in pairs]
+    corners += [points for code, points in _closings(a, b) if code in codes]
+    if not corners:
         return np.empty((0, 4, 3)), np.empty((0, 4))
-    ia = np.array([i for i, _ in pairs])
-    ib = np.array([j for _, j in pairs])
-    ends = (a.links[ia, 0], a.links[ia, 1], b.links[ib, 1], b.links[ib, 0])
+    ends = tuple(np.array(corners).T)
     quads = np.stack([_world(a, ends[0]), _world(a, ends[1]), _world(b, ends[2]), _world(b, ends[3])], axis=1)
     offsets = np.column_stack([a.offset[ends[0]], a.offset[ends[1]], b.offset[ends[2]], b.offset[ends[3]]])
     keep = np.all(np.isfinite(quads), axis=(1, 2))
     return quads[keep], offsets[keep]
+
+
+def _closings(a: CrossSection, b: CrossSection) -> list[tuple[str, tuple[int, int, int, int]]]:
+    """The links that only one of two sections lays, where the other holds both their points in one place: the
+    link's code and the quad's points, `(a0, a1, b1, b0)`, two of which are one (T-320)."""
+    if a.link_key is b.link_key or a.link_key == b.link_key:
+        return []
+    found = []
+    for near, far, turned in ((a, b, False), (b, a, True)):
+        held = set(far.link_key)
+        at = None
+        for j, (key, code) in enumerate(zip(near.link_key, near.link_code, strict=True)):
+            if key in held or code in DAYLIGHT_CODES:
+                continue
+            at = {name: k for k, name in enumerate(far.key)} if at is None else at
+            own = near.links[j].tolist()
+            other = [at.get(near.key[k], -1) for k in own]
+            if min(other) < 0 or not _one_place(far, *other):
+                continue
+            quad = (*other, *own[::-1]) if turned else (*own, *other[::-1])
+            found.append((code, quad))
+    return found
+
+
+def _one_place(section: CrossSection, i: int, j: int) -> bool:
+    return (
+        abs(section.offset[i] - section.offset[j]) <= CLOSED_LINK_M
+        and abs(section.height[i] - section.height[j]) <= CLOSED_LINK_M
+    )
 
 
 def chunk_count(sections: Sequence[CrossSection], chunk_length_m: float = DEFAULT_CHUNK_LENGTH_M) -> int:
@@ -335,6 +372,9 @@ def region_surface_areas(
             rows.append(
                 (q, surface, base_a + la[ia][0], base_a + la[ia][1], base_b + lb[jb][1], base_b + lb[jb][0])
             )
+        for code, (a0, a1, b1, b0) in _closings(sections[i], sections[i + 1]):
+            for surface in surfaces_of.get(code, ()):
+                rows.append((q, surface, base_a + a0, base_a + a1, base_b + b1, base_b + b0))
     if not rows:
         return {}
     pairs = np.array(rows, dtype=np.int64)
@@ -473,13 +513,13 @@ def surface_chunks(
             chunks.append(_empty(code, key, lo, hi, origin))
             continue
         corners = np.concatenate(quads)
-        normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 3] - corners[:, 0])
+        normal = _normals(corners)
         down = normal[:, 2] < 0.0
         corners[down] = corners[down][:, [1, 0, 3, 2]]
         uv_off = np.concatenate(offsets)
         uv_off[down] = uv_off[down][:, [1, 0, 3, 2]]
         uv_st = np.concatenate(stations)
-        normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 3] - corners[:, 0])
+        normal = _normals(corners)
         length = np.linalg.norm(normal, axis=1, keepdims=True)
         normal = np.divide(normal, length, out=np.zeros_like(normal), where=length > 0.0)
         vertices = (corners - origin).reshape(-1, 3)
@@ -501,6 +541,16 @@ def surface_chunks(
             )
         )
     return tuple(chunks)
+
+
+def _normals(corners: np.ndarray) -> np.ndarray:
+    """The normal of each quad at its first corner, or, of one that closes to a point there, at its last."""
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 3] - corners[:, 0])
+    closed = np.all(corners[:, 1] == corners[:, 0], axis=1)
+    normal[closed] = np.cross(
+        corners[closed, 2] - corners[closed, 0], corners[closed, 3] - corners[closed, 0]
+    )
+    return normal
 
 
 def _empty(code: str, key: int, lo: float, hi: float, origin: np.ndarray) -> SurfaceChunk:
