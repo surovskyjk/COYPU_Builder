@@ -709,6 +709,12 @@ on master since 2026-12-15.
 | T-317 | Quantities and placement that tell the truth (backend) — [task_317](docs/tasks/task_317_quantities_and_placement_truth.md) | `done` (landed 2026-12-26, this landing: missing corridors named in quantities, checks and reports, no ballast counted twice, the formation widens with cant, signals behind platforms, rules that say they are out of date, cable checks in the check run) | T-303, T-304 |
 | T-318 | Surroundings one wants to look at (client) — [task_318](docs/tasks/task_318_surroundings.md) | `done` (landed 2026-12-26, this landing: grassland, leafy trees, houses with windows and tiled roofs, water that reflects the sky, a sky with clouds in VR; the track is cut free where the ground lay over it) | T-245, T-306 |
 | T-319 | Photogrammetric meshes as sources (backend, client) — [task_319](docs/tasks/task_319_photogrammetric_meshes.md) | `done` (landed 2026-12-26, this landing: OBJ and GLB of a survey by photographs, in display tiles by distance, embedded or linked, measured on their surface; 5 million triangles prepared in about a minute) | T-312, T-314 |
+| T-320 | Sections that change along the track (backend) — [task_320](docs/tasks/task_320_sections_along_the_track.md) | `in progress` | T-261, T-303, T-317 |
+| T-321 | The section editor along the track (client) — [task_321](docs/tasks/task_321_editor_along_the_track.md) | `in progress` | T-264, T-320 |
+| T-322 | How volumes are measured is the user's choice (backend, client) — [task_322](docs/tasks/task_322_measuring_rules_and_solids.md) | `in progress` | T-211, T-317 |
+| T-323 | A guided tour of the app (client) — [task_323](docs/tasks/task_323_guided_tour.md) | `in progress` | T-299, T-306, T-315 |
+| T-324 | A helper for connecting the headset (client) — [task_324](docs/tasks/task_324_headset_helper.md) | `in progress` | T-313 |
+| T-325 | A guided tour inside VR (client) — [task_325](docs/tasks/task_325_vr_tour.md) | `in progress` | T-313 |
 
 **Why T-244 exists.** Scenario 1 doubles only a few kilometres of the line, but a derived track runs the
 reference's whole length. T-244 adds an optional station extent whose ends lie on straights, so that the
@@ -748,6 +754,17 @@ second track stays live. It amends ADR 0015 §8.
 - The deferred import formats (ASCII XYZ, ESRI ASCII grid), each a reader behind the M3 and M5 interfaces,
   specified when a real file needs it.
 
+**After the first VR session** (the user's wishes of 2026-12-26; each needs its specification first):
+
+| # | Wish | What it could hold |
+|---|---|---|
+| B1 | More detailed layers | The solids of the corridor shown and picked one by one, each with its material: ballast, sub-ballast, protective layers, geotextiles, capping, fill zones, topsoil. Layers per material on the Layers panel, in the exports and in the drawings |
+| B2 | More detailed level crossings | The crossing's surface by type (rubber panels, concrete slabs, asphalt, timber), its flangeway, end ramps, drainage, foundations, the road's own layers and its sight distances |
+| B3 | Embedded rails | Rails in a channel with an elastic pour or with side profiles, on a slab, in paving, asphalt or grass; the matching sections, turnouts, quantities and details for trams and crossings |
+| B4 | The other COYPU programs, through COYPU Launcher | Opening a project from the launcher, handing a line to COYPU and a run back, one place for versions and updates. The launcher is developed on its own, so the contract between the programs comes first |
+| B5 | Projects as references | One project shown in another, for teams (follows ADR 0032) |
+| B6 | Fill by its real state | Factors for loosened and compacted material, haul distances and a mass-haul plan by material, on the volumes of T-322 |
+
 ---
 
 ## Open findings
@@ -765,6 +782,7 @@ second track stays live. It amends ADR 0015 §8.
 | F16 | `RunTable` station error against its golden is 7.99e-4 m — **80% of the 1e-3 budget** — from float32 ULP at Kralupy's ~18 km stations. Not algorithmic, but the margin scales with corridor length | T-115 | A corridor much longer than 18 km will breach it. Revisit the budget, or carry station as float64, if M3 brings longer alignments |
 | F17 | T-120's full-corridor `alignment.track_mesh` payload is **24.62 MB**, but `IpcWebSocketClient.INBOUND_BUFFER_SIZE` is **16 MiB (16.78 MB)** — one `chunk_index: null` call produces a frame the client cannot receive. My T-120 spec set an abstract ~32 MB flag threshold without checking the limit already in the codebase | T-120 review | **Resolved in spec.** T-121 now must page by `chunk_index` (~337 KB per chunk) and assert no response exceeds 8 MB. `INBOUND_BUFFER_SIZE` stays 16 MiB — paging is the designed path and is what M3's terrain streaming needs anyway |
 | F26 | Prompt audit 2026-09-23 (`/claude-api prompt-audit`, judged against Claude Sonnet 5, the worker model). Applied: `CLAUDE.md` uv fallback now names the Packages path that exists, and its lint line matches CI (`ruff check . ../tools`, `ruff format --check . ../tools`); the contract and Deliverables rules in `CLAUDE.md` and `docs/tasks/README.md` now say *make the smallest change the acceptance criteria require and report it first*, matching six deviations the reviews endorsed (T-101, T-110 ×2, T-112, T-113, T-124) instead of the old *stop* / *touch only*; the F18 follow-up drops its stale absolute test counts and history asides and gains a Verification block with the backend lint gate. **Template notes for M3/M4 specs:** reserve bold for instructions workers have actually got wrong; state current rules without correction history or F-number archaeology inside Contracts; make every Out-of-scope entry name the task that owns the work; never put absolute test counts in acceptance criteria — use "no previously passing test removed, skipped or weakened" | architect | **Applied.** Memory corrected too (stale Phase 0 status, and a vendor-fixture clause that no longer matched the tree). The commit-script recommendation was superseded on 2026-10-06: the architect now sends commit prompts straight into the user's Commits chat (see `docs/tasks/README.md`, "How tasks run") |
+| F542 | Eight backend tests limit the single slowest answer while a job runs, so one hiccup of the machine fails them (Ubuntu 0.52 s of 0.5 s in one run) | Architect, CI of 2026-12-26 | **In progress.** One hiccup is allowed; a blocked server still fails |
 | F541 | A corridor whose second track changes its spacing takes longer since T-317: Kralupy's double track at 1 m 10 s instead of 6 s, spaced adaptively 7.3 s instead of 2.9 s (budget 8 s); the section is resolved anew for each of about 425 spacings, and its stations fall into 934 groups | Architect, timing tests at scale 1, 2026-12-26 | **Open, medium.** The slow cancel that came with it is mended (0.8 s to 0.05 s). Resolve a section once per spacing in bulk, or put groups of one shape through the earthworks together; the results must stay equal. |
 | F540 | The app crashed each time it was closed in the engineering look, after everything was saved: a picture made on a worker thread at the start was never waited for | Architect, a capture after T-318, 2026-12-26 | **Done** (2026-12-26). The task is claimed when the tree ends; a test starts and quits the app's program with such work under way. |
 | F539 | Moving the timeline on the desktop while somebody rides in the VR cab darkens the edges for a moment | Second round of T-313, 2026-12-26 | **Open, low.** |
