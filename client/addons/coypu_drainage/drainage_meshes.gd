@@ -6,7 +6,7 @@ extends Node3D
 ## Ditches, channels, covers, gratings, outfalls and the water in them are open to view and always shown. Trenches, pipes, manholes and
 ## the arrows of the flow belong to the Drainage layer: they are drawn over the terrain, without a depth test, while the layer is on or
 ## the view is in X-ray ([method underground_shown]). Every group of one kind shares a material, and a group fades out past
-## [constant FAR_M].
+## [constant FAR_M] by the drawing distance ([method DrawDistance.limit], T-340).
 ##
 ## A group holds the elements of a tile one after the other; [method pick_ray] reads the element of the triangle a ray meets, and
 ## [method highlight] draws the selected element again in the selection's colour.
@@ -49,6 +49,7 @@ var _pick_meshes := {}  # mesh instance -> its TriangleMesh, made on the first r
 
 func _init() -> void:
 	name = "DrainageMeshes"
+	add_to_group(DrawDistance.FOLLOWERS)
 	_above.name = "Above"
 	_below.name = "Underground"
 	_ghost.name = "Ghost"
@@ -157,7 +158,7 @@ func _instance(group: Dictionary, blobs: Dictionary, index: int, material: Mater
 	instance.name = "%s_%d" % [group.get("kind", ""), index]
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.visibility_range_end = FAR_M
+	instance.visibility_range_end = DrawDistance.limit(FAR_M)
 	instance.visibility_range_end_margin = FADE_M
 	return instance
 
@@ -212,6 +213,13 @@ func _overlay(key: String, colour: Color, priority: int) -> StandardMaterial3D:
 	return _materials[key]
 
 
+## Gives the groups their end range for the present drawing distance (T-340).
+func follow_draw_distance() -> void:
+	for parent: Node3D in [_above, _below, _ghost]:
+		for instance: MeshInstance3D in parent.get_children():
+			instance.visibility_range_end = DrawDistance.limit(FAR_M)
+
+
 ## Shows or hides what lies in the ground.
 func set_underground(shown: bool) -> void:
 	_below.visible = shown
@@ -258,7 +266,7 @@ func pick_ray(from: Vector3, direction: Vector3) -> Dictionary:
 			if not instance.has_meta(&"elements"):
 				continue
 			var hit := _hit(instance, from, direction.normalized())
-			if not hit.is_empty() and float(hit["t"]) <= FAR_M and (best.is_empty() or float(hit["t"]) < float(best["t"])):
+			if not hit.is_empty() and float(hit["t"]) <= DrawDistance.limit(FAR_M) and (best.is_empty() or float(hit["t"]) < float(best["t"])):
 				best = hit
 				best["on_top"] = parent == _below
 		if not best.is_empty():

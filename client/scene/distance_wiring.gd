@@ -68,7 +68,7 @@ func refresh() -> void:
 static func mode_of(desktop: CameraManager.Mode, rig: XrRig, on_path: bool) -> StringName:
 	if rig != null:
 		match rig.mode:
-			XrRig.Mode.CAB:
+			XrRig.Mode.CAB, XrRig.Mode.FRONT:
 				return DrawDistance.CAB
 			XrRig.Mode.TABLE:
 				return DrawDistance.TABLE
@@ -76,7 +76,7 @@ static func mode_of(desktop: CameraManager.Mode, rig: XrRig, on_path: bool) -> S
 	if on_path:
 		return DrawDistance.VIEW
 	match desktop:
-		CameraManager.Mode.CAB:
+		CameraManager.Mode.CAB, CameraManager.Mode.FRONT:
 			return DrawDistance.CAB
 		CameraManager.Mode.WAYSIDE:
 			return DrawDistance.WALK
