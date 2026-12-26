@@ -259,7 +259,9 @@ func show_me() -> void:
 		return
 	_busy = true
 	_registry.refusal = ""
+	Backend.meant_for_open_project = true
 	await _registry.run(action)
+	Backend.meant_for_open_project = false
 	_busy = false
 
 
@@ -595,4 +597,5 @@ func _scroll_to(control: Variant) -> void:
 
 
 func _exit_tree() -> void:
+	Backend.meant_for_open_project = false  # a scene that goes while the app does a step never resumes that step
 	_release_dialog()

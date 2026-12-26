@@ -3966,6 +3966,10 @@ msgstr "Pravidlo pro stav „{status}“ uvádí položku „{code}“, kterou c
 msgid "profile.too_many"
 msgstr "Podélný profil by měl {stations} staničení a {samples} vzorků terénu; meze jsou {station_limit} a {sample_limit}. Zvolte větší krok, nebo kratší rozsah."
 
+#. Another project was opened in the meantime, so nothing was changed.
+msgid "project.another_open"
+msgstr "Mezitím byl otevřen jiný projekt, takže se nic nezměnilo."
+
 #. design '{design_id}' belongs to another variant: activate that variant to use it
 msgid "project.design_of_other_variant"
 msgstr "Návrh „{design_id}“ patří k jiné variantě: nejdřív ji aktivujte"

@@ -50,6 +50,10 @@ class _Waker extends RefCounted:
 		settled.emit.call_deferred()
 
 
+## While true, every request names the project this client has open, and the backend refuses a change that would land in another one: a
+## second connection, such as an assistant, may have opened it while the request was on its way. The tutorial sets it for what it does itself.
+var meant_for_open_project := false
+
 var _state: State = State.DISCONNECTED
 var _attach_mode := false
 var _attach_url := ""
@@ -186,7 +190,7 @@ func request(
 	if not _client.is_open() or _state == State.RECONNECTING or _state == State.FAILED:
 		return _error_envelope("", method, "E_DISCONNECTED", tr("not connected to backend"))
 
-	var request_id := _client.send_request(method, params, blobs)
+	var request_id := _client.send_request(method, params, blobs, Session.project_id() if meant_for_open_project else "")
 	if request_id.is_empty():
 		return _error_envelope("", method, "E_DISCONNECTED", tr("the request could not be sent to the backend"))
 	var waker := _Waker.new()

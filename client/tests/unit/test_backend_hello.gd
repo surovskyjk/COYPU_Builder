@@ -15,9 +15,9 @@ class FakeSocket extends IpcWebSocketClient:
 	func is_open() -> bool:
 		return true
 
-	func send_request(method: String, params: Dictionary = {}, blobs: Dictionary = {}) -> String:
+	func send_request(method: String, params: Dictionary = {}, blobs: Dictionary = {}, project := "") -> String:
 		var id := str(sent.size() + 1)
-		sent.append({"id": id, "method": method, "params": params, "blobs": blobs})
+		sent.append({"id": id, "method": method, "params": params, "blobs": blobs, "project": project})
 		if answer.is_valid():
 			answer.bind(id).call_deferred()
 		return id
@@ -76,3 +76,30 @@ func test_a_request_hands_its_blobs_to_the_socket() -> void:
 	assert_int(socket.sent.size()).is_equal(1)
 	assert_that(socket.sent[0]["blobs"]).is_equal({"png": png})
 	backend.free()
+
+
+func test_a_request_names_the_open_project_only_while_it_is_told_to() -> void:
+	var backend := _backend_with_fake_socket("token-value")
+	var socket: FakeSocket = backend._client
+	socket.answer = func(id: String) -> void:
+		var reply := IpcEnvelope.new()
+		reply.id = id
+		reply.type = "res"
+		reply.result = {}
+		reply.blobs = {}
+		backend._on_envelope_received(reply)
+	Session.set_project_info({"project_id": "p-7", "alignments": []})
+	await backend.request("object.add", {})
+	backend.meant_for_open_project = true
+	await backend.request("object.add", {})
+	Session.set_project_info({"project_id": "", "alignments": []})
+	assert_array(socket.sent.map(func(entry: Dictionary) -> String: return entry["project"])).is_equal(["", "p-7"])
+	backend.free()
+
+
+func test_the_header_holds_the_project_only_when_one_is_named() -> void:
+	for project: String in ["", "p-7"]:
+		var frame := IpcEnvelope.encode("1", "req", "object.add", {}, {}, project)
+		var header: Dictionary = JSON.parse_string(frame.slice(4, 4 + frame.decode_u32(0)).get_string_from_utf8())
+		assert_that(header.get("project", "")).is_equal(project)
+		assert_bool(header.has("project")).is_equal(not project.is_empty())

@@ -1124,6 +1124,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.path_not_absolute` | `path` | `the price list's path must be absolute, got '{path}'` |
 | `pricelist.too_large` | `name`, `limit` | `the price list '{name}' holds more than {limit} bytes` |
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}'` |
+| `project.another_open` | — | `Another project was opened in the meantime, so nothing was changed.` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
 | `realitymesh.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its files cannot be read ({reason})` |

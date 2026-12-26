@@ -206,6 +206,10 @@ def _job_refusal(exc: BaseException, method: str, job: Job | None) -> ProtocolEr
     return ProtocolError(ErrorCode.CANCELLED, str(cause), key=CANCELLED_KEY, args=args)
 
 
+def _another_project_open() -> ProtocolError:
+    return refusal(ErrorCode.NO_PROJECT, keyed(SERVER_MESSAGES, "project.another_open"))
+
+
 async def _handle(session: Session, envelope: Envelope, job: Job | None = None) -> bytes:
     """The body of `_dispatch`. A handler's own refusals are `ProtocolError`s; anything else it raises becomes
     `E_INTERNAL` for this request id and is logged (type and message, never the params, which can hold a
@@ -225,6 +229,8 @@ async def _handle(session: Session, envelope: Envelope, job: Job | None = None) 
         if job is not None:
             job.token.check()  # cancelled while it waited for its turn: it starts nothing
         if mutates and envelope.method not in REPLACING_METHODS and session.project is not None:
+            if envelope.project not in ("", session.project.project_id):  # another connection opened this one
+                raise _another_project_open()
             await settle_working(session, session.project)  # a stale copy is written from memory first
         scoped = scope_params(envelope.method, envelope.params)  # the params the journal keeps (T-231 B)
         with ids.method_scope(_history_cursor(session), envelope.method, scoped):
