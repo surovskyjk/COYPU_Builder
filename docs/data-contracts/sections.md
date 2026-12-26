@@ -26,13 +26,15 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
       expressions, `min` not above `max`;
     - `target_level: {to}`.
     - `extend_to: {component, link}` instead of a target (T-303): a link, by its index, between two points
-      of an earlier component that is on every side this one is.
+      of an earlier component that is on every side this one is. With `within: true` (T-317) the point stops at the
+      link's end where the line would pass it.
     - `moves_with: {component, point}` (T-317), beside a target or alone: a point, by its index, of a later
       or an earlier component on the same side whose sideways move by the cant this point takes over.
     - `meets: {component, point}` (T-317), and nothing else: the point lies on a point of an earlier component
       that is on one side. The formations of two tracks share their ridge so at any difference of their levels.
     - `to` is a name (letters, digits, `_`, `.`, `-`; at most 64), bound in the region.
-  - `links`: `from` and `to` as `attach` or a point index, each with a `code`.
+  - `links`: `from` and `to` as `attach` or a point index, each with a `code`, and an optional `when` (T-317), a
+    number: where it is 0 the link is not laid.
 - `daylight` (optional): `from` (the code of the start points), `max_reach_m` (from the axis),
   `sample_spacing_m` (default 0.5), optional `topsoil_depth`, then:
   - `cut`: a `slope`, with an optional `ditch` (`width`, `depth`, `slope_in`, `slope_out`), and optional
@@ -75,6 +77,13 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
   region's override of `spacing` is the declared value the check compares with (`rules-and-checks.md`,
   `earthworks.double_track`). The loader refuses a `target` no component follows, a `spacing` that is not a
   parameter, and one that is not a length.
+  - **The other track missing** (T-317, `evaluate.py`). Where the section line misses it, one track is laid: the
+    section is resolved with a spacing of 0 and the other track's components stand on the section's own track,
+    so the outer half of each track's bed and formation makes one bed. Codes, keys and areas stay, so surfaces
+    and quantities run through; the section sets flag 16. A side that follows the track is the one it has where
+    it does exist. The stations get the track's own end and 1 mm to either side of it.
+  - A section that binds a role without an `other_track` block keeps its declared spacing, and leaves the
+    components of a missing track out.
 
 **Station variables (T-262).** Every expression of a section, a parameter's included, and a region's override
 may read three names whose values are the evaluated station's:
@@ -145,8 +154,8 @@ its text.
 
 - `heavy_rail_ballasted_single`;
 - `heavy_rail_ballasted_double`, whose second track follows the role `other_track`, on either side, at the
-  declared `track_spacing` of 4 m. Its two beds and their formations meet at one shared point halfway between the
-  tracks (T-317);
+  declared `track_spacing` of 4 m. Its two formations meet at one shared point halfway between the
+  tracks. So do its two beds up to a spacing of `common_bed_to`; beyond it each bed has its own slope (T-317);
 - `tram_embedded`;
 - `tram_grass`;
 - `trolleybus_road`.

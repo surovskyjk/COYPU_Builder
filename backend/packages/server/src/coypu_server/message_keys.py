@@ -151,6 +151,25 @@ MESSAGES: Final[dict[str, str]] = {
         "a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points "
         "keep their own offsets there"
     ),
+    # T-317: a double-track region whose other track lies elsewhere than declared, or is missing
+    "section.spacing_differs": (
+        "region {region}: the other track lies {real:.3f} m away and the section declares {declared:.3f} m, "
+        "from station {station_from:.3f} m to {station_to:.3f} m; the volumes follow the real {real:.3f} m"
+    ),
+    "section.spacing_not_followed": (
+        "region {region}: the other track lies {real:.3f} m away and the section is drawn for "
+        "{declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m, so its volumes are "
+        "wrong: set the track spacing in the region's parameters, or take the section from its pack again"
+    ),
+    "section.second_track_missing": (
+        "region {region}: the second track is missing from station {station_from:.3f} m to "
+        "{station_to:.3f} m; the section of one track is laid there"
+    ),
+    "section.second_track_left_out": (
+        "region {region}: the second track is missing from station {station_from:.3f} m to "
+        "{station_to:.3f} m; the section lays nothing on that side there, so its volumes are too small: "
+        "take the section from its pack again, or give that stretch a single-track section"
+    ),
     # T-302: why a corridor has no volumes while a terrain of the project is not there
     "corridor.terrain_not_available": (
         "the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use "

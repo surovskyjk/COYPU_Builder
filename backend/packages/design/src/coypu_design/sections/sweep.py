@@ -54,6 +54,7 @@ from coypu_design.sections.evaluate import (
     region_at,
     role_targets,
     structure_state,
+    target_crossing,
     transition_at,
 )
 from coypu_design.sections.schema import SectionError
@@ -61,6 +62,7 @@ from coypu_design.sections.surfaces import ChunkPlan, fresh_plan, mapped_plan
 from coypu_design.sections.volumes import Volumes, corridor_volumes
 from coypu_kernel.cancel import CancelToken
 from coypu_kernel.geometry._common import CURVATURE_EPS
+from coypu_kernel.lrs import project_xy
 
 MIN_SPACING_M: Final = 0.1
 MAX_SECTIONS: Final = 200_000
@@ -163,7 +165,8 @@ def displayed_grid(
 def key_stations(design: CorridorDesign) -> np.ndarray:
     """The stations a sweep never skips: element boundaries, vertical key stations, cant ramp ends, region
     boundaries and transition ends, and the ends of every structure's clearance (T-195), with the middle of a
-    cleared range, so a cleared range always holds a section of its own."""
+    cleared range, so a cleared range always holds a section of its own, and the ends of the target tracks
+    (`_track_ends`)."""
     alignment = design.alignment
     keys = [
         alignment.horizontal.stations,
@@ -181,7 +184,32 @@ def key_stations(design: CorridorDesign) -> np.ndarray:
         if clearance.effect == CLEAR:
             ends.append(0.5 * (clearance.station_from + clearance.station_to))
         keys.append(np.array([s for s in ends if start <= s <= end], dtype=np.float64))
+    keys.append(_track_ends(design))
     return np.unique(np.concatenate([np.asarray(k, dtype=np.float64) for k in keys]))
+
+
+TRACK_END_M: Final = 1e-3
+"""How far before and after the end of a target track a sweep holds a section: its section changes there from
+two tracks to one, and the volumes count each side with its own (T-317)."""
+
+
+def _track_ends(design: CorridorDesign) -> np.ndarray:
+    """Where a track the sections follow begins or ends inside its region: its end, and the stations
+    `TRACK_END_M` before and after it."""
+    found: list[float] = []
+    for region in design.regions:
+        for bound in {alignment_id for role, alignment_id in region.bindings if role in region.section.roles}:
+            target = design.targets[bound]
+            line = target.horizontal
+            ends = line.point(np.array([line.stations[0], line.station_end], dtype=np.float64))
+            for at in project_xy(design.alignment, ends)[0].tolist():
+                beside = np.array([at - TRACK_END_M, at + TRACK_END_M])
+                if not region.station_from + TRACK_END_M < at < region.station_to - TRACK_END_M:
+                    continue
+                _station, offset = target_crossing(design.alignment, target, beside)
+                if np.isfinite(offset[0]) != np.isfinite(offset[1]):
+                    found.extend((beside[0], at, beside[1]))
+    return np.array(found, dtype=np.float64)
 
 
 def _merge(grid: np.ndarray, keys: np.ndarray) -> np.ndarray:

@@ -66,6 +66,10 @@ earthworks are in no total, and the estimate lacks them too. The export to Excel
 have the same row. Build the corridor ([chapter 22](22-sections-and-earthworks.md)); the quantities then show as out
 of date, and **Compute quantities** measures it.
 
+Below the table, a line names each design whose second track is missing on a stretch, or lies elsewhere than its section
+declares, with both spacings ([chapter 22](22-sections-and-earthworks.md)). Read it before you order: it says whether
+the volumes follow the real track.
+
 ### The Estimate tab
 
 The estimate of the grouping: each group's subtotal with the price list's lines under it, the **Priced total**,

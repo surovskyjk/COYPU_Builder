@@ -9,13 +9,17 @@ trough, platform) runs through.
 **Two tracks in one section.** A track that a section's track components follow as a target has junctions of
 its own, at its own stations. They are carried to this track by the stations at which the section lines meet
 that one (`CrossSection.targets`). An area whose points all follow a target lies on that target's track. A
-section's own quantity counts its tracks together, so a range on one of two takes half of it there."""
+section's own quantity counts its tracks together, so a range on one of two takes half of it there.
+
+**A track that is missing.** Where the section lines miss a target's track there is one track less (T-317):
+the rails and sleepers of that track are not counted there. Its areas are then the other half of the
+section's own track, or not laid at all, so they stay, and a junction of the own track takes them too."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 import numpy as np
@@ -24,6 +28,7 @@ from coypu_design.earthworks import pair_ends
 from coypu_design.quantities.records import Pairs
 from coypu_design.sections.evaluate import CrossSection, SectionRegion
 from coypu_design.sections.schema import AreaDef, Section
+from coypu_design.sections.second_track import missing_spans
 
 Range = tuple[float, float]
 Ranges = tuple[Range, ...]
@@ -74,6 +79,7 @@ class Taken:
     own: Ranges
     by_role: Mapping[str, Ranges]
     tracks: tuple[str | None, ...]
+    missing: Mapping[str, Ranges] = field(default_factory=dict)  # role -> where its track is not there
 
     def role_of(self, section: Section, area: AreaDef) -> str | None:
         """The role of the track an area lies on: the one target all its points follow, else None, the
@@ -91,14 +97,26 @@ class Taken:
         if not is_plain_track(area.code):
             return ()
         role = self.role_of(section, area)
-        return self.own if role is None else self.by_role.get(role, ())
+        if role is None:
+            return self.own
+        found = self.by_role.get(role, ())
+        gone = self.missing.get(role, ())
+        if not gone or not self.own:
+            return found
+        own = [(max(a, c), min(b, d)) for a, b in self.own for c, d in gone]
+        return merged((*found, *own), -math.inf, math.inf)
 
     def of_quantity(self, name: str) -> tuple[tuple[float, float, float], ...]:
         """The ranges a section's own quantity is left out of, each with the share of it that goes there."""
         if not is_plain_track(name):
             return ()
         share = 1.0 / len(self.tracks)
-        held = [self.own if role is None else self.by_role.get(role, ()) for role in self.tracks]
+        held = [
+            self.own
+            if role is None
+            else merged((*self.by_role.get(role, ()), *self.missing.get(role, ())), -math.inf, math.inf)
+            for role in self.tracks
+        ]
         return tuple((lo, hi, share) for ranges in held for lo, hi in ranges)
 
 
@@ -115,7 +133,8 @@ def taken_of(
             by_role[role] = merged(_carried(members, role, ranges), lo, hi)
     laid = {c.target for c in region.section.components if c.plane == TRACK_PLANE}
     tracks = tuple(sorted(laid, key=lambda role: role or "")) or (None,)
-    return Taken(merged(junctions.get("", ()), lo, hi), by_role, tracks)
+    missing = {role: spans for role in tracks if role is not None and (spans := missing_spans(members, role))}
+    return Taken(merged(junctions.get("", ()), lo, hi), by_role, tracks, missing)
 
 
 def measured_length(lo: float, hi: float, without: Iterable[tuple[float, float, float]]) -> float:

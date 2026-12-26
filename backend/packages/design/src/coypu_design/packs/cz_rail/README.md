@@ -133,8 +133,11 @@ drawing.
   toe keeps the width it has on a straight at any cant, and a formation edge of 3.0 m becomes about 3.5 m at 150 mm. The
   inner side stays as it is. This keeping of the width is COYPU Builder's choice, not a value of the sources.
   On a straight both stay at 3.0 m and 3.2 m (6.20 m in all): the low-side toe lies 2.62 m from the axis.
-- **Double track.** Assign it to the right-hand track and bind `other_track` to the left-hand one (a parallel
-  track `track_spacing` = 4.0 m to the left). Each track's formation falls outward from the ridge midway
+- **Double track.** Assign it to one track and bind `other_track` to the other one, on either side: the spacing is
+  that of the bound track, and `track_spacing` = 4.0 m is what the check compares it with. The cable trough stays in
+  the outer cess of the track the section is assigned to. The ballast is one bed up to a spacing of 5.5 m
+  (`common_bed_to`, typical) and two beyond it, each with its own slope. Where the other track is missing, one
+  track is laid. Each track's formation falls outward from the ridge midway
   between them; the outer edges are 3.2 m from the outer axes, widened as above if needed, and in a canted curve as
   on a single track.
 - **Station track with a platform.** The platform is on the right, its edge 1.69 m from the axis and 550 mm or

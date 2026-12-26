@@ -28,7 +28,7 @@ from test_item_drawing_member import HASHES_BEFORE_DRAWING
 from test_sections import load as load_section
 
 PACK = Path(__file__).parent / "fixtures" / "synthetic" / "packs" / "basic"
-BUILT_IN_DIGEST = "ec88f518d644f6c91d687aed6fe9052f5a4b22504fc31bd45d71d81cdcb216b9"
+BUILT_IN_DIGEST = "3546fd9b18bb7981cf3d62c326354578f0a712bb3d78fa821e5c57fa6648d95c"
 """The SHA-256 over every built-in example section, rule pack, item, assembly and layout rule (name and
 digest per file). They stay
 byte-identical: T-317 last changed it, with the double track's middle and the path beside a canted bed."""

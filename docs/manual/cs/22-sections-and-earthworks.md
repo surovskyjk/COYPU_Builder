@@ -30,7 +30,11 @@ Vyberte návrh (v panelu **Vrstvy** (Layers) nebo v pohledu) a podívejte se do 
 - **Smazat** úsek odstraní.
 - Seznam řezů určuje řez úseku. Dvoukolejný řez má roli **Druhá kolej**: zvolte v ní jednu ze souběžných kolejí
   návrhu (viz [Souběžné koleje](16-parallel-tracks.md)) a kolejové lože a pláň druhé koleje se budou řídit její
-  osovou vzdáleností, výškou a převýšením.
+  stranou, osovou vzdáleností, výškou a převýšením. Kabelový žlab zůstává ve vnější stezce vlastní koleje návrhu.
+  Kde druhá kolej uvnitř úseku začíná nebo končí, leží na zbytku řez jedné koleje. Builder napíše, odkud kam druhá
+  kolej chybí, nebo že leží jinde, než řez udává, s oběma vzdálenostmi: pod úseky, po sestavení koridoru, v příčném
+  řezu i u výměr. Kubatury se vždy řídí skutečnou vzdáleností. Řez uložený v projektu z dřívějška se řídí jen udanou
+  vzdáleností a věta pak říká, že kubatury jsou chybné: vezměte řez znovu z balíčku.
 - **Přechod** je délka od začátku úseku, na které předchozí řez plynule přejde do tohoto, takže širší pláň
   nezačíná skokem.
 
@@ -86,7 +90,8 @@ jako v přímé a hrana pláně, příkop i kabelový žlab se posouvají ven s 
 0,8 m při převýšení 150 mm. Sklony svahů i příčný sklon se nemění a kubatury tomu odpovídají. Vnitřní strana, kde se
 pata posouvá dovnitř, zůstává. Kolej v ulici se žlábkovými kolejnicemi a bez pražců kolejové lože nemá. Druhá
 kolej dvoukolejného řezu přebírá jeho pražce, upevnění a kolejnice, pokud tam nemá vlastní řez. Lože obou kolejí
-dvoukolejného řezu se potkávají v polovině mezi kolejemi, takže se žádný štěrk nepočítá dvakrát.
+dvoukolejného řezu se potkávají v polovině mezi kolejemi, takže se žádný štěrk nepočítá dvakrát; kde jsou koleje tak
+daleko, že se lože už nedotýkají, má každé vlastní svah.
 
 Upevnění je vidět asi do 60 m od kamery. Temeno kolejnice zůstává v úrovni koleje a rozchod se nemění, ať
 zvolíte cokoli. Návrh bez řezu i importovaná kolej mají betonové pražce. Export IFC zapisuje u pražců a kolejnic

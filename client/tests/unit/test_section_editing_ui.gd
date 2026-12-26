@@ -110,6 +110,28 @@ func test_a_refused_assign_keeps_the_regions_and_shows_the_sentence() -> void:
 	assert_str(panel.error_text()).is_equal("the regions overlap")
 
 
+## T-317: what the assignment found of the second track stands below the regions, until an assignment that finds nothing or another design.
+func test_an_assignment_says_where_the_second_track_lies_elsewhere() -> void:
+	var panel := _panel([region(0.0, 1000.0)], 500.0)
+	var note := {"key": "", "args": {}, "message": "region 1: the other track lies 4.750 m away and the section declares 4.000 m",
+		"station_from": 0.0, "station_to": 1000.0}
+	var reply := func(notes: Array) -> Callable:
+		return func(params: Dictionary) -> IpcEnvelope:
+			return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 5, "regions": params["regions"], "notes": notes})
+	_replies["section.assign"] = reply.call([note, note])
+	await panel.split_at_cursor(0)
+	assert_str(panel.notes_text()).is_equal(String(note["message"]) + "\n" + String(note["message"]))
+	_replies["section.assign"] = reply.call([])
+	await panel.merge_with_next(0)
+	assert_str(panel.notes_text()).is_empty()
+	_replies["section.assign"] = reply.call([note])
+	await panel.split_at_cursor(0)
+	panel.show_regions(DESIGN, panel.regions(), sections(), [], Vector2(0.0, 1000.0))
+	assert_str(panel.notes_text()).is_not_empty()
+	panel.show_regions("another-design", panel.regions(), sections(), [], Vector2(0.0, 1000.0))
+	assert_str(panel.notes_text()).is_empty()
+
+
 static func text_result(ref: String, read_only: bool, expression := "4.0 m") -> Dictionary:
 	return {"section_ref": ref, "name": "double", "title": "Double", "mode": "heavy_rail", "source": "builtin" if read_only else "project",
 		"read_only": read_only, "text": "parameters:\n  half: %s\n" % expression,

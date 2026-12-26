@@ -8,7 +8,9 @@ mode: heavy_rail
 note: >-
   Example only. Two standard-gauge tracks on ballast. The second track follows the alignment bound to the role
   'other_track', usually a derived parallel track, at its own offset, level and cant; it may lie on either side.
-  The two ballast beds meet halfway between the tracks, on a ridge the formation falls away from on both sides.
+  The two ballast beds meet halfway between the tracks, on a ridge the formation falls away from on both sides;
+  beyond common_bed_to each bed has its own shoulder and slope between them. Where the other track is missing,
+  one track is laid.
   In a canted curve the formation's edge moves out with the ballast, so the path keeps its width. Set
   track_spacing to the distance of your two tracks. Every dimension is a round example value.
 parameters:
@@ -31,6 +33,11 @@ parameters:
   # this value; the two beds meet halfway, on the ridge both formations rise to
   track_spacing: 4 m
   mid: track_spacing / 2
+  # the widest spacing of one common bed: there the slopes of two separate beds would just meet on the ridge
+  common_bed_to: 2 * (ballast_depth - ballast_top_depth + (sleeper_half_length + ballast_shoulder) / ballast_run) / (1 / ballast_run + formation_crossfall)
+  # the inner side of each bed: up to mid in a common bed, else its own shoulder and slope
+  beds_apart: if track_spacing > common_bed_to then 1 else 0
+  crown_in: if track_spacing > common_bed_to then sleeper_half_length + ballast_shoulder else mid
   # the cut ditch's depth below the formation edge: a region overrides it to give the ditch its own fall
   ditch_depth: 0.5 m
   # the track's types, which the 3D view, the exports and the sleeper count follow: the names are those of
@@ -93,10 +100,28 @@ components:
         dx: 0 m
         dy: -ballast_top_depth
       - code: ballast_mid
-        dx: mid
+        dx: crown_in
         dy: -ballast_top_depth
+      - code: ballast_foot
+        # down its slope to the formation, or to the ridge in a common bed
+        dx: crown_in + ballast_run * 1 m
+        dy: -ballast_top_depth - 1 m
+        extend_to: {component: formation_in, link: 0, within: true}
     links:
       - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top, when: beds_apart}
+  - id: path_in
+    side: left
+    attach: formation_ridge
+    plane: level
+    points:
+      - dx: 0 m
+        dy: 0 m
+      - dx: 0 m
+        dy: 0 m
+        meets: {component: ballast_in, point: 2}
+    links:
+      - {from: 0, to: 1, code: top, when: beds_apart}
   - id: ballast_out
     side: right
     plane: track
@@ -170,10 +195,27 @@ components:
         dx: 0 m
         dy: -ballast_top_depth
       - code: ballast_mid_2
-        dx: mid
+        dx: crown_in
         dy: -ballast_top_depth
+      - code: ballast_foot_2
+        dx: crown_in + ballast_run * 1 m
+        dy: -ballast_top_depth - 1 m
+        extend_to: {component: formation_in_2, link: 0, within: true}
     links:
       - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top, when: beds_apart}
+  - id: path_in_2
+    side: right
+    attach: formation_ridge_2
+    plane: level
+    points:
+      - dx: 0 m
+        dy: 0 m
+      - dx: 0 m
+        dy: 0 m
+        meets: {component: ballast_in_2, point: 2}
+    links:
+      - {from: 0, to: 1, code: top, when: beds_apart}
   - id: ballast_out_2
     side: left
     plane: track
@@ -208,9 +250,9 @@ components:
 # any standard, rule book or operator.
 areas:
   - code: ballast
-    points: [ballast_axis, ballast_mid, formation_ridge, formation_axis, ballast_toe, ballast_shoulder]
+    points: [ballast_axis, ballast_mid, ballast_foot, formation_axis, ballast_toe, ballast_shoulder]
   - code: ballast_2
-    points: [ballast_axis_2, ballast_mid_2, formation_ridge_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
+    points: [ballast_axis_2, ballast_mid_2, ballast_foot_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
 quantities:
   rail_length: 4 * length
   sleepers: 2 * length / sleeper_spacing

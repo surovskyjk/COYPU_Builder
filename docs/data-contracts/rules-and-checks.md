@@ -288,14 +288,19 @@ nothing (`DocumentView.bound_by`).
   offset at each station. For each section, `earthworks.double_track` compares that offset with where the
   section's `spacing` parameter would put it, on the named side: a run of sections where they differ by more
   than 5 mm (`SPACING_TOLERANCE_M`) is one warning on the design, valued at the largest difference, with the
-  run's stations and `args {design, at, declared, role}`. It reads no pack limit.
+  run's stations and `args {design, at, declared, real, role}`. A section that only binds a role is compared
+  with its `track_spacing` parameter, on the left (T-317). It reads no pack limit. The assignment, the build, the
+  section's view and `quantities.get` say the same in `notes` (`section.spacing_differs`,
+  `section.spacing_not_followed`, `section.second_track_missing`, `section.second_track_left_out`), from the
+  same facts (`coypu_design/sections/second_track.py`).
 - **Unmet targets (T-262).** A section whose point aims at a line that the section line does not meet there
   carries flag 64 and the section's names of the targets it missed (`CrossSection.missing_targets`). For each
   target name, `earthworks.target_missing` gives one warning per run of consecutive sections of one region
   that miss it, from the run's first station to its last, valued at the run's length in metres, with
   `args {design, target, region}` (the region counted from 1). These are the ranges `corridor.build` notes as
-  `section.target_missing`, split by target and by region. It reads no pack limit and reports nothing for a
-  design without a build.
+  `section.target_missing`, split by target and by region. A stretch without the second track a region binds is
+  one more, with the role as the target (T-317). It reads no pack limit and reports nothing for a design without
+  a build.
 - **Slope convention.** A slope is its rise per run, `rise / run` in the section's own plane: a section file's
   `1:1.5` (rises 1 m in 1.5 m) is 0.667, and a pack's `cut_slope.max: 1:2` is 0.5. A slope is steeper than its
   limit when its rise per run is above the limit (by more than 1e-9). The formation template's `cut_slope` and

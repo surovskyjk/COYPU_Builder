@@ -104,7 +104,7 @@ msgid_plural "%d rules ran again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1208 client/addons/coypu_quantities/compare_view.gd:171 client/addons/coypu_quantities/quantities_panel.gd:544 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:322 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:325 client/addons/coypu_shell/ui/top_bar/ribbon.gd:917 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1012 client/addons/coypu_trains/plan_diagram_view.gd:219 client/addons/coypu_xr/xr_ribbon_group.gd:87 client/addons/coypu_xr/xr_ribbon_group.gd:88
+#: client/addons/coypu_profile/profile_panel.gd:1208 client/addons/coypu_quantities/compare_view.gd:171 client/addons/coypu_quantities/quantities_panel.gd:558 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:322 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:325 client/addons/coypu_shell/ui/top_bar/ribbon.gd:917 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1012 client/addons/coypu_trains/plan_diagram_view.gd:219 client/addons/coypu_xr/xr_ribbon_group.gd:87 client/addons/coypu_xr/xr_ribbon_group.gd:88
 msgid "%s\n%s"
 msgstr ""
 
@@ -128,11 +128,11 @@ msgstr ""
 msgid "%s  only %s s apart"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:742 client/addons/coypu_sheets/sheets_page.gd:595 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3099 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:731 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:388 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:395 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:469 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:476
+#: client/addons/coypu_quantities/quantities_panel.gd:756 client/addons/coypu_sheets/sheets_page.gd:595 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3099 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:731 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:388 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:395 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:469 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:476
 msgid "%s %%"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:744
+#: client/addons/coypu_quantities/quantities_panel.gd:758
 msgid "%s %% of %s"
 msgstr ""
 
@@ -148,7 +148,7 @@ msgstr ""
 msgid "%s %s of %s"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:573
+#: client/addons/coypu_quantities/quantities_panel.gd:587
 msgid "%s %s: %s %s at %s per %s"
 msgstr ""
 
@@ -186,7 +186,7 @@ msgstr ""
 msgid "%s (in use)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:559
+#: client/addons/coypu_cross_section/section_regions_panel.gd:579
 msgid "%s (not built yet)"
 msgstr ""
 
@@ -304,7 +304,7 @@ msgid_plural "%s check issues"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:466
+#: client/addons/coypu_quantities/quantities_panel.gd:480
 msgid "%s code no price item prices"
 msgid_plural "%s codes no price item prices"
 msgstr[0] ""
@@ -750,7 +750,7 @@ msgstr ""
 msgid "%s s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:313 client/addons/coypu_library/pack_import_dialog.gd:69
+#: client/addons/coypu_cross_section/corridor_editor.gd:315 client/addons/coypu_library/pack_import_dialog.gd:69
 msgid "%s section"
 msgid_plural "%s sections"
 msgstr[0] ""
@@ -786,7 +786,7 @@ msgid_plural "%s stops from %s to %s, %s min"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:314
+#: client/addons/coypu_cross_section/corridor_editor.gd:316
 msgid "%s surface chunk read"
 msgid_plural "%s surface chunks read"
 msgstr[0] ""
@@ -1036,7 +1036,7 @@ msgstr ""
 msgid "%s, count"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:542
+#: client/addons/coypu_quantities/quantities_panel.gd:556
 msgid "%s, from %s"
 msgstr ""
 
@@ -1076,7 +1076,7 @@ msgstr ""
 msgid "%s. %s"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_inspector_section.gd:98 client/addons/coypu_checks/issue_list.gd:461 client/addons/coypu_cross_section/cross_section_view.gd:635 client/addons/coypu_measure/measure_text.gd:188 client/addons/coypu_quantities/compare_view.gd:118 client/addons/coypu_quantities/quantities_panel.gd:459 client/addons/coypu_quantities/quantities_panel.gd:504 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1059 client/addons/coypu_shell/ui/references/pack_dialog.gd:208 client/addons/coypu_systems/systems_text.gd:420 client/addons/coypu_xr/markup_tool.gd:311 client/addons/coypu_xr/panel_ui.gd:339 client/tests/unit/test_markup_tool.gd:423
+#: client/addons/coypu_cables/cable_inspector_section.gd:98 client/addons/coypu_checks/issue_list.gd:461 client/addons/coypu_cross_section/cross_section_view.gd:635 client/addons/coypu_measure/measure_text.gd:188 client/addons/coypu_quantities/compare_view.gd:118 client/addons/coypu_quantities/quantities_panel.gd:424 client/addons/coypu_quantities/quantities_panel.gd:473 client/addons/coypu_quantities/quantities_panel.gd:518 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1059 client/addons/coypu_shell/ui/references/pack_dialog.gd:208 client/addons/coypu_systems/systems_text.gd:420 client/addons/coypu_xr/markup_tool.gd:311 client/addons/coypu_xr/panel_ui.gd:339 client/tests/unit/test_markup_tool.gd:423
 msgid "%s: %s"
 msgstr ""
 
@@ -1250,7 +1250,7 @@ msgstr ""
 msgid "'{kind}' is not an output kind."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:474 client/addons/coypu_cross_section/section_regions_panel.gd:545
+#: client/addons/coypu_cross_section/section_regions_panel.gd:494 client/addons/coypu_cross_section/section_regions_panel.gd:565
 msgid "(none)"
 msgstr ""
 
@@ -1830,7 +1830,7 @@ msgstr ""
 msgid "Add a place label"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:66
+#: client/addons/coypu_cross_section/section_regions_panel.gd:67
 msgid "Add a region after the last one, to the design's end; with none, one over the whole design."
 msgstr ""
 
@@ -1882,7 +1882,7 @@ msgstr ""
 msgid "Add parallel track…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:65
+#: client/addons/coypu_cross_section/section_regions_panel.gd:66
 msgid "Add region"
 msgstr ""
 
@@ -2088,7 +2088,7 @@ msgid_plural "All topics (%s)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:270 client/addons/coypu_quantities/quantities_panel.gd:845
+#: client/addons/coypu_quantities/quantities_panel.gd:270 client/addons/coypu_quantities/quantities_panel.gd:859
 msgid "All tracks"
 msgstr ""
 
@@ -2120,11 +2120,11 @@ msgstr ""
 msgid "Always show what each button does"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:479 client/addons/coypu_quantities/quantities_panel.gd:694
+#: client/addons/coypu_quantities/quantities_panel.gd:493 client/addons/coypu_quantities/quantities_panel.gd:708
 msgid "Amount"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:479 client/addons/coypu_quantities/quantities_panel.gd:694
+#: client/addons/coypu_quantities/quantities_panel.gd:493 client/addons/coypu_quantities/quantities_panel.gd:708
 msgid "Amount (%s)"
 msgstr ""
 
@@ -2172,7 +2172,7 @@ msgstr ""
 msgid "An attribution is at most 500 characters, with no line breaks or control characters."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:528
+#: client/addons/coypu_cross_section/section_regions_panel.gd:548
 msgid "An expression, as in the section file, such as 1:1.5. Empty: the section's own value."
 msgstr ""
 
@@ -2756,7 +2756,7 @@ msgstr ""
 msgid "Build an assembly from the library's items in the assembly editor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/add_region_offer.gd:19 client/addons/coypu_cross_section/corridor_editor.gd:400 client/addons/coypu_cross_section/cross_section_view.gd:174 client/addons/coypu_shell/ui/top_bar/ribbon.gd:345
+#: client/addons/coypu_cross_section/add_region_offer.gd:19 client/addons/coypu_cross_section/corridor_editor.gd:402 client/addons/coypu_cross_section/cross_section_view.gd:174 client/addons/coypu_shell/ui/top_bar/ribbon.gd:345
 msgid "Build corridor"
 msgstr ""
 
@@ -2768,7 +2768,7 @@ msgstr ""
 msgid "Build the corridor again as soon as an edit makes it stale. Off: build it with Build corridor."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:401 client/addons/coypu_shell/ui/top_bar/ribbon.gd:347
+#: client/addons/coypu_cross_section/corridor_editor.gd:403 client/addons/coypu_shell/ui/top_bar/ribbon.gd:347
 msgid "Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."
 msgstr ""
 
@@ -2788,13 +2788,13 @@ msgstr ""
 msgid "Building names"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:415
+#: client/addons/coypu_cross_section/corridor_editor.gd:417
 msgid "Building the corridor: %s of %s section…"
 msgid_plural "Building the corridor: %s of %s sections…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:274 client/addons/coypu_cross_section/corridor_editor.gd:417
+#: client/addons/coypu_cross_section/corridor_editor.gd:274 client/addons/coypu_cross_section/corridor_editor.gd:419
 msgid "Building the corridor…"
 msgstr ""
 
@@ -3294,7 +3294,7 @@ msgstr ""
 msgid "Choose a plan to see its trains here."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:676 client/addons/coypu_quantities/quantities_panel.gd:680
+#: client/addons/coypu_quantities/quantities_panel.gd:690 client/addons/coypu_quantities/quantities_panel.gd:694
 msgid "Choose a price list to see costs"
 msgstr ""
 
@@ -3758,7 +3758,7 @@ msgstr ""
 msgid "Clothoid"
 msgstr ""
 
-#: client/addons/coypu_quantities/compare_view.gd:91 client/addons/coypu_quantities/quantities_panel.gd:478 client/addons/coypu_quantities/quantities_session.gd:737 client/addons/coypu_quantities/wbs_editor.gd:675 client/addons/coypu_quantities/wbs_editor.gd:695 client/addons/coypu_sheets/table_options_panel.gd:168 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:46
+#: client/addons/coypu_quantities/compare_view.gd:91 client/addons/coypu_quantities/quantities_panel.gd:492 client/addons/coypu_quantities/quantities_session.gd:737 client/addons/coypu_quantities/wbs_editor.gd:675 client/addons/coypu_quantities/wbs_editor.gd:695 client/addons/coypu_sheets/table_options_panel.gd:168 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:46
 msgid "Code"
 msgstr ""
 
@@ -3790,7 +3790,7 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:940
+#: client/addons/coypu_quantities/quantities_panel.gd:954
 msgid "Compare"
 msgstr ""
 
@@ -3802,7 +3802,7 @@ msgstr ""
 msgid "Compare variants"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:861 client/addons/coypu_quantities/report_export_dialog.gd:323 client/addons/coypu_shell/ui/variants/variants_dialog.gd:101
+#: client/addons/coypu_quantities/quantities_panel.gd:875 client/addons/coypu_quantities/report_export_dialog.gd:323 client/addons/coypu_shell/ui/variants/variants_dialog.gd:101
 msgid "Compare with"
 msgstr ""
 
@@ -3838,7 +3838,7 @@ msgstr ""
 msgid "Compute quantities\nMeasure every track, corridor, junction, structure and item of the active variant."
 msgstr ""
 
-#: client/addons/coypu_quantities/compare_view.gd:153 client/addons/coypu_quantities/quantities_panel.gd:531
+#: client/addons/coypu_quantities/compare_view.gd:153 client/addons/coypu_quantities/quantities_panel.gd:545
 msgid "Compute quantities to see them"
 msgstr ""
 
@@ -4048,7 +4048,7 @@ msgstr ""
 msgid "Corridor break lines"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:312
+#: client/addons/coypu_cross_section/corridor_editor.gd:314
 msgid "Corridor built: %s, %s computed, %s."
 msgstr ""
 
@@ -4280,7 +4280,7 @@ msgstr ""
 msgid "Day types…"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:563
+#: client/addons/coypu_cross_section/section_regions_panel.gd:583
 msgid "Daylight to"
 msgstr ""
 
@@ -4320,7 +4320,7 @@ msgstr ""
 msgid "Deflection %s°"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_inspector_section.gd:181 client/addons/coypu_cross_section/section_regions_panel.gd:451 client/addons/coypu_junctions/junction_radial_items.gd:19 client/addons/coypu_library/library_radial_items.gd:66 client/addons/coypu_output/camera_path_editor.gd:463 client/addons/coypu_quantities/wbs_editor.gd:646 client/addons/coypu_review/review_panel.gd:649 client/addons/coypu_sheets/sheets_page.gd:915 client/addons/coypu_sheets/sheets_page.gd:916 client/addons/coypu_sheets/sheets_page.gd:981 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:124 client/addons/coypu_structures/structure_radial_items.gd:21 client/addons/coypu_trains/run_plans_panel.gd:66 client/addons/coypu_trains/timetable/timetable_panel.gd:397 client/addons/coypu_trains/timetable/timetable_panel.gd:411 client/addons/coypu_trains/timetable/timetable_panel.gd:477
+#: client/addons/coypu_cables/cable_inspector_section.gd:181 client/addons/coypu_cross_section/section_regions_panel.gd:471 client/addons/coypu_junctions/junction_radial_items.gd:19 client/addons/coypu_library/library_radial_items.gd:66 client/addons/coypu_output/camera_path_editor.gd:463 client/addons/coypu_quantities/wbs_editor.gd:646 client/addons/coypu_review/review_panel.gd:649 client/addons/coypu_sheets/sheets_page.gd:915 client/addons/coypu_sheets/sheets_page.gd:916 client/addons/coypu_sheets/sheets_page.gd:981 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:124 client/addons/coypu_structures/structure_radial_items.gd:21 client/addons/coypu_trains/run_plans_panel.gd:66 client/addons/coypu_trains/timetable/timetable_panel.gd:397 client/addons/coypu_trains/timetable/timetable_panel.gd:411 client/addons/coypu_trains/timetable/timetable_panel.gd:477
 msgid "Delete"
 msgstr ""
 
@@ -4424,7 +4424,7 @@ msgstr ""
 msgid "Delete this cable. Undo brings it back."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:451
+#: client/addons/coypu_cross_section/section_regions_panel.gd:471
 msgid "Delete this region. Undo brings it back."
 msgstr ""
 
@@ -4512,7 +4512,7 @@ msgstr ""
 msgid "Derived within"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:478 client/addons/coypu_review/add_topic_dialog.gd:46 client/addons/coypu_review/review_panel.gd:682
+#: client/addons/coypu_quantities/quantities_panel.gd:492 client/addons/coypu_review/add_topic_dialog.gd:46 client/addons/coypu_review/review_panel.gd:682
 msgid "Description"
 msgstr ""
 
@@ -5236,11 +5236,11 @@ msgstr ""
 msgid "Error"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:692 client/addons/coypu_quantities/quantities_panel.gd:925 client/addons/coypu_quantities/report_export_dialog.gd:310
+#: client/addons/coypu_quantities/quantities_panel.gd:706 client/addons/coypu_quantities/quantities_panel.gd:939 client/addons/coypu_quantities/report_export_dialog.gd:310
 msgid "Estimate"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:692
+#: client/addons/coypu_quantities/quantities_panel.gd:706
 msgid "Estimate · %s unpriced"
 msgstr ""
 
@@ -5428,7 +5428,7 @@ msgstr ""
 msgid "Export report…"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:913
+#: client/addons/coypu_quantities/quantities_panel.gd:927
 msgid "Export report…\nWrite the quantities and the estimate to a CSV file or an Excel workbook."
 msgstr ""
 
@@ -5980,7 +5980,7 @@ msgstr ""
 msgid "Give this object, or one of its parts, a material of the project."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:414
+#: client/addons/coypu_cross_section/section_regions_panel.gd:434
 msgid "Give this region its own value of a section parameter. An empty field inherits the section's."
 msgstr ""
 
@@ -6096,7 +6096,7 @@ msgstr ""
 msgid "Ground − rail —"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:810 client/addons/coypu_quantities/report_export_dialog.gd:319
+#: client/addons/coypu_quantities/quantities_panel.gd:824 client/addons/coypu_quantities/report_export_dialog.gd:319
 msgid "Group by"
 msgstr ""
 
@@ -6802,7 +6802,7 @@ msgstr ""
 msgid "It was not found."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:693 client/addons/coypu_sheets/table_options_panel.gd:170
+#: client/addons/coypu_quantities/quantities_panel.gd:707 client/addons/coypu_sheets/table_options_panel.gd:170
 msgid "Item"
 msgstr ""
 
@@ -6892,7 +6892,7 @@ msgstr ""
 msgid "Its view"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:447
+#: client/addons/coypu_cross_section/section_regions_panel.gd:467
 msgid "Join this region and the next one: this region's section over both."
 msgstr ""
 
@@ -7352,7 +7352,7 @@ msgstr ""
 msgid "Line width ×"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:544
+#: client/addons/coypu_cross_section/section_regions_panel.gd:564
 msgid "Line “%s”"
 msgstr ""
 
@@ -7752,7 +7752,7 @@ msgstr ""
 msgid "Menu button"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:447
+#: client/addons/coypu_cross_section/section_regions_panel.gd:467
 msgid "Merge with next"
 msgstr ""
 
@@ -8044,7 +8044,7 @@ msgstr ""
 msgid "N, E"
 msgstr ""
 
-#: client/addons/coypu_alignment/line_design_dialog.gd:182 client/addons/coypu_cables/cable_editor.gd:110 client/addons/coypu_cables/cable_inspector_section.gd:70 client/addons/coypu_cables/cable_inspector_section.gd:122 client/addons/coypu_cables/cable_table.gd:37 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1250 client/addons/coypu_library/material_dialog.gd:95 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_output/camera_path_editor.gd:459 client/addons/coypu_quantities/quantities_panel.gd:693 client/addons/coypu_quantities/wbs_editor.gd:676 client/addons/coypu_quantities/wbs_editor.gd:701 client/addons/coypu_sheets/mark_dialog.gd:55 client/addons/coypu_sheets/set_generation_dialog.gd:407 client/addons/coypu_sheets/table_options_panel.gd:158 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3303 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:430 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:453 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:481 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:609 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66 client/addons/coypu_trains/plan_dialog.gd:48 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:50 client/addons/coypu_trains/timetable/dialogs/line_dialog.gd:29 client/addons/coypu_trains/timetable/dialogs/name_dialog.gd:15
+#: client/addons/coypu_alignment/line_design_dialog.gd:182 client/addons/coypu_cables/cable_editor.gd:110 client/addons/coypu_cables/cable_inspector_section.gd:70 client/addons/coypu_cables/cable_inspector_section.gd:122 client/addons/coypu_cables/cable_table.gd:37 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1250 client/addons/coypu_library/material_dialog.gd:95 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_output/camera_path_editor.gd:459 client/addons/coypu_quantities/quantities_panel.gd:707 client/addons/coypu_quantities/wbs_editor.gd:676 client/addons/coypu_quantities/wbs_editor.gd:701 client/addons/coypu_sheets/mark_dialog.gd:55 client/addons/coypu_sheets/set_generation_dialog.gd:407 client/addons/coypu_sheets/table_options_panel.gd:158 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3303 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:430 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:453 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:481 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:609 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66 client/addons/coypu_trains/plan_dialog.gd:48 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:50 client/addons/coypu_trains/timetable/dialogs/line_dialog.gd:29 client/addons/coypu_trains/timetable/dialogs/name_dialog.gd:15
 msgid "Name"
 msgstr ""
 
@@ -8348,7 +8348,7 @@ msgstr ""
 msgid "No predefined type"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:556
+#: client/addons/coypu_quantities/quantities_panel.gd:570
 msgid "No price item prices this code here, or its status is not priced"
 msgstr ""
 
@@ -8424,7 +8424,7 @@ msgstr ""
 msgid "No rule pack is active: nothing is checked. The example packs carry made-up values; the project's own pack governs."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:346
+#: client/addons/coypu_cross_section/section_regions_panel.gd:366
 msgid "No section region on this design. Add one to build its corridor."
 msgstr ""
 
@@ -8516,7 +8516,7 @@ msgstr ""
 msgid "Nobody"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:376 client/addons/coypu_quantities/quantities_panel.gd:826 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:549 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:127 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:351 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:353 client/addons/coypu_shell/ui/inspector_panel/track_use_section.gd:45 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:107 client/tests/unit/test_ifc_section.gd:89
+#: client/addons/coypu_quantities/quantities_panel.gd:376 client/addons/coypu_quantities/quantities_panel.gd:840 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:549 client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:127 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:351 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:353 client/addons/coypu_shell/ui/inspector_panel/track_use_section.gd:45 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:107 client/tests/unit/test_ifc_section.gd:89
 msgid "None"
 msgstr ""
 
@@ -8632,15 +8632,15 @@ msgstr ""
 msgid "Not mapped: the export leaves it out"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:437
+#: client/addons/coypu_quantities/quantities_panel.gd:451
 msgid "Not measured: a terrain is not available"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:440
+#: client/addons/coypu_quantities/quantities_panel.gd:454
 msgid "Not measured: the corridor is not built"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:439
+#: client/addons/coypu_quantities/quantities_panel.gd:453
 msgid "Not measured: the corridor is out of date"
 msgstr ""
 
@@ -9004,7 +9004,7 @@ msgstr ""
 msgid "Only stations from"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:844
+#: client/addons/coypu_quantities/quantities_panel.gd:858
 msgid "Only the records along this track"
 msgstr ""
 
@@ -9068,7 +9068,7 @@ msgstr ""
 msgid "Open a COYPU run…"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:527
+#: client/addons/coypu_quantities/quantities_panel.gd:541
 msgid "Open a project to see its quantities"
 msgstr ""
 
@@ -9206,7 +9206,7 @@ msgstr ""
 msgid "Other objects"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:459
+#: client/addons/coypu_cross_section/section_regions_panel.gd:479
 msgid "Other track"
 msgstr ""
 
@@ -9234,7 +9234,7 @@ msgstr ""
 msgid "Output CRS"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:436
+#: client/addons/coypu_cross_section/section_regions_panel.gd:456
 msgid "Over this length at the region's start the section before blends into this one."
 msgstr ""
 
@@ -9890,7 +9890,7 @@ msgstr ""
 msgid "Price lists"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:733
+#: client/addons/coypu_quantities/quantities_panel.gd:747
 msgid "Priced total"
 msgstr ""
 
@@ -9982,7 +9982,7 @@ msgstr ""
 msgid "Put it here"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:294
+#: client/addons/coypu_cross_section/section_regions_panel.gd:303
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr ""
 
@@ -10002,11 +10002,11 @@ msgstr ""
 msgid "Quality"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_editor.gd:109 client/addons/coypu_quantities/quantities_panel.gd:886 client/addons/coypu_quantities/report_export_dialog.gd:310 client/addons/coypu_sheets/table_options_panel.gd:111
+#: client/addons/coypu_quantities/quantities_editor.gd:109 client/addons/coypu_quantities/quantities_panel.gd:900 client/addons/coypu_quantities/report_export_dialog.gd:310 client/addons/coypu_sheets/table_options_panel.gd:111
 msgid "Quantities"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_group.gd:178 client/addons/coypu_quantities/quantities_panel.gd:851
+#: client/addons/coypu_quantities/quantities_group.gd:178 client/addons/coypu_quantities/quantities_panel.gd:865
 msgid "Quantities are out of date: compute again"
 msgstr ""
 
@@ -10014,7 +10014,7 @@ msgstr ""
 msgid "Quantities computed: %s"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:478 client/addons/coypu_quantities/quantities_panel.gd:693 client/addons/coypu_sheets/table_options_panel.gd:172
+#: client/addons/coypu_quantities/quantities_panel.gd:492 client/addons/coypu_quantities/quantities_panel.gd:707 client/addons/coypu_sheets/table_options_panel.gd:172
 msgid "Quantity"
 msgstr ""
 
@@ -11046,7 +11046,7 @@ msgstr ""
 msgid "Section quantity %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:60
+#: client/addons/coypu_cross_section/section_regions_panel.gd:61
 msgid "Section regions"
 msgstr ""
 
@@ -11098,11 +11098,11 @@ msgstr ""
 msgid "Select an issue to see its details."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:917
+#: client/addons/coypu_quantities/quantities_panel.gd:931
 msgid "Select in view"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:918
+#: client/addons/coypu_quantities/quantities_panel.gd:932
 msgid "Select in view (Enter)\nSelect the row's objects and frame them in the view."
 msgstr ""
 
@@ -11446,7 +11446,7 @@ msgstr ""
 msgid "Show the wiring scheme on a sheet: the cabinets, the cables and what they feed."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:364
+#: client/addons/coypu_cross_section/section_regions_panel.gd:384
 msgid "Show this region's section in the form below."
 msgstr ""
 
@@ -11732,11 +11732,11 @@ msgstr ""
 msgid "Speeds"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:446
+#: client/addons/coypu_cross_section/section_regions_panel.gd:466
 msgid "Split at cursor"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:446
+#: client/addons/coypu_cross_section/section_regions_panel.gd:466
 msgid "Split this region in two at the cursor's station."
 msgstr ""
 
@@ -11892,7 +11892,7 @@ msgstr ""
 msgid "Stop Blender at once. Nothing is written to the results folder."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:398
+#: client/addons/coypu_cross_section/corridor_editor.gd:400
 msgid "Stop building"
 msgstr ""
 
@@ -11912,7 +11912,7 @@ msgstr ""
 msgid "Stop packing; nothing is written."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:398
+#: client/addons/coypu_cross_section/corridor_editor.gd:400
 msgid "Stop the build in progress. The corridor shown stays as it was."
 msgstr ""
 
@@ -11944,7 +11944,7 @@ msgstr ""
 msgid "Stopping pattern"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:322
+#: client/addons/coypu_cross_section/corridor_editor.gd:324
 msgid "Stopping the build…"
 msgstr ""
 
@@ -12184,7 +12184,7 @@ msgstr ""
 msgid "Terrain"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:557 client/addons/coypu_cross_section/section_regions_panel.gd:562
+#: client/addons/coypu_cross_section/section_regions_panel.gd:577 client/addons/coypu_cross_section/section_regions_panel.gd:582
 msgid "Terrain (every source)"
 msgstr ""
 
@@ -12610,11 +12610,11 @@ msgstr ""
 msgid "The corridor around the alignments, in metres."
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:384
+#: client/addons/coypu_cross_section/corridor_editor.gd:386
 msgid "The corridor has no volumes: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_editor.gd:382
+#: client/addons/coypu_cross_section/corridor_editor.gd:384
 msgid "The corridor is stale: the design, its sections or the ground changed since it was built. Build it again."
 msgstr ""
 
@@ -13236,19 +13236,19 @@ msgstr ""
 msgid "The layer could not be shown or hidden. Try again."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:419
+#: client/addons/coypu_quantities/quantities_panel.gd:433
 msgid "The layers and earthworks of %s design are not measured: a terrain of the project is not available. See Data sources."
 msgid_plural "The layers and earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:427
+#: client/addons/coypu_quantities/quantities_panel.gd:441
 msgid "The layers and earthworks of %s design are not measured: its corridor is not built. Build it and compute again."
 msgid_plural "The layers and earthworks of %s designs are not measured: their corridors are not built. Build them and compute again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:423
+#: client/addons/coypu_quantities/quantities_panel.gd:437
 msgid "The layers and earthworks of %s design are not measured: its corridor is out of date. Build it and compute again."
 msgid_plural "The layers and earthworks of %s designs are not measured: their corridors are out of date. Build them and compute again."
 msgstr[0] ""
@@ -13330,7 +13330,7 @@ msgstr ""
 msgid "The line has one direction. Add the way back in the line's properties."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:545
+#: client/addons/coypu_cross_section/section_regions_panel.gd:565
 msgid "The line this name's points follow: an alignment, or a base map's or a GIS source's lines."
 msgstr ""
 
@@ -13712,7 +13712,7 @@ msgstr ""
 msgid "The price list the estimate is priced with"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:749
+#: client/addons/coypu_quantities/quantities_panel.gd:763
 msgid "The priced total and the adjustments, as the backend sums them"
 msgstr ""
 
@@ -13912,7 +13912,7 @@ msgstr ""
 msgid "The ranges of the design that lie in a station, such as 1.200-1.850; 2.400-2.600. The checks hold them to the rule pack's station limits."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:286
+#: client/addons/coypu_cross_section/section_regions_panel.gd:295
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr ""
 
@@ -14024,7 +14024,7 @@ msgstr ""
 msgid "The section line misses the target {target} of region {region} here"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:375 client/addons/coypu_cross_section/section_regions_panel.gd:396
+#: client/addons/coypu_cross_section/section_regions_panel.gd:395 client/addons/coypu_cross_section/section_regions_panel.gd:416
 msgid "The section this region uses."
 msgstr ""
 
@@ -14212,7 +14212,7 @@ msgstr ""
 msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:564
+#: client/addons/coypu_cross_section/section_regions_panel.gd:584
 msgid "The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."
 msgstr ""
 
@@ -14292,7 +14292,7 @@ msgstr ""
 msgid "The topology could not be checked."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:515
+#: client/addons/coypu_quantities/quantities_panel.gd:529
 msgid "The total of every record shown, as the backend sums them"
 msgstr ""
 
@@ -14316,7 +14316,7 @@ msgstr ""
 msgid "The track the diagram shows"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:472
+#: client/addons/coypu_cross_section/section_regions_panel.gd:492
 msgid "The track this role follows: one of the design's derived tracks, or any other alignment."
 msgstr ""
 
@@ -14930,7 +14930,7 @@ msgstr ""
 msgid "Topsoil strip"
 msgstr ""
 
-#: client/addons/coypu_quantities/compare_view.gd:127 client/addons/coypu_quantities/quantities_panel.gd:514 client/addons/coypu_quantities/quantities_panel.gd:748
+#: client/addons/coypu_quantities/compare_view.gd:127 client/addons/coypu_quantities/quantities_panel.gd:528 client/addons/coypu_quantities/quantities_panel.gd:762
 msgid "Total"
 msgstr ""
 
@@ -15002,7 +15002,7 @@ msgstr ""
 msgid "Transformation"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:428
+#: client/addons/coypu_cross_section/section_regions_panel.gd:448
 msgid "Transition"
 msgstr ""
 
@@ -15226,11 +15226,11 @@ msgstr ""
 msgid "Undone: Enter redoes the changes up to here."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:470 client/addons/coypu_quantities/quantities_panel.gd:478 client/addons/coypu_quantities/quantities_panel.gd:693 client/addons/coypu_sheets/table_options_panel.gd:174
+#: client/addons/coypu_library/model_import_dialog.gd:470 client/addons/coypu_quantities/quantities_panel.gd:492 client/addons/coypu_quantities/quantities_panel.gd:707 client/addons/coypu_sheets/table_options_panel.gd:174
 msgid "Unit"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:478 client/addons/coypu_quantities/quantities_panel.gd:693
+#: client/addons/coypu_quantities/quantities_panel.gd:492 client/addons/coypu_quantities/quantities_panel.gd:707
 msgid "Unit price"
 msgstr ""
 
@@ -15266,7 +15266,7 @@ msgstr ""
 msgid "Unnamed structure"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:755 client/addons/coypu_quantities/report_export_dialog.gd:310
+#: client/addons/coypu_quantities/quantities_panel.gd:769 client/addons/coypu_quantities/report_export_dialog.gd:310
 msgid "Unpriced"
 msgstr ""
 
@@ -16388,7 +16388,7 @@ msgstr ""
 msgid "in %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:526 client/tests/unit/test_structure_authoring.gd:411
+#: client/addons/coypu_cross_section/section_regions_panel.gd:546 client/tests/unit/test_structure_authoring.gd:411
 msgid "inherit"
 msgstr ""
 
@@ -16428,7 +16428,7 @@ msgstr ""
 msgid "licence"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:441 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:425 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
+#: client/addons/coypu_cross_section/section_regions_panel.gd:461 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:425 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
 msgid "m"
 msgstr ""
 
@@ -16534,7 +16534,7 @@ msgstr ""
 msgid "over the limit (no limit set)"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:522 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1190 client/addons/coypu_library/object_inspector_section.gd:389 client/addons/coypu_systems/rule_dialog.gd:1178
+#: client/addons/coypu_cross_section/section_regions_panel.gd:542 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1190 client/addons/coypu_library/object_inspector_section.gd:389 client/addons/coypu_systems/rule_dialog.gd:1178
 msgid "overridden"
 msgstr ""
 
@@ -16822,7 +16822,7 @@ msgstr ""
 msgid "trolleybus"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_parameter_form.gd:280 client/addons/coypu_cross_section/section_regions_panel.gd:520 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1188 client/addons/coypu_library/object_inspector_section.gd:384 client/addons/coypu_systems/rule_dialog.gd:1177
+#: client/addons/coypu_cross_section/section_parameter_form.gd:280 client/addons/coypu_cross_section/section_regions_panel.gd:540 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1188 client/addons/coypu_library/object_inspector_section.gd:384 client/addons/coypu_systems/rule_dialog.gd:1177
 msgid "typical"
 msgstr ""
 
@@ -17130,7 +17130,7 @@ msgstr ""
 msgid "▸ Not checked"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:413
+#: client/addons/coypu_cross_section/section_regions_panel.gd:433
 msgid "▸ Parameter overrides (%s)"
 msgstr ""
 
@@ -17138,7 +17138,7 @@ msgstr ""
 msgid "▾ Not checked"
 msgstr ""
 
-#: client/addons/coypu_cross_section/section_regions_panel.gd:413
+#: client/addons/coypu_cross_section/section_regions_panel.gd:433
 msgid "▾ Parameter overrides (%s)"
 msgstr ""
 
@@ -17147,7 +17147,7 @@ msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
 msgstr ""
 
-#: client/addons/coypu_cross_section/corridor_inspector_section.gd:257 client/addons/coypu_cross_section/section_regions_panel.gd:362
+#: client/addons/coypu_cross_section/corridor_inspector_section.gd:257 client/addons/coypu_cross_section/section_regions_panel.gd:382
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr ""
@@ -17482,7 +17482,7 @@ msgctxt "project"
 msgid "Place"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_group.gd:190 client/addons/coypu_quantities/quantities_panel.gd:912
+#: client/addons/coypu_quantities/quantities_group.gd:190 client/addons/coypu_quantities/quantities_panel.gd:926
 msgctxt "quantities"
 msgid "Export report…"
 msgstr ""
@@ -17722,7 +17722,7 @@ msgctxt "variant"
 msgid "New"
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:324 client/addons/coypu_quantities/quantities_panel.gd:869 client/addons/coypu_quantities/report_export_dialog.gd:130
+#: client/addons/coypu_quantities/quantities_panel.gd:324 client/addons/coypu_quantities/quantities_panel.gd:883 client/addons/coypu_quantities/report_export_dialog.gd:130
 msgctxt "variant"
 msgid "None"
 msgstr ""

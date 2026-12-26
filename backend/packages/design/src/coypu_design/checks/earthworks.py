@@ -30,14 +30,17 @@ the owner's, so it reports nothing of its own, and an owner without a build repo
 region declares and the bound track's real offset. Where the real offset differs from the declared spacing on
 the declared side by more than 5 mm, a run of such sections gives one warning, valued at the largest
 difference, with the declared spacing in its args (`earthworks.double_track`). A track bound on the other
-side differs by about twice the spacing. Sections where the line misses the bound track break a run. The check
-reads no limit; a design without a build gives no entry for it.
+side differs by about twice the spacing. Sections where the line misses the bound track break a run. A
+section that only binds a role is compared with its `track_spacing` parameter (T-317). The check reads no
+limit; a design without a build gives no entry for it.
 
 **Unmet targets (T-262).** A section whose point aims at a line the section line does not meet there (flag 64,
 T-260) names that target. Each run of consecutive sections of one region that miss one target gives one
 warning, from its first station to its last, with the target's name and the region's number (from 1) in its
 args (`earthworks.target_missing`): the ranges `corridor.build` notes as `section.target_missing`, split by
-target and region. The check reads no limit; a design without a build gives no entry for it.
+target and region. A stretch where the section line misses a track the region binds, a second track that
+begins or ends inside it, is one too, with the role as the target (T-317). The check reads no limit; a design
+without a build gives no entry for it.
 
 A section with no ground (flag 1) or inside a structure's cleared range (flag 32) has no earthworks to check,
 and breaks a run. So does a side that daylights in fill there (a `daylight.<side>.fill.<j>` link, ADR 0021 §2,
@@ -57,6 +60,13 @@ from coypu_design.checks.issues import Issue
 from coypu_design.checks.registry import Check, Context, register, view_bound_by, view_corridor_reason
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
 from coypu_design.sections.evaluate import CrossSection
+from coypu_design.sections.second_track import (
+    SPACING,
+    SPACING_TOLERANCE_M,
+    facts_of,
+    missing_spans,
+    row_of,
+)
 from coypu_design.sections.sweep import Corridor
 
 FAMILY: Final = "earthworks"
@@ -72,8 +82,6 @@ DRAINAGE_LIMIT: Final = "drainage_gradient.min"
 FLAT_LIMIT: Final = "drainage.flat_length.max"
 DOUBLE_TRACK_CHECK: Final = "earthworks.double_track"
 TARGET_MISSING_CHECK: Final = "earthworks.target_missing"
-SPACING_TOLERANCE_M: Final = 0.005
-"""How far a double track's real offset may differ from the spacing its section declares (T-261)."""
 UNBUILT: Final = FLAG_NO_GROUND | FLAG_STRUCTURE
 SLOPE_CODE: Final = "slope"
 FORMATION_CODES: Final = frozenset({"formation"})
@@ -311,43 +319,37 @@ def _drainage(ctx: Context, design_id: str) -> Iterator[Issue]:
 
 
 def _double_track(ctx: Context, design_id: str) -> Iterator[Issue]:
+    """The other track against the spacing its section declares, of every double-track section: one whose
+    text names no `other_track` keeps the declared spacing, and its volumes are wrong by the difference
+    (T-317). Where the track is missing `_target_missing` says so."""
     corridor = ctx.corridor(design_id)
     if corridor is None:
         return
-    stations = corridor.stations
-    diff = np.full(len(corridor.sections), np.nan)
-    declared = np.full(len(corridor.sections), np.nan)
-    roles: list[str] = [""] * len(corridor.sections)
-    for i, section in enumerate(corridor.sections):
-        other = section.other_track
-        if other is None or not math.isfinite(other[3]):
+    rows = [row for section in corridor.sections if (row := row_of(section)) is not None]
+    held = [row for row in rows if math.isfinite(row.offset)]
+    if held:
+        worst = max(held, key=lambda row: abs(row.real - row.declared))
+        place = {"design": design_id, "s_from": worst.station}
+        value = abs(worst.real - worst.declared)
+        ctx.measured(DOUBLE_TRACK_CHECK, "", value, SPACING_TOLERANCE_M, least=False, unit="m", **place)
+    for fact in facts_of(corridor.sections):
+        if fact.kind != SPACING:
             continue
-        role, sign, spacing, real = other
-        diff[i] = abs(real - sign * spacing)
-        declared[i] = spacing
-        roles[i] = role
-    if np.isfinite(diff).any():
-        place = {"design": design_id, "s_from": stations[int(np.nanargmax(diff))]}
-        worst, limit = float(np.nanmax(diff)), SPACING_TOLERANCE_M
-        ctx.measured(DOUBLE_TRACK_CHECK, "", worst, limit, least=False, unit="m", **place)
-    wrong = np.nan_to_num(diff, nan=-math.inf) > SPACING_TOLERANCE_M + 1e-9
-    for first, last in _runs(wrong):
-        window = diff[first : last + 1]
-        at = first + int(np.argmax(window))
         yield Issue.make(
             DOUBLE_TRACK_CHECK,
             FAMILY,
             objects=(design_id,),
-            s_from=float(stations[first]),
-            s_to=float(stations[last]),
-            value=float(diff[at]),
+            s_from=fact.s_from,
+            s_to=fact.s_to,
+            value=fact.difference,
             limit=SPACING_TOLERANCE_M,
             unit="m",
             args={
                 "design": design_id,
-                "at": float(stations[at]),
-                "declared": float(declared[at]),
-                "role": roles[at],
+                "at": fact.at,
+                "declared": fact.declared,
+                "real": fact.real,
+                "role": fact.role,
             },
             severity="warning",
         )
@@ -371,6 +373,13 @@ def _target_missing(ctx: Context, design_id: str) -> Iterator[Issue]:
                         design_id, name, sections[start].region, stations[start], stations[k]
                     )
                     start = k + 1
+    members: dict[int, list[CrossSection]] = {}
+    for section in sections:
+        members.setdefault(section.region, []).append(section)
+    for region, held in members.items():
+        for role, *_ in held[0].targets:
+            for s_from, s_to in missing_spans(held, role):
+                yield _missing_issue(design_id, role, region, s_from, s_to)
 
 
 def _missing_issue(design_id: str, target: str, region: int, s_from: float, s_to: float) -> Issue:

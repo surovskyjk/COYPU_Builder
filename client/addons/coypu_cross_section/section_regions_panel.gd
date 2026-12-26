@@ -43,6 +43,7 @@ var _cursor := NAN
 var _selected := 0
 var _list: VBoxContainer
 var _error: Label
+var _notes: Label
 var _add: Button
 var _sending := false
 var _sent: Array = []
@@ -77,6 +78,12 @@ func _init() -> void:
 	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
+	_notes = Label.new()
+	_notes.name = "Notes"
+	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notes.theme_type_variation = ThemeText.WARNING
+	_notes.visible = false
+	add_child(_notes)
 
 
 func set_request(request: Callable) -> void:
@@ -86,6 +93,8 @@ func set_request(request: Callable) -> void:
 ## Shows the regions of `design_id`: `regions` as `design.get` gives them, `sections` the rows of `section.list`, `derived` the design's
 ## derived tracks (`{id, name}` each), `station_range` the design's first and last station, `cursor` the shared cursor's station (NaN: none).
 func show_regions(design_id: String, regions: Array, sections: Array, derived: Array, station_range: Vector2, cursor: float = NAN) -> void:
+	if design_id != _design_id:
+		_show_notes([])
 	_design_id = design_id
 	_regions = regions.duplicate(true)
 	_sections = sections
@@ -320,6 +329,7 @@ func assign(regions: Array) -> IpcEnvelope:
 		return envelope
 	if envelope != null and envelope.type == "res":
 		_error.visible = false
+		_show_notes(envelope.result.get("notes", []))
 		_regions = (envelope.result.get("regions", regions) as Array).duplicate(true)
 		_selected = clampi(_selected, 0, maxi(_regions.size() - 1, 0))
 		# Deferred: the edit may have come from a control of the rows, whose signal can still be on the stack.
@@ -328,6 +338,16 @@ func assign(regions: Array) -> IpcEnvelope:
 		_show_error(Messages.of_error(envelope.error))
 	assigned.emit(envelope)
 	return envelope
+
+
+## Says where a second track is missing or lies elsewhere than its section declares, as the assignment found it (T-317).
+func _show_notes(notes: Array) -> void:
+	_notes.text = Messages.ref_lines(notes)
+	_notes.visible = not _notes.text.is_empty()
+
+
+func notes_text() -> String:
+	return _notes.text if _notes.visible else ""
 
 
 func _show_error(text: String) -> void:

@@ -29,7 +29,7 @@ from coypu_design.quantities.junction_ranges import (
     taken_of,
     without_ranges,
 )
-from coypu_design.quantities.measures_track import layer_pairs, pairs_volume, slots
+from coypu_design.quantities.measures_track import held_slots, layer_pairs, pairs_volume
 from coypu_design.quantities.records import Pairs
 from coypu_design.quantities.view import CorridorFact, JunctionFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection, target_crossing
@@ -102,7 +102,10 @@ def _outline(x: np.ndarray, y: np.ndarray, axis: float) -> tuple[float, float, f
 def _axis(section: CrossSection, role: str | None) -> float:
     if role is None:
         return 0.0
-    return next((offset for name, _, offset, _ in section.targets if name == role), math.nan)
+    found = next((offset for name, _, offset, _ in section.targets if name == role), math.nan)
+    if math.isnan(found) and section.other_track is not None and section.other_track[0] == role:
+        return 0.0  # the other half of the one track that is left (T-317)
+    return found
 
 
 def beds_of(track: TrackFact, fact: CorridorFact) -> list[Bed]:
@@ -119,9 +122,12 @@ def beds_of(track: TrackFact, fact: CorridorFact) -> list[Bed]:
         for area in areas:
             role = taken_of(region, members, {}).role_of(region.section, area)
             pairs = layer_pairs(members, area.points, area.code)
-            corners = slots(members[0].code, area.points, area.code)
+            corners = [held_slots(s, area.points, area.code) for s in members]
             outlines = np.array(
-                [_outline(s.offset[corners], s.height[corners], _axis(s, role)) for s in members]
+                [
+                    _outline(s.offset[at], s.height[at], _axis(s, role)) if at else (math.nan,) * 3
+                    for s, at in zip(members, corners, strict=True)
+                ]
             )
 
             def removed(ranges, region=region, members=members, area=area, pairs=pairs) -> float:
