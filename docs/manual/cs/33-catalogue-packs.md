@@ -169,14 +169,16 @@ Příčný řez může uvést svou druhou kolej:
 ```yaml
 other_track:
   target: other_track    # role, kterou sleduje některá součást
-  side: right            # kde leží druhá kolej: left nebo right
+  side: right            # kde leží druhá kolej: left, right nebo either
   spacing: track_spacing # délkový parametr, který je osovou vzdáleností
 ```
 
 - **Strana.** Je-li druhá kolej na opačné straně, řez se zrcadlí: levá a pravá strana každé součásti se prohodí.
-  Jeden soubor tak slouží pro obě strany.
+  Jeden soubor tak slouží pro obě strany. S hodnotou `either` je řez psán pro levou stranu a stranu přiřazené koleje
+  si bere sám.
 - **Osová vzdálenost.** V každém staničení se do `track_spacing` dosadí skutečné odsazení přiřazené koleje.
   Každý parametr, který na ní závisí, například kolejové lože mezi kolejemi, se řídí skutečnou kolejí.
+- **Kde chybí.** Kde druhá kolej uvnitř úseku začíná nebo končí, leží na zbytku řez jedné koleje.
 - **Kontrola.** Osová vzdálenost uvedená v řezu, tedy hodnota parametru nebo přepsaná hodnota úseku, slouží ke
   kontrole: kde se skutečné odsazení liší o více než 5 mm, dá kontrola **Osová vzdálenost dvojkolejné trati**
   (`earthworks.double_track`) varování s úsekem staničení.

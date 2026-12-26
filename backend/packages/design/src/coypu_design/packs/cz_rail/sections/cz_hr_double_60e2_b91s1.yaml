@@ -6,10 +6,13 @@ name: cz_hr_double_60e2_b91s1
 title: CZ double track, 60 E2 on B 91S/1, ballasted
 mode: heavy_rail
 note: >-
-  Two standard-gauge tracks on ballast, 60 E2 on B 91S/1, open line. Assign it to the right-hand track and
-  bind the role 'other_track' to the left-hand one, track_spacing apart (a parallel track on the left). Each
-  track's formation falls outward at 5 % from the ridge midway between them; the outer edges are 3.2 m from
-  the outer axes, widened in steps of 0.05 m for the 0.55 m cess and the cable trough on the right.
+  Two standard-gauge tracks on ballast, 60 E2 on B 91S/1, open line. Assign it to one track and
+  bind the role 'other_track' to the other one, a parallel track on either side: the section takes the
+  spacing from it, and track_spacing is what the check compares it with. Each track's formation falls outward
+  at 5 % from the ridge midway between them; the outer edges are 3.2 m from the outer axes, widened in steps
+  of 0.05 m for the 0.55 m cess and the cable trough. The trough lies in the outer cess of the track the
+  section is assigned to, away from the other track. Where the other track is missing, one track is laid. The
+  two ballast beds are one up to a spacing of common_bed_to, and beyond it two, each with its own slope.
 parameters:
   # rail and fastening
   gauge: 1435 mm
@@ -37,7 +40,7 @@ parameters:
   sub_ballast: 0.3 m
   track_spacing: 4.0 m
   edge_outer: 3.2 m
-  # cable trough in the right-hand cess
+  # cable trough in the outer cess of the section's own track
   cable_offset: 2.35 m
   trough_gap: 0.1 m
   trough_width: 0.4 m
@@ -59,11 +62,19 @@ parameters:
   # formation's high side
   formation_depth: sleeper_bottom_depth + ballast_min_depth + rail_head_half * crossfall
   mid: track_spacing / 2
+  # the inner side of each bed: up to mid in a common bed, else its own shoulder and slope
+  common_bed_to: 5.5 m
+  beds_apart: if track_spacing > common_bed_to then 1 else 0
+  crown_in: if track_spacing > common_bed_to then ballast_crown else mid
   toe_out: (formation_depth - sleeper_top_depth + ballast_crown * ballast_slope) / (ballast_slope - crossfall)
   trough_inner: max(cable_offset, toe_out + trough_gap)
   trough_outer: trough_inner + trough_width
   edge_out: round(max(edge_outer, toe_out + cess_min, trough_outer) + 0.0249 m, 0.05 m)
   edge_out_2: round(max(edge_outer, toe_out + cess_min) + 0.0249 m, 0.05 m)
+other_track:
+  target: other_track
+  side: either
+  spacing: track_spacing
 components:
   - id: rails
     side: both
@@ -114,10 +125,28 @@ components:
         dx: 0 m
         dy: -sleeper_top_depth
       - code: ballast_mid
-        dx: mid
+        dx: crown_in
         dy: -sleeper_top_depth
+      - code: ballast_foot
+        # down its slope to the formation, or to the ridge in a common bed
+        dx: crown_in + 1 m
+        dy: -sleeper_top_depth - 1 m * ballast_slope
+        extend_to: {component: formation_in, link: 0, within: true}
     links:
       - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top, when: beds_apart}
+  - id: path_in
+    side: left
+    attach: formation_ridge
+    plane: level
+    points:
+      - dx: 0 m
+        dy: 0 m
+      - dx: 0 m
+        dy: 0 m
+        meets: {component: ballast_in, point: 2}
+    links:
+      - {from: 0, to: 1, code: top, when: beds_apart}
   - id: ballast_out
     side: right
     plane: track
@@ -251,10 +280,27 @@ components:
         dx: 0 m
         dy: -sleeper_top_depth
       - code: ballast_mid_2
-        dx: mid
+        dx: crown_in
         dy: -sleeper_top_depth
+      - code: ballast_foot_2
+        dx: crown_in + 1 m
+        dy: -sleeper_top_depth - 1 m * ballast_slope
+        extend_to: {component: formation_in_2, link: 0, within: true}
     links:
       - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top, when: beds_apart}
+  - id: path_in_2
+    side: right
+    attach: formation_ridge_2
+    plane: level
+    points:
+      - dx: 0 m
+        dy: 0 m
+      - dx: 0 m
+        dy: 0 m
+        meets: {component: ballast_in_2, point: 2}
+    links:
+      - {from: 0, to: 1, code: top, when: beds_apart}
   - id: ballast_out_2
     side: left
     plane: track
@@ -314,9 +360,9 @@ components:
       - {from: 0, to: 1, code: subgrade}
 areas:
   - code: ballast
-    points: [ballast_axis, ballast_mid, formation_ridge, formation_axis, ballast_toe, ballast_shoulder]
+    points: [ballast_axis, ballast_mid, ballast_foot, formation_axis, ballast_toe, ballast_shoulder]
   - code: ballast_2
-    points: [ballast_axis_2, ballast_mid_2, formation_ridge_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
+    points: [ballast_axis_2, ballast_mid_2, ballast_foot_2, formation_axis_2, ballast_toe_2, ballast_shoulder_2]
   - code: sub_ballast
     # around the cable trough, which takes its place in the layer
     points: [formation_edge, trough_outer_top, trough_outer_bottom, trough_inner_bottom, trough_inner_top,
@@ -409,7 +455,10 @@ sources:
     note: "protective layer of crushed aggregate (ŠD 0/32) 0.20 to 0.30 m in its examples; minimum 0.20 m (Příloha 14 čl. 13)"
   track_spacing:
     ref: "Vyhl. 177/1995 Sb. § 11(2) a)"
-    note: "open line, straight and R >= 250 m, up to 200 km/h, at least 4 000 mm (5 000 mm in stations); must equal the bound track's spacing"
+    note: "open line, straight and R >= 250 m, up to 200 km/h, at least 4 000 mm (5 000 mm in stations); the volumes follow the bound track's own"
+  common_bed_to:
+    typical: true
+    note: "no cited source gives it: tracks up to this far apart, stations included, lie in one bed; beyond it each bed has its own slope between them"
   edge_outer:
     ref: "KTD Ž1 čl. 2.2"
     note: "double and multi-track lines, formation edge at least 3.2 m from the outer track's axis"

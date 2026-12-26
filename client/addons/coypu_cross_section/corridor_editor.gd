@@ -303,7 +303,9 @@ func build(design_id: String = "") -> IpcEnvelope:
 	if _view.design_id() == design:
 		_view.show_design(design, true, float(result.get("spacing_m", SPACING_M)))
 		await _view.refresh()
-	EventBus.status_message.emit(built_text(int(result.get("section_count", 0)), int(result.get("recomputed", 0)), _surfaces.last_fetched().size()))
+	var line := built_text(int(result.get("section_count", 0)), int(result.get("recomputed", 0)), _surfaces.last_fetched().size())
+	var notes := Messages.ref_lines(result.get("notes", []))
+	EventBus.status_message.emit(line if notes.is_empty() else line + " " + notes.replace("\n", " "))
 	return envelope
 
 

@@ -52,5 +52,13 @@ The audits of T-302 to T-304 left eight places where a number or a position is w
 8. **F459.** `checks/cables.py` runs the seven checks of `cables/checks.py` as the family `cables` of a full run, with the strictest limit of the active packs
    and its source. The Czech packs give no cable limit, so a project with cables shows five rows "not checked".
 
+**The double sections, second repair (2026-12-26).** (1) The two Czech doubles have an `other_track` block with `side: either`: side, spacing, level
+and cant are the bound track's. (2) Where the bound track is missing, `evaluate.py` resolves the section with a spacing of 0 and lays the
+second track's components on the section's own track, so one track is laid and every area and slot keeps its code; `sweep.py` adds the track's end
+as a station. (3) `common_bed_to`, `extend_to.within` and a link's `when` make two beds beyond the spacing where they no longer touch.
+(4) `sections/second_track.py` finds the facts; the assignment, the build, the section's view, `quantities.get` and the check run
+say them. `test_double_track_volumes.py` compares with polygons of its own, `test_second_track_said.py` holds the sentences. Left: under cant
+two beds at different levels still meet in a vertical step in the drawn section.
+
 **Left.** Platforms drawn by a station section are not seen by rule 4. `earthworks.double_track` and `earthworks.target_missing` give nothing without a build, as
 before. The two-track portal placed by hand has its droppers over the track's axis, not at the stagger; no rule of the pack places it.

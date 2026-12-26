@@ -136,7 +136,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "component": { "$ref": "#/$defs/identifier" },
-                  "link": { "type": "integer", "minimum": 0, "maximum": 99 }
+                  "link": { "type": "integer", "minimum": 0, "maximum": 99 },
+                  "within": { "type": "boolean" }
                 }
               },
               "moves_with": {
@@ -172,7 +173,8 @@
             "properties": {
               "from": { "$ref": "#/$defs/end" },
               "to": { "$ref": "#/$defs/end" },
-              "code": { "$ref": "#/$defs/code" }
+              "code": { "$ref": "#/$defs/code" },
+              "when": { "$ref": "#/$defs/expression" }
             }
           }
         }

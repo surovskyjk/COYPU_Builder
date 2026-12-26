@@ -64,6 +64,15 @@ static func ref_text(ref: Dictionary) -> String:
 	return text(String(ref.get("key", "")), ref.get("args", {}), String(ref.get("message", "")))
 
 
+## The texts of a reply's `notes`, each a keyed reference, one to a line.
+static func ref_lines(refs: Array) -> String:
+	var lines := PackedStringArray()
+	for ref: Variant in refs:
+		if ref is Dictionary:
+			lines.append(ref_text(ref as Dictionary))
+	return "\n".join(lines)
+
+
 ## The sentence of an issue or reason dictionary (`key`, `args`, `sentence`): the client's template for its key, else the
 ## backend's English `sentence`.
 static func sentence_of(item: Dictionary) -> String:

@@ -2129,6 +2129,8 @@ class SectionAssignResult(msgspec.Struct, frozen=True):
     design_id: str
     revision: int
     regions: tuple[SectionRegionDTO, ...]
+    # T-317: where a double-track region's other track is missing or lies elsewhere than the section declares
+    notes: tuple[CorridorNoteDTO, ...] = ()
 
 
 class SectionGetTextParams(msgspec.Struct, frozen=True):
@@ -2240,7 +2242,8 @@ class CorridorBuildResult(msgspec.Struct, frozen=True):
     changed_chunks: tuple[int, ...] | None = None
     # the key of each chunk, in station order (T-205 B): `corridor.surface_mesh` takes a key as chunk_index
     chunk_keys: tuple[int, ...] = ()
-    # T-260: each station range where a point's target is missing, once (`section.target_missing`)
+    # T-260: each station range where a point's target is missing, once (`section.target_missing`), and where
+    # a double-track region's other track is missing or lies elsewhere than declared (T-317)
     notes: tuple[CorridorNoteDTO, ...] = ()
 
 

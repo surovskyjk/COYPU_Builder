@@ -36,7 +36,7 @@ from coypu_design.quantities.context import Context, dimension_name
 from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
 from coypu_design.quantities.records import COUNT, Pairs, Quantity, whole_count
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
-from coypu_design.sections.evaluate import CrossSection
+from coypu_design.sections.evaluate import FLAG_TARGET_MISSING, CrossSection
 from coypu_design.sections.schema import Section, quantities_of, resolve
 from coypu_design.sections.surfaces import region_surface_areas
 from coypu_design.sections.sweep import swept_areas
@@ -96,6 +96,19 @@ def slots(codes: Sequence[str], points: Sequence[str], area: str) -> list[int]:
     return chosen
 
 
+def held_slots(section: CrossSection, points: Sequence[str], area: str) -> list[int]:
+    """`slots` for the points a section holds. Where the section line misses a target its components are left
+    out (T-317), so its areas are drawn round the points that are left; under three of them there is none."""
+    if not section.flags & FLAG_TARGET_MISSING:
+        return slots(section.code, points, area)
+    held = Counter(section.code)
+    left: list[str] = []
+    for code in points:
+        if left.count(code) < held[code]:
+            left.append(code)
+    return slots(section.code, left, area) if len(left) >= 3 else []
+
+
 def polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> np.ndarray:
     """The area of the polygon of `points` at each section, by the shoelace formula in the section's plane
     (offset across, height). A section whose polygon is not finite has area 0, and no pair uses it (see
@@ -116,8 +129,25 @@ def swept_polygon_areas(sections: Sequence[CrossSection], points: Sequence[str],
 def _polygons(
     sections: Sequence[CrossSection], points: Sequence[str], area: str
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The area and the first moment about the axis of the polygon of `points` at each section."""
-    index = np.asarray(slots(sections[0].code, points, area), dtype=np.intp)
+    """The area and the first moment about the axis of the polygon of `points` at each section. The sections
+    of one layout, all with their targets or with the same points left out, are measured together."""
+    layouts: dict[tuple[int, ...], list[int]] = {}
+    whole: tuple[int, ...] | None = None
+    for row, section in enumerate(sections):
+        if section.flags & FLAG_TARGET_MISSING:
+            index = tuple(held_slots(section, points, area))
+        else:
+            whole = index = tuple(slots(section.code, points, area)) if whole is None else whole
+        layouts.setdefault(index, []).append(row)
+    areas, moments = np.zeros(len(sections)), np.zeros(len(sections))
+    for index, rows in layouts.items():
+        if index:
+            areas[rows], moments[rows] = _polygons_at([sections[k] for k in rows], index)
+    return areas, moments
+
+
+def _polygons_at(sections: Sequence[CrossSection], slots_: Sequence[int]) -> tuple[np.ndarray, np.ndarray]:
+    index = np.asarray(slots_, dtype=np.intp)
     x = np.stack([section.offset[index] for section in sections]).astype(np.float64)
     y = np.stack([section.height[index] for section in sections]).astype(np.float64)
     x2 = np.roll(x, -1, axis=1)

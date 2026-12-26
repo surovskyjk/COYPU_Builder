@@ -64,6 +64,10 @@ je zastaralý, nebo některý terén není k dispozici. Jeho vrstvy a zemní pr�
 v rozpočtu. Stejný řádek má export do Excelu a PDF i tabulka výměr na výkresu. Sestavte koridor
 ([kapitola 22](22-sections-and-earthworks.md)); výměry se pak ukážou jako zastaralé a **Vypočítat výměry** je změří.
 
+Pod tabulkou je řádek pro každý návrh, jehož druhá kolej na části chybí nebo leží jinde, než udává řez, s oběma
+osovými vzdálenostmi ([kapitola 22](22-sections-and-earthworks.md)). Přečtěte si ho dřív, než objednáte materiál: říká,
+zda se kubatury řídí skutečnou kolejí.
+
 ### Karta Rozpočet
 
 Rozpočet podle seskupení: mezisoučet každé skupiny s řádky ceníku pod ním, **Oceněno celkem**,

@@ -5546,6 +5546,22 @@ msgstr "Vestavěný řez, nebo řez, který projekt nemá, je jen pro čtení: v
 msgid "section.refused"
 msgstr "Řez není platný (řádek {line}, sloupec {column}): {sentence} || Řez není platný"
 
+#. region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section lays nothing on that side there, so its volumes are too small: take the section from its pack again, or give that stretch a single-track section
+msgid "section.second_track_left_out"
+msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá kolej; řez na té straně nic neklade, takže kubatury jsou příliš malé: vezměte řez znovu z balíčku, nebo dejte té části jednokolejný řez"
+
+#. region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section of one track is laid there
+msgid "section.second_track_missing"
+msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá kolej; leží tam řez jedné koleje"
+
+#. region {region}: the other track lies {real:.3f} m away and the section declares {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m; the volumes follow the real {real:.3f} m
+msgid "section.spacing_differs"
+msgstr "Úsek {region}: druhá kolej leží {real:.3f} m daleko, řez udává {declared:.3f} m, a to od {station_from:km} do {station_to:km}; kubatury jsou spočteny pro skutečných {real:.3f} m"
+
+#. region {region}: the other track lies {real:.3f} m away and the section is drawn for {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m, so its volumes are wrong: set the track spacing in the region's parameters, or take the section from its pack again
+msgid "section.spacing_not_followed"
+msgstr "Úsek {region}: druhá kolej leží {real:.3f} m daleko, řez je kreslen pro {declared:.3f} m, a to od {station_from:km} do {station_to:km}, takže kubatury jsou chybné: nastavte osovou vzdálenost v parametrech úseku, nebo vezměte řez znovu z balíčku"
+
 #. '{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name
 msgid "section.station_name"
 msgstr "„{name}“ je proměnná staničení, kterou výrazy čtou v každém staničení: parametr se tak jmenovat nemůže"

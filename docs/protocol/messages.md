@@ -1210,6 +1210,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `scene.sun.no_location` | — | `the project has no CRS or base point, so it has no place for the sun` |
 | `section.daylight_surface` | `surface` | `'{surface}' is not a surface a region can daylight to: name 'stack', a terrain source or another design` |
 | `section.no_surface_data` | `surface` | `no data in {surface}: the daylight finds no ground there` |
+| `section.second_track_left_out` | `region`, `station_from`, `station_to` | `region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section lays nothing on that side there, so its volumes are too small: take the section from its pack again, or give that stretch a single-track section` |
+| `section.second_track_missing` | `region`, `station_from`, `station_to` | `region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section of one track is laid there` |
+| `section.spacing_differs` | `region`, `real`, `declared`, `station_from`, `station_to` | `region {region}: the other track lies {real:.3f} m away and the section declares {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m; the volumes follow the real {real:.3f} m` |
+| `section.spacing_not_followed` | `region`, `real`, `declared`, `station_from`, `station_to` | `region {region}: the other track lies {real:.3f} m away and the section is drawn for {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m, so its volumes are wrong: set the track spacing in the region's parameters, or take the section from its pack again` |
 | `section.target_missing` | `station_from`, `station_to` | `a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points keep their own offsets there` |
 | `section.targets_unknown_design` | `design` | `no design '{design}' in the active variant` |
 | `session.read_only_runs_program` | `method` | `this connection is read-only; '{method}' runs a program on the backend's machine` |

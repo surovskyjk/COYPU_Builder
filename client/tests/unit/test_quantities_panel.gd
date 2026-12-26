@@ -632,3 +632,17 @@ func test_a_design_whose_corridor_is_not_built_has_its_own_row() -> void:
 			QuantitiesPanel.corridor_missing_text(reason, 1) + "\n" + QuantitiesPanel.not_measured_text(1))
 		assert_object(panel.find_row(PackedStringArray(["2", TRACK_A]), "track.length")).is_not_null()
 		editor.queue_free()
+
+
+## T-317: what is to be known of the second tracks stands below the quantities, each with its design.
+func test_the_footer_tells_where_a_second_track_is_missing_or_elsewhere() -> void:
+	var recorded := _replies["quantities.get"] as Callable
+	_replies["quantities.get"] = func(params: Dictionary) -> IpcEnvelope:
+		var envelope := recorded.call(params) as IpcEnvelope
+		envelope.result["not_measured"] = []
+		envelope.result["notes"] = [{"entity_id": TRACK_A, "key": "", "args": {}, "message": "region 1: the second track is missing"}]
+		return envelope
+	var editor := await _grouped_editor()
+	var footer := editor.panel().footer_label()
+	assert_str(footer.text).is_equal(TRACK_A + ": region 1: the second track is missing")
+	assert_bool(footer.visible).is_true()

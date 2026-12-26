@@ -32,7 +32,12 @@ and its **Transition** length.
 - **Delete** removes a region.
 - The section list chooses the region's section. A double-track section has the role **Other track**: choose
   one of the design's parallel tracks there (see [Parallel tracks](16-parallel-tracks.md)), and the second
-  track's ballast and formation follow it, at its own spacing, level and cant.
+  track's ballast and formation follow it, on either side, at its own spacing, level and cant. The cable trough stays
+  in the outer cess of the design's own track. Where the second track begins or ends inside the region, one track is
+  laid on the rest. Builder says from where to where the second track is missing, or that it lies elsewhere than the
+  section declares, with both spacings: below the regions, after a build, in the cross-section and beside the
+  quantities. The volumes always follow the real spacing. A section kept in a project from before this follows
+  the declared spacing only, and the sentence then says that its volumes are wrong: take the section from its pack again.
 - **Transition** blends the section before into this one over that many metres at the region's start, so a
   wider formation does not start with a step.
 
@@ -89,7 +94,7 @@ out with the ballast's toe, 0.8 m at 150 mm of cant in the single section of hea
 stay. The volumes follow. The inner side, where the toe moves in, stays as it is. A street track, with grooved rails and no sleepers, has no
 ballast. The second track of a double section takes that section's sleepers, fastenings and rails, unless it has a
 section of its own there. The two beds of a double section meet halfway between the tracks, so no ballast is counted
-twice.
+twice; where the tracks lie so far apart that the beds no longer touch, each has its own slope.
 
 The fastenings show within about 60 m of the camera. The rail's top stays the track's level and the gauge stays the
 same, whatever you choose. A design without a section, and an imported track, gets concrete sleepers. The IFC export gives its

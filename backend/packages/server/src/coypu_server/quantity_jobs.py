@@ -230,6 +230,16 @@ def _not_measured_dto(item: NotMeasured) -> wire.QuantityNotMeasuredDTO:
     )
 
 
+def _notes(project: ProjectState, variant: str) -> tuple[wire.QuantityNoteDTO, ...]:
+    """The second tracks of the active variant's corridors (T-317), beside the volumes that rest on them."""
+    if variant != project.active_variant_id():
+        return ()
+    return tuple(
+        wire.QuantityNoteDTO(design, note.key, note.message, dict(note.args))
+        for design, note in corridor_sections.second_tracks(project)
+    )
+
+
 def _newest(project: ProjectState, variant: str) -> tuple[QuantityResult | None, bool]:
     """The result of the variant at the current position when held (not stale), else the newest the variant
     holds (stale). A result of an earlier position is answered, marked stale."""
@@ -297,6 +307,7 @@ def handle_quantities_get(session: Session, params: dict[str, Any] | None) -> Ha
         count=grouping.count,
         not_measured=tuple(_not_measured_dto(item) for item in result.not_measured),
         records=tuple(_record_dto(record) for record in records) if req.include_records else (),
+        notes=_notes(project, variant),
     )
     return msgspec.to_builtins(reply), {}
 
