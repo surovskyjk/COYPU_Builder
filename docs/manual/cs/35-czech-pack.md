@@ -15,13 +15,13 @@ hodnotu spolehnete, ověřte ji podle platného vydání.
 
 ## Import dodaného balíčku
 
-![Dialog Importovat balíček s otevřenou nabídkou Dodané vedle Zvolit…, ve které jsou CZ heavy rail (cz_rail), Czech street and tram signs (cz_street), CZ tram (cz_tram), CZ trolleybus (cz_trolleybus) a Example materials (example_materials)](../img/35-bundled-menu.png)
+![Dialog Importovat balíček s otevřenou nabídkou Dodané vedle Zvolit…, ve které jsou Železnice ČR (cz_rail), České silniční značky a tramvajové návěsti (cz_street), Tramvaj ČR (cz_tram), Trolejbus ČR (cz_trolleybus) a Ukázkové materiály (example_materials)](../img/35-bundled-menu.png)
 
 1. Stiskněte **Importovat balíček…** (viz [Katalogové balíčky a pravidla
    rozmístění](33-catalogue-packs.md#import-balíčku)).
 2. Stiskněte **Dodané ▾** vedle **Zvolit…**. Nabídka uvádí balíčky dodané s aplikací podle názvu; popis balíčku
    ukáže nápověda položky.
-3. Vyberte *CZ heavy rail (cz_rail)*. Dialog balíček přečte a ukáže jeho souhrn.
+3. Vyberte *Železnice ČR (cz_rail)*. Dialog balíček přečte a ukáže jeho souhrn.
 4. Zaškrtněte **Nastavit jeho balíčky pravidel jako aktivní**, aby se `CZ heavy rail` stal aktivním balíčkem
    pravidel pro železnici, a stiskněte **Importovat**.
 
@@ -136,10 +136,9 @@ podle něj budete jednat, hodnotu ověřte.
 
 Vyberte kolejový návrh. V Inspektoru jsou pro kontroly dva nepovinné údaje:
 
-- **Kategorie koleje**: **Hlavní trať**, **Regionální trať**, **Vedlejší kolej** nebo **Tramvajová kolej**.
-  Balíček pro železnici má pro kategorii **Vedlejší kolej** vlastní meze, platné pro vlečky. Bez kategorie platí
-  obecné meze.
-- **Ve stanici (od–do v km)**: úseky návrhu, které leží ve stanici, například `1.200-1.850; 2.400-2.600`.
+- **Kategorie koleje**: **Hlavní trať**, **Regionální trať**, **Vlečka** nebo **Tramvajová kolej**. Balíček
+  pro železnici má pro kategorii **Vlečka** vlastní meze. Bez kategorie platí obecné meze.
+- **Ve stanici (od–do v km)**: úseky návrhu, které leží ve stanici, například `1,200-1,850; 2,400-2,600`.
   Staniční meze platí jen v nich.
 
 Pro dvě meze přejezdu závislé na rychlosti je potřeba pole **Traťová rychlost** návrhu. Meze, které se mění k určitému
@@ -211,8 +210,9 @@ nástupiště nebo návěstidlo a vzdálenost nastavte ručně.
 
 ## Uliční balíček
 
-Druhý dodaný balíček je *Czech street and tram signs (cz_street)*. Importuje se stejně. Balíček pravidel v něm
-není, proto není co aktivovat: jeho pravidlo rozmístění používá balíček pravidel pro tramvaj z vašeho projektu.
+Druhý dodaný balíček je *České silniční značky a tramvajové návěsti (cz_street)*. Importuje se stejně. Balíček
+pravidel v něm není, proto není co aktivovat: jeho pravidlo rozmístění používá balíček pravidel pro tramvaj z
+vašeho projektu.
 
 | Druh | Co |
 |---|---|

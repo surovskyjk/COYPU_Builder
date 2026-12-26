@@ -3,9 +3,9 @@
 [Obsah](index.md) · [English](../en/20-systems.md)
 
 **Systém** je sada objektů, které za vás rozmístí **pravidlo**: stožáry a trolejový vodič podél koleje,
-nástupiště podél koleje a jeho vybavení, sloupy a vodiče podél silnice, železniční přejezd v místě, kde silnice
-kříží kolej, kilometrovníky a hektometrovníky, nebo značky a tabule podél koleje. Vy zvolíte úsek a stranu,
-pravidlo určí polohu každého objektu podle mezních hodnot aktivního balíčku pravidel (viz
+nástupiště podél koleje a jeho vybavení, sloupy a vodiče podél komunikace, železniční přejezd v místě, kde
+komunikace kříží kolej, kilometrovníky a hektometrovníky, nebo značky a tabule podél koleje. Vy zvolíte úsek a
+stranu, pravidlo určí polohu každého objektu podle mezních hodnot aktivního balíčku pravidel (viz
 [Kontroly](17-checks.md)). Při úpravě koleje se objekty posunou s ní a při změně balíčku pravidel se rozmístí
 znovu.
 
@@ -22,9 +22,9 @@ pro každý druh jedno tlačítko, ve stylu **Sandbox** je to jedna nabídka **S
 | **Trakční vedení** | Stožáry a v každém poli trolejový vodič a nosné lano s věšáky podél úseku koleje, s rozpětím podle mezí balíčku |
 | **Nástupiště** | Nástupiště podél úseku koleje, s hranou v odsazení a výšce podle balíčku v rovině převýšené koleje |
 | **Vybavení nástupiště** | Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem |
-| **Trolejbus** | Sloupy a dvojici trolejbusových vodičů podél úseku silnice |
+| **Trolejbus** | Sloupy a dvojici trolejbusových vodičů podél úseku komunikace |
 | **Návěstidla** | Návěstidlo před každou výhybkou v úseku koleje, ve vzdálenosti od jejího začátku podle balíčku |
-| **Přejezd** | Celý železniční přejezd v místě, kde silnice kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
+| **Přejezd** | Celý železniční přejezd v místě, kde komunikace kříží jednu nebo více kolejí: vozovku, výstražné kříže, světla, závory, značky a značení |
 | **Sloupky** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se svým staničením na desce |
 | **Návěsti** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
 
@@ -49,8 +49,8 @@ ho má (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.
    přidá celou délku vybraného návrhu jako jeden úsek. Není-li pro druh dopravy návrhu žádné pravidlo, dialog to
    oznámí hned při otevření a tlačítko **Umístit** je zašedlé. Vestavěná pravidla umístí nástupiště a trolejové
    vedení na železnici i na tramvajové trati.
-5. U přejezdu (**Železniční přejezd**) zvolte v poli **Silnice** návrh obslužné komunikace, tramvaje nebo
-   trolejbusu, který v daném úseku kříží kolej. Silnici nejprve nakreslete (viz [Začátek
+5. U přejezdu (**Železniční přejezd**) zvolte v poli **Komunikace** návrh obslužné komunikace, tramvaje nebo
+   trolejbusu, který v daném úseku kříží kolej. Komunikaci nejprve nakreslete (viz [Začátek
    návrhu](13-starting-a-design.md)); chybí-li, seznam to uvede.
 6. **Parametry** jsou vlastní čísla pravidla, například odsazení stožáru nebo šířka nástupiště.
 7. **Meze z balíčku pravidel** uvádí meze, které pravidlo používá, a balíček, ze kterého je čte: aktivní balíček
@@ -58,16 +58,17 @@ ho má (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.
 8. Klikněte na **Umístit**. Všechny objekty se umístí jako jeden krok, který **Zpět** zase odebere.
 
 Když pravidlo zadání odmítne, dialog zůstane otevřený a důvod se objeví u pole, kterého se týká: například u
-úseku, je-li kratší než nejmenší rozpětí, u silnice, která kolej nekříží, nebo u parametru se zápornou hodnotou.
+úseku, je-li kratší než nejmenší rozpětí, u komunikace, která kolej nekříží, nebo u parametru se zápornou
+hodnotou.
 
 ### Železniční přejezd
 
-![Dialog Železniční přejezd vedle označeného křížení silnice se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
+![Dialog Železniční přejezd vedle označeného křížení komunikace se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
 
-1. Na kartě **Vybavení** klikněte na **Přejezd**. Místa, kde silnice projektu kříží kolej, jsou ve 3D pohledu
-   označena kroužky.
-2. Vyberte místo v seznamu **Přejezd**, nebo klikněte na **Vybrat v pohledu** a pak na kroužek, ve 3D pohledu nebo v
-   půdorysu. Koleje, silnice a šířka silnice se vyplní. Koleje blízko sebe tvoří jeden přejezd.
+1. Na kartě **Vybavení** klikněte na **Přejezd**. Místa, kde komunikace projektu kříží kolej, jsou ve 3D
+   pohledu označena kroužky.
+2. Vyberte místo v seznamu **Přejezd**, nebo klikněte na **Vybrat v pohledu** a pak na kroužek, ve 3D pohledu
+   nebo v půdorysu. Koleje, komunikace a její šířka se vyplní. Koleje blízko sebe tvoří jeden přejezd.
 3. **Zabezpečení** je **Jen výstražné kříže**, **Světla**, **Světla a poloviční závory**, **Světla a celé
    závory** nebo **Branky pro pěší**. **Vozovka** je **Pryžové panely**, **Betonové panely**, **Dřevo** nebo
    **Asfalt se žlábky**.
@@ -75,18 +76,18 @@ Když pravidlo zadání odmítne, dialog zůstane otevřený a důvod se objeví
 
 Pravidlo umístí vozovku přes každou kolej, zpevnění mezi kolejemi, nájezd na každé straně a na každém příjezdu
 výstražný kříž, světlo, závoru, příčnou čáru, čáru zákazu předjíždění, výstražnou značku a tři návěstní desky,
-dále technologický domek vedle koleje. Značka, pro kterou je silnice příliš krátká, se neumístí a Inspektor ji
-uvede mezi neobsazenými místy. Žádný sloupek ani závora nestojí blíž krajní koleji, než dovoluje balíček
+dále technologický domek vedle koleje. Značka, pro kterou je komunikace příliš krátká, se neumístí a Inspektor
+ji uvede mezi neobsazenými místy. Žádný sloupek ani závora nestojí blíž krajní koleji, než dovoluje balíček
 pravidel.
 
 Klikněte na kteroukoli část: Inspektor ukáže celý přejezd. Po změně polí **Zabezpečení** nebo **Vozovka** se
 přejezd rozmístí znovu, jako jeden krok. V panelu **Vrstvy** (Layers) jsou všechny části pod položkou
 **Přejezdy**.
 
-**Rozhledový trojúhelník.** Dokud je přejezd vybraný, ukazuje pohled i půdorys, kam až musí uživatel silnice
-vidět vlak: od oka vedle koleje podél koleje do vzdálenosti, kterou vlak ujede traťovou rychlostí návrhu za
-**dobu vyklizení vozidlem** z pravidla. Část zakrytá terénem je červená. Budovy, stromy a objekty se neposuzují.
-U koleje bez traťové rychlosti se trojúhelník neukáže.
+**Rozhledový trojúhelník.** Dokud je přejezd vybraný, ukazuje pohled i půdorys, kam až musí uživatel
+komunikace vidět vlak: od oka vedle koleje podél koleje do vzdálenosti, kterou vlak ujede traťovou rychlostí
+návrhu za **dobu vyklizení vozidlem** z pravidla. Část zakrytá terénem je červená. Budovy, stromy a objekty se
+neposuzují. U koleje bez traťové rychlosti se trojúhelník neukáže.
 
 **Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory.
 Časy jsou parametry pravidla. Vypnete to tlačítkem se závorou na kartě **Časová osa** (Timeline), **Přejezdy se
@@ -137,7 +138,8 @@ Dialog **Návěsti** rozmístí návěstní tabule pro strojvedoucího nebo řid
 - **Tabule** určuje, které druhy se umístí; na výběr jsou ty, pro které má pravidlo položku. **Rychlostníky**
   stojí při každé změně rychlosti. **Předvěstníky** stojí v předvěstní vzdálenosti před nižší rychlostí.
   **Sklonovníky** stojí při každé změně sklonu; menší sklony lze vynechat parametrem **Nejmenší označený sklon
-  (výška/délka)**: 0,005 je 5 ‰. **Tabule s názvem stanice** stojí na obou koncích každého nástupiště.
+  (výškový rozdíl/délka)**: 0,005 je 5 ‰. **Tabule s názvem stanice** stojí na obou koncích každého
+  nástupiště.
 - **Název stanice** je text tabulí s názvem. Je-li pole prázdné, použije se vlastní název každého nástupiště.
 - **Strana** je strana koleje ve směru jízdy, v každém směru zvlášť. Výchozí volba je **Vpravo**.
 - **Předvěstní vzdálenost**, **Krok rychlosti** a další parametry patří pravidlu; rychlost je v km/h.
@@ -184,13 +186,14 @@ s jeho pravidlem:
 - **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou
   pravidlo potřebuje (*Aktivnímu balíčku pravidel (Železnice) chybí mez „Klikatost“, kterou pravidlo čte. …*).
   Upozornění zmizí, jakmile pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
-- **vstupy** (úseky, strana a u přejezdu silnice) a **parametry** pravidla. Změňte hodnotu a stiskněte `Enter`:
-  objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a vedle ní důvod;
+- **vstupy** (úseky, strana a u přejezdu komunikace) a **parametry** pravidla. Změňte hodnotu a stiskněte
+  `Enter`: objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a
+  vedle ní důvod;
 - **Upravit…** otevře dialog pravidla pro tento systém, s jeho úseky, stranou, parametry a volbami popsanými výše.
   **Použít** je změní jedním krokem, který **Zpět** vrátí;
-- kolik objektů pravidlo umístilo a **neobsazená místa**: každé místo, které pravidlo nemohlo obsadit, například
-  závora, která by stála mimo konec silnice, s důvodem a tlačítkem **Přejít**. **Přejít** přesune kurzor na dané
-  místo a ukáže je ve 3D pohledu i v půdorysu.
+- kolik objektů pravidlo umístilo a **neobsazená místa**: každé místo, které pravidlo nemohlo obsadit,
+  například závora, která by stála mimo konec komunikace, s důvodem a tlačítkem **Přejít**. **Přejít** přesune
+  kurzor na dané místo a ukáže je ve 3D pohledu i v půdorysu.
 
 ---
 

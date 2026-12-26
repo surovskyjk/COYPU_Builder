@@ -46,7 +46,7 @@ podporovaný Blender; jinak důvod uvádí nápověda tlačítek.
 
 Zvolte kvalitu:
 - **Náčrt: 64 vzorků** na pixel, pro rychlé prohlédnutí;
-- **Konečná: 512 vzorků, bez šumu**, pro obrázek, který budete ukazovat.
+- **Konečná: 512 vzorků, s odšuměním**, pro obrázek, který budete ukazovat.
 
 Zvolte zařízení: **Automaticky** použije grafickou kartu, kterou Blender umí použít, a jinak
 procesor; **GPU** a **CPU** určí jedno z nich pevně.

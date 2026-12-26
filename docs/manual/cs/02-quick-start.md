@@ -36,8 +36,8 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 ## Otevření ukázkové jízdy
 
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.
-2. Počkejte, až bude ve stavovém řádku **Backend: ready**. Dokud není otevřen žádný projekt, jsou příkazy, které
-   ho potřebují, zašedlé a důvod uvádí jejich nápověda.
+2. Počkejte, až bude ve stavovém řádku **Backend: připraven**. Dokud není otevřen žádný projekt, jsou příkazy,
+   které ho potřebují, zašedlé a důvod uvádí jejich nápověda.
 3. Klikněte na **Otevřít jízdu…** ve skupině **Soubor** na pásu karet.
 4. V souborovém dialogu **Otevřít jízdu COYPU** přejděte do složky `<checkout>\backend\tests\fixtures\kralupy`.
 5. Vyberte soubor `kralupy_neratovice_092.coypu` a potvrďte.
@@ -51,7 +51,7 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 
 Zkontrolujte, co okno ukazuje:
 
-- Stavový řádek uvádí **Projekt: Bez názvu**, **Systém: EPSG:5514** a **Trasa: Track 1, 18,18 km**.
+- Stavový řádek uvádí **Projekt: Bez názvu**, **Souř. systém: EPSG:5514** a **Trasa: Track 1, 18,18 km**.
 - Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Kolej**.
 - Panel **Inspektor** (Inspector) ukazuje projekt: jeho název, souřadnicový systém, **Základní bod** a **Obsah**
   (*1 trasa · 2 jízdy · 0 zdrojů*). Pohled přehrává první jízdu.
@@ -83,8 +83,8 @@ Zkontrolujte, co okno ukazuje:
 1. Klikněte na tlačítko režimu ve skupině **Zobrazení**; ukazuje aktuální režim, **Realistický ▾**.
 2. V seznamu zvolte **Diagnostika**. Kolej je nyní obarvena podle křivosti a vlevo dole ve 3D pohledu se objeví
    legenda.
-3. Otevřete seznam znovu a zvolte **Sklon**; kolej se obarví podle sklonu. (Ukázková trať nemá převýšení, takže
-   volba **Převýšení** by ukázala jen poznámku *This line has no cant.*, tj. tato trať nemá převýšení.)
+3. Otevřete seznam znovu a zvolte **Sklon**; kolej se obarví podle sklonu. (Ukázková trať nemá převýšení,
+   takže volba **Převýšení** by ukázala jen poznámku *Trasa nemá převýšení.*)
 4. Otevřete seznam ještě jednou a zvolte **Realistický**; vrátíte se k běžnému obrazu.
 
 ## Uložení projektu

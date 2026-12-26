@@ -19,10 +19,11 @@ skvrnami, asfalt se zrny a ošlapanými místy, beton se spárami a zatečenými
 nemá ortofoto, je na rovině tráva a na strmých svazích holá zem. S rostoucí vzdáleností vzorky přecházejí v
 jednolitou barvu.
 
-Stromy okolí se v obou vzhledech kreslí jako několik druhů: z listnatých lípy, duby, javory, břízy a topoly,
-z jehličnatých smrky, borovice a jedle. Druh je jen obrázek. Data rozlišují pouze listnaté stromy, jehličnaté stromy
-a keře a každý strom si drží svůj tvar, protože ten vychází z jeho místa. V prezentačním vzhledu se stromy mírně
-kývají ve větru. Ve VR, na obrázcích a videích, která vytváříte, a při vypnutých animacích ve Windows stojí.
+Stromy okolí se v obou vzhledech kreslí jako několik druhů: z listnatých lípy, duby, javory, břízy a topoly, z
+jehličnatých smrky, borovice a jedle. Druh stromu je jen ilustrační: data rozlišují pouze listnaté stromy,
+jehličnaté stromy a keře. Tvar stromu vychází z jeho polohy, proto se nemění. V prezentačním vzhledu se stromy
+mírně kývají ve větru. Ve VR, na vytvářených obrázcích a videích a při vypnutých animacích ve Windows se
+nehýbou.
 
 ![Prezentační vzhled: domy a stromy několika druhů u koleje na terénu bez ortofota](../img/28-trees-and-surfaces.png)
 
@@ -30,17 +31,18 @@ kývají ve větru. Ve VR, na obrázcích a videích, která vytváříte, a př
 
 Prezentační vzhled a vzhled pro VR ([kapitola 30](30-vr-review.md)) kreslí krajinu kolem trati tak, jak by ji člověk viděl:
 
-- **Tráva** je někde suchá a jinde svěží, na svazích sušší. Strmá plocha, třeba svah zářezu, je holá zem. Každé
-  místo si drží svůj odstín, ať odjedete jakkoli daleko.
-- **Budova** má na každé podlaží vysoké asi 3 m jednu řadu oken, dále sokl a dveře v nejdelší stěně. Dům s půdorysem
-  blízkým obdélníku má sedlovou nebo valbovou střechu s taškami, každý jiný půdorys má plochou střechu s atikou.
-  Barvy a druh střechy vycházejí z čísla budovy, takže se nemění. Data znají jen obrys a výšku: okna, dveře, střechy
-  a barvy jsou obrázek, výška vrcholu střechy odpovídá datům. Večer se v některých oknech svítí.
-- **Stromy** mají větve a listy, kterými prochází světlo. Vzdálené stromy jsou obrázky týchž stromů. Keř se kreslí
-  nejvýše 3,5 m vysoký, ať zdroj uvádí cokoli.
-- **Voda** zrcadlí oblohu a pomalu plyne.
+- **Tráva** je někde suchá a jinde svěží, na svazích sušší. Na strmých plochách, například na svahu zářezu, je
+  holá zem. Odstín každého místa zůstává stejný z jakékoli vzdálenosti.
+- **Budova** má na každé podlaží vysoké asi 3 m jednu řadu oken, dále sokl a dveře v nejdelší stěně. Dům s
+  půdorysem blízkým obdélníku má sedlovou nebo valbovou střechu s taškami, každý jiný půdorys má plochou
+  střechu s atikou. Barvy a druh střechy vycházejí z čísla budovy, takže se nemění. Data obsahují jen obrys a
+  výšku. Okna, dveře, tvar střechy a barvy jsou ilustrační, výška hřebene odpovídá datům. Večer se v některých
+  oknech svítí.
+- **Stromy** mají větve a listy, kterými prochází světlo. Ve větší vzdálenosti je nahrazují jejich obrázky.
+  Keř se kreslí nejvýše 3,5 m vysoký, i když zdroj uvádí víc.
+- **Voda** odráží oblohu a pomalu plyne.
 
-Výběr kliknutím, měření, inženýrský vzhled a exporty zůstávají u jednoduchých bloků podle dat.
+Výběr kliknutím, měření, technický vzhled a exporty dál pracují s jednoduchými bloky podle dat.
 
 Leží-li terén nad kolejnicemi a není tam sestavený koridor, zakryl by kolej. Pohled pak terén podél koleje odřízne,
 a to v obou vzhledech, a stavový řádek to místo uvede. Samotný terén, podélný profil ani výměry se nezmění.

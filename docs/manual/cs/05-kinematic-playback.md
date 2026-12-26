@@ -34,29 +34,28 @@ problémů](10-troubleshooting.md#po-příkazu-otevřít-jízdu-zůstane-časov�
 
 Každé vozidlo je model, který Builder vytvoří z jeho rozměrů a barvy: tvarovaná skříň s dveřmi a stanovištěm
 řidiče, podvozky, kola, která se otáčejí podle ujeté dráhy, spřáhla nebo přechodové měchy, které se v oblouku
-ohýbají, a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového drátu (5,5 m). Okny je vidět
-dovnitř na sedadla, madla a pult řidiče. Panel nad čelním sklem a vedle dveří ukazuje poslední zastavení jízdy,
-nebo název vozidla, když jízda žádné zastavení nemá.
+ohýbají, a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového vodiče (5,5 m). Okny je
+vidět dovnitř na sedadla, madla a pult řidiče. Panel nad čelním sklem a vedle dveří ukazuje poslední zastavení
+jízdy, nebo název vozidla, když jízda žádné zastavení nemá.
 
 Bílá světla vpředu a červená vzadu ukazují, kterým směrem vlak jede. Když je slunce nízko nebo pod obzorem,
 rozsvítí se světla uvnitř a čelní světla osvětlí trať. Čas slunce nastavíte v okně **Nastavení**
 ([kapitola 28](28-presentation-and-output.md#slunce)).
 
-Modely představují obecné druhy vozidel, ne kopie skutečných, a čísla na nich jsou vymyšlená. Délka, šířka a výška
-pocházejí z katalogu, takže skříň nikdy nezabere více místa, než jí katalog dává. Do 30 m od kamery se vlak kreslí
+Modely představují obecné druhy vozidel, ne kopie skutečných, a čísla na nich jsou vymyšlená. Délka, šířka a
+výška pocházejí z katalogu, takže skříň nikdy není větší, než uvádí katalog. Do 30 m od kamery se vlak kreslí
 se všemi podrobnostmi, do 150 m jednodušeji a dál jen jako prostý tvar. Vzhled pro VR začíná druhým stupněm.
 
-Nabídka **Nátěr** ve skupině **Jízdy** na kartě **Animace** natře zobrazený vlak jedním ze šesti vzorů: **Pás**,
-**Šikmá čela**, **Dvě půlky**, **Stuha**, **Linky** nebo **Lamely**. Vzor si ponechá barvu vozidla a volba **Obvyklý
-pro vozidlo** vrátí ten, který zvolil Builder. Volba se uloží s vozidlem do projektu a příkaz **Zpět** ji vezme
-zpátky.
+Nabídka **Nátěr** ve skupině **Jízdy** na kartě **Animace** natře zobrazený vlak jedním ze šesti vzorů:
+**Pás**, **Šikmá čela**, **Dvě půlky**, **Stuha**, **Linky** nebo **Lamely**. Vzor si ponechá barvu vozidla a
+volba **Obvyklý pro vozidlo** vrátí ten, který zvolil Builder. Volba se uloží s vozidlem do projektu; příkaz
+**Zpět** ji vrátí.
 
 ![Čtyři vozidla, pohled šikmo zepředu: elektrická jednotka, lokomotiva s vozy, nízkopodlažní tramvaj a večer rozsvícený motorový vůz](../img/05-vehicles.png)
 
 Otevře se i projekt COYPU uložený bez jízd: přijde jeho trasa, zastavení, nastavení i vozidla a stavový řádek
-uvede *the archive saved no run for …, so they come without runs; compute them with Compute runs* (archiv pro
-tato vozidla neuložil žádnou jízdu; vypočítejte je příkazem **Vypočítat jízdy**). Projekt, ve kterém je uložena
-jen část jízdy, Builder odmítne, protože taková jízda není spolehlivá.
+uvede *V archivu není uložena jízda pro …, proto jsou tato vozidla bez jízd; vypočítejte je příkazem Vypočítat
+jízdy*. Projekt, ve kterém je uložena jen část jízdy, Builder odmítne, protože taková jízda není spolehlivá.
 
 ## Výpočet jízd
 
@@ -89,9 +88,9 @@ jízdy** najdete ve skupině **Jízdy** na kartě pásu karet **Animace**; ve st
 Výpočet zastavíte kliknutím na **Zrušit** v dialogu nebo na **Zastavit výpočet** na pásu karet. Výpočetní
 jádra se ihned zastaví, jízdy zůstanou, jak byly, a dialog to oznámí.
 
-Obsahuje-li projekt COYPU matici scénářů (jízdy, které dávkový výpočet COYPU spočítal pro každé vozidlo, stupeň,
-vzor a směr), vyplní **Scénáře archivu** volbu podle ní: vozidla, stupně, vzor a směry matice. Vypočtou se pak
-právě jízdy uvedené v matici.
+Obsahuje-li projekt COYPU matici scénářů (jízdy, které dávkový výpočet COYPU vypočítal pro každé vozidlo,
+stupeň, vzor a směr), vyplní **Scénáře archivu** volbu podle ní: vozidla, stupně, vzor a směry matice.
+Vypočtou se pak právě jízdy uvedené v matici.
 
 Co výpočetní jádra počítají:
 

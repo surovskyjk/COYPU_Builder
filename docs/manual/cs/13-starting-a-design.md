@@ -60,13 +60,12 @@ do něj vešel oblouk s poloměrem ze šablony. Pak ve 3D pohledu:
 | `Esc` | zruší; nic se nevytvoří |
 
 Pohled ukazuje jen body, na které jste klikli, a úsečky mezi nimi. Vedle ukazatele je délka až k němu, poloměr
-ze šablony v posledním bodě PI a největší poloměr, který se tam vejde. Bod PI, do kterého se poloměr nevejde, je
-větší a červený. Po dokončení vytvoří návrh backend: každý bod PI dostane poloměr a přechodnice ze šablony
-projektu (bez šablony žádné) a niveleta je mezi konci vodorovná, ve výšce terénu pod každým koncem, nebo 0 tam,
-kde terén není. Stavový řádek pak uvede jméno a délku návrhu. Není-li návrh možný, uvede stavový řádek jednu
-krátkou větu pro každý bod PI, který nevyhovuje, například *PI 1: a radius of 1000 m does not fit; 640 m does*
-(poloměr 1000 m se nevejde, 640 m ano). Body zůstanou: poslední odeberte klávesou `Backspace` a body umístěte
-dál od sebe.
+ze šablony v posledním bodě PI a největší poloměr, který se tam vejde. Bod PI, do kterého se poloměr nevejde,
+je větší a červený. Po dokončení vytvoří návrh backend: každý bod PI dostane poloměr a přechodnice ze šablony
+projektu (bez šablony žádné) a niveleta je mezi konci vodorovná, ve výšce terénu pod každým koncem, nebo 0
+tam, kde terén není. Stavový řádek pak uvede jméno a délku návrhu. Není-li návrh možný, uvede stavový řádek
+jednu krátkou větu pro každý bod PI, který nevyhovuje, například *PI 1: poloměr 1000 m se nevejde; 640 m ano*.
+Body zůstanou: poslední odeberte klávesou `Backspace` a body umístěte dál od sebe.
 
 ## Import a export CSV
 
