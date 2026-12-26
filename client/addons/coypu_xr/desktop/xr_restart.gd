@@ -15,11 +15,14 @@ const DROPPED := {
 
 
 ## The command line of the app started again in VR mode with `project` (its path, or "" for none). `project_dir` is the folder of a run
-## from the sources, and empty for an exported build; `user_args` are the present ones after `--`.
-static func arguments(project_dir: String, project: String, user_args: PackedStringArray) -> PackedStringArray:
+## from the sources, and empty for an exported build; `user_args` are the present ones after `--`. `screen` is where the window opens
+## again, since a new start would open on the main screen; -1 leaves it there.
+static func arguments(project_dir: String, project: String, user_args: PackedStringArray, screen: int = -1) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not project_dir.is_empty():
 		out.append_array(["--path", project_dir])
+	if screen >= 0:
+		out.append_array(["--screen", str(screen)])
 	out.append_array(["--xr-mode", "on", "--"])
 	var index := 0
 	while index < user_args.size():
