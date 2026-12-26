@@ -37,11 +37,19 @@ func test_the_place_says_where_the_file_lies_and_who_else_sees_it() -> void:
 func test_the_advice_names_the_action_for_each_state() -> void:
 	assert_str(ReferenceText.advice(_linked("ok", "project", "a.dxf"), true)).is_empty()
 	assert_str(ReferenceText.advice(_linked("changed", "project", "a.dxf"), true)).contains("Reload")
+	assert_str(ReferenceText.advice(_linked("changed", "project", "a.dxf"), true)).contains("still shows the earlier content")
+	assert_str(ReferenceText.advice(_linked("changed", "project", "a.dxf"), false)).contains("nothing is shown").contains("Reload") \
+		.not_contains("still shows")
 	assert_str(ReferenceText.advice(_linked("missing", "project", "a.dxf"), true)).contains("Locate…").contains("still shows")
 	assert_str(ReferenceText.advice(_linked("missing", "project", "a.dxf"), false)).contains("cannot be shown")
 	assert_str(ReferenceText.advice(_linked("root_unmapped", "surveys", "a.dxf"), true)).contains("no folder for “surveys”").contains("Named folders,")
 	assert_str(ReferenceText.advice(_linked("root_unmapped", "", ""), true)).contains("another computer")
 	assert_str(ReferenceText.advice(_linked("unchecked", "project", "a.dxf"), true)).contains("Check now")
+	var held := _linked("unchecked", "project", "a.dxf")
+	held["files"][0]["reason_key"] = "reference.unreadable"
+	assert_str(ReferenceText.advice(held, true)).contains("Another program").contains("Check now")
+	held["files"][0]["reason_key"] = "reference.root_unreachable"
+	assert_str(ReferenceText.advice(held, true)).contains("cannot be reached").contains("Check now")
 	var outside := _linked("root_unmapped", "project", "../common/a.dxf")
 	outside["files"][0]["reason_key"] = "reference.link_outside"
 	assert_str(ReferenceText.advice(outside, true)).contains("outside the project's folder").contains("still shows")

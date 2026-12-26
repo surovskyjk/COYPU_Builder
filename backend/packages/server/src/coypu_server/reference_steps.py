@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import closing
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from coypu_document import coypub, link_rows, link_settings, readings
@@ -22,9 +24,10 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol.messages import ErrorCode
 from coypu_server import reference_files
 from coypu_server.message_keys import MESSAGES, refusal
-from coypu_server.reference_files import OK, FileState, LinkContext, Looker
+from coypu_server.reference_files import OK, FileKey, FileState, LinkContext, Looker, file_key
 
 if TYPE_CHECKING:
+    from coypu_document.working_copy import WorkingCopy
     from coypu_server.session import SourceEntry
     from coypu_server.steps import View
 
@@ -124,14 +127,57 @@ def reopened(
     return entry, outcome
 
 
-def linked_contents(ctx: LinkContext, files: Iterable[StoredFile]) -> set[str]:
-    """The SHA-256 of each linked file that holds its recorded content now: what a save may leave to the
+def unchanged(states: Mapping[str, FileState]) -> set[str]:
+    """Those of the contents that `linked_contents` found whose file still has the size and the time of its
+    hash."""
+    silent: set[str] = set()
+
+    def same(state: FileState) -> bool:
+        if state.path is None or state.path.anchor in silent:
+            return False
+        try:
+            found = reference_files.bounded(reference_files.STAT_LIMIT_S, state.path.stat)
+        except reference_files.NoAnswer:
+            silent.add(state.path.anchor)
+            return False
+        except OSError:
+            return False
+        return (found.st_size, found.st_mtime_ns) == (state.size, state.modified)
+
+    return {sha256 for sha256, state in states.items() if same(state)}
+
+
+def linked_contents(ctx: LinkContext, files: Iterable[StoredFile]) -> dict[str, FileState]:
+    """By its SHA-256, each linked file that holds its recorded content now: what a save may leave to the
     links. The project may hold the only good copy, so each file is read whole. One that does not answer in
     its time, or has changed, gives nothing away, and its bytes stay."""
     looker = Looker(ctx, whole=True)
-    contents = {file.sha256 for file in files if file.linked and looker.look(file).state == OK}
+    contents: dict[str, FileState] = {}
+    for file in files:
+        if file.linked and file.sha256 not in contents and (state := looker.look(file)).state == OK:
+            contents[file.sha256] = state
     looker.finish()
     return contents
+
+
+def with_bodies(
+    working: WorkingCopy, files: Iterable[StoredFile], states: Mapping[FileKey, FileState], folder: Path
+) -> dict[FileKey, FileState]:
+    """`states`, where a linked file that is not as recorded, and whose bytes the project still holds, is `ok`
+    as a copy of them in `folder`: an Embed or a pack does not need the user's file then."""
+    states = dict(states)
+    lost = [file for file in files if states[file_key(file)].state != OK]
+    if not lost:
+        return states
+    with closing(working.connect()) as conn:
+        for number, file in enumerate(lost):
+            target = folder / f"{file.sha256}-{number}"
+            if coypub.body_to_file(conn, file, target):
+                found = target.stat()
+                states[file_key(file)] = FileState(
+                    OK, path=target, modified=found.st_mtime_ns, size=found.st_size
+                )
+    return states
 
 
 def relinker(old: LinkContext, new: LinkContext) -> tuple[link_rows.Relink, dict[str, str], dict[str, None]]:

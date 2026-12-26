@@ -8,6 +8,7 @@ was, and removes the files the command wrote.
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -15,7 +16,7 @@ from typing import Any
 
 import msgspec
 
-from coypu_document import coypub, links, readings, recorder
+from coypu_document import coypub, link_settings, links, readings, recorder
 from coypu_document.coypub import StoredReading
 from coypu_document.links import SourceInfo
 from coypu_document.store import ProjectStore, StoredFile, oversize, quoted
@@ -24,7 +25,15 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_model.sources import ProviderOrigin, SourceKind
 from coypu_protocol import messages_references as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import commands, handlers, reference_files, reference_imports, reference_state, steps
+from coypu_server import (
+    commands,
+    handlers,
+    reference_files,
+    reference_imports,
+    reference_state,
+    reference_steps,
+    steps,
+)
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.context_import import taken_ids
 from coypu_server.errors import ProtocolError
@@ -106,7 +115,12 @@ async def handle_reference_set_storage(session: Session, params: dict[str, Any] 
     if req.storage == "embedded":
         label = "Embed a source's files"
         written: list[Path] = []
-        await _embed(session, project, entry)
+        former = entry.files
+        entry = await _embed(session, project, entry)
+        used = {file_key(file) for other in project.sources.values() for file in other.files}
+        for file in former:  # an undo of this looks at the files again
+            if file_key(file) not in used:
+                project.references.pop(file_key(file), None)
     else:
         label = "Link a source's files"
         written = await _link(session, project, entry, req.folder)
@@ -124,8 +138,10 @@ async def handle_reference_set_storage(session: Session, params: dict[str, Any] 
     return msgspec.to_builtins(reference_dto(project, req.source_id)), {}
 
 
-async def _embed(session: Session, project: ProjectState, entry: SourceEntry) -> None:
-    """The linked files' bytes and the reading come into the project; the records stay as they are."""
+async def _embed(session: Session, project: ProjectState, entry: SourceEntry) -> SourceEntry:
+    """The linked files' bytes and the reading come into the project; the records stay as they are. The bytes
+    the project still holds serve for a file that is gone. Returns the source's entry: another one when the
+    source could not be shown before, and can now."""
     dataset, files = entry.dataset, entry.files
     name = quoted(dataset.name)
     limit = oversize(dataset.name, [replace(file, linked=False) for file in files])
@@ -133,21 +149,57 @@ async def _embed(session: Session, project: ProjectState, entry: SourceEntry) ->
         raise _refused("reference.too_large", name=name, reason=limit)
     context, store, crs = _context(project), _store_of(project), project.crs
     alignments = {key: value.alignment for key, value in project.alignments.items()}
+    working = handlers._require_working(project)
+    stored = reference_state.stored_source(entry)
 
-    def work() -> tuple[tuple[StoredFile, ...], StoredReading | None]:
+    def work() -> tuple[tuple[StoredFile, ...], StoredReading | None, reference_state._Loaded | None]:
         looker = Looker(context())
         states = looker.look_all(dataset.format_id, files)
         looker.finish()
-        ready = reference_files.with_paths(files, states)
-        if ready is None:
-            reason = reference_files.worst(states.values()).reason
-            raise keyed(
-                MESSAGES, "reference.not_ok", name=name, reason="" if reason is None else reason.message
-            )
-        staged = store.embed(ready, INSTALLED.declared(dataset.format_id) or ())
-        return staged.files, reference_state.whole_reading(entry, crs, alignments)
+        with tempfile.TemporaryDirectory(prefix="bodies-", dir=working.path.parent) as folder:
+            states = reference_steps.with_bodies(working, files, states, Path(folder))
+            ready = reference_files.with_paths(files, states)
+            if ready is None:
+                reason = reference_files.worst(states.values()).reason
+                raise keyed(
+                    MESSAGES, "reference.not_ok", name=name, reason="" if reason is None else reason.message
+                )
+            loaded = None
+            if not entry.available:
+                arguments = (alignments, crs, store, {})
+                loaded = reference_state._load(stored, states, arguments, handlers._reopen_source)
+            staged = store.embed(ready, INSTALLED.declared(dataset.format_id) or ())
+        shown = loaded.entry if loaded is not None and loaded.entry.available else entry
+        return staged.files, reference_state.whole_reading(shown, crs, alignments), loaded
 
-    entry.files, entry.reading = await _work(session, project, work)
+    placed, reading, loaded = await _work(session, project, work)
+    entry = _take_loaded(session, project, entry, loaded, placed)
+    entry.reading = reading
+    return entry
+
+
+def _take_loaded(
+    session: Session,
+    project: ProjectState,
+    entry: SourceEntry,
+    loaded: reference_state._Loaded | None,
+    files: tuple[StoredFile, ...],
+) -> SourceEntry:
+    """On the event loop: `entry` with `files`, or the entry that takes its place because its files could be
+    read now, which the clients are told to fetch."""
+    entry.files = files
+    if loaded is None:
+        return entry
+    if not loaded.entry.available:
+        entry.unavailable_reason = loaded.entry.unavailable_reason
+        entry.warnings, entry.raised_on_open = loaded.entry.warnings, loaded.entry.raised_on_open
+        return entry
+    fresh, source_id = loaded.entry, entry.dataset.id
+    fresh.overrides, fresh.changes, fresh.files = entry.overrides, entry.changes, files
+    fresh.shown, fresh.info = entry.shown, entry.info
+    project.sources[source_id] = fresh
+    steps._invalidate(project, fresh.dataset.kind)
+    return fresh
 
 
 async def _link(
@@ -227,9 +279,16 @@ async def handle_reference_locate(session: Session, params: dict[str, Any] | Non
             found = _found_in(looker, folder, files)
         else:
             found = dict(_checked(looker, Path(path), files, name) for name, path in named.items())
-        rows = reference_files.place(ctx, [replace(files[i], path=path) for i, path in found.items()])
-        reference_files.keep(rows)
-        fresh = dict(zip(found, rows.files, strict=True))
+        # a root this computer has no folder for: the link is the team's, and only this computer needs a place
+        ours = {i: path for i, path in found.items() if not _names_unknown_root(ctx, files[i])}
+        rows = reference_files.place(ctx, [replace(files[i], path=path) for i, path in ours.items()])
+        places = {
+            link_settings.place_key(files[i].sha256, files[i].name): str(links.without_redirects(path))
+            for i, path in found.items()
+            if i not in ours
+        }
+        reference_files.keep(replace(rows, places={**rows.places, **places}))
+        fresh = dict(zip(ours, rows.files, strict=True))
         placed = tuple(fresh.get(i, row) for i, row in enumerate(files))
         after = Looker(context())
         states = after.look_all(entry.dataset.format_id, placed)
@@ -243,17 +302,8 @@ async def handle_reference_locate(session: Session, params: dict[str, Any] | Non
 
     placed, states, loaded = await _work(session, project, work)
     changed = [file_key(file) for file in placed] != [file_key(file) for file in entry.files]
-    entry.files = placed
     project.references.update(states)
-    if loaded is not None and loaded.entry.available:
-        fresh = loaded.entry
-        fresh.overrides, fresh.changes, fresh.files = entry.overrides, entry.changes, placed
-        fresh.shown, fresh.info = entry.shown, entry.info
-        project.sources[req.source_id] = fresh
-        steps._invalidate(project, fresh.dataset.kind)
-    elif loaded is not None:
-        entry.unavailable_reason = loaded.entry.unavailable_reason
-        entry.warnings, entry.raised_on_open = loaded.entry.warnings, loaded.entry.raised_on_open
+    _take_loaded(session, project, entry, loaded, placed)
     if changed:
         keys = {(recorder.SOURCE_FILES, req.source_id)}
         kept = {"source_id": req.source_id}  # never the folder or the paths
@@ -263,6 +313,10 @@ async def handle_reference_locate(session: Session, params: dict[str, Any] | Non
     if loaded is not None and loaded.entry.available and session.pending_change is None:
         session.pending_change = reference_state.loaded_change(project, (req.source_id,))
     return msgspec.to_builtins(reference_dto(project, req.source_id)), {}
+
+
+def _names_unknown_root(ctx: LinkContext, file: StoredFile) -> bool:
+    return file.root not in (None, links.PROJECT_ROOT) and file.root not in ctx.settings.roots
 
 
 def _found_in(looker: Looker, folder: Path, files: list[StoredFile]) -> dict[int, Path]:

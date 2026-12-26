@@ -1080,6 +1080,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `reference.not_ok` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
 | `reference.nothing_to_reload` | `name` | `the files of '{name}' are the ones the project recorded` |
 | `reference.other_content` | `name` | `'{name}' has another content than the project recorded` |
+| `reference.pack_exists` | `name` | `'{name}' exists already; it is replaced only when you say so` |
 | `reference.pack_folder_used` | — | `the folder of a pack must be new or empty` |
 | `reference.pack_form` | `form` | `'{form}' is not a form of a pack: 'folder', 'zip' or 'single'` |
 | `reference.pack_own_file` | — | `a pack cannot be written over the project itself` |
@@ -1090,12 +1091,15 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `reference.read_differently` | — | `this version reads its linked file differently; reload it to take the new reading` |
 | `reference.root_name` | `name` | `'{name}' is not a name for a root: 1 to 40 lower-case letters, digits, '-' and '_', beginning with a letter, and not 'project'` |
 | `reference.root_unmapped` | `name`, `root` | `'{name}' is under the root '{root}', which has no folder on this computer` |
+| `reference.root_unreachable` | `name` | `the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check` |
 | `reference.settings_failed` | `reason` | `this computer's settings of the linked files could not be written: {reason}` |
+| `reference.stays_behind` | `names` | `these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will miss them` |
 | `reference.too_large` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
 | `reference.undo_needs_file` | `source`, `reason` | `this step brings back an earlier content of '{source}', which the project no longer holds: {reason}. Nothing was changed` |
 | `reference.unknown_place` | `place` | `'{place}' is not a place for linked files: 'beside' or 'in_place'` |
 | `reference.unknown_source` | `source_id` | `no source has the id '{source_id}'` |
 | `reference.unknown_storage` | `storage`, `storages` | `'{storage}' is not a storage: one of {storages}` |
+| `reference.unreadable` | `name`, `reason` | `'{name}' is there and could not be read: {reason}` |
 | `reference.write_failed` | `name`, `reason` | `'{name}' could not be written: {reason}` |
 | `review.bad_author` | `limit` | `an author is 1 to {limit} characters, with no control character` |
 | `review.bad_description` | `limit` | `a description is at most {limit} characters` |

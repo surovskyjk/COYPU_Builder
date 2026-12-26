@@ -45,6 +45,7 @@ class FileState:
     reason: MessageError | None = None
     path: Path | None = None  # of a file that is `ok`; it never leaves this process
     modified: int | None = None
+    size: int | None = None
 
 
 UNCHECKED_STATE = FileState(UNCHECKED, keyed(MESSAGES, "reference.not_checked"))
@@ -90,8 +91,19 @@ def path_of(ctx: LinkContext, file: StoredFile) -> tuple[Path | None, Path | Non
     else:
         base = ctx.settings.roots.get(file.root)
         if base is None:
+            place = ctx.settings.places.get(link_settings.place_key(file.sha256, file.name))
+            if place is not None and Path(place).is_absolute():  # located here, for this computer only
+                return Path(place), None, None
             return None, None, keyed(MESSAGES, "reference.root_unmapped", name=file.name, root=file.root)
     return links.joined(base, file.link), base, None
+
+
+class Unreachable(Exception):
+    """The folder a link starts from, or the drive of the path, is not there."""
+
+
+def _reachable(path: Path, base: Path | None) -> bool:
+    return (Path(path.anchor) if base is None else base).is_dir()
 
 
 class NoAnswer(Exception):
@@ -130,6 +142,53 @@ def _hashed(path: Path) -> tuple[int, int, str]:
     return size, before.st_mtime_ns, digest
 
 
+class _Hash:
+    """The hash of one file that runs, or ended after its limit."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.seen: link_settings.Seen | None = None
+        self.failure: BaseException | None = None
+
+
+_HASHES: dict[Path, _Hash] = {}
+_HASHES_GUARD = threading.Lock()
+
+
+def _run_hash(path: Path, running: _Hash) -> None:
+    try:
+        running.seen = link_settings.Seen(*_hashed(path))
+    except BaseException as exc:
+        running.failure = exc
+    finally:
+        running.done.set()
+
+
+def bounded_hash(path: Path, limit_s: float, *, fresh: bool = False) -> link_settings.Seen:
+    """What `path` holds, within `limit_s` seconds. One hash of a file runs at a time: a look that finds one
+    running waits for it, and one that ended after its look gave up answers the next look, unless that asks
+    for a `fresh` one. The caller compares its size and time with the file's. Raises `NoAnswer`."""
+    with _HASHES_GUARD:
+        running = _HASHES.get(path)
+        if running is not None and running.done.is_set() and (fresh or running.failure is not None):
+            running = None
+        if running is None:
+            running = _HASHES[path] = _Hash()
+            work = threading.Thread(
+                target=_run_hash, args=(path, running), name="coypu-reference", daemon=True
+            )
+            work.start()
+    if not running.done.wait(max(0.0, limit_s)):
+        raise NoAnswer
+    with _HASHES_GUARD:
+        if _HASHES.get(path) is running:
+            del _HASHES[path]
+    if running.failure is not None:
+        raise running.failure
+    assert running.seen is not None
+    return running.seen
+
+
 class Looker:
     """The looks of one turn: they share the settings, the time that is left and the roots that did not
     answer, and `finish` keeps what they saw. With `whole` every file is read, also one whose size and time
@@ -160,7 +219,12 @@ class Looker:
         def stat() -> tuple[int, int] | None:
             if base is not None and links.is_redirected(base, file.link or ""):
                 return None
-            state = path.stat()
+            try:
+                state = path.stat()
+            except (FileNotFoundError, NotADirectoryError):
+                if not _reachable(path, base):
+                    raise Unreachable from None
+                raise
             if not path.is_file():
                 raise FileNotFoundError(path.name)
             return state.st_size, state.st_mtime_ns
@@ -177,19 +241,29 @@ class Looker:
                 seen = self.ctx.settings.seen.get(link_settings.seen_key(path))
             if seen is None or (seen.size, seen.modified) != (size, modified):
                 limit = self._limit(HASH_LIMIT_S + size / HASH_BYTES_PER_S)
-                size, modified, digest = bounded(limit, lambda: _hashed(path))
-                seen = link_settings.Seen(size, modified, digest)
+                seen = bounded_hash(path, limit, fresh=self._whole)
+                if (seen.size, seen.modified) != (
+                    size,
+                    modified,
+                ):  # of an older look, or it has changed since
+                    seen = bounded_hash(path, limit, fresh=True)
+                size, modified = seen.size, seen.modified
                 self._seen[path] = seen
         except NoAnswer:
             self._silent.add(path.anchor)
             return silent
         except MessageError as exc:
             return FileState(UNCHECKED, exc)
-        except OSError:
+        except Unreachable:
+            return FileState(UNCHECKED, keyed(MESSAGES, "reference.root_unreachable", name=file.name))
+        except (FileNotFoundError, NotADirectoryError):
             return FileState(MISSING, keyed(MESSAGES, "reference.file_missing", name=file.name))
+        except OSError as exc:
+            text = exc.strerror or type(exc).__name__
+            return FileState(UNCHECKED, keyed(MESSAGES, "reference.unreadable", name=file.name, reason=text))
         if seen.sha256 != file.sha256:
             return FileState(CHANGED, keyed(MESSAGES, "reference.file_changed", name=file.name))
-        return FileState(OK, path=path, modified=modified)
+        return FileState(OK, path=path, modified=modified, size=size)
 
     def look_all(self, format_id: str, files: Iterable[StoredFile]) -> dict[FileKey, FileState]:
         """The states of one source's files. A file that has appeared beside an input and changes how it is

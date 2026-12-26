@@ -15,7 +15,7 @@ import sqlite3
 import struct
 import threading
 import uuid
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -290,6 +290,8 @@ class WorkingCopy:
         *,
         loose: Collection[str] = (),
         relink: link_rows.Relink | None = None,
+        before_replace: Callable[[], None] | None = None,
+        rebuild: bool = False,
     ) -> None:
         """Save: copy the working copy to `target` with the backup API, into a temporary file beside it. The
         copy gets the project's name and the save time, is fsynced, and replaces `target` atomically. A
@@ -297,7 +299,10 @@ class WorkingCopy:
         `TRUNCATE` checkpoint puts every commit into the working copy's database and empties its log
         (T-271). `loose` goes to a sweep of the copy only, so a save that fails has taken nothing from the
         session (T-312). `relink` gives the links of the copy their text for the folder of
-        `target`. The caller does both to the working copy once the save has succeeded."""
+        `target`. The caller does both to the working copy once the save has succeeded. `before_replace` is
+        the last step before the file takes its name: what it raises fails the save. `rebuild` is for a file
+        that somebody else gets: SQLite keeps the old text of a changed row, such as a link's old folder, in
+        the gaps of its pages."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
         self.sweep()
         self.checkpoint("TRUNCATE")
@@ -315,9 +320,13 @@ class WorkingCopy:
                 conn.execute("COMMIT")
                 if loose:
                     _sweep(conn, loose)
+                if rebuild:
+                    conn.execute("VACUUM")
             finally:
                 conn.close()
             coypub.sync_file(temporary)
+            if before_replace is not None:
+                before_replace()
             coypub.replace_file(temporary, target)
         except BaseException:
             coypub.remove_leftovers(temporary)

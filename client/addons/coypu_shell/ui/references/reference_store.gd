@@ -237,8 +237,11 @@ func set_root(root: String, folder: String) -> Dictionary:
 
 
 ## Coroutine: writes the project with its linked files to `path`, in the form "zip", "folder" or "single".
-func pack(path: String, form: String) -> Dictionary:
-	return await _run(PackDialog.JOB, "project.pack", {"path": path, "form": form}, true)
+func pack(path: String, form: String, overwrite := false) -> Dictionary:
+	var params := {"path": path, "form": form}
+	if overwrite:
+		params["overwrite"] = true
+	return await _run(PackDialog.JOB, "project.pack", params, true)
 
 
 ## The id of the job that runs for the source (or under another key of [method _run]), or "".
@@ -253,7 +256,7 @@ func cancel(source_id: String) -> void:
 		await requester.call("job.cancel", {"job_id": job})
 
 
-## Sends one command. Resolves to `{ok, cancelled, note, result}`; `note` is the refusal in the user's language.
+## Sends one command. Resolves to `{ok, cancelled, key, note, result}`; `note` is the refusal in the user's language, `key` its key.
 func _run(key: String, method: String, params: Dictionary, job: bool) -> Dictionary:
 	if _busy.has(key):
 		return _outcome(false, "")
@@ -270,6 +273,7 @@ func _run(key: String, method: String, params: Dictionary, job: bool) -> Diction
 		var cancelled := String(reply.error.get("code", "")) == CANCELLED_CODE
 		var refused := _outcome(false, tr("Stopped; nothing was changed.") if cancelled else Messages.of_error(reply.error))
 		refused["cancelled"] = cancelled
+		refused["key"] = String(reply.error.get("key", ""))
 		return refused
 	var done := _outcome(true, "")
 	done["result"] = reply.result
@@ -277,7 +281,7 @@ func _run(key: String, method: String, params: Dictionary, job: bool) -> Diction
 
 
 func _outcome(ok: bool, note: String) -> Dictionary:
-	return {"ok": ok, "cancelled": false, "note": note, "result": {}}
+	return {"ok": ok, "cancelled": false, "key": "", "note": note, "result": {}}
 
 
 ## A command's answer is the one reference as it is now; the list is asked for again, since the sizes moved too.

@@ -2490,6 +2490,9 @@ msgstr "Zkontroluje všechny návrhy podle aktivních balíčků pravidel"
 msgid "Check now"
 msgstr "Ověřit nyní"
 
+msgid "Check now looks again."
+msgstr "Tlačítko Ověřit nyní to zkusí znovu."
+
 msgid "Check the clearance"
 msgstr "Ověřit volný prostor"
 
@@ -5175,6 +5178,9 @@ msgstr "Je uvnitř souboru projektu, takže jej uvidí i ostatní."
 msgid "It is outside the project's folder: %s. Others have to show its place once, with Locate."
 msgstr "Leží mimo složku projektu: %s. Ostatní musí jednou ukázat jeho umístění tlačítkem Vyhledat."
 
+msgid "It is there, but it cannot be read. Another program may be using it."
+msgstr "Je na svém místě, ale nelze jej přečíst. Možná jej používá jiný program."
+
 msgid "It was not found."
 msgstr "Nebyl nalezen."
 
@@ -5219,6 +5225,9 @@ msgstr[2] "Soubory jsou uvnitř souboru projektu. Uvidí je i ostatní a původn
 
 msgid "Its files are not in this project file. Import it again to use it."
 msgstr "Jeho soubory v tomto projektu nejsou. Chcete-li ho použít, importujte ho znovu."
+
+msgid "Its folder or its drive cannot be reached now."
+msgstr "Jeho složka nebo disk teď nejsou dostupné."
 
 msgid "Its named folder has no place on this computer."
 msgstr "Jeho pojmenovaná složka nemá v tomto počítači umístění."
@@ -9623,6 +9632,9 @@ msgstr "Soubor %s se nepodařilo přečíst."
 
 msgid "The file cannot be found. Choose it again."
 msgstr "Soubor nelze najít. Zvolte ho znovu."
+
+msgid "The file changed after the project read it, and the earlier content is not kept here, so nothing is shown. Reload takes the new content."
+msgstr "Soubor se po načtení do projektu změnil a jeho dřívější obsah zde není uložen, proto se nic nezobrazuje. Tlačítko Načíst znovu převezme nový obsah."
 
 msgid "The file changed after the project read it. The project still shows the earlier content. Reload takes the new content and lists what changed; Undo takes it back."
 msgstr "Soubor se změnil poté, co jej projekt načetl. Projekt stále ukazuje dřívější obsah. Načíst znovu převezme nový obsah a vypíše, co se změnilo; příkaz Zpět to vrátí."

@@ -4446,6 +4446,10 @@ msgstr "Soubory „{name}“ jsou ty, které projekt zaznamenal"
 msgid "reference.other_content"
 msgstr "„{name}“ má jiný obsah, než jaký projekt zaznamenal"
 
+#. '{name}' exists already; it is replaced only when you say so
+msgid "reference.pack_exists"
+msgstr ""
+
 #. the folder of a pack must be new or empty
 msgid "reference.pack_folder_used"
 msgstr "Složka pro balíček musí být nová, nebo prázdná"
@@ -4486,9 +4490,17 @@ msgstr "„{name}“ nemůže být název pojmenované složky: 1 až 40 malých
 msgid "reference.root_unmapped"
 msgstr "„{name}“ je v pojmenované složce „{root}“, která v tomto počítači nemá umístění"
 
+#. the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check
+msgid "reference.root_unreachable"
+msgstr ""
+
 #. this computer's settings of the linked files could not be written: {reason}
 msgid "reference.settings_failed"
 msgstr "Nastavení připojených souborů v tomto počítači se nepodařilo zapsat: {reason}"
+
+#. these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will miss them
+msgid "reference.stays_behind"
+msgstr ""
 
 #. '{name}' cannot be embedded: {reason}
 msgid "reference.too_large"
@@ -4509,6 +4521,10 @@ msgstr "Zdroj s identifikátorem „{source_id}“ neexistuje"
 #. '{storage}' is not a storage: one of {storages}
 msgid "reference.unknown_storage"
 msgstr "„{storage}“ není způsob uložení: jeden z {storages}"
+
+#. '{name}' is there and could not be read: {reason}
+msgid "reference.unreadable"
+msgstr ""
 
 #. '{name}' could not be written: {reason}
 msgid "reference.write_failed"

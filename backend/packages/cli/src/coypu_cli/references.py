@@ -46,6 +46,7 @@ def add_references_parser(sub: Any) -> None:
                 default=None,
                 help="default: zip for a .zip path, single for a .coypub path, folder otherwise",
             )
+            action.add_argument("--overwrite", action="store_true", help="replace a file that exists")
 
 
 def _fail(args: argparse.Namespace, code: int, message: str) -> int:
@@ -80,7 +81,8 @@ def _print_list(reply: dict[str, Any]) -> None:
 def _run(args: argparse.Namespace, session: InProcessSession) -> tuple[int, dict[str, Any]]:
     if args.references_command == "pack":
         out = Path(args.out).resolve()
-        reply = session.call("project.pack", {"path": str(out), "form": _form(args, out)})
+        asked = {"path": str(out), "form": _form(args, out), "overwrite": args.overwrite}
+        reply = session.call("project.pack", asked)
         return EXIT_NOT_AS_RECORDED if reply["left_out"] else EXIT_DONE, reply
     # `list` looks at the files too: a session that has just opened the project knows nothing about them
     reply = session.call("reference.check", {})

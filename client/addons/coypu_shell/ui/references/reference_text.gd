@@ -141,6 +141,10 @@ static func reason(key: String, fallback: String) -> String:
 			return TranslationServer.translate("The link leads through another link on the disk, which is not followed. Show the file itself with Locate.")
 		"reference.no_answer":
 			return TranslationServer.translate("Its drive did not answer in time.")
+		"reference.root_unreachable":
+			return TranslationServer.translate("Its folder or its drive cannot be reached now.")
+		"reference.unreadable":
+			return TranslationServer.translate("It is there, but it cannot be read. Another program may be using it.")
 	return fallback
 
 
@@ -158,8 +162,12 @@ static func advice(reference: Dictionary, shown: bool) -> String:
 		var key: Variant = file.get("reason_key")
 		if key in ["reference.link_outside", "reference.link_redirected"]:
 			return "%s %s" % [reason(String(key), ""), kept]
+		if key in ["reference.root_unreachable", "reference.unreadable"]:
+			return "%s %s" % [reason(String(key), ""), TranslationServer.translate("Check now looks again.")]
 	match String(reference.get("state", "")):
 		CHANGED:
+			if not shown:
+				return TranslationServer.translate("The file changed after the project read it, and the earlier content is not kept here, so nothing is shown. Reload takes the new content.")
 			return TranslationServer.translate("The file changed after the project read it. The project still shows the earlier content. Reload takes the new content and lists what changed; Undo takes it back.")
 		MISSING:
 			return "%s %s" % [TranslationServer.translate("The file is not where it was. Locate… finds it again by its content, even under another name."), kept]

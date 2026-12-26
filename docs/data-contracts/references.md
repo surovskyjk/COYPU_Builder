@@ -40,6 +40,9 @@ A project file is untrusted, so a link becomes a path only after these checks:
   accepts it.
 - No part below the root may be a symbolic link or a junction.
 
+A named root without a folder on this computer is no reason to change the link: `reference.locate` then keeps the
+file's place in this computer's settings only, and the project is the same for everybody else.
+
 A file with another link, or a link with a missing half, is damaged: the project refuses to open.
 
 ## States
@@ -51,7 +54,7 @@ A file with another link, or a link with a missing half, is damaged: the project
 | `changed` | it has another content, or a file that its reader would read appeared beside it |
 | `missing` | the folder answers and the file is not there |
 | `root_unmapped` | this computer does not know the place |
-| `unchecked` | not looked at yet, or its drive did not answer in time |
+| `unchecked` | not looked at yet, its drive did not answer in time, its folder cannot be reached, or it cannot be read now |
 
 - **Content decides.** The size and time are compared with those this computer saw last. When either differs, the
   file is hashed. A touched file with the recorded content is `ok`.
@@ -66,8 +69,9 @@ A file with another link, or a link with a missing half, is damaged: the project
 ## Undo and saves
 
 A save leaves out the bytes of a linked file that has the recorded content at that moment, although the history still
-names them, so a project shrinks when a source is linked. The bytes of a file that is changed, missing or silent
-stay in the project. An undo that needs bytes that were left out takes them from the link, and is refused with
+names them, so a project shrinks when a source is linked. Each such file is read whole first, and its size and time are
+compared once more just before the new project file takes its name. The bytes of a file that is changed, missing or
+silent stay in the project, and an embed or a pack uses them when the user's file is gone. An undo that needs bytes that were left out takes them from the link, and is refused with
 `reference.undo_needs_file` when no linked place holds the content any more; the project is then as it was.
 
 ## This computer
@@ -75,7 +79,8 @@ stay in the project. An undo that needs bytes that were left out takes them from
 Two things are kept per user and never in a project:
 
 - `references.json` in the config folder: the folder of each named root, the places that no project link can say,
-  the links with `..` the user made, and the size, time and SHA-256 last seen of each file.
+  the links with `..` the user made, and the size, time and SHA-256 last seen of each file. One process at a time
+  changes it, behind a guard file. A file that holds no settings is kept as `references.damaged-<id>.json`.
 - `readings/` in the cache folder: the stored readings of linked sources, at most 10 GB, the oldest out first. Each
   product is checked against its content id when it is read. Deleting the folder costs a new read, nothing else.
 
@@ -91,7 +96,9 @@ Two things are kept per user and never in a project:
 
 The links of the packed project lead to the packed files, in its history too. A file that is not `ok` is left out
 and named in the answer (`left_out`), and its link stays as it was. The pack appears under its name only when it is
-whole. It holds no path, user or host name of the computer that made it.
+whole, and replaces a file only with `overwrite`. The session's own project, and one that is open anywhere, are never
+replaced. It holds no absolute path, user or host name of the computer that made it. The link of a file that was left out
+can name folders beside the project's, and the history can hold the bytes of embedded sources that were removed.
 
 ## `references.json`
 

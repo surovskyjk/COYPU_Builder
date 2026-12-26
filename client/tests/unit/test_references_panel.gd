@@ -263,6 +263,41 @@ func test_the_pack_dialog_writes_each_form_and_lists_what_is_missing() -> void:
 	assert_str(dialog.error_text()).is_equal("The file name must end in .zip.")
 
 
+func test_the_pack_dialog_asks_before_it_replaces_a_file() -> void:
+	var dialog := _ui.pack_dialog()
+	dialog.prepare()
+	_fake.answers["project.pack"] = {"code": "E_BAD_PARAMS", "key": "reference.pack_exists", "message": "'demo_pack.zip' exists already", "args": {}}
+	await dialog.run_pack()
+	assert_bool(_fake.last("project.pack").has("overwrite")).is_false()
+	assert_bool(dialog.replace_dialog().visible).is_true()
+	assert_str(dialog.replace_dialog().dialog_text).contains("demo_pack.zip")
+	assert_str(dialog.error_text()).is_empty()
+	assert_str(dialog.summary_text()).is_empty()
+	dialog.replace_dialog().confirmed.emit()
+	await get_tree().process_frame
+	assert_dict(_fake.last("project.pack")).is_equal({"path": "/work/demo_pack.zip", "form": "zip", "overwrite": true, "job_id": "job-fake"})
+	assert_str(dialog.summary_text()).contains("Packed:")
+	dialog.replace_dialog().hide()
+
+
+func test_a_file_the_system_dialog_asked_about_is_not_asked_about_again() -> void:
+	var dialog := _ui.pack_dialog()
+	dialog.prepare()
+	dialog._on_file_picked("/work/mine.zip")
+	await dialog.run_pack()
+	assert_bool(bool(_fake.last("project.pack").get("overwrite", false))).is_true()
+	await dialog.run_pack()
+	assert_bool(_fake.last("project.pack").has("overwrite")).is_false()
+	dialog._on_file_picked("/work/mine")  # the dialog adds .zip, and nobody was asked about that file
+	await dialog.run_pack()
+	assert_str(String(_fake.last("project.pack")["path"])).is_equal("/work/mine.zip")
+	assert_bool(_fake.last("project.pack").has("overwrite")).is_false()
+	dialog._on_file_picked("/work/mine.zip")
+	dialog.path_field().text = "/work/other.zip"
+	await dialog.run_pack()
+	assert_bool(_fake.last("project.pack").has("overwrite")).is_false()
+
+
 func test_a_backend_without_references_leaves_the_window_empty() -> void:
 	var fake := ReferenceFake.new()
 	fake.answers["reference.check"] = {"code": "E_METHOD_NOT_FOUND", "message": "unknown method"}

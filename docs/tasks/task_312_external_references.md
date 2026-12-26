@@ -90,6 +90,18 @@ Synthetic survey of 63.8 MB (2.1 million points), bytes of the saved project:
 
 The ground and the corridor's volumes are equal bit for bit. With a warm cache the linked project opens in 0.4 s.
 
+**After the review:**
+
+- `project.pack` replaces a file only with `overwrite` (`--overwrite`), never the session's own project or one that is open anywhere.
+  The pack is written beside its target and renamed. The finished project file is rebuilt, since SQLite keeps old text in its gaps.
+- A save compares the size and time of each linked file once more just before the rename, and keeps the bytes of one that differs.
+- A file that *Link…* writes is flushed to the disk before it gets its name.
+- `references.json` is changed behind a guard file. A read error refuses the change, and a damaged file is kept beside a new one.
+- Embed and the pack use the bytes the project still holds when the user's file is missing or changed.
+- `missing` needs a folder that answers. Anything else is `unchecked` with `reference.root_unreachable` or `reference.unreadable`.
+- A hash that passes its time limit goes on and answers the next look; one runs for each file at a time.
+- Save As names the linked files that stay in the old folder (`reference.stays_behind`), and the client shows it.
+
 ### Part B, the client
 
 Built on 56ca6797, against the wire contract of part A; the code is in `client/addons/coypu_shell/ui/references/`.

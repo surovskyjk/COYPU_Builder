@@ -198,8 +198,9 @@ uv run coypu-builder-backend references pack $env:COYPU_DATA\smoke.coypub --out 
 `list` vypíše každý zdroj se způsobem uložení a u každého jeho souboru stav a umístění. `check` vypíše totéž a skončí
 kódem 3, když se připojený soubor změnil nebo chybí. `pack` zapíše projekt i s připojenými soubory: do souboru `.zip`,
 do složky, nebo do jediného souboru `.coypub`, který obsahuje vše (`--form zip`, `folder` nebo `single`; bez této volby
-rozhoduje název výstupu). Kódem 3 skončí i tehdy, když musel některý soubor vynechat, a uvede který. `--json` vypíše
-výsledek jako JSON. Projekt se otevírá jen pro čtení a jeho soubor se nemění.
+rozhoduje název výstupu). Kódem 3 skončí i tehdy, když musel některý soubor vynechat, a uvede který. Existující soubor se
+přepíše jen s volbou `--overwrite`. `--json` vypíše výsledek jako JSON. Projekt se otevírá jen pro čtení a jeho soubor
+se nemění.
 
 ## ifc validate — kontrola souboru IFC
 

@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from coypu_document import readings
+from coypu_document import coypub, readings
 from coypu_document.store import ProjectStore, StoredFile, base_name, file_chunks, hash_chunks, write_hashed
 from coypu_io_gis.sources.registry import reader_for
 from coypu_io_gis.sources.runner import companions_for
@@ -122,11 +122,14 @@ def linking_of(
     paths: Sequence[Path | str],
     previous: SourceEntry | None,
 ) -> Linking | None:
-    """Blocking: how the import links its files, or None when it embeds them. `auto` keeps a link a link."""
+    """Blocking: how the import links its files, or None when it embeds them. With `auto` a source read again
+    keeps its storage, and the size decides for a new one."""
     storage = req.storage
     if storage == AUTO:
-        was_linked = previous is not None and any(file.linked for file in previous.files)
-        storage = LINKED if was_linked else size_and_storage(paths, req.format_id)[1]
+        if previous is not None and previous.files:
+            storage = LINKED if any(file.linked for file in previous.files) else STORED
+        else:
+            storage = size_and_storage(paths, req.format_id)[1]
     if storage != LINKED:
         return None
     beside = files_folder(project_path) if req.place == BESIDE else None
@@ -202,6 +205,7 @@ def _write_whole(source: Path, path: Path, digest: str) -> None:
         written, _size = write_hashed(file_chunks(source), temporary)
         if written != digest:
             raise keyed(MESSAGES, "reference.changed_while_copied", name=path.name)
+        coypub.sync_file(temporary)  # it may be the only copy soon: a save leaves the bytes to the link
         os.rename(temporary, path)
     except BaseException:
         temporary.unlink(missing_ok=True)

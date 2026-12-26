@@ -32,6 +32,10 @@ MESSAGES: Final[dict[str, str]] = {
         "file itself"
     ),
     "reference.file_missing": "'{name}' is not where its link says",
+    "reference.root_unreachable": (
+        "the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check"
+    ),
+    "reference.unreadable": "'{name}' is there and could not be read: {reason}",
     "reference.file_changed": (
         "'{name}' has another content than the project recorded; reload it to take the new one"
     ),
@@ -39,6 +43,10 @@ MESSAGES: Final[dict[str, str]] = {
     "reference.no_reading": "this computer keeps no reading of it, and {reason}",
     "reference.read_differently": (
         "this version reads its linked file differently; reload it to take the new reading"
+    ),
+    "reference.stays_behind": (
+        "these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will "
+        "miss them"
     ),
     "reference.unknown_source": "no source has the id '{source_id}'",
     "reference.no_files": "'{name}' keeps no files, so it has no storage to change",
@@ -82,6 +90,7 @@ MESSAGES: Final[dict[str, str]] = {
     "reference.pack_suffix": "a pack of the form '{form}' is written to a file that ends in {suffix}",
     "reference.pack_folder_used": "the folder of a pack must be new or empty",
     "reference.pack_own_file": "a pack cannot be written over the project itself",
+    "reference.pack_exists": "'{name}' exists already; it is replaced only when you say so",
     "reference.pack_too_large": "'{name}' is left out: {reason}",
     # the check report's file (T-293)
     "check_report.bad_format": "the check report is written as xlsx or pdf, got '{format}'",

@@ -49,7 +49,7 @@ Text pod ní popisuje, kde leží soubory vybraného zdroje, kdo další je uvid
 | **Soubor chybí** | Soubor není na svém místě. Projekt ukazuje dříve načtený obsah, pokud ho má uložený. | **Vyhledat…** |
 | **Složka nenastavena** | Odkaz uvádí pojmenovanou složku, která v tomto počítači nemá nastavené umístění. | **Pojmenované složky…** |
 | **Umístění neznámé** | Soubor byl připojen v jiném počítači a neleží ve složce projektu ani v pojmenované složce. | **Vyhledat…** |
-| **Zatím neověřeno** | Soubor nebyl ověřen, nebo jeho disk neodpověděl včas. | **Ověřit nyní** |
+| **Zatím neověřeno** | Soubor nebyl ověřen, jeho disk není dostupný, nebo soubor používá jiný program. | **Ověřit nyní** |
 
 Když se soubor změnil nebo ho nelze najít, oznámí to stavový řádek. Kliknutím na oznámení otevřete okno s
 vybraným zdrojem. Dialogem vás aplikace kvůli tomu nikdy nepřeruší.
@@ -58,7 +58,8 @@ vybraným zdrojem. Dialogem vás aplikace kvůli tomu nikdy nepřeruší.
 
 **Do složky projektu.** Nejjednodušší způsob: dejte data do složky vedle souboru projektu a připojte je tam. Kdo
 dostane celou složku, uvidí vše. Projekt nejprve uložte, protože odkaz se počítá od jeho složky. Dialog importu na
-to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor odjinud vedle projektu.
+to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor odjinud vedle projektu. Příkaz **Uložit jako…**
+do jiné složky připojené soubory nepřenese; aplikace vypíše ty, které zůstaly na původním místě.
 
 **Do pojmenované složky.** Velká data často leží na síťovém disku, který má v každém počítači jiné písmeno
 nebo cestu. V okně **Nastavení** v části **Pojmenované složky (tento počítač)** napište název složky,
@@ -89,7 +90,10 @@ skupině **Soubor**, případně v její nabídce **Další ▾**, a v okně **O
 - **Jediný soubor projektu**: vše je vloženo v jednom souboru `.coypub`, který může být velmi velký.
 
 V prvních dvou případech vedou odkazy na soubory v balíčku a seznam `references.json` uvádí každý soubor s
-kontrolním součtem a podrobnostmi. Soubor, který nelze najít, se vynechá a dialog uvede, který to je a proč.
+kontrolním součtem a podrobnostmi. Soubor, který nelze najít, se vynechá a dialog uvede, který to je a proč. Než
+aplikace přepíše existující soubor, zeptá se, a projekt, který má někdo otevřený, nepřepíše nikdy. Balíček si
+ponechává historii kroků: obsahuje vložené soubory zdrojů, které jste odebrali, a u vynechaného souboru i jeho odkaz
+s názvy složek.
 
 ---
 
