@@ -36,7 +36,9 @@ from coypu_design.cables.checks import CableView
 from coypu_design.checks import CheckObject, CheckResult, Issue, JunctionExtent
 from coypu_design.checks import run as run_checks
 from coypu_design.checks.cables import FAMILY as CABLE_FAMILY
+from coypu_design.checks.drainage import FAMILY as DRAINAGE_FAMILY
 from coypu_design.checks.objects import CrossingRecord, WidthSpan, prefetch
+from coypu_design.drainage.checks import DrainageView
 from coypu_design.message_keys import MESSAGES as DESIGN_MESSAGES
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
 from coypu_design.sections.sweep import Corridor
@@ -53,6 +55,7 @@ from coypu_server.session import DesignEntry, ProjectState
 
 if TYPE_CHECKING:
     from coypu_server.cable_scene import CableNetwork
+    from coypu_server.drainage_scene import DrainageNetwork
 
 LOG = logging.getLogger(__name__)
 RULES_PACKAGE: Final = "coypu_design.rules"
@@ -216,6 +219,7 @@ class SessionView:
     crossing_records: tuple[CrossingRecord, ...] = ()  # the level crossings placed by rule (T-285)
     widths: Mapping[str, tuple[WidthSpan, ...]] = field(default_factory=dict)  # the roads' widths (T-285)
     cable_network: CableNetwork | None = None  # the cables a full run checks (T-317)
+    drainage_network: DrainageNetwork | None = None  # the drainage a full run checks (T-330)
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -290,6 +294,10 @@ class SessionView:
     def cables(self) -> CableView | None:
         """The cables of the variant as the checks read them, laid out here (T-317); None in a live run."""
         return None if self.cable_network is None else self.cable_network.view()
+
+    def drainage(self) -> DrainageView | None:
+        """The drainage of the variant as the checks read it, laid out here (T-330); None in a live run."""
+        return None if self.drainage_network is None else self.drainage_network.view()
 
     def junctions(self) -> Sequence[JunctionExtent]:
         """The junctions' extents on their tracks, taken with the view (T-203 Part B)."""
@@ -538,7 +546,7 @@ UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not wi
 
 def message_of(issue: Issue) -> str:
     """The English sentence of an issue."""
-    if issue.family == CABLE_FAMILY:
+    if issue.family in (CABLE_FAMILY, DRAINAGE_FAMILY):
         values = {**issue.args, "value": issue.value, "limit": issue.limit}
         return render(DESIGN_MESSAGES, issue.check, values)
     template = _MESSAGES.get(issue.key.removeprefix("check.")) or _MESSAGES.get(issue.check)

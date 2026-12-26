@@ -40,6 +40,7 @@ from coypu_server.session import ProjectState, Session, check_job, report_progre
 
 if TYPE_CHECKING:
     from coypu_server.cable_scene import CableNetwork
+    from coypu_server.drainage_scene import DrainageNetwork
 
 REFUSED_KEY: Final = "rules.refused"
 PROGRESS_PHASE: Final = "designs"
@@ -281,6 +282,16 @@ async def _cable_network(session: Session, project: ProjectState) -> CableNetwor
     return cable_scene.network_of(project, heights, limits={})
 
 
+async def _drainage_network(session: Session, project: ProjectState) -> DrainageNetwork | None:
+    """The drainage of the variant for the full run (T-330); None in a project without any."""
+    from coypu_server import drainage_scene, handlers  # noqa: PLC0415  (they import this module)
+
+    if not drainage_scene.has_drainage(project):
+        return None
+    heights = await handlers._structure_heights(session, project)
+    return drainage_scene.network_of(project, heights, checked=True)
+
+
 async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """The full run as a job: a cached result of the current revision is the answer; else every check runs in
     a worker thread on a view taken now, and its result is cached once it finishes. A cancel ends it at the
@@ -296,8 +307,10 @@ async def handle_checks_run(session: Session, params: dict[str, Any] | None) -> 
     ):
         return _run_reply(cached, from_cache=True), {}
     network = await _cable_network(session, project)
+    drainage = await _drainage_network(session, project)
     view = check_view.session_view(project, detached=True)
     view.cable_network = network
+    view.drainage_network = drainage
     packs = check_view.active_packs(project)
     active = _active_dtos(project)
     rules_date = check_view.rules_day(project).isoformat()

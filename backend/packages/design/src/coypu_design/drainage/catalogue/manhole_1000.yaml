@@ -1,0 +1,14 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: manhole_1000
+title: Manhole 1000
+description: A round concrete manhole a person can enter.
+form: manhole
+material: concrete
+parameters:
+  inner_diameter_m: 1.0
+  wall_m: 0.12
+  base_m: 0.15
+  sump_m: 0.0
+  cover_m: 0.12
