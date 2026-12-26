@@ -31,6 +31,7 @@ var _pick_ray := Callable()
 var _takes_reach := false
 var _collision: XrPointingCollision
 var _hit := {}
+var _on_desk := false
 var _surface: XrPointedSurface  # the panel or the card the ray is on, or null
 var _line := MeshInstance3D.new()
 var _mesh := ImmediateMesh.new()
@@ -86,8 +87,16 @@ func hit() -> Dictionary:
 
 
 ## Whether the last frame's ray met the panel, or the tour's card (T-325): a trigger pulled there means nothing in the scene.
+## A key on the driver's desk ([method end_at], T-327) is such a place too.
 func on_panel() -> bool:
-	return _surface != null
+	return _surface != null or _on_desk
+
+
+## Ends the ray `distance` metres out, on a key of the driver's desk: nothing behind it is hit.
+func end_at(distance: float, trigger: bool) -> void:
+	_on_desk = true
+	_hit = {}
+	_draw(distance, true, trigger)
 
 
 func is_on(surface: XrPointedSurface) -> bool:
@@ -98,6 +107,7 @@ func is_on(surface: XrPointedSurface) -> bool:
 ## tracking space to render space relative to the world node (the rig's transform there); `reach_m` is how far the ray reaches there.
 func update(aim: Transform3D, to_world: Transform3D, panel: XrPointedSurface, trigger: bool, reach_m: float = MAX_M) -> void:
 	transform = aim
+	_on_desk = false
 	var direction := -aim.basis.z.normalized()
 	_surface = panel if panel != null and panel.point(aim.origin, direction, trigger) else null
 	if _surface != null:
