@@ -47,7 +47,7 @@ from coypu_io_gis.sources.registry import (
 )
 from coypu_io_gis.sources.warned import as_ref, texts, warned
 from coypu_io_gis.terrain.archive import extraction_scope, release
-from coypu_kernel import __version__
+from coypu_kernel import __version__, datum
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
@@ -441,13 +441,13 @@ def _operation(
     """Description and stated accuracy [m] of the operation pyproj applies between two CRSs.
 
     pyproj's `Transformer.description` stays "unavailable until proj_trans is called" whenever several
-    operations compete, so the applied one is identified instead: the candidate in `TransformerGroup` that
-    reproduces the result of `Transformer.from_crs` at `probe` (a point in the target CRS, normally where the
-    project lies), or failing that at the centre of the target CRS's area of use."""
+    operations compete, so the applied one is identified instead: the one `datum.transformer` serves the point
+    with, or the candidate in `TransformerGroup` that reproduces its result at `probe` (a point in the target
+    CRS, normally where the project lies), or failing that at the centre of the target CRS's area of use."""
     from pyproj import Transformer
     from pyproj.transformer import TransformerGroup  # deferred, as in _call_reader
 
-    chosen = Transformer.from_crs(source, target, always_xy=True)
+    chosen = datum.transformer(_crs_string(source), _crs_string(target))
     candidates = TransformerGroup(source, target, always_xy=True).transformers
     point = None
     if probe is not None:
@@ -457,10 +457,13 @@ def _operation(
         lon, lat = (area.west + area.east) / 2.0, (area.south + area.north) / 2.0
         point = Transformer.from_crs("EPSG:4326", source, always_xy=True).transform(lon, lat)
     if point is not None and np.all(np.isfinite(point)):
-        reference = chosen.transform(*point)
-        for candidate in candidates:
-            if np.allclose(candidate.transform(*point), reference, rtol=0.0, atol=1e-6):
-                return _described(candidate)
+        if isinstance(chosen, datum.SplitTransformer):
+            return _described(chosen.at(*point))
+        found = datum.applied(chosen, candidates, point)
+        if found is not None:
+            return _described(found)
+    if isinstance(chosen, datum.SplitTransformer):
+        return _described(chosen.czech)
     return _described(candidates[0] if candidates else chosen)
 
 

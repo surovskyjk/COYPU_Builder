@@ -27,6 +27,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from coypu_io_reports.cells import number_text
 from coypu_io_reports.model import (
+    FIXED,
     INTEGER,
     MONEY,
     PERCENT,
@@ -49,7 +50,7 @@ PERCENT_FORMAT: Final = "General"
 PRICE_PLACES: Final = 8
 """The most decimals a unit price may have (`pricelist/1`); a price shows the list's decimals and up to
 these."""
-WIDTHS: Final = {TEXT: 24, INTEGER: 10, QUANTITY: 16, MONEY: 18, PRICE: 16, PERCENT: 10, VALUE: 44}
+WIDTHS: Final = {TEXT: 24, INTEGER: 10, QUANTITY: 16, MONEY: 18, PRICE: 16, PERCENT: 10, VALUE: 44, FIXED: 16}
 """The width of a column of each kind, in characters."""
 CHECK_EVERY: Final = 256
 """The rows written between two checkpoints."""
@@ -86,6 +87,8 @@ def number_format(column: Column, value: Cell) -> str | None:
         return money_format(column.decimals)
     if kind == PRICE:
         return price_format(column.decimals)
+    if kind == FIXED:
+        return "0" if column.decimals <= 0 else "0." + "0" * column.decimals
     if kind == QUANTITY:
         return QUANTITY_FORMAT
     if kind == PERCENT:

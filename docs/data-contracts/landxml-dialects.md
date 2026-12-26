@@ -44,7 +44,9 @@ few detected parameters.
 - Element length: `length` attribute > chord (Line) / swept angle in `rot` direction (Curve, reflex allowed) /
   `length` (Spiral). Stations follow `staStart` attributes; the alignment's `staStart` is the absolute origin.
 - Vertical curves: `ParaCurve` and `CircCurve` are both evaluated as the symmetric parabola; a `PVI` and a curve
-  at the same station collapse to one PVI with a curve.
+  at the same station collapse to one PVI with a curve. A `CircCurve` that gives only its radius takes the length
+  `R·|g2 − g1|`. Curves that would overlap are shortened to fit, with a warning that counts them and names the first
+  station (T-309).
 - Cant: `appliedCant` as |mm|; gauge/superelevation base auto-detected as metres when < 10; `rotationPoint`
   → `RotationPivot`.
 - Cant `transitionType` (T-169): the value on a `CantStation` applies to the interval that starts at that
@@ -78,6 +80,7 @@ spaces per level.
     PI, so a spiral whose PI does not lie ahead of its Start is refused (see below).
 - `Profile/ProfAlign name=<alignment>`: `PVI` (station and elevation), `ParaCurve length` and
   `CircCurve length radius` (radius only when given).
+- `CoordinateSystem verticalDatum`: the name of the project's height system (T-309, `accuracy.md`), when it has one.
 - `Cant name=<alignment>`: `gauge` and `superelevationBase` in metres, `rotationPoint="insideRail"` for the low
   rail pivot and `"centerline"` for the centreline pivot. One `CantStation` per cant station: `station` (metres),
   `appliedCant` (the magnitude in mm, since `CantProfile` stores magnitudes; the direction is carried by

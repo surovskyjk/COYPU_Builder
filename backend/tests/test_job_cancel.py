@@ -147,6 +147,7 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "gltf.export",  # T-228: the scene is built and written on a worker thread, under the job token
         "review.export_bcf",  # T-229 B: the archive is built and written on a worker thread, under the token
         "checks.export_report",  # T-293: the check report is built and written on a worker thread
+        "design.export_setting_out",  # T-309: the table is computed and written on a worker thread
         "report.export",  # T-213: the report is built and written on a worker thread, under the token
         "import.ifc_alignments",  # T-223 B: the file is read on a worker thread, under the request's token
         "render.offline",  # T-236 A: Blender runs as a child process; a cancel kills its process tree

@@ -471,6 +471,9 @@ msgstr[2] "%s materiálů"
 msgid "%s mm"
 msgstr "%s mm"
 
+msgid "%s mm/km\nprojection %s, height %s"
+msgstr "%s mm/km\nzobrazení %s, výška %s"
+
 msgid "%s more of your changes was on a removed object and was dropped with it."
 msgid_plural "%s more of your changes were on removed objects and were dropped with them."
 msgstr[0] "Ještě %s vaše změna byla na odebraném objektu a zanikla s ním."
@@ -1821,6 +1824,9 @@ msgstr "Ve staničení %s svého návrhu, který sleduje."
 msgid "At an angle"
 msgstr "Pod úhlem"
 
+msgid "At an interval"
+msgstr "V pravidelném kroku"
+
 msgid "At both ends of each platform on the range."
 msgstr "Na obou koncích každého nástupiště v úseku."
 
@@ -2586,6 +2592,9 @@ msgstr "Zvolte složku balíčku nebo jeho ZIP."
 msgid "Choose the program's file."
 msgstr "Zvolit soubor programu."
 
+msgid "Choose the track first."
+msgstr "Nejdřív vyberte kolej."
+
 msgid "Choose the vehicles, tiers, pattern and directions of the archive's scenario matrix"
 msgstr "Zvolit vozidla, stupně, vzor a směry podle scénářů archivu"
 
@@ -2937,6 +2946,12 @@ msgstr "Vrstevnice"
 msgid "Coordinate order"
 msgstr "Pořadí souřadnic"
 
+msgid "Coordinates"
+msgstr "Souřadnice"
+
+msgid "Coordinates, stations and design lengths are map lengths. In the middle of the longest track, a kilometre on the ground is this much longer or shorter on the map."
+msgstr "Souřadnice, staničení a délky návrhu jsou délky v mapě. Uprostřed nejdelší koleje je kilometr ve skutečnosti v mapě o tolik delší nebo kratší."
+
 msgid "Copied %s row of the pack"
 msgid_plural "Copied %s rows of the pack"
 msgstr[0] "Zkopírován %s řádek balíčku"
@@ -3152,6 +3167,9 @@ msgstr "Typy dnů…"
 
 msgid "Daylight to"
 msgstr "Svahy k"
+
+msgid "Decimals"
+msgstr "Desetinná místa"
 
 msgid "Deck"
 msgstr "Vozovka"
@@ -3429,6 +3447,9 @@ msgstr "Vzdálenost: klikněte na druhý bod, nebo napište délku (Tab: úhel) 
 msgid "Ditches"
 msgstr "Příkopy"
 
+msgid "Document (.pdf)"
+msgstr "Dokument (.pdf)"
+
 msgid "Does the same, unless the headset keeps this button for itself."
 msgstr "Totéž, pokud ho brýle nepoužívají samy."
 
@@ -3596,6 +3617,9 @@ msgstr "E [m]"
 
 msgid "E, N"
 msgstr "E, N"
+
+msgid "E, N of the project"
+msgstr "E, N projektu"
 
 msgid "EPSG code; empty = 4326 (GeoJSON) or the project CRS (Shapefile)"
 msgstr "Kód EPSG; prázdné = 4326 (GeoJSON) nebo systém projektu (Shapefile)"
@@ -3969,8 +3993,8 @@ msgstr "Exportovat model jako DXF…"
 msgid "Export the model in true coordinates as one DXF: alignments, rails, break lines, structures and objects."
 msgstr "Exportuje model ve skutečných souřadnicích jako jedno DXF: trasy, kolejnice, lomové hrany, stavební objekty a objekty."
 
-msgid "Export the project as an IFC 4.3 or a glTF file, or import the alignments of an IFC file."
-msgstr "Exportuje projekt jako soubor IFC 4.3 nebo glTF, nebo importuje trasy ze souboru IFC."
+msgid "Export the project as an IFC 4.3 or a glTF file, write a setting-out table, or import the alignments of an IFC file."
+msgstr "Exportuje projekt jako soubor IFC 4.3 nebo glTF, zapíše vytyčovací tabulku, nebo importuje trasy ze souboru IFC."
 
 msgid "Export the selected sheets or the whole set as PDF, DXF or SVG files."
 msgstr "Exportuje vybrané listy nebo celou sadu jako soubory PDF, DXF nebo SVG."
@@ -4509,6 +4533,9 @@ msgstr "Vztažná výška"
 msgid "Height seen on the train"
 msgstr "Viditelná výška na vlaku"
 
+msgid "Height system"
+msgstr "Výškový systém"
+
 msgid "Height: %s"
 msgstr "Výška: %s"
 
@@ -4902,6 +4929,9 @@ msgstr "Inspektor"
 msgid "Interface style"
 msgstr "Styl rozhraní"
 
+msgid "Interval, m"
+msgstr "Krok, m"
+
 msgid "Issues"
 msgstr "Vady"
 
@@ -5181,6 +5211,9 @@ msgstr "Vlevo ve směru jízdy"
 msgid "Left out or changed"
 msgstr "Vynecháno nebo změněno"
 
+msgid "Left rail"
+msgstr "Levá kolejnice"
+
 msgid "Legend"
 msgstr "Legenda"
 
@@ -5388,6 +5421,12 @@ msgstr "Hlavní nádraží\nTržiště; 2\nNemocnice; 1:30"
 msgid "Main line"
 msgstr "Hlavní trať"
 
+msgid "Main points"
+msgstr "Hlavní body"
+
+msgid "Main points and an interval"
+msgstr "Hlavní body a pravidelný krok"
+
 msgid "Make"
 msgstr "Vytvořit"
 
@@ -5450,6 +5489,9 @@ msgstr "Příručka (F1)"
 
 msgid "Manufacturer"
 msgstr "Výrobce"
+
+msgid "Map scale"
+msgstr "Délkové zkreslení"
 
 msgid "Mapping"
 msgstr "Mapování"
@@ -6126,6 +6168,9 @@ msgstr "Zatím žádný"
 msgid "None yet: import a DXF, or drop one on the window."
 msgstr "Zatím žádné: importujte DXF, nebo ho přetáhněte do okna."
 
+msgid "None, or such as -2.5; 3 (left is positive)"
+msgstr "Žádné, nebo například -2,5; 3 (vlevo kladně)"
+
 msgid "None: the totals only"
 msgstr "Žádné: jen součty"
 
@@ -6188,6 +6233,9 @@ msgstr "Není známo"
 
 msgid "Not mapped: the export leaves it out"
 msgstr "Nepřiřazeno: export ho vynechá"
+
+msgid "Not named"
+msgstr "Neuveden"
 
 msgid "Not now"
 msgstr "Teď ne"
@@ -6360,6 +6408,9 @@ msgstr "Odsazení od osy"
 msgid "Offset: click a point to read its station, offset and height on the design. Esc leaves the tool."
 msgstr "Odsazení: klikněte na bod, přečte se jeho staničení, odsazení a výška na návrhu. Esc nástroj ukončí."
 
+msgid "Offsets, m"
+msgstr "Odsazení, m"
+
 msgid "Older than the design"
 msgstr "Starší než návrh"
 
@@ -6368,6 +6419,12 @@ msgstr "Na návrhu"
 
 msgid "On open ground"
 msgstr "Ve volném terénu"
+
+msgid "On the ground %s, %s mm longer than on the map"
+msgstr "Ve skutečnosti %s, o %s mm víc než v mapě"
+
+msgid "On the ground %s, %s mm shorter than on the map"
+msgstr "Ve skutečnosti %s, o %s mm méně než v mapě"
 
 msgid "One grey"
 msgstr "Jedna šedá"
@@ -6950,6 +7007,9 @@ msgstr "Ruka s paprskem: levá"
 
 msgid "Pointing hand: right"
 msgstr "Ruka s paprskem: pravá"
+
+msgid "Points"
+msgstr "Body"
 
 msgid "Points drawn"
 msgstr "Kreslené body"
@@ -7593,6 +7653,9 @@ msgstr "Pravý oblouk, R %s m, %s m"
 msgid "Right of the direction of travel"
 msgstr "Vpravo ve směru jízdy"
 
+msgid "Right rail"
+msgstr "Pravá kolejnice"
+
 msgid "Road"
 msgstr "Silnice"
 
@@ -7748,6 +7811,9 @@ msgstr "Uloží projekt do nového souboru .coypub, který se pak stane souborem
 
 msgid "Save the project to its file. A project never saved asks for a name first."
 msgstr "Uloží projekt do jeho souboru. U projektu, který ještě nebyl uložen, se nejdřív zeptá na název."
+
+msgid "Save the setting-out table"
+msgstr "Uložit vytyčovací tabulku"
 
 msgid "Save to"
 msgstr "Uložit do"
@@ -7946,6 +8012,15 @@ msgstr "Zadá bod měření."
 
 msgid "Sets the project's sun time; the presentation look then shows the sun at that time"
 msgstr "Nastaví čas slunce projektu; prezentační vzhled pak ukáže slunce v tomto čase"
+
+msgid "Setting-out table"
+msgstr "Vytyčovací tabulka"
+
+msgid "Setting-out table written: %s, %s"
+msgstr "Vytyčovací tabulka zapsána: %s, %s"
+
+msgid "Setting-out table…"
+msgstr "Vytyčovací tabulka…"
 
 msgid "Settings"
 msgstr "Nastavení"
@@ -8697,6 +8772,9 @@ msgstr "Textový soubor bodů"
 msgid "Text size"
 msgstr "Velikost textu"
 
+msgid "Text table (.csv)"
+msgstr "Textová tabulka (.csv)"
+
 msgid "Text: large"
 msgstr "Text: velký"
 
@@ -9321,6 +9399,9 @@ msgstr "Kontrola souborů selhala – vraťte se a zvolte jiné soubory"
 msgid "The inspection is still running"
 msgstr "Kontrola souborů ještě běží"
 
+msgid "The interval must be from %s to %s m."
+msgstr "Krok musí být od %s do %s m."
+
 msgid "The issue is not in the newest check run: run the checks again to see it"
 msgstr "Vada není v posledním běhu kontrol: spusťte kontroly znovu, aby se ukázala"
 
@@ -9696,6 +9777,9 @@ msgstr "Pod ukazatelem tu není terén."
 msgid "The pointer meets no ground here. Click another place."
 msgstr "Pod ukazatelem tu není terén. Klikněte na jiné místo."
 
+msgid "The points lie at whole multiples of the interval of the shown chainage."
+msgstr "Body leží v celých násobcích kroku zobrazeného staničení."
+
 msgid "The preferred variant"
 msgstr "Preferovaná varianta"
 
@@ -10049,6 +10133,9 @@ msgstr "Slunce se nastaví podle polohy projektu a času zadaného zde, v UTC. P
 
 msgid "The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."
 msgstr "Povrch, ke kterému sahají svahy tohoto úseku: terén, jeden zdroj terénu, nebo sestavený koridor jiného návrhu."
+
+msgid "The system the project's heights are in. The name goes to LandXML, IFC, the sheets and the setting-out table; no height is changed. Empty: the name that goes with the coordinate system."
+msgstr "Systém, ve kterém jsou výšky projektu. Název se zapíše do LandXML, IFC, výkresů a vytyčovací tabulky; žádná výška se nemění. Prázdné pole: název, který patří k souřadnicovému systému."
 
 msgid "The table's own heading"
 msgstr "Vlastní nadpis tabulky"
@@ -10419,6 +10506,9 @@ msgstr "Zaškrtněte alespoň jednu hladinu."
 msgid "Tick at least one section"
 msgstr "Zaškrtněte alespoň jeden oddíl"
 
+msgid "Tick the axis or a rail, or type an offset."
+msgstr "Zaškrtněte osu nebo kolejnici, nebo zadejte odsazení."
+
 msgid "Tier"
 msgstr "Stupeň"
 
@@ -10733,6 +10823,9 @@ msgstr "Zadejte každý úsek jako dvě staničení, nižší první, napříkla
 
 msgid "Type the name of the place, or press Esc."
 msgstr "Napište název místa, nebo stiskněte Esc."
+
+msgid "Type the offsets as numbers in metres between semicolons, such as -2.5; 3."
+msgstr "Odsazení zadejte jako čísla v metrech oddělená středníky, například -2,5; 3."
 
 msgid "Typed: length %s m, angle %s°"
 msgstr "Zadáno: délka %s m, úhel %s°"
@@ -11223,6 +11316,9 @@ msgstr "Členění WBS"
 msgid "Work breakdown…"
 msgstr "Členění WBS…"
 
+msgid "Workbook (.xlsx)"
+msgstr "Sešit (.xlsx)"
+
 msgid "Workbook (XLSX)"
 msgstr "Sešit (XLSX)"
 
@@ -11271,6 +11367,9 @@ msgstr "Zapíše protokol o kontrolách jako sešit Excelu nebo PDF"
 msgid "Write the chosen camera path's frames as PNG pictures, each once the view has settled. A second render of the path goes on where the last one stopped."
 msgstr "Zapíše snímky zvolené kamerové dráhy jako obrázky PNG, každý po ustálení pohledu. Druhé vykreslení dráhy pokračuje tam, kde poslední skončilo."
 
+msgid "Write the coordinates and heights of a track's main points, or of points at an interval, as a table for the surveyor."
+msgstr "Zapíše souřadnice a výšky hlavních bodů koleje nebo bodů v pravidelném kroku jako tabulku pro geodeta."
+
 msgid "Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."
 msgstr "Zapíše obálku koridoru jako GeoJSON nebo Shapefile, k vyhledání mapových listů terénu a snímků."
 
@@ -11285,6 +11384,9 @@ msgstr "Zapíše 3D model s barvami aplikace pro prohlížeč nebo jiný 3D prog
 
 msgid "Writes the IFC 4.3 file of a variant: its georeferencing, its spatial structure, the alignments, the track, the structures and the placed objects. The file is then checked offline."
 msgstr "Zapíše soubor IFC 4.3 jedné varianty: umístění v souřadnicích, prostorové členění, trasy, kolej, stavební objekty a umístěné objekty. Soubor se pak ověří offline."
+
+msgid "Writes the points to set out on the ground: station, coordinates, height, bearing, radius and cant. Distances are map lengths; the head of the table says how they differ from the ground."
+msgstr "Zapíše body k vytyčení v terénu: staničení, souřadnice, výšku, směrník, poloměr a převýšení. Vzdálenosti jsou délky v mapě; hlavička tabulky říká, jak se liší od skutečnosti."
 
 msgid "Writing the file…"
 msgstr "Soubor se zapisuje…"
@@ -11310,8 +11412,14 @@ msgstr "XLSX (Excel)"
 msgid "XLSX has a summary and a sheet for each discipline; PDF is a table on A4 pages"
 msgstr "XLSX má souhrn a list pro každou skupinu kontrol; PDF je tabulka na stránkách A4"
 
+msgid "Y and X, both positive, is how the Křovák grid is written in the field; the bearing is then from the +X axis."
+msgstr "Y a X, obě kladné, je zápis Křovákova zobrazení, jaký se používá v terénu; směrník je pak od osy +X."
+
 msgid "Y is up"
 msgstr "Y vzhůru"
+
+msgid "Y, X, both positive"
+msgstr "Y, X, obě kladné"
 
 msgid "YYYY-MM-DD"
 msgstr "RRRR-MM-DD"
@@ -12303,6 +12411,10 @@ msgstr "vypočteno, zastaralé"
 msgctxt "run mark"
 msgid "stale"
 msgstr "zastaralé"
+
+msgctxt "setting out"
+msgid "Lines"
+msgstr "Linie"
 
 msgctxt "sheet"
 msgid "Fit"

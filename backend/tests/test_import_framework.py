@@ -948,7 +948,9 @@ async def test_override_warning_over_the_wire(server_url, tmp_path):
         assert any("overrides" in w for w in ran.result["warnings"])
         got = await _call(ws, "2", "source.get", {"source_id": ran.result["source_id"]})
         assert got.result["declared_crs"] == "EPSG:5513" and got.result["effective_crs"] == "EPSG:5514"
-        assert got.result["warnings"] == ran.result["warnings"]
+        # The height system is compared when it is asked for, so it is no part of the record (T-309).
+        heights = got.result["height_warning"]["message"]
+        assert [*got.result["warnings"], heights] == ran.result["warnings"]
 
 
 async def test_reimport_over_the_wire_keeps_guids(server_url, tmp_path):

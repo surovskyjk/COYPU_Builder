@@ -14,6 +14,11 @@ end; when it is shorter than `min_span`, the last two spans are split evenly, or
 **Stagger** alternates ±stagger at successive supports on a straight; at a support on a curve it lies to the
 outside of the curve.
 
+**Cant (T-309).** A current collector leans with its vehicle, so the stagger and the contact height are
+measured in the canted track plane: across it and square to it. At 150 mm of cant the middle of a collector
+5.5 m above the rails stands 0.55 m to the inside of the curve. `leaned` gives the level offset and height of
+that place.
+
 **Supports** stand level above the track centre: moved `y` across in plan, `z` above the top of rail. A wire
 is one object per span, anchored at its first support and turned in plan to the next one (`heading_offset`),
 with its plan length and rise as parameters, so the item's swept tube runs exactly from support to support.
@@ -345,7 +350,20 @@ def staggers(alignment: Alignment, stations: Sequence[float], stagger: float) ->
     return out
 
 
-def supports(alignment: Alignment, stations: Sequence[float], y: Sequence[float], z: float) -> np.ndarray:
+def leaned(
+    alignment: Alignment, stations: Sequence[float], y: Sequence[float], z: float
+) -> tuple[list[float], list[float]]:
+    """The level offsets and heights of the places `y` across the canted track plane and `z` square to it, as
+    a collector meets the wire: `y` and `z` themselves where there is no cant."""
+    roll = frames(alignment, np.asarray(stations, dtype=np.float64)).roll
+    offsets = np.asarray(y, dtype=np.float64)
+    cos, sin = np.cos(roll), np.sin(roll)
+    return (offsets * cos - z * sin).tolist(), (offsets * sin + z * cos).tolist()
+
+
+def supports(
+    alignment: Alignment, stations: Sequence[float], y: Sequence[float], z: float | Sequence[float]
+) -> np.ndarray:
     """The support points (n, 3) in project coordinates: level above the track centre, `y` across in plan and
     `z` above the top of rail."""
     fr = frames(alignment, np.asarray(stations, dtype=np.float64))
@@ -353,7 +371,7 @@ def supports(alignment: Alignment, stations: Sequence[float], y: Sequence[float]
     out = fr.origin.copy()
     out[:, 0] -= offsets * np.sin(fr.heading)
     out[:, 1] += offsets * np.cos(fr.heading)
-    out[:, 2] += z
+    out[:, 2] += np.asarray(z, dtype=np.float64)
     return out
 
 
@@ -367,10 +385,15 @@ class Chord:
 
 
 def chords(
-    alignment: Alignment, design: str, stations: Sequence[float], y: Sequence[float], z: float
+    alignment: Alignment,
+    design: str,
+    stations: Sequence[float],
+    y: Sequence[float],
+    z: float | Sequence[float],
 ) -> list[Chord]:
     """The sag-free chord of each span, from support `i` to support `i + 1`."""
-    points = supports(alignment, stations, y, z)
+    heights = np.broadcast_to(np.asarray(z, dtype=np.float64), len(stations))
+    points = supports(alignment, stations, y, heights)
     heading = alignment.horizontal.heading(np.asarray(stations, dtype=np.float64))
     out: list[Chord] = []
     for index in range(len(stations) - 1):
@@ -378,7 +401,7 @@ def chords(
         de, dn = float(b[0] - a[0]), float(b[1] - a[1])
         turn = math.atan2(dn, de) - float(heading[index])
         turn = math.atan2(math.sin(turn), math.cos(turn))
-        anchor = LrsAnchor(design, float(stations[index]), float(y[index]), z, turn)
+        anchor = LrsAnchor(design, float(stations[index]), float(y[index]), float(heights[index]), turn)
         out.append(Chord(anchor, math.hypot(de, dn), float(b[2] - a[2])))
     return out
 
@@ -432,15 +455,16 @@ def moved_report(design: str, role: str, first: int, moves: Sequence[Move]) -> l
 
 
 def support_parameters(
-    context: Context, role: str, stagger: float, offset: float
+    context: Context, role: str, stagger: float, offset: float, height: float
 ) -> tuple[tuple[str, float], ...]:
-    """What a support passes its definition (T-261): the rule's contact and system heights, how far the
-    ground lies below the rail (`ground_drop`), its stagger, its offset and `wire_offset`, how far the contact
-    wire is from it across the track (T-300): those of them that the definition declares. One that takes no
-    `wire_offset` and whose offset is not the rule file's own gets a `reach` longer or shorter by the
-    difference, so its cantilever still ends over the track (T-304)."""
+    """What a support passes its definition (T-261): the height of its contact wire over the middle of the
+    rails (`height`), the rule's system height, how far the ground lies below the rail (`ground_drop`), its
+    stagger, its offset and `wire_offset`, how far the contact wire is from it across the track (T-300): those
+    of them that the definition declares. One that takes no `wire_offset` and whose offset is not the rule
+    file's own gets a `reach` longer or shorter by the difference, so its cantilever still ends over the track
+    (T-304)."""
     values = {
-        "contact_height": context.parameters["contact_height"],
+        "contact_height": height,
         "stagger": stagger,
         "mast_offset": offset,
         "wire_offset": offset - context.inputs.spec.side * stagger,
@@ -496,6 +520,7 @@ def overhead(
         moves: list[Move] = []
         stations = march(alignment, track.s_from, track.s_to, limits, blocker(context, design, ys), moves)
         offsets = staggers(alignment, stations, limits.stagger)
+        at_y, at_z = leaned(alignment, stations, offsets, height)
         own = support_offsets(context, support_role, design, stations, turn, support_offset)
         first = counts.get(design, 0)
         moved.extend(moved_report(design, support_role, first, moves))
@@ -503,10 +528,11 @@ def overhead(
             offset = offset_at(spec, design, s, own[index])
             anchor = LrsAnchor(design, s, spec.side * offset, 0.0, turn)
             key = slot(support_role, design, first + index)
-            parameters = support_parameters(context, support_role, offsets[index], offset)
+            parameters = support_parameters(context, support_role, at_y[index], offset, at_z[index])
             slots[key] = ObjectSpec(support_role, rule.places[support_role], anchor, parameters)
         for suffix, dy in wires:
-            spans = chords(alignment, design, stations, [y + dy for y in offsets], height)
+            across, up = leaned(alignment, stations, [y + dy for y in offsets], height)
+            spans = chords(alignment, design, stations, across, up)
             for index, chord in enumerate(spans):
                 parts: tuple[object, ...] = (first + index,) if not suffix else (first + index, suffix)
                 key = slot("wire", design, *parts)

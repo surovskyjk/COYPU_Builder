@@ -20,6 +20,7 @@ from typing import Final
 
 import numpy as np
 
+from coypu_design.earthworks import pair_ends
 from coypu_design.quantities.records import Pairs
 from coypu_design.sections.evaluate import CrossSection, SectionRegion
 from coypu_design.sections.schema import AreaDef, Section
@@ -132,7 +133,11 @@ def without_ranges(pairs: Pairs, ranges: Ranges) -> Pairs:
         return pairs
     new = np.setdiff1d(ends[(ends > s[0]) & (ends < s[-1])], s)
     at = np.searchsorted(s, new)
-    stations, areas = np.insert(s, at, new), np.insert(a, at, np.interp(new, s, a))
+    start, end = pair_ends(a)
+    share = (new - s[at - 1]) / (s[at] - s[at - 1])
+    between = start[at - 1] * (1.0 - share) + end[at - 1] * share
+    stations = np.insert(s, at, new)
+    areas = np.insert(a, at, between if a.ndim == 1 else between[:, None], axis=0)
     used = np.insert(pairs.used, at, pairs.used[at - 1])
     middle = (stations[:-1] + stations[1:]) / 2.0
     for lo, hi in ranges:

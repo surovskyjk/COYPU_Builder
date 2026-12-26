@@ -1665,6 +1665,7 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 		await _frames(1)
 	if block.has("dialog"):
 		var offset := Vector2i(block.get("dialog_offset_px", Vector2.ZERO))
+		_shell.setting_out_dialog().path_field().text = "/projects/drawings/setting_out.xlsx"  # a fictional folder: the dialog is only shown
 		if not _shell.show_dialog(StringName(block["dialog"]), offset):
 			_errors.append("unknown dialog '%s'" % block["dialog"])
 	if block.has("import_dialog"):
@@ -5671,7 +5672,7 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 	var menu := _shell.ifc_menu()
 	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
 	var anchor := menu_button.get_global_rect()
-	_record_check("ifc_export", "ifc_export_%s_menu" % preset, menu.visible and menu.item_count == 3 and under.position.y >= anchor.end.y - 1.0
+	_record_check("ifc_export", "ifc_export_%s_menu" % preset, menu.visible and menu.item_count == 4 and under.position.y >= anchor.end.y - 1.0
 		and absf(under.position.x - anchor.position.x) <= 1.0 and menu_button.text == "IFC" + Ribbon.MENU_MARK, {"menu": [under.position, under.size], "button": [anchor.position, anchor.size],
 		"entries": range(menu.item_count).map(menu.get_item_text), "caption": menu_button.text})
 	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")

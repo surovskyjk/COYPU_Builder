@@ -9,6 +9,7 @@ extends RefCounted
 ## after the span's old end: kept when the change in length is zero, and refetched with the span otherwise (see [method splice]).
 
 const STATIONS := "station"
+const REST := "station_rest"  # what the 32 bits of `station` leave out (T-309)
 
 
 ## The rows of `old` before `span_start` (the head), then the rows of `fresh` (the backend's rows for the span, or for the span and
@@ -71,14 +72,25 @@ static func splice_shifted(old: IpcEnvelope, fresh: IpcEnvelope, span_start: flo
 		var tail: Variant = _cut(before, tail_from * width, old_stations.size() * width)
 		if name == STATIONS:
 			var moved := PackedFloat32Array(tail)
+			var exact := _exact_tail(old, tail_from)
 			for i in moved.size():
-				moved[i] = moved[i] + delta
+				moved[i] = exact[i] + delta
 			tail = moved
+		elif name == REST:
+			var rest := PackedFloat32Array(tail)
+			var exact := _exact_tail(old, tail_from)
+			for i in rest.size():
+				rest[i] = exact[i] + delta - _as_float32(exact[i] + delta)
+			tail = rest
 		out.blobs[name] = _join(out.blobs[name], tail)
 	var kept: PackedFloat32Array = out.blobs.get(STATIONS, PackedFloat32Array())
 	out.result["row_count"] = kept.size()
 	out.result["station_end"] = float(old.result.get("station_end", 0.0)) + delta
 	return out
+
+
+static func _exact_tail(old: IpcEnvelope, from: int) -> PackedFloat64Array:
+	return AlignmentTable.exact_stations(old.blobs).slice(from)
 
 
 ## The indices of the track chunks (the `chunks` metadata of `alignment.track_mesh`) that overlap the station range `low`..`high`,

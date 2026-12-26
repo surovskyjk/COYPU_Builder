@@ -409,6 +409,11 @@ def parse_label(key: str, text: str) -> tuple[LabelToken, ...]:
     return tuple(tokens)
 
 
+_RADIUS_HIDDEN_M: Final = 0.0005
+"""A radius or a clothoid's parameter is never rounded on a sheet by more than this: past it, the text has
+three decimals whatever the style asks for (T-309)."""
+
+
 def _number(value: object, kind: str, spec: str, formats: NumberFormats) -> str:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise keyed(MESSAGES, "drafting.field_number", kind=kind, value=value)
@@ -422,6 +427,8 @@ def _number(value: object, kind: str, spec: str, formats: NumberFormats) -> str:
         digits = body.split(".", 1)[1].rstrip("f") if "." in body else ""
         decimals = int(digits) if digits else formats.decimals_for(kind)
         text = format(float(value), f"{sign}.{decimals}f")
+        if kind == "radius" and abs(float(value) - round(float(value), decimals)) > _RADIUS_HIDDEN_M:
+            text = format(float(value), f"{sign}.3f").rstrip("0")
     return text.replace(".", formats.decimal_sign)
 
 

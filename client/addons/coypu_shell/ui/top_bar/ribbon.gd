@@ -406,7 +406,7 @@ static func default_commands() -> Array[Dictionary]:
 		{
 			"id": CMD_IFC_MENU, "group": IFC_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("IFC"),
 			"full": TranslationServer.translate("IFC 4.3 ▸"), "short": TranslationServer.translate("IFC"), "icon": "ifc_export", "opens_menu": true,
-			"tip": TranslationServer.translate("Export the project as an IFC 4.3 or a glTF file, or import the alignments of an IFC file."),
+			"tip": TranslationServer.translate("Export the project as an IFC 4.3 or a glTF file, write a setting-out table, or import the alignments of an IFC file."),
 		},
 		{
 			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Import family…"),

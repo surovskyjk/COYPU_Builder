@@ -168,7 +168,7 @@ func test_a_side_left_to_the_click_is_no_override_until_the_user_chooses_one() -
 
 
 func test_the_side_of_a_ray_is_left_or_right_of_the_track_direction() -> void:
-	var stations := PackedFloat32Array([0.0, 10.0, 20.0])
+	var stations := PackedFloat64Array([0.0, 10.0, 20.0])
 	var east := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0), Vector3(20.0, 0.0, 0.0)])
 	# Godot z is south: a ray down onto z = -3 lands north of an eastward track, on its left.
 	assert_float(StructureTool.side_of(stations, east, 5.0, Vector3(5.0, 50.0, -3.0), Vector3.DOWN)).is_equal(1.0)

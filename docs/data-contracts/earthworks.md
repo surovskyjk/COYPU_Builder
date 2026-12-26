@@ -105,6 +105,9 @@ never becomes a cut or fill. The terrain tiles, the source map and the overlay s
   `V = Σ (A_i + A_{i+1}) / 2 · (s_{i+1} − s_i)`. Cut and fill are summed separately. A pair with a flag-1
   station at either end is never used, so a no-ground span is never bridged. The rule is exact for an area
   that changes linearly along the alignment.
+- **In a curve** (T-309) each area counts as `A − κ·∫y dA`, κ the curvature in plan and y the offset to the left: the
+  volume swept by an area is its size times the path of its centroid. Before, the fill of a curve of R 300 m came out
+  0.8 % too small and that of R 60 m 3.9 % (`tests/accuracy/test_volumes.py`). The areas of a section stay as drawn.
 - **No-ground spans.** Each run of consecutive flag-1 stations is reported as `[first, last]`: the first and
   the last flag-1 station, so a single such station is `[s, s]`. The ground is unknown between the valid
   station before a span and the valid station after it, and the volumes skip both of those intervals. The

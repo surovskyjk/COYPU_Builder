@@ -28,6 +28,7 @@ import math
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
 
+from coypu_design.earthworks import pair_ends
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.junction_ranges import measured_length
 from coypu_design.quantities.records import COUNT, Pairs, Quantity
@@ -56,12 +57,13 @@ def _range_of(station: float, edges: Sequence[float]) -> int:
 
 def _volume_parts(record: Quantity, pairs: Pairs, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
     totals: dict[int, float] = {}
-    stations, areas = pairs.stations, pairs.areas
+    stations = pairs.stations
+    starts, ends = pair_ends(pairs.areas)
     for k in range(len(stations) - 1):
         if not pairs.used[k]:
             continue
         x0, x1 = float(stations[k]), float(stations[k + 1])
-        a0, a1 = float(areas[k]), float(areas[k + 1])
+        a0, a1 = float(starts[k]), float(ends[k])
         if not x1 > x0:
             continue
         for index, (lo, hi) in enumerate(ranges):

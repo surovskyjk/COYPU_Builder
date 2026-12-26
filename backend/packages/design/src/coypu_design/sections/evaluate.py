@@ -53,7 +53,7 @@ from typing import Final, Protocol
 import numpy as np
 
 from coypu_design.alignment.alignment_design import ChainageBreak
-from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL, FLAG_STRUCTURE
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL, FLAG_STRUCTURE, bends_at
 from coypu_design.sections.schema import (
     AXIS,
     ComponentDef,
@@ -282,6 +282,10 @@ class CrossSection:
     missing_targets: tuple[str, ...] = ()
     # T-297: the depth of the topsoil strip the cut leaves out (0 where the section has no earthworks)
     topsoil_depth: float = 0.0
+    # T-309: the first moments ∫ y dA [m³] of the cut, the fill and the topsoil about the axis, y left
+    # positive: along a curve, earth on its inside sweeps a shorter way than the axis (`volumes`)
+    moments: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    bends: tuple[float, float] = (0.0, 0.0)  # the axis's curvature just before and just after the station
 
     def point(self, key: str) -> tuple[float, float]:
         index = self.key.index(key)
@@ -1060,6 +1064,31 @@ def _parts_of(
     return cut, fill
 
 
+def _span_moment(
+    start: np.ndarray, direction: int, width: np.ndarray, a: np.ndarray, b: np.ndarray
+) -> np.ndarray:
+    """∫ y·d dy over pieces that leave the offset `start` in `direction` (+1 left), d linear from a to b."""
+    return width * (start * (a + b) / 2.0 + direction * width * (a + 2.0 * b) / 6.0)
+
+
+def _moments_of(
+    start: np.ndarray, direction: int, width: np.ndarray, da: np.ndarray, db: np.ndarray, strip: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """The first moments (cut, fill) about the axis, ∫ y dA with y left positive, of the pieces `_parts_of`
+    gives the areas of. A volume along a curve needs them (`volumes`)."""
+
+    def parts(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        mixed = a * b < 0.0
+        first = np.where(mixed, np.divide(a, a - b, out=np.ones_like(a), where=mixed), 1.0) * width
+        near = _span_moment(start, direction, first, a, np.where(mixed, 0.0, b))
+        far = _span_moment(start + direction * first, direction, width - first, np.zeros_like(a), b)
+        near_up = np.where(mixed, a > 0.0, a + b > 0.0)
+        return np.where(near_up, near, far), -np.where(near_up, far, near)
+
+    cut, fill = parts(da, db)
+    return (parts(da - strip, db - strip)[0] if strip > 0.0 else cut), fill
+
+
 def _sorted_rows(values: np.ndarray, *carried: np.ndarray) -> tuple[np.ndarray, ...]:
     """Each row sorted ascending with NaN last, and the arrays in `carried` in the same order."""
     order = np.argsort(values, axis=1, kind="stable")
@@ -1234,6 +1263,7 @@ class _EarthResult:
     cut: float = 0.0
     fill: float = 0.0
     topsoil: float = 0.0
+    moments: tuple[float, float, float] = (0.0, 0.0, 0.0)  # of the cut, the fill and the topsoil
     flags: int = 0
     daylight_offset: list[float] = field(default_factory=lambda: [math.nan, math.nan])
     daylight_height: list[float] = field(default_factory=lambda: [math.nan, math.nan])
@@ -1256,6 +1286,7 @@ class _ToeDitch:
     cut: float
     fill: float
     width: float
+    moments: tuple[float, float]  # of the cut and the fill, about the axis
 
 
 def _toe_ditch(
@@ -1301,10 +1332,28 @@ def _toe_ditch(
     da = ground_h(pieces[:-1]) - ditch_h(pieces[:-1])
     db = ground_h(pieces[1:]) - ditch_h(pieces[1:])
     cut, fill = _parts_of(width, da, db, strip)
+    cut_moment, fill_moment = _moments_of(x_toe + side * pieces[:-1], side, width, da, db, strip)
     corners = [a, b] if b > a else [a]
     points = [(x_toe + side * u, float(ditch_h(u))) for u in corners if u < end]
     points.append((x_toe + side * end, float(ditch_h(end))))
-    return _ToeDitch(tuple(points), float(cut.sum()), float(fill.sum()), float(end))
+    moments = (float(cut_moment.sum()), float(fill_moment.sum()))
+    return _ToeDitch(tuple(points), float(cut.sum()), float(fill.sum()), float(end), moments)
+
+
+def _add_moments(
+    moments: np.ndarray,
+    rows: np.ndarray,
+    start: np.ndarray,
+    direction: int,
+    width: np.ndarray,
+    da: np.ndarray,
+    db: np.ndarray,
+    strip: float,
+) -> None:
+    """The moments of a row's pieces added to its cut, fill and stripped width."""
+    cut, fill = _moments_of(start, direction, width, da, db, strip)
+    for column, weights in enumerate((cut, fill, width * (start + direction * width / 2.0))):
+        moments[:, column] += np.bincount(rows, weights=weights, minlength=len(moments))
 
 
 def _earthworks(
@@ -1331,6 +1380,7 @@ def _earthworks(
     cut_total = np.zeros(m)
     fill_total = np.zeros(m)
     width_total = np.zeros(m)
+    moments = np.zeros((m, 3))  # of the cut, the fill and the stripped width, about the axis
     flags = np.zeros(m, dtype=np.int64)
     for slot, side in ((0, 1), (1, -1)):
         side_rule = rule.side(side)
@@ -1382,6 +1432,7 @@ def _earthworks(
         cut_total += np.bincount(rr, weights=c, minlength=m)
         fill_total += np.bincount(rr, weights=fl, minlength=m)
         width_total += np.bincount(rr, weights=width[rr, kk], minlength=m)
+        _add_moments(moments, rr, xs[rr, kk], side, width[rr, kk], da[rr, kk], db[rr, kk], strip)
         for r in np.nonzero(live)[0]:
             result = results[r]
             if wall[r]:
@@ -1414,6 +1465,8 @@ def _earthworks(
                 cut_total[r] += ditch.cut
                 fill_total[r] += ditch.fill
                 width_total[r] += ditch.width
+                strip_moment = ditch.width * (float(end_x[r]) + side * ditch.width / 2.0)
+                moments[r] += (*ditch.moments, strip_moment)
                 result.daylight_offset[slot], result.daylight_height[slot] = ditch.points[-1]
             result.paths[slot] = path
             result.codes[slot] = codes
@@ -1434,11 +1487,15 @@ def _earthworks(
         cut_total += np.bincount(rr, weights=c, minlength=m)
         fill_total += np.bincount(rr, weights=fl, minlength=m)
         width_total += np.bincount(rr, weights=width, minlength=m)
+        da, db = (ga - ta)[rr, kk], (gb - tb)[rr, kk]
+        _add_moments(moments, rr, xa[rr, kk], 1, width, da, db, strip)
     for r in np.nonzero(grounded)[0]:
         result = results[r]
         result.cut = float(cut_total[r])
         result.fill = float(fill_total[r])
         result.topsoil = rule.values.topsoil_depth * float(width_total[r])
+        cut_moment, fill_moment, width_moment = moments[r].tolist()
+        result.moments = (cut_moment, fill_moment, rule.values.topsoil_depth * width_moment)
         result.flags = int(flags[r])
     return results
 
@@ -1580,6 +1637,7 @@ def evaluate_sections(
         stations = work.stations[lo:hi]
         fr = _frames(design, stations, target_ids)
         prints = frame_fingerprint(fr, target_ids)
+        bends = bends_at(design.alignment.horizontal, stations)
         by_template: dict[TemplateKey, list[int]] = {}
         for k in range(hi - lo):
             region = int(work.regions[lo + k])
@@ -1642,7 +1700,7 @@ def evaluate_sections(
                 where = _Row(
                     float(stations[k]), int(work.regions[lo + k]), float(work.transitions[lo + k]), k
                 )
-                rows_out[k] = _assemble(where, fr, group, i, prints[k])
+                rows_out[k] = _assemble(where, fr, group, i, prints[k], bends[k])
         out.extend(rows_out)  # type: ignore[arg-type]
         if progress is not None:
             progress(hi, total)
@@ -1734,7 +1792,9 @@ def _ground_of(heights_of: Heights | None, fr: _Frames, pending: Sequence[_Group
                 group.results[i] = result
 
 
-def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray) -> CrossSection:
+def _assemble(
+    where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray, bends: np.ndarray
+) -> CrossSection:
     row = where.row
     skeleton = group.skeleton
     template = group.template
@@ -1754,6 +1814,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
     ground_offset = ground_height = _EMPTY
     ground_h = math.nan
     cut = fill = topsoil = strip = 0.0
+    moments = (0.0, 0.0, 0.0)
     state = group.states[i] if group.states else ()
     cleared = state == (CLEAR,)
     if cleared:
@@ -1776,6 +1837,7 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
             ground_h = float(group.ground[i, lay.centre[i]])
             cut, fill, topsoil = result.cut, result.fill, result.topsoil
             strip = float(rule.topsoil_depth)
+            moments = result.moments
             flags |= result.flags
             daylight_offset[:] = result.daylight_offset
             daylight_height[:] = result.daylight_height
@@ -1853,6 +1915,8 @@ def _assemble(where: _Row, fr: _Frames, group: _Group, i: int, frame: np.ndarray
         structure=state,
         other_track=_other_of(template, fr, row),
         missing_targets=missing_targets,
+        moments=moments,
+        bends=(float(bends[0]), float(bends[1])),
     )
 
 

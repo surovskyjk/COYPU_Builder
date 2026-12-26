@@ -27,6 +27,7 @@ class Slice:
     code: tuple[str, ...]
     offset: np.ndarray
     height: np.ndarray
+    bends: tuple[float, float] = (0.0, 0.0)
 
 
 def rectangle(station: float, flags: int = 0) -> Slice:

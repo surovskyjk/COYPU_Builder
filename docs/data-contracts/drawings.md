@@ -190,7 +190,8 @@ names `key_point.ts`, `sc`, `cs`, `st`, `tc`, `ct`, `cc`, `ss`, `tt`), the profi
 `{name}`, `{from}` and `{to}`), and the `revision.*` and `legend.*` keys. A
 style that lacks an annotation key uses its English text (`DEFAULT_LABELS`). Each key allows named fields only: `{radius:.0f}` is a field with a format spec; `{{` and `}}` are
 literal braces. A chainage takes no format spec (its decimals come from `number_formats`). Any other brace, an
-unknown field or a bad key is a refusal.
+unknown field or a bad key is a refusal. A radius the format would round by more than 0.5 mm is written with up to
+three decimals, whatever the format says: 303.75 is never shown as 304 (T-309).
 
 ### Refusals
 
@@ -560,7 +561,8 @@ one Nv.
   or the scalar options `grid.major_m` and `grid.height_step_m`, since a sheet row's options hold scalars) and
   `header_mm` (default 40).
 - **Layout**: a header column of `header_mm` at the left holds the band titles (`band.<row>.title`), the height
-  scale (`label.height` at every height step) and `label.datum`. The rest is the profile area on top and the band
+  scale (`label.height` at every height step) and `label.datum` with the name of the project's height system above it
+  (T-309; after the datum of a cross-section). The rest is the profile area on top and the band
   rows below it, each row the style's height for it (`profile.bands` in the style, in paper mm). The viewport's
   frame, and so its model region, is the profile area alone; the header and the bands are paper items. Rows that
   leave less than 10 mm for the area are dropped with `drawing.profile_bands_dropped`.
