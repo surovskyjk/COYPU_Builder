@@ -57,6 +57,12 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+## Coroutine. Waits until the view holds no node outside the tree: a changed track is built beside the scene and put in when it is whole.
+## A node still loose after that was left behind.
+func _nothing_loose() -> void:
+	assert_bool(await _until(func() -> bool: return Node.get_orphan_node_ids().is_empty())).append_failure_message("a node was left behind").is_true()
+
+
 func _panel() -> SectionRegionsPanel:
 	var panel: Variant = _main.corridor_editor().regions_panel()
 	return panel if is_instance_valid(panel) else null
@@ -170,6 +176,7 @@ func test_a_parameter_is_found_and_the_bed_is_named_in_the_cross_section(timeout
 	view._hover_at(view._canvas_ring([_middle(view.section()["areas"][0]["polygon"])])[0])
 	assert_str(view.area_text(view.hovered_area())).contains(Fmt.number(float(view.section()["areas"][0]["area_m2"]), 2))
 	await _panel().set_override(0, "ballast_shoulder", "")
+	await _nothing_loose()
 
 
 static func _middle(polygon: Array) -> Array:
@@ -206,6 +213,7 @@ func test_two_beds_are_made_out_of_one_over_fifty_metres(do_skip := not _keeps_t
 		assert_bool(await _until(there)).is_true()
 		assert_float(float(view.section()["parameters"][SectionParameterGroups.BED_SPLIT])).is_equal_approx(float(held[1]), 1e-9)
 		assert_bool(view.footer().text.contains(tr("The ballast beds are parting, %s %% apart") % "50")).is_equal(float(held[1]) == 0.5)
+	await _nothing_loose()
 
 
 ## Coroutine. The region's parameters are open and read; the design's first region is over `region`'s fields.
@@ -265,6 +273,7 @@ func test_an_undo_and_another_connections_edit_reach_the_open_table(do_skip := n
 	await _frames(20)
 	assert_bool(is_instance_valid(dialog) and dialog.visible).append_failure_message("the dialog stays open").is_true()
 	dialog.hide()
+	await _nothing_loose()
 
 
 ## A value typed and, without Enter, a click on *Add at the cursor*: both are done, by the mouse as a person moves it.
@@ -297,6 +306,7 @@ func test_a_click_right_after_typing_is_done(do_skip := not _keeps_tables(),
 		await get_tree().create_timer(0.11).timeout
 	assert_bool(await _until(func() -> bool: return _rows().points_of("ballast_shoulder").size() == 3)).is_true()
 	assert_array(_rows().points_of("ballast_shoulder").map(func(point: Dictionary) -> String: return point["value"])).is_equal(["0.4 m", "0.5 m", "0.5 m"])
+	await _nothing_loose()
 
 
 ## Every parameter of every shipped section, the Czech ones too, survives *Same along the region*: the text the row writes is accepted, and
@@ -344,6 +354,7 @@ func test_every_parameter_of_every_section_keeps_its_value(do_skip := not _keeps
 		sections += 1
 	assert_int(sections).is_equal(13)
 	assert_int(checked).is_greater(400)
+	await _nothing_loose()
 
 
 ## The user's own case: a double track of the Czech section with welded rail, in a curve so tight that its bed is widened and raised. The line
@@ -395,3 +406,4 @@ func test_the_bed_of_a_welded_double_track_is_named_in_its_curve(do_skip := not 
 	await _press(func() -> Control: return _rows().switch_button("welded_rail", "No"))
 	assert_bool(await _until(func() -> bool: return line.call().line_text().contains(tr("basic bed, since the track is jointed")))).append_failure_message(
 		line.call().line_text()).is_true()
+	await _nothing_loose()
