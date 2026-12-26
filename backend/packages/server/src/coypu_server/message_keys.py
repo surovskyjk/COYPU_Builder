@@ -449,6 +449,7 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "drainage.bad_kind": "'{kind}' is not a kind of drainage node or link",
     "drainage.bad_level": "'{level}' is not a way to give the level '{name}'",
+    "drainage.no_ground": "no ground is known at the point to measure its depth from: put it beside a track",
     "drainage.level_needs_track": "the level '{level}' needs a node on a track",
     "drainage.bad_number": "the drainage value '{name}' is out of range",
     "drainage.bad_name": "a name has at most {limit} characters and no control character",

@@ -2397,6 +2397,9 @@ msgstr "Vedle projektu"
 msgid "Beside the project: %s"
 msgstr "Vedle projektu: %s"
 
+msgid "Beside the track"
+msgstr "Podél koleje"
+
 msgid "Beside the track, %s, %s from its centre"
 msgstr "Vedle koleje, %s, %s od její osy"
 
@@ -3729,6 +3732,9 @@ msgstr "Spočítejte materiál"
 msgid "Counts"
 msgstr "Počty"
 
+msgid "Course"
+msgstr "Vedení"
+
 msgid "Cover needed"
 msgstr "Potřebné krytí"
 
@@ -3959,6 +3965,9 @@ msgstr "Smazat výkon, spoje ponechat"
 
 msgid "Delete the line…"
 msgstr "Smazat linku…"
+
+msgid "Delete the links that end here first."
+msgstr "Nejdřív smažte úseky, které tu končí."
 
 msgid "Delete the markup"
 msgstr "Smazat poznámku"
@@ -9511,7 +9520,7 @@ msgid "Remove from the favourites"
 msgstr "Odebrat z oblíbených"
 
 msgid "Remove last point"
-msgstr "Odebrat poslední bod"
+msgstr "Odebrat bod"
 
 msgid "Remove part"
 msgstr "Odebrat díl"
@@ -10947,6 +10956,12 @@ msgstr "Uložení"
 msgid "Storing the model in the project…"
 msgstr "Model se ukládá do projektu…"
 
+msgid "Straight"
+msgstr "Přímo"
+
+msgid "Straight between its two points, or at their offsets beside the track."
+msgstr "Přímo mezi oběma body, nebo podél koleje v jejich vzdálenostech od osy."
+
 msgid "Straight, %s m"
 msgstr "Přímá, %s m"
 
@@ -11969,6 +11984,9 @@ msgstr "Terén leží nad kolejí %s od %s do %s, až %s nad kolejnicemi. Korido
 
 msgid "The ground profile could not be computed"
 msgstr "Podélný řez terénem se nepodařilo vypočítat"
+
+msgid "The ground under a point is not known yet. Try again."
+msgstr "Výška terénu pod bodem ještě není známa. Zkuste to znovu."
 
 msgid "The hand “{hand}” is neither left nor right."
 msgstr "Strana „{hand}“ není vlevo ani vpravo."
@@ -14397,6 +14415,9 @@ msgstr "Na co se má někdo podívat"
 msgid "What stands at each point you click."
 msgstr "Co stojí v každém bodě, na který kliknete."
 
+msgid "What stands here. An inlet or an outfall at a low point takes its water."
+msgstr "Co zde stojí. Vpust nebo vyústění v nejnižším místě odvede jeho vodu."
+
 msgid "What the check found, beside the table"
 msgstr "Co našla kontrola, vedle tabulky"
 
@@ -15822,6 +15843,10 @@ msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
 
+msgctxt "a short head of a table's column"
+msgid "Depth [m]"
+msgstr "Hl. [m]"
+
 msgctxt "a station range"
 msgid "From"
 msgstr "Od"
@@ -16308,11 +16333,11 @@ msgstr "Brýle: %s"
 
 msgctxt "the level of the lower end"
 msgid "To [m]"
-msgstr "Dole [m]"
+msgstr "Do [m]"
 
 msgctxt "the level of the upper end"
 msgid "From [m]"
-msgstr "Nahoře [m]"
+msgstr "Od [m]"
 
 msgctxt "the panel's page of places"
 msgid "Go"

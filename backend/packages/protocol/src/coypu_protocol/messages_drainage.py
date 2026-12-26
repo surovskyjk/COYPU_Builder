@@ -32,7 +32,9 @@ _READ_ERRORS = (
 class DrainageLevelDTO(msgspec.Struct, frozen=True):
     """A level as a rule: `value` metres over what `from` names. An invert's is `absolute`, `track` (the
     design's own level at the node's station) or `ditch` (the bottom of the section's ditch on the node's
-    side); a top's `surface` (the finished ground), `absolute` or `track`."""
+    side); a top's `surface` (the finished ground), `absolute` or `track`. An outfall's invert given over the
+    track is kept as `absolute`. `drainage.preview` alone also takes an invert over the `surface`, and answers
+    it as the `absolute` one that a new node takes."""
 
     basis: str = msgspec.field(name="from")
     value: float = 0.0

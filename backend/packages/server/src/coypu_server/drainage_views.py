@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any, Final
 
 import msgspec
@@ -18,9 +19,9 @@ import numpy as np
 
 from coypu_design.drainage.checks import ABOVE_GROUND
 from coypu_design.drainage.cross_section import parts_at
-from coypu_design.drainage.levels import LaidLink, PlacedNode
+from coypu_design.drainage.levels import LaidLink, PlacedNode, Site, place_node
 from coypu_design.drainage.mesh import Solid, solids
-from coypu_design.drainage.network import SIDES, Link, Node
+from coypu_design.drainage.network import ABSOLUTE, INVERT_BASES, SIDES, SURFACE, Level, Link, Node
 from coypu_design.drainage.section_ditch import turning_points
 from coypu_design.earthworks import section_line
 from coypu_design.message_keys import MESSAGES as DESIGN_MESSAGES
@@ -29,7 +30,7 @@ from coypu_kernel.crs import BasePoint, to_local, vector_to_godot
 from coypu_kernel.messages import render
 from coypu_protocol import messages
 from coypu_protocol import messages_drainage as wire
-from coypu_protocol.spec import MessageRef
+from coypu_protocol.spec import ErrorCode, MessageRef
 from coypu_server import handlers
 from coypu_server.drainage_commands import checked_link, checked_node
 from coypu_server.drainage_scene import (
@@ -43,6 +44,7 @@ from coypu_server.drainage_scene import (
     network_of,
     nodes_of,
     parts_of,
+    refuse,
 )
 from coypu_server.errors import ProtocolError
 from coypu_server.mesh_tiles import tiles
@@ -298,14 +300,28 @@ async def handle_drainage_scene(session: Session, params: dict[str, Any] | None)
 # --- the preview ------------------------------------------------------------------------------------------
 
 
+def _over_ground(node: Node, site: Site) -> Node:
+    """A node whose invert is given over the ground, with the height that is there: what a new node keeps."""
+    if node.invert.basis != SURFACE:
+        return node
+    surface = place_node(replace(node, invert=Level(ABSOLUTE)), site).surface
+    if surface is None:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.no_ground")
+    return replace(node, invert=Level(ABSOLUTE, surface + node.invert.value))
+
+
 def _previewed(
     project: ProjectState, req: wire.DrainagePreviewParams, heights: Heights | None
 ) -> DrainageNetwork:
     """The part of the network a preview changes, with its nodes and links in place of the rows'."""
     held = {row.id: record.node for row, record in nodes_of(project)}
-    nodes = {}
-    for index, raw in enumerate(req.nodes):
-        nodes[raw.id or f"node {index}"] = checked_node(project, raw, raw.name)[0]
+    nodes = {
+        raw.id or f"node {index}": checked_node(project, raw, raw.name, (*INVERT_BASES, SURFACE))[0]
+        for index, raw in enumerate(req.nodes)
+    }
+    if any(node.invert.basis == SURFACE for node in nodes.values()):
+        site = network_of(project, heights, nodes=nodes).site
+        nodes = {key: _over_ground(node, site) for key, node in nodes.items()}
     links = {}
     for index, raw in enumerate(req.links):
         links[raw.id or f"link {index}"] = checked_link(project, raw, raw.name, held | nodes)[0]

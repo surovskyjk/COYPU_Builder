@@ -21,6 +21,7 @@ const CARD_ORDER := 5
 const DRAW_CARD_SIZE := Vector2(330.0, 420.0)
 const TABLE_CARD_SIZE := Vector2(600.0, 540.0)
 const TABLE_DOCKED_W := 560.0
+const DRAW_DOCKED_W := 330.0
 const LEAST_INSERT_M := 0.5
 
 var _main: Node
@@ -98,7 +99,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		add_child(_group)
 	else:
 		_shell.ribbon().add_group(Ribbon.DRAINAGE_GROUP, Ribbon.TAB_MODEL, _group)
-		_shell.side_cards().add(DRAW_CARD, _draw_dock, SideCards.Column.LEFT, {"order": CARD_ORDER, "size": DRAW_CARD_SIZE})
+		_shell.side_cards().add(DRAW_CARD, _draw_dock, SideCards.Column.LEFT,
+			{"order": CARD_ORDER, "size": DRAW_CARD_SIZE, "docked_width": DRAW_DOCKED_W})
 		_shell.side_cards().add(TABLE_CARD, _table_dock, SideCards.Column.LEFT,
 			{"order": CARD_ORDER + 1, "size": TABLE_CARD_SIZE, "docked_width": TABLE_DOCKED_W})
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
@@ -303,6 +305,8 @@ func _show_progress() -> void:
 	if not drawn.is_empty():
 		var last: Dictionary = drawn[-1]
 		lines.append(tr("Last stretch: %s, fall %s") % [DrainageText.length(last.get("length_m")), DrainageText.gradient(last.get("gradient"))])
+	if not _tool.error_text().is_empty():
+		lines.append(_tool.error_text())
 	if CableForm.chosen(_kind) == "culvert" and _culverts.is_empty():
 		lines.append(tr("The project has no culvert. Place one with Structure… on the Construct tab."))
 	_progress.text = "\n".join(lines)
@@ -486,9 +490,14 @@ func _link_row(id: String) -> Dictionary:
 func _node_stop(id: String) -> Dictionary:
 	for row: Dictionary in _listed.get("nodes", []):
 		if String(row["id"]) == id and row.get("e") != null:
-			var node: Dictionary = row["node"]
-			return DrainageDrawTool.stop_at(float(row["e"]), float(row["n"]), _height_of(row), String(node["alignment_id"]), float(node["s"]), float(node["y"]), id)
+			return _stop_of(row)
 	return {}
+
+
+static func _stop_of(row: Dictionary) -> Dictionary:
+	var node: Dictionary = row["node"]
+	return DrainageDrawTool.stop_at(float(row["e"]), float(row["n"]), _height_of(row), String(node["alignment_id"]), float(node["s"]),
+		float(node["y"]), String(row["id"]))
 
 
 static func _height_of(row: Dictionary) -> float:
@@ -548,7 +557,7 @@ func snap_at(screen: Vector2) -> Dictionary:
 	for row: Dictionary in _listed.get("nodes", []):
 		if row.get("e") == null:
 			continue
-		var stop := _node_stop(String(row["id"]))
+		var stop := _stop_of(row)
 		var away := _pixels_to(camera, stop, screen)
 		if away < best:
 			best = away
@@ -784,7 +793,8 @@ func _input(event: InputEvent) -> void:
 		return
 	var owner_control := get_viewport().gui_get_focus_owner()
 	var typing := owner_control is LineEdit or owner_control is TextEdit
-	if typing and (event as InputEventKey).keycode != KEY_ESCAPE:
+	var pressing := owner_control is BaseButton and (event as InputEventKey).keycode in [KEY_ENTER, KEY_KP_ENTER]
+	if pressing or typing and (event as InputEventKey).keycode != KEY_ESCAPE:
 		return
 	if handle_key(event as InputEventKey):
 		get_viewport().set_input_as_handled()

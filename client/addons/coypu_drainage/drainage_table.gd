@@ -7,8 +7,8 @@ extends VBoxContainer
 signal chosen(id: String)
 
 ## A narrow dock shows the name, the levels and the fall or the depth whole, and scrolls to the rest.
-const LINK_W: Array[int] = [52, 70, 70, 56, 72, 110, 110]
-const NODE_W: Array[int] = [52, 70, 70, 66, 110, 172]
+const LINK_W: Array[int] = [52, 62, 62, 58, 72, 110, 110]
+const NODE_W: Array[int] = [52, 62, 62, 62, 110, 172]
 const TREE_H := 150.0
 
 var _links := Tree.new()
@@ -31,7 +31,7 @@ func _init() -> void:
 	add_child(_empty)
 	_links_title.text = tr("Pipes, drains and ditches")
 	_nodes_title.text = tr("Manholes and other points")
-	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links", link_heads()], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes", node_titles()]]:
+	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links", link_heads()], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes", node_heads()]]:
 		var tree := part[1] as Tree
 		tree.name = part[4]
 		_set_up(tree, part[5], part[2], part[3])
@@ -50,6 +50,7 @@ func _init() -> void:
 func _set_up(tree: Tree, heads: PackedStringArray, titles: PackedStringArray, widths: Array[int]) -> void:
 	tree.columns = titles.size()
 	tree.hide_root = true
+	tree.hide_folding = true
 	tree.column_titles_visible = true
 	tree.custom_minimum_size.y = TREE_H
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -85,6 +86,12 @@ static func node_titles() -> PackedStringArray:
 
 static func _number(value: Variant, decimals: int) -> String:
 	return DrainageText.NONE if value == null else Fmt.number(float(value), decimals)
+
+
+static func node_heads() -> PackedStringArray:
+	var heads := node_titles()
+	heads[3] = String(TranslationServer.translate("Depth [m]", "a short head of a table's column"))
+	return heads
 
 
 static func link_cells(row: Dictionary, parts: Array) -> PackedStringArray:

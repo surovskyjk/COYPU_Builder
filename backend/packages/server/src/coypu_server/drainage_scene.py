@@ -166,12 +166,12 @@ def _read(corridor: Any, alignment: Alignment) -> CorridorRead:
     built = corridor.sections
     heights = corridor_heights(built, alignment)
     edges = [
-        (section.centre[k] + y * section.across[k] for k in (0, 1))
+        (section.centre[0] + y * section.across[0], section.centre[1] + y * section.across[1])
         for section in built
         if len(section.offset)
         for y in (float(np.nanmin(section.offset)), float(np.nanmax(section.offset)))
     ]
-    plan = np.array([tuple(edge) for edge in edges]).reshape(-1, 2)
+    plan = np.array(edges, dtype=np.float64).reshape(-1, 2)
     box = (0.0, 0.0, -1.0, -1.0) if not len(plan) else (*plan.min(axis=0), *plan.max(axis=0))
     finished = Finished(lambda e, n: heights(e, n)[0], tuple(float(v) for v in box))  # type: ignore[arg-type]
     return CorridorRead(corridor, alignment, finished, (ditch_line(built, LEFT), ditch_line(built, RIGHT)))

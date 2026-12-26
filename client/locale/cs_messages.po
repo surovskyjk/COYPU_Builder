@@ -1118,6 +1118,10 @@ msgstr "Výšky příkopů u „{track}“ nejsou známy: sestavte koridor této
 msgid "drainage.no_ditch"
 msgstr "V místě „{name}“ není na jeho straně koleje příkop"
 
+#. no ground is known at the point to measure its depth from: put it beside a track
+msgid "drainage.no_ground"
+msgstr "V bodě není známa výška terénu, od které se hloubka měří. Umístěte ho vedle koleje"
+
 #. the water of '{name}' has no way out: lead its system to an outfall or a soakaway
 msgid "drainage.no_outlet"
 msgstr "Voda z „{name}“ nemá kam odtéct: přiveďte její síť k vyústění nebo ke vsakovacímu objektu"

@@ -156,10 +156,9 @@ async def test_every_command_is_undone_and_redone_to_the_byte(tmp_path):
         ("drainage.set_link", {"id": ab, "link": link | {"part": "pipe_500", "drop_to_m": 0.1}}),
         ("drainage.insert_node", {"link_id": bc, "at_m": 20.0, "node": at(design_id, 0.0)}),
         ("drainage.from_sections", {"alignment_id": design_id}),
-        ("drainage.delete", {"ids": [b], "join": True}),
+        ("drainage.delete", {"ids": [c], "join": True}),
         ("drainage.delete", {"ids": [ab, bc]}),
     ]
-    steps[-2] = ("drainage.delete", {"ids": [c], "join": True})
     states = [await saved(session, tmp_path / "s0.coypub")]
     for index, (method, params) in enumerate(steps, start=1):
         await ok(session, method, params)
@@ -276,6 +275,69 @@ async def test_the_list_has_levels_gradients_depths_and_the_systems():
     assert ends == [("L", 0), ("L", 300), ("L", 600), ("R", 0), ("R", 300), ("R", 600)]
 
 
+async def test_the_surface_is_the_finished_ground_where_the_corridor_has_it_and_the_bare_ground_beside_it():
+    session, design_id = await cut_session()
+    made = await ok(session, "drainage.from_sections", {"alignment_id": design_id})
+    far = at("", 0.0, 0.0, e=E0 + 100.0, n=N0 + 300.0, invert={"from": "absolute", "value": 199.0})
+    drain = [at(design_id, s, 1.0, id=f"n{s:.0f}") for s in (200.0, 100.0)]
+    path = {"nodes": [far, *drain], "links": [pipe("n200", "n100")]}
+    added = await ok(session, "drainage.add_path", path)
+    listed = await ok(session, "drainage.list")
+    nodes = {n["id"]: n for n in listed["nodes"]}
+    joints = [n for n in nodes.values() if n["id"] in made["ids"]]
+    assert joints and all(n["surface"] == pytest.approx(n["invert"], abs=1e-6) for n in joints)
+    assert nodes[added["node_ids"][0]]["surface"] == pytest.approx(LEVEL + CUT)
+    assert all(LEVEL - 1.0 < nodes[key]["surface"] < LEVEL + 0.1 for key in added["node_ids"][1:])
+    row = next(k for k in listed["links"] if k["id"] == added["link_ids"][0])
+    assert 1.0 < row["depth_min"] <= row["depth_max"] < 2.1
+
+
+@pytest.mark.parametrize("radius", [30.0, 100.0])
+async def test_a_node_put_on_a_link_beside_a_tight_curve_stays_on_the_design(radius):
+    session, _bend = await bend_session((E0, N0))
+    plan = [(0.0, 0.0, None), (0.0, 200.0, radius), (200.0, 200.0, None)]
+    design = {
+        "name": "Loop",
+        "pis": [{"e": E0 + e, "n": N0 + n, "radius": r} for e, n, r in plan],
+        "vpis": [{"station": 0.0, "height": 200.0}, {"station": 300.0, "height": 200.0}],
+    }
+    design_id = (await ok(session, "design.create", design))["design_id"]
+    ends = [at(design_id, s, id=f"n{s:.0f}") for s in (60.0, 300.0)]
+    drain = pipe("n60", "n300", kind="drain", part="drain_150", course="along")
+    made = await ok(session, "drainage.add_path", {"nodes": ends, "links": [drain]})
+    whole = (await ok(session, "drainage.list"))["links"][0]
+    for share in np.linspace(0.05, 0.95, 19):
+        cut = {"link_id": made["link_ids"][0], "at_m": float(share) * whole["length_m"]}
+        new = await ok(session, "drainage.insert_node", cut | {"node": {"kind": "joint"}})
+        listed = await ok(session, "drainage.list")
+        node = next(n for n in listed["nodes"] if n["id"] == new["node_id"])["node"]
+        assert node["alignment_id"] == design_id and node["y"] == pytest.approx(4.0)
+        assert sum(k["length_m"] for k in listed["links"]) == pytest.approx(whole["length_m"], abs=2e-3)
+        assert all(k["gradient"] == pytest.approx(whole["gradient"], abs=0.05) for k in listed["links"])
+        await ok(session, "history.undo")
+
+
+async def test_a_preview_lays_a_node_over_the_ground_and_an_outfall_keeps_its_height():
+    session, design_id = await cut_session()
+    over = {"from": "surface", "value": -1.5}
+    beside = at("", 0.0, 0.0, id="x", e=E0 + 100.0, n=N0 + 300.0, invert=over)
+    reply, _blobs = await call(session, "drainage.preview", {"nodes": [beside], "seq": 1})
+    assert reply["nodes"][0]["node"]["invert"] == {"from": "absolute", "value": LEVEL + CUT - 1.5}
+    assert (await refused(session, "drainage.add_path", {"nodes": [beside]})).key == "drainage.bad_level"
+    end = at(design_id, 100.0, kind="outfall")
+    await ok(session, "drainage.add_path", {"nodes": [end]})
+    node = (await ok(session, "drainage.list"))["nodes"][0]
+    assert node["node"]["invert"] == {"from": "absolute", "value": pytest.approx(LEVEL - 2.0)}
+
+
+async def test_a_depth_from_the_ground_needs_ground(monkeypatch):
+    session, _design_id = await bend_session((E0, N0))
+    use_ground(monkeypatch, lambda e, n: np.full(np.asarray(e).shape, np.nan))
+    beside = at("", 0.0, 0.0, id="x", e=E0, n=N0, invert={"from": "surface", "value": -1.5})
+    reply, _blobs = await call(session, "drainage.preview", {"nodes": [beside], "seq": 1})
+    assert reply["error"]["key"] == "drainage.no_ground"
+
+
 async def test_the_full_check_run_has_the_familys_rows_and_issues():
     session, design_id = await cut_session()
     await ok(session, "drainage.add_path", {"nodes": [at(design_id, 100.0)]})
@@ -342,7 +404,14 @@ async def test_a_preview_answers_the_node_and_its_links_and_a_newer_one_supersed
     fresh = {"nodes": [at(design_id, 300.0, id="new")], "links": [pipe("new", made["node_ids"][0], id="k")]}
     reply, _blobs = await call(session, "drainage.preview", fresh | {"seq": 6})
     assert [k["id"] for k in reply["links"]] == ["k"] and reply["links"][0]["gradient"] is not None
-    wrong = {"nodes": [at(design_id, 9e4, id="new")], "seq": 7}
+    tied = {"id": "k2", "course": "along", "kind": "drain", "part": "drain_150"}
+    path = {"nodes": [at(design_id, 300.0, id="p"), at(design_id, 280.0, id="q")]}
+    kept = await ok(session, "drainage.add_path", path | {"links": [pipe("p", "q") | tied]})
+    off = {"alignment_id": "", "e": E0, "n": N0, "invert": {"from": "absolute", "value": 198.0}}
+    apart = {"nodes": [at(design_id, 0.0) | off | {"id": kept["node_ids"][0]}], "seq": 7}
+    reply, _blobs = await call(session, "drainage.preview", apart)
+    assert reply["links"][0]["reason"] == "lost_track" and reply["links"][0]["gradient"] is None
+    wrong = {"nodes": [at(design_id, 9e4, id="new")], "seq": 8}
     reply, _blobs = await call(session, "drainage.preview", wrong)
     assert reply["error"]["key"] == "drainage.station_outside"
 

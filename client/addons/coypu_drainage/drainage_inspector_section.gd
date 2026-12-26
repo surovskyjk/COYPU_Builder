@@ -12,6 +12,7 @@ signal drafted(params: Dictionary)
 
 const NODE_ROWS: Array[String] = ["top", "invert", "depth"]
 const LINK_ROWS: Array[String] = ["length", "invert_from", "invert_to", "gradient", "depths"]
+const NODE_KINDS: Array[String] = ["manhole", "inlet", "soakaway", "outfall", "joint"]
 
 var requester := Callable()
 
@@ -19,6 +20,7 @@ var _id := ""
 var _row := {}
 var _is_link := false
 var _parts: Array = []
+var _listed := {}
 var _fields := {}
 var _values := {}  # a row's name -> its label
 var _parameters := VBoxContainer.new()
@@ -61,15 +63,10 @@ func error_text() -> String:
 
 ## Shows the node or the link `id` of a `drainage.list` result. False when it holds neither.
 func show_subject(id: String, listed: Dictionary) -> bool:
-	for child in get_children():
-		remove_child(child)
-		if child not in [_parameters, _reason, _error]:
-			child.free()
-	_fields.clear()
-	_values.clear()
 	_id = id
-	_error.text = ""
+	_listed = listed
 	_parts = listed.get("parts", [])
+	_clear()
 	for kind: String in ["nodes", "links"]:
 		for row: Dictionary in listed.get(kind, []):
 			if String(row["id"]) == id:
@@ -84,6 +81,33 @@ func show_subject(id: String, listed: Dictionary) -> bool:
 	return false
 
 
+func _clear() -> void:
+	for child in get_children():
+		remove_child(child)
+		if child not in [_parameters, _reason, _error]:
+			child.free()
+	_fields.clear()
+	_values.clear()
+	_error.text = ""
+
+
+## Makes the node another kind, a joint at a low point an inlet for one, and shows what the new kind has. Apply keeps it.
+func _change_kind(kind: String) -> void:
+	var sent := change()
+	var node: Dictionary = (sent[1]["node"] as Dictionary if not sent.is_empty() else _spec()).duplicate(true)
+	var entries := DrainageText.part_entries(_parts, kind)
+	node["kind"] = kind
+	node["part"] = "" if entries.is_empty() else String((entries[0] as Array)[0])
+	node["parameters"] = {}
+	if kind == "outfall" and String((node["invert"] as Dictionary)["from"]) == "track" and _row.get("invert") != null:
+		node["invert"] = {"from": "absolute", "value": _row["invert"]}
+	_row = _row.merged({"node": node}, true)
+	_clear()
+	_show_node(_listed)
+	_fill_values(_row)
+	_draft()
+
+
 func _spec() -> Dictionary:
 	return _row["link"] if _is_link else _row["node"]
 
@@ -94,10 +118,16 @@ func _show_node(listed: Dictionary) -> void:
 	_heading(DrainageText.kind_name(kind))
 	_rows([["top", tr("Top")], ["invert", tr("Invert")], ["depth", tr("Depth")]])
 	_field("name", tr("Name"), CableForm.text(String(node["name"])))
+	var kinds := CableForm.option()
+	CableForm.fill(kinds, DrainageText.kind_entries(NODE_KINDS), kind)
+	_fields["kind"] = kinds
+	add_child(CableForm.caption(tr("Kind"), kinds, tr("What stands here. An inlet or an outfall at a low point takes its water.")))
+	kinds.item_selected.connect(func(_index: int) -> void: _change_kind.call_deferred(CableForm.chosen(kinds)))
 	if kind != "joint":
 		_part_fields(kind)
 	add_child(HSeparator.new())
-	_level_fields("invert", tr("Invert"), ["absolute", "track", "ditch"] if not _on_open_ground() else ["absolute"])
+	var bases: Array = ["absolute"] if _on_open_ground() else ["absolute", "ditch"] if kind == "outfall" else ["absolute", "track", "ditch"]
+	_level_fields("invert", tr("Invert"), bases)
 	if kind != "joint":
 		_level_fields("top", tr("Top"), ["surface", "absolute", "track"] if not _on_open_ground() else ["surface", "absolute"])
 	if _on_open_ground():
@@ -116,7 +146,8 @@ func _show_node(listed: Dictionary) -> void:
 	var through := links.size() == 2 and String(links[0]["link"]["to_id"]) != String(links[1]["link"]["to_id"]) \
 		and String(links[0]["link"]["from_id"]) != String(links[1]["link"]["from_id"])
 	_actions(tr("Delete this point and join its two links into one. Undo brings it back.") if through
-		else tr("Delete this point. Undo brings it back."), through)
+		else tr("Delete this point. Undo brings it back.") if links.is_empty()
+		else tr("Delete the links that end here first."), through, through or links.is_empty())
 
 
 func _show_link(listed: Dictionary) -> void:
@@ -129,6 +160,10 @@ func _show_link(listed: Dictionary) -> void:
 	if kind not in ["section_ditch", "culvert"]:
 		_part_fields(kind)
 		add_child(HSeparator.new())
+		if (link.get("points", []) as Array).is_empty() and _on_one_track(listed):
+			var course := CableForm.option()
+			CableForm.fill(course, [["straight", tr("Straight")], ["along", tr("Beside the track")]], String(link["course"]))
+			_field("course", tr("Course"), course, tr("Straight between its two points, or at their offsets beside the track."))
 		_number_field("drop_from_m", tr("Drop, upper end [m]"), float(link["drop_from_m"]), 3, tr("How far this end lies above the invert of its manhole."))
 		_number_field("drop_to_m", tr("Drop, lower end [m]"), float(link["drop_to_m"]), 3, tr("How far this end lies above the invert of its manhole."))
 	else:
@@ -140,6 +175,14 @@ func _show_link(listed: Dictionary) -> void:
 			if String(row["id"]) == String(link[end[0]]):
 				_select_button(String(end[1]) % (row["node"] as Dictionary)["name"], String(row["id"]))
 	_actions(tr("Delete this link. Its points stay. Undo brings it back."), false)
+
+
+func _on_one_track(listed: Dictionary) -> bool:
+	var tracks := {}
+	for row: Dictionary in listed.get("nodes", []):
+		if String(row["id"]) in [String(_spec()["from_id"]), String(_spec()["to_id"])]:
+			tracks[String((row["node"] as Dictionary)["alignment_id"])] = true
+	return tracks.size() == 1 and not tracks.has("")
 
 
 ## The links that run into or leave the node `id`.
@@ -206,14 +249,27 @@ func _level_fields(key: String, text: String, bases: Array) -> void:
 	var level: Dictionary = _spec()[key]
 	var basis := CableForm.option()
 	CableForm.fill(basis, bases.map(func(b: String) -> Array: return [b, DrainageText.basis_name(b)]), String(level["from"]))
-	_field(key + ".from", tr("%s, set as") % text, basis, tr("What the value below is measured from."))
+	_fields[key + ".from"] = basis
+	add_child(CableForm.caption(tr("%s, set as") % text, basis, tr("What the value below is measured from.")))
 	_number_field(key + ".value", tr("%s, value [m]") % text, float(level["value"]), 3)
+	basis.item_selected.connect(func(_index: int) -> void: _start_value(key, CableForm.chosen(basis), level); _draft())
+
+
+## A value over another base starts anew: at the height the backend gave where that is the base, else at nought.
+func _start_value(key: String, basis: String, level: Dictionary) -> void:
+	var value := 0.0
+	if basis == String(level["from"]):
+		value = float(level["value"])
+	elif basis == "absolute" and _row.get(key) != null:
+		value = float(_row[key])
+	(_fields[key + ".value"] as NumberField).set_value(value)
 
 
 func _part_fields(form: String) -> void:
 	var part := CableForm.option()
 	CableForm.fill(part, DrainageText.part_entries(_parts, form), String(_spec()["part"]))
-	_field("part", tr("Part"), part)
+	_fields["part"] = part
+	add_child(CableForm.caption(tr("Part"), part))
 	part.item_selected.connect(func(_index: int) -> void: _fill_parameters({}); _draft())
 	add_child(_parameters)
 	_fill_parameters(_spec().get("parameters", {}))
@@ -236,7 +292,7 @@ func _fill_parameters(overrides: Dictionary) -> void:
 		_watch(field)
 
 
-func _actions(delete_tip: String, join: bool) -> void:
+func _actions(delete_tip: String, join: bool, can_delete := true) -> void:
 	add_child(_error)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -249,6 +305,7 @@ func _actions(delete_tip: String, join: bool) -> void:
 	remove.name = "Delete"
 	remove.text = tr("Delete")
 	remove.tooltip_text = delete_tip
+	remove.disabled = not can_delete
 	remove.pressed.connect(func() -> void: delete_requested.emit(_id, join))
 	row.add_child(remove)
 	add_child(row)
@@ -306,6 +363,8 @@ func change() -> Array:
 	for key: String in ["invert", "top"]:
 		if _fields.has(key + ".from"):
 			spec[key] = {"from": CableForm.chosen(_fields[key + ".from"] as OptionButton), "value": (_fields[key + ".value"] as NumberField).value()}
+	if _fields.has("course"):
+		spec["course"] = CableForm.chosen(_fields["course"] as OptionButton)
 	if _fields.has("receives"):
 		spec["receives"] = (_fields["receives"] as LineEdit).text.strip_edges()
 	return ["drainage.set_link", {"id": _id, "link": spec}] if _is_link else ["drainage.set_node", {"id": _id, "node": spec}]

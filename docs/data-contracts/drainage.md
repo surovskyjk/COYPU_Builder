@@ -51,6 +51,9 @@ the station between theirs. A straight ditch or channel may have `points` (E, N)
 (`L`, `R`), and its line and levels are those of the corridor's own sections. A `culvert` has a `structure_id`, and its
 line and levels are those of that structure's barrel.
 
+An outfall keeps a height, for its stream does not follow the design (ADR 0033 §2): an invert given over the track is
+stored as the `absolute` one it has at that moment. `ditch` stays, where the outfall ends a section's ditch.
+
 A design that is edited takes its nodes along: `s` goes through the edit's remap, `y` stays. A copy of a variant
 gets a copy of its network with new ids.
 
@@ -77,7 +80,8 @@ gets a copy of its network with new ids.
 Each is one history entry. `drainage.list` gives the rows with their values as they are now, the parts, the systems
 with their outlets, the ends of the corridors' ditches (`ditch_ends`, for the drawing tool), the issues and what was
 not checked. `drainage.preview` gives the rows and the meshes of nodes and links as they would be; a newer preview
-supersedes an older one.
+supersedes an older one. It alone takes an `invert` over the `surface`, for a point drawn by its depth below the ground,
+and answers it as the `absolute` one to store; without ground it answers `drainage.no_ground`.
 
 ## Checks
 

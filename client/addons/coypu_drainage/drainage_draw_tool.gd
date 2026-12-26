@@ -29,6 +29,8 @@ const OFFSET_STEP_M := 0.1
 const SNAP_ITEM := "feeding_cabinet"
 const BENT_KINDS: Array[String] = ["ditch", "channel"]
 const AS_THE_OTHERS := "same"
+## How long [method finish] waits for the levels of the points clicked last.
+const LEVELS_WAIT_MS := 3000
 
 var link_kind := "pipe"
 var link_part := ""
@@ -51,7 +53,8 @@ var _snapped := false  # the pointer is at a node or at a ditch's end, so a late
 var _stops: Array[Dictionary] = []
 var _pointer := {}
 var _hit := PackedFloat64Array()
-var _surfaces := {}  # a stop's key -> the ground's height there, as the backend answered
+var _levels := {}  # the key of a stop on open ground -> the invert the backend answered for it
+var _error := ""
 var _rows := {"nodes": [], "links": []}
 var _line := MeshInstance3D.new()
 var _line_mesh := ImmediateMesh.new()
@@ -127,7 +130,8 @@ func _end() -> void:
 func _reset() -> void:
 	_stops.clear()
 	_pointer = {}
-	_surfaces.clear()
+	_levels.clear()
+	_error = ""
 	_rows = {"nodes": [], "links": []}
 	_rebuild()
 
@@ -145,6 +149,11 @@ func pointer() -> Dictionary:
 ## The rows the last preview answered: `{nodes, links}`.
 func rows() -> Dictionary:
 	return _rows
+
+
+## Why the last draft has no ghost, or "".
+func error_text() -> String:
+	return _error
 
 
 ## The pointer's hit (E, N, H) in 64 bits, or `at` when it is at a node or at a ditch's end.
@@ -219,11 +228,13 @@ func remove_last() -> void:
 		changed.emit()
 
 
+## What the level of a stop on open ground depends on.
 static func _key(stop: Dictionary) -> String:
-	return "%.2f/%.2f" % [stop["e"], stop["n"]]
+	return "%.3f:%.3f:%.3f" % [stop["e"], stop["n"], stop["depth"]]
 
 
-## The nodes and the links of a path through `through`, as `drainage.add_path` and `drainage.preview` take them.
+## The nodes and the links of a path through `through`, as `drainage.preview` takes them: the invert of a point on open ground is given
+## over the ground there, and the backend answers its height.
 func draft(through: Array[Dictionary]) -> Dictionary:
 	var nodes: Array = []
 	var links: Array = []
@@ -237,7 +248,7 @@ func draft(through: Array[Dictionary]) -> Dictionary:
 			points.append([stop["e"], stop["n"]])
 			continue
 		if id.is_empty():
-			id = "new-%d" % index
+			id = "new-%d/%s" % [index, _key(stop)]
 			var node := _node_of(stop, last and last_kind != AS_THE_OTHERS)
 			node["id"] = id
 			nodes.append(node)
@@ -259,7 +270,7 @@ func _node_of(stop: Dictionary, outlet: bool) -> Dictionary:
 	elif not String(stop["track"]).is_empty():
 		node["invert"] = {"from": "track", "value": -depth}
 	else:
-		node["invert"] = {"from": "absolute", "value": float(_surfaces.get(_key(stop), stop["h"])) - depth}
+		node["invert"] = {"from": "surface", "value": -depth}
 	return node
 
 
@@ -285,20 +296,19 @@ func update_ghost() -> void:
 
 
 func _on_previewed(_seq: int, envelope: IpcEnvelope) -> void:
+	var error: Variant = envelope.error if envelope.type != "res" else envelope.result.get("error")
+	_error = ""
 	if envelope.type != "res":
-		return
-	_rows = {"nodes": envelope.result.get("nodes", []), "links": envelope.result.get("links", [])}
-	var learnt := false
+		_error = Messages.of_error(envelope.error)
+	elif error is Dictionary:
+		_error = Messages.ref_text(error as Dictionary)
+	_rows = {"nodes": [], "links": []}
+	if _error.is_empty():
+		_rows = {"nodes": envelope.result.get("nodes", []), "links": envelope.result.get("links", [])}
 	for row: Dictionary in _rows["nodes"]:
-		if row.get("surface") == null or not String((row["node"] as Dictionary).get("alignment_id", "")).is_empty() or row.get("e") == null:
-			continue
-		var key := _key(row)
-		learnt = learnt or not _surfaces.has(key)
-		_surfaces[key] = row["surface"]
-	previewed.emit(envelope)
+		_levels[String(row["id"]).get_slice("/", 1)] = (row["node"] as Dictionary)["invert"]
+	previewed.emit(envelope if _error.is_empty() else null)
 	changed.emit()
-	if learnt:
-		update_ghost.call_deferred()  # the levels below the ground are known now
 
 
 ## Coroutine. Adds the path. A refusal keeps the points.
@@ -309,7 +319,12 @@ func finish() -> IpcEnvelope:
 		refused.emit(tr("Click at least two points, from the upper end to the lower one."))
 		return null
 	_sending = true
-	var envelope: IpcEnvelope = await _request.call("drainage.add_path", draft(_stops))
+	var path := draft(_stops)
+	if not await _take_levels(path):
+		_sending = false
+		refused.emit(_error if not _error.is_empty() else tr("The ground under a point is not known yet. Try again."))
+		return null
+	var envelope: IpcEnvelope = await _request.call("drainage.add_path", path)
 	_sending = false
 	if envelope == null or envelope.type != "res":
 		refused.emit(Messages.of_error(envelope.error) if envelope != null else tr("The drainage could not be added."))
@@ -317,6 +332,22 @@ func finish() -> IpcEnvelope:
 	_end()
 	created.emit(envelope.result.get("node_ids", []), envelope.result.get("link_ids", []))
 	return envelope
+
+
+## Coroutine. Writes the inverts the backend answered for the points on open ground into `path`, waiting for the last ones. False when
+## one has none.
+func _take_levels(path: Dictionary) -> bool:
+	var deadline := Time.get_ticks_msec() + LEVELS_WAIT_MS
+	for node: Dictionary in path["nodes"]:
+		if String((node["invert"] as Dictionary)["from"]) != "surface":
+			continue
+		var key := String(node["id"]).get_slice("/", 1)
+		while not _levels.has(key):
+			if _ghost_loop.in_flight() == 0 or Time.get_ticks_msec() > deadline:
+				return false
+			await get_tree().process_frame
+		node["invert"] = _levels[key]
+	return true
 
 
 # --- drawing ---------------------------------------------------------------------------------------------------------

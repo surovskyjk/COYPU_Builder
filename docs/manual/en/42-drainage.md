@@ -24,7 +24,8 @@ at each point, and what the last point is. A blue ghost shows the result before 
 of the last stretch.
 
 - Near a track a point takes a station and an offset, and moves with the track. Its **Depth** is measured from the track's
-  level. Elsewhere it is measured from the ground. You can change the depth before each click.
+  level. Elsewhere it is measured from the ground, so a point there needs a terrain or a corridor. You can change the
+  depth before each click. An outfall keeps the height it was drawn at, for the stream does not move with the track.
 - A point near a manhole, or near the end or a low point of a ditch, snaps to it. At a ditch it takes the ditch's level.
 - The corners of a ditch over open ground are not separate points of the network.
 - A click on a pipe or a ditch that is there already puts a point on it. Its line and its levels do not change, and you
@@ -54,6 +55,9 @@ its depth, and takes its name, its part with its dimensions, its place, and how 
 
 A pipe may end above the bottom of its manhole: that is its **Drop**. While you type, the ghost and the values show the
 result. **Apply** makes the change in one step. **Delete** on a manhole between two pipes joins them into one.
+
+**Kind** makes one point another: water that stands at a low point goes away when its joint becomes an inlet or an
+outfall. **Course** lets a pipe between two points of one track run beside the track instead of straight.
 
 ## The table, and what the checks find
 

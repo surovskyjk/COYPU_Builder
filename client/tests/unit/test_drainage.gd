@@ -16,6 +16,7 @@ const HEADWALL := "part-headwall"
 var _calls: Array = []
 var _snap := {}
 var _refuse := false
+var _no_ground := false
 var _empty := false
 
 
@@ -23,6 +24,7 @@ func before_test() -> void:
 	_calls.clear()
 	_snap = {}
 	_refuse = false
+	_no_ground = false
 	_empty = false
 	Fmt.set_decimal_separator("")
 	Origin.clear_base_point()
@@ -100,11 +102,17 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 	return ChecksFakes.envelope("res", {"id": "k-1", "ids": [], "revision": 2})
 
 
-## The preview answers the ground 5 m over a node on open ground, and one ghost.
+## The preview answers the ground at 205 m, the invert of a node given over it as a height, and one ghost.
 func _preview(params: Dictionary) -> IpcEnvelope:
 	var reply := _scene()
 	var nodes: Array = []
 	for node: Dictionary in params.get("nodes", []):
+		var level: Dictionary = node["invert"]
+		if level["from"] == "surface":
+			if _no_ground:
+				return ChecksFakes.envelope("res", {"seq": params.get("seq", 0), "superseded": false, "nodes": [], "links": [], "groups": [],
+					"error": {"key": "drainage.no_ground", "args": {}, "message": "no ground is known"}})
+			node = node.merged({"invert": {"from": "absolute", "value": 205.0 + float(level["value"])}}, true)
 		nodes.append({"id": node["id"], "node": node, "e": node.get("e", 0.0), "n": node.get("n", 0.0), "surface": 205.0, "invert": 190.0, "top": 205.0, "depth": 15.0})
 	var links: Array = []
 	for link: Dictionary in params.get("links", []):
@@ -175,8 +183,8 @@ func test_a_pipe_has_a_manhole_at_each_point_and_an_outfall_at_its_end() -> void
 		.contains_key_value("invert", {"from": "track", "value": -1.8})
 	assert_dict(nodes[1]).contains_key_value("invert", {"from": "ditch", "value": 0.0})
 	assert_dict(nodes[2]).contains_key_value("kind", "outfall").contains_key_value("part", HEADWALL).contains_key_value("e", 120.0) \
-		.contains_key_value("invert", {"from": "absolute", "value": 197.6})
-	assert_array(links.map(func(link: Dictionary) -> Array: return [link["from_id"], link["to_id"]])).is_equal(
+		.contains_key_value("invert", {"from": "surface", "value": -2.4})
+	assert_array(links.map(func(link: Dictionary) -> Array: return [String(link["from_id"]).get_slice("/", 0), String(link["to_id"]).get_slice("/", 0)])).is_equal(
 		[["n-1", "new-1"], ["new-1", "new-2"], ["new-2", "new-3"]])
 	assert_dict(links[0]).contains_key_value("kind", "pipe").contains_key_value("part", PIPE)
 
@@ -236,6 +244,21 @@ func test_a_point_on_open_ground_takes_its_depth_from_the_ground_the_backend_ans
 	var sent: Array = _sent("drainage.add_path")
 	for node: Dictionary in sent[0]["nodes"]:
 		assert_dict(node).contains_key_value("invert", {"from": "absolute", "value": 203.5})
+
+
+func test_a_point_where_no_ground_is_known_is_refused_with_the_reason() -> void:
+	_no_ground = true
+	var editor := _editor()
+	await editor.start_drawing()
+	for at: Vector2 in [Vector2(500, 0), Vector2(520, 0)]:
+		_snap = {"seq": 1, "snap_kind": "none", "track_id": null, "s": null, "y": null}
+		editor.tool().set_pointer(at.x, at.y, 200.0)
+		editor.tool().click()
+	assert_bool(editor.meshes().ghost_shown()).is_false()
+	assert_str(editor.tool().error_text()).contains("ground")
+	await editor.finish_path()
+	assert_array(_sent("drainage.add_path")).is_empty()
+	assert_int(editor.tool().stops().size()).is_equal(2)
 
 
 func test_a_culvert_is_drawn_through_a_structure_the_project_has() -> void:
@@ -385,6 +408,10 @@ func test_the_section_edits_a_node_and_says_why_a_level_is_not_known() -> void:
 	(section.find_child("Delete", true, false) as Button).pressed.emit()
 	assert_array(asked).is_equal([["n-2", true]])
 	assert_bool(bool(_sent("drainage.delete")[0]["join"])).is_true()
+	var basis := section.fields()["invert.from"] as OptionButton
+	basis.select(0)
+	basis.item_selected.emit(0)
+	assert_dict(section.change()[1]["node"]["invert"]).is_equal({"from": "absolute", "value": float(_list()["nodes"][1]["invert"])})
 	_refuse = true
 	await section.apply_changes()
 	assert_str(section.error_text()).is_equal("Refused.")
@@ -462,3 +489,34 @@ class _Canvas:
 
 	func _draw() -> void:
 		drawn = DrainageCuts.draw(self, parts, func(y: float, h: float) -> Vector2: return Vector2(y, 10.0 - h) * 20.0)
+
+
+func test_a_joint_becomes_an_outfall_and_a_part_with_other_dimensions_is_taken() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	var host: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(host)
+	var section := editor.show_section(host, "n-2")
+	var kinds := section.fields()["kind"] as OptionButton
+	kinds.select(DrainageInspectorSection.NODE_KINDS.find("outfall"))
+	kinds.item_selected.emit(kinds.selected)
+	await get_tree().process_frame
+	assert_bool(section.fields().has("parameter.headwall_width_m")).is_true()
+	assert_bool(section.fields().has("parameter.inner_diameter_m")).is_false()
+	var node: Dictionary = section.change()[1]["node"]
+	assert_dict(node).contains_key_value("kind", "outfall").contains_key_value("part", HEADWALL)
+	assert_str(String(node["invert"]["from"])).is_equal("absolute")
+	await section.apply_changes()
+	assert_str(String(_sent("drainage.set_node")[0]["node"]["kind"])).is_equal("outfall")
+
+
+func test_a_link_of_one_track_can_run_beside_it() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	var host: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(host)
+	var section := editor.show_section(host, "k-1")
+	var course := section.fields()["course"] as OptionButton
+	course.select(1)
+	course.item_selected.emit(1)
+	assert_str(String(section.change()[1]["link"]["course"])).is_equal("along")

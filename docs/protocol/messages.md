@@ -1001,6 +1001,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drainage.element_count` | `limit` | `one step adds 1 to {limit} nodes and links` |
 | `drainage.id_taken` | `id` | `the id {id} names more than one node` |
 | `drainage.level_needs_track` | `level` | `the level '{level}' needs a node on a track` |
+| `drainage.no_ground` | — | `no ground is known at the point to measure its depth from: put it beside a track` |
 | `drainage.no_points` | `kind` | `a {kind} cannot run through points here: only a straight ditch or channel can` |
 | `drainage.no_section_ditch` | `track` | `the sections of '{track}' have no ditch` |
 | `drainage.no_track` | `id` | `the active variant has no design with the id {id}` |

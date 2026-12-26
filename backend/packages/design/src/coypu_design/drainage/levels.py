@@ -130,21 +130,24 @@ def _level(rule: Level, datum: float | None, surface: float | None) -> float | N
     return None if base is None else base + rule.value
 
 
-def place_node(node: Node, site: Site) -> PlacedNode:
-    """A node's place and levels."""
-    datum = None
-    if node.alignment_id:
-        alignment = site.alignments.get(node.alignment_id)
-        if alignment is None or not (
-            alignment.station_start - STATION_EPS_M <= node.s <= alignment.station_end + STATION_EPS_M
-        ):
-            return PlacedNode(node, reason=LOST)
-        s = min(max(node.s, alignment.station_start), alignment.station_end)
-        e, n, ae, an, level = (float(v[0]) for v in section_line(alignment, np.array([s])))
-        place, datum = (e + node.y * ae, n + node.y * an), level
-    else:
-        place = (node.e, node.n)
-    surface = _known(float(site.surface(np.array([place]), node.alignment_id)[0]))
+def _stand(node: Node, site: Site) -> tuple[tuple[float, float], float | None] | None:
+    """A node's plan point and its design's level there; None when it lost its design."""
+    if not node.alignment_id:
+        return (node.e, node.n), None
+    alignment = site.alignments.get(node.alignment_id)
+    if alignment is None or not (
+        alignment.station_start - STATION_EPS_M <= node.s <= alignment.station_end + STATION_EPS_M
+    ):
+        return None
+    s = min(max(node.s, alignment.station_start), alignment.station_end)
+    e, n, ae, an, level = (float(v[0]) for v in section_line(alignment, np.array([s])))
+    return (e + node.y * ae, n + node.y * an), level
+
+
+def _raised(
+    node: Node, place: tuple[float, float], datum: float | None, surface: float | None, site: Site
+) -> PlacedNode:
+    """A node with its levels, at its place under `surface`."""
     top = _level(node.top, datum, surface)
     if node.invert.basis != DITCH_LEVEL:
         return PlacedNode(node, place, datum, _level(node.invert, datum, None), top, surface)
@@ -154,6 +157,28 @@ def place_node(node: Node, site: Site) -> PlacedNode:
         reason = NO_CORRIDOR if line is None else NO_DITCH
         return PlacedNode(node, place, datum, None, top, surface, reason)
     return PlacedNode(node, place, datum, found[1] + node.invert.value, top, surface)
+
+
+def place_nodes(nodes: Mapping[str, Node], site: Site) -> dict[str, PlacedNode]:
+    """The places and the levels of nodes, by id. The surface is read once for all the nodes of a design."""
+    stands = {key: _stand(node, site) for key, node in nodes.items()}
+    groups: dict[str, list[str]] = {}
+    for key, stand in stands.items():
+        if stand is not None:
+            groups.setdefault(nodes[key].alignment_id, []).append(key)
+    placed = {key: PlacedNode(node, reason=LOST) for key, node in nodes.items()}
+    for design, keys in groups.items():
+        found = [stands[key] for key in keys]
+        surface = site.surface(np.array([stand[0] for stand in found if stand is not None]), design)
+        for key, stand, height in zip(keys, found, surface, strict=True):
+            if stand is not None:
+                placed[key] = _raised(nodes[key], *stand, _known(float(height)), site)
+    return placed
+
+
+def place_node(node: Node, site: Site) -> PlacedNode:
+    """A node's place and levels."""
+    return place_nodes({"": node}, site)[""]
 
 
 @dataclass(frozen=True, eq=False)
@@ -278,6 +303,9 @@ def lay_link(
         return _culvert(link, a, b, site)
     if a.place is None or b.place is None:
         return LaidLink(link, form, values, reason=LOST)
+    on_design = link.kind == SECTION_DITCH or link.course == ALONG
+    if on_design and (not a.node.alignment_id or a.node.alignment_id != b.node.alignment_id):
+        return LaidLink(link, form, values, reason=LOST)
     if link.kind == SECTION_DITCH:
         return replace(_section_ditch(link, a, b, site), form=form, values=values)
     beside = None
@@ -332,9 +360,9 @@ def lay_out(
 ) -> Layout:
     """The nodes in their places and the links between them. `known` holds nodes placed already, and `only`
     names the links to lay out (all of them when None). A link whose node is not there is left out."""
-    placed = {
-        node_id: (known or {}).get(node_id) or place_node(node, site) for node_id, node in nodes.items()
-    }
+    held = {key: placed for key, placed in (known or {}).items() if key in nodes}
+    new = place_nodes({key: node for key, node in nodes.items() if key not in held}, site)
+    placed = {key: held.get(key) or new[key] for key in nodes}
     laid = {}
     for link_id in links if only is None else only:
         link = links[link_id]

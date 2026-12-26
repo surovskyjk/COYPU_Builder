@@ -23,7 +23,8 @@ trativod, příkop, krytý žlab nebo propustek, který projekt má. Je na ní t
 bod. Modrý náhled ukazuje výsledek ještě před dokončením, s délkou a sklonem posledního úseku.
 
 - U koleje dostane bod staničení a odsazení a posouvá se s ní. **Hloubka** se měří od výšky koleje, jinde od terénu. Před
-  každým kliknutím ji můžete změnit.
+  každým kliknutím ji můžete změnit. Mimo kolej je proto potřeba terén nebo koridor. Vyústění si nechá výšku, v níž bylo
+  nakresleno, protože potok se s kolejí nehýbe.
 - Bod u šachty nebo u konce či nejnižšího místa příkopu se k nim přichytí. U příkopu převezme jeho výšku.
 - Rohy příkopu ve volném terénu nejsou samostatné body sítě.
 - Kliknutí na trubku nebo příkop, který už existuje, na něj vloží bod. Jeho trasa ani výšky se nezmění a můžete od něj
@@ -52,6 +53,9 @@ změnit název, díl s jeho rozměry, místo a způsob, jak jsou výšky zadány
 
 Trubka může končit výš než dno šachty, to je její **Výška nade dnem**. Při psaní ukazují výsledek náhled i hodnoty. **Použít**
 provede změnu v jednom kroku. **Smazat** u šachty mezi dvěma trubkami je spojí v jednu.
+
+**Druh** změní bod na jiný: voda v nejnižším místě zmizí, když se ze spoje stane vpust nebo vyústění. **Vedení** nechá
+trubku mezi dvěma body jedné koleje běžet podél koleje místo přímo.
 
 ## Tabulka a co našly kontroly
 

@@ -189,10 +189,23 @@ def _level(raw: wire.DrainageLevelDTO, name: str, known: tuple[str, ...], on_des
     return Level(raw.basis, _finite(name, raw.value))
 
 
+def _outfall_level(project: ProjectState, node: Node) -> Node:
+    """An outfall's level holds where its stream lies, so one given over the track is kept as the height it
+    has now (ADR 0033 §2)."""
+    if node.kind != OUTFALL or node.invert.basis != TRACK:
+        return node
+    alignment = alignment_of(project, node.alignment_id)
+    assert alignment is not None  # `_on_design` found it
+    level = place_node(node, Site({node.alignment_id: alignment})).invert
+    assert level is not None
+    return replace(node, invert=Level(ABSOLUTE, level))
+
+
 def checked_node(
-    project: ProjectState, raw: wire.DrainageNodeSpecDTO, name: str
+    project: ProjectState, raw: wire.DrainageNodeSpecDTO, name: str, inverts: tuple[str, ...] = INVERT_BASES
 ) -> tuple[Node, PartEntry | None]:
-    """A node from its values, each checked; refused with a keyed error."""
+    """A node from its values, each checked; refused with a keyed error. `inverts` are the bases its invert
+    may have."""
     if raw.kind not in NODE_KINDS:
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.bad_kind", kind=raw.kind)
     entry, parameters = _part(project, raw, () if raw.kind == JOINT else (raw.kind,))
@@ -211,11 +224,11 @@ def checked_node(
         parameters=parameters,
         alignment_id=raw.alignment_id,
         **place,
-        invert=_level(raw.invert, "invert", INVERT_BASES, on_design),
+        invert=_level(raw.invert, "invert", inverts, on_design),
         top=_level(raw.top, "top", TOP_BASES, on_design),
         receives=_text(raw.receives) if raw.kind == OUTFALL else "",
     )
-    return node, entry
+    return _outfall_level(project, node), entry
 
 
 def _on_one_track(a: Node, b: Node) -> bool:
@@ -423,7 +436,8 @@ def _node_on(
     project: ProjectState, laid: LaidLink, ends: tuple[PlacedNode, PlacedNode], at_m: float
 ) -> dict[str, Any]:
     """The place and the invert of a node on a laid link: on the design both its ends stand on where it lies
-    beside it, else at the plan point."""
+    beside it, else at the plan point. A link that follows the design has its stations, so its node stays
+    there even where the laid line's chord leaves a tight curve."""
     point, station = laid.at(at_m)
     a, b = ends[0].node, ends[1].node
     design = a.alignment_id if _on_one_track(a, b) else ""
@@ -436,7 +450,8 @@ def _node_on(
             y = a.y + (s - a.s) / (b.s - a.s) * (b.y - a.y) if laid.link.kind != SECTION_DITCH else y
         node = Node("", JOINT, alignment_id=design, s=s, y=y)
         placed = place_node(node, Site({design: alignment}))
-        if placed.place is not None and math.dist(placed.place, point[:2]) < SAME_PLACE_M:
+        follows = math.isfinite(station)
+        if placed.place is not None and (follows or math.dist(placed.place, point[:2]) < SAME_PLACE_M):
             place = {"alignment_id": design, "s": s, "y": y}
             if laid.link.kind == SECTION_DITCH:
                 return place | {"invert": wire.DrainageLevelDTO(DITCH_LEVEL)}
@@ -480,6 +495,8 @@ def _insert_node(
     raw = msgspec.structs.replace(req.node, **place)
     node, entry = checked_node(project, raw, names.of(raw.name, raw.kind) if raw.kind in PREFIX else "")
     before, after = _split(laid, at_m)
+    if not node.alignment_id:
+        link = replace(link, course=STRAIGHT)
     keys = _embed(project, entry)
     node_key = _new_row(project, node)
     down = replace(link, name=names.of("", link.kind), from_id=node_key[1], points=after, drop_from_m=0.0)
@@ -569,7 +586,7 @@ def _from_sections(
 
 def _merged(node: Node, place: tuple[float, float] | None, up: Link, down: Link) -> Link:
     """The one link of the two at a node that goes. A corner of a ditch drawn through points stays one."""
-    alike = ("kind", "part", "parameters", "course", "side")
+    alike = ("kind", "part", "parameters", "course", "side", "structure_id")
     if any(getattr(up, name) != getattr(down, name) for name in alike) or up.from_id == down.to_id:
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.cannot_join", name=node.name)
     points = (*up.points, *down.points)

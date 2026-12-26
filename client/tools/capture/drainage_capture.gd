@@ -176,11 +176,11 @@ func _pointer_is_at(station: float, offset: float) -> bool:
 	return absf(float(pointer.get("s", -1.0)) - station) < 0.6 and absf(float(pointer.get("y", 0.0)) - offset) < 0.3
 
 
-## Coroutine. An inlet at the right ditch's low point nearest the station, with a pipe into the node `into`.
+## Coroutine. A pipe from the right ditch's low point nearest the station into the node `into`; the point is made an inlet in the Inspector.
 func _lead_in(at: float, into: String) -> void:
 	await _editor.start_drawing()
 	_choose("kind", "pipe")
-	_choose("node", "inlet")
+	var low := ""
 	var found := {}
 	for end: Dictionary in _editor.listed().get("ditch_ends", []):
 		if String(end["side"]) == "R" and (found.is_empty() or absf(float(end["s"]) - at) < absf(float(found["s"]) - at)):
@@ -188,9 +188,23 @@ func _lead_in(at: float, into: String) -> void:
 	for row: Dictionary in _editor.listed().get("nodes", []):
 		var node: Dictionary = row["node"]
 		if not found.is_empty() and absf(float(node["s"]) - float(found["s"])) < 0.01 and String(node["alignment_id"]) == _design and float(node["y"]) < 0.0:
-			_editor.tool().add_stop(_editor._node_stop(String(row["id"])))
+			low = String(row["id"])
+			_editor.tool().add_stop(_editor._node_stop(low))
 	_editor.tool().add_stop(_editor._node_stop(into))
 	await _finish()
+	if low.is_empty():
+		_driver._errors.append("drainage: no low point of the ditch near the station")
+		return
+	_editor.select_element(low)
+	await _driver._frames(5)
+	var kinds := _editor.section().fields()["kind"] as OptionButton
+	kinds.select(DrainageInspectorSection.NODE_KINDS.find("inlet"))
+	kinds.item_selected.emit(kinds.selected)
+	await _driver._frames(5)
+	var made := await _editor.section().apply_changes()
+	if made == null or made.type != "res":
+		_driver._errors.append("drainage: the low point did not become an inlet")
+	await _editor.refresh()
 
 
 func _look(station: float, distance: float, pitch: float, offset := 0.0) -> void:
