@@ -434,6 +434,7 @@ func _sweep(delta: float) -> void:
 				part.overrides.remove_at(index)
 				part.meshes.remove_at(index)
 			else:
+				_given.erase(part.drawn[index].get_instance_id())  # its owner may have set the same material again since
 				_look_at(part, index)
 		part.labels = part.labels.filter(func(label: Variant) -> bool: return is_instance_valid(label))
 		if not part.loose and part.node.transform != part.from and not _movers.has(part):

@@ -56,7 +56,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:589
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:591
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -288,7 +288,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:420 client/scene/main.gd:1224
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:420 client/scene/main.gd:1226
 msgid "%s at %s"
 msgstr ""
 
@@ -3208,11 +3208,11 @@ msgstr ""
 msgid "Bus"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:885
+#: client/addons/coypu_xr/xr_rig.gd:886
 msgid "Button labels: always"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:885
+#: client/addons/coypu_xr/xr_rig.gd:886
 msgid "Button labels: at first"
 msgstr ""
 
@@ -4256,7 +4256,7 @@ msgstr ""
 msgid "Closest scale of the model on the table"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:887
+#: client/addons/coypu_xr/xr_rig.gd:888
 msgid "Closest scale: %s"
 msgstr ""
 
@@ -4838,11 +4838,11 @@ msgstr ""
 msgid "Cut %s m² · Fill %s m²"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:888
+#: client/addons/coypu_xr/xr_rig.gd:889
 msgid "Cut at the table's edge: off"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:888
+#: client/addons/coypu_xr/xr_rig.gd:889
 msgid "Cut at the table's edge: on"
 msgstr ""
 
@@ -4874,11 +4874,11 @@ msgstr ""
 msgid "Dark edges in motion"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:881
+#: client/addons/coypu_xr/xr_rig.gd:882
 msgid "Dark edges in motion: off"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:881
+#: client/addons/coypu_xr/xr_rig.gd:882
 msgid "Dark edges in motion: on"
 msgstr ""
 
@@ -5478,7 +5478,7 @@ msgstr ""
 msgid "Drape on the terrain"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:826
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:828
 msgid "Draped imagery is not compressed in this build."
 msgstr ""
 
@@ -5538,7 +5538,7 @@ msgstr ""
 msgid "Drawing distance"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:904
+#: client/addons/coypu_xr/xr_rig.gd:905
 msgid "Drawing distance: %s km"
 msgstr ""
 
@@ -7502,7 +7502,7 @@ msgstr ""
 msgid "Imagery (orthophoto)"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1042
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1044
 msgid "Imagery level %s has too many tiles to list; those tiles show without imagery."
 msgid_plural "Imagery levels %s have too many tiles to list; those tiles show without imagery."
 msgstr[0] ""
@@ -11360,11 +11360,11 @@ msgstr ""
 msgid "Pointing hand"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:882
+#: client/addons/coypu_xr/xr_rig.gd:883
 msgid "Pointing hand: left"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:882
+#: client/addons/coypu_xr/xr_rig.gd:883
 msgid "Pointing hand: right"
 msgstr ""
 
@@ -11424,11 +11424,11 @@ msgstr ""
 msgid "Posture"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:883
+#: client/addons/coypu_xr/xr_rig.gd:884
 msgid "Posture: sitting"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:883
+#: client/addons/coypu_xr/xr_rig.gd:884
 msgid "Posture: standing"
 msgstr ""
 
@@ -13614,7 +13614,7 @@ msgstr[1] ""
 msgid "Some depths and distances were not checked: the active rule pack gives no limit for them."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:821
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:823
 msgid "Some imagery could not be shown."
 msgstr ""
 
@@ -14250,7 +14250,7 @@ msgstr ""
 msgid "Terrain is a height surface; imagery is a picture laid on it."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1044
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1046
 msgid "Terrain level %s has too many tiles to list; showing coarser levels."
 msgid_plural "Terrain levels %s have too many tiles to list; showing coarser levels."
 msgstr[0] ""
@@ -14300,15 +14300,15 @@ msgstr ""
 msgid "Text table (.csv)"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:878
+#: client/addons/coypu_xr/xr_rig.gd:879
 msgid "Text: large"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:878
+#: client/addons/coypu_xr/xr_rig.gd:879
 msgid "Text: normal"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:878
+#: client/addons/coypu_xr/xr_rig.gd:879
 msgid "Text: very large"
 msgstr ""
 
@@ -14616,7 +14616,7 @@ msgstr ""
 msgid "The button beside [Run checks] counts the issues: errors in red, warnings in amber. Press it to open the list."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:376
+#: client/addons/coypu_xr/xr_rig.gd:377
 msgid "The cab needs a run. Load a run with a trainset on the desktop first."
 msgstr ""
 
@@ -15336,15 +15336,15 @@ msgstr ""
 msgid "The headset does not answer. Check that it is connected, or restart in VR mode."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:729
+#: client/addons/coypu_xr/xr_rig.gd:730
 msgid "The headset does not see the controllers. Pick them up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:731
+#: client/addons/coypu_xr/xr_rig.gd:732
 msgid "The headset does not see the left controller. Pick it up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:732
+#: client/addons/coypu_xr/xr_rig.gd:733
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr ""
 
@@ -16398,7 +16398,7 @@ msgstr ""
 msgid "The rule's side of {design} lies too close to the next track at {station}: it stands on the other side."
 msgstr ""
 
-#: client/scene/main.gd:2098
+#: client/scene/main.gd:2100
 msgid "The run could not be loaded: %s"
 msgstr ""
 
@@ -16646,7 +16646,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1259
+#: client/scene/main.gd:1261
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -17832,11 +17832,11 @@ msgstr ""
 msgid "Turning with the stick"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:880
+#: client/addons/coypu_xr/xr_rig.gd:881
 msgid "Turning: by %s°"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:880
+#: client/addons/coypu_xr/xr_rig.gd:881
 msgid "Turning: smooth"
 msgstr ""
 
@@ -19808,11 +19808,11 @@ msgstr ""
 msgid "the rotation"
 msgstr ""
 
-#: client/scene/main.gd:2086
+#: client/scene/main.gd:2088
 msgid "the run could not be read"
 msgstr ""
 
-#: client/scene/main.gd:2073
+#: client/scene/main.gd:2075
 msgid "the run names no alignment or trainset"
 msgstr ""
 

@@ -96,6 +96,7 @@ func _panel_pages() -> void:
 	_look(8.0, -12.0)
 	_rig.panel().to_wrist(true)
 	await _driver._frames(10)
+	await _settled("panel")
 	for page: StringName in [XrPanelUi.TOOLS, XrPanelUi.LOOK]:
 		_rig.panel().ui().show_page(page)
 		await _shot("panel_%s" % page, _panel_centre())
