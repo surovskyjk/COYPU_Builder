@@ -40,6 +40,8 @@ const ORIGIN_VR := "vr"
 ## the backend's own key.
 const UPLOAD_FAILED := "xr.markup_upload_failed"
 const CREATE_FAILED := "xr.markup_create_failed"
+## A backend's answer longer than this is not shown in the headset.
+const DETAIL_MOST := 120
 const PIN_RADIUS_M := 0.06
 const PIN_COLOUR := Color(1.0, 0.35, 0.25)
 ## The eye's lens when no XR interface answers: the headset camera's own field of view, and a square picture.
@@ -51,6 +53,7 @@ const _UUID := "^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-
 enum State { OFF, ARMED, PENDING, SAVING }
 
 var _rig: XrRig
+var _listing := false
 var _snapshot: EyeSnapshot
 var _session := Callable()  # () -> ReviewSession
 var _entities := Callable()  # (entity_id) -> {name, station}
@@ -109,6 +112,11 @@ func set_request_override(override: Callable) -> void:
 
 func state() -> State:
 	return _state
+
+
+## Whether a markup that was saved is not told by [signal finished] yet: the tool is armed again, and the topics are being read (T-325).
+func is_listing() -> bool:
+	return _listing
 
 
 func is_on() -> bool:
@@ -278,7 +286,9 @@ func save() -> String:
 	page.set_busy(false)
 	var session := _review_session()
 	if session != null:
+		_listing = true
 		await session.refresh()
+		_listing = false
 	finished.emit(topic_id)
 	return topic_id
 
@@ -320,6 +330,14 @@ func error_key() -> String:
 ## The sentence shown on the page for the last failure, or "".
 func error_text() -> String:
 	return _error_text
+
+
+## Why the last markup failed, in one short sentence for the tour's card, or "" (T-325). What the backend said is in the app's log.
+func error_reason() -> String:
+	if _error_key.is_empty():
+		return ""
+	var reason := reason_text(_error_key)
+	return reason if not reason.is_empty() else reason_text(CREATE_FAILED)
 
 
 ## Whether `entity_id` names a project entity a topic can hold: an entity id is a UUID. A context feature's own id is not.
@@ -406,7 +424,12 @@ func _entity_text() -> String:
 func _fail(key: String, detail: String) -> String:
 	_error_key = key
 	var reason := reason_text(key)
-	_error_text = reason if detail.is_empty() else (detail if reason.is_empty() else "%s %s" % [reason, detail])
+	print("XrMarkup: no topic was made (%s): %s" % [key, detail])
+	# A long answer (which program holds the file, on which computer and for whom) is for the log, not for a page in the headset.
+	var told := detail if detail.length() <= DETAIL_MOST else ""
+	_error_text = " ".join([reason, told].filter(func(part: String) -> bool: return not part.is_empty()))
+	if _error_text.is_empty():
+		_error_text = reason_text(CREATE_FAILED)
 	_clear_pending(false)
 	_settle()
 	if _state != State.OFF:

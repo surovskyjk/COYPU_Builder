@@ -34,6 +34,7 @@ var _snapshots := {}  # sha256 -> PackedByteArray
 var _textures := {}  # sha256 -> ImageTexture
 var _author := ""
 var _list_generation := 0
+var _list_read := false  # the last `review.list` was answered
 var _done_generation := 0
 var _topic_generation := 0
 var _refresh_queued := false
@@ -112,6 +113,11 @@ func statuses() -> PackedStringArray:
 	return sorted
 
 
+## Whether [method topics] is what the project answered at the last read, not what an earlier one left or nothing yet.
+func is_list_read() -> bool:
+	return _list_read
+
+
 ## The open topic in full, as `review.get` answered it; empty when none is open.
 func topic() -> Dictionary:
 	return _topic
@@ -151,7 +157,8 @@ static func filter_topics(list: Array[Dictionary], status: String, label: String
 # --- reads ----------------------------------------------------------------------------------------------------------
 
 ## Coroutine. `review.list`, then the open topic again. A read a newer one replaced ends when the newer one ends.
-func refresh() -> void:
+## Returns whether the list is what the project holds now: a refused or lost read leaves the one before.
+func refresh() -> bool:
 	_list_generation += 1
 	var generation := _list_generation
 	_reads += 1
@@ -159,13 +166,15 @@ func refresh() -> void:
 	if generation != _list_generation:
 		while _done_generation < generation:
 			await _read_done
-		return
-	if envelope != null and envelope.type == "res":
+		return _list_read
+	_list_read = envelope != null and envelope.type == "res"
+	if _list_read:
 		_topics = _dictionaries(envelope.result.get("topics", []))
 		topics_changed.emit()
 		if not _open_id.is_empty():
 			await open_topic(_open_id)
 	_finish_read(generation)
+	return _list_read
 
 
 func _finish_read(generation: int) -> void:
@@ -341,6 +350,7 @@ func reset() -> void:
 	_finish_read(_list_generation)
 	_topic_generation += 1
 	_topics = []
+	_list_read = false
 	_topic = {}
 	_open_id = ""
 	_snapshots.clear()

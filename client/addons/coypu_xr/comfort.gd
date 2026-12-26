@@ -28,6 +28,8 @@ var snap_deg := SNAP_DEFAULT_DEG
 var smooth_turn := false
 var vignette_on := true
 var max_strength := MAX_STRENGTH
+## What the stick has turned the user by so far, in radians, positive to the left.
+var turned := 0.0
 
 var _armed := true
 ## The last three motion positions (float64, base-relative) and the frame times between them.
@@ -52,6 +54,7 @@ func update(rig: XrRig, input: XrInput, delta: float) -> void:
 		_armed = false
 	var angle := 0.0 if aiming else turn_for(input.axis(input.pointing).x, delta)
 	if angle != 0.0:
+		turned += angle
 		rig.turn_about_head(angle)
 	var strength := feed_motion(rig.motion_position64(), delta)
 	var node := rig.vignette()

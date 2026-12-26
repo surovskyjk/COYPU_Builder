@@ -70,6 +70,43 @@ Brýle si mezitím můžete sundat. Jedoucí vlak se zastaví a znovu ho rozjede
 počítače svůj vlastní pohled a čeká. Nasaďte si je znovu a prohlídka pokračuje sama: v kabině, při chůzi nebo u
 stolu, na místě, kde jste skončili, i s vaším měřením.
 
+## Průvodce
+
+**Ukažte mi, jak na to** vás naučí tlačítka. Příkaz **Spustit průvodce** na uvítacím panelu a na stránce **Nápověda**
+vás s nimi nechá dělat skutečné věci na vašem vlastním projektu. Má šest kapitol, každou na několik minut. Začněte
+kteroukoli z nich a skončete, kdy chcete.
+
+| Kapitola | Co v ní děláte |
+|---|---|
+| **U koleje** | Stojíte u koleje ve skutečné velikosti, přesunete se podél ní o 20 m od kruhu ke kruhu, otočíte se a vrátíte se pomocí **Vycentrovat**. |
+| **Jízda** | Vstoupíte do kabiny, rozjedete a zastavíte vlak, přesunete se do další zastávky a vystoupíte vedle vlaku. |
+| **Měření** | Změříte vzdálenost od kolejnice ke kolejnici, porovnáte ji se správnou hodnotou a vymažete ji. |
+| **Poznámka** | Označíte objekt nebo místo na zemi, zvolíte, čeho se poznámka týká, uložíte ji a uvidíte, kde zůstala. |
+| **Model** | Postavíte trať na stůl, posunete ji, otočíte, změníte její měřítko a přejdete na místo na modelu. |
+| **Pohodlí** | Vyzkoušíte otáčení, tmavé okraje, sezení a velikost textu a ponecháte si, co vám vyhovuje. |
+
+Jediná karta říká, co máte udělat, a ukazuje tlačítko tak, jak vypadá na vašem ovladači. Na co se máte dívat nebo
+mířit, je označené oranžově, a další tlačítko panelu má oranžový rámeček. Je-li označená věc mimo váš pohled, šipka na
+okraji karty ukazuje, kam se otočit.
+
+![Krok průvodce: karta s tlačítkem, které máte stisknout, a kruhy, na které se přesunete](../img/30-vr-tour.png)
+
+- **Krok skončí, až ho provedete**, a v obou rukou ucítíte slabé zavibrování. Čas se neměří. Uděláte-li nejdřív něco
+  jiného, karta počká.
+- **Přeskočit** přejde na další krok (celá přeskočená kapitola se nepočítá za hotovou), **Zpět** vrátí předchozí a
+  **Konec** průvodce zavře. Na každé kartě je také **Opustit VR**.
+- **Dokud se na kartu díváte, stojí na místě.** Je vedle toho, co máte vidět, na straně volné ruky. Když se od ní
+  odvrátíte, popojdete nebo si sednete, za chvíli k vám pomalu přijde.
+- **Brýle si můžete kdykoli sundat.** Průvodce pokračuje stejným krokem.
+- **Co v projektu není, to průvodce vynechá** a karta řekne proč: bez jízdy se soupravou není jízda v kabině, na
+  silnici nejsou kolejnice, které by se daly měřit, a do projektu otevřeného jen pro čtení nejde uložit poznámka.
+
+Projekt změní jen poznámka a poslední krok její kapitoly nabídne, že ji zase smaže, i s dalšími, které jste
+s průvodcem uložili. Když smazat nejde, karta to řekne a nabídku ponechá. Skončíte-li průvodce dřív, nabízí to seznam
+kapitol, dokud Builder nezavřete. **Měření** i **Poznámka** se na konci své kapitoly zase vypnou.
+
+Kdo se dívá na plochu počítače, vidí dole ve 3D pohledu kapitolu a krok.
+
 ## Co dělá které tlačítko
 
 V rukou vidíte oba ovladače. Popisek spojený s tlačítkem čárou říká, co tlačítko dělá. Popisky se ukazují
@@ -144,7 +181,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
 - **Nastavení**: volby z oddílu [Pro každého](#pro-každého) a doba vykreslování snímků za poslední sekundu,
   zvlášť pro grafickou kartu a pro procesor.
-- **Nápověda**: slovní popis tlačítek v právě zapnutém režimu a znovu **Ukažte mi, jak na to**.
+- **Nápověda**: slovní popis tlačítek v právě zapnutém režimu a znovu **Ukažte mi, jak na to** a **Spustit průvodce**.
 
 **Vycentrovat** a **Opustit VR** jsou dole na každé stránce. Šedé tlačítko použít nelze; když na něj namíříte
 paprsek, dozvíte se proč. Například **Kabina** potřebuje jízdu se soupravou načtenou na ploše počítače.
@@ -187,6 +224,8 @@ počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl může
 - Model zůstává vodorovný: otáčí se jen kolem svislé osy.
 - Vidět je jen část scény na stole a kolem něj. Vzdálenější části se skrývají po celých dlaždicích. Slunce se
   otáčí s modelem, takže stíny padají jako ve scéně.
+- Dokud je model na stole, 3D pohled na ploše počítače nepřijímá kliknutí, takže v něm nikdo nic omylem nenakreslí ani
+  neposune. Půdorys, podélný profil a panely fungují jako obvykle.
 - **Vycentrovat** postaví stůl znovu před vás, ať jste v místnosti kdekoli.
 
 **Kabina** nebo **Chůze** vás od stolu vrátí do skutečného měřítka; **Chůze** vás postaví na zem v místě,

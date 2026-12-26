@@ -579,6 +579,9 @@ msgstr[0] "%s objekt nebo díl nebyl změřen: jeho druh nemá žádnou míru, n
 msgstr[1] "%s objekty nebo díly nebyly změřeny: jejich druh nemá žádnou míru, nebo pod pilířem není terén"
 msgstr[2] "%s objektů nebo dílů nebylo změřeno: jejich druh nemá žádnou míru, nebo pod pilířem není terén"
 
+msgid "%s of %s"
+msgstr "%s z %s"
+
 msgid "%s of your changes was on a removed object and was dropped with it."
 msgid_plural "%s of your changes were on removed objects and were dropped with them."
 msgstr[0] "%s vaše změna byla na odebraném objektu a zanikla s ním."
@@ -972,6 +975,9 @@ msgstr "%s, odsazení %s, výška %s"
 msgid "%s, right"
 msgstr "%s, vpravo"
 
+msgid "%s, step %s of %s"
+msgstr "%s, krok %s z %s"
+
 msgid "%s, train %s"
 msgstr "%s, vlak %s"
 
@@ -1298,6 +1304,9 @@ msgstr "Linka musí mít alespoň dvě zastávky."
 
 msgid "A linked file in one of these folders is known in the project by the folder's name. Everyone in the team uses the same name and sets their own place for it, for example a network drive."
 msgstr "Připojený soubor v některé z těchto složek má v projektu jen název složky. Všichni v týmu používají stejný název a každý k němu nastaví své umístění, například síťový disk."
+
+msgid "A markup"
+msgstr "Poznámka"
 
 msgid "A mast that would stand on a platform or a structure on its track, or nearer to it than the clearance, is moved along the track."
 msgstr "Stožár, který by stál na nástupišti nebo stavebním objektu na své koleji, nebo k němu blíž, než je odstup, se posune podél koleje."
@@ -2208,6 +2217,9 @@ msgstr "Oba ovladače jsou vidět, ale software neříká, jaká mají tlačítk
 msgid "Both controllers are seen: %s."
 msgstr "Oba ovladače jsou vidět: %s."
 
+msgid "Both controllers: %s"
+msgstr "Oba ovladače: %s"
+
 msgid "Both directions"
 msgstr "Oba směry"
 
@@ -2619,6 +2631,9 @@ msgstr "Změny ve zdroji „%s“"
 msgid "Changes…"
 msgstr "Změny…"
 
+msgid "Chapter %s of %s: %s"
+msgstr "Kapitola %s z %s: %s"
+
 msgid "Check"
 msgstr "Kontrola"
 
@@ -2802,6 +2817,9 @@ msgstr "Zvolit obrázek…"
 msgid "Choose no vehicle"
 msgstr "Nezvolit žádné vozidlo"
 
+msgid "Choose on the panel what kind of markup it is, and one of the short texts."
+msgstr "Na panelu zvolte druh poznámky a jeden z krátkých textů."
+
 msgid "Choose one of the texts this parameter takes."
 msgstr "Zvolte jeden z textů, které tento parametr přijímá."
 
@@ -2852,6 +2870,9 @@ msgstr "Zvolte složku balíčku nebo jeho ZIP."
 
 msgid "Choose the program's file."
 msgstr "Zvolit soubor programu."
+
+msgid "Choose the size you read without effort. This card changes with it."
+msgstr "Zvolte velikost, kterou čtete bez námahy. Tato karta se mění s ní."
 
 msgid "Choose the track first."
 msgstr "Nejdřív vyberte kolej."
@@ -3083,6 +3104,12 @@ msgstr "Barva"
 
 msgid "Columns"
 msgstr "Sloupce"
+
+msgid "Come back to a good position"
+msgstr "Vraťte se na dobré místo"
+
+msgid "Comfort"
+msgstr "Pohodlí"
 
 msgid "Command line"
 msgstr "Příkazový řádek"
@@ -3459,6 +3486,9 @@ msgstr "DXF"
 msgid "DXF layer"
 msgstr "Hladina DXF"
 
+msgid "Dark edges in motion"
+msgstr "Tmavé okraje při pohybu"
+
 msgid "Dark edges in motion: off"
 msgstr "Ztmavení okrajů: ne"
 
@@ -3555,6 +3585,15 @@ msgstr "Smazat výkon, spoje ponechat"
 msgid "Delete the line…"
 msgstr "Smazat linku…"
 
+msgid "Delete the markup"
+msgstr "Smazat poznámku"
+
+msgid "Delete the markup the tour made"
+msgstr "Smazat poznámku z průvodce"
+
+msgid "Delete the markups the tour made (%s)"
+msgstr "Smazat poznámky z průvodce (%s)"
+
 msgid "Delete the selected stage. Undo brings it back."
 msgstr "Smaže vybranou etapu. Příkaz Zpět ji vrátí."
 
@@ -3629,6 +3668,9 @@ msgstr "Smaže spojení i jeho větve. Ctrl+Z je vrátí."
 
 msgid "Delete…"
 msgstr "Smazat…"
+
+msgid "Deleting…"
+msgstr "Mažu…"
 
 msgid "Density [per ha]"
 msgstr "Hustota [na ha]"
@@ -4158,6 +4200,9 @@ msgstr "Enter přejde na tento objekt v jeho variantě."
 msgid "Enter or a double-click goes to the chosen change: the later changes are undone, or the earlier ones redone."
 msgstr "Enter nebo dvojklik přejde na zvolenou změnu: pozdější změny se vrátí zpět, nebo se dřívější provedou znovu."
 
+msgid "Enter the cab"
+msgstr "Vstupte do kabiny"
+
 msgid "Enter the full path of the file, including its folder."
 msgstr "Zadejte úplnou cestu k souboru včetně složky."
 
@@ -4262,6 +4307,9 @@ msgstr "Všechny etapy"
 
 msgid "Every ticked layer needs a name."
 msgstr "Každá zaškrtnutá hladina potřebuje název."
+
+msgid "Everything here has its true size. Look at the orange marker: turn your head, or push the stick to the side."
+msgstr "Vše tu má skutečnou velikost. Podívejte se na oranžovou značku: otočte hlavu, nebo zatlačte páčku do strany."
 
 msgid "Everything is embedded in one project file. It needs no folder beside it, but it can be very large."
 msgstr "Vše je vloženo v jediném souboru projektu. Nepotřebuje vedle sebe žádnou složku, ale může být velmi velký."
@@ -4505,6 +4553,9 @@ msgstr "Filtrováno"
 
 msgid "Final: 512 samples, denoised"
 msgstr "Konečná: 512 vzorků, s odšuměním"
+
+msgid "Find it again"
+msgstr "Najděte ji"
 
 msgid "Finding"
 msgstr "Nález"
@@ -4752,6 +4803,9 @@ msgstr "Rastr GeoTIFF"
 msgid "Georeferenced image"
 msgstr "Georeferencovaný obraz"
 
+msgid "Get out"
+msgstr "Vystupte"
+
 msgid "Give a name."
 msgstr "Zadejte název."
 
@@ -4805,6 +4859,9 @@ msgstr "Pokračujte, až budete stát v prázdném prostoru softwaru %s a jeho o
 
 msgid "Go to"
 msgstr "Přejít"
+
+msgid "Go to the next stop"
+msgstr "Přesuňte se do další zastávky"
 
 msgid "Go to the view this comment was written in"
 msgstr "Přejde na pohled, ve kterém byl komentář napsán"
@@ -5070,6 +5127,15 @@ msgstr "Vyšší stupně spotřebují více grafické paměti."
 msgid "History"
 msgstr "Historie"
 
+msgid "Hold both grip buttons. Move your hands apart to enlarge the model, or around each other to turn it."
+msgstr "Držte obě boční tlačítka. Oddálením rukou model zvětšíte, kroužením kolem sebe ho otočíte."
+
+msgid "Hold the button %s for about a second. Do so whenever you feel lost or stand badly."
+msgstr "Podržte tlačítko %s asi sekundu. Udělejte to vždy, když se ztratíte nebo stojíte špatně."
+
+msgid "Hold the grip button of one controller and move your hand. The model goes with it."
+msgstr "Podržte boční tlačítko jednoho ovladače a pohněte rukou. Model se pohne s ní."
+
 msgid "Hold the grip buttons of both controllers. Move your hands apart to enlarge the model, and around each other to turn it."
 msgstr "Podržte boční tlačítka obou ovladačů. Oddálením rukou model zvětšíte, krouživým pohybem rukou kolem sebe ho otočíte."
 
@@ -5147,6 +5213,9 @@ msgstr "Jak obrázek leží na povrchu: pevně k zemi, podél koleje nebo komuni
 
 msgid "How they pass under a track, when two points lie on its two sides."
 msgstr "Jak kabely vedou pod kolejí, když dva body leží na jejích dvou stranách."
+
+msgid "How you turn"
+msgstr "Způsob otáčení"
 
 msgid "IFC"
 msgstr "IFC"
@@ -5529,6 +5598,9 @@ msgstr "Pohled"
 msgid "Join this region and the next one: this region's section over both."
 msgstr "Spojí tento úsek s následujícím: řez tohoto úseku platí pro oba."
 
+msgid "Jump along the track"
+msgstr "Přesuňte se podél koleje"
+
 msgid "Junction"
 msgstr "Kolejové spojení"
 
@@ -5580,6 +5652,9 @@ msgstr "Zachovat velikost výkresu"
 msgid "Keep the existing file"
 msgstr "Ponechat stávající soubor"
 
+msgid "Keep the markup"
+msgstr "Ponechat poznámku"
+
 msgid "Keep the project's"
 msgstr "Ponechat projektovou"
 
@@ -5588,6 +5663,9 @@ msgstr "Ponechat názvy zastávek"
 
 msgid "Keep them"
 msgstr "Ponechat je"
+
+msgid "Keep this"
+msgstr "Ponechat"
 
 msgid "Keeps the date with the project and checks again. Ctrl+Z takes it back."
 msgstr "Uloží datum do projektu a znovu spustí kontroly. Ctrl+Z to vrátí."
@@ -5943,6 +6021,9 @@ msgstr "Největší rozpětí"
 msgid "Look"
 msgstr "Vzhled"
 
+msgid "Look around"
+msgstr "Rozhlédněte se"
+
 msgid "Look for Blender and FFmpeg again, with the paths in Settings…."
 msgstr "Znovu vyhledá Blender a FFmpeg podle cest v okně Nastavení…."
 
@@ -6081,11 +6162,23 @@ msgstr "Značka"
 msgid "Mark followers under [s]"
 msgstr "Vyznačit následné vlaky pod [s]"
 
+msgid "Mark what you see"
+msgstr "Označte, co vidíte"
+
 msgid "Marks a place or an object as a review topic."
 msgstr "Označí místo nebo objekt připomínkou."
 
 msgid "Markup"
 msgstr "Poznámka"
+
+msgid "Markups are off."
+msgstr "Poznámky jsou vypnuté."
+
+msgid "Markups made by the tour: %s. Delete removes all of them."
+msgstr "Poznámky z průvodce: %s. Tlačítko Smazat odstraní všechny."
+
+msgid "Markups need an open project."
+msgstr "Poznámky potřebují otevřený projekt."
 
 msgid "Mast"
 msgstr "Stožár"
@@ -6162,6 +6255,9 @@ msgstr "Největší sklon komunikace u přejezdu"
 msgid "Measure"
 msgstr "Měření"
 
+msgid "Measure between the rails"
+msgstr "Změřte vzdálenost kolejnic"
+
 msgid "Measure distances, paths, areas and offsets in the 3D or the plan view, snapped to tracks, structure ends and objects. Esc cancels, a second Esc leaves."
 msgstr "Měří vzdálenosti, lomené čáry, plochy a odsazení ve 3D nebo v půdorysném pohledu, s přichycením ke kolejím, koncům stavebních objektů a objektům. Esc zruší, druhý Esc ukončí."
 
@@ -6170,6 +6266,12 @@ msgstr "Měření je ukončeno."
 
 msgid "Measure from here"
 msgstr "Měřit odsud"
+
+msgid "Measuring"
+msgstr "Měření"
+
+msgid "Measuring is off."
+msgstr "Měření je vypnuté."
 
 msgid "Medium Vegetation"
 msgstr "Střední vegetace"
@@ -6372,6 +6474,12 @@ msgstr "Přesunout jeho objekty do"
 msgid "Move the drawing"
 msgstr "Posunout výkres"
 
+msgid "Move the model"
+msgstr "Posuňte model"
+
+msgid "Move the place you want under the ring in the middle of the table. Then press Walk on the panel."
+msgstr "Posuňte model tak, aby místo, kam chcete, bylo pod kroužkem uprostřed stolu. Pak na panelu stiskněte Chůze."
+
 msgid "Move the pointer and click to put the object down. Esc leaves it where it was."
 msgstr "Pohněte ukazatelem a kliknutím objekt položte. Esc ho nechá, kde byl."
 
@@ -6506,6 +6614,9 @@ msgstr "Nová…"
 
 msgid "Next"
 msgstr "Další"
+
+msgid "Next chapter"
+msgstr "Další kapitola"
 
 msgid "Next stop (Ctrl+Right)"
 msgstr "Další zastavení (Ctrl+šipka vpravo)"
@@ -6882,6 +6993,9 @@ msgstr "Neumístěno"
 msgid "Not placed: %s"
 msgstr "Neumístěno: %s"
 
+msgid "Not possible here: %s."
+msgstr "Tady nejde: %s."
+
 msgid "Not recorded"
 msgstr "Nezaznamenáno"
 
@@ -7062,6 +7176,9 @@ msgstr "Ve skutečnosti %s, o %s mm víc než v mapě"
 msgid "On the ground %s, %s mm shorter than on the map"
 msgstr "Ve skutečnosti %s, o %s mm méně než v mapě"
 
+msgid "On the track"
+msgstr "U koleje"
+
 msgid "One ZIP file"
 msgstr "Jeden soubor ZIP"
 
@@ -7229,6 +7346,24 @@ msgstr "Otevře složku, do které se protokol zapsal"
 
 msgid "Open the panel"
 msgstr "Otevřete panel"
+
+msgid "Open the panel and press %s among the places. The train is there at once."
+msgstr "Otevřete panel a mezi místy stiskněte %s. Vlak tam bude hned."
+
+msgid "Open the panel and press Table. The line becomes a model before you."
+msgstr "Otevřete panel a stiskněte Stůl. Z trati bude model před vámi."
+
+msgid "Open the panel and press Walk. You will stand on the ground beside the train."
+msgstr "Otevřete panel a stiskněte Chůze. Budete stát na zemi vedle vlaku."
+
+msgid "Open the panel with the button %s, then point at Cab and pull the trigger. You will sit at the driver's place."
+msgstr "Tlačítkem %s otevřete panel, namiřte na Kabina a stiskněte spoušť. Usednete na místo strojvedoucího."
+
+msgid "Open the panel, press Tools, then Markup. A markup keeps a place, a short text and a picture of your view."
+msgstr "Otevřete panel, stiskněte Nástroje a pak Poznámka. Poznámka uchová místo, krátký text a obrázek vašeho pohledu."
+
+msgid "Open the panel, press Tools, then Measure. After that, each pull of the trigger sets a point."
+msgstr "Otevřete panel, stiskněte Nástroje a pak Měření. Každé stisknutí spouště potom zadá bod."
 
 msgid "Open the rule's dialog on this generator: its ranges, options and parameters, applied as one undo step."
 msgstr "Otevře dialog pravidla s tímto systémem: úseky, volby a parametry se použijí v jednom kroku historie."
@@ -7692,6 +7827,15 @@ msgstr "Namiřte a stiskněte"
 msgid "Point at a spot and pull the trigger for point A."
 msgstr "Ukažte na místo a stiskněte spoušť pro bod A."
 
+msgid "Point at the framed object and pull the trigger."
+msgstr "Namiřte na orámovaný objekt a stiskněte spoušť."
+
+msgid "Point at the ring on the ground and pull the trigger."
+msgstr "Namiřte na kroužek na zemi a stiskněte spoušť."
+
+msgid "Point at the top of one marked rail and pull the trigger. Then do the same on the other rail."
+msgstr "Namiřte na temeno jedné označené kolejnice a stiskněte spoušť. Totéž udělejte na druhé kolejnici."
+
 msgid "Point class"
 msgstr "Třída bodů"
 
@@ -7797,6 +7941,9 @@ msgstr "Předvolba"
 msgid "Press"
 msgstr "Stisknout"
 
+msgid "Press Save on the panel. The markup becomes a review topic of the project."
+msgstr "Na panelu stiskněte Uložit. Z poznámky bude připomínka k revizi v projektu."
+
 msgid "Press Test the connection, then put the headset on within %s seconds."
 msgstr "Stiskněte Vyzkoušet připojení a do %s sekund si nasaďte brýle."
 
@@ -7806,8 +7953,14 @@ msgstr "Stiskněte v bodě, kterého se poznámka týká, a táhněte tam, kde m
 msgid "Press me"
 msgstr "Stiskněte mě"
 
+msgid "Press the button %s again. The train stops at once."
+msgstr "Stiskněte znovu tlačítko %s. Vlak se hned zastaví."
+
 msgid "Press the button %s, or the menu button, to close this panel. Press it again to open it at your wrist."
 msgstr "Stiskem tlačítka %s nebo tlačítka nabídky panel zavřete. Dalším stiskem ho otevřete u zápěstí."
+
+msgid "Press the button %s. The train starts, and you ride with it."
+msgstr "Stiskněte tlačítko %s. Vlak se rozjede a vy s ním."
 
 msgid "Presses the button the ray points at."
 msgstr "Stiskne tlačítko, na které míří paprsek."
@@ -7881,8 +8034,14 @@ msgstr "Publikováno"
 msgid "Push the stick forward and hold it. Aim the arc at the ground, then let the stick go. Turning the stick chooses which way you will face."
 msgstr "Zatlačte páčku dopředu a držte ji. Namiřte oblouk na zem a páčku pusťte. Natočením páčky zvolíte, kterým směrem se budete dívat."
 
+msgid "Push the stick forward, aim at the nearest ring and let the stick go. Follow the rings for %s."
+msgstr "Zatlačte páčku dopředu, namiřte na nejbližší kruh a páčku pusťte. Pokračujte po kruzích %s."
+
 msgid "Push the stick to the side, then let it go. Each push turns you by a fixed angle."
 msgstr "Zatlačte páčku do strany a pusťte ji. Každé zatlačení vás otočí o stálý úhel."
+
+msgid "Push the stick to the side, then let it go. You turn, and the place you stand on stays the same."
+msgstr "Zatlačte páčku do strany a pusťte ji. Otočíte se a zůstanete stát na stejném místě."
 
 msgid "Put a vehicle of the built-in catalogue into the project, so that it can run here"
 msgstr "Vloží do projektu vozidlo z vestavěného katalogu, aby tu mohlo jet"
@@ -7904,6 +8063,9 @@ msgstr "Nasaďte si brýle pro VR. Prohlídka začne, jakmile budou připravené
 
 msgid "Put the label back where the composer places it."
 msgstr "Vrátí popisek tam, kam ho umístilo skládání listu."
+
+msgid "Put the line on a table"
+msgstr "Postavte trať na stůl"
 
 msgid "Put the point on the track's axis: offset 0."
 msgstr "Dá bod na osu koleje: odsazení 0."
@@ -8015,6 +8177,9 @@ msgstr "Načíst do otevřeného jízdního řádu"
 
 msgid "Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."
 msgstr "Načte PI a VPI návrhu ze souborů CSV: jako nový návrh, nebo místo bodů vybraného návrhu."
+
+msgid "Read the result and clear it"
+msgstr "Přečtěte výsledek a vymažte ho"
 
 msgid "Read-only. A typical value is one no cited source gives: check it before relying on it."
 msgstr "Jen pro čtení. Typická hodnota je ta, kterou žádný uvedený zdroj nedává: než se na ni spolehnete, ověřte ji."
@@ -8577,6 +8742,9 @@ msgstr "Uložit změny v projektu %s?"
 msgid "Save corridor envelope"
 msgstr "Uložit obálku koridoru"
 
+msgid "Save it"
+msgstr "Uložte ji"
+
 msgid "Save the IFC file"
 msgstr "Uložit soubor IFC"
 
@@ -8627,6 +8795,9 @@ msgstr "Ukládá se %s…"
 
 msgid "Saving the markup…"
 msgstr "Poznámka se ukládá…"
+
+msgid "Say what it is about"
+msgstr "Řekněte, čeho se týká"
 
 msgid "Scale"
 msgstr "Měřítko"
@@ -9078,8 +9249,14 @@ msgstr "Značky od okraje komunikace"
 msgid "Single slip"
 msgstr "Jednoduchá křižovatková výhybka"
 
+msgid "Sitting or standing"
+msgstr "Vsedě, nebo vestoje"
+
 msgid "Sitting raises your eyes to the height of a standing person."
 msgstr "Vsedě se oči zvednou do výšky stojícího člověka."
+
+msgid "Sitting raises your eyes to the height of a standing person. Choose what you are doing now."
+msgstr "Vsedě vám Builder zvedne oči do výšky stojícího člověka. Zvolte, jak jste teď."
 
 msgid "Sitting: the eyes are raised to standing height"
 msgstr "Vsedě: oči se zvednou do výšky stojícího člověka"
@@ -9087,8 +9264,14 @@ msgstr "Vsedě: oči se zvednou do výšky stojícího člověka"
 msgid "Size"
 msgstr "Velikost"
 
+msgid "Size of the text"
+msgstr "Velikost textu"
+
 msgid "Skew"
 msgstr "Šikmost"
+
+msgid "Skip"
+msgstr "Přeskočit"
 
 msgid "Skip this step"
 msgstr "Přeskočit tento krok"
@@ -9264,6 +9447,9 @@ msgstr "Začátek historie"
 msgid "Start the stations at the line's other end"
 msgstr "Začít staničení na druhém konci čáry"
 
+msgid "Start the train"
+msgstr "Rozjeďte vlak"
+
 msgid "Starting…"
 msgstr "Spouští se…"
 
@@ -9380,6 +9566,9 @@ msgstr "Zastaví právě vykreslovaný výstup a zahodí čekající. Nezůstane
 
 msgid "Stop the test"
 msgstr "Zastavit test"
+
+msgid "Stop the train"
+msgstr "Zastavte vlak"
 
 msgid "Stopped; nothing was changed."
 msgstr "Zastaveno; nic se nezměnilo."
@@ -9498,6 +9687,15 @@ msgstr "Okolí"
 msgid "Switch heating"
 msgstr "Ohřev výhybek"
 
+msgid "Switch it on"
+msgstr "Zapnout"
+
+msgid "Switch markups on"
+msgstr "Zapněte poznámky"
+
+msgid "Switch measuring on"
+msgstr "Zapněte měření"
+
 msgid "Switched to the variant “%s”."
 msgstr "Přepnuto na variantu „%s“."
 
@@ -9528,6 +9726,9 @@ msgstr "Tabulka (CSV)"
 msgid "Table of"
 msgstr "Tabulka"
 
+msgid "Take me there"
+msgstr "Přesunout mě tam"
+
 msgid "Take the middle of a terrain, imagery or drawing file"
 msgstr "Převzít střed souboru s terénem, snímky nebo výkresem"
 
@@ -9539,6 +9740,9 @@ msgstr "Vezme bod skenu nebo fotogrammetrického modelu pod kurzorem s jeho vlas
 
 msgid "Take the times"
 msgstr "Převzít časy"
+
+msgid "Take the tour"
+msgstr "Spustit průvodce"
 
 msgid "Take the trips out of their duty"
 msgstr "Vyjmout spoje z výkonu"
@@ -9630,6 +9834,9 @@ msgstr "Tato trasa už v projektu není. Zavřete okno, znovu ho otevřete a zvo
 msgid "That is not an attach point here. Drop the part on one of the points shown."
 msgstr "Tady není bod připojení. Pusťte díl na některý ze zobrazených bodů."
 
+msgid "That is the ground behind it. Press Cancel on the panel and aim at the frame, or Skip to keep this place."
+msgstr "To je zem za ním. Na panelu stiskněte Zrušit a namiřte na rámeček, nebo místo ponechte tlačítkem Přeskočit."
+
 msgid "That is too much to paste at once."
 msgstr "Tolik buněk najednou vložit nelze."
 
@@ -9638,6 +9845,12 @@ msgstr "Tento výstupní souřadnicový systém nelze použít. Zadejte kód EPS
 
 msgid "That value is refused: give a number with its unit, such as 8 m, or an expression of the assembly's parameters, such as mast_height + 0.5 m. The old value stays."
 msgstr "Hodnota byla odmítnuta: zadejte číslo s jednotkou, například 8 m, nebo výraz z parametrů sestavy, například mast_height + 0.5 m. Zůstává stará hodnota."
+
+msgid "That was %s. Set both points anew, straight across from rail to rail."
+msgstr "To bylo %s. Zadejte oba body znovu, kolmo od kolejnice ke kolejnici."
+
+msgid "That was the tour. Each chapter stays on the panel's Help page."
+msgstr "To byl celý průvodce. Kapitoly najdete na panelu na stránce Nápověda."
 
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
 msgstr "3D pohled vyplní okno a panely se nad ním vznášejí jako průsvitné karty."
@@ -10026,6 +10239,9 @@ msgstr "Vlastní barvy výkresu"
 msgid "The duty's length"
 msgstr "Délka výkonu"
 
+msgid "The edges of the view darken while a ride or a smooth turn moves you. It helps against feeling sick."
+msgstr "Když vás jízda nebo plynulé otáčení unáší, okraje pohledu ztmavnou. Pomáhá to proti nevolnosti."
+
 msgid "The edit is not possible."
 msgstr "Úprava není možná."
 
@@ -10191,6 +10407,9 @@ msgstr "Svah násypu je strmější než maximum"
 msgid "The first frame, counted from 0."
 msgstr "První snímek, počítáno od 0."
 
+msgid "The first point is set. Now the other rail."
+msgstr "První bod je zadaný. Teď druhá kolejnice."
+
 msgid "The folder for the linked files"
 msgstr "Složka pro připojené soubory"
 
@@ -10310,6 +10529,9 @@ msgstr "Brýle byly nalezeny, ale software pro VR odmítl ukázat obraz. Zavřet
 
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr "Brýle pro VR nejsou připravené. Nasaďte si je, probuďte je a zkuste to znovu."
+
+msgid "The headset shows the model on a table, so nothing can be drawn or moved in the 3D view. Go to the track or into the cab first."
+msgstr "Brýle ukazují model na stole, proto ve 3D pohledu nejde nic kreslit ani posouvat. Nejdřív přejděte ke koleji nebo do kabiny."
 
 msgid "The headset works.\nBuilder has found it."
 msgstr "Brýle fungují.\nBuilder je našel."
@@ -10554,6 +10776,15 @@ msgstr "Příručka: %s"
 msgid "The mapping table"
 msgstr "Převodní tabulka"
 
+msgid "The markup is deleted."
+msgstr "Poznámka je smazaná."
+
+msgid "The markup stays in the project."
+msgstr "Poznámka zůstává v projektu."
+
+msgid "The markup was not deleted. Try again, or keep it."
+msgstr "Poznámka se nesmazala. Zkuste to znovu, nebo ji ponechte."
+
 msgid "The masts between two stations stand at another offset from the track centre than the rule's mast offset."
 msgstr "Stožáry mezi dvěma staničeními stojí v jiném odsazení od osy koleje, než určuje pravidlo."
 
@@ -10562,6 +10793,12 @@ msgstr "Odsazení stožárů od osy koleje v tomto úseku, v metrech."
 
 msgid "The measurement could not be made."
 msgstr "Měření se nepodařilo provést."
+
+msgid "The measurement is cleared. Press Next to go on."
+msgstr "Měření je vymazané. Pokračujte tlačítkem Další."
+
+msgid "The model"
+msgstr "Model"
 
 msgid "The model has no triangles to import."
 msgstr "Model nemá trojúhelníky, které by šlo importovat."
@@ -10640,6 +10877,9 @@ msgstr "Nový název:"
 
 msgid "The new title:"
 msgstr "Nový název:"
+
+msgid "The next one is %s. Go on now, or take it later from the panel's Help page."
+msgstr "Další je %s. Pokračujte hned, nebo ji spusťte později na panelu na stránce Nápověda."
 
 msgid "The node {node} joins {degree} links but is no junction."
 msgstr "Uzel {node} spojuje hrany (počet {degree}), ale není spojením."
@@ -10961,6 +11201,9 @@ msgstr "Rozlišení obrázků PNG v bodech na palec."
 
 msgid "The ribbon's tabs"
 msgstr "Karty pásu karet"
+
+msgid "The ride"
+msgstr "Jízda"
 
 msgid "The road design that crosses the track."
 msgstr "Návrh komunikace, která kříží kolej."
@@ -11295,6 +11538,9 @@ msgstr "Osová vzdálenost kolejí se v délce spojky mění o {variation} m."
 msgid "The tracks “{main}” and “{second}” do not cross near {station}."
 msgstr "Koleje „{main}“ a „{second}“ se poblíž {station} nekříží."
 
+msgid "The train stands. Press the button %s to start it, and once more to stop it."
+msgstr "Vlak stojí. Tlačítkem %s ho rozjeďte a dalším stisknutím zastavte."
+
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Rozestup stromů musí být od 3 do 30 m"
 
@@ -11415,6 +11661,9 @@ msgstr "Na nástupišti není do {within} od {station}, kde má položka stát, 
 msgid "There is no junction “{id}” in the active variant."
 msgstr "V aktivní variantě není spojení „{id}“."
 
+msgid "There is no line here. Load an alignment on the desktop first."
+msgstr "Není tu žádná trať. Nejdřív načtěte trasu na ploše počítače."
+
 msgid "There is no network of the mode “{mode}”."
 msgstr "Pro druh dopravy „{mode}“ není žádná síť."
 
@@ -11480,6 +11729,12 @@ msgstr "Tuto buňku tady změnit nelze."
 
 msgid "This change cannot be undone; earlier changes are kept as they are."
 msgstr "Tuto změnu nelze vrátit; dřívější změny zůstávají, jak jsou."
+
+msgid "This chapter ends here"
+msgstr "Kapitola tady končí"
+
+msgid "This chapter is done"
+msgstr "Kapitola je hotová"
 
 msgid "This computer does not know where it is."
 msgstr "Tento počítač nezná jeho umístění."
@@ -11550,6 +11805,12 @@ msgstr "Trasa nemá oblouky."
 msgid "This line has no gradient."
 msgstr "Trasa nemá sklon."
 
+msgid "This line has no rails to measure between."
+msgstr "Tato trať nemá kolejnice, mezi kterými by se dalo měřit."
+
+msgid "This line is too short to jump along, so that step is left out."
+msgstr "Tato trať je na přesouvání příliš krátká, proto je krok vynechán."
+
 msgid "This looks wrong"
 msgstr "Tohle nevypadá dobře"
 
@@ -11577,6 +11838,9 @@ msgstr "Tento projekt nemá polohu, proto návrh leží v E 0, N 0, ne na mapě.
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr "Projekt obsahuje data OpenStreetMap (ODbL 1.0): když ho budete sdílet, tato část zůstává pod licencí ODbL."
 
+msgid "This project is open read-only, so no markup can be saved."
+msgstr "Projekt je otevřený jen pro čtení, proto nejde uložit poznámku."
+
 msgid "This reader takes only one kind. To import these files as the other kind, go back to the Source step."
 msgstr "Toto čtení bere jen jeden druh. Chcete-li soubory importovat jako druhý, vraťte se na krok Zdroj."
 
@@ -11592,11 +11856,23 @@ msgstr "Jen tento úsek: změna je přepsaný parametr úseku. Všechny úseky: 
 msgid "This run has no alignment."
 msgstr "Tato jízda nemá trasu."
 
+msgid "This run has no other stop, so that step is left out."
+msgstr "Tato jízda nemá další zastávku, proto je krok vynechán."
+
 msgid "This run has no trainset."
 msgstr "Tato jízda nemá soupravu."
 
 msgid "This source has no file of its own."
 msgstr "Tento zdroj nemá vlastní soubor."
+
+msgid "This step is done at the table."
+msgstr "Tento krok se dělá u stolu."
+
+msgid "This step is done beside the track."
+msgstr "Tento krok se dělá vedle koleje."
+
+msgid "This step is done in the cab."
+msgstr "Tento krok se dělá v kabině."
 
 msgid "This variant has no sheets yet. Generate set… on the Drawings tab draws an alignment's set."
 msgstr "Tato varianta zatím nemá listy. Příkaz Vytvořit sadu… na kartě Výkresy nakreslí sadu trasy."
@@ -11766,6 +12042,12 @@ msgstr "Sejmutí ornice"
 msgid "Total"
 msgstr "Celkem"
 
+msgid "Tour, %s: %s"
+msgstr "Průvodce, %s: %s"
+
+msgid "Tour, %s: done"
+msgstr "Průvodce, %s: hotovo"
+
 msgid "Track"
 msgstr "Kolej"
 
@@ -11880,6 +12162,12 @@ msgstr "Otočení [°]"
 msgid "Turn and scale the model"
 msgstr "Otočte a zvětšete model"
 
+msgid "Turn it and scale it"
+msgstr "Otočte ho a změňte měřítko"
+
+msgid "Turn on the spot"
+msgstr "Otočte se na místě"
+
 msgid "Turn the axes"
 msgstr "Otočit osy"
 
@@ -11897,6 +12185,9 @@ msgstr "Otočit půdorys o čtvrt otáčky po směru hodin"
 
 msgid "Turn: %s°"
 msgstr "Otočení: %s°"
+
+msgid "Turning by steps is the calmest. Change it with the first button, and try it with the stick."
+msgstr "Otáčení po krocích je nejklidnější. Změňte ho prvním tlačítkem a vyzkoušejte páčkou."
 
 msgid "Turning with the stick"
 msgstr "Otáčení páčkou"
@@ -12227,6 +12518,9 @@ msgstr "Počkejte, až se dokončí poslední změna."
 
 msgid "Walk"
 msgstr "Chůze"
+
+msgid "Walk to a place on it"
+msgstr "Přejděte na místo na modelu"
 
 msgid "Walking"
 msgstr "Chůze"
@@ -12639,11 +12933,23 @@ msgstr "Ano"
 msgid "You can press Enter VR now. One thing would make it run better: %s"
 msgstr "Už můžete stisknout Vstoupit do VR. Lepší bude ještě jedna věc: %s"
 
+msgid "You measured %s: the rails are %s apart inside, and %s between their middles. Press Clear on the panel, under Tools, then Next."
+msgstr "Naměřili jste %s: mezi vnitřními hranami kolejnic je %s, mezi jejich osami %s. Na panelu v Nástrojích stiskněte Vymazat, pak Další."
+
+msgid "You skipped this chapter"
+msgstr "Kapitolu jste přeskočili"
+
+msgid "You try each thing yourself, on this project. Begin with any chapter, and end whenever you like."
+msgstr "Všechno si sami vyzkoušíte na tomto projektu. Začněte kteroukoli kapitolou a skončete, kdy chcete."
+
 msgid "Your changes to removed objects"
 msgstr "Vaše změny na odebraných objektech"
 
 msgid "Your comfort"
 msgstr "Vaše pohodlí"
+
+msgid "Your markup has a marker in the model now. On the desktop it is on the Review tab, under Topics."
+msgstr "Poznámka má teď v modelu značku. Na ploše počítače ji najdete na kartě Kontrola mezi připomínkami."
 
 msgid "Your name"
 msgstr "Vaše jméno"
@@ -12960,11 +13266,23 @@ msgstr "bez dat terénu (např. voda)"
 msgid "no limit"
 msgstr "bez omezení"
 
+msgid "no line"
+msgstr "chybí trať"
+
 msgid "no node"
 msgstr "žádný uzel"
 
+msgid "no open project"
+msgstr "chybí otevřený projekt"
+
+msgid "no rails"
+msgstr "chybí kolejnice"
+
 msgid "no reply to '%s' within %ss"
 msgstr "na dotaz „%s“ nepřišla odpověď do %s s"
+
+msgid "no run"
+msgstr "chybí jízda"
 
 msgid "not connected to backend"
 msgstr "výpočetní část není připojena"
@@ -12992,6 +13310,9 @@ msgstr "jedna z jeho mezí"
 
 msgid "open end"
 msgstr "volný konec"
+
+msgid "open read-only"
+msgstr "projekt jen pro čtení"
 
 msgid "origin"
 msgstr "původ"

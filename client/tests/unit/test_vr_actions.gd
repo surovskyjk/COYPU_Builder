@@ -68,6 +68,16 @@ func test_the_face_buttons_have_the_letters_the_texts_say() -> void:
 	assert_str(bound["menu_button"]["left"]).contains("/input/menu/")
 
 
+## The drawn controller, on the card and in the hand, is the real one's likeness: the stick on the outer side, the buttons on the inner.
+func test_the_controller_is_drawn_as_the_real_one_is() -> void:
+	var places := XrHandModel.PLACES
+	for button: StringName in [XrActions.LOWER, XrActions.UPPER]:
+		assert_float((places[button] as Vector3).x).is_less(-0.004)
+		assert_float((places[XrActions.STICK] as Vector3).x).is_greater(0.004)
+	assert_float((places[XrActions.UPPER] as Vector3).z).is_less((places[XrActions.LOWER] as Vector3).z)
+	assert_float((places[XrActions.MENU] as Vector3).z).is_greater((places[XrActions.STICK] as Vector3).z)
+
+
 func test_every_action_has_its_texts_and_a_place_on_the_controller() -> void:
 	for row in XrActions.TABLE:
 		assert_str(XrActions.label(row["id"])).override_failure_message(String(row["id"])).is_not_empty()

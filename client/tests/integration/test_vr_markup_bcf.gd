@@ -15,6 +15,7 @@ extends GdUnitTestSuite
 ##
 ## `after()` shuts the backend down and drops the Session's caches (F189).
 
+const _Main := preload("res://scene/main.gd")
 const _PROJECTS_VARIABLE := "COYPU_TEST_SMOKE_PROJECTS"
 const _PROJECT_A := "kralupy_smoke_a.coypub"
 const _PROJECT_B := "kralupy_smoke_b.coypub"
@@ -276,6 +277,80 @@ func test_a_desktop_topic_appears_and_disappears_as_a_marker() -> void:
 	assert_str(deleted.type).is_equal("res")
 	assert_bool(await _until(func() -> bool: return _markers.marker(topic_id) == null)).append_failure_message(
 		"the deleted topic's marker stayed").is_true()
+
+
+# --- the tour's chapter (T-325) -----------------------------------------------------------------------------------------
+
+## What the app offers the tour to mark are the project's masts: a frame round the pole's foot, whose middle a ray picks as that mast.
+func test_the_app_offers_the_projects_masts_to_the_tour() -> void:
+	if not _ready_or_fail():
+		return
+	var layer: ObjectLayer = auto_free(ObjectLayer.new())
+	_world.add_child(layer)
+	layer.setup(Backend.request, ObjectMeshes.new(Backend.request), func(_ref: String) -> String: return "structure_part")
+	await layer.refresh()
+	assert_bool(await _until(func() -> bool: return not layer.box_of(_mast_id).is_empty())).is_true()
+	var offered := _Main.xr_tour_objects_in(layer, _mast_at)
+	assert_int(offered.size()).is_greater(0)
+	if offered.is_empty():
+		return
+	var middle: PackedFloat64Array = offered[0]["at"]
+	var from := Origin.local_of(Origin.offset64(middle, Vector3(6.0, 1.0, 5.0)))
+	var hit := layer.pick_ray(from, (Origin.local_of(middle) - from).normalized(), 50.0)
+	assert_str(String(hit.get("id", ""))).is_equal(String(offered[0]["id"]))
+
+
+## The tour's chapter on markups with the user's own hands: the framed mast, a kind and a text, Save. The topic is in the project, its
+## marker stands at the mast, and the tour deletes it again.
+func test_the_tours_markup_is_a_topic_and_is_deleted_again() -> void:
+	if not _ready_or_fail():
+		return
+	await _markers.set_shown(true)
+	var project := await Backend.request("project.get", {})
+	var line := await Session.fetch_alignment_table(String((project.result["alignments"] as Array)[0]["alignment_id"]))
+	_rig.bind_subject(null, null, line)
+	var user := TourUser.new(_rig, _mock, get_tree())
+	user.after_frame = _tool.update
+	var tour := _rig.tour()
+	var height := _mast_at[1] - _foot[1]
+	tour.setup(_tool, func() -> ReviewSession: return _review, func(_at: PackedFloat64Array) -> Array:
+		return [{"id": _mast_id, "at": _mast_at, "size": Vector3(2.0, 2.0 * height, 2.0), "basis": Basis()}], Callable())
+	user.rest()
+	user.look(0.0, 0.0)
+	tour.start(_rig, XrTourChapters.Chapter.REMARK)
+	user.frames(5)
+	assert_bool(await user.follow_hint("Markup")).is_true()
+	user.go_on()
+	assert_int(tour.step()).is_equal(XrTourChapters.Step.MARK)
+	user.close_panel()
+	user.aim_at(user.tracking_of(_mast_at))
+	user.frames(1)
+	user.pull()
+	user.rest()
+	user.go_on()
+	assert_int(tour.step()).is_equal(XrTourChapters.Step.FILL)
+	var page := _rig.panel().ui().markup_page()
+	if not _rig.panel().visible:
+		user.hold(user.holding(), &"by_button")
+	assert_bool(await user.press_on(_rig.panel(), page.button_of(XrMarkupTool.COMMENT))).is_true()
+	assert_bool(await user.press_on(_rig.panel(), page.button_of("markup.note_for_later"))).is_true()
+	user.go_on()
+	assert_int(tour.step()).is_equal(XrTourChapters.Step.SAVE)
+	assert_bool(await user.press_on(_rig.panel(), page.button("Save"))).is_true()
+	assert_bool(await _until(func() -> bool: return not tour.steps().remarks().is_empty())).is_true()
+	var topic := tour.steps().remarks()[-1]
+	user.go_on()
+	assert_int(tour.step()).is_equal(XrTourChapters.Step.SEE)
+	var listed: Array = (await Backend.request("review.list", {})).result.get("topics", [])
+	assert_int(listed.size()).is_equal(1)
+	assert_str(String(listed[0]["id"])).is_equal(topic)
+	assert_bool(await _until(func() -> bool: return _markers.marker(topic) != null)).is_true()
+	assert_bool(await user.press_action(&"delete")).is_true()
+	assert_bool(await _until(func() -> bool: return _markers.marker(topic) == null)).is_true()
+	assert_array((await Backend.request("review.list", {})).result.get("topics", [])).is_empty()
+	user.go_on()
+	assert_bool(tour.is_chapter_done()).is_true()
+	assert_bool(_tool.is_on()).is_false()
 
 
 # --- acceptance 5 ---------------------------------------------------------------------------------------------------

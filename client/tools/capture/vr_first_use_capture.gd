@@ -204,9 +204,10 @@ func _shot(shot: String, about: Vector3) -> void:
 	var centre := (at * 0.5 + Vector2(0.5, 0.5)) * Vector2(image.get_size())
 	var corner := (Vector2i(centre) - CROP / 2).clamp(Vector2i.ZERO, image.get_size() - CROP)
 	image.convert(Image.FORMAT_RGB8)
+	var lit := CaptureDriver.lit_share(image)
 	var file := "%s.png" % shot
 	var saved := image.get_region(Rect2i(corner, CROP)).save_png(_driver._out_dir.path_join(file))
 	image.resize(image.get_width() / 2, image.get_height() / 2, Image.INTERPOLATE_BILINEAR)
 	image.save_png(_driver._out_dir.path_join("%s_eye.png" % shot))
 	_driver._manifest_shots.append({"name": shot, "file": file, "camera": "vr", "ui": "hidden", "source_boundaries": false, "attribution": ""})
-	_driver._record_check(CHECK, shot + "_saved", saved == OK, {"file": file})
+	_driver._record_check(CHECK, shot + "_saved", saved == OK and lit >= CaptureDriver.LIT_SHARE, {"file": file, "lit": snappedf(lit, 0.001)})

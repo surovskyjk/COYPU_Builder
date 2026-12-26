@@ -10,7 +10,9 @@ extends RefCounted
 ## **The model.** The world point at the table's centre is the focus: by default the head's ground point in the cab or the walk, or
 ## the desktop view's centre. Entering calls `Origin.shift_to(focus)`, so the model is drawn around the render origin. The world node is
 ## the only node transformed (ADR 0026 §3): `translate(table_top) · rotate_y(yaw) · scale(1 / denominator) · translate(−focus_render)`
-## ([method TableGesture.world_transform]). The scale starts at 1 : [constant TableGesture.DEFAULT_DENOMINATOR].
+## ([method TableGesture.world_transform]). The scale starts at 1 : [constant TableGesture.DEFAULT_DENOMINATOR]. The layers the editors
+## hang beside the world node (the objects, the structures, the junctions, the cables: [method layers_beside]) take the same transform, so
+## they stand on the table with the track (T-325).
 ##
 ## **The viewer** stays in the room. The room is laid at the 3D view's own origin, turned to the viewer's yaw, so the room's numbers stay
 ## small: the model's map multiplies them by the denominator. The XR origin is a child of the world node, so its transform there is the
@@ -38,6 +40,8 @@ const TOP_CLEARANCE_M := 0.002
 ## The list of placed nodes is walked again this often: a node placed meanwhile is classified from the next walk.
 const RESCAN_S := 0.25
 const TABLE_COLOUR := Color(0.36, 0.33, 0.3)
+## Draws the table behind everything else, so the model's low ground is never under its top (T-325).
+const TABLE_SHADER := preload("res://addons/coypu_xr/modes/table_top.gdshader")
 
 var _gesture := TableGesture.new()
 var _room := Transform3D.IDENTITY
@@ -45,6 +49,7 @@ var _table_basis := Basis()
 var _table_node: MeshInstance3D
 var _world: Node3D
 var _active := false
+var _beside: Array[Node3D] = []  # the layers beside the world node, given its transform
 var _candidates: Array = []
 var _since_scan := INF
 var _hidden := {}  # instance id -> node this mode hid
@@ -130,6 +135,7 @@ func enter(rig: XrRig, focus_at: PackedFloat64Array, sun: DirectionalLight3D) ->
 		_shadow_base = _sun.directional_shadow_max_distance
 		_shadow_written = -1.0
 	_candidates = []
+	_beside = layers_beside(_world)
 	_since_scan = INF
 	_hidden.clear()
 	_active = true
@@ -167,8 +173,8 @@ func leave(rig: XrRig) -> void:
 	if not _active:
 		return
 	_active = false
-	if _world != null and is_instance_valid(_world):
-		_world.transform = Transform3D.IDENTITY
+	_set_world(Transform3D.IDENTITY)
+	_beside.clear()
 	for node: Variant in _hidden.values():
 		if is_instance_valid(node):
 			(node as Node3D).visible = true
@@ -203,8 +209,7 @@ func update(rig: XrRig, input: XrInput) -> void:
 func apply(rig: XrRig) -> void:
 	if not _active:
 		return
-	if _world != null and is_instance_valid(_world):
-		_world.transform = world_transform()
+	_set_world(world_transform())
 	var turn := Basis(Vector3.UP, -_gesture.yaw).scaled(Vector3.ONE * _gesture.denominator)
 	rig.ride64(_gesture.room_to_world64(room64(Vector3.ZERO)), turn * _room.basis)
 	rig.stream_camera().transform = Transform3D(Basis(), rig.head_render())
@@ -252,10 +257,19 @@ func pointer_reach(rig: XrRig) -> float:
 func refresh_shown(rig: XrRig, delta: float) -> void:
 	if not _active or _world == null or not is_instance_valid(_world):
 		return
+	for ghost in ghosts_beside(_world):
+		ghost.visible = false
 	_since_scan += delta
 	if _since_scan >= RESCAN_S:
 		_since_scan = 0.0
+		for layer in layers_beside(_world):
+			if not _beside.has(layer):
+				layer.transform = _world.transform
+				_beside.append(layer)
 		_candidates = placed_under(_world, rig)
+		for layer: Variant in _beside:
+			if is_instance_valid(layer):
+				_candidates.append_array(placed_under(layer as Node, null))
 	var centre := focus_render()
 	var radius := footprint_radius()
 	var radius_sq := radius * radius
@@ -273,6 +287,44 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 		elif _hidden.has(id):
 			_hidden.erase(id)
 			node.visible = true
+
+
+## The layers that stand beside the `world` node in the 3D view and draw the world: every plain 3D node there with an identity transform.
+## The lights, the cameras and the pointing's collision (kept at full scale, [XrPointingCollision]) are none.
+static func layers_beside(world: Node3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if world == null or world.get_parent() == null:
+		return out
+	for child in world.get_parent().get_children():
+		var layer := child as Node3D
+		if layer == null or layer == world or layer is Light3D or layer is Camera3D or layer is XrPointingCollision:
+			continue
+		if not layer.top_level and not Origin.is_placed(layer) and layer.transform.is_equal_approx(Transform3D.IDENTITY):
+			out.append(layer)
+	return out
+
+
+## The desktop tools' ghosts that stand beside the `world` node, placed at full scale: of an object about to be placed, and of a junction.
+## They are hidden at the table, where nothing is placed ([XrTableGuard]), and a tool shows its own again with the pointer's next move.
+static func ghosts_beside(world: Node3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if world == null or world.get_parent() == null:
+		return out
+	for child in world.get_parent().get_children():
+		var ghost := child as Node3D
+		if ghost != null and ghost != world and ghost.visible and Origin.is_placed(ghost) and not ghost is Light3D and not ghost is Camera3D:
+			out.append(ghost)
+	return out
+
+
+## Gives the world node, and the layers beside it, the transform `at`. A model that stands still is not written again each frame: a write
+## reaches every node under it.
+func _set_world(at: Transform3D) -> void:
+	if _world != null and is_instance_valid(_world) and _world.transform != at:
+		_world.transform = at
+	for layer: Variant in _beside:
+		if is_instance_valid(layer) and (layer as Node3D).transform != at:
+			(layer as Node3D).transform = at
 
 
 ## The placed nodes under `root`, not descending into a placed node (its parents are identities, so it holds what it draws), and leaving
@@ -307,10 +359,12 @@ func _place_table(rig: XrRig) -> void:
 		var box := BoxMesh.new()
 		box.size = Vector3(TABLE_SIZE_M.x, TOP_HEIGHT_M - TOP_CLEARANCE_M, TABLE_SIZE_M.y)
 		_table_node.mesh = box
-		var material := StandardMaterial3D.new()
-		material.albedo_color = TABLE_COLOUR
-		material.roughness = 0.9
+		var material := ShaderMaterial.new()
+		material.shader = TABLE_SHADER
+		material.render_priority = Material.RENDER_PRIORITY_MIN
+		material.set_shader_parameter(&"colour", TABLE_COLOUR)
 		_table_node.material_override = material
+		_table_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.add_child(_table_node)
 	var top := table_top()
 	var height := TOP_HEIGHT_M - TOP_CLEARANCE_M

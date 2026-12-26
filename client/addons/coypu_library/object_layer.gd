@@ -197,6 +197,24 @@ func centre_of(object_id: String) -> Variant:
 	return Origin.offset64(anchor, _basis_of(row) * mesh.get_aabb().get_center())
 
 
+## The box round the tallest part of `object_id`, which a ray on it picks (T-325): `{at, size, basis}` with the middle `at` in float64 and
+## base-relative, or empty while one of its meshes is not fetched.
+func box_of(object_id: String) -> Dictionary:
+	var tallest := {}
+	for pair: Array in _rows.get(object_id, []):
+		var mesh := _meshes.cached(String(pair[0])) if _meshes != null else null
+		if mesh == null:
+			return {}
+		var row: PackedFloat64Array = pair[1]
+		var turned := _basis_of(row)
+		var bounds := mesh.get_aabb()
+		var height := (Transform3D(turned, Vector3.ZERO) * bounds).size.y
+		if tallest.is_empty() or height > float(tallest["height"]):
+			tallest = {"at": Origin.offset64(PackedFloat64Array([row[3], row[7], row[11]]), turned * bounds.get_center()),
+					"size": bounds.size * turned.get_scale(), "basis": turned.orthonormalized(), "height": height}
+	return tallest
+
+
 ## How far the first mesh of `object_id` reaches along its own x axis, which is its track's direction, in metres; 0 while its mesh is not
 ## fetched (T-274: the step from an object to its copy).
 func size_of(object_id: String) -> float:

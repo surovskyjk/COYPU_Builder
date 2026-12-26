@@ -323,6 +323,9 @@ func active_tool() -> StringName:
 
 ## Another tool started: this one ends, as Esc would (T-199 item 18).
 func _on_tool_started(owner: Object) -> void:
+	if owner != self and _gizmo.is_dragging():
+		_gizmo.cancel()
+		_ghost.hide_ghost()
 	if owner != self and _tool != &"":
 		end_tool()
 		_refresh_ribbon()

@@ -386,6 +386,9 @@ func enter() -> bool:
 		"follow": _cameras.follow_enabled,
 		"use_xr": _viewport.use_xr,
 		"update_mode": _viewport.render_target_update_mode,
+		"size": _viewport.size,
+		"view_count": _viewport.view_count,
+		"canvas_cull_mask": _viewport.canvas_cull_mask,
 		"vsync": DisplayServer.window_get_vsync_mode(),
 		"origin_current": _rig.current,
 	}
@@ -410,6 +413,8 @@ func enter() -> bool:
 	_collision.active = true
 	_cameras.lod_viewpoint = _rig.head_render
 	_viewport.use_xr = true
+	# The desktop's names, readouts and marks are laid on its picture, not in the scene: in the headset they would hang before the eyes.
+	_viewport.canvas_cull_mask = 0
 	_keep_rendering(true)
 	Session.view().set_look(ViewState.VR)
 	_watch(xr_interface())
@@ -483,6 +488,8 @@ func _leave(suspend: bool) -> void:
 	_watch(null)
 	Session.view().set_look(_stored["look"])
 	_viewport.use_xr = bool(_stored["use_xr"])
+	_viewport.canvas_cull_mask = int(_stored["canvas_cull_mask"])
+	_restore_size()
 	_keep_rendering(false)
 	_rig.set_mode(XrRig.Mode.NONE)
 	if not suspend:
@@ -503,6 +510,21 @@ func _leave(suspend: bool) -> void:
 	_cameras.follow_enabled = bool(_stored["follow"])
 	_stored = {}
 	left.emit()
+
+
+## The 3D view has the size of its box on the desktop again, and one picture. The engine gives a viewport the headset's size and two views
+## while it draws for it, and leaves both there. The container sets the size only when it changes itself: until then the picture was squeezed
+## and a click met another place, and from then on it was drawn no more, as two views do not fit the desktop's one (T-325).
+func _restore_size() -> void:
+	var box := _viewport.get_parent() as SubViewportContainer
+	var fits := box != null and box.stretch
+	if fits:
+		box.stretch = false  # it keeps both from being set
+	_viewport.view_count = int(_stored["view_count"])
+	if fits:
+		box.stretch = true
+	else:
+		_viewport.size = _stored["size"]
 
 
 ## The yaw of a camera's view about the vertical, in radians: the angle a [Basis] turned about +Y would need to look the same way.
@@ -583,6 +605,8 @@ func _process(_delta: float) -> void:
 		_rig.pause_train()
 	_worn = worn
 	_rig.worn = worn
+	if _mirror != null:
+		_mirror.set_caption(_rig.tour().headline())
 	if _viewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	# A camera mode switch on the desktop makes its camera current: the headset's stays current while in VR.

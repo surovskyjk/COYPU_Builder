@@ -69,6 +69,44 @@ You can take the headset off in between. A train that runs then stops, and only 
 falls asleep, the desktop shows its own view and waits. Put the headset on again, and VR goes on by itself: in the
 cab, in the walk or at the table, at the place you left, with your measurement still there.
 
+## The tour
+
+**Show me how** teaches the buttons. **Take the tour**, on the welcome panel and on the panel's **Help** page, lets you
+do real things with them on your own project. It has six chapters of a few minutes each. Begin with any of them, and
+leave whenever you like.
+
+| Chapter | What you do |
+|---|---|
+| **On the track** | Stand beside the track at its true size, jump 20 m along it from ring to ring, turn, and come back with **Recentre**. |
+| **The ride** | Enter the cab, start and stop the train, go to the next stop, and get out beside the train. |
+| **Measuring** | Measure from one rail to the other, compare it with what it should be, and clear it. |
+| **A markup** | Mark an object or a place on the ground, say what it is about, save it, and see where it stays. |
+| **The model** | Put the line on the table, move, turn and scale it, and walk to a place on it. |
+| **Comfort** | Try turning, dark edges, sitting and the size of the text, and keep what suits you. |
+
+One card tells you what to do and shows the button to press, drawn as on your controller. What you should look at or
+aim at is marked in orange, and the panel's next button has an orange frame. If the marked thing is out of your view,
+an arrow at the edge of the card shows which way to turn.
+
+![A step of the tour: the card with the button to press, and the rings to jump to](../img/30-vr-tour.png)
+
+- **A step ends when you have done it**, and both hands feel a light tap. Nothing is timed. If you do something else
+  first, the card waits.
+- **Skip** goes past a step (a chapter you skipped as a whole does not count as taken), **Back** returns to the one
+  before, and **End** closes the tour. **Leave VR** is on every card too.
+- **The card stands still while you look at it.** It is beside what you should see, on the side of your free hand. Turn
+  away from it, walk on or sit down, and after a moment it comes to you slowly.
+- **Take the headset off** whenever you like. The tour goes on at the same step.
+- **Something the project does not have is left out**, and the card says why: without a run with a trainset there is no
+  ride, on a road there are no rails to measure, and a project open read-only keeps no markup.
+
+Only the markup changes your project, and the last step of its chapter offers to delete it again, with any other markup
+the tour made. If it cannot be deleted, the card says so and keeps the offer. If you ended the tour before that, the list
+of chapters still offers it, until you close Builder. **Measure** and **Markup** are off again when
+their chapter ends.
+
+Whoever watches the desktop sees the chapter and the step at the bottom of the 3D view.
+
 ## What each button does
 
 You see both controllers in your hands. What a button does is written beside it, with a line to the button: for
@@ -141,7 +179,7 @@ are free; **To the wrist** takes it back. It has four pages:
 - **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
 - **Settings**: the choices of [For everyone](#for-everyone), and the frame time of the last second, for the
   graphics card and for the processor.
-- **Help**: the buttons of the mode you are in, in words, and **Show me how** again.
+- **Help**: the buttons of the mode you are in, in words, and **Show me how** and **Take the tour** again.
 
 **Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
 **Cab** needs a run with a trainset, loaded on the desktop.
@@ -186,6 +224,8 @@ look.
 - The model stays level: it only ever turns about the vertical.
 - Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a
   time. The sun turns with the model, so its shadows fall as they do in the scene.
+- While the model is on the table, the desktop's 3D view takes no clicks, so nobody there can draw or move anything in
+  it by mistake. The plan, the profile and the panels work as usual.
 - **Recentre** puts the table in front of you again, wherever you have walked in the room.
 
 **Cab** or **Walk** takes you off the table at full scale again; **Walk** puts you on the ground at the place

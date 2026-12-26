@@ -112,6 +112,30 @@ desktop's mirror and writes down every place where the user stops or asks:
       the table works mirrored. The three text sizes, the turning angles, and the darkening of the edges on and off.
 - [ ] **Leaving.** *Leave VR* on the panel and in the bar above the desktop's 3D view; *Recentre* in the bar.
 
+**The tour** (T-325). The user takes it alone, after *Show me how*, from *Take the tour* on the welcome. The worker reads
+the step at the foot of the desktop's 3D view and writes down where the user stops, asks, or presses something else:
+- [ ] **The card.** It is read without leaning in, at both ends of its 1.2 m to 1.6 m, and in all three text sizes. It
+      stands still while it is looked at. Turn away: it comes after about a second, and its way is never felt as the world
+      moving. It swims or pulls at the eyes: note in which step, and whether the head turned or walked. Its letters are
+      clean when the head faces it; towards the edge of the view fewer pixels are shaded, and they turn ragged.
+- [ ] **Both eyes see one card.** Close one eye in turn: it stays at its distance, before the marks and behind the hand.
+- [ ] **The drawn button** is recognised on the real controller without asking, in both hands.
+- [ ] **A second entry.** *Leave VR*, then enter again: both eyes show the scene at once, and so they do the third time.
+      No name label of the desktop hangs in the view. After leaving, the desktop's view is not squeezed, and a click selects what it is on.
+- [ ] **On the track.** The orange marker is found by the card's arrow, seated on a fixed chair too. Four jumps reach the 20 m; note how many it took.
+- [ ] **The ride.** The next stop is found on the panel by its orange frame. The start and the stop cause no discomfort.
+- [ ] **Measuring.** The user stands at the ends of the sleepers and looks down at the rails: this is no strain. The two
+      points are set at the first try, and the distance is within 5 cm of what the card says.
+- [ ] **A markup.** The frame is round the object, and the ray hits it at the first try. *Find it again*: the marker is seen.
+      The topic is deleted on the card, and gone on the desktop.
+- [ ] **The model.** The masts, the platforms and the structures stand on the table with the track, and nothing of them is
+      left at full size around the user. The ring in the middle of the table is understood as the place where one will stand.
+      The table is drawn behind the ground that lies below its top: this looks right to both eyes, and not like a hole.
+- [ ] **Comfort.** Each change is noticed at once. The dark edges are tried in a ride. Sitting down: the card follows.
+- [ ] **The breaks.** Headset off for a minute in the middle of a step, then on: the same step, the card before the eyes.
+      *End* and *Leave VR* are each found within a few seconds when the worker asks for them.
+- [ ] **The tap** at the end of a step is felt, and told apart from the tap of the ray on a button.
+
 **The setup:**
 - [ ] The active runtime is the headset vendor's, and the link is the cable link. The user confirms both.
 - [ ] Tracking: the floor height looks right standing and kneeling; Recentre faces the user forward and keeps the

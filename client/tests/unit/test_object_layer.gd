@@ -146,6 +146,27 @@ func test_each_mesh_is_fetched_once_per_key() -> void:
 		assert_object((group["node"] as MultiMeshInstance3D).multimesh.mesh).is_not_null()
 
 
+## T-325: the box a mark is drawn round is the tallest part's, also far from the base point: a ray on its middle picks the object.
+func test_the_box_of_an_object_is_round_its_tallest_part() -> void:
+	var far := 1000000.0
+	var lying := _row(far, 1.0, -5.0)
+	# The pole stands: its mesh, 8 m long along its own z, is turned upright.
+	var standing := [1.0, 0.0, 0.0, far + 3.0, 0.0, 0.0, 1.0, 2.0, 0.0, -1.0, 0.0, -9.0]
+	_set_state({"mast-1": {"ref": MAST, "rows": [["arm", lying], ["steel_pole", standing]]}})
+	var layer := _layer()
+	assert_dict(layer.box_of("mast-1")).is_empty()
+	await layer.refresh()
+	await _wait_frames(5)
+	var box := layer.box_of("mast-1")
+	assert_float(float(box["height"])).is_equal_approx(8.0, 1e-4)
+	assert_vector(box["size"]).is_equal_approx(Vector3(1.0, 0.0, 8.0), Vector3.ONE * 1e-4)
+	var at: PackedFloat64Array = box["at"]
+	assert_float(at[0] - far).is_equal_approx(3.0, 0.07)
+	assert_float(at[1]).is_equal_approx(6.0, 1e-3)
+	assert_float(at[2]).is_equal_approx(-9.0, 1e-3)
+	assert_dict(layer.box_of("nothing")).is_empty()
+
+
 func test_a_refresh_patches_only_the_groups_of_a_changed_object() -> void:
 	var state := _two_masts_and_trees()
 	_set_state(state)
