@@ -117,6 +117,32 @@ func test_the_permitted_speed_is_the_runs_own_and_only_while_it_holds() -> void:
 	Session._runs.assign(before)
 
 
+func test_the_line_speed_cuts_the_permitted_speeds_where_they_pass_it() -> void:
+	var permitted := {"tier": "K", "converged": true, "station": PackedFloat64Array([0.0, 100.0, 200.0, 200.0, 300.0]),
+		"speed_ms": PackedFloat64Array([10.0, 30.0, 30.0, 15.0, 25.0])}
+	var cut := CabRide.capped(permitted, 20.0)
+	assert_array(Array(cut["station"])).is_equal([0.0, 50.0, 100.0, 200.0, 200.0, 250.0, 300.0])
+	assert_array(Array(cut["speed_ms"])).is_equal([10.0, 20.0, 20.0, 20.0, 15.0, 20.0, 20.0])
+	assert_str(cut["tier"]).is_equal("K")
+	assert_dict(CabRide.capped(permitted, INF)).is_equal(permitted)
+
+
+## A track that is no design has no line speed. A backend that did not answer says nothing, so no speed is shown that might be too high.
+func test_the_line_speed_is_known_or_asked_again() -> void:
+	var reply := IpcEnvelope.new()
+	reply.type = "res"
+	reply.result = {"line_speed_kmh": 90.0}
+	assert_float(CabRide.line_speed_of(reply)).is_equal_approx(25.0, 1e-9)
+	reply.result = {"line_speed_kmh": null}
+	assert_bool(is_inf(CabRide.line_speed_of(reply))).is_true()
+	reply.type = "err"
+	reply.error = {"code": "E_NOT_FOUND"}
+	assert_bool(is_inf(CabRide.line_speed_of(reply))).is_true()
+	reply.error = {"code": "E_INTERNAL"}
+	assert_bool(is_nan(CabRide.line_speed_of(reply))).is_true()
+	assert_bool(is_nan(CabRide.line_speed_of(null))).is_true()
+
+
 func test_the_speed_at_a_step_is_the_one_ahead() -> void:
 	var stations := PackedFloat64Array([0, 100, 100, 200])
 	var speeds := PackedFloat64Array([10, 10, 20, 20])

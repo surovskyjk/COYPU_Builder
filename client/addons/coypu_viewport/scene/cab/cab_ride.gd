@@ -4,12 +4,13 @@ extends Node3D
 ## their inside, and in the leading cab keeps the desk alive: its displays, levers, wipers and keys.
 ##
 ## The displays are one sheet in a small viewport, drawn anew at most five times a second and only while the cab shows. The permitted speeds are
-## read from the project (`speeds.get`) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
+## read from the project (`speeds.get`, and `design.get` for the line speed, which no permitted speed is above) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
 
 const REDRAW_S := 0.2
 const FULL_BEAM := 1.7
 const _NAME_ABOVE_M := 0.055
 const SPEEDS_METHOD := "speeds.get"
+const DESIGN_METHOD := "design.get"
 ## The speeds are asked for this long after the last change, and again this long after a refusal, so many times in all.
 const _SETTLE_S := 0.3
 const _AGAIN_S := 2.0
@@ -156,8 +157,16 @@ func _read_speeds(wait_s := 0.0) -> void:
 		if not is_instance_valid(self) or asked != _asked:
 			return
 		if envelope != null and envelope.type == "res":
-			_permitted = permitted_of(envelope.result, envelope.blobs, tier)
-			return
+			var permitted := permitted_of(envelope.result, envelope.blobs, tier)
+			if permitted.is_empty():
+				return
+			var design: IpcEnvelope = await _request.call(DESIGN_METHOD, {"design_id": id})
+			if not is_instance_valid(self) or asked != _asked:
+				return
+			var line_ms := line_speed_of(design)
+			if not is_nan(line_ms):
+				_permitted = capped(permitted, line_ms)
+				return
 		wait_s = _AGAIN_S
 
 
@@ -186,6 +195,35 @@ static func permitted_of(result: Dictionary, blobs: Dictionary, tier: String) ->
 		return {"tier": tier, "converged": bool(row.get("converged", true)), "station": PackedFloat64Array(Array(stations.slice(offset, offset + count))),
 			"speed_ms": PackedFloat64Array(Array(speeds.slice(offset, offset + count)))}
 	return {}
+
+
+## The line speed in a `design.get` reply in metres a second: INF for a design without one and for a track that is no design, NAN when the reply does
+## not say.
+static func line_speed_of(reply: IpcEnvelope) -> float:
+	if reply == null or reply.type != "res":
+		return INF if reply != null and String(reply.error.get("code", "")) == "E_NOT_FOUND" else NAN
+	var line: Variant = reply.result.get("line_speed_kmh")
+	return float(line) / CabReadings.KMH if line is float or line is int else INF
+
+
+## `permitted` nowhere above `line_ms`, with a station more wherever its speed passes that.
+static func capped(permitted: Dictionary, line_ms: float) -> Dictionary:
+	if not is_finite(line_ms):
+		return permitted
+	var stations: PackedFloat64Array = permitted["station"]
+	var speeds: PackedFloat64Array = permitted["speed_ms"]
+	var out := permitted.duplicate()
+	var to_stations := PackedFloat64Array()
+	var to_speeds := PackedFloat64Array()
+	for i in stations.size():
+		if i > 0 and (speeds[i - 1] > line_ms) != (speeds[i] > line_ms) and stations[i] > stations[i - 1]:
+			to_stations.append(lerpf(stations[i - 1], stations[i], (line_ms - speeds[i - 1]) / (speeds[i] - speeds[i - 1])))
+			to_speeds.append(line_ms)
+		to_stations.append(stations[i])
+		to_speeds.append(minf(speeds[i], line_ms))
+	out["station"] = to_stations
+	out["speed_ms"] = to_speeds
+	return out
 
 
 # --- each frame --------------------------------------------------------------------------------------------------------

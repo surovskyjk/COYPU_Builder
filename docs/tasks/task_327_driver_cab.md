@@ -16,7 +16,7 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
    | Value | Source | When there is none |
    |---|---|---|
    | speed, acceleration, forces | `run.get` (`RunTable`) | the gauge says *No forces* |
-   | permitted speed | `speeds.get` for the run's own tier, not stale | *No permitted speed*, and no mark on the dial |
+   | permitted speed | `speeds.get` for the run's own tier, not stale, and at most the design's line speed (as on the map, T-328) | *No permitted speed*, and no mark on the dial |
    | next stop | the run's stops | the line is left out |
    | gradients | the alignment's frame table | an empty strip |
    | time | the playback's clock, named *Run time*, or the plan's | – |
