@@ -1096,7 +1096,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `reference.stays_behind` | `names` | `these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will miss them` |
 | `reference.too_large` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
 | `reference.undo_needs_file` | `source`, `reason` | `this step brings back an earlier content of '{source}', which the project no longer holds: {reason}. Nothing was changed` |
-| `reference.unknown_place` | `place` | `'{place}' is not a place for linked files: 'beside' or 'in_place'` |
+| `reference.unknown_place` | `place` | `'{place}' is not a place for linked files: beside the project, or where they are now` |
 | `reference.unknown_source` | `source_id` | `no source has the id '{source_id}'` |
 | `reference.unknown_storage` | `storage`, `storages` | `'{storage}' is not a storage: one of {storages}` |
 | `reference.unreadable` | `name`, `reason` | `'{name}' is there and could not be read: {reason}` |
@@ -1146,7 +1146,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `setting_out.bad_decimals` | `limit` | `the coordinates have 0 to {limit} decimals` |
 | `setting_out.bad_format` | `format` | `the setting-out table is written as csv, xlsx or pdf, got '{format}'` |
 | `setting_out.bad_interval` | `low`, `high` | `the interval lies between {low:g} and {high:g} m` |
-| `setting_out.bad_line` | `line` | `a line is axis, left_rail or right_rail, got '{line}'` |
+| `setting_out.bad_line` | `line` | `a line is the axis, the left rail or the right rail, got '{line}'` |
 | `setting_out.bad_offsets` | `count`, `limit` | `at most {count} offsets, each within {limit:g} m of the axis` |
 | `setting_out.bad_order` | `order` | `the order of the coordinates is EN or YX, got '{order}'` |
 | `setting_out.bad_points` | `points` | `the points are main, interval or both, got '{points}'` |
@@ -1788,6 +1788,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `step.pricelist.import` | — | `Import a price list` |
 | `step.pricelist.set_active` | — | `Set the active price list` |
 | `step.project.set_setting` | — | `Change a project setting` |
+| `step.reference.set_info` | — | `Change a source's container fields` |
 | `step.review.comment` | — | `Comment on a review topic` |
 | `step.review.create` | — | `Add a review topic` |
 | `step.review.delete` | — | `Delete review topics` |
@@ -1826,7 +1827,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `step.structure.place` | `name` | `Place {name}` |
 | `step.structure.place.unnamed` | — | `Place a structure` |
 | `step.structure.set` | — | `Change a structure` |
+| `step.timetable.delete` | — | `Delete a timetable` |
+| `step.timetable.edit` | — | `Change a timetable's lines` |
+| `step.timetable.import` | — | `Import a timetable` |
+| `step.timetable.set` | `name` | `Set the timetable '{name}'` |
+| `step.timetable.to_plan` | — | `Make a service plan of a timetable` |
 | `step.trainset.create` | — | `Add a trainset` |
+| `step.trainset.set_livery` | — | `Change a livery` |
 | `step.variant.create` | — | `Create a variant` |
 | `step.variant.delete` | — | `Delete a variant` |
 | `step.variant.rename` | — | `Rename a variant` |

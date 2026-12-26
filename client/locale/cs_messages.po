@@ -4448,7 +4448,7 @@ msgstr "„{name}“ má jiný obsah, než jaký projekt zaznamenal"
 
 #. '{name}' exists already; it is replaced only when you say so
 msgid "reference.pack_exists"
-msgstr ""
+msgstr "„{name}“ už existuje; nahradí se, jen když to potvrdíte"
 
 #. the folder of a pack must be new or empty
 msgid "reference.pack_folder_used"
@@ -4492,7 +4492,7 @@ msgstr "„{name}“ je v pojmenované složce „{root}“, která v tomto poč
 
 #. the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check
 msgid "reference.root_unreachable"
-msgstr ""
+msgstr "Složka nebo disk se souborem „{name}“ teď nejsou dostupné; podívá se na ně další kontrola"
 
 #. this computer's settings of the linked files could not be written: {reason}
 msgid "reference.settings_failed"
@@ -4500,7 +4500,7 @@ msgstr "Nastavení připojených souborů v tomto počítači se nepodařilo zap
 
 #. these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will miss them
 msgid "reference.stays_behind"
-msgstr ""
+msgstr "Tyto připojené soubory zůstávají ve staré složce projektu: {names}. Kdo dostane jen novou složku, nebude je mít"
 
 #. '{name}' cannot be embedded: {reason}
 msgid "reference.too_large"
@@ -4510,9 +4510,9 @@ msgstr "„{name}“ nelze vložit: {reason}"
 msgid "reference.undo_needs_file"
 msgstr "Tento krok vrací dřívější obsah „{source}“, který už projekt nemá: {reason}. Nic se nezměnilo"
 
-#. '{place}' is not a place for linked files: 'beside' or 'in_place'
+#. '{place}' is not a place for linked files: beside the project, or where they are now
 msgid "reference.unknown_place"
-msgstr "„{place}“ není místo pro připojené soubory: „beside“, nebo „in_place“"
+msgstr "„{place}“ není místo pro připojené soubory: vedle projektu, nebo tam, kde jsou teď"
 
 #. no source has the id '{source_id}'
 msgid "reference.unknown_source"
@@ -4524,7 +4524,7 @@ msgstr "„{storage}“ není způsob uložení: jeden z {storages}"
 
 #. '{name}' is there and could not be read: {reason}
 msgid "reference.unreadable"
-msgstr ""
+msgstr "„{name}“ na místě je, ale nejde přečíst: {reason}"
 
 #. '{name}' could not be written: {reason}
 msgid "reference.write_failed"
@@ -5470,9 +5470,9 @@ msgstr "Vytyčovací tabulka se zapisuje jako csv, xlsx nebo pdf, zadáno „{fo
 msgid "setting_out.bad_interval"
 msgstr "Krok leží mezi {low:g} a {high:g} m"
 
-#. a line is axis, left_rail or right_rail, got '{line}'
+#. a line is the axis, the left rail or the right rail, got '{line}'
 msgid "setting_out.bad_line"
-msgstr "Linie je axis, left_rail nebo right_rail, zadáno „{line}“"
+msgstr "Linie je osa, levá kolejnice nebo pravá kolejnice, zadáno „{line}“"
 
 #. at most {count} offsets, each within {limit:g} m of the axis
 msgid "setting_out.bad_offsets"
@@ -6094,6 +6094,10 @@ msgstr "Nastavit aktivní ceník"
 msgid "step.project.set_setting"
 msgstr "Změnit nastavení projektu"
 
+#. Change a source's container fields
+msgid "step.reference.set_info"
+msgstr "Změnit údaje o dokumentu zdroje"
+
 #. Comment on a review topic
 msgid "step.review.comment"
 msgstr "Okomentovat připomínku"
@@ -6246,9 +6250,33 @@ msgstr "Umístit stavební objekt"
 msgid "step.structure.set"
 msgstr "Změnit stavební objekt"
 
+#. Delete a timetable
+msgid "step.timetable.delete"
+msgstr "Smazat jízdní řád"
+
+#. Change a timetable's lines
+msgid "step.timetable.edit"
+msgstr "Změnit linky jízdního řádu"
+
+#. Import a timetable
+msgid "step.timetable.import"
+msgstr "Importovat jízdní řád"
+
+#. Set the timetable '{name}'
+msgid "step.timetable.set"
+msgstr "Zapsat jízdní řád „{name}“"
+
+#. Make a service plan of a timetable
+msgid "step.timetable.to_plan"
+msgstr "Vytvořit provozní plán z jízdního řádu"
+
 #. Add a trainset
 msgid "step.trainset.create"
 msgstr "Přidat soupravu"
+
+#. Change a livery
+msgid "step.trainset.set_livery"
+msgstr "Změnit nátěr"
 
 #. Create a variant
 msgid "step.variant.create"

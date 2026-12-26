@@ -51,7 +51,9 @@ MESSAGES: Final[dict[str, str]] = {
     "reference.unknown_source": "no source has the id '{source_id}'",
     "reference.no_files": "'{name}' keeps no files, so it has no storage to change",
     "reference.unknown_storage": "'{storage}' is not a storage: one of {storages}",
-    "reference.unknown_place": "'{place}' is not a place for linked files: 'beside' or 'in_place'",
+    "reference.unknown_place": (
+        "'{place}' is not a place for linked files: beside the project, or where they are now"
+    ),
     "reference.already": "'{name}' is already {storage}",
     "reference.not_linked": "'{name}' is embedded in the project, so it has no link",
     "reference.not_ok": "'{name}' cannot be embedded: {reason}",
@@ -106,7 +108,7 @@ MESSAGES: Final[dict[str, str]] = {
     "map_scale.no_place": "the project has no track and no base point yet; give a point",
     "setting_out.unknown_design": "there is no track '{id}' in the active variant",
     "setting_out.bad_points": "the points are main, interval or both, got '{points}'",
-    "setting_out.bad_line": "a line is axis, left_rail or right_rail, got '{line}'",
+    "setting_out.bad_line": "a line is the axis, the left rail or the right rail, got '{line}'",
     "setting_out.no_line": "choose a line: the axis, a rail or an offset",
     "setting_out.bad_offsets": "at most {count} offsets, each within {limit:g} m of the axis",
     "setting_out.bad_interval": "the interval lies between {low:g} and {high:g} m",
