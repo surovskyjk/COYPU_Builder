@@ -102,3 +102,7 @@ se překrývají, spoj, který začíná jinde, než předchozí skončil, a obr
 
 Po importu dialog vypíše každý řádek, který se nepodařilo načíst, i s důvodem. **Načíst do otevřeného jízdního řádu**
 nahradí linky a výkony se stejnými čísly a ostatní ponechá.
+
+---
+
+Předchozí: [Práce v týmu](38-working-in-a-team.md) · Další: [Jak je to přesné?](40-accuracy.md)

@@ -94,4 +94,4 @@ and its details. A file that is not found is left out, and the dialog says which
 
 ---
 
-Previous: [Cables and their wiring](37-cables.md) · [Contents](index.md)
+Previous: [Cables and their wiring](37-cables.md) · Next: [Timetables](39-timetables.md)

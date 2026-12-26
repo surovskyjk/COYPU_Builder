@@ -95,4 +95,4 @@ součtem a podrobnostmi. Soubor, který se nenašel, se vynechá a dialog uvede,
 
 ---
 
-Předchozí: [Kabely a jejich zapojení](37-cables.md) · [Obsah](index.md)
+Předchozí: [Kabely a jejich zapojení](37-cables.md) · Další: [Jízdní řády](39-timetables.md)
