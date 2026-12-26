@@ -183,6 +183,47 @@ def _pid_alive_windows(pid: int) -> bool:
         kernel32.CloseHandle(handle)
 
 
+def process_started(pid: int) -> str:
+    """When the process `pid` started, as the system counts it. With the pid it names one process, also after
+    the system has given the number to another one. It is only compared for equality, so a change of the clock
+    does not matter. Empty when there is no such process, or when the system does not tell."""
+    if pid <= 0:
+        return ""
+    if sys.platform == "win32":
+        return _process_started_windows(pid)
+    try:
+        # the command name in brackets may hold spaces and brackets; the start is the 20th field after it
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        ticks = stat.rsplit(")", 1)[1].split()[19]
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    except (OSError, IndexError):
+        return ""
+    return f"{boot}:{ticks}"
+
+
+def _process_started_windows(pid: int) -> str:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    process_query_limited_information = 0x1000
+    handle = kernel32.OpenProcess(process_query_limited_information, False, pid)
+    if not handle:
+        return ""
+    try:
+        started, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        times = (ctypes.byref(value) for value in (started, ended, kernel, user))
+        if not kernel32.GetProcessTimes(handle, *times):
+            return ""
+        return str((started.dwHighDateTime << 32) | started.dwLowDateTime)
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def _load(path: Path) -> DiscoveryRecord | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

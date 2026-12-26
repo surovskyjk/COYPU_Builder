@@ -35,9 +35,10 @@ Adding the variant, status and stage later would migrate every design table, so 
      keeps it possible.
 3. **The project lock (D33).**
    - Opening a project for editing creates `<file>.lock` beside it. It holds the process id, the host, the user
-     name, the time and the app version.
+     name, the time, the app version and when the process started.
    - A second open finds a live lock and opens the project read-only, saying who holds it.
-   - A lock whose process is gone on the same host is stale and is taken over, with a warning when it was another
+   - A lock whose process is gone on the same host is stale, also when its number belongs to another process now
+     (the start differs, as after a restart of the computer). It is taken over, with a warning when it was another
      user's. The user's own is taken over in silence, since every exit of the app may leave one.
    - Read-only sessions run no commands.
 4. **New tables:**

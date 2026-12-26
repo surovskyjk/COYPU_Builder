@@ -14,8 +14,10 @@ and
 two processes held the file.)
 
 A second process that finds a live holder gets the file read-only and the holder's record. A lock whose
-process is gone on this host is stale: it is replaced, and the caller gives a warning. A lock from another
-host is treated as live, since its process cannot be checked from here. Hosts are compared by their first name
+process is gone on this host is stale: it is replaced, and the caller gives a warning. The record also says
+when its process started, so a process that got the same number later, after a restart of the computer for
+instance, is not taken for the holder. A lock from another host is treated as live, since its process cannot
+be checked from here. Hosts are compared by their first name
 label, without case.
 
 A process releases its locks when they are released, and at exit (`atexit`). A killed process leaves its lock
@@ -48,7 +50,7 @@ from functools import cache
 from pathlib import Path
 
 from coypu_kernel import __version__
-from coypu_protocol.discovery import pid_alive
+from coypu_protocol.discovery import pid_alive, process_started
 
 LOCK_SUFFIX = ".lock"
 GUARD_SUFFIX = ".guard"
@@ -80,6 +82,7 @@ class LockHolder:
     user: str
     time: str
     app_version: str
+    started: str = ""  # `process_started` of the holder; empty in a record of an older version
 
     def describe(self) -> str:
         return f"pid {self.pid} on {self.host} (user {self.user}) since {_local_minute(self.time)}"
@@ -151,6 +154,7 @@ def _this_holder() -> LockHolder:
         user=_user(),
         time=datetime.now(UTC).isoformat(timespec="microseconds"),
         app_version=__version__,
+        started=process_started(os.getpid()),
     )
 
 
@@ -161,6 +165,7 @@ def _encode(holder: LockHolder) -> bytes:
         "user": holder.user,
         "time": holder.time,
         "app_version": holder.app_version,
+        "started": holder.started,
     }
     return (json.dumps(record, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii")
 
@@ -247,7 +252,8 @@ def _parse(data: bytes) -> LockHolder:
         if not isinstance(text, str):
             raise ValueError("a lock field is not text")
         texts[field] = text
-    return LockHolder(pid=pid, **texts)
+    started = value.get("started", "")
+    return LockHolder(pid=pid, **texts, started=started if isinstance(started, str) else "")
 
 
 def _create(path: Path, holder: LockHolder) -> bool:
@@ -286,10 +292,14 @@ def _host_label(host: str) -> str:
 
 
 def _live(holder: LockHolder) -> bool:
-    """Whether the holder still runs. A holder on another host is taken to be live."""
+    """Whether the holder still runs. A holder on another host is taken to be live. A process with its number
+    is the holder unless both starts are known and differ."""
     if _host_label(holder.host) != _host_label(socket.gethostname()):
         return True
-    return pid_alive(holder.pid)
+    if not pid_alive(holder.pid):
+        return False
+    started = process_started(holder.pid) if holder.started else ""
+    return not started or started == holder.started
 
 
 def _older_than(path: Path, seconds: float) -> bool:
