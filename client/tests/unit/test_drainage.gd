@@ -337,6 +337,21 @@ func test_a_ray_picks_one_element_of_a_group_and_the_selection_is_marked() -> vo
 	assert_dict(editor.meshes().pick_ray(Vector3(300.2, 10.0, 0.2), down)).is_empty()
 
 
+func test_the_network_is_drawn_as_far_as_the_drawing_distance_lets_it() -> void:
+	DrawDistance.reset()
+	var editor := _editor()
+	await editor.refresh()
+	var drawn: Array[Node] = editor.meshes().find_children("*", "MeshInstance3D", true, false)
+	assert_array(drawn).is_not_empty()
+	for limit_m: int in [DrawDistance.FULL_M, 1000]:
+		DrawDistance.use(DrawDistance.VIEW, limit_m)
+		get_tree().call_group(DrawDistance.FOLLOWERS, &"follow_draw_distance")
+		for instance: MeshInstance3D in drawn:
+			assert_float(instance.visibility_range_end).is_equal_approx(DrawDistance.limit(DrainageMeshes.FAR_M), 1e-3)
+	assert_float(DrawDistance.limit(DrainageMeshes.FAR_M)).is_less(DrainageMeshes.FAR_M)
+	DrawDistance.reset()
+
+
 func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copies_itself() -> void:
 	var editor := _editor()
 	await editor.refresh()
