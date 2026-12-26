@@ -138,6 +138,11 @@ def _user() -> str:
         return "unknown"
 
 
+def own(holder: LockHolder) -> bool:
+    """Whether `holder` was a process of this user on this computer."""
+    return _host_label(holder.host) == _host_label(socket.gethostname()) and holder.user == _user()
+
+
 def _this_holder() -> LockHolder:
     return LockHolder(
         pid=os.getpid(),
