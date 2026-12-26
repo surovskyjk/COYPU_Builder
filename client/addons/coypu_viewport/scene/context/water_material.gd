@@ -38,7 +38,7 @@ global uniform bool diagnostics_on;
 
 void fragment() {
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 uv = world.xz * wave_scale + TIME * wave_speed * vec2(1.0, 0.6);
+	vec2 uv = world_place(world).xz * wave_scale + TIME * wave_speed * vec2(1.0, 0.6);
 	NORMAL_MAP = texture(wave_normal, uv).rgb;
 	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 	float fresnel = pow(1.0 - facing, 3.0);

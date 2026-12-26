@@ -8,6 +8,7 @@
 // The render origin in whole metres: a pattern takes its place from the drawn position plus this, so it stays on its place in the project
 // when the render origin moves (F408, `SurfaceGlobals`).
 global uniform vec3 coypu_world_shift;
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
 
 const int PART_PLAIN = 0;
 const int PART_CANOPY = 1;
