@@ -77,7 +77,7 @@ načte také.
 
 ## Parametr řezu a jeho zdroj
 
-![Úseky řezů v Inspektoru s rozbalenými přepsanými parametry úseku: každý parametr se svým polem, typické hodnoty se štítkem typická a fill_slope se štítkem přepsáno](../img/35-section-sources.png)
+![Inspektor s rozbalenými parametry úseku: každý se srozumitelným názvem a polem, délka změny tvaru lože se štítkem typická a skupina Svahy a příkopy s jednou změněnou hodnotou](../img/35-section-sources.png)
 
 Vyberte návrh, který používá některý řez balíčku. V oddílu **Úseky řezů** v **Inspektoru** (Inspector) rozbalte
 **▸ Parametry** úseku:
