@@ -1,6 +1,6 @@
 class_name CameraManager
 extends Node3D
-## Owns the three camera rigs (T-124) and is the *only* place that flips a `Camera3D.current` or calls
+## Owns the camera rigs (T-124) and is the *only* place that flips a `Camera3D.current` or calls
 ## `TrackCorridor.update_lod` -- both per the task's invariants, so LOD can never be driven by a stale or
 ## inactive viewpoint. Replaces T-103's temporary free-look `Camera3D` in `scene/main.gd`.
 ##
@@ -10,7 +10,7 @@ extends Node3D
 ## it) exact and same-frame, and keeps every rig's math callable directly from a test without first adding
 ## it to a live [SceneTree] (see [CameraRig]'s header).
 ##
-## Mode-switch input (`camera_mode_orbit`/`camera_mode_wayside`/`camera_mode_cab`, defined in
+## Mode-switch input (`camera_mode_orbit`/`camera_mode_wayside`/`camera_mode_cab`/`camera_mode_front`, defined in
 ## `project.godot`'s input map, not hard-coded scancodes, so M4 can rebind them) is handled here; any event
 ## a mode switch didn't consume is forwarded to the active rig alone ([method CameraRig.handle_input]) --
 ## only [OrbitCamera] currently does anything with it.
@@ -20,8 +20,9 @@ extends Node3D
 ## [method active_camera] all need to work on a freshly-constructed manager without it first being added
 ## to a live tree, since `client/tests/unit/test_camera_rigs.gd` exercises them that way.
 
-## PLAN (T-175) is the plan view's rig, which the composition root installs ([method install_rig]): the manager builds the first three.
-enum Mode { ORBIT, WAYSIDE, CAB, PLAN }
+## PLAN (T-175) is the plan view's rig, which the composition root installs ([method install_rig]): the manager builds those before it.
+## FRONT rides in front of the train (T-327).
+enum Mode { ORBIT, WAYSIDE, CAB, FRONT, PLAN }
 
 signal mode_changed(mode: Mode)
 
@@ -49,7 +50,10 @@ func _init() -> void:
 	var cab := CabCamera.new()
 	cab.name = "CabCamera"
 
-	_rigs = [orbit, wayside, cab]
+	var front := FrontCamera.new()
+	front.name = "FrontCamera"
+
+	_rigs = [orbit, wayside, cab, front]
 	for rig in _rigs:
 		add_child(rig)
 	_activate(Mode.ORBIT)
@@ -188,6 +192,8 @@ func forward_input(event: InputEvent) -> void:
 		set_mode(Mode.WAYSIDE)
 	elif event.is_action_pressed("camera_mode_cab"):
 		set_mode(Mode.CAB)
+	elif event.is_action_pressed("camera_mode_front"):
+		set_mode(Mode.FRONT)
 	else:
 		_rigs[_mode].handle_input(event)
 

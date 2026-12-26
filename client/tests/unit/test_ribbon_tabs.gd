@@ -83,7 +83,7 @@ func test_a_caption_is_not_translated_twice() -> void:
 func test_the_compact_ribbon_shows_the_camera_toggles_as_icons_named_in_their_tooltips() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
-	var names := {Ribbon.CMD_CAMERA_ORBIT: "Orbit", Ribbon.CMD_CAMERA_WAYSIDE: "Wayside", Ribbon.CMD_CAMERA_CAB: "Cab"}
+	var names := {Ribbon.CMD_CAMERA_ORBIT: "Orbit", Ribbon.CMD_CAMERA_WAYSIDE: "Wayside", Ribbon.CMD_CAMERA_CAB: "Cab", Ribbon.CMD_CAMERA_FRONT: "In front"}
 	shell.apply_preset(&"sandbox")
 	await get_tree().process_frame
 	for id: StringName in names:

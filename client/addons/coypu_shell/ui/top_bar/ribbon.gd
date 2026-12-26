@@ -168,6 +168,7 @@ const CMD_TOPOLOGY_VALIDATE := &"junction.validate_topology"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
+const CMD_CAMERA_FRONT := &"view.camera_front"
 const CMD_CAMERA_PLAN := &"view.camera_plan"
 const CMD_VIEW_MODE := &"view.mode"
 ## The Look section of the Mode menu (T-234): its two radio items, and the editing-overlays check item after them.
@@ -201,6 +202,7 @@ const CAMERA_COMMANDS := {
 	CMD_CAMERA_ORBIT: CameraManager.Mode.ORBIT,
 	CMD_CAMERA_WAYSIDE: CameraManager.Mode.WAYSIDE,
 	CMD_CAMERA_CAB: CameraManager.Mode.CAB,
+	CMD_CAMERA_FRONT: CameraManager.Mode.FRONT,
 	CMD_CAMERA_PLAN: CameraManager.Mode.PLAN,
 }
 
@@ -208,7 +210,8 @@ const CAMERA_COMMANDS := {
 ## until there is a project, and its tooltip says so.
 const WITHOUT_PROJECT: Array[StringName] = [
 	CMD_FILE_NEW, CMD_FILE_OPEN, CMD_FILE_OPEN_RUN, CMD_FILE_RECENT, CMD_DRAW_DESIGN, CMD_SNAP_TRACK, CMD_SNAP_HEIGHT, CMD_SNAP_ATTACH,
-	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES, CMD_SETTINGS,
+	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_FRONT, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES,
+	CMD_SETTINGS,
 ]
 ## The groups that hold controls instead of commands and need a project, as the commands above do.
 const PROJECT_GROUPS: Array[StringName] = [
@@ -493,7 +496,7 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
-			# Integration 7: the compact (Sandbox) ribbon shows the three camera toggles as icons, their names in the tooltips, so the Home row
+			# Integration 7: the compact (Sandbox) ribbon shows the camera toggles as icons, their names in the tooltips, so the Home row
 			# keeps inside 1280 px beside the Review tab's header.
 			"action": "camera_mode_orbit", "toggle": true, "icon_only": true,
 			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
@@ -506,7 +509,12 @@ static func default_commands() -> Array[Dictionary]:
 		{
 			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab"), "short": TranslationServer.translate("Cab"), "icon": "camera_cab",
 			"action": "camera_mode_cab", "toggle": true, "icon_only": true,
-			"tip": TranslationServer.translate("Cab camera: the driver's view from the lead car."),
+			"tip": TranslationServer.translate("Cab camera: the driver's seat in the lead car. Drag to look around; click the keys on the desk."),
+		},
+		{
+			"id": CMD_CAMERA_FRONT, "group": &"view", "label": TranslationServer.translate("In front"), "short": TranslationServer.translate("In front"), "icon": "camera_front",
+			"action": "camera_mode_front", "toggle": true, "icon_only": true,
+			"tip": TranslationServer.translate("In front of the train: the line ahead with nothing in the way. Drag to look around."),
 		},
 		{
 			"id": CMD_VIEW_MODE, "group": &"view", "label": TranslationServer.translate("Realistic"), "full": TranslationServer.translate("View mode and look"), "short": TranslationServer.translate("Realistic"),
