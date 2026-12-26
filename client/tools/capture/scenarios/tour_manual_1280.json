@@ -1,0 +1,58 @@
+{
+  "project": "none",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "first_look": true,
+  "shots": [
+    {
+      "name": "window",
+      "settle_frames": 10,
+      "camera": "orbit",
+      "ui": "visible",
+      "preset": "engineering"
+    }
+  ],
+  "tour": {
+    "pictures": [
+      {
+        "name": "41-look-around",
+        "lesson": "look_around",
+        "step": "turn"
+      },
+      {
+        "name": "41-virtual-reality",
+        "lesson": "virtual_reality",
+        "step": "connect"
+      },
+      {
+        "name": "41-own-line",
+        "lesson": "own_line",
+        "step": "radius"
+      },
+      {
+        "name": "41-section-and-volumes",
+        "lesson": "section_and_volumes",
+        "step": "table"
+      },
+      {
+        "name": "41-along-the-line",
+        "lesson": "along_the_line",
+        "step": "go"
+      },
+      {
+        "name": "41-trains-and-timetables",
+        "lesson": "trains_and_timetables",
+        "step": "vehicles"
+      },
+      {
+        "name": "41-drawings-and-exports",
+        "lesson": "drawings_and_exports",
+        "step": "export"
+      }
+    ]
+  }
+}

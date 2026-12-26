@@ -1,0 +1,90 @@
+{
+  "id": "own_line",
+  "title": "A line of your own",
+  "summary": "Start a project at a place, draw a line, set a radius, read the profile and build the track body.",
+  "minutes": 5,
+  "works_in": "practice",
+  "steps": [
+    {
+      "id": "new",
+      "title": "Start a project",
+      "text": "Every line lives in a project, which is one file. Press [New]. If a project is open, the app asks about its unsaved changes first.",
+      "targets": ["start.new", "command:file.new"],
+      "until": "dialog.new_project",
+      "show_me": "command:file.new"
+    },
+    {
+      "id": "create",
+      "title": "Say what and where",
+      "text": "Choose the start from a template and the one named tram: it brings radii that suit trams. Under [Place|project] type E 740000 and N 1040000, a spot in Prague. Then press [Create].",
+      "targets": ["new_project.next", "start.new", "command:file.new"],
+      "until": "project.fresh",
+      "opens": true,
+      "show_me": "create_project"
+    },
+    {
+      "id": "draw",
+      "title": "Draw the line",
+      "text": "Click four points in the view, from left to right, so that the line bends twice. Double-click where it ends. Backspace takes the last point back.",
+      "targets": ["view.drawing", "command:alignment.draw_design"],
+      "until": "design.made",
+      "show_me": "draw_line"
+    },
+    {
+      "id": "bend",
+      "title": "Pick a bend",
+      "text": "The points you clicked are handles now, and the app has put a curve into each bend. Click the handle of the first bend. Its values appear in the panel [Inspector].",
+      "targets": ["view.bend", "command:alignment.edit_design"],
+      "requires": "design.made",
+      "until": "bend.picked",
+      "show_me": "pick_bend"
+    },
+    {
+      "id": "radius",
+      "pictured": true,
+      "title": "Set a radius",
+      "text": "Type 80 into the field with the radius and press Enter: the curve becomes sharper at once. Ctrl+Z takes any change back.",
+      "targets": ["bend.radius", "view.bend", "command:alignment.edit_design"],
+      "requires": "design.made",
+      "until": "radius.changed",
+      "show_me": "set_radius"
+    },
+    {
+      "id": "profile",
+      "title": "Read the profile",
+      "text": "[Profile] shows the heights along the line, from its start to its end. Move the mouse over it: a mark on the track shows which place you are reading.",
+      "targets": ["profile.plot", "tab.profile"],
+      "requires": "design.made",
+      "until": "profile.read",
+      "show_me": "read_profile"
+    },
+    {
+      "id": "section",
+      "title": "Ask for the track body",
+      "text": "Until now the line is only a track in the air. A section says what lies under and beside it. Press [Build corridor]: the app finds that the line has no section and offers one.",
+      "targets": ["command:corridor.build"],
+      "requires": "design.made",
+      "until": "section.offered",
+      "show_me": "command:corridor.build"
+    },
+    {
+      "id": "build",
+      "title": "Take the section",
+      "text": "Keep the section that is offered and press [Add a section region]. A region is a part of the line with one section; this one covers all of it. The app then builds the body along the whole line.",
+      "targets": ["section_offer.ok", "command:corridor.build"],
+      "requires": "design.made",
+      "until": "corridor.built",
+      "show_me": "take_section"
+    },
+    {
+      "id": "see",
+      "title": "See what you have built",
+      "text": "You are looking from above. Press the left button beside the line and drag down to tilt the view. Turn the wheel to come closer.",
+      "targets": ["view"],
+      "requires": "design.made",
+      "until": "view.turned",
+      "show_me": "tilt_view"
+    }
+  ],
+  "end": "You have drawn a line and built its body. [Save] keeps it in a file. The next lessons go on with this project as long as it is open."
+}

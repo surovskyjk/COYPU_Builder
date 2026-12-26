@@ -41,3 +41,6 @@ client/addons/coypu_library/model_import_dialog.gd	(\*\.\w+(, )?)+ ;\s
 client/addons/coypu_core/core/messages.gd	key
 # T-315: a word the backend sends as data (a kind, a severity), whose Czech stands in cs_messages.po under the context "word".
 client/addons/coypu_core/core/messages.gd	str\(value\)
+# T-323: a text of a lesson (its JSON file is read by extract_strings.py), and a control's own key named in it.
+client/addons/coypu_tour/tour_lessons.gd	key
+client/addons/coypu_tour/tour_lessons.gd	key\.get_slice\("\|", 0\)

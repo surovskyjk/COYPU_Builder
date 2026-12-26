@@ -1,0 +1,80 @@
+{
+  "id": "drawings_and_exports",
+  "title": "Drawings and exports",
+  "summary": "Make drawing sheets, add a key plan, save them as PDF and write the model as IFC.",
+  "minutes": 4,
+  "works_in": "practice",
+  "steps": [
+    {
+      "id": "generate",
+      "title": "Ask for the sheets",
+      "text": "The app draws the sheets from the model, so they are never copied by hand. Press [Generate set…].",
+      "targets": ["command:sheets.generate_set"],
+      "until": "dialog.set",
+      "show_me": "command:sheets.generate_set"
+    },
+    {
+      "id": "sheets",
+      "title": "Make the sheets",
+      "text": "The dialog has your line from its start to its end: plan, profile and cross-sections. Press [Generate].",
+      "targets": ["set.next", "command:sheets.generate_set"],
+      "until": "sheets.made",
+      "show_me": "generate_sheets"
+    },
+    {
+      "id": "show",
+      "title": "Look at a sheet",
+      "text": "The first sheet already stands in place of the 3D view. Close the dialog and double-click another sheet in the list. [Sheets] switches between the drawings and the model.",
+      "targets": ["sheets.list", "command:sheets.page"],
+      "requires": "sheets.made",
+      "until": "sheet.turned",
+      "begin": "make_room",
+      "show_me": "show_sheet"
+    },
+    {
+      "id": "key_plan",
+      "title": "Add a key plan",
+      "text": "Open [Edit sheet ▾], then [New viewport], and choose [Key plan]. Drag a rectangle where the sheet has room. The key plan is a small map of the whole line with the place of every plan sheet.",
+      "targets": ["sheets.canvas", "sheets.edit", "command:sheets.page"],
+      "requires": "sheet.shown",
+      "until": "part.added",
+      "show_me": "add_key_plan"
+    },
+    {
+      "id": "export",
+      "pictured": true,
+      "title": "Hand the drawings over",
+      "text": "Press [Export…]. It writes PDF, DXF or SVG.",
+      "targets": ["command:sheets.export"],
+      "requires": "sheets.made",
+      "until": "dialog.drawings",
+      "show_me": "command:sheets.export"
+    },
+    {
+      "id": "pdf",
+      "title": "Save a PDF",
+      "text": "Leave [PDF] ticked, choose where the file goes and press [Export]. The files that were written then stand in the dialog.",
+      "targets": ["export.ok", "command:sheets.export"],
+      "requires": "sheets.made",
+      "until": "pdf.saved",
+      "show_me": "save_pdf"
+    },
+    {
+      "id": "ifc",
+      "title": "Hand the model over",
+      "text": "IFC is the format in which building programs exchange models. Press [IFC] and choose [Export IFC…].",
+      "targets": ["command:ifc.menu"],
+      "until": "dialog.ifc",
+      "show_me": "open_ifc"
+    },
+    {
+      "id": "write",
+      "title": "Write the IFC file",
+      "text": "Choose where the file goes and press [Export]. The app then checks the file and lists what it found.",
+      "targets": ["ifc.ok", "command:ifc.menu"],
+      "until": "ifc.saved",
+      "show_me": "save_ifc"
+    }
+  ],
+  "end": "The line is on paper and in a file that others can open. When you leave this card, the 3D view comes back. The last lesson puts you on the track itself, in a headset."
+}

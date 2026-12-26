@@ -83,6 +83,11 @@ func yaw() -> float:
 	return _yaw
 
 
+## How far the user has moved the view from what it follows, in metres.
+func pan_offset() -> Vector3:
+	return _pan_offset
+
+
 ## Sets the view the rig looks from: the yaw in radians, and the pitch and the distance clamped as the mouse input clamps them (T-155 C
 ## fix 4: a capture shot names its orbit view through this). The focus and the pan are left as they are.
 func set_view(yaw_rad: float, pitch_rad: float, distance_m: float) -> void:
@@ -257,9 +262,14 @@ func handle_input(event: InputEvent) -> void:
 			_yaw -= motion.x * ROTATE_SPEED
 			_pitch = clampf(_pitch - motion.y * ROTATE_SPEED, MIN_ELEVATION, MAX_PITCH)
 		if _panning:
-			var right := _camera.global_transform.basis.x
-			var up := _camera.global_transform.basis.y
-			_pan_offset += (-right * motion.x + up * motion.y) * PAN_SPEED * _distance
+			pan_by(motion)
+
+
+## Moves the view as a drag of `motion` pixels does.
+func pan_by(motion: Vector2) -> void:
+	var right := _camera.global_transform.basis.x
+	var up := _camera.global_transform.basis.y
+	_pan_offset += (-right * motion.x + up * motion.y) * PAN_SPEED * _distance
 
 
 ## Distance-scaled zoom (task requirement): a fixed *fraction* per wheel notch, not a fixed metre step, so

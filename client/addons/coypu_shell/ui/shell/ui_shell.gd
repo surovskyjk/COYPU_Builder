@@ -863,6 +863,10 @@ func _build_start_page() -> void:
 	var help := ManualHelp.new()
 	help.name = "ManualHelp"
 	add_child(help)
+	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:  # T-323
+		menu.entry(tr("Connect a headset…"), tr("Gets a VR headset ready step by step, and finds the fault when VR does not start"),
+			func() -> void: _ribbon.command_invoked.emit(&"vr.connect"))
+		menu.entry(tr("Manual (F1)"), tr("Open the user manual that comes with the application"), func() -> void: help.open()))
 	_start_page = StartPage.new()
 	add_child(_start_page)
 	_start_page.setup(_project_files, _settings, help, func() -> Rect2:

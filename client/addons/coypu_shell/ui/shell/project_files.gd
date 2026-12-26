@@ -74,6 +74,12 @@ const SHORTCUT_ACTIONS: Array[StringName] = [SHORTCUT_NEW, SHORTCUT_OPEN, SHORTC
 ## The settings the recent list is kept in. Set by [UiShell] when it takes its settings; empty means no list.
 var settings: UserSettings
 
+## The COYPU run opened last and the id of the project it made (T-323): the tutorial knows the sample by it, after the reload too.
+static var opened_run := {}
+
+## The id of the project that a blank or a template start made last, or "" (T-323): new and empty as the next scene opens it.
+static var made_new := ""
+
 var _host: Node
 var _busy := false
 var _reloading := false
@@ -590,6 +596,7 @@ func _start_project(choice: Dictionary) -> void:
 	Session.stage_project_switch(created.result, PackedStringArray())
 	match start:
 		NewProjectDialog.START_BLANK, NewProjectDialog.START_TEMPLATE:
+			made_new = String(created.result.get("project_id", ""))
 			Session.set_pending_start({"kind": "draw"})
 		NewProjectDialog.START_COYPU, NewProjectDialog.START_LANDXML, NewProjectDialog.START_IFC:
 			var imported := await _call(import_method(start), {"path": path}, IMPORT_TIMEOUT_SEC)
@@ -757,6 +764,7 @@ func _open_run(path: String) -> void:
 		await _after_failure(created, true, true)
 		return
 	Session.stage_project_switch(created.result, PackedStringArray())
+	opened_run = {"path": path, "project_id": String(created.result.get("project_id", ""))}
 	var imported := await _call("import.coypu", {"path": path}, IMPORT_TIMEOUT_SEC)
 	_hide_opening()
 	if imported.type != "res":

@@ -1,0 +1,79 @@
+{
+  "id": "trains_and_timetables",
+  "title": "Trains and timetables",
+  "summary": "Compute the run of a tram, watch it, and make a small timetable with a line and its trips.",
+  "minutes": 5,
+  "works_in": "practice",
+  "steps": [
+    {
+      "id": "compute",
+      "title": "Ask for a run",
+      "text": "A run is one ride of one vehicle: its speed and time at every metre. Press [Compute runs].",
+      "targets": ["command:runs.compute"],
+      "until": "dialog.runs",
+      "show_me": "command:runs.compute"
+    },
+    {
+      "id": "vehicle",
+      "title": "Add a tram",
+      "text": "Open [Add vehicle…] and choose a tram. Then press [Compute]. The app works out how it speeds up, brakes and takes the bends.",
+      "targets": ["runs.next", "command:runs.compute"],
+      "until": "run.made",
+      "show_me": "compute_run"
+    },
+    {
+      "id": "play",
+      "title": "Watch it ride",
+      "text": "Press the play button, or the space bar. The curve beside it shows the speed along the way.",
+      "targets": ["timeline.play", "tab.timeline"],
+      "requires": "run.made",
+      "until": "train.runs",
+      "show_me": "play_train"
+    },
+    {
+      "id": "timetable",
+      "title": "Open the timetable",
+      "text": "A run says how one vehicle rides; a timetable says when each one goes. Open the tab [Timetable].",
+      "targets": ["tab.timetable"],
+      "until": "timetable.shown",
+      "show_me": "open_timetable"
+    },
+    {
+      "id": "make",
+      "title": "Make a timetable",
+      "text": "Press [New timetable…], keep the name and confirm. The app then asks for the first line.",
+      "targets": ["timetable.next", "tab.timetable"],
+      "until": "timetable.made",
+      "show_me": "make_timetable"
+    },
+    {
+      "id": "line",
+      "title": "Add a line",
+      "text": "Type the stops, each on its own row, with the minutes from the stop before after a semicolon: Mill, then Market; 2, then Station; 3. Then press [Add].",
+      "targets": ["timetable.stops", "timetable.next", "tab.timetable"],
+      "requires": "timetable.made",
+      "until": "line.made",
+      "show_me": "add_line"
+    },
+    {
+      "id": "trips",
+      "title": "Fill in the trips",
+      "text": "Press [Add trips…]. The app offers a trip every ten minutes from 6:00 to 8:00. Press [Add], and the table fills.",
+      "targets": ["timetable.trips", "timetable.next", "tab.timetable"],
+      "requires": "line.made",
+      "until": "trips.made",
+      "show_me": "add_trips"
+    },
+    {
+      "id": "vehicles",
+      "pictured": true,
+      "title": "Turn to the vehicles",
+      "text": "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Open the tab [Vehicle|timetable tab].",
+      "targets": ["timetable.vehicle_tab", "tab.timetable"],
+      "requires": "line.made",
+      "until": "vehicles.shown",
+      "show_me": "show_vehicles"
+    }
+  ],
+  "end": "You can let a vehicle ride and plan its day. [Make duties…] would now hand the trips to the vehicles. Next you will draw the line on paper."
+}

@@ -134,6 +134,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     the check, trips as trains, spreadsheet and GTFS files
 40. [How accurate is it?](40-accuracy.md) — what the numbers are good for, map and ground lengths, height systems,
     the setting-out table
+41. [Walkthrough](41-walkthrough.md) — the lessons of the tutorial inside the app: looking around, a line of your
+    own, section and volumes, things along the line, trains and timetables, drawings and exports, VR
 
 ---
 

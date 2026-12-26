@@ -242,6 +242,7 @@ var _added_groups := {}             # group id -> {tab, control}: the groups oth
 var _family_slot: HBoxContainer
 ## The compact ribbon's tab headers as one menu (T-188, contract 9): it names the current tab and lists the tabs.
 var _tab_menu: MenuButton
+var _help := HelpMenu.new()  # T-323; one for the ribbon's life, so a rebuild keeps its sources
 var _file_more: MenuButton
 var _file_import_pack: Button
 var _overflowed: Array[StringName] = []
@@ -570,6 +571,9 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_PREDELETE:
+			if is_instance_valid(_help) and _help.get_parent() == null:
+				_help.free()
 		NOTIFICATION_RESIZED:
 			_queue_fit()
 		NOTIFICATION_PARENTED:
@@ -580,6 +584,8 @@ func _notification(what: int) -> void:
 
 ## (Re)builds the groups from `commands`. Groups with no command are not created.
 func build(commands: Array[Dictionary]) -> void:
+	if _help.get_parent() != null:
+		_help.get_parent().remove_child(_help)
 	for child in get_children():
 		child.queue_free()
 	_buttons.clear()
@@ -623,6 +629,8 @@ func build(commands: Array[Dictionary]) -> void:
 	for tab in TAB_ORDER:
 		if _tab_has_commands(tab, commands) or _tab_has_commands(CONTROL_TABS.get(tab, &""), commands):
 			_add_tab(tab, layout)
+
+	_tab_bar.add_child(_help)
 
 	for group in GROUP_ORDER:
 		var members: Array[Dictionary] = []
@@ -851,6 +859,11 @@ func _on_tab_menu_pressed(id: int) -> void:
 ## The compact ribbon's tab menu (T-188, contract 9), shown in place of the tab headers in the compact preset; null before a build.
 func tab_menu() -> MenuButton:
 	return _tab_menu
+
+
+## The Help menu at the end of the tab headers (T-323).
+func help_menu() -> HelpMenu:
+	return _help
 
 
 func _first_tab() -> StringName:
@@ -1557,6 +1570,7 @@ func _apply_compact() -> void:
 		if _tab_menu != null:
 			_tab_menu.visible = _compact
 			_fit_tab_menu()
+		_help.set_compact(_compact)
 	if _family_slot != null:
 		_family_slot.custom_minimum_size.x = FAMILY_SLOT_COMPACT_PX if _compact else FAMILY_SLOT_PX
 	for caption in _captions:

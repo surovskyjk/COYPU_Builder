@@ -1,0 +1,76 @@
+{
+  "id": "look_around",
+  "title": "Look around",
+  "summary": "Open the sample line, move the view, start the train and ride in its cab.",
+  "minutes": 3,
+  "works_in": "sample",
+  "steps": [
+    {
+      "id": "open",
+      "title": "Open the sample line",
+      "text": "The sample is a real railway line, 18 km long, with one train on it. Press [Open the sample]. It opens as a new project, so there is nothing you could spoil.",
+      "targets": ["start.sample"],
+      "until": "in_sample",
+      "opens": true,
+      "show_me": "open_sample"
+    },
+    {
+      "id": "turn",
+      "pictured": true,
+      "title": "Turn the view",
+      "text": "Hold the left mouse button in the 3D view and drag. The view turns around the train.",
+      "targets": ["view"],
+      "until": "view.turned",
+      "show_me": "turn_view"
+    },
+    {
+      "id": "zoom",
+      "title": "Come closer",
+      "text": "Turn the mouse wheel over the view. One way brings you closer, the other takes you farther away.",
+      "targets": ["view"],
+      "until": "view.zoomed",
+      "show_me": "zoom_view"
+    },
+    {
+      "id": "move",
+      "title": "Move the view",
+      "text": "Press the mouse wheel down, hold it and drag. The view moves sideways, up and down.",
+      "targets": ["view"],
+      "until": "view.moved",
+      "show_me": "move_view"
+    },
+    {
+      "id": "play",
+      "title": "Start the train",
+      "text": "Press the play button under the view, or the space bar. The curve beside it is the train's speed, and the orange marks are its stops.",
+      "targets": ["timeline.play", "tab.timeline"],
+      "until": "train.runs",
+      "show_me": "play_train"
+    },
+    {
+      "id": "cab",
+      "title": "Ride in the cab",
+      "text": "Press [Cab]. You see the line as the driver does.",
+      "targets": ["command:view.camera_cab"],
+      "until": "camera.cab",
+      "show_me": "command:view.camera_cab"
+    },
+    {
+      "id": "outside",
+      "title": "Step out again",
+      "text": "Press [Orbit]. This is the view you started with, the one you will use most.",
+      "targets": ["command:view.camera_orbit"],
+      "until": "camera.orbit",
+      "show_me": "command:view.camera_orbit"
+    },
+    {
+      "id": "look",
+      "title": "Choose a look",
+      "text": "Open the menu beside the cameras, on the tab [Home], and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast.",
+      "targets": ["command:view.mode"],
+      "until": "look.changed",
+      "show_me": "presentation_look"
+    }
+  ],
+  "end": "You can move around, play a run and change how it looks. When you leave this card, the view gets back the look it had before the lesson. Next you will draw a line of your own."
+}

@@ -198,6 +198,21 @@ func selected() -> int:
 	return _selected
 
 
+## Selects PI `index` of the edited design, as a click on its handle does.
+func select_pi(index: int) -> void:
+	if not _active or _session == null or index < 0 or index >= _session.pi_count():
+		return
+	_selected = index
+	_selected_vpi = -1
+	_handles.set_selected(index)
+	_refresh_section()
+
+
+## The Inspector's section of the selected PI or VPI.
+func section() -> DesignInspectorSection:
+	return _section
+
+
 func handles() -> PiHandles:
 	return _handles
 
