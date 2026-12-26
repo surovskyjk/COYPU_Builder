@@ -96,6 +96,7 @@ var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-1
 var _terrain: TerrainField
 var _context: ContextField
 var _point_clouds: PointCloudField  # T-314: the scans
+var _reality_meshes: RealityMeshField  # T-319: the photogrammetric meshes
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
 var _cable_editor: CableEditor  # the cable routes and the cables of the Cables addon (T-282)
@@ -384,6 +385,7 @@ func _ready() -> void:
 	_measure_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
 	wire_point_clouds()
+	wire_reality_meshes()
 	wire_look()
 	wire_xr(bool(args.get("xr_mock", false)))
 	wire_output()
@@ -555,6 +557,37 @@ func point_clouds() -> PointCloudField:
 	return _point_clouds
 
 
+## The photogrammetric meshes (T-319). The measure tool snaps to the scans and to them: to what is nearer to the eye.
+func wire_reality_meshes() -> void:
+	var style := RealityMeshStyle.new()
+	if _shell.settings().mesh_detail() >= 0:
+		style.set_detail(_shell.settings().mesh_detail())
+	_reality_meshes = RealityMeshField.new(style)
+	_world_node.add_child(_reality_meshes)
+	_reality_meshes.set_camera(_camera_manager.active_camera())
+	var controls := RealityMeshControls.new(style)
+	controls.detail_chosen.connect(_shell.settings().set_mesh_detail)
+	_shell.layers_panel().add_controls(controls)
+	_measure_editor.set_point_source(_pick_context, func() -> bool: return _point_clouds.has_shown() or _reality_meshes.has_shown())
+	_reality_meshes.meshes_changed.connect(func() -> void:
+		controls.visible = not _reality_meshes.meshes().is_empty()
+		_measure_editor.refresh_points())
+
+
+func reality_meshes() -> RealityMeshField:
+	return _reality_meshes
+
+
+func _pick_context(camera: Camera3D, screen: Vector2) -> PackedFloat64Array:
+	var scan: PackedFloat64Array = await _point_clouds.pick(camera, screen)
+	var surface: PackedFloat64Array = await _reality_meshes.pick(camera, screen)
+	if scan.is_empty() or surface.is_empty():
+		return surface if scan.is_empty() else scan
+	var eye := Origin.from_render(camera.project_ray_origin(screen))
+	var away := func(at: PackedFloat64Array) -> float: return Vector3(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]).length_squared()
+	return scan if away.call(scan) <= away.call(surface) else surface
+
+
 ## Real-time output (T-235 A, ADR 0025 §5). [ViewSettle] gets every streaming source of the view: the terrain, the context, the track,
 ## the corridor's surfaces, the placed objects, the structures, the junctions and the swept platform sections, and every source that
 ## enters the scene later (a base map with its source, the corridor of a drawn track or of a junction's leg). The Output mode sits over
@@ -629,6 +662,7 @@ func use_path_camera(camera: Camera3D) -> void:
 		_terrain.set_camera(camera)
 		_context.set_camera(camera)
 		_point_clouds.set_camera(camera)
+		_reality_meshes.set_camera(camera)
 		if camera.get_viewport() == _world:
 			camera.current = true
 		return
@@ -1101,6 +1135,8 @@ func _follow_view_camera() -> void:
 	_context.set_camera(camera)
 	if _point_clouds != null:
 		_point_clouds.set_camera(camera)
+	if _reality_meshes != null:
+		_reality_meshes.set_camera(camera)
 
 
 func _on_sun_posed(below_horizon: bool) -> void:

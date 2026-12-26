@@ -53,6 +53,7 @@ static func context_kind_names() -> Dictionary:
 		"water": TranslationServer.translate("Water"),
 		"models": TranslationServer.translate("Models"),
 		"pointcloud": TranslationServer.translate("Point cloud"),
+		"reality_mesh": TranslationServer.translate("Photogrammetric mesh"),
 	}
 
 const NO_VALUE := "—"
@@ -974,7 +975,7 @@ static func _mode_text(mode: String) -> String:
 
 func _kind_text(source: Dictionary) -> String:
 	var kind := String(source.get("kind", ""))
-	return tr("%s · %s") % [String(kind_names().get(kind, kind.capitalize())), String(source.get("format_id", ""))]
+	return tr("%s · %s") % [String(kind_names().get(kind, context_kind_names().get(kind, kind.capitalize()))), String(source.get("format_id", ""))]
 
 
 static func _state_text(source: Dictionary) -> String:

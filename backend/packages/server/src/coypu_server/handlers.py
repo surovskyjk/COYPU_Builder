@@ -111,6 +111,7 @@ from coypu_io_gis.models.ifc_reader import FORMAT_ID as IFC_FORMAT_ID
 from coypu_io_gis.pointcloud import register_pointcloud_readers
 from coypu_io_gis.providers import is_snapshot, provider_known, provider_reader, register_builtin_providers
 from coypu_io_gis.providers.fetch import HttpError
+from coypu_io_gis.realitymesh import register_reality_mesh_readers
 from coypu_io_gis.sources.hints import ProductHints, product_hints
 from coypu_io_gis.sources.registry import PROVIDER_ID_FORM, InspectReport, plugin_report
 from coypu_io_gis.sources.registry import providers as registered_providers
@@ -362,6 +363,7 @@ from coypu_protocol.messages import (
     SourceDatasetDTO,
     SourceGetParams,
     SourceListResult,
+    SourcePlaceDTO,
     SourceRemoveParams,
     SourceRemoveResult,
     SourceSummary,
@@ -497,6 +499,7 @@ register_vector_readers()
 register_imagery_readers()
 register_model_readers()
 register_pointcloud_readers(report_progress)
+register_reality_mesh_readers()
 register_builtin_providers()
 
 log = logging.getLogger(__name__)
@@ -2837,6 +2840,7 @@ def _settings_from_dto(dto: ImportSettingsDTO) -> ImportSettings:
             insertion_rotation_deg=dto.insertion_rotation_deg,
             opacity=opacity,
             placement=dto.placement,
+            up_axis=dto.up_axis,
         )
     except ValueError as exc:
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc), **_keyed_fields(exc)) from exc
@@ -2868,6 +2872,7 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
         insertion_rotation_deg=settings.insertion_rotation_deg,
         opacity=settings.opacity,
         placement=settings.placement,
+        up_axis=settings.up_axis,
     )
 
 
@@ -2959,6 +2964,7 @@ def _inspect_result(report: InspectReport, hints: ProductHints | None = None) ->
         warning_refs=warning_refs_of(report),
         attribution_hint=None if hints is None else hints.attribution,
         schema=report.schema,
+        place=None if report.place is None else SourcePlaceDTO(**vars(report.place)),
     )
 
 
@@ -3486,8 +3492,9 @@ def _read_only(entry: SourceEntry) -> tuple[str, ...]:
 
 
 def _opacity_change(dataset: Any, opacity: float) -> dict[str, Any]:
-    """The settings change of `source.update`'s opacity (T-259): imagery only, a finite number from 0 to 1."""
-    if dataset.kind != SourceKind.IMAGERY:
+    """The settings change of `source.update`'s opacity (T-259): a finite number from 0 to 1, for imagery
+    and for a photogrammetric mesh (T-319)."""
+    if dataset.kind not in (SourceKind.IMAGERY, SourceKind.REALITY_MESH):
         raise refusal(
             ErrorCode.BAD_PARAMS, keyed(SERVER_MESSAGES, "source.opacity_not_imagery", name=dataset.name)
         )
@@ -3499,6 +3506,8 @@ def _opacity_change(dataset: Any, opacity: float) -> dict[str, Any]:
 def _imagery_drawing(source_id: str, entry: SourceEntry) -> tuple[float | None, bool]:
     """An imagery source's opacity as it is drawn and whether it is an overlay (T-259); (None, False) for a
     source of another kind. A payload no factory takes is not an overlay."""
+    if entry.dataset.kind == SourceKind.REALITY_MESH:  # T-319
+        return 1.0 if entry.dataset.settings.opacity is None else entry.dataset.settings.opacity, False
     if entry.dataset.kind != SourceKind.IMAGERY:
         return None, False
     overlay = False

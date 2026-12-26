@@ -38,7 +38,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "labels", "cables"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh", "labels", "cables"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -108,6 +108,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Labels")
 		CLOUDS_GROUP:
 			return TranslationServer.translate("Point clouds")
+		"reality_mesh":
+			return TranslationServer.translate("Photogrammetric meshes")
 	if layer_id.begins_with(CORRIDOR_CODE_PREFIX):
 		return String(corridor_code_titles().get(layer_id.trim_prefix(CORRIDOR_CODE_PREFIX), name))
 	if layer_id.begins_with(OBJECT_KIND_PREFIX):
@@ -186,6 +188,7 @@ static func hidden_tooltips() -> Dictionary:
 		"water": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"models": TranslationServer.translate("Hidden: left out of the 3D view"),
 		"pointcloud": TranslationServer.translate("Hidden: left out of the 3D view"),
+		"reality_mesh": TranslationServer.translate("Hidden: left out of the 3D view"),
 	}
 const GROUP_FONT_TOKEN := &"group"
 const ICON_OPEN := "eye_open"
@@ -392,7 +395,7 @@ func _sync_opacity_slider() -> void:
 	_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
 
 
-## The selected imagery source's opacity slider (T-259), 0 to 100 %. It is shown only while an imagery source row is selected, and it sends
+## The selected imagery source's opacity slider (T-259), 0 to 100 %, and a photogrammetric mesh's (T-319). It is shown only while such a row is selected, and it sends
 ## the value with [method Session.update_source] once it rests for [member imagery_opacity_delay_s]; the backend composes the drape again.
 func imagery_opacity_slider() -> HSlider:
 	return _imagery_opacity_slider
@@ -449,7 +452,9 @@ func _sync_imagery_opacity() -> void:
 	var source := {}
 	if selection.kind() == SelectionState.KIND_SOURCE:
 		source = _source_by_id(selection.id())
-	var usable := String(source.get("kind", "")) == "imagery" and bool(source.get("available", true))
+	var kind := String(source.get("kind", ""))
+	var is_mesh := kind == "reality_mesh"
+	var usable := (kind == "imagery" or is_mesh) and bool(source.get("available", true))
 	var source_id := String(source.get("id", "")) if usable else ""
 	if source_id != _imagery_opacity_source:
 		_imagery_opacity_timer.stop()
@@ -462,7 +467,9 @@ func _sync_imagery_opacity() -> void:
 	var percent := opacity_percent(source)
 	_imagery_opacity_slider.set_value_no_signal(percent)
 	_imagery_opacity_readout.text = tr("%s %%") % Fmt.count(roundi(percent))
-	_imagery_opacity_slider.tooltip_text = tr("How opaque '%s' is drawn over the imagery beneath it") % String(source.get("name", ""))
+	(_imagery_opacity_row.get_node("ImageryOpacityLabel") as Label).text = tr("Mesh opacity") if is_mesh else tr("Imagery opacity")
+	var tip := tr("How opaque '%s' is drawn; less shows the design inside it") if is_mesh else tr("How opaque '%s' is drawn over the imagery beneath it")
+	_imagery_opacity_slider.tooltip_text = tip % String(source.get("name", ""))
 
 
 func _on_imagery_opacity_changed(percent: float) -> void:

@@ -64,6 +64,7 @@ func _init() -> void:
 	_dot.mesh = ball
 	_dot.material_override = _dot_material
 	_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dot.visible = false  # until it meets something: it is a metre large and stands where the desktop camera may be
 	add_child(_dot)
 
 

@@ -1,0 +1,27 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/street_mesh.coypub",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 600,
+  "shots": [
+    {
+      "name": "mesh_import_offset",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {"name": "Track 1", "station_m": 200.0, "yaw": 0.7, "pitch": 0.4, "distance_m": 100.0},
+      "dialog": "import",
+      "import_dialog": {"step": "settings", "files": ["${COYPU_CAPTURE_SAMPLES}/Mill Street.glb"], "settings": {"horizontal_crs": "EPSG:5514"}}
+    },
+    {
+      "name": "mesh_import_insertion",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "focus_design": {"name": "Track 1", "station_m": 200.0, "yaw": 0.7, "pitch": 0.4, "distance_m": 100.0},
+      "dialog": "import",
+      "import_dialog": {"step": "settings", "files": ["${COYPU_CAPTURE_SAMPLES}/Gatehouse.obj"], "settings": {"horizontal_crs": "EPSG:5514"}}
+    }
+  ]
+}

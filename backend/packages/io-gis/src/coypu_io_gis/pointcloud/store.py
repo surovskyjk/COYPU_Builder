@@ -14,11 +14,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
-import shutil
-import threading
-import time
-from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,34 +21,13 @@ from pathlib import Path
 import numpy as np
 
 from coypu_io_gis.pointcloud.octree import POINT_BYTES, QUANTUM_M, TILE, Summary
+from coypu_io_gis.tile_cache import NotWhole, TileCache, TilesCutShort
 from coypu_model.pointclouds import PointCloud
-from coypu_protocol import paths
 
 FORMAT = 1
 CAP_BYTES = 20 * 10**9
 MAX_TILES = 4_000_000
-TEMP_PREFIX = "tmp-"
-TEMP_MAX_AGE_S = 86_400.0
 OPEN_CLOUDS = 16  # the tables kept in memory; a cloud of 100 million points has about 200 KB
-_LOCK = threading.Lock()
-
-
-class NotWhole(ValueError):
-    """The folder does not hold what its index says, or the key names no folder."""
-
-
-class TilesCutShort(OSError):
-    """The file of the points ends before the tile does."""
-
-
-def cache_root() -> Path:
-    return paths.cache_dir() / "pointclouds"
-
-
-def folder_of(key: str) -> Path:
-    if len(key) != 64 or any(ch not in "0123456789abcdef" for ch in key):
-        raise NotWhole
-    return cache_root() / key
 
 
 @dataclass(frozen=True, eq=False)
@@ -137,9 +111,6 @@ class TileStore:
         return TilePoints(self._metres(quanta), colour, intensity)
 
 
-_OPEN: OrderedDict[str, TileStore] = OrderedDict()
-
-
 def _cloud_of(index: dict) -> PointCloud:
     codes = sorted((int(code), int(count)) for code, count in index["classes"].items())
     low, high = index["low"], index["high"]
@@ -180,69 +151,27 @@ def write_index(folder: Path, key: str, summary: Summary, table: np.ndarray) -> 
     (folder / "index.json").write_bytes(json.dumps(index).encode("ascii"))
 
 
+CACHE = TileCache("pointclouds", "points.bin", TileStore, CAP_BYTES, OPEN_CLOUDS)
+
+
+def cache_root() -> Path:
+    return CACHE.root()
+
+
+def folder_of(key: str) -> Path:
+    return CACHE.folder_of(key)
+
+
 def opened(key: str) -> TileStore | None:
     """The tiles named `key`, or None when this computer has none, or none that are whole."""
-    folder = folder_of(key)
-    with _LOCK:
-        held = _OPEN.get(key)
-        if held is not None and (folder / "points.bin").exists():
-            _OPEN.move_to_end(key)
-            return held
-        _OPEN.pop(key, None)
-    if not (folder / "index.json").exists():
-        return None
-    try:
-        store = TileStore(folder)
-    except ValueError:
-        return None
-    try:
-        os.utime(folder / "index.json")  # used now: the last to leave the cache
-    except OSError:
-        pass
-    with _LOCK:
-        _OPEN[key] = store
-        while len(_OPEN) > OPEN_CLOUDS:
-            _OPEN.popitem(last=False)
-    return store
+    return CACHE.opened(key)
 
 
 def forget() -> None:
     """Drops the tables kept in memory."""
-    with _LOCK:
-        _OPEN.clear()
-
-
-def _size_of(folder: Path) -> int:
-    return sum(item.stat().st_size for item in folder.iterdir() if item.is_file())
+    CACHE.forget()
 
 
 def evict(keep: Iterable[str] = (), cap_bytes: int = CAP_BYTES) -> list[str]:
-    """Deletes the clouds used longest ago until the cache is within `cap_bytes`, never one of `keep` nor one
-    whose table is in memory, and the folders of builds that ended a day ago without finishing."""
-    root = cache_root()
-    if not root.is_dir():
-        return []
-    kept = set(keep)
-    with _LOCK:
-        kept.update(_OPEN)
-    found: list[tuple[float, str, int]] = []
-    for folder in root.iterdir():
-        try:
-            if folder.name.startswith(TEMP_PREFIX):
-                if time.time() - folder.stat().st_mtime > TEMP_MAX_AGE_S:
-                    shutil.rmtree(folder, ignore_errors=True)
-                continue
-            found.append(((folder / "index.json").stat().st_mtime, folder.name, _size_of(folder)))
-        except OSError:
-            continue
-    total = sum(size for _time, _name, size in found)
-    gone: list[str] = []
-    for _time, name, size in sorted(found):
-        if total <= cap_bytes:
-            break
-        if name in kept:
-            continue
-        shutil.rmtree(root / name, ignore_errors=True)
-        total -= size
-        gone.append(name)
-    return gone
+    """Deletes the clouds used longest ago until the cache is within `cap_bytes` (`TileCache.evict`)."""
+    return CACHE.evict(keep, cap_bytes)

@@ -293,6 +293,17 @@ class CrsTransform:
 
 
 @dataclass(frozen=True)
+class SourcePlace:
+    """How a photogrammetric mesh is placed (T-319): by the offset file `file`, by its "own" coordinates, or
+    by an "insertion" point that the user still has to give. `point` is where, in the file's coordinates: the
+    mesh's origin for an offset, its middle for its own."""
+
+    how: str  # "offset" | "own" | "insertion"
+    point: tuple[float, float, float] | None = None
+    file: str | None = None
+
+
+@dataclass(frozen=True)
 class InspectReport:
     format_id: str
     kind: SourceKind
@@ -308,6 +319,7 @@ class InspectReport:
     # the keyed form of each warning, parallel to `warnings` (ADR 0019); empty until the inspection gives them
     warning_refs: tuple[MessageRef, ...] = ()
     schema: str | None = None  # the file's schema when its format has one, e.g. "IFC4X3_ADD2" (T-226)
+    place: SourcePlace | None = None  # a photogrammetric mesh's (T-319); None for every other source
 
 
 @dataclass(frozen=True)

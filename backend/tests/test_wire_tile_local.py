@@ -22,6 +22,7 @@ import msgspec
 import numpy as np
 
 from coypu_io_gis.pointcloud import register_pointcloud_readers
+from coypu_io_gis.realitymesh import register_reality_mesh_readers
 from coypu_io_gis.sources import registry
 from coypu_io_gis.terrain import register_builtin_readers
 from coypu_io_gis.vector import register_vector_readers
@@ -32,6 +33,7 @@ from coypu_server.context import tile_of
 from fixtures.synthetic.junctions import point_on
 from fixtures.synthetic.placement import bend_session, call, kralupy, ok, rows_of
 from fixtures.synthetic.scan import station_scan, write_las
+from fixtures.synthetic.survey_mesh import survey, write_glb
 from fixtures.synthetic.systems import activate, rule_params
 from fixtures.synthetic.vector import write_geojson
 
@@ -75,6 +77,8 @@ DISPLAY_PAYLOADS: dict[str, str] = {
     "camera_path.bake": "f64",  # T-235 B: a camera path's poses, float64 relative to the base point
     "pointcloud.tiles": "f64",  # T-314: the tiles' origins, float64, and each tile's box from its own
     "pointcloud.tile": "origin",
+    "realitymesh.tiles": "f64",  # T-319: the same for the photogrammetric meshes
+    "realitymesh.tile": "origin",
     "pointcloud.section": "none",  # offsets and heights in the section's own frame
     "label.model": "f64",  # T-275: the kilometre marks of every track, float64 relative to the base point
 }
@@ -219,6 +223,7 @@ async def _far_kralupy(tmp_path: Path, monkeypatch) -> tuple:
     register_vector_readers()
     register_builtin_readers()
     register_pointcloud_readers()
+    register_reality_mesh_readers()
     session, design = await kralupy(tmp_path / "far.coypub")
     east, north, height = point_on(session, design, FAR_STATION_M)
     placed = await ok(
@@ -294,6 +299,11 @@ async def _far_kralupy(tmp_path: Path, monkeypatch) -> tuple:
         {"settings": {"horizontal_crs": "EPSG:5514"}, "kind": "pointcloud", "path": str(scan)},
     )
     clouds, _ = await call(session, "pointcloud.list", {})
+    survey_file = write_glb(tmp_path / "far.glb", survey(8, 40.0, 16))  # T-319
+    place = {"horizontal_crs": "EPSG:5514", "insertion_point": [east, north, height]}
+    params = {"settings": place, "kind": "reality_mesh", "path": str(survey_file)}
+    await call(session, "import.run", params)
+    meshes, _ = await call(session, "realitymesh.list", {})
     # a cable route 2 km long (T-282), so one origin for it all would be too far from its ends
     trench = {
         "kind": "along",
@@ -314,6 +324,7 @@ async def _far_kralupy(tmp_path: Path, monkeypatch) -> tuple:
         "buildings": imported[0]["source_id"],
         "basemap": base_map[0]["source_id"],
         "cloud": clouds["clouds"][0]["id"],
+        "mesh": meshes["meshes"][0]["id"],
     }
     return session, design, ids, (tx, ty)
 
@@ -325,7 +336,7 @@ def _origin_relative_positions(method: str, reply, blobs) -> list[np.ndarray]:
         return [rows[group["first"] : group["first"] + group["count"], :, 3] for group in reply["groups"]]
     if method in ("structure.mesh", "structure.preview"):
         return [np.asarray(blobs["vertices"])]
-    if method in ("context.tile", "pointcloud.tile"):
+    if method in ("context.tile", "pointcloud.tile", "realitymesh.tile"):
         return [np.asarray(blobs["xyz"])]
     if method == "context.mesh":
         return [np.asarray(value) for key, value in blobs.items() if key.endswith(".positions")]
@@ -364,11 +375,16 @@ async def test_every_origin_method_is_within_1024m_of_its_origin_on_the_far_kral
         ("basemap.get", {"source_id": ids["basemap"]}),
         ("pointcloud.tiles", {"cloud_id": ids["cloud"]}),
         ("pointcloud.tile", {"cloud_id": ids["cloud"], "tile": 0}),
+        ("realitymesh.tiles", {"mesh_id": ids["mesh"]}),
+        ("realitymesh.tile", {"mesh_id": ids["mesh"], "tile": 0}),
     ]
     audited: set[str] = set()
     for method, params in calls:
         reply, blobs = await call(session, method, params)
-        if method == "pointcloud.tiles":  # its origins are float64; the tile below is the display payload
+        if method in (
+            "pointcloud.tiles",
+            "realitymesh.tiles",
+        ):  # their origins are float64; the tile below is the display payload
             continue
         if method == "object.instances":
             far_group = max(reply["groups"], key=lambda group: float(np.linalg.norm(group["origin"])))

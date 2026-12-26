@@ -26,7 +26,14 @@ from coypu_document import coypub
 from coypu_document import lock as project_lock
 from coypu_document.coypub import StoredReading
 from coypu_document.links import PROJECT_ROOT, leading_ups
-from coypu_document.store import StoredFile, file_chunks, oversize, safe_name, write_hashed
+from coypu_document.store import (
+    NAMED_COMPANIONS,
+    StoredFile,
+    file_chunks,
+    oversize,
+    safe_name,
+    write_hashed,
+)
 from coypu_document.working_copy import WorkingCopy, copy_working_to
 from coypu_kernel import __version__
 from coypu_kernel.messages import MessageError, keyed
@@ -188,7 +195,8 @@ class _Builder:
                 below = base if group == 0 else f"{base}/{group + 1}"
                 same_name = any(name == file.name.lower() and g != group for g, name in used)
                 own = [name for (g, name) in used if g == group]
-                place = below if same_name or any(used[(group, n)] != base for n in own) else base
+                a_mesh = Path(source.entry.files[group].name).suffix.lower() in NAMED_COMPANIONS  # T-319
+                place = below if a_mesh or same_name or any(used[(group, n)] != base for n in own) else base
                 used[(group, file.name.lower())] = place
                 relative = f"{place}/{file.name}"
                 target = folder / Path(relative)

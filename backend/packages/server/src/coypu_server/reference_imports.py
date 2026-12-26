@@ -13,7 +13,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from coypu_document import coypub, readings
-from coypu_document.store import ProjectStore, StoredFile, base_name, file_chunks, hash_chunks, write_hashed
+from coypu_document.store import (
+    NAMED_COMPANIONS,
+    ProjectStore,
+    StoredFile,
+    base_name,
+    file_chunks,
+    hash_chunks,
+    write_hashed,
+)
 from coypu_io_gis.sources.registry import reader_for
 from coypu_io_gis.sources.runner import companions_for
 from coypu_kernel.messages import MessageError, keyed
@@ -147,7 +155,11 @@ def _free_folder(folder: Path, members: Sequence[tuple[str, Path]], digests: Seq
     wanted = {name.lower(): digest for (name, _path), digest in zip(members, digests, strict=True)}
     stem = Path(members[0][0]).stem.lower()
     try:
-        held = [entry for entry in folder.iterdir() if entry.name.lower().startswith(stem)]
+        held = [
+            entry
+            for entry in folder.iterdir()
+            if entry.name.lower().startswith(stem) or entry.name.lower() in wanted
+        ]
     except FileNotFoundError:
         return True
     for entry in held:
@@ -167,6 +179,10 @@ def write_group(
     first folder below it, `2`, `3` and so on, where no other content has their names. A file that is there
     already with the same content is used. Each new file is written whole under another name first; `made`
     gets what this call made. Nothing that exists is changed."""
+    if Path(members[0][0]).suffix.lower() in NAMED_COMPANIONS:
+        folder = (
+            folder / Path(members[0][0]).stem
+        )  # a mesh's `metadata.xml` would change another mesh's place
     digests = [hash_chunks(file_chunks(path))[0] for _name, path in members]
     target = folder
     for number in range(2, MAX_NUMBERED):
