@@ -6546,9 +6546,6 @@ msgstr "Další"
 msgid "More\nHow volumes are measured, the work breakdown structure and the report export."
 msgstr "Další\nJak se měří objemy, struktura členění prací a export výkazu."
 
-msgid "More\nThe work breakdown structure and the report export."
-msgstr "Další\nČlenění WBS a export sestavy."
-
 msgid "More File commands\nThe File commands the ribbon has no room for at this width."
 msgstr "Další příkazy Soubor\nPříkazy skupiny Soubor, které se při této šířce na pás karet nevejdou."
 
