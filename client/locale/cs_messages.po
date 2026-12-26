@@ -5578,10 +5578,6 @@ msgstr "Řez „{section}“ nemá parametr „{name}“, který by šlo změnit
 msgid "section.no_surface_data"
 msgstr "V povrchu {surface} tu nejsou data: svah nemá na co navázat"
 
-#. {what} of '{section}' is not finite
-msgid "section.not_finite"
-msgstr "{what} v řezu „{section}“ není platné číslo"
-
 #. the project does not hold this section: duplicate it to edit it
 msgid "section.not_held"
 msgstr "Projekt tento řez neobsahuje: k úpravě vytvořte jeho kopii"

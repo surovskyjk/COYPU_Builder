@@ -210,7 +210,6 @@ MESSAGES: Final[MessageTable] = {
         "the transition of {label} needs the same target bindings as the region before it"
     ),
     "section.unit": "{what} of '{section}' is {found}, not {expected} (a unit error)",
-    "section.not_finite": "{what} of '{section}' is not finite",
     "section.one_daylight": (
         "only one of '{first}' and '{second}' has a daylight, so they cannot blend over a transition: "
         "insert a region of its own instead"

@@ -1748,7 +1748,6 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.daylights_differ` | `first`, `second` | `the daylights of '{first}' and '{second}' are built differently, so the two cannot blend over a transition: insert a region of its own instead` |
 | `section.no_corridor` | `design_id` | `no corridor is built for design '{design_id}': build it with corridor.build` |
 | `section.no_parameter` | `section`, `name` | `'{section}' has no parameter '{name}' to override` |
-| `section.not_finite` | `what`, `section` | `{what} of '{section}' is not finite` |
 | `section.not_held` | — | `the project does not hold this section: duplicate it to edit it` |
 | `section.one_daylight` | `first`, `second` | `only one of '{first}' and '{second}' has a daylight, so they cannot blend over a transition: insert a region of its own instead` |
 | `section.override_unit` | `name`, `found`, `expected` | `the override of '{name}' is {found}, but the parameter is {expected} (a unit error)` |
