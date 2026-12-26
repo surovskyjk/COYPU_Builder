@@ -82,6 +82,7 @@ from test_cuzk_atom import (
 )
 from test_provider_fetch import FakeResponse, Trickle
 from test_terrain_tiles import _call, _collect, _open, _ping_while, _send
+from timing_budget import assert_answered_meanwhile
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_5514 = ImportSettings(horizontal_crs="EPSG:5514", vertical_crs="EPSG:5705")
@@ -1477,7 +1478,8 @@ async def test_session_ping_keeps_answering_while_a_provider_downloads(server_ur
         reply, latencies = await _ping_while(ws, "run", "import.run", params, interval=0.05)
         elapsed = time.perf_counter() - started
         assert reply.type == "res", reply.error
-        assert elapsed > 0.6 and len(latencies) >= 5 and max(latencies) < 0.5, (elapsed, len(latencies))
+        assert elapsed > 0.6, elapsed
+        assert_answered_meanwhile(latencies, 0.5, elapsed, "while a provider downloads")
 
 
 async def test_project_new_releases_provider_pins(server_url, cuzk):

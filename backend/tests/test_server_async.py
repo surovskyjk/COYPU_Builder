@@ -28,6 +28,7 @@ from coypu_server import handlers
 from coypu_server import session as session_module
 from coypu_server.app import serve
 from fixtures.synthetic.terrain import sample_irregular
+from timing_budget import assert_answered_meanwhile
 
 
 @pytest.fixture
@@ -343,7 +344,7 @@ async def test_ping_is_answered_at_once_while_an_import_runs(server_url, tmp_pat
             assert reply.type == "res"
             latencies.append(time.perf_counter() - sent)
             await asyncio.sleep(0.1)
-        assert max(latencies) < 0.2, latencies
+        assert_answered_meanwhile(latencies, 0.2, 1.0, "while an import runs")
         replies = await _collect(ws, 2)
         assert replies["run"].type == "res" and len(replies["list"].result["sources"]) == 1
 
