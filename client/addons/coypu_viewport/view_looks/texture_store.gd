@@ -145,9 +145,12 @@ func image_of(sha: String, role: String, halvings: int = 0) -> Image:
 	var out := []
 	var task := WorkerThreadPool.add_task(func() -> void: out.append(decoded(bytes, role, halvings)), false, "Decode a material's image")
 	var tree := Engine.get_main_loop() as SceneTree
+	var claim := func() -> void: WorkerThreadPool.wait_for_task_completion(task)
+	tree.root.tree_exiting.connect(claim)  # a quit in the meantime must claim the task: see [WorkerImage]
 	while not WorkerThreadPool.is_task_completed(task):
 		await tree.process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+	tree.root.tree_exiting.disconnect(claim)
+	claim.call()
 	return out[0] if not out.is_empty() else null
 
 

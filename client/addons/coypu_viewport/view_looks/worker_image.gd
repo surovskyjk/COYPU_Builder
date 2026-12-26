@@ -18,13 +18,20 @@ func start() -> void:
 	if _task >= 0 or _image != null:
 		return
 	_task = WorkerThreadPool.add_task(func() -> void: _image = _make.call())
+	# The engine frees a task nobody waited for only after the scripts are gone, and the task's callable then takes it down at the quit.
+	(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(claim, CONNECT_ONE_SHOT)
+
+
+## Waits for the work that was begun, so that its task is freed; nothing when none is under way. Main thread only.
+func claim() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 ## The image, waited for or made here when nothing began it. Main thread only.
 func take() -> Image:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	claim()
 	if _image == null:
 		_image = _make.call()
 	return _image
