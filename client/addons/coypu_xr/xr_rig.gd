@@ -136,6 +136,7 @@ var _resume := {}  # where a VR the runtime ended goes on ([method keep_place])
 var _welcome := false
 var _places := Callable()
 var _line := Callable()
+var _map_jump := XrMapJump.new()  # T-328
 
 
 func _init() -> void:
@@ -661,6 +662,7 @@ func advance(delta: float) -> void:
 		buzz(_input.pointing, BUZZ_PRESS)
 	_guide.update(self, delta)
 	_tour.update(self, delta)
+	_map_jump.update(self, delta)
 	_update_hands(delta)
 	_refresh_panel()
 	_since_timing += delta
@@ -1151,6 +1153,27 @@ func set_places(source: Callable, line := Callable()) -> void:
 	_places = source
 	_line = line
 	refresh_places()
+
+
+## The map and the figures of the panel (T-328): what they show, and a point on the map takes the user there.
+func set_navigation(navigation: Navigation) -> void:
+	_map_jump.setup(navigation.model)
+	_panel.ui().map_page().set_navigation(navigation)
+	_panel.ui().map_page().place_chosen.connect(func(at: Vector2, reach_m: float) -> void: _map_jump.go_to(self, at, reach_m))
+
+
+func map_jump() -> XrMapJump:
+	return _map_jump
+
+
+## The user's place for the map: the head, and at the table the model's middle with the head seen from the model.
+func nav_place() -> NavPlace:
+	var place := NavPlace.new()
+	place.eye = head_position64()
+	place.about = _table_mode.focus() if mode == Mode.TABLE else place.eye
+	place.yaw = head_yaw()
+	place.rides = mode == Mode.CAB and _playback != null and is_instance_valid(_playback) and _playback.is_bound()
+	return place
 
 
 func refresh_places() -> void:

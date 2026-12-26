@@ -285,6 +285,9 @@ All three cameras follow the train ([chapter 4](04-viewport-and-navigation.md#th
 - **Wayside** watches the train from beside the track and moves ahead along the line after it has passed;
 - **Cab** shows the line ahead from the leading vehicle.
 
+The [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) in the corner of the view say where the train
+is and what the track does there.
+
 ## Following the run in the Profile tab
 
 The **Profile** tab beside **Timeline** shows the ground and the rail level around the train, with a cursor at

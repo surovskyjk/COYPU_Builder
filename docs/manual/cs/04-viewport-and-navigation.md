@@ -236,6 +236,46 @@ Vybraný štítek změníte v panelu **Inspektor**: text a druhý řádek, kateg
 výšku nad místem a barvu. **Smazat štítek** ho odstraní. Každou změnu lze vrátit zpět.
 Štítek, jehož návrh byl smazán, v pohledu není: panel **Vrstvy** ho uvádí pod **Štítky** s výstražnou značkou.
 
+## Mapa a údaje o trati
+
+Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní údaje o koleji v místě, kde právě jste.
+Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
+nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
+místa. Když v pohledu kreslíte, umisťujete nebo měříte, karta se složí do svého tlačítka a nechá vám celý pohled; vrátí se,
+až nástroj skončí.
+
+![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
+
+Na mapě jsou koleje a silnice, zastávky jízdy, mosty a další stavební objekty, oranžově vlak a modře vy, se šipkou
+a výsečí ve směru, kterým se díváte. Modrá šipka na okraji mapy znamená, že vaše oko je mimo ni, a to tím směrem.
+Červený hrot ukazuje k severu a úsečka dole je měřítko. Pokud má projekt letecké snímky, jsou pod čarami a jejich původ je uveden
+dole na kartě.
+
+| Činnost | Jak |
+|---|---|
+| Přesun pohledu na místo | klikněte na ně; poblíž koleje se dostanete na kolej a v kabině tam přejede vlak |
+| Přiblížení a oddálení | kolečko myši nebo tlačítka plus a minus |
+| Prohlížení mapy | táhněte ji; tlačítko s kroužkem ji vrátí na vaše místo |
+| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko s písmenem N |
+| Název a staničení zastávky nebo koleje | nechte na nich chvíli ukazatel |
+| Ovládání mapy z klávesnice | klávesou `F6` přejděte na kartu a klávesou `Tab` na mapu: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
+
+Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
+příští zastávka se vzdáleností a časem. Tlačítkem se seznamem vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
+souřadnice. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
+
+Ve stejné nabídce určíte, čí údaje to jsou. **Automaticky** ukazuje údaje vlaku, dokud pohled jede s vlakem nebo ho
+sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vlak** a **Mé místo** zůstanou u jednoho z nich.
+
+- Sklon u vlaku je kladný do stoupání ve směru jízdy a vlevo a vpravo je z pohledu strojvedoucího. U místa
+  platí obojí ve směru rostoucího staničení.
+- Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a podle vztažné délky převýšení dané koleje.
+  Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete: vyberte jinou jízdu a pak zase tuto.
+- Dovolená rychlost je ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)), a nikdy není vyšší
+  než traťová rychlost návrhu.
+- Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
+  dovolenou rychlost.
+
 ## Nastavení
 
 Klikněte na **Nastavení…** ve skupině **Aplikace** (nebo stiskněte `Ctrl+,`). Změny se uplatní

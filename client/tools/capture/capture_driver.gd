@@ -303,6 +303,9 @@ func _capture_all() -> void:
 	# T-275
 	if not _scenario.place_labels.is_empty():
 		await PlaceLabelsCapture.new(self, _main, _shell).run(_scenario.place_labels)
+	# T-328
+	if not _scenario.navigation.is_empty():
+		await NavigationCapture.new(self, _main, _shell).run(_scenario.navigation)
 	# T-322
 	if not _scenario.measure_rules.is_empty():
 		await MeasureRulesCapture.new(self, _main, _shell).run(_scenario.measure_rules)
