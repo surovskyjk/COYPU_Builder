@@ -31,9 +31,12 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from coypu_design.quantities.records import Quantity, QuantityResult
+from coypu_design.quantities.rules import DEDUCTED, INCLUDED
 from coypu_design.quantities.split import split
+from coypu_design.sections.sweep import ORIGINAL_GROUND, STRIPPED_GROUND
 from coypu_io_ifc import spatial
 from coypu_io_ifc.elements_structures import trench_path
+from coypu_io_ifc.psets import PropertyWriter
 
 COYPU_QUANTITIES: Final = "COYPU_Quantities"
 SCHEMA: Final = "IFC4X3_ADD2"
@@ -66,6 +69,22 @@ MEASURE_TYPES: Final[Mapping[str, str]] = {
     "count": "Q_COUNT",
 }
 """The template's measure type of each record dimension, which a `QTO_MAP` entry's quantity must have."""
+GROSS_VOLUME: Final = ("Qto_CourseBaseQuantities", "GrossVolume")
+"""Where a ballast bed's volume with the space its sleepers take goes, whatever the measuring rule (T-322).
+The set's `Volume` is the quantity by the rule, as every other reader has it."""
+NET_SUFFIX: Final = ".net"
+"""The name in `COYPU_Quantities` of the same bed without its sleepers' space, whatever the rule."""
+MEASURING: Final = "COYPU_Measuring"
+"""The property set that says by which measuring rule a product's volumes are measured (T-322): a quantity
+cannot say it. Its properties are named after the volume they speak of."""
+MEASURED_TEXTS: Final[Mapping[str, tuple[str, str]]] = {
+    ORIGINAL_GROUND: ("CompactedVolume", "from the original ground"),
+    STRIPPED_GROUND: ("CompactedVolume", "from the ground after the topsoil is taken off"),
+    INCLUDED: ("BallastVolume", "with the space the sleepers take"),
+    DEDUCTED: ("BallastVolume", "without the space the sleepers take"),
+}
+"""Each rule's value as (property, text). The text is English, as every name in the file is."""
+FILL: Final = "earthworks.fill"
 TRENCH_PREFIX: Final = "cable.trench."
 SPLIT_PREFIXES: Final = ("earthworks.", "layer.")
 EARTHWORK_KINDS: Final = {"earthworks.cut": "cut", "earthworks.fill": "fill", "earthworks.topsoil": "topsoil"}
@@ -90,7 +109,12 @@ def is_split(record: Quantity) -> bool:
         return False
     if not record.s_to > record.s_from:
         return False
-    return record.code in EARTHWORK_KINDS or _is_layer_volume(record.code)
+    return whole_code(record.code) in EARTHWORK_KINDS or _is_layer_volume(record.code)
+
+
+def whole_code(code: str) -> str:
+    """The code of the whole a record is a part of: a zone of a fill is one of the fill's (T-322)."""
+    return FILL if code.startswith(f"{FILL}.") else code
 
 
 def _is_layer_volume(code: str) -> bool:
@@ -100,7 +124,7 @@ def _is_layer_volume(code: str) -> bool:
 def piece_path(design_id: str, code: str, key: str) -> str | None:
     """The path of the piece a split record's part goes on: its earthwork body, or its course."""
     design = uuid.UUID(design_id)
-    kind = EARTHWORK_KINDS.get(code)
+    kind = EARTHWORK_KINDS.get(whole_code(code))
     if kind is not None:
         return f"earthworks/{design}/{kind}/{key}"
     if _is_layer_volume(code):
@@ -122,6 +146,7 @@ class Placed:
 
     product: Any
     quantities: dict[tuple[str, str], tuple[str, float, str]] = field(default_factory=dict)
+    measured: dict[str, str] = field(default_factory=dict)  # `MEASURED_TEXTS` of what it holds
 
 
 class _Templates:
@@ -167,16 +192,30 @@ class QuantityWriter:
 
     def _add(self, product: Any, record: Quantity, value: float) -> None:
         placed = self._placed.setdefault(product.id(), Placed(product))
-        entry = qto_entry(record.code)
+        whole = whole_code(record.code)
+        entry = qto_entry(whole)
+        own = (COYPU_QUANTITIES, record.code)
+        if record.basis:
+            name, text = MEASURED_TEXTS[record.basis]
+            placed.measured[name] = text
+        values = {record.basis: value, **{item.basis: item.value for item in record.other}}
+        if DEDUCTED in values:
+            net = (COYPU_QUANTITIES, record.code + NET_SUFFIX)
+            self._sum(placed, net, record.dimension, values[DEDUCTED], record.code)
         if entry is not None and self._templates.applies(product, entry[0]):
             held = placed.quantities.get(entry)
-            if held is None or held[2] == record.code:
-                total = value + (0.0 if held is None else held[1])
-                placed.quantities[entry] = (record.dimension, total, record.code)
-                return
-        key = (COYPU_QUANTITIES, record.code)
+            if held is None or held[2] == whole:
+                self._sum(placed, entry, record.dimension, value, whole)
+                if INCLUDED in values:
+                    self._sum(placed, GROSS_VOLUME, record.dimension, values[INCLUDED], whole)
+                if whole == record.code:
+                    return
+        self._sum(placed, own, record.dimension, value, record.code)
+
+    @staticmethod
+    def _sum(placed: Placed, key: tuple[str, str], dimension: str, value: float, code: str) -> None:
         held = placed.quantities.get(key)
-        placed.quantities[key] = (record.dimension, value + (0.0 if held is None else held[1]), record.code)
+        placed.quantities[key] = (dimension, value + (0.0 if held is None else held[1]), code)
 
     def _piece_product(self, design_id: str, code: str, part: Quantity) -> Any | None:
         if part.s_from is None or part.s_to is None:
@@ -222,7 +261,9 @@ class QuantityWriter:
         """Writes one quantity element per set and product, in a fixed order. Returns how many it wrote."""
         file = self.skeleton.file
         written = 0
+        properties = PropertyWriter(file, self.skeleton.project_id)
         for placed in sorted(self._placed.values(), key=lambda item: item.product.GlobalId):
+            properties.add_set(placed.product, placed.product.GlobalId, MEASURING, placed.measured)
             by_set: dict[str, list[tuple[str, str, float]]] = {}
             for (set_name, name), (dimension, value, _code) in placed.quantities.items():
                 by_set.setdefault(set_name, []).append((name, dimension, value))

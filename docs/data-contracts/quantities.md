@@ -16,6 +16,8 @@ implementation is `coypu_server/quantity_view.py`, a snapshot taken on the event
 - `track_id`, `s_from`, `s_to`: set for a quantity along a track, else `None`. A point quantity has
   `s_from == s_to`;
 - `status`, `stage_id`, `wbs_code` (the effective WBS of T-210, `None` when unassigned), `mode`;
+- `basis`, `other`, `sleepers` (T-322): the value of the measuring rule that `value` follows, the same quantity by the
+  rule's other values, and of a ballast bed whose sleepers it gives up; see *Measuring rules* below;
 - `source`: the rule that made it, such as `corridor.volume`, `section:<sha256>.rail_length`, or
   `item:catenary_mast_h.steel_length`;
 - `facts`: the T-210 match facts (`kind`, `item`, `ifc_class`, `mode`, `status`), and `track_types` on the records of a section that names its
@@ -25,19 +27,54 @@ implementation is `coypu_server/quantity_view.py`, a snapshot taken on the event
 is the count dimension, so a `length / 0.6 m` is a count.
 
 `QuantityResult` is frozen, with `variant_id`, `history_position`, `records` (sorted by `entity_id`, `code` and
-station), `not_measured`, `wbs_template_hash` and `section_hashes`:
+station), `not_measured`, `wbs_template_hash`, `section_hashes` and `rules`:
 
-- `not_measured` lists what is not measured in the run, each with its `key`, its `entity_id`, its `kind` and its
-  `reason`. An entity that declares no measure has its id as its key and the reason `no_measure`. Objects and
+- `not_measured` lists what is not measured in the run, each with its `key`, its `entity_id`, its `kind`, its
+  `reason` and, for a stretch, its `length_m`. An entity that declares no measure has its id as its key and the reason `no_measure`. Objects and
   generators are not listed, and neither is a design that is a track. A generated design (a junction's leg) is
   listed: its junction carries the measures. A bridge pier with no ground under it is listed with the key
   `<structure id>/pier/<index>`, its structure's id, the kind `structure` and the reason `no_ground`. A design with
   a section and no current corridor is listed (T-317): the key `<design id>/corridor` with the reason
   `corridor_not_built` or `corridor_stale`, or `<design id>/earthworks` with `no_terrain` while a terrain of the
-  project is not available. A result held for the same history position is measured again, or marked stale, once such
+  project is not available. The length of a corridor that lies in structures, whose layers count nowhere, is listed as
+  `<design id>/corridor/structure` with the reason `structure` (T-322). A result held for the same history position is measured again, or marked stale, once such
   a corridor is built;
 - `section_hashes` are the SHA-256 of the sections the corridors read, sorted;
-- `wbs_template_hash` is the hash of the active WBS template, or `None`.
+- `wbs_template_hash` is the hash of the active WBS template, or `None`;
+- `rules` are the measuring rules the values follow (`MeasureRules`, T-322).
+
+## Measuring rules
+
+Two quantities can be measured in two ways, and the project chooses (T-322). Each rule is a project setting, set by
+`project.set_setting`, one undoable command; `null` takes the default back.
+
+| Setting | Values, the default first | The records it changes |
+|---|---|---|
+| `measure.fill_from` | `original_ground`, `stripped_ground` | `earthworks.fill` and `earthworks.fill.<code>` |
+| `measure.ballast_sleepers` | `included`, `deducted` | the `layer.*` beds of a track with sleepers: a code whose first word is `ballast` |
+
+- **Both numbers are always known.** The engine measures both and `value` is the rule's: `basis` names it, and `other`
+  holds each other value as `(basis, value)`. A record no rule changes has neither. Prices, groups, comparisons, reports,
+  sheets and IFC read `value`, so a change of rule changes them together; a group's sum carries `basis` and `other` as a
+  record does. `with_rules(result, rules)` gives a held result by other rules with nothing measured again.
+- **A change makes a held result stale**, for it moves the history position, and never the corridor.
+- **The fill** is `Volumes.fill_m3` or `Volumes.fill_stripped_m3` of the region (`earthworks.md`).
+- **The sleepers' space** (`sleeper_space.py`). The bed's outline gives up the part of each sleeper that lies inside it, at each
+  section, integrated along the track and divided by the spacing. The shape is the body the client draws
+  (`SLEEPER_TYPES`, its length, width and height), turned with the track's cant, on each track the outline's bed carries; its
+  part in the bed is scaled to the sleeper's own volume. `sleepers` says whose volume that is:
+  - `section`: the section's `sleeper_volume`;
+  - `mass`: `sleeper_mass` over 2450 kg/m³ for concrete with its reinforcement, or over 7850 kg/m³ for steel, whose trough holds ballast;
+  - `drawn`: the drawn body, for timber and where no mass is given.
+  The taken space has no first moment, for the sleepers stand along the axis.
+- **A junction's own bed** (`layer.ballast.volume` of a junction) keeps its rule, with the bearers' space, and has no `basis`.
+  `quantities.get` gives the volume of these beds as `junction_beds`, and `rule_totals` holds it in both ballast values, so they are the
+  bed volumes of the project. Where the rule is `deducted`, the panel's line, the dialog and the report say that amount.
+- **On the wire** `quantities.get` answers `rules` (those the values follow), `project_rules` (those the project holds now, which a
+  stale result may not follow yet) and `rule_totals`: the volume of the whole result by each value of each rule, whatever the
+  grouping and the filters, and `sleepers`, the sources of the sleepers' volumes in it. `quantities.compare` measures both sides by the project's rules now, and says them.
+- **A person reads the rules once**: a line over the Quantities panel (on *Compare*, the comparison's) and the first rows of a
+  sheet's quantity table, each only for a rule some quantity shown follows; for a report see `reports.md`.
 
 ## Measures
 
@@ -51,10 +88,12 @@ each family, each track's corridor, each region and the surface areas, and raise
   the structure spans excluded (T-195). The records equal `corridor.volumes` of the region. The cut runs from the
   ground without its topsoil down to the bottom of the sub-ballast, the fill from the ground up to it, and the
   topsoil is the strip taken off both; the layers above are `layer.*`, so no volume is in two of them (T-297).
+- `earthworks.fill.<code>`: where the section's fill rule has `zones` (T-322, `sections.md`), one record per zone in place
+  of `earthworks.fill`; they sum to the fill to 1e-9, by either rule.
 - `layer.<code>.volume`: a section's area polygon (`areas`, see `sections.md`) at every swept section,
-  integrated by average end area, along the centroid's path in a curve (T-309, `earthworks.md`), over the pairs that
-  the volumes use. A pair with a no-ground or a structure
-  section is skipped, and no layer is bridged across a region.
+  integrated by average end area, along the centroid's path in a curve (T-309, `earthworks.md`), over every pair of
+  sections whose polygons are both finite. A layer needs no ground (T-322): a project without terrain has its ballast. A pair
+  with a section in a structure is skipped, and no layer is bridged across a region.
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region, from the
   same joins the surface uses.
 - `section.<name>`: a section's own quantity (`quantities`), per region, with `length` the region's length.
@@ -89,6 +128,19 @@ layer, surface or section records; the run lists what it measured.
 Each point an area names takes its code in turn: the k-th time a code is named, it takes the k-th point of that
 code in component order (ADR 0027 §3). Fewer points of a code than the area names is refused with
 `section.area_points`.
+
+## The solids of a corridor
+
+`corridor.solids {design_id, station_from?, station_to?, station?}` (T-322, `quantities/solids.py`) is a read of the held
+corridor: each solid between two stations, with its `kind` (`layer`, `fill`, `fill_zone`, `cut`, `topsoil`), its quantity
+`code`, the `title` and `material` its section gives it, its `measure` by the project's rule (basis, volume, area at
+`station`) and the same by the `other` value.
+
+- The volumes of a whole region are its records: the same areas, pairs, junction ranges and rules. An end between two sections
+  is interpolated as a split is, so two neighbouring ranges sum to the range of both. The fill is given whole, with its zones after it.
+- The area is the section's in its own plane, linear between sections, and null where the solid is not measured there.
+- A range is held to the corridor's; one that lies outside it, is empty or not finite is refused with
+  `corridor.solids_range`. A corridor that is not current gives no solids and the `reason`, as `not_measured` names it.
 
 ## Station-range splits
 
@@ -182,6 +234,7 @@ Every sentence is keyed in `coypu_design/message_keys.py` (ADR 0019):
 - `quantities.unknown_measure`, `quantities.unknown_key`, `quantities.key_depth`, `quantities.dimension`,
   `quantities.breakpoint`, `quantities.variant_not_active`, `quantities.no_result`,
   `quantities.compare_missing`;
+- `corridor.solids_range` (in `coypu_server/message_keys.py`);
 - `section.area_points`, `section.quantity_unit`, `section.quantity_value`.
 
 ## Budgets

@@ -163,8 +163,13 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.area_points` | `area`, `count`, `code` | `the area '{area}' has {count} point(s): it needs at least three, and each point code must be one the section holds as often as the area names it (the code '{code}' is not)` |
 | `section.fill_break_berms` | `side` | `the {side} fill rule has both a break (break_height) and berms (berm_every_m): give one of them` |
 | `section.fill_break_pair` | `side` | `the {side} fill rule gives only one of break_height and lower_slope: give both, or neither` |
+| `section.fill_zone_depth` | `code` | `the fill's zone '{code}' is out of place: every zone but the last gives a depth, and the last one gives none` |
+| `section.fill_zone_order` | `code` | `the fill's zone '{code}' is not deeper than the zone above it: each depth counts down from the top of the fill` |
+| `section.fill_zone_twice` | `code` | `the fill has two zones '{code}': give each its own code` |
+| `section.fill_zones_side` | `side` | `the {side} fill rule cannot have zones of its own: give the zones in the fill of both sides` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
+| `section.sleeper_volume` | — | `the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3` |
 | `section.station_name` | `name` | `'{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name` |
 | `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
 | `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |
@@ -938,6 +943,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `check_report.stale` | — | `the project was changed after these checks ran; the report says so on its first page` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `corridor.no_sections` | `name` | `{name} has no section yet. Add a section region to it, then build the corridor.` |
+| `corridor.solids_range` | `start`, `end`, `first`, `last` | `no stretch of the corridor lies from {start} to {end}: it runs from {first} to {last}, and the end comes after the start` |
 | `corridor.terrain_not_available` | `name` | `the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use the other terrain, then build the corridor again` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `no alignment has the id '{alignment_id}'` |

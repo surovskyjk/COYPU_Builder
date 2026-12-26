@@ -103,6 +103,7 @@ class WbsEffectiveResult(msgspec.Struct, frozen=True):
 class ProjectSetSettingParams(msgspec.Struct, frozen=True):
     key: str  # one of the settable keys: `wbs.active` (ADR 0027 §6) or `pricelist.active` (§5)
     value: Any  # the value; null removes the setting, so it takes its default
+    also: dict[str, Any] = {}  # other settings set in the same step, each key with its value (T-322)
 
 
 class ProjectSetSettingResult(msgspec.Struct, frozen=True):
@@ -231,7 +232,8 @@ WBS_METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "Set one project setting. The keys and their values are listed in the data contract for WBS; a "
             "key "
-            "that is not settable is refused. A null value removes the setting. One history entry; undoable."
+            "that is not settable is refused. A null value removes the setting. `also` sets more settings in "
+            "the same step. One history entry; undoable."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,

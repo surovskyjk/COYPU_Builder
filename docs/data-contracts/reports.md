@@ -22,6 +22,12 @@ A report holds the sections asked for, always in this order. `quantities` and `e
 An estimate's total depends on the grouping it was made with (an amount is rounded once per line, and a line is
 an item within a group), so every estimate total is shown beside its grouping (`track, code`, or `none`).
 
+**The measuring rules** (`quantities.md`, T-322). By the default rules a CSV report holds nothing of them. By another rule each table that
+lists quantities has one more column at its end, `Measured`, which says the rule of a row's value and is empty where no rule applies; the
+heads stay in the first row. The workbook always ends with the sheet `Measuring rules` when a quantity follows one: the rules, and
+the volume of the turnouts' own beds where the sleepers are taken off the rest. An estimate with a zone that the fill's price prices has
+a last column `Note` with `priced as fill`.
+
 ## Cells
 
 A cell holds a text, an integer, a float or a decimal, never a formatted number and never a formula. A unit and

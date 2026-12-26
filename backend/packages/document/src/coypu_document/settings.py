@@ -4,13 +4,15 @@ A setting is a row of `project_setting`, written and undone through the change-s
 `project.set_setting`. A key may be set only if it is named in `SETTINGS`, and each named key takes one kind
 of value: `sha256` is the SHA-256 of a definition the project holds, as 64 lower-case hexadecimal digits.
 `utc` is an ISO 8601 date and time with its zone (T-234), stored in UTC with a trailing Z. `date` is an ISO
-8601 calendar date (T-285). A null value removes the row, so the setting takes its default. A new setting
-names its key here, with its kind, and nowhere else.
+8601 calendar date (T-285). `choice` is one of the names `CHOICES` lists for its key (T-322). A null value
+removes the row, so the setting takes its default. A new setting names its key here, with its kind, and
+nowhere else.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 from collections.abc import Mapping
@@ -20,6 +22,8 @@ from typing import Any, Final
 from coypu_document.message_keys import MESSAGES
 from coypu_kernel.heights import implied
 from coypu_kernel.messages import keyed
+
+log = logging.getLogger(__name__)
 
 ACTIVE_WBS: Final = "wbs.active"
 """The active WBS template: the SHA-256 of its `definition` row (ADR 0027 §6)."""
@@ -55,6 +59,19 @@ project's grid implies (`coypu_kernel.heights.implied`), or none. Setting it mov
 
 MAX_NAME: Final = 64
 
+FILL_FROM: Final = "measure.fill_from"
+"""The ground a fill's volume is counted from (T-322): the original ground, or the ground after its topsoil is
+taken off. It says which of the two volumes a corridor holds is the quantity; no corridor changes."""
+
+BALLAST_SLEEPERS: Final = "measure.ballast_sleepers"
+"""Whether a ballast bed's volume holds the space its sleepers take (T-322)."""
+
+CHOICES: Final[Mapping[str, tuple[str, ...]]] = {
+    FILL_FROM: ("original_ground", "stripped_ground"),
+    BALLAST_SLEEPERS: ("included", "deducted"),
+}
+"""The values each `choice` setting takes, its default first."""
+
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
@@ -63,11 +80,14 @@ SETTINGS: Final[Mapping[str, str]] = {
     RULES_DATE: "date",
     MATERIALS: "materials",
     HEIGHT_SYSTEM: "name",
+    FILL_FROM: "choice",
+    BALLAST_SLEEPERS: "choice",
 }
 """Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null.
 `degrees` is a number above 0 and at most `MAX_KINK_DEG`. `date` is a calendar date, `YYYY-MM-DD`. `materials`
 is a map of at most `MAX_MATERIAL_NAMES` material names, each to a `sha256`. `name` is a text of 1 to
-`MAX_NAME` characters with no control character, its outer spaces taken off."""
+`MAX_NAME` characters with no control character, its outer spaces taken off. `choice` is one of the names of
+`CHOICES`."""
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 MATERIAL_NAME: Final = re.compile(r"[^\x00-\x1f\x7f]{1,64}")
@@ -100,6 +120,9 @@ def stored_text(key: str, value: Any) -> str | None:
         return canonical_text(_name(key, value))
     if SETTINGS[key] == "materials":
         return _materials_text(key, value)
+    if SETTINGS[key] == "choice" and value not in CHOICES[key]:
+        expected = f"{' or '.join(CHOICES[key])}, or null"
+        raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
     return canonical_text(value)
 
 
@@ -123,6 +146,19 @@ def _name(key: str, value: Any) -> str:
         expected = f"a name of 1 to {MAX_NAME} characters, or null"
         raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
     return text
+
+
+def choice(settings: Mapping[str, str], key: str) -> str:
+    """The value of the `choice` setting `key`: the project's, else its default. A stored value that is no
+    choice of this version, such as one a later version wrote, is warned of and read as the default."""
+    text = settings.get(key)
+    if text is None:
+        return CHOICES[key][0]
+    value = value_of(text)
+    if value in CHOICES[key]:
+        return str(value)
+    log.warning("the setting %s holds a value that is no choice of it: the default is taken", key)
+    return CHOICES[key][0]
 
 
 def height_system(settings: Mapping[str, str], epsg: int | None) -> str | None:

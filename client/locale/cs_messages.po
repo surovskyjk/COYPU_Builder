@@ -562,6 +562,10 @@ msgstr "{tiles} {tiles|dlaždice|dlaždice|dlaždic} po 1 stupni; z každé se �
 msgid "corridor.no_sections"
 msgstr "{name} zatím nemá žádný řez. Přidejte úsek řezu a potom sestavte koridor."
 
+#. no stretch of the corridor lies from {start} to {end}: it runs from {first} to {last}, and the end comes after the start
+msgid "corridor.solids_range"
+msgstr "koridor nemá žádný úsek od {start} do {end}: vede od {first} do {last} a konec musí ležet za začátkem"
+
 #. the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use the other terrain, then build the corridor again
 msgid "corridor.terrain_not_available"
 msgstr "Terén „{name}“ není k dispozici, proto se objemy nepočítají: importujte ho znovu, nebo ho skryjte, aby se použil druhý terén, a koridor sestavte znovu"
@@ -5522,6 +5526,22 @@ msgstr "Pravidlo násypu {side?left=vlevo|right=vpravo|both=na obou stranách} m
 msgid "section.fill_break_pair"
 msgstr "Pravidlo násypu {side?left=vlevo|right=vpravo|both=na obou stranách} má jen jednu z hodnot break_height a lower_slope: zadejte obě, nebo žádnou"
 
+#. the fill's zone '{code}' is out of place: every zone but the last gives a depth, and the last one gives none
+msgid "section.fill_zone_depth"
+msgstr "zóna násypu '{code}' není na svém místě: hloubku má každá zóna kromě poslední, a poslední ji nemá"
+
+#. the fill's zone '{code}' is not deeper than the zone above it: each depth counts down from the top of the fill
+msgid "section.fill_zone_order"
+msgstr "zóna násypu '{code}' není hlouběji než zóna nad ní: každá hloubka se počítá dolů od horní hrany násypu"
+
+#. the fill has two zones '{code}': give each its own code
+msgid "section.fill_zone_twice"
+msgstr "násyp má dvě zóny '{code}': dejte každé vlastní kód"
+
+#. the {side} fill rule cannot have zones of its own: give the zones in the fill of both sides
+msgid "section.fill_zones_side"
+msgstr "pravidlo násypu na jedné straně ({side}) nemůže mít vlastní zóny: uveďte zóny v násypu obou stran"
+
 #. no corridor is built for design '{design_id}': build it with corridor.build
 msgid "section.no_corridor"
 msgstr "Koridor návrhu „{design_id}“ není sestaven: nejdřív ho sestavte"
@@ -5585,6 +5605,10 @@ msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá ko
 #. region {region}: the second track is missing from station {station_from:.3f} m to {station_to:.3f} m; the section of one track is laid there
 msgid "section.second_track_missing"
 msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá kolej; leží tam řez jedné koleje"
+
+#. the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3
+msgid "section.sleeper_volume"
+msgstr "parametr 'sleeper_volume' je objem jednoho pražce, větší než 0 a nejvýše 1 m3, například 0.105 m3"
 
 #. region {region}: the other track lies {real:.3f} m away and the section declares {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m; the volumes follow the real {real:.3f} m
 msgid "section.spacing_differs"

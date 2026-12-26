@@ -23,7 +23,7 @@ const PANEL_ID := &"quantities"
 const REGION := &"quantities"
 const REGION_ORDER := 6
 ## The share of the left column the Layers panel keeps above the docked panel.
-const DOCK_SPLIT := 0.4
+const DOCK_SPLIT := 0.3  # five rows of the table show at 1280 x 800 (T-322)
 ## The docked left column's width while the panel is shown, so that the table's columns read (contract 10).
 const DOCKED_WIDTH_PX := 440.0
 ## The place among the Layers side's cards: after the library's.
@@ -57,6 +57,10 @@ var _last_message := ""
 var _wbs_editor := WbsEditor.new()
 var _export_dialog := ReportExportDialog.new()
 var _wbs_section: WbsInspectorSection
+var _rules_dialog := MeasureRulesDialog.new()
+var _solids_section: SolidsInspectorSection
+var _solids_kept := {}  # the subject the user chose a range for: `id`, `range`
+var _cursors := {}  # design id -> the station the shared cursor last named on it
 var _settings: UserSettings
 
 
@@ -93,6 +97,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.export_requested.connect(open_export)
 	_group.wbs_requested.connect(func() -> void: open_wbs_editor())
 	_group.export_requested.connect(open_export)
+	_group.rules_requested.connect(func() -> void: open_rules())
+	_rules_dialog.setup(_session)
+	_rules_dialog.stored.connect(_on_rules_stored)
 	_wbs_editor.setup(_session)
 	_wbs_editor.set_selection_source(selection_for_wbs)
 	_export_dialog.setup(_session)
@@ -106,6 +113,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	host.add_child(_import_dialog)
 	host.add_child(_wbs_editor)
 	host.add_child(_export_dialog)
+	host.add_child(_rules_dialog)
 	_dock = DockPanel.create(PANEL_ID, tr("Quantities"), "")
 	_dock.placeholder_label().visible = false
 	_dock.body().add_child(_panel)
@@ -125,6 +133,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		_settings = _shell.settings()
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.project_changed.connect(_on_project_changed)
+	EventBus.station_hovered.connect(func(design: String, station: float, _source: StringName) -> void:
+		if is_finite(station):
+			_cursors[design] = station)
 
 
 ## Test seam: the Callable `(method, params) -> IpcEnvelope` the session's requests go through.
@@ -174,6 +185,15 @@ func export_dialog() -> ReportExportDialog:
 	return _export_dialog
 
 
+func rules_dialog() -> MeasureRulesDialog:
+	return _rules_dialog
+
+
+## The Inspector's Volumes while it shows a corridor's place or a design with a corridor, or null.
+func solids_section() -> SolidsInspectorSection:
+	return _solids_section if is_instance_valid(_solids_section) else null
+
+
 ## The Inspector's WBS row while the Inspector shows a design object, or null.
 func wbs_section() -> WbsInspectorSection:
 	return _wbs_section if is_instance_valid(_wbs_section) else null
@@ -189,6 +209,7 @@ func windows() -> Array[Window]:
 	var found: Array[Window] = [_import_dialog]
 	found.append_array(_wbs_editor.windows())
 	found.append_array(_export_dialog.windows())
+	found.append(_rules_dialog)
 	found.append_array(_group.windows())
 	found.append_array(_panel.windows())
 	return found
@@ -310,6 +331,20 @@ func open_export() -> void:
 	_export_dialog.open()
 
 
+## Coroutine. Opens the measuring rules with the project's choice and both volumes (T-322).
+func open_rules() -> void:
+	await _rules_dialog.open()
+
+
+## The rules were stored: the quantities are out of date, so with the panel in view they are computed again at once.
+func _on_rules_stored() -> void:
+	_message(tr("Measuring rules changed. Ctrl+Z undoes it."))
+	if solids_section() != null:
+		solids_section().read()
+	if _panel_shown and _session.has_result():
+		compute()
+
+
 ## The selected objects **Assign selection** sends: the entities of the panel's selected row, or the view's selection.
 func selection_for_wbs() -> PackedStringArray:
 	if not _entities.is_empty():
@@ -337,6 +372,7 @@ func _restore_breakpoints() -> void:
 ## The Inspector was rebuilt: a design object's subject gets the WBS row, read from `wbs.effective`.
 func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_wbs_section = null
+	_add_solids(kind, id)
 	if not [InspectorPanel.SUBJECT_OBJECT, InspectorPanel.SUBJECT_JUNCTION, InspectorPanel.SUBJECT_ALIGNMENT].has(kind) or id.is_empty():
 		return
 	var content := _shell.inspector_panel().content() if _shell != null else null
@@ -346,6 +382,29 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_wbs_section.assign_requested.connect(func(entity_id: String, node_id: String) -> void: assign_wbs(entity_id, node_id))
 	content.add_child(_wbs_section)
 	read_wbs_row(id)
+
+
+## A corridor's place, or a design, gets the Volumes section (T-322). It reads through the session, and is freed with the Inspector's
+## content; the range the user chose and the cursor's station outlive it.
+func _add_solids(kind: StringName, id: String) -> void:
+	_solids_section = null
+	var content := _shell.inspector_panel().content() if _shell != null else null
+	if content == null or id.is_empty() or not [InspectorPanel.SUBJECT_CORRIDOR, InspectorPanel.SUBJECT_ALIGNMENT].has(kind):
+		return
+	_solids_section = SolidsInspectorSection.new()
+	_solids_section.set_request(_session.send)
+	_solids_section.range_chosen.connect(func(station_from: float, station_to: float) -> void:
+		_solids_kept = {"id": id, "range": Vector2(station_from, station_to)})
+	content.add_child(_solids_section)
+	var kept: Vector2 = _solids_kept["range"] if _solids_kept.get("id", "") == id else Vector2(NAN, NAN)
+	var detail := Session.selection().detail() if kind == InspectorPanel.SUBJECT_CORRIDOR else {}
+	var cursor := float(_cursors.get(detail.get("design_id", id), NAN))
+	if is_finite(cursor):
+		_solids_section.set_cursor(cursor)
+	if kind == InspectorPanel.SUBJECT_CORRIDOR:
+		_solids_section.show_place(detail, kept)
+	else:
+		_solids_section.show_design(id, kept)
 
 
 ## Coroutine. Reads the effective WBS node of `entity_id` into the Inspector's row, when the row still shows it.
@@ -475,6 +534,8 @@ func _input(event: InputEvent) -> void:
 func _on_project_changed() -> void:
 	_entities = PackedStringArray()
 	_framed = []
+	_solids_kept = {}
+	_cursors = {}
 	_panel.highlight_rows([])
 	_marks.queue_redraw()
 	_restore_breakpoints()

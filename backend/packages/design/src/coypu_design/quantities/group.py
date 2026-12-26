@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from coypu_design.message_keys import MESSAGES
-from coypu_design.quantities.records import Quantity
+from coypu_design.quantities.records import Other, Quantity, junction_beds
 from coypu_design.wbs.template import natural_key
 from coypu_kernel.messages import keyed
 
@@ -31,12 +31,17 @@ Key = str | tuple[str, int]
 
 @dataclass(frozen=True)
 class GroupSum:
-    """The sum of the records of one `(code, dimension)` in a group: their `fsum` and how many were summed."""
+    """The sum of the records of one `(code, dimension)` in a group: their `fsum` and how many were summed.
+    `basis` is the measuring rule's value they follow, empty where none of them depends on one, and `other`
+    holds the same sum by the rule's other values (T-322)."""
 
     code: str
     dimension: str
     value: float
     count: int
+    basis: str = ""
+    other: tuple[Other, ...] = ()
+    junction_beds: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -155,12 +160,36 @@ def _selected(
 
 
 def _sums(records: Sequence[Quantity]) -> tuple[GroupSum, ...]:
-    values: dict[tuple[str, str], list[float]] = {}
+    held: dict[tuple[str, str], list[Quantity]] = {}
     for record in records:
-        values.setdefault((record.code, record.dimension), []).append(record.value)
+        held.setdefault((record.code, record.dimension), []).append(record)
     return tuple(
-        GroupSum(code, dimension, math.fsum(items), len(items))
-        for (code, dimension), items in sorted(values.items())
+        GroupSum(
+            code,
+            dimension,
+            math.fsum(item.value for item in items),
+            len(items),
+            *_by_rule(items),
+            junction_beds(items),
+        )
+        for (code, dimension), items in sorted(held.items())
+    )
+
+
+def _by_rule(records: Sequence[Quantity]) -> tuple[str, tuple[Other, ...]]:
+    """The rule's value the records follow and their sum by its other values: a record that depends on no
+    rule, such as a junction's own ballast, counts the same in each."""
+    basis = next((record.basis for record in records if record.basis), "")
+    names = dict.fromkeys(item.basis for record in records for item in record.other)
+    return basis, tuple(
+        Other(
+            name,
+            math.fsum(
+                next((item.value for item in record.other if item.basis == name), record.value)
+                for record in records
+            ),
+        )
+        for name in names
     )
 
 

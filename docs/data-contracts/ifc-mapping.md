@@ -612,12 +612,21 @@ and count are an `IfcQuantityLength`, `Area`, `Volume`, `Weight` and `Count` (a 
 | Code | Set | Quantity |
 |---|---|---|
 | `earthworks.cut`, `earthworks.topsoil` | `Qto_EarthworksCutBaseQuantities` | `UndisturbedVolume` |
-| `earthworks.fill` | `Qto_EarthworksFillBaseQuantities` | `CompactedVolume` |
+| `earthworks.fill`, `earthworks.fill.<code>` | `Qto_EarthworksFillBaseQuantities` | `CompactedVolume` |
 | `layer.*.volume` | `Qto_CourseBaseQuantities` | `Volume` |
 | `track.length`, `structure.tunnel.length` | `Qto_FacilityPartBaseQuantities` | `Length` |
 | `structure.culvert.length` | `Qto_PipeSegmentBaseQuantities` | `Length` |
 | `structure.wall.length` | `Qto_WallBaseQuantities` | `Length` |
 | `structure.wall.face_area` | `Qto_WallBaseQuantities` | `GrossSideArea` |
+
+**Gross and net (T-322).** A quantity's value follows the project's measuring rules (`quantities.md`). A ballast bed's two
+volumes are both written, whatever the rule: its course has `Volume`, the rule's value, and `GrossVolume`, the bed with the space of its
+sleepers, in `Qto_CourseBaseQuantities`, and the bed without them as `layer.<code>.volume.net` in `COYPU_Quantities`, since
+the course's set has no net volume. Where no course holds a bed (the ground a structure clears), the track has its volume by the rule
+and the `.net` one. The fill's set has one volume, `CompactedVolume`, the rule's. The zones of a fill sum into it on
+the embankment, and each stands in `COYPU_Quantities` under its code.
+An element quantity holds no text, so the property set `COYPU_Measuring` of the same product says the rule in words: `CompactedVolume` for the fill
+and `BallastVolume` for the bed.
 
 ### BCF components
 

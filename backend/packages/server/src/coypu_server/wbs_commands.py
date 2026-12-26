@@ -308,31 +308,39 @@ def _entity_set_wbs(session: Session, project: ProjectState, req: EntitySetWbsPa
 def _project_set_setting(
     session: Session, project: ProjectState, req: ProjectSetSettingParams
 ) -> CommandOutcome:
+    wanted = {**req.also, req.key: req.value}  # the reply names `key`, so its value wins
+    texts = {key: _setting_text(project, key, value) for key, value in wanted.items()}
+    changed = {key: text for key, text in texts.items() if project.settings.get(key) != text}
+    for key, text in changed.items():
+        if text is None:
+            project.settings.pop(key)
+        else:
+            project.settings[key] = text
+    result = ProjectSetSettingResult(key=req.key, value=req.value)
+    return msgspec.to_builtins(result), frozenset((SETTING, key) for key in changed)
+
+
+def _setting_text(project: ProjectState, key: str, value: Any) -> str | None:
+    """The text a setting is stored as; refused when its value is of the wrong kind or names a definition the
+    project does not hold."""
     try:
-        text = project_settings.stored_text(req.key, req.value)
+        text = project_settings.stored_text(key, value)
     except MessageError as exc:
         raise refusal(ErrorCode.BAD_PARAMS, exc) from exc
-    if req.key == project_settings.ACTIVE_WBS and text is not None:
-        held = project.definitions.get(req.value)
+    if key == project_settings.ACTIVE_WBS and text is not None:
+        held = project.definitions.get(value)
         if held is None or held.kind != KIND:
-            raise _refuse(ErrorCode.NOT_FOUND, "wbs.template_unknown", hash=req.value)
-    if req.key == project_settings.ACTIVE_PRICELIST and text is not None:  # T-212: a list the project holds
-        held = project.definitions.get(req.value)
+            raise _refuse(ErrorCode.NOT_FOUND, "wbs.template_unknown", hash=value)
+    if key == project_settings.ACTIVE_PRICELIST and text is not None:  # T-212: a list the project holds
+        held = project.definitions.get(value)
         if held is None or held.kind != PRICELIST_KIND:
-            raise _refuse(ErrorCode.NOT_FOUND, "pricelist.unknown", hash=req.value)
-    if req.key == project_settings.MATERIALS and text is not None:  # T-278: materials the project holds
-        for sha in req.value.values():
+            raise _refuse(ErrorCode.NOT_FOUND, "pricelist.unknown", hash=value)
+    if key == project_settings.MATERIALS and text is not None:  # T-278: materials the project holds
+        for sha in value.values():
             held = project.definitions.get(sha)
             if held is None or held.kind != MATERIAL_KIND:
                 raise _refuse(ErrorCode.NOT_FOUND, "material.unknown", sha256=sha)
-    result = msgspec.to_builtins(ProjectSetSettingResult(key=req.key, value=req.value))
-    if project.settings.get(req.key) == text or (text is None and req.key not in project.settings):
-        return result, frozenset()
-    if text is None:
-        project.settings.pop(req.key, None)
-    else:
-        project.settings[req.key] = text
-    return result, frozenset({(SETTING, req.key)})
+    return text
 
 
 def _command_handler(method: str) -> Any:

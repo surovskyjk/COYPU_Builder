@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -390,7 +391,7 @@ def test_a_czech_report_has_czech_labels_and_the_english_numbers(kralupy, tmp_pa
     )
     en_book = openpyxl.load_workbook(tmp_path / "en.xlsx")
     cs_book = openpyxl.load_workbook(tmp_path / "cs.xlsx")
-    assert cs_book.sheetnames == ["Souhrn", "Výkaz výměr", "Rozpočet"]
+    assert cs_book.sheetnames == ["Souhrn", "Výkaz výměr", "Rozpočet", "Pravidla měření"]
     cells = {value for sheet in cs_book for row in sheet.iter_rows(values_only=True) for value in row}
     assert {"délka", "ks"} <= cells and not {"length", "area", "volume", "count", "pcs"} & cells
     for sheet, cs_sheet in zip(en_book.worksheets, cs_book.worksheets, strict=True):
@@ -587,3 +588,69 @@ def test_report_files_use_lf_free_crlf_rows_only(session, tmp_path):
     session.call("report.export", {"path": str(out), "format": "csv", "sections": ["summary", "estimate"]})
     text = io.TextIOWrapper(io.BytesIO(out.read_bytes()), encoding="utf-8", newline="").read()
     assert text.count("\n") == text.count("\r\n") > 0
+
+
+# --- the measuring rules (T-322) ----------------------------------------------------------------------------
+
+BED = "layer.ballast.volume"
+PLAIN = ["quantities", "estimate", "unpriced", "records"]
+
+
+def _with_rules(session, **rules: str | None) -> None:
+    keys = {"fill": "measure.fill_from", "bed": "measure.ballast_sleepers"}
+    (first, value), *rest = [(keys[name], value) for name, value in rules.items()]
+    session.call("project.set_setting", {"key": first, "value": value, "also": dict(rest)})
+    session.call("quantities.compute", {})
+
+
+def test_another_rule_adds_one_last_column_and_the_default_ones_none(kralupy, tmp_path):
+    """By the default rules a report names no rule, so its bytes are what they were; by another, the column
+    "Measured" is the last of each table that lists quantities, and the head stays in row 1."""
+    params = {"format": "csv", "sections": PLAIN, "group_by": ["code"]}
+    before, after, back = (tmp_path / f"{name}.csv" for name in ("before", "after", "back"))
+    kralupy.call("report.export", {**params, "path": str(before)})
+    _with_rules(kralupy, fill="stripped_ground", bed="deducted")
+    try:
+        kralupy.call("report.export", {**params, "path": str(after)})
+        beds = kralupy.call("quantities.get", {})["junction_beds"]
+        openpyxl = pytest.importorskip("openpyxl")
+        book_path = tmp_path / "after.xlsx"
+        kralupy.call("report.export", {**params, "format": "xlsx", "path": str(book_path)})
+    finally:
+        _with_rules(kralupy, fill=None, bed=None)
+    kralupy.call("report.export", {**params, "path": str(back)})
+    assert before.read_bytes() == back.read_bytes()
+    assert b"Measured" not in before.read_bytes() and b"measuring" not in before.read_bytes().lower()
+
+    plain, ruled = parse_report(before.read_bytes()), parse_report(after.read_bytes())
+    texts = {
+        "earthworks.fill": "from the ground after the topsoil is taken off",
+        BED: "without the space its sleepers take",
+    }
+    seen = 0
+    for key, tables in ruled.items():
+        for table, was in zip(tables, plain[key], strict=True):
+            if table[0][-1] != "Measured":
+                assert table[0] == was[0]
+                continue
+            assert table[0][:-1] == was[0]
+            if "Quantity code" not in table[0]:
+                continue
+            at = table[0].index("Quantity code")
+            for row in table[1:]:
+                code = re.sub(r"^layer\.ballast_\d+", "layer.ballast", row[at])
+                own = code == BED and row[-1] == "with the space their bearers take"
+                assert own or row[-1].startswith(texts.get(code, "")), row
+                assert bool(row[-1]) == (code in texts), row
+                seen += bool(row[-1])
+    assert seen >= 8
+    assert beds == 0.0 or f"beds of {beds:.3f} m3" in after.read_text(encoding="utf-8-sig")
+
+    book = openpyxl.load_workbook(book_path)
+    assert book.sheetnames[-1] == "Measuring rules"
+    for sheet in book:
+        assert sheet.freeze_panes == "A2"
+    assert book["quantities"]["B1"].value == "Dimension" or book["quantities"]["A1"].value
+    rows = [row[:2] for row in book["Measuring rules"].iter_rows(values_only=True)]
+    assert rows[0] == ("Measuring rule", "Measured")
+    assert rows[1:3] == [("Fill", texts["earthworks.fill"]), ("Ballast bed", texts[BED])]

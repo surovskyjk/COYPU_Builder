@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -211,6 +211,8 @@ var radial_menu: Dictionary = {}
 
 ## T-275: the pictures of the names in the 3D view (see [PlaceLabelsCapture]); empty when the file has none.
 var place_labels: Dictionary = {}
+## T-322: the pictures of the measuring rules and of a corridor's volumes (see [MeasureRulesCapture]); empty when the file has none.
+var measure_rules: Dictionary = {}
 ## T-289: the pictures of the library's titles and the docks (see [LibraryDocksCapture]); empty when the file has none.
 var library_docks: Dictionary = {}
 ## T-295: the pictures of several trains at once (see [RunPlansCapture]); empty when the file has none.
@@ -760,6 +762,12 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("measure must be an object")
 
+	if root.has("measure_rules"):
+		if root["measure_rules"] is Dictionary:
+			_reject_unknown_keys("measure_rules", root["measure_rules"] as Dictionary, ["distance_m"])
+			measure_rules = {"distance_m": float((root["measure_rules"] as Dictionary).get("distance_m", 60.0))}
+		else:
+			_errors.append("measure_rules must be an object")
 	if root.has("place_labels"):
 		if root["place_labels"] is Dictionary:
 			_read_place_labels(root["place_labels"] as Dictionary)

@@ -81,6 +81,18 @@ each computed its own, they would disagree.
 | `item.<name>.count` | count | one per placed item; for an assembly, one per flattened part |
 | `item.<name>.<quantity>` | as declared | the item's `quantities` expressions, with its parameters in scope |
 
+**The measuring rules (amended 2026-12-26, T-322).** Which ground a fill is measured from, and whether a ballast bed holds the
+space of its sleepers, differ between contracts, so the user decides, per project (`measure.fill_from`,
+`measure.ballast_sleepers`); the defaults are what the table says.
+- A code stays one quantity: the rule changes its value, not its name, so a price list, a WBS rule and a comparison need no second
+  code, and nothing can be priced twice.
+- Every record measured by a rule names it and holds the other value too. So a change of mind costs no new sweep, and a reader of any
+  output can tell what a number is.
+- Every consumer reads the value of the rule. IFC writes a bed's gross and net volume side by side, for its readers do not see our setting.
+- `earthworks.fill.<code>`, a zone of the fill by material, takes the place of `earthworks.fill` where a section has zones.
+- Rejected: a code of its own for each way (every price list would have to know both, and a total could hold both), and a factor
+  or a deduction the user types (nothing could check it).
+
 A design kind added later declares its measures in this table, or reports nothing.
 
 ### 3. Sections declare areas and per-length quantities

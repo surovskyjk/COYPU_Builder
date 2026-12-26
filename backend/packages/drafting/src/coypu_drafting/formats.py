@@ -199,6 +199,10 @@ TABLE_DEFAULT_LABELS: Final[Mapping[str, str]] = {
     "quantity.corridor_not_built": "Not measured: corridor not built",
     "quantity.corridor_stale": "Not measured: corridor out of date",
     "quantity.no_terrain": "Not measured: terrain not available",
+    "quantity.rule_original_ground": "Fill: from the original ground",
+    "quantity.rule_stripped_ground": "Fill: from the stripped ground",
+    "quantity.rule_included": "Ballast bed: with its sleepers",
+    "quantity.rule_deducted": "Ballast bed: without its sleepers",
 }
 """The English text of the table's label keys (T-284): its headings by source, its column heads, and the
 words its coded values are written with."""

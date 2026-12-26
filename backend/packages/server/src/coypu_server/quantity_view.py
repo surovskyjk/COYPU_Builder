@@ -25,6 +25,7 @@ from coypu_design.junctions import JunctionInfeasible
 from coypu_design.placement import errors as placement_errors
 from coypu_design.placement.assembly import Assembly, is_sha256, load_any
 from coypu_design.placement.item import Item
+from coypu_design.quantities.rules import DEFAULT_RULES, MeasureRules
 from coypu_design.quantities.view import (
     CableFact,
     CorridorFact,
@@ -36,6 +37,7 @@ from coypu_design.quantities.view import (
 )
 from coypu_design.wbs.template import WbsTemplate
 from coypu_document import junction_rows, placement_rows
+from coypu_document import settings as project_settings
 from coypu_document.migrations import ALIGNMENT_DESIGN_KIND
 from coypu_document.placement_rows import OBJECT_KIND
 from coypu_model.anchor import LrsAnchor
@@ -229,6 +231,15 @@ def cable_facts(project: ProjectState, heights: Heights | None) -> tuple[CableFa
     return tuple(found)
 
 
+def measure_rules(project: ProjectState) -> MeasureRules:
+    """The project's measuring rules (T-322): its settings, else their defaults."""
+    settings = project.settings
+    return MeasureRules(
+        project_settings.choice(settings, project_settings.FILL_FROM),
+        project_settings.choice(settings, project_settings.BALLAST_SLEEPERS),
+    )
+
+
 def definitions_of(project: ProjectState) -> tuple[dict[str, Item | Assembly], dict[tuple[str, str], str]]:
     """The project's own items and assemblies parsed, by SHA-256, and the SHA-256 of each by its kind and name
     (the first, by SHA-256, when two share one)."""
@@ -258,6 +269,7 @@ class DocumentView:
     cable_list: tuple[CableFact, ...] = ()
     parsed: Mapping[str, Item | Assembly] = field(default_factory=dict)
     names: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    rules: MeasureRules = DEFAULT_RULES
 
     @property
     def history_position(self) -> int:
@@ -270,6 +282,10 @@ class DocumentView:
     @property
     def wbs_template(self) -> WbsTemplate | None:
         return self.template
+
+    @property
+    def measure_rules(self) -> MeasureRules:
+        return self.rules
 
     def entities(self) -> Sequence[EntityFact]:
         return self.entity_list
@@ -330,6 +346,7 @@ def snapshot(project: ProjectState, heights: Heights | None = None) -> DocumentV
         cable_list=cable_facts(project, heights),
         parsed=parsed,
         names=names,
+        rules=measure_rules(project),
     )
 
 

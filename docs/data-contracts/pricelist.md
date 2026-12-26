@@ -76,6 +76,9 @@ that pass `filters`, by the groups of `group_by` (the keys and filters of `quant
   line is; the total is the priced total and every adjustment.
 - A record that should be priced and that no item prices is **unpriced**: it is listed by `(code, dimension)`
   with its summed value and its count, and counted by status. It is never priced at zero.
+- A **zone of a fill** (`earthworks.fill.<code>`, T-322) is priced by the first item that names it closer than the fill, else by
+  the item of `earthworks.fill`. So cutting a fill into zones never changes a total. The line then holds those codes in `as_fill`, and the
+  panel and the report say "priced as fill".
 
 `Estimate` (frozen) holds `currency`, `decimals`, `pricelist_hash`, `keys`, `lines` (labels, item code, name,
 unit, quantity, unit price, amount, record count), `subtotals`, `priced_total`, `adjustments` (code, name,

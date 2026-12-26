@@ -70,6 +70,15 @@ most 10 000 samples per side (`max_half_width_m / sample_spacing_m`).
   `∫ max(0, ground − template) dx`.
 - **Fill area** is the area between the template and the ground where the template is higher:
   `∫ max(0, template − ground) dx`.
+- **Two fills** (T-322). A corridor's section has a second fill, down to the stripped ground: `∫ max(0, template −
+  (ground − topsoil_depth)) dx`. It holds the first fill, the strip under it, and what fills the strip where the template
+  lies inside it. The strip along a cut's crest, and the outer face of a toe ditch, are not filled and add nothing. The topsoil volume
+  is the same by either. `corridor.volumes` gives both, `fill_m3` and `fill_stripped_m3`; which one the quantities take is
+  the project's measuring rule (`quantities.md`). This page's formation template has only the first.
+- **Zones of a fill** (T-322, `sections/fills.py`). A fill rule's `zones` cut either fill by depth, measured straight down from the
+  line the fill begins at: the upper envelope of the datum's links, the bottom of the sub-ballast where the section has one, else the
+  formation, carried on past its ends at its end slopes. A zone is the fill above its depth that no zone before it holds, and the last
+  is the rest, so they sum to the fill.
 - The integral runs from the **daylight of one side to the daylight of the other**, piecewise linearly
   between samples. Each pair of neighbouring samples is split at a sign change of `ground − template`, and
   the pair that holds a daylight is cut at its interpolated zero, so a planar ground gives the exact area.
@@ -108,6 +117,7 @@ never becomes a cut or fill. The terrain tiles, the source map and the overlay s
 - **In a curve** (T-309) each area counts as `A − κ·∫y dA`, κ the curvature in plan and y the offset to the left: the
   volume swept by an area is its size times the path of its centroid. Before, the fill of a curve of R 300 m came out
   0.8 % too small and that of R 60 m 3.9 % (`tests/accuracy/test_volumes.py`). The areas of a section stay as drawn.
+  The stripped fill and each zone have their own first moments (T-322).
 - **No-ground spans.** Each run of consecutive flag-1 stations is reported as `[first, last]`: the first and
   the last flag-1 station, so a single such station is `[s, s]`. The ground is unknown between the valid
   station before a span and the valid station after it, and the volumes skip both of those intervals. The

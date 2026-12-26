@@ -7,13 +7,18 @@
 
 - `layer.<code>.volume`: a section's area polygon at every swept section, integrated by average end area
   over the pairs that the volumes use (no-ground and structure pairs skipped, never across regions). It is
-  the volume of the layer's outline, so the ballast includes the space its sleepers take.
+  the volume of the layer's outline. A ballast bed is measured with the space its sleepers take and without
+  it (`sleeper_space`), and the project's rule says which is the quantity (T-322).
 
 - `surface.<code>.area`: the area of the corridor surface triangles of one link code, per region.
 
 - `section.<name>`: a section's own quantity, per region, with `length` the region's length. Its facts name
   the sleeper, fastening and rail types the section names (T-279), so a price item can choose by them. A
   count, such as sleepers or kerbs, is rounded up to a whole number per region (T-303).
+
+The fill is measured from the original ground and from the ground without its topsoil, and the project's rule
+says which is the quantity. A fill cut into zones is measured by them, as `earthworks.fill.<code>`, in place
+of the whole fill: the zones sum to it, and nothing is counted twice (T-322).
 
 The cut and fill are measured to the section's subgrade where it has one, else to its formation, and the cut
 leaves out the stripped topsoil (`sections.evaluate`). The rails, sleepers, fastenings and ballast leave out
@@ -24,8 +29,9 @@ layer, surface and section records absent; the run lists what it measured."""
 
 from __future__ import annotations
 
+import math
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Final
 
 import numpy as np
@@ -33,18 +39,22 @@ import numpy as np
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, pair_ends, swept
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context, dimension_name
-from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
-from coypu_design.quantities.records import COUNT, Pairs, Quantity, whole_count
+from coypu_design.quantities.junction_ranges import Ranges, is_bed, measured_length, taken_of, without_ranges
+from coypu_design.quantities.records import COUNT, Other, Pairs, Quantity, whole_count
+from coypu_design.quantities.rules import DEDUCTED, INCLUDED
+from coypu_design.quantities.sleeper_space import SleeperSpace, sleeper_space
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
-from coypu_design.sections.evaluate import FLAG_TARGET_MISSING, CrossSection
+from coypu_design.sections.evaluate import FLAG_TARGET_MISSING, CorridorDesign, CrossSection, SectionRegion
 from coypu_design.sections.schema import Section, quantities_of, resolve
 from coypu_design.sections.surfaces import region_surface_areas
-from coypu_design.sections.sweep import swept_areas
-from coypu_design.track.types import named_types
+from coypu_design.sections.sweep import GROUNDS, fill_areas, fill_zone_areas, swept_areas, zone_codes
+from coypu_design.track.types import named_types, section_range
 from coypu_kernel.messages import keyed
 
+FILL: Final = "earthworks.fill"
 INVALID_FLAGS: Final = FLAG_NO_GROUND | FLAG_STRUCTURE
-"""The flags of a section no pair may use: no ground under the axis, or inside a structure's cleared range."""
+"""The flags of a section no pair of the earthworks may use: no ground under the axis, or inside a structure's
+cleared range. A layer lies on the formation, whether the ground is known or not (`layer_measure`)."""
 
 
 def _facts(track: TrackFact, status: str | None) -> dict[str, object]:
@@ -118,19 +128,25 @@ def polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area:
     return _polygons(sections, points, area)[0]
 
 
-def swept_polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> np.ndarray:
-    """(n, 2) the areas of `polygon_areas` as a volume along a curve counts them (`earthworks.swept`)."""
-    if not sections:
-        return np.zeros((0, 2), dtype=np.float64)
-    areas, moments = _polygons(sections, points, area)
-    return swept(areas, moments, np.array([section.bends for section in sections], dtype=np.float64))
+Shapes = Sequence[tuple[np.ndarray, np.ndarray, np.ndarray]]
+"""An area's outlines over a run of sections (`outlines`)."""
 
 
 def _polygons(
-    sections: Sequence[CrossSection], points: Sequence[str], area: str
+    sections: Sequence[CrossSection], points: Sequence[str], area: str, shapes: Shapes | None = None
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The area and the first moment about the axis of the polygon of `points` at each section. The sections
-    of one layout, all with their targets or with the same points left out, are measured together."""
+    """The area and the first moment about the axis of the polygon of `points` at each section."""
+    areas, moments = np.zeros(len(sections)), np.zeros(len(sections))
+    for rows, x, y in outlines(sections, points, area) if shapes is None else shapes:
+        areas[rows], moments[rows] = _measured(x, y)
+    return areas, moments
+
+
+def outlines(
+    sections: Sequence[CrossSection], points: Sequence[str], area: str
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """The outline of the polygon of `points` at each section: the rows of the sections of one layout, all
+    with their targets or with the same points left out, and their corners' offsets and heights (m, k)."""
     layouts: dict[tuple[int, ...], list[int]] = {}
     whole: tuple[int, ...] | None = None
     for row, section in enumerate(sections):
@@ -139,17 +155,15 @@ def _polygons(
         else:
             whole = index = tuple(slots(section.code, points, area)) if whole is None else whole
         layouts.setdefault(index, []).append(row)
-    areas, moments = np.zeros(len(sections)), np.zeros(len(sections))
     for index, rows in layouts.items():
         if index:
-            areas[rows], moments[rows] = _polygons_at([sections[k] for k in rows], index)
-    return areas, moments
+            held, at = [sections[k] for k in rows], np.asarray(index, dtype=np.intp)
+            x = np.stack([section.offset[at] for section in held]).astype(np.float64)
+            y = np.stack([section.height[at] for section in held]).astype(np.float64)
+            yield np.asarray(rows, dtype=np.intp), x, y
 
 
-def _polygons_at(sections: Sequence[CrossSection], slots_: Sequence[int]) -> tuple[np.ndarray, np.ndarray]:
-    index = np.asarray(slots_, dtype=np.intp)
-    x = np.stack([section.offset[index] for section in sections]).astype(np.float64)
-    y = np.stack([section.height[index] for section in sections]).astype(np.float64)
+def _measured(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     x2 = np.roll(x, -1, axis=1)
     value = 0.5 * (np.sum(x * np.roll(y, -1, axis=1), axis=1) - np.sum(x2 * y, axis=1))
     level = y - y[:, :1]  # heights from the first point: the moment of a small area high above zero
@@ -168,8 +182,38 @@ def area_pairs(sections: Sequence[CrossSection], areas: np.ndarray) -> Pairs:
 
 
 def layer_pairs(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> Pairs:
-    """The pairs of one area over a run of sections (see `area_pairs`)."""
-    return area_pairs(sections, swept_polygon_areas(sections, points, area))
+    """The pairs of one area over a run of sections (see `layer_measure`)."""
+    return layer_measure(sections, points, area)[1]
+
+
+def structure_length(fact: CorridorFact) -> float:
+    """The length of a corridor over which its layers are not measured because a structure clears it (T-322):
+    of the regions whose section has layers, the pairs of sections that reach one inside a cleared range."""
+    lengths: list[float] = []
+    for index, region in enumerate(fact.design.regions):
+        members = _region_sections(fact.corridor.sections, index)
+        for a, b in zip(members, members[1:], strict=False) if region.section.areas else ():
+            if (a.flags | b.flags) & FLAG_STRUCTURE:
+                lengths.append(b.station - a.station)
+    return math.fsum(lengths)
+
+
+def layer_measure(
+    sections: Sequence[CrossSection], points: Sequence[str], area: str, shapes: Shapes | None = None
+) -> tuple[np.ndarray, Pairs]:
+    """One area at each section in the section's plane, and its pairs, whose areas a volume counts. `shapes`
+    are its `outlines`, where the caller has them.
+
+    A pair counts where both of its polygons are known, with ground under them or without: a layer lies on the
+    formation. Inside a structure's cleared range it does not count (`structure_length`)."""
+    held = tuple(outlines(sections, points, area)) if shapes is None else shapes
+    areas, moments = _polygons(sections, points, area, held)
+    bends = np.array([section.bends for section in sections], dtype=np.float64).reshape(-1, 2)
+    valid = np.array([not section.flags & FLAG_STRUCTURE for section in sections], dtype=bool)
+    for rows, x, y in held:
+        valid[rows] &= np.isfinite(x).all(axis=1) & np.isfinite(y).all(axis=1)
+    stations = np.array([section.station for section in sections], dtype=np.float64)
+    return areas, Pairs(stations, swept(areas, moments, bends), valid[:-1] & valid[1:])
 
 
 def pairs_volume(pairs: Pairs) -> float:
@@ -183,8 +227,8 @@ def pairs_volume(pairs: Pairs) -> float:
 
 
 def layer_volume(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> float:
-    """The volume of one area over a run of sections by average end area, with the pairing rules of the cut
-    and fill (no-ground and structure pairs skipped)."""
+    """The volume of one area over a run of sections by average end area, with the pairs of
+    `layer_measure`."""
     return pairs_volume(layer_pairs(sections, points, area))
 
 
@@ -195,6 +239,54 @@ def _region_sections(corridor_sections: Sequence[CrossSection], region: int) -> 
 def _earthworks_pairs(members: Sequence[CrossSection], area_of: str) -> Pairs:
     """The pairs of a region's cut, fill or topsoil area, the ones `corridor_volumes` sums."""
     return area_pairs(members, swept_areas(members, area_of))
+
+
+def fill_values(members: Sequence[CrossSection], zones: bool = True) -> dict[str, tuple[Other, ...]]:
+    """The fill of a region from each ground, by its record's code: the fill as a whole, or, where it has
+    `zones` and they are asked for, each of them (T-322)."""
+    codes = zone_codes(members) if zones else ()
+    found: dict[str, list[Other]] = {
+        code: [] for code in ([f"{FILL}.{code}" for code in codes] if codes else [FILL])
+    }
+    for ground in GROUNDS:
+        if codes:
+            areas = {f"{FILL}.{code}": held for code, held in fill_zone_areas(members, ground).items()}
+        else:
+            areas = {FILL: fill_areas(members, ground)}
+        for code, held in areas.items():
+            pairs = area_pairs(members, held)
+            found[code].append(Other(ground, pairs_volume(pairs), pairs))
+    return {code: tuple(values) for code, values in found.items()}
+
+
+def bed_space(count: int, shapes: Shapes, space: SleeperSpace) -> np.ndarray:
+    """(n,) the space the sleepers take of a bed, of the outlines `shapes`, at each of `count` sections, in
+    cubic metres per metre."""
+    taken = np.zeros(count)
+    for rows, x, y in shapes:
+        taken[rows] = space.of_bed(x, y, rows)
+    return taken
+
+
+def bed_values(whole: Pairs, taken: np.ndarray, ranges: Ranges) -> tuple[Other, ...]:
+    """The volume of a ballast bed, of the pairs `whole`, with its sleepers' space and without it, `taken`
+    being that space at each section (`bed_space`), both with `ranges` left out."""
+    net = Pairs(whole.stations, np.maximum(whole.areas - taken[:, None], 0.0), whole.used)
+    pairs = [(INCLUDED, without_ranges(whole, ranges)), (DEDUCTED, without_ranges(net, ranges))]
+    return tuple(Other(basis, pairs_volume(item), item) for basis, item in pairs)
+
+
+def region_space(
+    design: CorridorDesign,
+    region: SectionRegion,
+    members: Sequence[CrossSection],
+    tracks: Sequence[str | None],
+    mode: str,
+) -> SleeperSpace | None:
+    """What a region's sleepers take of its beds (`sleeper_space`)."""
+    parameters = resolve(region.section, dict(region.parameter_overrides)).parameters
+    form = section_range(region.station_from, region.station_to, mode, parameters)
+    return sleeper_space(design, members, dict(region.bindings), tracks, form, parameters)
 
 
 def corridor_records(
@@ -230,9 +322,10 @@ def corridor_records(
         volume = volumes.get(index)
         members = _region_sections(sections, index)
         if volume is not None:
+            for code, values in fill_values(members).items() if members else ():
+                records.append(ctx.ruled(entity, code, values, facts, source="corridor.volume", **span))
             for code, value, area_of in (
                 ("earthworks.cut", volume.cut_m3, "cut_area"),
-                ("earthworks.fill", volume.fill_m3, "fill_area"),
                 ("earthworks.topsoil", volume.topsoil_m3, "topsoil_area"),
             ):
                 pairs = _earthworks_pairs(members, area_of) if members else None
@@ -246,7 +339,20 @@ def corridor_records(
         section: Section = region.section
         taken = taken_of(region, members, {**(junctions or {}), "": track.junctions})
         hashes.add(section.sha256)
+        beds = [area for area in section.areas if is_bed(area.code)]
+        space = region_space(design, region, members, taken.tracks, track.mode) if beds else None
         for area in section.areas:
+            if space is not None and area in beds:
+                shapes = tuple(outlines(members, area.points, area.code))
+                whole = layer_measure(members, area.points, area.code, shapes)[1]
+                gone = bed_space(len(members), shapes, space)
+                values = bed_values(whole, gone, taken.of_area(section, area))
+                source = f"section:{section.sha256}.area.{area.code}"
+                code = f"layer.{area.code}.volume"
+                records.append(
+                    ctx.ruled(entity, code, values, facts, source=source, sleepers=space.source, **span)
+                )
+                continue
             pairs = without_ranges(layer_pairs(members, area.points, area.code), taken.of_area(section, area))
             records.append(
                 ctx.record(

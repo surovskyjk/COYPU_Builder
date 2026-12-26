@@ -16,6 +16,7 @@ from coypu_design.cables.measures import Measure
 from coypu_design.junctions.components import JunctionComponents
 from coypu_design.placement.assembly import Assembly
 from coypu_design.placement.item import Item
+from coypu_design.quantities.rules import MeasureRules
 from coypu_design.sections.evaluate import CorridorDesign
 from coypu_design.sections.sweep import Corridor
 from coypu_design.structures.family import StructureFamily
@@ -135,9 +136,9 @@ class CableFact:
 
 class QuantityView(Protocol):
     """The facts of one variant the engine needs. `history_position` is the one a computed run keys its
-    result by (ADR 0013 §5). `wbs_nodes` maps each node's id to its code, and `wbs_template` is the
-    active template or None. `definition` returns the loaded item or assembly with its SHA-256, and
-    raises `KeyError` for an unknown one."""
+    result by (ADR 0013 §5). `wbs_nodes` maps each node's id to its code, `wbs_template` is the active
+    template or None, and `measure_rules` holds the project's measuring rules (T-322). `definition` returns
+    the loaded item or assembly with its SHA-256, and raises `KeyError` for an unknown one."""
 
     @property
     def history_position(self) -> int: ...
@@ -147,6 +148,9 @@ class QuantityView(Protocol):
 
     @property
     def wbs_template(self) -> WbsTemplate | None: ...
+
+    @property
+    def measure_rules(self) -> MeasureRules: ...
 
     def entities(self) -> Sequence[EntityFact]: ...
 

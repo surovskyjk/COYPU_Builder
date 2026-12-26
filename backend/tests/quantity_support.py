@@ -24,6 +24,7 @@ from coypu_design.corridor import plan_centreline
 from coypu_design.placement import errors as placement_errors
 from coypu_design.placement.assembly import Assembly, is_sha256, load_any
 from coypu_design.placement.item import Item
+from coypu_design.quantities.rules import DEFAULT_RULES, MeasureRules
 from coypu_design.quantities.view import (
     CorridorFact,
     EntityFact,
@@ -44,6 +45,7 @@ from coypu_server import sections as corridor_sections
 from coypu_server.design_commands import active_entry
 from coypu_server.inproc import InProcessSession
 from coypu_server.placement_catalogue import builtin, builtin_by_name
+from coypu_server.quantity_view import measure_rules
 from coypu_server.sections import builtin_sections, design_alignment
 from coypu_server.session import ProjectState
 from e2e.steps import write_synthetic_ground
@@ -244,6 +246,10 @@ class ServerView:
     def wbs_template(self) -> Any:
         return wbs_views._active(self._project)
 
+    @property
+    def measure_rules(self) -> MeasureRules:
+        return measure_rules(self._project)
+
     def entities(self) -> list[EntityFact]:
         found: list[EntityFact] = []
         for row in self._rows:
@@ -420,6 +426,7 @@ class SyntheticView:
     nodes: dict[str, str] = field(default_factory=dict)
     template: Any = None
     position: int = 1
+    rules: MeasureRules = DEFAULT_RULES
 
     @property
     def history_position(self) -> int:
@@ -432,6 +439,10 @@ class SyntheticView:
     @property
     def wbs_template(self) -> Any:
         return self.template
+
+    @property
+    def measure_rules(self) -> MeasureRules:
+        return self.rules
 
     def entities(self) -> list[EntityFact]:
         return list(self.entity_facts)

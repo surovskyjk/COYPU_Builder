@@ -48,6 +48,10 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
       `daylight.<L|R>.fill.0` and `daylight.<L|R>.fill.1`: the upper one is driven by the parameters of
       `slope` and `break_height`, the lower one by those of `lower_slope` and `break_height`
       (`link_parameters`). A break and berms in one rule are refused;
+    - optionally `zones` (T-322), 1 to 8, from the top down: `{code, depth, title?, material?}`. `depth` is an expression, the
+      depth of the zone's lower face below the top of the fill, deeper than the zone above it; the last zone has none and is the rest
+      (`earthworks.md`). Zones stand in the shared `fill` only and hold for both sides. The refusals are `section.fill_zone_twice`,
+      `section.fill_zone_depth`, `section.fill_zone_order` and `section.fill_zones_side`;
   - optional `left` and `right` (T-257): each a block of its own `cut` and `fill`. A side without one uses the
     shared `cut` and `fill`; `from`, `max_reach_m`, `sample_spacing_m` and `topsoil_depth` are shared.
 
@@ -59,7 +63,8 @@ the loader refuses raises `DefinitionError` with a line and a column. The schema
 - `areas` (optional, T-211): a list of `{code, points}`. `points` names the section's point codes in the order
   of a closed polygon. A code named more than once takes the section's points of that code in turn: the first
   occurrence the first point of that code in component order, the second occurrence the next one, and so on.
-  The polygon's area is evaluated at every swept section (ADR 0027 §3). Up to 32 areas of up to 100 points.
+  The polygon's area is evaluated at every swept section (ADR 0027 §3). Up to 32 areas of up to 100 points. An area
+  may have a `title` and a `material` (T-322), which a list of the corridor's solids shows.
 - `quantities` (optional, T-211): name to expression, with `length` (the region's length in metres) and the
   section's parameters in scope. Each value must be a length, an area, a volume, a mass or a count (a
   dimensionless value). Up to 64 quantities.
@@ -107,6 +112,7 @@ holds the names and their default sizes. All are optional.
 | Parameter | Takes |
 |---|---|
 | `sleeper_type` | `concrete_mono`, `concrete_twin`, `timber`, `steel_trough`, `steel_y`, `slab_block`, `none` |
+| `sleeper_volume` | the volume of one sleeper, above 0 and at most 1 m³ (T-322), for a ballast bed measured without them; else that of its mass, else the drawn body's (`quantities.md`) |
 | `fastening_type` | `elastic_clip`, `tension_clamp`, `rigid_plate`, `none` |
 | `rail_profile` | `rail_heavy`, `rail_medium`, `rail_light`, `rail_grooved` |
 | `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing` | a length each; the type's own when absent or not above 0 |
@@ -243,7 +249,8 @@ The plane is Phase 1's (`earthworks.md`). A point is `(offset, height)`. The off
   - **Areas.** Cut and fill are integrated between the two daylights and split at every zero crossing. The
     topsoil strip is `topsoil_depth` times the width integrated. Each cubic metre is counted once (T-297): the
     cut is measured from the ground lowered by `topsoil_depth`, so the strip inside it is topsoil and not cut,
-    and the fill up from the original ground, so a refill of the strip under an embankment is not counted.
+    and the fill up from the original ground, so a refill of the strip under an embankment is not counted. The
+    section holds the fill from the stripped ground beside it, with its first moment (T-322, `earthworks.md`).
   - **Flags** are Phase 1's:
     - 1: no ground under the axis;
     - 2: a side open within the reach, with its areas computed to the reach;

@@ -7,6 +7,8 @@ For each selected record, the status rule of its status decides whether it is pr
   `quantity` fact is the record's code) and whose unit has the record's dimension;
 - `item` prices it with the named item alone, when that item's match holds.
 
+A zone of a fill (T-322) with no price of its own takes the fill's, and its line says so (`as_fill`).
+
 A record that should be priced and that no item prices is unpriced: it is listed by code and dimension with
 its value, and counted by status, never dropped and never priced at zero.
 
@@ -41,6 +43,9 @@ _HUNDRED: Final = Decimal(100)
 _CONTEXT: Final = Context(prec=60, rounding=ROUND_HALF_EVEN)
 """Wide enough that no sum or product of amounts and quantities is rounded before it is quantized."""
 
+FILL: Final = "earthworks.fill"
+ZONE_PREFIX: Final = "earthworks.fill."
+"""The code of a fill's zone is the fill's and its own (T-322)."""
 PRICED: Final = "priced"
 SKIPPED: Final = "skipped"
 UNPRICED: Final = "unpriced"
@@ -50,7 +55,9 @@ SUBTOTAL: Final = "subtotal"
 @dataclass(frozen=True)
 class EstimateLine:
     """One item in one group: the group's labels per key, the item's code, name and unit, the quantity in that
-    unit, the unit price, the amount, and how many records the line sums."""
+    unit, the unit price, the amount, and how many records the line sums. `as_fill` holds the codes of the
+    fill's zones among them that have no price of their own and take the fill's (T-322), and `measured` the
+    values of the measuring rules the records follow, sorted."""
 
     labels: tuple[str, ...]
     code: str
@@ -60,6 +67,8 @@ class EstimateLine:
     unit_price: Decimal
     amount: Decimal
     count: int
+    as_fill: tuple[str, ...] = ()
+    measured: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -136,19 +145,33 @@ def _fits(item: PriceItem, record: Quantity, facts: Mapping[str, object]) -> boo
 
 
 def classify(pricelist: PriceList, record: Quantity) -> tuple[str, PriceItem | None]:
-    """What the price list does with one record: `(PRICED, item)`, `(SKIPPED, None)` or `(UNPRICED, None)`."""
+    """What the price list does with one record: `(PRICED, item)`, `(SKIPPED, None)` or `(UNPRICED, None)`.
+
+    A zone of a fill (T-322) that no item names apart from the fill takes the item of the fill, so cutting a
+    fill into zones never changes what it costs (`priced_as_fill`)."""
     rule = pricelist.rule_for(record.status)
     if rule.action == SKIP:
         return SKIPPED, None
     facts = _facts(record)
+    items = pricelist.items
     if rule.action == ITEM:
         assert rule.item is not None
-        item = pricelist.item(rule.item)
-        return (PRICED, item) if _fits(item, record, facts) else (UNPRICED, None)
-    for item in pricelist.items:
+        items = (pricelist.item(rule.item),)
+    if record.code.startswith(ZONE_PREFIX):
+        fill = {**facts, "quantity": FILL}
+        for item in items:
+            if _fits(item, record, facts) and not matches(item.match, fill):
+                return PRICED, item
+        facts = fill
+    for item in items:
         if _fits(item, record, facts):
             return PRICED, item
     return UNPRICED, None
+
+
+def priced_as_fill(item: PriceItem, record: Quantity) -> bool:
+    """Whether `item`, which prices `record`, is a price of the fill that does not name the record's zone."""
+    return record.code.startswith(ZONE_PREFIX) and not matches(item.match, _facts(record))
 
 
 def _rounded(value: float, step: Decimal) -> Decimal:
@@ -215,7 +238,7 @@ def estimate(
     unpriced_counts: Counter[str] = Counter()
     unpriced: dict[tuple[str, str], list[float]] = {}
     for part in partition(chosen, keys, variant_id=result.variant_id):
-        priced: dict[str, list[float]] = {}
+        priced: dict[str, list[Quantity]] = {}
         for record in part.records:
             outcome, item = classify(pricelist, record)
             status = UNASSIGNED if record.status is None else record.status
@@ -226,11 +249,12 @@ def estimate(
                 unpriced.setdefault((record.code, record.dimension), []).append(record.value)
             else:
                 assert item is not None
-                priced.setdefault(item.code, []).append(record.value)
+                priced.setdefault(item.code, []).append(record)
         group_lines: list[EstimateLine] = []
         for code in sorted(priced, key=order.__getitem__):
             item = pricelist.item(code)
-            quantity = line_quantity(item, priced[code])
+            records = priced[code]
+            quantity = line_quantity(item, [record.value for record in records])
             amount = amount_of(quantity, item.unit_price, pricelist.decimals)
             group_lines.append(
                 EstimateLine(
@@ -241,7 +265,9 @@ def estimate(
                     quantity,
                     item.unit_price,
                     amount,
-                    len(priced[code]),
+                    len(records),
+                    tuple(sorted({record.code for record in records if priced_as_fill(item, record)})),
+                    tuple(sorted({record.basis for record in records if record.basis})),
                 )
             )
         if group_lines:

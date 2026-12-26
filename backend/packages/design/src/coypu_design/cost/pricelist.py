@@ -105,6 +105,7 @@ FAMILIES: Final[tuple[_Family, ...]] = (
     _exact("track.length", "length"),
     _exact("earthworks.cut", "volume"),
     _exact("earthworks.fill", "volume"),
+    _Family("earthworks.fill.", "", "volume"),  # T-322: a zone of the fill
     _exact("earthworks.topsoil", "volume"),
     _Family("layer.", ".volume", "volume"),
     _Family("surface.", ".area", "area"),

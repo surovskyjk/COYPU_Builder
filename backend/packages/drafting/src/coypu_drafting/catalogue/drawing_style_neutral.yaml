@@ -597,6 +597,10 @@ labels:
   quantity.corridor_not_built: "Not measured: corridor not built"
   quantity.corridor_stale: "Not measured: corridor out of date"
   quantity.no_terrain: "Not measured: terrain not available"
+  quantity.rule_original_ground: "Fill: from the original ground"
+  quantity.rule_stripped_ground: "Fill: from the stripped ground"
+  quantity.rule_included: "Ballast bed: with its sleepers"
+  quantity.rule_deducted: "Ballast bed: without its sleepers"
 statuses:
   existing: {colour: "#808080", width_factor: 0.5, linetype: null, marker: none, marker_spacing_mm: 0}
   new: {colour: "#000000", width_factor: 1.0, linetype: null, marker: none, marker_spacing_mm: 0}

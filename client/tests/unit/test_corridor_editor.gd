@@ -109,6 +109,20 @@ func test_build_is_a_job_and_shows_its_surfaces_and_volumes() -> void:
 	assert_bool(editor.is_stale()).is_false()
 
 
+## T-322: the Inspector's volumes and the quantities follow a build through the event bus; a cancelled one says nothing.
+func test_a_finished_build_is_told_on_the_event_bus_and_a_cancelled_one_is_not() -> void:
+	var told: Array = []
+	var listen := func(design: String) -> void: told.append(design)
+	EventBus.corridor_built.connect(listen)
+	var editor := _editor()
+	await editor.build(DESIGN)
+	assert_array(told).is_equal([DESIGN])
+	_cancel_next = true
+	await editor.build(DESIGN)
+	EventBus.corridor_built.disconnect(listen)
+	assert_array(told).is_equal([DESIGN])
+
+
 ## T-317: a build's notes stand in the status bar after its own line; without notes the line stands alone.
 func test_the_notes_of_a_build_are_in_its_message() -> void:
 	var said: Array[String] = []

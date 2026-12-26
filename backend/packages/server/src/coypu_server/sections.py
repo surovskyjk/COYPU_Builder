@@ -65,7 +65,7 @@ from coypu_design.sections.second_track import (
 )
 from coypu_design.sections.sweep import Corridor, swept_areas
 from coypu_design.sections.targets import AlignmentLine, PolylineLine, corridor_heights
-from coypu_design.sections.volumes import Volumes, binned_volumes
+from coypu_design.sections.volumes import Volumes, ZoneVolume, binned_volumes
 from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND
 from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
@@ -816,6 +816,10 @@ def corridor_reason(project: ProjectState, entry: DesignEntry) -> str:
     return REASON_CORRIDOR_STALE if is_stale(project, entry, build) else ""
 
 
+def _zones_dto(zones: tuple[ZoneVolume, ...]) -> tuple[wire.FillZoneVolumeDTO, ...]:
+    return tuple(wire.FillZoneVolumeDTO(z.code, z.fill_m3, z.fill_stripped_m3) for z in zones)
+
+
 def volumes_dto(volumes: Volumes) -> wire.CorridorVolumesDTO:
     return wire.CorridorVolumesDTO(
         cut_m3=volumes.cut_m3,
@@ -829,9 +833,13 @@ def volumes_dto(volumes: Volumes) -> wire.CorridorVolumesDTO:
                 cut_m3=r.cut_m3,
                 fill_m3=r.fill_m3,
                 topsoil_m3=r.topsoil_m3,
+                fill_stripped_m3=r.fill_stripped_m3,
+                zones=_zones_dto(r.zones),
             )
             for r in volumes.regions
         ),
+        fill_stripped_m3=volumes.fill_stripped_m3,
+        zones=_zones_dto(volumes.zones),
         no_ground_spans=tuple((float(a), float(b)) for a, b in volumes.no_ground_spans),
         structure_spans=tuple((float(a), float(b)) for a, b in volumes.structure_spans),
     )

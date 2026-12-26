@@ -1328,6 +1328,7 @@ static func group_titles() -> Dictionary:
 		CHECKS_GROUP: TranslationServer.translate("Checks"),
 		REVIEW_TOPICS_GROUP: TranslationServer.translate("Topics", "ribbon group"),
 		QUANTITIES_GROUP: TranslationServer.translate("Quantities", "ribbon group"),
+		MEASURE_GROUP: TranslationServer.translate("Measure"),
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		CABLES_GROUP: TranslationServer.translate("Cables"),
