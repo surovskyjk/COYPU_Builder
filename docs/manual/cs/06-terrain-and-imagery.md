@@ -210,21 +210,20 @@ Takový model může v projektu tvořit okolí návrhu.
    - soubor s posunem vedle modelu, se stejným názvem a příponou `.txt` nebo `.xyz`, v němž jsou souřadnice východ
      a sever a výška počátku modelu, nebo soubor `metadata.xml` z fotogrammetrického programu;
    - vlastní souřadnice modelu, pokud jsou mapové;
-   - jinak se dialog zeptá na **Insertion point** (vkládací bod) a **Rotation** (natočení).
-3. Zkontrolujte souřadnicový systém. Leží-li model na boku, změňte **Up axis** (svislá osa).
-4. Klikněte na **Import**. Model s 5 miliony trojúhelníků trvá napoprvé asi minutu. Tato příprava zůstává ve vašem
+   - jinak se dialog zeptá na **Bod vložení** a **Otočení**.
+3. Zkontrolujte souřadnicový systém. Leží-li model na boku, změňte **Osu vzhůru**.
+4. Klikněte na **Importovat**. Model s 5 miliony trojúhelníků trvá napoprvé asi minutu. Tato příprava zůstává ve vašem
    počítači, ne v projektu; počítač kolegy ji provede, když projekt poprvé otevře.
 
 ![Smyšlená ulice s domy jako fotogrammetrický model, kterým prochází návrh koleje](../img/06-photogrammetric-mesh.png)
 
-Blízko vás má model všechny trojúhelníky i obrázky, dál je hrubší. **Mesh detail** (podrobnost modelů) pod stromem panelu
-**Layers** určuje, kolik se kreslí: je-li pohled pomalý, zvolte **Low** (nízká), s výkonnou grafickou kartou **High**
-(vysoká).
+Blízko vás má model všechny trojúhelníky i obrázky, dál je hrubší. **Podrobnost modelů** pod stromem panelu
+**Vrstvy** určuje, kolik se kreslí: je-li pohled pomalý, zvolte **Nízká**, s výkonnou grafickou kartou **Vysoká**.
 
-- Skupina **Photogrammetric meshes** (fotogrammetrické modely) má oko pro každý model.
-- **Mesh opacity** (neprůhlednost modelu): vyberte model ve stromu a posuňte posuvník, který se pod ním objeví. Uvidíte
+- Skupina **Fotogrammetrické modely** má oko pro každý model.
+- **Neprůhlednost modelu**: vyberte model ve stromu a posuňte posuvník, který se pod ním objeví. Uvidíte
   návrh uvnitř domů nebo pod povrchem.
-- **Měření**: v nástroji pro měření zaškrtněte **Scans and meshes** a kliknutí vezme bod na povrchu modelu.
+- **Měření**: v nástroji pro měření zaškrtněte **Skeny a modely** a kliknutí vezme bod na povrchu modelu.
 
 Model ukazuje fotografie tak, jak byly pořízeny, i se stíny toho dne, a slunce scény jej proto mění jen málo. Je to obraz
 okolí: kubatury, terén ani kontroly jej nepoužívají.
