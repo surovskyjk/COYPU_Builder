@@ -1,0 +1,93 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "764b85cd-22c9-52c0-951d-1ec2541f664e",
+  "project": {
+    "id": "70a5908e-a884-5963-8213-54e8033ccef3",
+    "variant_id": "6fd17893-3265-57b8-beca-9ce2eb6dfc7a"
+  },
+  "calculation": {
+    "id": "9035a93e-5b69-5f44-a1d7-0dc98abdc8c8",
+    "name": "A ditch into a culvert",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "9082695a3dd09ff2a1b4ca69ba3ca729cce0b552ea55e955f938902d7959fc45",
+      "state": "done",
+      "messages": [
+        {
+          "level": "warning",
+          "ids": [
+            "caa49efe-9c9b-55df-ba14-0ebd62f6712e#1"
+          ],
+          "text": "The area open_ground is cut off, so its true size is not known."
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "caa49efe-9c9b-55df-ba14-0ebd62f6712e#1",
+      "flow_m3_s": 0.2007,
+      "capacity_m3_s": 0.474478,
+      "velocity_m_s": 0.663287,
+      "depth_m": 0.335175,
+      "fill": 0.670351,
+      "full": false,
+      "duration_min": 5.0
+    },
+    {
+      "id": "caa49efe-9c9b-55df-ba14-0ebd62f6712e#2",
+      "flow_m3_s": 0.2007,
+      "capacity_m3_s": 0.637651,
+      "velocity_m_s": 0.610456,
+      "depth_m": 0.35345,
+      "fill": 0.589084,
+      "full": false,
+      "duration_min": 5.0
+    },
+    {
+      "id": "c144b61b-97c8-5603-b69c-491f880f57dd",
+      "flow_m3_s": 0.2007,
+      "capacity_m3_s": 2.25773,
+      "velocity_m_s": 1.63908,
+      "depth_m": 0.122447,
+      "fill": 0.153058,
+      "full": false,
+      "duration_min": 5.0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "42d911c7-6690-5004-b027-8d8431714aa3",
+      "water_level": 250.3352
+    },
+    {
+      "id": "caa49efe-9c9b-55df-ba14-0ebd62f6712e@1",
+      "water_level": 249.7535
+    },
+    {
+      "id": "1cba5cc5-76ea-5301-b5c9-9954a4c01f98",
+      "water_level": 249.4335
+    },
+    {
+      "id": "31a6476b-629a-514d-ad6a-b8ef4b88f7f8",
+      "water_level": 249.0624
+    }
+  ],
+  "messages": [],
+  "proposals": []
+}
