@@ -185,6 +185,43 @@ func test_the_number_pad_types_a_station_and_go_jumps_to_it() -> void:
 	assert_str(_panel().ui().entry()).is_equal("")
 
 
+## The panel, the ray on it and its dot are drawn over everything, in that order: the ray meets the panel behind a wall too, so it must be
+## seen there. A controller held before the panel is drawn over it, one beside it as before.
+func test_the_panel_the_ray_and_the_dot_are_drawn_over_everything_in_order() -> void:
+	var last := 0
+	for node: MeshInstance3D in [_panel().get_node("Quad"), _rig().pointer().get_node("Line"), _rig().pointer().get_node("Dot")]:
+		var material := node.material_override as BaseMaterial3D
+		assert_bool(material.no_depth_test).override_failure_message(node.name).is_true()
+		assert_int(material.render_priority).override_failure_message(node.name).is_greater(last)
+		last = material.render_priority
+	var hand := _rig().hand_model(XrInput.RIGHT).material_override as ShaderMaterial
+	var panel := _panel().transform
+	_aim(panel.origin + panel.basis.z.normalized() * 0.15, Vector3.FORWARD)
+	_rig().advance(_DT)
+	assert_int(hand.render_priority).is_equal(XrHandModel.BEFORE_PANEL)
+	assert_int(XrHandModel.BEFORE_PANEL).is_between(int(_panel().get_node("Quad").material_override.render_priority) + 1, last - 2)
+	for away: Vector3 in [panel.basis.z.normalized() * 0.15 + panel.basis.x.normalized() * 0.6, panel.basis.z.normalized() * -0.15]:
+		_aim(panel.origin + away, Vector3.FORWARD)
+		_rig().advance(_DT)
+		assert_int(hand.render_priority).is_equal(0)
+
+
+## The panel's button closes a panel that only the palm shows, as it closes any other, and then opens it.
+func test_the_button_closes_a_panel_shown_by_the_palm() -> void:
+	_rig().panel().to_wrist()
+	_palm(false)
+	_rig().advance(_DT)
+	_palm(true)
+	_rig().advance(_DT)
+	assert_bool(_panel().visible).is_true()
+	for shown: bool in [false, true, false]:
+		_mock.set_button(XrInput.LEFT, &"by_button", true)
+		_rig().advance(_DT)
+		_mock.set_button(XrInput.LEFT, &"by_button", false)
+		_rig().advance(_DT)
+		assert_bool(_panel().visible).is_equal(shown)
+
+
 ## Acceptance 1: Leave VR leaves.
 func test_leave_vr_leaves() -> void:
 	assert_bool(_session.is_in_vr()).is_true()

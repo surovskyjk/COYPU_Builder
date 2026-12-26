@@ -750,11 +750,17 @@ func wire_xr_markup() -> void:
 	_xr_topics.set_rig(_xr.rig())
 	_xr_topics.set_component_source(review_component)
 	_xr.entered.connect(func() -> void:
+		_xr_markup.visible = true
 		_xr_topics.bind_session(review_session())
 		_xr_topics.set_shown(true))
 	_xr.left.connect(func() -> void:
-		_xr_markup.set_on(false)
+		# A VR that the runtime ended goes on with the markup it had; until then its pin is not seen.
+		if _xr.is_suspended():
+			_xr_markup.visible = false
+		else:
+			_xr_markup.set_on(false)
 		_xr_topics.set_shown(false))
+	_xr.forgotten.connect(func() -> void: _xr_markup.set_on(false))
 
 
 func xr_markup() -> XrMarkupTool:

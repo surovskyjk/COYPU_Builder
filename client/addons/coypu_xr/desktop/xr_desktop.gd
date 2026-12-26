@@ -4,12 +4,15 @@ extends Node
 ## says what is missing and what to do; and from a normal start it offers to start the app again in VR mode, with the same project and
 ## view, after the usual question about unsaved changes. The app started so enters VR by itself once the headset is ready.
 ##
-## While in VR, and while it waits for the headset, a bar stands over the 3D view: Recentre and Leave VR, or Cancel.
+## While in VR, and while it waits for the headset, a bar stands over the 3D view: Recentre and Leave VR, or Cancel. It also waits when the
+## runtime ended VR, with the headset taken off or asleep, and VR goes on by itself where it was. A session that is gone for good, or one
+## that has not come for [constant OFFER_RESTART_S], gets Restart in VR mode beside the wait.
 ##
 ## What it needs of the scene comes through [method setup] as Callables, so the tests give their own.
 
 const WAIT_FOR_SCENE_S := 90.0
 const DIALOG_W := 560
+const OFFER_RESTART_S := 30.0
 
 var _session: XrSession
 var _hooks := {}
@@ -19,8 +22,10 @@ var _bar_text := Label.new()
 var _recentre := Button.new()
 var _leave := Button.new()
 var _cancel := Button.new()
+var _restart := Button.new()
 var _view: Control
 var _waiting := false
+var _waited_s := 0.0
 var _resume := {}
 var _scene_left_s := 0.0
 
@@ -50,7 +55,8 @@ func setup(session: XrSession, view: Control, hooks: Dictionary) -> void:
 		add_child(_bar)
 		add_child(_dialog)
 	session.entered.connect(_refresh_bar)
-	session.left.connect(_refresh_bar)
+	session.entered.connect(_dialog.hide)
+	session.left.connect(_on_left)
 	_refresh_bar()
 
 
@@ -70,7 +76,16 @@ func request_enter() -> void:
 ## Enters VR as soon as the headset is ready, and says so on the desktop meanwhile.
 func wait_for_headset() -> void:
 	_waiting = true
+	_waited_s = 0.0
 	_refresh_bar()
+
+
+## The runtime ended VR: it goes on when the headset is back. The user's own leave stays one.
+func _on_left() -> void:
+	if _session.is_suspended():
+		wait_for_headset()
+	else:
+		_refresh_bar()
 
 
 func is_waiting() -> bool:
@@ -107,6 +122,9 @@ func _process(delta: float) -> void:
 			await get_tree().process_frame
 			request_enter()
 	if _waiting:
+		_waited_s += delta
+		if _restart.visible != _restart_helps():
+			_refresh_bar()
 		var reason := _session.unavailable_reason()
 		if reason != XrSession.NO_SESSION:
 			_waiting = false
@@ -124,8 +142,19 @@ func _ask(reason: String) -> void:
 	var starting := reason == XrSession.NOT_VR_MODE and _session.runtime_installed()
 	if reason == XrSession.NOT_VR_MODE and not starting:
 		reason = XrSession.NO_RUNTIME
-	_dialog.title = tr("Start in VR mode") if starting else tr("VR cannot start")
-	_dialog.dialog_text = restart_text(String((_hooks["project_path"] as Callable).call())) if starting else XrSession.reason_text(reason)
+	if starting:
+		_offer_restart()
+	else:
+		_show_dialog(tr("VR cannot start"), XrSession.reason_text(reason))
+
+
+func _offer_restart() -> void:
+	_show_dialog(tr("Start in VR mode"), restart_text(String((_hooks["project_path"] as Callable).call())))
+
+
+func _show_dialog(title: String, text: String) -> void:
+	_dialog.title = title
+	_dialog.dialog_text = text
 	_dialog.ok_button_text = tr("Restart in VR mode")
 	_dialog.cancel_button_text = tr("Not now")
 	if _dialog.is_inside_tree():
@@ -158,7 +187,8 @@ func _build_bar() -> void:
 	_bar.add_child(row)
 	_bar_text.name = "Text"
 	row.add_child(_bar_text)
-	for button: Array in [[_recentre, "Recentre", tr("Recentre")], [_leave, "LeaveVr", tr("Leave VR")], [_cancel, "Cancel", tr("Cancel")]]:
+	for button: Array in [[_recentre, "Recentre", tr("Recentre")], [_leave, "LeaveVr", tr("Leave VR")],
+			[_restart, "Restart", tr("Restart in VR mode")], [_cancel, "Cancel", tr("Cancel")]]:
 		(button[0] as Button).name = button[1]
 		(button[0] as Button).text = button[2]
 		(button[0] as Button).focus_mode = Control.FOCUS_NONE
@@ -166,9 +196,16 @@ func _build_bar() -> void:
 	_recentre.tooltip_text = tr("Brings the wearer back to a good position, facing forward")
 	_recentre.pressed.connect(func() -> void: _session.rig().recentre())
 	_leave.pressed.connect(func() -> void: _session.leave())
+	_restart.pressed.connect(_offer_restart)
 	_cancel.pressed.connect(func() -> void:
 		_waiting = false
+		_session.forget()
 		_refresh_bar())
+
+
+## Whether waiting alone may not help: the runtime gave the session up, or the headset has not come for long.
+func _restart_helps() -> bool:
+	return _waiting and (XrSession.session_lost(XrSession.xr_interface()) or _waited_s >= OFFER_RESTART_S)
 
 
 func _refresh_bar() -> void:
@@ -178,4 +215,11 @@ func _refresh_bar() -> void:
 	_recentre.visible = in_vr
 	_leave.visible = in_vr
 	_cancel.visible = _waiting
-	_bar_text.text = tr("The headset's view") if in_vr else tr("Put the headset on. VR begins when it is ready.")
+	_restart.visible = _restart_helps()
+	if in_vr:
+		_bar_text.text = tr("The headset's view")
+	elif _restart.visible:
+		_bar_text.text = tr("The headset does not answer. Check that it is connected, or restart in VR mode.")
+	else:
+		_bar_text.text = tr("Put the headset on. VR begins when it is ready.")
+	_bar.reset_size()

@@ -226,6 +226,12 @@ func set_denominator(rig: XrRig, value: float) -> void:
 	apply(rig)
 
 
+## Shows the model at 1 : `value`, turned by `yaw_rad` from the viewer's own room: the table a VR that goes on had before.
+func set_view(rig: XrRig, value: float, yaw_rad: float) -> void:
+	_gesture.yaw = yaw_rad
+	set_denominator(rig, value)
+
+
 ## Moves the focus to the world point `at` (float64, base-relative): the station jump's spot on the track.
 func move_focus(rig: XrRig, at: PackedFloat64Array) -> void:
 	_gesture.focus = at.duplicate()

@@ -44,6 +44,7 @@ class HandLabels extends RefCounted:
 	var age := 0.0
 	var looking := 0.0
 	var looked := false
+	var dismissed := false
 	var inner := false
 
 
@@ -79,6 +80,16 @@ func is_inner(side: StringName) -> bool:
 func restart() -> void:
 	for side: StringName in _sides:
 		(_sides[side] as HandLabels).age = 0.0
+
+
+## Hides the labels that show now: until the next mode or tool, a new look at the controller, or [member always].
+func dismiss() -> void:
+	for side: StringName in _sides:
+		var one: HandLabels = _sides[side]
+		one.age = FIRST_S
+		one.dismissed = true
+		one.looked = false
+		one.looking = 0.0
 
 
 ## One frame of both hands: which rows hold, whether they show, and where. `head` is the head's pose in the tracking space, `models` the
@@ -133,6 +144,9 @@ static func looks_at(head: Transform3D, grip: Vector3) -> bool:
 
 ## Looking for [constant LOOK_S] shows the labels, and looking away as long hides them.
 func _feed_look(one: HandLabels, looking: bool, delta: float) -> void:
+	if one.dismissed:
+		one.dismissed = looking
+		return
 	if looking == one.looked:
 		one.looking = 0.0
 		return

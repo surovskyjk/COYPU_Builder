@@ -43,6 +43,7 @@ func recentre(rig: XrRig) -> void:
 	var turn := Basis(Vector3.UP, -atan2(-forward.x, -forward.z))
 	_seat = Transform3D(turn, -(turn * head.origin))
 	update(rig)
+	rig.comfort().reset_motion()  # a new place, not a motion
 
 
 ## A comfort turn of `angle_rad` about the head's vertical in the cab: the seat turns about the head, which keeps its place.
@@ -70,3 +71,4 @@ func station_jump(rig: XrRig, station_m: float) -> void:
 	if playback != null and is_instance_valid(playback):
 		playback.seek_station(station_m)
 	update(rig)
+	rig.comfort().reset_motion()

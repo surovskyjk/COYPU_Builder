@@ -19,6 +19,8 @@ const LIFT_M := 0.17
 ## How far in front of the eyes the panel stands in the room: the welcome, and where the user puts it.
 const WELCOME_M := 1.5
 const ROOM_M := 1.0
+## A controller reaches this far around its grip.
+const BEFORE_MARGIN_M := 0.12
 
 var _viewport := SubViewport.new()
 var _ui := XrPanelUi.new()
@@ -56,6 +58,7 @@ func _init() -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_texture = _viewport.get_texture()
+	material.no_depth_test = true  # the ray meets it behind a wall or in a hill too, so it is seen there
 	material.render_priority = 6
 	_quad.material_override = material
 	add_child(_quad)
@@ -90,9 +93,9 @@ func update(input: XrInput, head: Transform3D) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
 
 
-## Opens the panel at the wrist, or closes it wherever it is.
+## Opens the panel at the wrist, or closes it wherever it is, also while only the palm shows it.
 func toggle() -> void:
-	if _placed or _pinned:
+	if _placed or _pinned or visible:
 		_placed = false
 		_pinned = false
 		_dismissed = true
@@ -180,6 +183,21 @@ func hit_pixel(from: Vector3, direction: Vector3) -> Variant:
 	if absf(at.x) > QUAD_M.x * 0.5 or absf(at.y) > QUAD_M.y * 0.5:
 		return null
 	return Vector2((at.x / QUAD_M.x + 0.5) * XrPanelUi.SIZE_PX.x, (0.5 - at.y / QUAD_M.y) * XrPanelUi.SIZE_PX.y)
+
+
+## Whether the shown panel lies behind the point `at` for an eye at `eye` (the tracking space), or is about to: the point is nearer, and
+## within [constant BEFORE_MARGIN_M] of the panel in the eye's view.
+func is_behind(eye: Vector3, at: Vector3) -> bool:
+	if not visible:
+		return false
+	var inverse := transform.affine_inverse()
+	var from := inverse * eye
+	var to := inverse * at
+	if from.z <= 1e-6 or to.z <= 0.0 or to.z >= from.z:
+		return false
+	var met := from + (to - from) * (from.z / (from.z - to.z))
+	var margin := BEFORE_MARGIN_M * from.z / (from.z - to.z)
+	return absf(met.x) <= QUAD_M.x * 0.5 + margin and absf(met.y) <= QUAD_M.y * 0.5 + margin
 
 
 ## The distance along the ray to the quad, in metres, or INF when it misses.

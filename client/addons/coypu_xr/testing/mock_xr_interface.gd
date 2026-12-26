@@ -16,6 +16,11 @@ extends XRInterfaceExtension
 signal session_begun()
 ## The session is stopping: the runtime asks the app to leave VR.
 signal session_stopping()
+## The headset is worn and gives input, or its session goes on without it.
+signal session_focussed()
+signal session_visible()
+## The runtime gives the session up for good.
+signal session_loss_pending()
 ## The runtime moved its reference space.
 signal pose_recentered()
 
@@ -48,6 +53,8 @@ var available_rates_hz: Array[float] = AVAILABLE_RATES_HZ.duplicate()
 var _initialised := false
 var _pulses: Array[Dictionary] = []
 var _session_running := false
+var _focused := true
+var _lost := false
 var _head := DEFAULT_HEAD
 var _head_tracker: XRPositionalTracker
 var _hands := {}
@@ -212,7 +219,7 @@ func is_session_running() -> bool:
 
 
 func start_session() -> void:
-	if _session_running:
+	if _session_running or _lost:
 		return
 	_session_running = true
 	session_begun.emit()
@@ -223,6 +230,34 @@ func end_session() -> void:
 		return
 	_session_running = false
 	session_stopping.emit()
+
+
+## Whether the headset is worn (OpenXR's focused state). A session starts focused unless [method set_focused] said otherwise.
+func is_session_focused() -> bool:
+	return _session_running and _focused
+
+
+## Puts the headset on or off while its session goes on, as a headset laid on the desk does.
+func set_focused(on: bool) -> void:
+	if on == _focused:
+		return
+	_focused = on
+	if on:
+		session_focussed.emit()
+	else:
+		session_visible.emit()
+
+
+## Whether the runtime has given the session up (OpenXR's loss-pending and exiting states).
+func is_session_lost() -> bool:
+	return _lost
+
+
+## The cable came out, or the runtime quit: the session is over and does not come back.
+func lose_session() -> void:
+	_lost = true
+	_session_running = false
+	session_loss_pending.emit()
 
 
 ## The head's pose in the tracking space (relative to the XR origin).

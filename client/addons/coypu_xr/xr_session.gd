@@ -21,9 +21,15 @@ extends Node
 ##
 ## T-240: entering asks the interface for [constant TARGET_REFRESH_HZ] when its runtime lists that rate ([method request_refresh_rate]),
 ## and logs the rate it got. A runtime that lists no rates cannot be asked: the rate is then the one set in the runtime's own settings.
+##
+## T-313: a leave the runtime caused, with the headset taken off or asleep, is a pause ([method is_suspended]): the place, the mode and what
+## was measured are kept, and the next [method enter] goes back there. A leave the user chose keeps nothing. While the headset is not worn
+## but its session goes on, the train stands. In VR the 3D view renders whatever page the desktop shows, and with the window minimised.
 
 signal entered()
 signal left()
+## What a suspended VR had kept is given up: the user stopped waiting for the headset.
+signal forgotten()
 ## Whether VR can be entered changed; the ribbon group follows it.
 signal availability_changed()
 
@@ -37,6 +43,11 @@ const EYE_HEIGHT_M := 1.6
 const OPENXR := "OpenXR"
 ## The refresh rate VR asks the runtime for (ADR 0026 §5).
 const TARGET_REFRESH_HZ := 90.0
+## A desktop camera whose standing place would be higher above the ground than this starts VR on the ground instead ([method starting_place]).
+const MID_AIR_M := 3.0
+## The track this near the place looked at, in plan, is what the user looked at; nearer than the second, it is what one stands on.
+const TRACK_NEAR_M := 50.0
+const ON_TRACK_M := 3.0
 
 ## Whether entering shows the welcome (T-313): the app sets it; a scripted route and the tests of the parts leave it off.
 var welcome_on_enter := false
@@ -50,6 +61,10 @@ var _mirror: XrMirror
 var _collision: XrPointingCollision
 var _in_vr := false
 var _stored := {}
+var _suspended := false
+var _kept := {}  # where a suspended VR goes on: [method XrRig.keep_place]
+var _view: Control
+var _worn := false
 var _reason := ""
 var _watched: XRInterface
 var _refresh := {}
@@ -67,6 +82,7 @@ func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, setting
 	_cameras = cameras
 	_viewport = viewport
 	_settings = settings
+	_view = view
 	_rig = XrRig.new()
 	_rig.visible = false  # nothing of the rig is seen on the desktop: neither the pointer nor the hands
 	world.add_child(_rig)
@@ -223,10 +239,108 @@ static func session_running(interface: XRInterface) -> bool:
 	return true
 
 
-## Switches the 3D view to the headset (contract 2). Returns false, and changes nothing, when VR is not available or already entered.
+## Whether the headset is worn: OpenXR's session is focused, which is also when it gives the controllers' buttons. The mock says so itself,
+## and an interface that cannot say counts as worn.
+static func session_focused(interface: XRInterface) -> bool:
+	if interface == null:
+		return false
+	if interface.has_method(&"is_session_focused"):
+		return bool(interface.call(&"is_session_focused"))
+	if interface is OpenXRInterface:
+		return (interface as OpenXRInterface).get_session_state() == OpenXRInterface.SESSION_STATE_FOCUSED
+	return true
+
+
+## Whether the runtime has given the session up for good: it is being lost, or the runtime has quit. Only a new start of the app gets VR
+## back then.
+static func session_lost(interface: XRInterface) -> bool:
+	if interface == null:
+		return false
+	if interface.has_method(&"is_session_lost"):
+		return bool(interface.call(&"is_session_lost"))
+	if interface is OpenXRInterface:
+		return (interface as OpenXRInterface).get_session_state() in [
+			OpenXRInterface.SESSION_STATE_LOSS_PENDING, OpenXRInterface.SESSION_STATE_EXITING,
+		]
+	return false
+
+
+## Whether the runtime ended VR, and the next [method enter] goes on where the user was.
+func is_suspended() -> bool:
+	return _suspended
+
+
+## Gives up what a suspended VR kept: the next [method enter] begins at the desktop camera again.
+func forget() -> void:
+	if not _suspended:
+		return
+	_suspended = false
+	_kept = {}
+	_rig.drop_place()
+	forgotten.emit()
+
+
+## Where VR begins for a desktop camera at `eye`, which looks at `focus` (both float64 and base-relative): the floor under the user's feet.
+## It is [constant EYE_HEIGHT_M] below the camera, so that a standing head is where the camera was. A camera high above the ground would
+## leave the user in mid-air, so where the ground lies more than [constant MID_AIR_M] below that floor the user stands on it: at the place
+## the camera looked at, on the track there, or else under the camera. Where no ground is known, the nearest point of the track stands in.
+func starting_place(eye: PackedFloat64Array, focus: PackedFloat64Array) -> PackedFloat64Array:
+	var beneath := Origin.offset64(eye, Vector3.DOWN, EYE_HEIGHT_M)
+	var line := _rig.table()
+	var under := _footing(eye, eye[1], line)
+	if not under.is_empty() and beneath[1] - under[1] <= MID_AIR_M:
+		return beneath
+	var track := nearest_on(line, focus) if line != null else PackedFloat64Array()
+	var aside := _aside(track, focus)
+	for spot: PackedFloat64Array in [_footing(focus, eye[1], line), track if aside <= TRACK_NEAR_M else PackedFloat64Array(), under, track]:
+		if not spot.is_empty():
+			return spot if not under.is_empty() or beneath[1] - spot[1] > MID_AIR_M else beneath
+	return beneath
+
+
+## What one stands on at the point `at`, looked for from the height `from_y` too, or empty where nothing is known: the ground, or on the
+## track of `line` (which may be null) the track. On an embankment or a bridge the track is above the ground, and the ground is all the
+## pointing knows before VR begins.
+func _footing(at: PackedFloat64Array, from_y: float, line: AlignmentTable) -> PackedFloat64Array:
+	var hit := XrWalkMode.hit_below(_rig, PackedFloat64Array([at[0], maxf(at[1], from_y), at[2]]))
+	var y := Origin.render_to_base(hit["position"])[1] if not hit.is_empty() else -INF
+	var track := nearest_on(line, at) if line != null else PackedFloat64Array()
+	if _aside(track, at) <= ON_TRACK_M:
+		y = maxf(y, track[1])
+	return PackedFloat64Array([at[0], y, at[2]]) if y > -INF else PackedFloat64Array()
+
+
+## How far `at` is from `point` in plan, or INF from an empty point.
+static func _aside(point: PackedFloat64Array, at: PackedFloat64Array) -> float:
+	return Vector2(point[0] - at[0], point[2] - at[2]).length() if not point.is_empty() else INF
+
+
+## The point of the line `table` nearest to `at` in plan (float64, base-relative), or empty for a line without rows.
+static func nearest_on(table: AlignmentTable, at: PackedFloat64Array) -> PackedFloat64Array:
+	var stations := table.stations()
+	var points := table.positions()
+	var best := PackedFloat64Array()
+	var best_sq := INF
+	for index in range(1, mini(stations.size(), points.size())):
+		var a := points[index - 1]
+		var b := points[index]
+		var along := Vector2(b.x - a.x, b.z - a.z)
+		var to_at := Vector2(at[0] - a.x, at[2] - a.z)
+		var t := clampf(to_at.dot(along) / along.length_squared(), 0.0, 1.0) if along.length_squared() > 0.0 else 0.0
+		var off := (to_at - along * t).length_squared()
+		if off < best_sq:
+			best_sq = off
+			best = PackedFloat64Array([lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), lerpf(a.z, b.z, t)])
+	return best
+
+
+## Switches the 3D view to the headset (contract 2). Returns false, and changes nothing, when VR is not available or already entered. After
+## a leave the runtime caused, VR goes on where it was.
 func enter() -> bool:
 	if _in_vr or not available():
 		return false
+	if not _kept.is_empty() and int(_kept["epoch"]) != Session.project_epoch():
+		forget()  # another project: the place means nothing there
 	var desktop := _cameras.active_camera()
 	_stored = {
 		"look": Session.view().look(),
@@ -235,22 +349,32 @@ func enter() -> bool:
 		"camera_current": desktop.current,
 		"follow": _cameras.follow_enabled,
 		"use_xr": _viewport.use_xr,
+		"update_mode": _viewport.render_target_update_mode,
+		"vsync": DisplayServer.window_get_vsync_mode(),
 		"origin_current": _rig.current,
 	}
 	_cameras.follow_enabled = false
-	var anchor := Origin.offset64(Origin.render_to_base(desktop.global_position), Vector3.DOWN, EYE_HEIGHT_M)
-	_rig.place_at(anchor, yaw_of(desktop.global_basis))
-	_rig.set_desktop_focus(_cameras.focus_point64())
+	if _kept.is_empty():
+		_rig.place_at(starting_place(Origin.render_to_base(desktop.global_position), _cameras.focus_point64()), yaw_of(desktop.global_basis))
+		_rig.set_desktop_focus(_cameras.focus_point64())
+	else:
+		_rig.place_at(_kept["spot"], float(_kept["yaw"]))
+		_rig.set_desktop_focus(_kept["spot"])
 	_rig.apply_settings()
 	_rig.current = true
 	_rig.camera().current = true
 	ViewLook.apply_camera_overlays(_rig.camera())
 	_rig.active = true
 	_rig.visible = true
-	_rig.begin(xr_interface(), welcome_on_enter)
+	_worn = session_focused(xr_interface())
+	_rig.worn = _worn
+	_rig.begin(xr_interface(), welcome_on_enter, _kept)
+	_suspended = false
+	_kept = {}
 	_collision.active = true
 	_cameras.lod_viewpoint = _rig.head_render
 	_viewport.use_xr = true
+	_keep_rendering(true)
 	Session.view().set_look(ViewState.VR)
 	_watch(xr_interface())
 	_refresh = request_refresh_rate(xr_interface())
@@ -303,19 +427,30 @@ static func refresh_rate_line(report: Dictionary) -> String:
 	]
 
 
-## Returns the 3D view to the desktop (contract 2): each step of [method enter] in reverse.
+## Returns the 3D view to the desktop (contract 2): each step of [method enter] in reverse. It is the user's leave: nothing is kept.
 func leave() -> void:
+	_leave(false)
+
+
+## [method leave], and with `suspend` what the runtime's end of the session needs besides: the train stands, and the place, the mode and the
+## measurement stay for the next [method enter].
+func _leave(suspend: bool) -> void:
 	if not _in_vr:
 		return
 	_in_vr = false
+	_suspended = suspend
+	_kept = _rig.keep_place() if suspend else {}
+	if suspend:
+		_rig.pause_train()
 	if _mirror != null:
 		_mirror.show_mirror(false)
 	_watch(null)
 	Session.view().set_look(_stored["look"])
 	_viewport.use_xr = bool(_stored["use_xr"])
+	_keep_rendering(false)
 	_rig.set_mode(XrRig.Mode.NONE)
-	_rig.set_measuring(false)
-	_rig.clear_measurement()
+	if not suspend:
+		_rig.drop_place()
 	_rig.end()
 	_rig.active = false
 	_rig.visible = false
@@ -372,7 +507,29 @@ func _on_pose_recentred() -> void:
 
 
 func _on_session_ending() -> void:
-	leave.call_deferred()
+	_leave.call_deferred(true)
+
+
+## In VR the 3D view renders even while the desktop shows another page in its place (T-221 A), which switches the rendering off, or while
+## the window is minimised: the headset is one more output of the app. Out of VR the page shown decides again.
+func _keep_rendering(on: bool) -> void:
+	if on:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		DisplayServer.register_additional_output(self)
+		_set_vsync(DisplayServer.VSYNC_DISABLED)
+		return
+	DisplayServer.unregister_additional_output(self)
+	_set_vsync(_stored["vsync"])
+	if _view != null and is_instance_valid(_view):
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _view.visible else SubViewport.UPDATE_DISABLED
+	else:
+		_viewport.render_target_update_mode = _stored["update_mode"]
+
+
+## The window's vsync. In the headset the runtime paces the frames, and a window that waits for its own monitor would hold them back.
+static func _set_vsync(mode: int) -> void:
+	if xr_interface() is OpenXRInterface and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(mode as DisplayServer.VSyncMode)
 
 
 func _process(_delta: float) -> void:
@@ -383,8 +540,15 @@ func _process(_delta: float) -> void:
 	if not _in_vr:
 		return
 	if not reason.is_empty():
-		leave()
+		_leave(true)
 		return
+	var worn := session_focused(xr_interface())
+	if _worn and not worn:
+		_rig.pause_train()
+	_worn = worn
+	_rig.worn = worn
+	if _viewport.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	# A camera mode switch on the desktop makes its camera current: the headset's stays current while in VR.
 	if not _rig.camera().current:
 		_rig.camera().current = true

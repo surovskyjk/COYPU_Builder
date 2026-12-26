@@ -4800,8 +4800,8 @@ msgstr "Výška: %s"
 msgid "Heights"
 msgstr "Výšky"
 
-msgid "Held for a second, it brings you back to a good position."
-msgstr "Po sekundě držení vás vrátí na dobré místo."
+msgid "Held for about a second, it brings you back to a good position."
+msgstr "Asi po sekundě držení vás vrátí na dobré místo."
 
 msgid "Held, it moves the model. Both together turn and scale it."
 msgstr "Drží a posouvá model. Obě najednou ho otáčejí a mění měřítko."
@@ -9929,6 +9929,9 @@ msgstr "Směr trasy {design} se v {at} mezi dvěma importovanými prvky láme"
 
 msgid "The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode."
 msgstr "Brýle pro VR se při spuštění aplikace neozvaly. Připojte je k tomuto počítači, u bezdrátových spusťte přenos obrazu, nasaďte si je a restartujte aplikaci v režimu VR."
+
+msgid "The headset does not answer. Check that it is connected, or restart in VR mode."
+msgstr "Brýle neodpovídají. Ověřte, že jsou připojené, nebo aplikaci restartujte v režimu VR."
 
 msgid "The headset does not see the controllers. Pick them up and press a button."
 msgstr "Brýle nevidí ovladače. Vezměte je do rukou a stiskněte tlačítko."

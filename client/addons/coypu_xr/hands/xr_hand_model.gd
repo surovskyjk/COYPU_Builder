@@ -8,6 +8,8 @@ extends MeshInstance3D
 ## last seen, over [constant FADE_S].
 
 const FADE_S := 0.4
+## The panel is drawn over everything ([XrWristPanel]), so a controller held before it is drawn after it, and one elsewhere before the labels.
+const BEFORE_PANEL := 7
 ## The parts, in the shader's order; the first is the body.
 const PARTS: Array[StringName] = [
 	&"body", XrActions.TRIGGER, XrActions.GRIP, XrActions.STICK, XrActions.LOWER, XrActions.UPPER, XrActions.MENU,
@@ -80,6 +82,11 @@ func update(input: XrInput, delta: float) -> void:
 	_material.set_shader_parameter(&"glow", _glow)
 	_material.set_shader_parameter(&"hint", _hint)
 	_material.set_shader_parameter(&"shown", _shown)
+
+
+## Whether the controller is between the eyes and the panel, and so drawn over it.
+func set_before_panel(on: bool) -> void:
+	_material.render_priority = BEFORE_PANEL if on else 0
 
 
 ## Lights `control` in the hint's colour: the button Show me how is waiting for. An empty name lights none.

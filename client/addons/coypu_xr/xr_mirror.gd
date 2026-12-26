@@ -8,6 +8,7 @@ extends TextureRect
 ## no input: events pass to the view beneath.
 
 var _view: Control
+var _on := false
 
 
 ## Shows `viewport`'s texture over `view` (the 3D view's container). The mirror is the container's next sibling, so it draws above the
@@ -27,18 +28,20 @@ func setup(viewport: SubViewport, view: Control) -> void:
 
 
 func show_mirror(on: bool) -> void:
+	_on = on
 	visible = on
 	if on:
 		_follow_view()
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if _on:
 		_follow_view()
 
 
 func _follow_view() -> void:
 	if _view == null or not is_instance_valid(_view):
 		return
+	visible = _view.visible  # another page in the 3D view's place is not covered
 	position = _view.position
 	size = _view.size

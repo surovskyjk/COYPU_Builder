@@ -202,6 +202,38 @@ func _seen_parts() -> Array:
 	return _session.rig().find_children("*", "VisualInstance3D", true, false).filter(func(node: Node) -> bool: return (node as Node3D).is_visible_in_tree())
 
 
+## The headset shows the 3D view whatever page stands in its place on the desktop, and with no window drawn. Leaving gives the page shown
+## then its say again (T-313).
+func test_vr_renders_while_another_page_is_shown() -> void:
+	var view: Control = auto_free(Control.new())
+	add_child(view)
+	_session.free()
+	_session = XrSession.new()
+	add_child(_session)
+	_session.setup(_cameras, _viewport, _world, UserSettings.new(), view)
+	MockXRInterface.register(true)
+	view.visible = false  # the Sheets page: the shell switches the 3D view off
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_session.enter()
+	assert_int(_viewport.render_target_update_mode).is_equal(SubViewport.UPDATE_ALWAYS)
+	assert_bool(DisplayServer.has_additional_outputs()).is_true()
+	await get_tree().process_frame
+	assert_bool(_session.mirror().visible).override_failure_message("the mirror covers the page").is_false()
+	view.visible = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED  # and again while in VR
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_viewport.render_target_update_mode).is_equal(SubViewport.UPDATE_ALWAYS)
+	assert_bool(_session.mirror().visible).is_true()
+	_session.leave()
+	assert_int(_viewport.render_target_update_mode).is_equal(SubViewport.UPDATE_ALWAYS)
+	assert_bool(DisplayServer.has_additional_outputs()).is_false()
+	_session.enter()
+	view.visible = false
+	_session.leave()
+	assert_int(_viewport.render_target_update_mode).is_equal(SubViewport.UPDATE_DISABLED)
+
+
 ## Acceptance 2: the runtime ending its session leaves VR by itself.
 func test_the_session_ending_leaves_vr() -> void:
 	var mock := MockXRInterface.register(true)
