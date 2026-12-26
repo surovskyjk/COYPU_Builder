@@ -1808,8 +1808,10 @@ def evaluate_sections(
     progress: Progress | None = None,
     chunk: int = 512,
 ) -> list[CrossSection]:
-    """The cross-section at every station of `work`. The token is checked before each chunk of stations, and
+    """The cross-section at every station of `work`. The token is checked before each group of stations
+    that share a template, since a second track with a changing spacing makes many small groups, and
     `progress(done, total)` is called after each chunk."""
+    check = _nothing if token is None else token.check
     prepared = design.prepared
     total = len(work.stations)
     out: list[CrossSection] = []
@@ -1820,8 +1822,7 @@ def evaluate_sections(
     rules: dict[DaylightValues, _Rule] = {}
     target_ids = role_targets(design)
     for lo in range(0, total, chunk):
-        if token is not None:
-            token.check()
+        check()
         hi = min(total, lo + chunk)
         stations = work.stations[lo:hi]
         fr = _frames(design, stations, target_ids)
@@ -1840,6 +1841,7 @@ def evaluate_sections(
             by_template.setdefault(key, []).append(k)
         groups: list[_Group] = []
         for key, members in by_template.items():
+            check()
             rows = np.asarray(members, dtype=np.int64)
             alone = key[5]
             placed = _alone(fr.targets, fr.main, spacings[key[0]], rows) if alone else fr.targets
@@ -1892,9 +1894,10 @@ def evaluate_sections(
                         group.rule, points, skeleton.starts, skeleton.datum, skeleton.below
                     )
                 groups.append(group)
-        _ground(design, fr, groups)
+        _ground(design, fr, groups, check)
         rows_out: list[CrossSection | None] = [None] * (hi - lo)
         for group in groups:
+            check()
             for i, k in enumerate(group.rows.tolist()):
                 where = _Row(
                     float(stations[k]), int(work.regions[lo + k]), float(work.transitions[lo + k]), k
@@ -1940,7 +1943,11 @@ def _axis_points(
     return np.column_stack([frame[:, 0], frame[:, 1] if plane == "track" else frame[:, 2]])
 
 
-def _ground(design: CorridorDesign, fr: _Frames, groups: Sequence[_Group]) -> None:
+def _nothing() -> None:
+    pass
+
+
+def _ground(design: CorridorDesign, fr: _Frames, groups: Sequence[_Group], check: Callable[[], None]) -> None:
     """The ground at the sampled offsets of every group with a daylight, one call to the heights of each
     daylight surface per chunk of points, then each group's earthworks in one vectorised pass. A surface the
     design does not hold has no data: its groups' sides find no ground (T-260)."""
@@ -1952,10 +1959,12 @@ def _ground(design: CorridorDesign, fr: _Frames, groups: Sequence[_Group]) -> No
         by_surface.setdefault(group.template.surface, []).append(group)
     for surface, members in by_surface.items():
         heights = design.heights if surface == STACK else design.surfaces.get(surface)
-        _ground_of(heights, fr, members)
+        _ground_of(heights, fr, members, check)
 
 
-def _ground_of(heights_of: Heights | None, fr: _Frames, pending: Sequence[_Group]) -> None:
+def _ground_of(
+    heights_of: Heights | None, fr: _Frames, pending: Sequence[_Group], check: Callable[[], None]
+) -> None:
     es: list[np.ndarray] = []
     ns: list[np.ndarray] = []
     masks: list[np.ndarray] = []
@@ -1976,6 +1985,7 @@ def _ground_of(heights_of: Heights | None, fr: _Frames, pending: Sequence[_Group
             heights[lo : lo + _CHUNK_POINTS] = np.asarray(h, dtype=np.float64)
     at = 0
     for group, finite in zip(pending, masks, strict=True):
+        check()
         g = np.full(finite.shape, np.nan)
         size = int(finite.sum())
         g[finite] = heights[at : at + size]

@@ -31,9 +31,11 @@ from coypu_server.app import serve
 from coypu_server.session import Connection, ProjectState, Session, SessionHub
 from fixtures.synthetic.project_wire import LAS_BOX, _write_las
 from fixtures.synthetic.terrain import sample_irregular
+from timing_budget import assert_within_budget
 
 KRALUPY_XML = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
 TIMEOUT_S = 10.0
+PING_MS = 250.0  # the app's ping while another connection holds its frames back; about 20 ms on a quiet PC
 TOKEN = secrets.token_urlsafe(32)
 
 
@@ -460,7 +462,7 @@ async def test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_
         silent.ws.send = held_send
         silent.ws.close_timeout = 0.2  # the close reply waits behind a reader that stopped (round 2)
         changes = 0
-        slowest_ping = 0.0
+        pings_ms: list[float] = []
         try:
             while not silent.overflowed:
                 assert changes < server_app.JOINED_SEND_QUEUE + 10, "the silent connection was never closed"
@@ -468,8 +470,8 @@ async def test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_
                 await app.ws.send(_req(f"n{changes}", "project.new", {"crs": "EPSG:5514"}))
                 began = asyncio.get_running_loop().time()
                 assert (await app.call("session.ping", {"client_time_ms": 1})).type == "res"
-                slowest_ping = max(slowest_ping, asyncio.get_running_loop().time() - began)
-            assert slowest_ping < 1.0
+                pings_ms.append((asyncio.get_running_loop().time() - began) * 1000.0)
+            assert_within_budget(pings_ms, PING_MS, "a ping beside a connection that never reads")
             assert silent not in silent.session.members
         finally:
             hold_socket.set()
