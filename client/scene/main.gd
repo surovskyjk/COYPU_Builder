@@ -389,6 +389,7 @@ func _ready() -> void:
 	wire_sheets()
 	wire_labels(occlusion)
 	wire_run_plans()
+	wire_livery()
 	wire_radial_menu()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
@@ -1033,6 +1034,18 @@ func _on_plan_bound(train: PlanTrain, clock: TimelineState) -> void:
 		before.queue_free()
 
 # --- end T-295 ---
+
+# --- T-310 ---
+
+var _livery: LiveryMenu
+
+## The bound train's livery, beside Compute runs on the Animate tab.
+func wire_livery() -> void:
+	_livery = LiveryMenu.new()
+	_livery.setup(func() -> String: return _playback.trainset_id() if _playback != null else "")
+	_shell.ribbon().add_group(Ribbon.RUNS_GROUP, Ribbon.TAB_ANIMATE, _livery)
+
+# --- end T-310 ---
 
 
 ## Frames the place `at` (base-relative) with `size_m` around it, in the plan view or the 3D view, whichever is shown.
@@ -1969,3 +1982,5 @@ func _bind_playback(table: AlignmentTable, run: RunTable, node: TrainsetNode, pl
 	_shell.bind_playback(_playback)
 	if _xr != null:
 		_xr.bind_subject(node, _playback, table)
+	if _livery != null:
+		_livery.refresh()

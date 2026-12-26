@@ -258,7 +258,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1059
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1072
 msgid "%s at %s"
 msgstr ""
 
@@ -320,7 +320,7 @@ msgstr[1] ""
 msgid "%s could not be read"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1658
+#: client/addons/coypu_core/core/session.gd:1673
 msgid "%s data of %s"
 msgstr ""
 
@@ -1996,7 +1996,7 @@ msgstr ""
 msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1345
+#: client/addons/coypu_core/core/session.gd:1360
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -2008,7 +2008,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1024 client/addons/coypu_core/core/session.gd:1345
+#: client/addons/coypu_core/core/session.gd:1036 client/addons/coypu_core/core/session.gd:1360
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -6882,6 +6882,18 @@ msgstr ""
 
 #: client/addons/coypu_sheets/viewport_options_dialog.gd:1052
 msgid "List what this viewport shows in the sheet's legend."
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:66
+msgid "Livery"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:69
+msgid "Livery\nOpen or compute a run first."
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:69
+msgid "Livery\nThe pattern the train is painted in, in its own colour. It is kept with the vehicle."
 msgstr ""
 
 #: client/addons/coypu_profile/profile_panel.gd:1206
@@ -13152,7 +13164,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1092
+#: client/scene/main.gd:1105
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -13598,7 +13610,7 @@ msgstr ""
 msgid "This project has no place, so the design lies at E 0, N 0, not on the map. To give one, make a new project with a place."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1728
+#: client/addons/coypu_core/core/session.gd:1743
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -14220,6 +14232,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:78
 msgid "User properties"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:48
+msgid "Usual for the vehicle"
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:237
@@ -15054,7 +15070,7 @@ msgstr ""
 msgid "exit"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1666
+#: client/addons/coypu_core/core/session.gd:1681
 msgid "fetched at %s UTC"
 msgstr ""
 
@@ -15898,6 +15914,36 @@ msgstr ""
 #: client/addons/coypu_systems/systems_text.gd:398
 msgctxt "level crossing"
 msgid "Ramp"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:48
+msgctxt "livery"
+msgid "Band"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:49
+msgctxt "livery"
+msgid "Halves"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:49
+msgctxt "livery"
+msgid "Lined"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:49
+msgctxt "livery"
+msgid "Ribbon"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:50
+msgctxt "livery"
+msgid "Slats"
+msgstr ""
+
+#: client/addons/coypu_trains/livery_menu.gd:48
+msgctxt "livery"
+msgid "Sweep"
 msgstr ""
 
 #: client/addons/coypu_sheets/viewport_options_dialog.gd:1070 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:96 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:558

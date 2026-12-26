@@ -7,6 +7,9 @@ extends RefCounted
 ## Coordinates: `f` runs forward along the car (the body's local -Z), `y` up from the rail head, `x` to a side (`side` is +1 for the
 ## right). A band is the strip between two rows. The first [constant SKIRT] bands lie under the body's box and go to `under`, the mesh of the
 ## details, so that the body fits its box; the rest go to `body`.
+##
+## Three levels (T-310): `fine` is the one seen up close, with glass one looks through, the walls' lining, joints between the panels and smooth
+## noses; `near` without it is the middle one, whose windows are opaque and show a stand-in for the inside; neither is the far one.
 
 ## The bands above the box's lower edge, in order; the bands of the roof follow [constant CANT].
 enum { LOW, WAIST, STRIPE, RAIL, WINDOW, CANT, ROOF }
@@ -36,6 +39,11 @@ var half_length := 0.0
 var rear := 0.0
 var front := 0.0
 var near := true
+var fine := true
+## Whether the windows have a tilting part at their top.
+var vents := false
+## The rows at which one panel ends and the next begins.
+var joint_rows: Array[int] = [WAIST, ROOF]
 
 var body: VehicleShape
 var under: VehicleShape
@@ -46,6 +54,9 @@ class Nose:
 	var start := 0.0
 	var power := 4.0
 	var columns := 8
+	## The heights of its own rows, which are closer than the body's where the nose curves, and the body's band of each strip between two.
+	var heights := PackedFloat64Array()
+	var bands := PackedInt32Array()
 	var rake := PackedFloat64Array()
 	var points: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
@@ -68,12 +79,13 @@ func band_count() -> int:
 	return ys.size() - 1
 
 
-## The fill of the body's bands from LOW up; the last entry goes on for every band of the roof.
+## The fill of the body's bands from LOW up; the last entry goes on for every band of the roof. What is painted in one of the car's own colours is
+## drawn in its livery; the dark mask round the windows stays as it is.
 func set_fills(fills: Array) -> void:
 	slots.clear()
 	colors.clear()
 	for fill: Array in fills:
-		slots.append(fill[0])
+		slots.append(VehicleShape.LIVERY if fill[0] == VehicleShape.PAINT and fill[1] != mask_color else fill[0])
 		colors.append(fill[1])
 
 
@@ -118,10 +130,16 @@ func side_wall(side: float, columns: Array) -> void:
 	if not near:
 		_side_wall_simple(side, columns)
 		return
+	var posts := 0
 	for column: Array in columns:
 		var f0: float = column[0]
 		var f1: float = column[1]
 		var kind: String = column[2]
+		var joint := NAN
+		if kind == "wall" and f1 - f0 > 0.04:
+			posts += 1
+			if posts % 2 == 0:
+				joint = (f0 + f1) * 0.5
 		for band in band_count():
 			match kind:
 				"door", "door_high":
@@ -147,7 +165,7 @@ func side_wall(side: float, columns: Array) -> void:
 					if band == RAIL or band == WINDOW:
 						_louver(side, f0, f1, band)
 						continue
-			_cell(side, f0, f1, band, _slot(band), _color(band))
+			_cell(side, f0, f1, band, _slot(band), _color(band), 0.0, joint)
 
 
 func _side_wall_simple(side: float, columns: Array) -> void:
@@ -161,8 +179,8 @@ func _side_wall_simple(side: float, columns: Array) -> void:
 			var s := _slot(band)
 			var c := _color(band)
 			if band == WINDOW and kind != "wall" and kind != "arch" and kind != "louver":
-				s = VehicleShape.GLASS
-				c = glass_low.lerp(glass_high, 0.4)
+				s = VehicleShape.WINDOW
+				c = glass_low
 			elif kind.begins_with("door") and band < WINDOW:
 				s = VehicleShape.PAINT
 				c = door_color
@@ -182,7 +200,7 @@ func _side_wall_simple(side: float, columns: Array) -> void:
 		_cell(side, from, last, band, slot, color)
 
 
-func _cell(side: float, f0: float, f1: float, band: int, slot: int, color: Color, out := 0.0) -> void:
+func _cell(side: float, f0: float, f1: float, band: int, slot: int, color: Color, out := 0.0, joint := NAN) -> void:
 	var n0 := row_normal(band)
 	var n1 := row_normal(band + 1)
 	var v0 := Vector3(side * n0.x, n0.y, 0)
@@ -191,7 +209,12 @@ func _cell(side: float, f0: float, f1: float, band: int, slot: int, color: Color
 	var b := at(side, xs[band], ys[band], f1) + v0 * out
 	var c := at(side, xs[band + 1], ys[band + 1], f1) + v1 * out
 	var d := at(side, xs[band + 1], ys[band + 1], f0) + v1 * out
-	body.quad_smooth(slot, a, b, c, d, v0, v0, v1, v1, color)
+	var u0 := 9.0 if is_nan(joint) else f0 - joint
+	var u1 := 9.0 if is_nan(joint) else f1 - joint
+	var high := ys[band + 1] - ys[band]
+	var low_v := 0.0 if band in joint_rows else (high if band + 1 in joint_rows else 9.0)
+	var high_v := 0.0 if band + 1 in joint_rows else (high if band in joint_rows else 9.0)
+	body.wall(slot, a, b, c, d, v0, v0, v1, v1, color, Vector2(u0, low_v), Vector2(u1, low_v), Vector2(u1, high_v), Vector2(u0, high_v))
 
 
 ## A window in the cell between two rows: the wall round it, a rubber frame and a pane set back in it.
@@ -208,9 +231,9 @@ func pane(corners: PackedVector3Array, low: Vector3, high: Vector3, slot: int, c
 	var width := corners[0].distance_to(corners[1])
 	var height := corners[0].distance_to(corners[3])
 	if width < 0.05 or height < 0.05:
-		body.quad_smooth(slot, corners[0], corners[1], corners[2], corners[3], low, low, high, high, color)
+		body.wall(slot, corners[0], corners[1], corners[2], corners[3], low, low, high, high, color)
 		return
-	var steps := 3 if radius > 0.0 else 0
+	var steps := (3 if fine else 2) if radius > 0.0 else 0
 	var r := minf(radius, minf(width, height) * 0.4)
 	var outline := _rounded(width, height, margin, r, steps)
 	var inner := _rounded(width, height, margin + frame, maxf(r - frame, 0.0), steps)
@@ -227,16 +250,25 @@ func pane(corners: PackedVector3Array, low: Vector3, high: Vector3, slot: int, c
 		var no0 := low.lerp(high, outline[i].y / height)
 		var no1 := low.lerp(high, outline[j].y / height)
 		if margin > 0.0 or radius > 0.0:
-			body.quad_smooth(slot, _on(corners, outer[i] / size), _on(corners, outer[j] / size), o1, o0,
+			body.wall(slot, _on(corners, outer[i] / size), _on(corners, outer[j] / size), o1, o0,
 				no0, no1, no1, no0, color)
 		var i0 := _on(corners, inner[i] / size) + inward
 		var i1 := _on(corners, inner[j] / size) + inward
-		body.quad_smooth(VehicleShape.MATTE, o0, o1, i1, i0, no0, no1, no1, no0, frame_color)
+		body.quad_smooth(VehicleShape.RUBBER, o0, o1, i1, i0, no0, no1, no1, no0, frame_color)
 		_glass(i0, i1, middle, no0, no1, middle_n, corners)
+	if vents and fine and height > 0.6 and width > 0.8:
+		# The frame of the tilting part along the upper third of the pane.
+		var a := _on(corners, Vector2((margin + frame) / width, 0.71)) + inward * 0.6
+		var b := _on(corners, Vector2(1.0 - (margin + frame) / width, 0.71)) + inward * 0.6
+		var up := (corners[3] - corners[0]).normalized() * 0.03
+		body.quad_smooth(VehicleShape.RUBBER, a, b, b + up, a + up, middle_n, middle_n, middle_n, middle_n, frame_color)
 
 
 func _glass(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, corners: PackedVector3Array) -> void:
-	body.glass(a, b, c, na, nb, nc, corners[0].y, corners[3].y, glass_low, glass_high)
+	if fine:
+		body.glass(a, b, c, na, nb, nc, corners[0].y, corners[3].y, glass_low, glass_high)
+	else:
+		body.triangle(VehicleShape.WINDOW, a, b, c, na, nb, nc, glass_low)
 
 
 static func _on(corners: PackedVector3Array, uv: Vector2) -> Vector3:
@@ -263,7 +295,7 @@ func _door(side: float, f0: float, f1: float, glazed: bool) -> void:
 	var from := f0
 	for i in leaves + 1:
 		for band in WINDOW + 1:
-			_cell(side, from, from + gap, band, VehicleShape.MATTE, frame_color, -0.012)
+			_cell(side, from, from + gap, band, VehicleShape.RUBBER, frame_color, -0.012)
 		if i == leaves:
 			break
 		var a := from + gap
@@ -279,6 +311,18 @@ func _door(side: float, f0: float, f1: float, glazed: bool) -> void:
 	# A step edge under the door.
 	var foot := at(side, xs[LOW] + 0.012, ys[LOW] - 0.02, (f0 + f1) * 0.5)
 	under.box(VehicleShape.STEEL, foot, Vector3(0.06, 0.03, f1 - f0), Color(0.55, 0.56, 0.57))
+	if fine:
+		# A grab rail beside the opening on each side, and the button between the leaves.
+		for f: float in [f0 - 0.06, f1 + 0.06]:
+			var y := lerpf(ys[LOW], ys[CANT], 0.38)
+			var low := at(side, half_width_at(y) + 0.022, y, f)
+			under.rod(VehicleShape.STEEL, low, Vector3(low.x, lerpf(ys[LOW], ys[CANT], 0.72), low.z), 0.011, 0.011, 5, Color(0.75, 0.76, 0.77))
+		if leaves == 1:
+			return
+		var button := lerpf(ys[LOW], ys[CANT], 0.42)
+		var spot := at(side, half_width_at(button) + 0.004, button, (f0 + f1) * 0.5 + 0.07)
+		under.rod(VehicleShape.RUBBER, spot, spot + Vector3(side * 0.008, 0, 0), 0.035, 0.03, 8, frame_color, false, true)
+		under.disc(VehicleShape.BEACON, spot + Vector3(side * 0.011, 0, 0), Vector3(side, 0, 0), 0.016, 8, Color(0.2, 0.85, 0.35))
 
 
 ## Air intake slats over one band.
@@ -347,33 +391,82 @@ func skirt(side: float, runs: Array, slot: int, color: Color) -> void:
 		under.quad(VehicleShape.MATTE, a, b, c + Vector3(-side * 0.04, 0, 0), d + Vector3(-side * 0.04, 0, 0), Vector3(-side, 0, 0), under_color)
 
 
+## The skirt of a side whose wheels show through round arches (T-310): it hangs down between the wheels too. `wheels` are the axles' places and
+## `radius` that of the arch around an axle at `axle_y`; `steps` is how many pieces an arch is made of.
+func arched_skirt(side: float, f0: float, f1: float, wheels: PackedFloat64Array, axle_y: float, radius: float, steps: int, slot: int, color: Color) -> void:
+	var opens := acos(clampf((skirt_y - axle_y) / radius, -1.0, 1.0))
+	var line := PackedVector2Array([Vector2(f0, skirt_y)])
+	for wheel in wheels:
+		for i in steps + 1:
+			var angle := lerpf(-opens, opens, float(i) / steps)
+			line.append(Vector2(wheel + sin(angle) * radius, axle_y + cos(angle) * radius))
+	line.append(Vector2(f1, skirt_y))
+	var inward := Vector3(-side * 0.04, 0, 0)
+	for i in line.size() - 1:
+		var p := line[i]
+		var q := line[i + 1]
+		var a := at(side, xs[LOW], ys[LOW], p.x)
+		var b := at(side, xs[LOW], ys[LOW], q.x)
+		var c := at(side, _skirt_x(q.y), q.y, q.x)
+		var d := at(side, _skirt_x(p.y), p.y, p.x)
+		under.quad(slot, a, b, c, d, Vector3(side, 0, 0), color)
+		under.quad(VehicleShape.MATTE, a + inward, b + inward, c + inward, d + inward, Vector3(-side, 0, 0), under_color)
+		var rim := (d - c).cross(inward)
+		under.quad(VehicleShape.RUBBER, d, c, c + inward, d + inward, rim if rim.y < 0.0 else -rim, Color(0.1, 0.1, 0.1))
+
+
+## The half width of the skirt at height `y`.
+func _skirt_x(y: float) -> float:
+	return xs[LOW] - 0.05 * clampf((ys[LOW] - y) / maxf(ys[LOW] - skirt_y, 0.01), 0.0, 1.0)
+
+
+## The rain gutter along both sides, where the wall meets the roof (T-310).
+func gutters(color: Color) -> void:
+	var row := CANT + 1
+	var out := minf(0.028, xs[STRIPE] - xs[row])
+	if out < 0.008:
+		return
+	for side: float in [-1.0, 1.0]:
+		body.box(VehicleShape.MATTE, Vector3(side * (xs[row] + out * 0.5 - 0.01), ys[row], -(front + rear) * 0.5), Vector3(out + 0.02, 0.035, front - rear), color)
+
+
 # --- the noses ----------------------------------------------------------------------------------------------
 
 
 ## The grid of a nose from the straight part's end to the car's face. `rake` gives, per row, how far that row's foremost point lies behind the
 ## face; `power` is the roundness in plan (2 is round, 6 nearly square), and `low_power` that of the rows under the windows.
-func make_nose(facing: float, power: float, rake: PackedFloat64Array, columns: int, low_power := 0.0) -> Nose:
+func make_nose(facing: float, power: float, rake: Array, columns: int, low_power := 0.0) -> Nose:
 	var nose := Nose.new()
 	nose.facing = facing
 	nose.start = front if facing > 0.0 else -rear
 	nose.power = power
 	nose.columns = columns
-	var least := rake[0]
-	for value in rake:
-		least = minf(least, value)
-	for value in rake:
-		nose.rake.append(value - least)
-	for row in ys.size():
+	var widths := PackedFloat64Array()
+	for band in band_count():
+		var parts := maxi(1, roundi((ys[band + 1] - ys[band]) / 0.14)) if fine and band < ROOF else 1
+		for i in parts:
+			nose.heights.append(lerpf(ys[band], ys[band + 1], float(i) / parts))
+			widths.append(lerpf(xs[band], xs[band + 1], float(i) / parts))
+			nose.bands.append(band)
+	nose.heights.append(ys[ys.size() - 1])
+	widths.append(xs[xs.size() - 1])
+	var least := INF
+	for y in nose.heights:
+		nose.rake.append(rake_at(rake, (y - ys[0]) / (ys[ys.size() - 1] - ys[0])))
+		least = minf(least, nose.rake[nose.rake.size() - 1])
+	for row in nose.heights.size():
+		nose.rake[row] -= least
 		var line := PackedVector3Array()
-		var round_by := lerpf(low_power, power, clampf((ys[row] - ys[LOW]) / (ys[WINDOW] - ys[LOW]), 0.0, 1.0)) if low_power > 0.0 else power
+		var y := nose.heights[row]
+		var round_by := lerpf(low_power, power, clampf((y - ys[LOW]) / (ys[WINDOW] - ys[LOW]), 0.0, 1.0)) if low_power > 0.0 else power
 		for k in columns + 1:
 			var angle := PI * 0.5 * k / columns
-			var x := 0.0 if k == columns else xs[row] * pow(cos(angle), 2.0 / round_by)
+			var x := 0.0 if k == columns else widths[row] * pow(cos(angle), 2.0 / round_by)
 			var tip := half_length - nose.rake[row]
 			var f := nose.start + (tip - nose.start) * pow(sin(angle), 2.0 / round_by)
-			line.append(Vector3(x, ys[row], -f))
+			line.append(Vector3(x, y, -f))
 		nose.points.append(line)
-	for row in ys.size():
+	for row in nose.heights.size():
 		var line := PackedVector3Array()
 		for k in columns + 1:
 			line.append(_nose_normal(nose, row, k))
@@ -381,8 +474,38 @@ func make_nose(facing: float, power: float, rake: PackedFloat64Array, columns: i
 	return nose
 
 
+## How far behind the face the nose's middle line lies at `t`, a part of the shell's height: a smooth line through `points`, `[t, metres]` each,
+## that never swings past them.
+static func rake_at(points: Array, t: float) -> float:
+	var last := points.size() - 1
+	if t <= float(points[0][0]):
+		return points[0][1]
+	for i in last:
+		if t > float(points[i + 1][0]):
+			continue
+		var h := float(points[i + 1][0]) - float(points[i][0])
+		var u := (t - float(points[i][0])) / h
+		var u2 := u * u
+		var u3 := u2 * u
+		var from := float(points[i][1])
+		var to := float(points[i + 1][1])
+		return (2.0 * u3 - 3.0 * u2 + 1.0) * from + (u3 - 2.0 * u2 + u) * _slope(points, i) * h + (3.0 * u2 - 2.0 * u3) * to + (u3 - u2) * _slope(points, i + 1) * h
+	return points[last][1]
+
+
+static func _slope(points: Array, i: int) -> float:
+	var last := points.size() - 1
+	var slopes: Array[float] = []
+	for k: int in [i - 1, i]:
+		if k >= 0 and k < last:
+			slopes.append((float(points[k + 1][1]) - float(points[k][1])) / (float(points[k + 1][0]) - float(points[k][0])))
+	if slopes.size() == 1:
+		return slopes[0]
+	return 0.0 if slopes[0] * slopes[1] <= 0.0 else 2.0 * slopes[0] * slopes[1] / (slopes[0] + slopes[1])
+
+
 func _nose_normal(nose: Nose, row: int, k: int) -> Vector3:
-	var last := ys.size() - 1
+	var last := nose.heights.size() - 1
 	if row == last:
 		return Vector3.UP
 	var here := nose.points[row][k]
@@ -408,7 +531,10 @@ func _place(nose: Nose, p: Vector3, side: float) -> Vector3:
 ## Draws a nose. `texts` has a line per band from LOW up, a letter per column from the side to the middle: `.` the band's own fill, `g` glass,
 ## `m` the black mask, `M` the main colour, `L` the light one, `A` the accent, `r` the roof's colour. A shorter list leaves the bands above as they are.
 func draw_nose(nose: Nose, texts: Array) -> void:
-	for band in band_count():
+	var lining := body.lining
+	body.lining = Color(0.20, 0.205, 0.215)
+	for strip in nose.bands.size():
+		var band := nose.bands[strip]
 		var text: String = texts[band] if band < texts.size() else "."
 		for k in nose.columns:
 			var letter := text[mini(int((k + 0.5) * text.length() / nose.columns), text.length() - 1)]
@@ -421,28 +547,32 @@ func draw_nose(nose: Nose, texts: Array) -> void:
 					slot = VehicleShape.PAINT
 					color = mask_color
 				"M":
-					slot = VehicleShape.PAINT
+					slot = VehicleShape.LIVERY
 					color = main_color
 				"L":
-					slot = VehicleShape.PAINT
+					slot = VehicleShape.LIVERY
 					color = light_color
 				"A":
-					slot = VehicleShape.PAINT
+					slot = VehicleShape.LIVERY
 					color = accent_color
 				"r":
 					slot = _slot(ROOF)
 					color = _color(ROOF)
 			for side: float in [1.0, -1.0]:
-				var p := [nose.points[band][k], nose.points[band][k + 1], nose.points[band + 1][k + 1], nose.points[band + 1][k]]
-				var n := [nose.normals[band][k], nose.normals[band][k + 1], nose.normals[band + 1][k + 1], nose.normals[band + 1][k]]
+				var p := [nose.points[strip][k], nose.points[strip][k + 1], nose.points[strip + 1][k + 1], nose.points[strip + 1][k]]
+				var n := [nose.normals[strip][k], nose.normals[strip][k + 1], nose.normals[strip + 1][k + 1], nose.normals[strip + 1][k]]
 				for i in 4:
 					p[i] = _place(nose, p[i], side)
 					n[i] = _place(nose, n[i], side)
-				if letter == "g":
+				if letter == "g" and not fine:
+					body.triangle(VehicleShape.WINDOW, p[0], p[1], p[2], n[0], n[1], n[2], glass_low)
+					body.triangle(VehicleShape.WINDOW, p[0], p[2], p[3], n[0], n[2], n[3], glass_low)
+				elif letter == "g":
 					body.glass(p[0], p[1], p[2], n[0], n[1], n[2], ys[STRIPE], ys[CANT], glass_low, glass_high)
 					body.glass(p[0], p[2], p[3], n[0], n[2], n[3], ys[STRIPE], ys[CANT], glass_low, glass_high)
 				else:
-					body.quad_smooth(slot, p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], color)
+					body.wall(slot, p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], color)
+	body.lining = lining
 	for k in nose.columns:
 		var a := _place(nose, nose.points[0][k], 1.0)
 		var b := _place(nose, nose.points[0][k + 1], 1.0)
@@ -452,9 +582,9 @@ func draw_nose(nose: Nose, texts: Array) -> void:
 ## The point of a nose at height `y` and distance `x` from the middle, `out` metres off its surface; and the surface's normal there.
 func on_nose(nose: Nose, x: float, y: float, out := 0.0) -> Array[Vector3]:
 	var row := 0
-	while row < ys.size() - 2 and y > ys[row + 1]:
+	while row < nose.heights.size() - 2 and y > nose.heights[row + 1]:
 		row += 1
-	var t := clampf((y - ys[row]) / (ys[row + 1] - ys[row]), 0.0, 1.0)
+	var t := clampf((y - nose.heights[row]) / (nose.heights[row + 1] - nose.heights[row]), 0.0, 1.0)
 	# The grid's own chord is walked, not the curve, so that what is laid on the nose never sinks into it.
 	for k in nose.columns:
 		var a := nose.points[row][k].lerp(nose.points[row + 1][k], t)
@@ -468,8 +598,8 @@ func on_nose(nose: Nose, x: float, y: float, out := 0.0) -> Array[Vector3]:
 	return [_place(nose, last + Vector3(0, 0, -out), 1.0), _place(nose, Vector3.FORWARD, 1.0)]
 
 
-## A plate laid on the nose between two distances from the middle and two heights, following its curve.
-func nose_plate(shape: VehicleShape, nose: Nose, x0: float, x1: float, y0: float, y1: float, out: float, slot: int, color: Color, across := 4) -> void:
+## A plate laid on the nose between two distances from the middle and two heights, following its curve. Its UV runs from (0, 0) at `x0`, `y0`.
+func nose_plate(shape: VehicleShape, nose: Nose, x0: float, x1: float, y0: float, y1: float, out: float, slot: int, color: Color, across := 4, extra := 0.0) -> void:
 	for i in across:
 		var a := lerpf(x0, x1, float(i) / across)
 		var b := lerpf(x0, x1, float(i + 1) / across)
@@ -477,7 +607,7 @@ func nose_plate(shape: VehicleShape, nose: Nose, x0: float, x1: float, y0: float
 		var p1 := on_nose(nose, b, y0, out)
 		var p2 := on_nose(nose, b, y1, out)
 		var p3 := on_nose(nose, a, y1, out)
-		shape.quad_smooth(slot, p0[0], p1[0], p2[0], p3[0], p0[1], p1[1], p2[1], p3[1], color)
+		shape.plate(slot, [p0[0], p1[0], p2[0], p3[0]] as Array[Vector3], [p0[1], p1[1], p2[1], p3[1]] as Array[Vector3], color, float(i) / across, float(i + 1) / across, extra)
 
 
 ## The skirt under a nose: its lowest row carried down to `skirt_y`, a little inwards.
@@ -501,7 +631,8 @@ func flat_end(facing: float, f: float, slot: int, color: Color) -> void:
 		var b := at(-1, xs[band], ys[band], f)
 		var c := at(-1, xs[band + 1], ys[band + 1], f)
 		var d := at(1, xs[band + 1], ys[band + 1], f)
-		body.quad(slot, a, b, c, d, Vector3(0, 0, -facing), color)
+		var out := Vector3(0, 0, -facing)
+		body.wall(slot, a, b, c, d, out, out, out, out, color)
 
 
 ## The floor of the box, so that nothing looks through the car from below.

@@ -1080,6 +1080,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `timetable.too_uneven` | `count`, `limit` | `the window's trips make {count} services, more than {limit}; choose a shorter one` |
 | `timetable.unknown` | `id` | `the variant holds no timetable with the id {id}` |
 | `timetable.unknown_line` | `id` | `the timetable holds no line with the id {id}` |
+| `trainset.unknown` | `id` | `the project holds no trainset with the id {id}` |
+| `trainset.unknown_livery` | `livery`, `known` | `there is no livery named {livery}; the liveries are {known}` |
 | `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |
 | `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
 | `wbs.bad_name` | — | `a name is 1 to 200 characters` |
