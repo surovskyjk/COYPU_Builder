@@ -380,7 +380,7 @@ msgid_plural "%s drawing files written"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:68 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:184 client/addons/coypu_trains/timetable/timetable_panel.gd:260
+#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:68 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:186 client/addons/coypu_trains/timetable/timetable_panel.gd:260
 msgid "%s duty"
 msgid_plural "%s duties"
 msgstr[0] ""
@@ -546,7 +546,7 @@ msgstr[1] ""
 msgid "%s left"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:141 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:182
+#: client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:141 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:184
 msgid "%s line"
 msgid_plural "%s lines"
 msgstr[0] ""
@@ -706,7 +706,7 @@ msgstr[1] ""
 msgid "%s right"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:187
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:189
 msgid "%s row was not read:"
 msgid_plural "%s rows were not read:"
 msgstr[0] ""
@@ -830,7 +830,7 @@ msgid_plural "%s triangles"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:69 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:183 client/addons/coypu_trains/timetable/timetable_panel.gd:258 client/addons/coypu_trains/timetable/vehicle_sheet.gd:134 client/addons/coypu_trains/timetable/vehicle_sheet.gd:144
+#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:69 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:185 client/addons/coypu_trains/timetable/timetable_panel.gd:258 client/addons/coypu_trains/timetable/vehicle_sheet.gd:134 client/addons/coypu_trains/timetable/vehicle_sheet.gd:144
 msgid "%s trip"
 msgid_plural "%s trips"
 msgstr[0] ""
@@ -1994,7 +1994,7 @@ msgstr ""
 msgid "All kinds"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:33 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:90
+#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:33 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:92
 msgid "All lines"
 msgstr ""
 
@@ -2636,7 +2636,7 @@ msgstr ""
 msgid "Both directions"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:35
 msgid "Both timetables"
 msgstr ""
 
@@ -2684,7 +2684,7 @@ msgstr ""
 msgid "Brings the wearer back to a good position, facing forward"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:269 client/addons/coypu_checks/report/check_report_export_dialog.gd:245 client/addons/coypu_quantities/report_export_dialog.gd:338 client/addons/coypu_review/bcf_export_dialog.gd:45 client/addons/coypu_sheets/drawing_export_dialog.gd:429 client/addons/coypu_sheets/model_dxf_dialog.gd:431 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:444 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:392 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:515 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:423 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:374 client/addons/coypu_shell/ui/references/pack_dialog.gd:264 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:44
+#: client/addons/coypu_alignment/csv_design_dialog.gd:269 client/addons/coypu_checks/report/check_report_export_dialog.gd:245 client/addons/coypu_quantities/report_export_dialog.gd:338 client/addons/coypu_review/bcf_export_dialog.gd:45 client/addons/coypu_sheets/drawing_export_dialog.gd:429 client/addons/coypu_sheets/model_dxf_dialog.gd:431 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:444 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:392 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:515 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:423 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:374 client/addons/coypu_shell/ui/references/pack_dialog.gd:264 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:46
 msgid "Browse…"
 msgstr ""
 
@@ -2970,7 +2970,7 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:366 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:392 client/addons/coypu_shell/ui/references/pack_dialog.gd:279 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:924 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:115 client/addons/coypu_xr/desktop/xr_desktop.gd:161 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:366 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:392 client/addons/coypu_shell/ui/references/pack_dialog.gd:279 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:924 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:117 client/addons/coypu_xr/desktop/xr_desktop.gd:161 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -3186,7 +3186,7 @@ msgstr ""
 msgid "Choose a file that lies at the place"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:148
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:150
 msgid "Choose a file."
 msgstr ""
 
@@ -3362,7 +3362,7 @@ msgstr ""
 msgid "Choose the coordinate reference system of the project."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:76
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:78
 msgid "Choose the file to read"
 msgstr ""
 
@@ -3634,7 +3634,7 @@ msgstr ""
 msgid "Clock from the edge"
 msgstr ""
 
-#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1742 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:44 client/addons/coypu_shell/ui/references/references_panel.gd:63 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2747 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:172 client/addons/coypu_xr/markup_panel.gd:101
+#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1742 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:57 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:44 client/addons/coypu_shell/ui/references/references_panel.gd:63 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2747 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:174 client/addons/coypu_xr/markup_panel.gd:101
 msgid "Close"
 msgstr ""
 
@@ -3858,7 +3858,7 @@ msgstr ""
 msgid "Content"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:441 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:36
+#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:441 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:38
 msgid "Contents"
 msgstr ""
 
@@ -5160,7 +5160,7 @@ msgstr ""
 msgid "Every day"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:91
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:93
 msgid "Every day type"
 msgstr ""
 
@@ -5264,7 +5264,7 @@ msgstr ""
 msgid "Exit transition"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:130 client/addons/coypu_checks/report/check_report_export_dialog.gd:35 client/addons/coypu_quantities/report_export_dialog.gd:42 client/addons/coypu_review/bcf_export_dialog.gd:26 client/addons/coypu_sheets/drawing_export_dialog.gd:71 client/addons/coypu_sheets/model_dxf_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:571 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:56 client/addons/coypu_shell/ui/top_bar/ribbon.gd:479 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:88
+#: client/addons/coypu_alignment/csv_design_dialog.gd:130 client/addons/coypu_checks/report/check_report_export_dialog.gd:35 client/addons/coypu_quantities/report_export_dialog.gd:42 client/addons/coypu_review/bcf_export_dialog.gd:26 client/addons/coypu_sheets/drawing_export_dialog.gd:71 client/addons/coypu_sheets/model_dxf_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:571 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:61 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:75 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:56 client/addons/coypu_shell/ui/top_bar/ribbon.gd:479 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:90
 msgid "Export"
 msgstr ""
 
@@ -5364,7 +5364,7 @@ msgstr ""
 msgid "Export the terrain inside the corridor, widened by"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:87
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:89
 msgid "Export the timetable"
 msgstr ""
 
@@ -5456,7 +5456,7 @@ msgstr ""
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr ""
 
-#: client/addons/coypu_checks/report/check_report_export_dialog.gd:234 client/addons/coypu_library/model_import_dialog.gd:456 client/addons/coypu_quantities/report_export_dialog.gd:327 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:416 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:437 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1322 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:47
+#: client/addons/coypu_checks/report/check_report_export_dialog.gd:234 client/addons/coypu_library/model_import_dialog.gd:456 client/addons/coypu_quantities/report_export_dialog.gd:327 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:416 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:437 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1322 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:49
 msgid "File"
 msgstr ""
 
@@ -5636,7 +5636,7 @@ msgstr ""
 msgid "Forgets the place on this computer. No file and no project is changed."
 msgstr ""
 
-#: client/addons/coypu_checks/report/check_report_export_dialog.gd:227 client/addons/coypu_quantities/report_export_dialog.gd:298 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2869 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:35
+#: client/addons/coypu_checks/report/check_report_export_dialog.gd:227 client/addons/coypu_quantities/report_export_dialog.gd:298 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:400 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2869 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:359 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:37
 msgid "Format"
 msgstr ""
 
@@ -6358,7 +6358,7 @@ msgstr ""
 msgid "Images"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:117 client/addons/coypu_checks/gauge_import_dialog.gd:36 client/addons/coypu_library/material_dialog.gd:165 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_library/pack_import_dialog.gd:54 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1740 client/addons/coypu_shell/ui/top_bar/ribbon.gd:294 client/addons/coypu_shell/ui/top_bar/ribbon.gd:391 client/addons/coypu_shell/ui/top_bar/ribbon.gd:428 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:73
+#: client/addons/coypu_alignment/csv_design_dialog.gd:117 client/addons/coypu_checks/gauge_import_dialog.gd:36 client/addons/coypu_library/material_dialog.gd:165 client/addons/coypu_library/model_import_dialog.gd:68 client/addons/coypu_library/pack_import_dialog.gd:54 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1740 client/addons/coypu_shell/ui/top_bar/ribbon.gd:294 client/addons/coypu_shell/ui/top_bar/ribbon.gd:391 client/addons/coypu_shell/ui/top_bar/ribbon.gd:428 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:75
 msgid "Import"
 msgstr ""
 
@@ -6422,7 +6422,7 @@ msgstr ""
 msgid "Import a sheet template, a drawing style or a drawing set definition from a file."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:72
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:74
 msgid "Import a timetable"
 msgstr ""
 
@@ -7224,7 +7224,7 @@ msgstr ""
 msgid "Line speed…"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33 client/addons/coypu_trains/timetable/timetable_panel.gd:537
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:35 client/addons/coypu_trains/timetable/timetable_panel.gd:537
 msgid "Line timetable"
 msgstr ""
 
@@ -7244,7 +7244,7 @@ msgstr ""
 msgid "Linear unit"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:23 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:37
+#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:23 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:39
 msgid "Lines"
 msgstr ""
 
@@ -8836,7 +8836,7 @@ msgstr ""
 msgid "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:91
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:93
 msgid "Only day type %s"
 msgstr ""
 
@@ -8844,7 +8844,7 @@ msgstr ""
 msgid "Only from %s on"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:36 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:90
+#: client/addons/coypu_trains/timetable/dialogs/duties_dialog.gd:36 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:92
 msgid "Only line %s"
 msgstr ""
 
@@ -8928,7 +8928,7 @@ msgstr ""
 msgid "Open a project to see its quantities"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:31
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33
 msgid "Open exchange format (GTFS)"
 msgstr ""
 
@@ -9118,7 +9118,7 @@ msgstr ""
 msgid "PDF files"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:31
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33
 msgid "PDF to print"
 msgstr ""
 
@@ -9934,7 +9934,7 @@ msgstr ""
 msgid "Re-import…"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:181
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:183
 msgid "Read %s: %s, %s, %s."
 msgstr ""
 
@@ -9946,7 +9946,7 @@ msgstr ""
 msgid "Read from “%s”, the active pack of %s:"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:49
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:51
 msgid "Read it into the open timetable"
 msgstr ""
 
@@ -10002,7 +10002,7 @@ msgstr ""
 msgid "Reads the changed file again with the same settings and lists what changed. Undo takes it back."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:79
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:81
 msgid "Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."
 msgstr ""
 
@@ -11912,7 +11912,7 @@ msgstr ""
 msgid "Table\nShow the quantities and the estimate, by the grouping you choose."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:31
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33
 msgid "Table (CSV)"
 msgstr ""
 
@@ -12672,7 +12672,7 @@ msgstr ""
 msgid "The file is shorter than it says it is: it may have been cut off. Copy it again."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:204
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:206
 msgid "The file is there already. Export again to replace it."
 msgstr ""
 
@@ -12708,7 +12708,7 @@ msgstr ""
 msgid "The file {name} could not be read as a model."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:50
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:52
 msgid "The file's lines and duties take the place of those with their numbers. Other lines and days stay."
 msgstr ""
 
@@ -13988,7 +13988,7 @@ msgstr ""
 msgid "The timetable is open in its own window."
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:216
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:218
 msgid "The timetable was written: %s"
 msgstr ""
 
@@ -14526,7 +14526,7 @@ msgstr ""
 msgid "Timetable %s"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:78
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:80
 msgid "Timetables"
 msgstr ""
 
@@ -15150,7 +15150,7 @@ msgstr ""
 msgid "Vehicle"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33 client/addons/coypu_trains/timetable/timetable_panel.gd:538
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:35 client/addons/coypu_trains/timetable/timetable_panel.gd:538
 msgid "Vehicle timetable"
 msgstr ""
 
@@ -15438,7 +15438,7 @@ msgstr ""
 msgid "Where to write the report"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:100
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:102
 msgid "Where to write the timetable"
 msgstr ""
 
@@ -15594,7 +15594,7 @@ msgstr ""
 msgid "Workbook (.xlsx)"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:31
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:33
 msgid "Workbook (XLSX)"
 msgstr ""
 
@@ -16264,7 +16264,7 @@ msgstr ""
 msgid "right"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:196
+#: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:198
 msgid "row %s"
 msgstr ""
 
@@ -17282,7 +17282,7 @@ msgctxt "the panel's page of places"
 msgid "Go"
 msgstr ""
 
-#: client/addons/coypu_trains/timetable/dialogs/add_trips_dialog.gd:30 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:38 client/addons/coypu_trains/timetable/line_sheet.gd:245
+#: client/addons/coypu_trains/timetable/dialogs/add_trips_dialog.gd:30 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:40 client/addons/coypu_trains/timetable/line_sheet.gd:245
 msgctxt "timetable"
 msgid "Days"
 msgstr ""
