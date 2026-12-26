@@ -820,7 +820,7 @@ second track stays live. It amends ADR 0015 §8.
 | F579 | The manual's pictures of the VR panel still show it without the *In front* button | T-327, 2026-12-26 | **Open, low.** |
 | F578 | The five keys of the cab's desk have no keyboard shortcuts | T-327, 2026-12-26 | **Open, low.** |
 | F577 | The cab has not been seen in a headset. The display's small print is under the 1.0° that ADR 0026 asks of VR panels | T-327, 2026-12-26 | **Open, medium.** The next VR session |
-| F576 | `test_station_field` leaves a decimal separator set, so `test_headset_advice` fails when it runs later in the same run | T-327, 2026-12-26 | **Open, low.** |
+| F576 | `test_station_field` leaves a decimal separator set, so `test_headset_advice` fails when it runs later in the same run | T-327, 2026-12-26 | **Done** (2026-12-27) |
 | F575 | A video exported *with the run, in the cab* shows no cab | T-327, 2026-12-26 | **Open, low.** Until 2026-12-27 it showed the cab's fittings alone, in the air |
 | F574 | `test_fetch_slots_are_shared_across_renders` can fail when the machine is busy; it passes alone | T-326, 2026-12-26 | **Open, low.** |
 | F572 | A round in and out of VR that also changes the mode and starts the tour leaves about two small objects and no nodes; their source was not found | T-326, 2026-12-26 | **Open, harmless.** |
