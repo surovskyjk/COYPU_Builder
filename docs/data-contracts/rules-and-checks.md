@@ -212,6 +212,13 @@ run on a command's span.
 | `crossing.road_gradient` | alignment | the road's steepest grade within the reach of the axis | the crossing |
 | `crossing.equipment_distance` | clearance | the distance of a crossing's object from the axis | the crossing |
 
+**The cables (T-317).** The seven checks of `cables.md` (`cable.shallow`, `cable.too_close`, `cable.near_track`,
+`cable.near_foundation`, `cable.missing_end`, `cable.missing_track`, `cable.across_structure`) are the family
+`cables`. They run once in a full run, never live, on the routes of the variant laid out on the ground. Each limit
+is the strictest of the active packs of the designs' modes, read without a speed; its issues, its row of the report
+and its source are of that pack. Where there are routes, a limit no pack gives is `not_checked` with `no_limit`. An
+issue's stations are on the design its piece runs along, or on the nearest one; `args.route` is the route's name.
+
 - **Tolerance.** A length is an issue 0.5 mm or more beyond its limit; a grade, an angle and a speed 1e-6.
 - **Platforms** are those a platform rule placed and those a section draws (its `platform_edge` point).
 - **A free end** is an end no junction joins of a design that is a siding by its category or that continues from
@@ -271,7 +278,8 @@ track.
 **Earthworks and drainage (T-203 Part B).** They read the design's current corridor build (`corridor.build`,
 T-179): the sections, their daylight links (`daylight.<side>.<cut|fill>.<j>`, code `slope`) and their formation
 links (code `formation`). A design with no current build, or a stale one, reports `not_checked` with the reason
-`checks.corridor_not_built` and never passes. T-261: the `not_checked` entry names the design in its
+`checks.corridor_not_built` and never passes. Its `reason` is `corridor_not_built`, or since T-317 `corridor_stale`
+for a build out of date and `no_terrain` while a terrain of the project is not available. T-261: the `not_checked` entry names the design in its
 `objects`, one entry per design without a build. A design with no section regions of its own that another
 active design's section binds as its other track is reported under the design that owns the regions, named
 in `objects`, and only when that owner has no build; otherwise the owner's build covers it and it gives

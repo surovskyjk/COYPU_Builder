@@ -16,14 +16,20 @@ no free side it stays where the rule puts it, and the check reports it.
 
 **A support beside a platform** stands behind it.
 
-A pack that gives none of these limits changes nothing.
+**An object beside a track with a platform (T-317)** never stands on the platform, with every pack and with
+none: behind the platform's rear edge when the platform is narrower than `WIDE_PLATFORM_M`, else beyond its
+nearer end. A post, whose station is its meaning, always goes behind. Where the rear edge faces the object's
+own track (an island platform another track holds) there is no place behind, so it goes to the end. The run
+reports which (`rule.behind_platform`, `rule.platform_end`).
+
+A pack that gives none of the limits of a track changes nothing else.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Final
 
 import numpy as np
@@ -32,7 +38,7 @@ from coypu_design.checks.objects import Projector
 from coypu_design.message_keys import MESSAGES
 from coypu_design.placement.pose import lrs_poses
 from coypu_design.systems import layout
-from coypu_design.systems.engine import Beside, Context, NotPlaced, RoleShape, RuleRun
+from coypu_design.systems.engine import Beside, Context, NotPlaced, PlatformSpan, RoleShape, RuleRun
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames
 from coypu_kernel.messages import render
@@ -52,6 +58,10 @@ FAR_M: Final = 12.0
 STEP_BACK_M: Final = 0.5
 STEPS: Final = 12
 ROUNDS: Final = 6
+WIDE_PLATFORM_M: Final = 6.0
+"""Behind a platform at least this wide an object would be too far from the train that reads it (T-317)."""
+END_GAP_M: Final = 0.5
+"""How far beyond a platform's end an object stands clear of it."""
 CHUNK: Final = 2000
 
 
@@ -159,10 +169,91 @@ def _blocked(context: Context, role: str, design: str, anchors: Sequence[LrsAnch
     return out
 
 
-def _step_back(anchor: LrsAnchor, shape: RoleShape, taken: Sequence[LrsAnchor], shapes: Sequence[RoleShape]):
-    """`anchor` moved towards the train that reads it until it clears the objects in `taken`."""
+@dataclass(frozen=True)
+class _Band:
+    """A platform as an object of one track meets it: its stations, its edge and its back on that track."""
+
+    s_from: float
+    s_to: float
+    edge: float
+    back: float
+
+
+def _band(context: Context, design: str, anchor: LrsAnchor, item: PlatformSpan) -> _Band | None:
+    """A platform in the stations and offsets of `design` near `anchor`; None when it is too far away. One on
+    another track is carried over at the object's own place, which holds where the two run side by side."""
+    if item.design == design:
+        return _Band(item.s_from, item.s_to, item.y_edge, item.y_back)
+    fr = frames(context.alignment(design), np.array([anchor.s]))
+    point = fr.origin[:, :2] + anchor.y * fr.left[:, :2]
+    s, y, along, heading, _kappa = (float(v[0]) for v in context.projector(item.design).project(point))
+    if abs(along) > TOLERANCE_M or abs(y - item.y_edge) > FAR_M:
+        return None
+    way = 1.0 if math.cos(heading - float(fr.heading[0])) >= 0.0 else -1.0
+    ends = sorted((anchor.s + way * (item.s_from - s), anchor.s + way * (item.s_to - s)))
+    return _Band(ends[0], ends[1], anchor.y + way * (item.y_edge - y), anchor.y + way * (item.y_back - y))
+
+
+def off_platforms(
+    context: Context, role: str, design: str, anchors: Sequence[LrsAnchor]
+) -> tuple[list[LrsAnchor], list[str]]:
+    """`role`'s objects along `design` off every platform (T-317), each with the key of the report that says
+    where it went, "" for one that stood clear."""
+    beside, shape = context.inputs.beside, context.inputs.shapes[role]
+    platforms = () if beside is None else beside.platforms
+    keys = [""] * len(anchors)
+    if not platforms:
+        return list(anchors), keys
+    along, across = _half(shape, 0), _half(shape, 1)
+    alignment = context.alignment(design)
+    out = []
+    for k, anchor in enumerate(anchors):
+        for _round in range(ROUNDS):
+            hit = next(
+                (
+                    band
+                    for band in (_band(context, design, anchor, item) for item in platforms)
+                    if band is not None
+                    and band.s_from - along < anchor.s < band.s_to + along
+                    and min(band.edge, band.back) - across < anchor.y < max(band.edge, band.back) + across
+                ),
+                None,
+            )
+            if hit is None:
+                break
+            side = 1.0 if anchor.y >= 0.0 else -1.0
+            free_behind = side * hit.back > side * hit.edge
+            narrow = abs(hit.back - hit.edge) < WIDE_PLATFORM_M
+            ends = [
+                s
+                for s in (hit.s_from - along - END_GAP_M, hit.s_to + along + END_GAP_M)
+                if alignment.station_start <= s <= alignment.station_end
+            ]
+            if free_behind and (narrow or not ends or context.rule.kind == layout.POSTS):
+                anchor = replace(anchor, y=hit.back + side * (across + TOLERANCE_M))
+                keys[k] = layout.BEHIND_PLATFORM
+            elif ends and context.rule.kind != layout.POSTS:
+                anchor = replace(anchor, s=min(ends, key=lambda s: abs(s - anchor.s)))
+                keys[k] = layout.PLATFORM_END
+            else:
+                break
+            (anchor,) = _clear(context, role, design, [anchor])
+        out.append(anchor)
+    return out, keys
+
+
+def _step_back(
+    anchor: LrsAnchor,
+    shape: RoleShape,
+    taken: Sequence[LrsAnchor],
+    shapes: Sequence[RoleShape],
+    against: float | None = None,
+):
+    """`anchor` moved towards the train that reads it, or along `against`, until it clears the objects in
+    `taken`."""
     assert shape.beside is not None
-    against = -1.0 if math.cos(anchor.heading_offset) >= 0.0 else 1.0
+    if against is None:
+        against = -1.0 if math.cos(anchor.heading_offset) >= 0.0 else 1.0
     for step in range(STEPS):
         s = anchor.s + against * step * STEP_BACK_M
         if all(
@@ -182,8 +273,8 @@ def _half(shape: RoleShape, axis: int) -> float:
 
 
 def beside_tracks(context: Context, run: RuleRun) -> RuleRun:
-    """The run with its wayside objects clear of the tracks: each on the rule's side where that is free, else
-    on the other side of its own track."""
+    """The run with its wayside objects clear of the tracks and off the platforms: each on the rule's side
+    where that is free, else on the other side of its own track."""
     beside = context.inputs.beside
     roles = WAYSIDE.get(context.rule.kind, ())
     if beside is None or not roles:
@@ -196,25 +287,34 @@ def beside_tracks(context: Context, run: RuleRun) -> RuleRun:
             groups.setdefault((item.role, item.placement.alignment_id), []).append(key)
     slots, moved = dict(run.slots), list(run.moved)
     turned: list[str] = []
+    ended: dict[str, float] = {}
     for (role, design), every in groups.items():
         for start in range(0, len(every), CHUNK):
             keys = every[start : start + CHUNK]
-            anchors = _clear(context, role, design, [run.slots[key].placement for key in keys])
+            wanted = [run.slots[key].placement for key in keys]
+            anchors, went = off_platforms(context, role, design, _clear(context, role, design, wanted))
             blocked = _blocked(context, role, design, anchors)
             across = [
                 replace(anchor, y=-run.slots[key].placement.y)
                 for key, anchor in zip(keys, anchors, strict=True)
             ]
             if context.rule.kind in TWO_SIDED and blocked.any():
-                across = _clear(context, role, design, across)
+                across, across_went = off_platforms(
+                    context, role, design, _clear(context, role, design, across)
+                )
                 free = blocked & ~_blocked(context, role, design, across)
             else:
-                free = np.zeros(len(keys), dtype=bool)
+                free, across_went = np.zeros(len(keys), dtype=bool), went
             for k, key in enumerate(keys):
                 slots[key] = replace(slots[key], placement=across[k] if free[k] else anchors[k])
                 if free[k]:
                     turned.append(key)
-    for key in turned:
+                off = across_went[k] if free[k] else went[k]
+                if off == layout.PLATFORM_END:
+                    ended[key] = 1.0 if slots[key].placement.s > wanted[k].s else -1.0
+                elif off:
+                    moved.append(_report(key, off, slots[key].placement))
+    for key in (*turned, *(key for key in ended if key not in turned)):
         item = slots[key]
         anchor = item.placement
         others = [
@@ -228,14 +328,22 @@ def beside_tracks(context: Context, run: RuleRun) -> RuleRun:
             context.inputs.shapes[item.role],
             [other.placement for other in near],
             [context.inputs.shapes[other.role] for other in near],
+            ended.get(key),
         )
         alignment = context.alignment(anchor.alignment_id)
         if alignment.station_start <= placed.s <= alignment.station_end:
             (placed,) = _clear(context, item.role, anchor.alignment_id, [placed])
             slots[key] = replace(item, placement=placed)
-        args = {"design": anchor.alignment_id, "station": slots[key].placement.s}
-        moved.append(NotPlaced(key, layout.OTHER_SIDE, render(MESSAGES, layout.OTHER_SIDE, args), args))
+        if key in turned:
+            moved.append(_report(key, layout.OTHER_SIDE, slots[key].placement))
+        if key in ended:
+            moved.append(_report(key, layout.PLATFORM_END, slots[key].placement))
     return RuleRun(slots, run.not_placed, moved)
+
+
+def _report(slot: str, key: str, anchor: LrsAnchor) -> NotPlaced:
+    args = {"design": anchor.alignment_id, "station": anchor.s}
+    return NotPlaced(slot, key, render(MESSAGES, key, args), args)
 
 
 def _clear(context: Context, role: str, design: str, anchors: Sequence[LrsAnchor]) -> list[LrsAnchor]:
@@ -251,14 +359,21 @@ def _clear(context: Context, role: str, design: str, anchors: Sequence[LrsAnchor
 
 
 def support_offsets(
-    context: Context, role: str, design: str, stations: Sequence[float], turn: float, default: float
+    context: Context,
+    role: str,
+    design: str,
+    stations: Sequence[float],
+    turn: float,
+    default: float,
+    side: int | None = None,
 ) -> list[float]:
-    """How far from the track's centre the supports at `stations` stand on the rule's side where the spec
-    gives no offset: `default`, behind a platform of that side, and clear of the track."""
+    """How far from the track's centre the supports at `stations` stand on the rule's side (or on `side`, a
+    portal's masts) where the spec gives no offset: `default`, behind a platform of that side, and clear of
+    the track."""
     beside, shape = context.inputs.beside, context.inputs.shapes.get(role)
     if beside is None or shape is None:
         return [default] * len(stations)
-    side = context.inputs.spec.side
+    side = context.inputs.spec.side if side is None else side
     along, across = max(abs(shape.x_from), abs(shape.x_to)), max(abs(v) for v in shape.stand[2:])
     offsets = []
     for s in stations:

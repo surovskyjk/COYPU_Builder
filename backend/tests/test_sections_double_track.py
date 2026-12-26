@@ -169,7 +169,7 @@ def test_a_section_without_an_other_track_keeps_its_sides():
     text = TEXT.split("other_track:\n", 1)[0] + "components:" + TEXT.split("\ncomponents:", 1)[1]
     section = load(text)
     assert section.other_track is None
-    assert section.sides(section.component("bed_between")) == (1,)
+    assert section.sides(section.component("bed_between"), 1) == (1,)
 
 
 # --- bound designs in the checks ----------------------------------------------------------------------------

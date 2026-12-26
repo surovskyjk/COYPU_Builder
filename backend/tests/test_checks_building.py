@@ -567,7 +567,7 @@ def _busy() -> StaticView:
 @pytest.mark.parametrize("pack", [None, example_pack()], ids=["no pack", "an example pack"])
 def test_a_pack_without_the_limits_runs_none_of_the_checks_and_names_none(pack):
     optional = {check.id for check in checks() if check.optional}
-    assert len(optional) == 18
+    assert len(optional) == 25  # the 18 of a building and the 7 of the cables (T-317)
     result = run(_busy(), pack)
     assert not {issue.check for issue in result.issues} & optional
     assert not {entry.check for entry in result.not_checked} & optional

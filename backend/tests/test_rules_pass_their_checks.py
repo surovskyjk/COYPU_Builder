@@ -126,8 +126,11 @@ def test_masts_beside_a_platform_stand_behind_it_and_reach_the_wire(czech):
     beside = [(y, values) for s, y, values in masts if PLATFORM[0] <= s <= PLATFORM[1]]
     others = [(y, values) for s, y, values in masts if s < PLATFORM[0] - 1.0]
     assert len(beside) == 2 and all(y > 1.69 + 3.0 for y, _values in beside)
-    assert all(values["reach"] == pytest.approx(y + 0.15) for y, values in beside)
-    assert others and all(y == pytest.approx(3.6) and "reach" not in values for y, values in others)
+    # the cantilever is made to its own mast's wire: 0.3 m of stagger to one side or the other (T-317)
+    for y, values in (*beside, *others):
+        assert abs(y - values["wire_offset"]) == pytest.approx(0.3, abs=1e-9)
+        assert values["mast_offset"] == pytest.approx(y) and "reach" not in values
+    assert others and all(y == pytest.approx(3.6) for y, _values in others)
 
 
 def test_name_boards_and_furniture_keep_off_the_safe_strip(czech):

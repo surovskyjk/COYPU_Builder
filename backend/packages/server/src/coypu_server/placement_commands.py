@@ -773,6 +773,15 @@ def _generator_set(session: Session, project: ProjectState, req: GeneratorReques
     return _run_reply(row.id, project, counts), frozenset(keys)
 
 
+@command("generator.rerun_outdated", wire.GeneratorRerunParams, lambda req: "Run the outdated rules again")
+def _generator_rerun_outdated(
+    session: Session, project: ProjectState, req: wire.GeneratorRerunParams
+) -> CommandOutcome:
+    from coypu_server import rule_surroundings  # it reads the rule generators, which import this module
+
+    return rule_surroundings.rerun_outdated(project)
+
+
 @command("generator.delete", wire.GeneratorDeleteParams, lambda req: "Delete a generator")
 def _generator_delete(
     session: Session, project: ProjectState, req: wire.GeneratorDeleteParams

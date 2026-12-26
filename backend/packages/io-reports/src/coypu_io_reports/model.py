@@ -124,7 +124,8 @@ class ReportInfo:
     """What the summary names besides the records: the project and variant names, the report's date (from the
     caller's clock, never read here), whether the result is stale, the price list the estimate was made with,
     the compared variant's name and whether its result is stale, and labels for entity ids (an id without one
-    is shown as it is)."""
+    is shown as it is). `unmeasured` names each design whose corridor the result does not hold, with the
+    reason (T-317): the summary and the quantities list them first, so no total passes for a complete one."""
 
     project: str = ""
     variant_name: str = ""
@@ -134,6 +135,7 @@ class ReportInfo:
     compare_name: str = ""
     compare_stale: bool = False
     entity_labels: Mapping[str, str] = field(default_factory=dict)
+    unmeasured: tuple[tuple[str, str], ...] = ()
 
 
 def key_text(key: Key) -> str:
@@ -248,10 +250,23 @@ def _summary(
             (item.code, item.dimension, SI_UNITS[item.dimension], item.value, item.count) for item in total
         ),
     )
-    return ReportSection("summary", tr("section.summary", locale), (captions, totals))
+    tables = (captions, *_unmeasured(locale, info), totals)
+    return ReportSection("summary", tr("section.summary", locale), tables)
 
 
-def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str) -> ReportSection:
+def _unmeasured(locale: str, info: ReportInfo) -> tuple[ReportTable, ...]:
+    """The designs without a measured corridor and why; no table when there is none."""
+    if not info.unmeasured:
+        return ()
+    table = ReportTable(
+        "not_measured",
+        (_column("column.not_measured", locale), _column("column.reason", locale)),
+        tuple((name, tr(f"reason.{reason}", locale)) for name, reason in info.unmeasured),
+    )
+    return (table,)
+
+
+def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str, info: ReportInfo) -> ReportSection:
     grouping = group(result.records, keys, variant_id=result.variant_id)
     key_columns = tuple(_key_column(key, locale) for key in keys)
     value_columns = (
@@ -285,7 +300,8 @@ def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str) -> Rep
             for item in grouping.total
         ),
     )
-    return ReportSection("quantities", tr("section.quantities", locale), (groups, total))
+    tables = (*_unmeasured(locale, info), groups, total)
+    return ReportSection("quantities", tr("section.quantities", locale), tables)
 
 
 def _estimate(estimate: Estimate, locale: str) -> ReportSection:
@@ -618,7 +634,7 @@ def build_sections(
         if name == "summary":
             built.append(_summary(result, estimate, compare, keys, locale, held))
         elif name == "quantities":
-            built.append(_quantities(result, keys, locale))
+            built.append(_quantities(result, keys, locale, held))
         elif name == "estimate":
             assert estimate is not None
             built.append(_estimate(estimate, locale))

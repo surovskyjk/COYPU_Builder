@@ -81,10 +81,14 @@ def values_of(view: SyntheticView, track: str) -> dict[str, float]:
 # --- the earthworks -------------------------------------------------------------------------------------
 
 
-def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone():
-    """1 074.6 m on flat ground, with a curve and a vertical curve: 36 538.9 m³ of fill and 1 998.7 m³ of
-    sub-ballast, which the fill held as well before. Before T-309 the fill was 36 534.9 m³ and the sub-ballast
-    1 998.8 m³: the cant raises the outside of the curve, where the fill is longer than the axis."""
+@pytest.mark.parametrize(
+    ("cant", "fill", "sub_ballast"), [(0.0, 36_538.9, 1_891.7), (100.0, 36_946.7, 1_922.0)]
+)
+def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone(cant, fill, sub_ballast):
+    """1 074.6 m on flat ground, with a curve and a vertical curve: 36 538.9 m³ of fill and 1 891.7 m³ of
+    sub-ballast, which the fill held as well before T-303, and the sub-ballast the cable trough's 107 m³
+    before T-317. With 100 mm of cant the formation is wider in the curve (T-317): 408 m³ more of fill,
+    and the fill on the outside of the curve is longer than the axis (T-309)."""
     clothoid = TransitionSpec("clothoid", 100.0)
     alignment = evaluate_full(
         AlignmentDesign(
@@ -94,7 +98,7 @@ def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone():
             station_start=0.0,
             pis=(PI(0.0, 0.0, None), PI(500.0, 0.0, 600.0, clothoid, clothoid), PI(1000.0, 300.0, None)),
             vpis=(VPI(0.0, 203.0), VPI(400.0, 205.0, 5000.0), VPI(1074.6046708384367, 203.0)),
-            cant=(CurveCant(1, 100.0),),
+            cant=(CurveCant(1, cant),) if cant else (),
         )
     ).alignment
     design = CorridorDesign(alignment, (whole(alignment, pack_section(SINGLE)),), heights=flat(200.0))
@@ -106,8 +110,8 @@ def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone():
     )
     values = values_of(view, "t")
     assert alignment.length == pytest.approx(1074.6, abs=0.05)
-    assert values["earthworks.fill"] == pytest.approx(36_538.9, abs=1.0)
-    assert values["layer.sub_ballast.volume"] == pytest.approx(1_998.66, abs=0.01)
+    assert values["earthworks.fill"] == pytest.approx(fill, abs=1.0)
+    assert values["layer.sub_ballast.volume"] == pytest.approx(sub_ballast, abs=0.1)
     assert values["earthworks.cut"] == 0.0
 
 

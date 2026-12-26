@@ -367,6 +367,9 @@ class GeneratorRecord:
     refs: tuple[tuple[str, str], ...] = ()
     suppressed: tuple[str, ...] = ()
     flags: tuple[str, ...] = ()
+    around: tuple[tuple[str, str], ...] = ()
+    """What a rule read beside its tracks when it last ran (T-317), a digest for each reason it may be out of
+    date for, sorted; empty for an array or a scatter and in a row written before."""
 
     @property
     def kind(self) -> str:
@@ -376,8 +379,10 @@ class GeneratorRecord:
 
 
 def generator_text(record: GeneratorRecord) -> str:
+    around = {"around": dict(record.around)} if record.around else {}
     return canonical(
         {
+            **around,
             "guid": record.guid,
             "ref": record.ref,
             "ref_kind": record.ref_kind,
@@ -409,6 +414,7 @@ def generator_of(text: str) -> GeneratorRecord:
         refs=_refs(value.get("refs", {})),
         suppressed=_texts(value.get("suppressed", []), "suppressed"),
         flags=_texts(value.get("flags", []), "flags"),
+        around=_refs(value.get("around", {})),
     )
 
 

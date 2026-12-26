@@ -62,7 +62,8 @@ Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téh
 - **Přijmout…** požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
   a nepočítá se mezi otevřené. **Znovu otevřít…** přijetí zruší. Obojí lze vrátit.
 - **Nezkontrolováno** dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
-  Taková kontrola neznamená, že návrh vyhověl: neprovedla se.
+  Také to jsou kontroly, které čtou koridor, když koridor návrhu není sestaven, je zastaralý, nebo se nedá sestavit,
+  dokud některý terén projektu není k dispozici. Taková kontrola neznamená, že návrh vyhověl: neprovedla se.
 
 Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Druh dopravy, který vaše návrhy
 používají a pro který není aktivní žádný balíček, je uveden nahoře v seznamu, například **Bez balíčku pravidel:
@@ -123,6 +124,18 @@ prostor vedle koleje, pokud pro ně balíček stanoví meze.
   Objekty jednoho systému se mezi sebou nekontrolují, stejně jako dva objekty připojené k sobě (stožár a jeho
   základ) ani dvě pole zábradlí se společným sloupkem. Nástupiště, mostovka a ostění tunelu se počítají jako
   těleso vzniklé tažením jejich tvaru podél koleje.
+
+## Kabely
+
+**Spustit kontroly** ověří také kabelové trasy projektu a protokol je uvádí v oddílu **Kabely**: krytí kabelů,
+vzdálenost silových kabelů od zabezpečovacích a sdělovacích, vzdálenost kabelů v zemi od osy koleje a od základů,
+kabel bez objektu na konci, úsek, který ztratil svou kolej, a úsek v zemi skrz most nebo tunel. Je-li aktivních
+balíčků víc, platí nejpřísnější mez a protokol uvede její balíček a zdroj. Chybí-li v balíčku mez pro kabely,
+zůstane její řádek mezi nezkontrolovanými. České balíčky ji neuvádějí, proto si meze svého správce zapište do
+vlastního balíčku. Vada stojí na svém místě u nejbližšího návrhu. Průběžné kontroly při úpravách kabely
+vynechávají: ověří je až další úplné spuštění.
+
+## Průběžné kontroly objektů
 
 Po umístění, posunutí, změně nebo smazání objektu, po použití systému podle pravidla i po umístění nebo změně
 stavebního objektu se průběžně zkontroluje úsek, na kterém objekty stály před změnou i po ní.

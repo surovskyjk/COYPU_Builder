@@ -599,6 +599,8 @@ class ProjectState:
     # The quantity results (T-211 B), newest last, by (variant, history position, WBS template hash): derived
     # data, never saved. An undo finds the result of the position it reaches again.
     quantity_results: dict = field(default_factory=dict, repr=False)
+    # T-317: what is out of date about each rule generator, by its id, with the revision and row it holds for
+    rule_outdated: dict = field(default_factory=dict, repr=False)
     # The variant the session edits in: a session state, never saved. None is the preferred variant (T-167).
     active_variant: str | None = None
     revision: int = 0  # the document revision: every commit, undo and redo counts one (ADR 0013 §5)

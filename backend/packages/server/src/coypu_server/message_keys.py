@@ -156,6 +156,11 @@ MESSAGES: Final[dict[str, str]] = {
         "the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use "
         "the other terrain, then build the corridor again"
     ),
+    # T-317: why an object or a structure takes no height from the ground meanwhile
+    "ground.terrain_not_available": (
+        "a terrain of the project is not available, so no height is taken from the ground: re-import it, or "
+        "hide it to use the other terrain"
+    ),
     "envelope.no_project_crs": "project has no CRS; import an alignment first",
     # T-259: the opacity of an imagery source (source.update)
     "source.opacity_not_imagery": "'{name}' is not an imagery source, so it has no opacity",

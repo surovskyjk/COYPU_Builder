@@ -62,7 +62,9 @@ I3 asks that generated objects keep their GUIDs when their inputs change.
    Each output has a **slot key**: the generator id with an index for arrays and scatter, or with the rule's
    own key for rules. Regeneration matches outputs by slot, the way ADR 0009 matches re-imported features. A
    matched slot keeps its entity id, GUID and per-object overrides. Slots that disappear are deleted, and new
-   slots get new GUIDs. A generator that runs again with the same inputs gives identical outputs.
+   slots get new GUIDs. A generator that runs again with the same inputs gives identical outputs. A change
+   beside its track that runs no rule by itself (another track, a platform, a structure) marks it out of date,
+   by a digest of what it read, and one command runs all such rules again (T-317).
 6. **Following a track.** An edit of an alignment remaps every LRS-anchored object and generator range on it
    through the edit's span and `Δ` (ADR 0015), in the same command. World-anchored objects never change.
    - If an object's station leaves its alignment, it is flagged, as junctions are (ADR 0020 §5). It is not

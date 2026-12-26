@@ -59,6 +59,11 @@ projdou filtry, s kódy pod ním. Ceny se ukazují přesně tak, jak je vypočí
 Zápatí uvádí počet prvků, které nešlo změřit: například objekt druhu, u kterého se nic neměří, nebo pilíř, pod
 kterým není terén.
 
+Návrh s řezem, jehož koridor není změřen, má vlastní řádek nad skupinami, ve výstražné barvě: koridor není sestaven,
+je zastaralý, nebo některý terén není k dispozici. Jeho vrstvy a zemní práce nejsou v žádném součtu a chybí i
+v rozpočtu. Stejný řádek má export do Excelu a PDF i tabulka výměr na výkresu. Sestavte koridor
+([kapitola 22](22-sections-and-earthworks.md)); výměry se pak ukážou jako zastaralé a **Vypočítat výměry** je změří.
+
 ### Karta Rozpočet
 
 Rozpočet podle seskupení: mezisoučet každé skupiny s řádky ceníku pod ním, **Oceněno celkem**,

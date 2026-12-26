@@ -197,7 +197,9 @@ def test_project_set_setting_takes_pricelist_active_only_for_a_list_the_project_
 def test_estimate_get_refuses_a_variant_with_no_result_before_it_looks_for_a_list(session):
     refused = _refused(session, "estimate.get", {}, "E_NOT_FOUND", "estimate.no_quantities")
     assert refused.message_args == {"variant": session.project.active_variant_id()}
-    _refused(session, "estimate.get", {"variant": "no-such-variant"}, "E_NOT_FOUND", "")
+    _refused(
+        session, "estimate.get", {"variant": "no-such-variant"}, "E_NOT_FOUND", "project.unknown_variant"
+    )
 
 
 def test_estimate_get_refuses_a_project_with_no_active_list(session):

@@ -153,15 +153,13 @@ def test_every_toe_of_a_double_track_lies_on_a_formation(name, cant):
         for ends, code in zip(section.links, section.link_code, strict=True)
         if code == "formation"
     ]
-    # at 150 mm the outer toe passes the edge of these fixed formations by 8 cm, on their line
-    past = 0.1 if cant == 150.0 else 1e-9
     toes = coded(section, "ballast_toe")
-    assert len(toes) == (2 if name.startswith("cz") else 4)
+    assert len(toes) == 2  # the two beds meet between the tracks (T-317)
     for x, h in toes:
         gaps = [
             abs(h - (hs[0] + (x - xs[0]) / (xs[1] - xs[0]) * (hs[1] - hs[0])))
             for xs, hs in links
-            if min(xs) - past <= x <= max(xs) + past
+            if min(xs) - 1e-9 <= x <= max(xs) + 1e-9
         ]
         assert gaps and min(gaps) < 1e-9
 

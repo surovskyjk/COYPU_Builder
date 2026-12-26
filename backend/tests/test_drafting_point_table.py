@@ -36,11 +36,12 @@ SPACING_M = 4.0
 GROUND_M = 202.0
 """A level ground 2 m above the rails: both sides are in cut, so each has a ditch."""
 BUILTIN_SHA256 = {
-    "neutral": "8967e209a9b2e7e0336b0eedc4b1a156c76171d78d927cf9db85cf168c3f12a2",
-    "neutral_cs": "551c83720c605b436b65b39993f2c04acc58ff16a2cda6a69a9d869d31ae1302",
+    "neutral": "80aa8c8a5aac4dbb2de9027eb4946e13702b59d5b6a8dc98fbb6e46b5ec48f3a",
+    "neutral_cs": "87d0f15621ae5185078e9e6b3095464377d198f4caf68d4b9df894ca51a61f42",
 }
-"""The built-in style files' SHA-256 since T-282 (the cables), the Czech one since T-315 (the areas' words).
-Since T-269 thin hatched parts are solid below `solid_fill_below_mm`: the default lives in the reader."""
+"""The built-in style files' SHA-256 since T-317 (the rows of a corridor not measured) and T-315 (the Czech
+areas' words). Since T-269 thin hatched parts are solid below `solid_fill_below_mm`: the default lives in the
+reader."""
 SIDE_M = (14.0, 14.0)
 
 
@@ -183,15 +184,15 @@ def test_the_double_track_sections_named_points_are_its_axes_edges_ditch_bottoms
         for k, code in enumerate(section.code)
         if code == "daylight"
     )
-    assert len(edges) == 4 and len(daylight) == 2
+    assert len(edges) == 2 and len(daylight) == 2  # the beds meet between the tracks (T-317)
     (_role, _station, target_offset, target_height), *_ = section.targets
     assert [entry[0] for entry in named] == (
-        ["track_axis"] * 2 + ["formation_edge"] * 4 + ["ditch_bottom"] * 2 + ["daylight"] * 2
+        ["track_axis"] * 2 + ["formation_edge"] * 2 + ["ditch_bottom"] * 2 + ["daylight"] * 2
     )
     assert named[:2] == [("track_axis", 0.0, 200.0), ("track_axis", target_offset, target_height)]
-    assert sorted(entry[1:] for entry in named[2:6]) == edges
-    assert sorted(entry[1:] for entry in named[8:]) == daylight
-    for _code, y, h in named[6:8]:
+    assert sorted(entry[1:] for entry in named[2:4]) == edges
+    assert sorted(entry[1:] for entry in named[6:]) == daylight
+    for _code, y, h in named[4:6]:
         assert h < min(height for _y, height in edges)  # the bottom is below the formation
         assert 3.5 < abs(y) < max(abs(edge) for edge, _h in daylight)
 
@@ -239,10 +240,10 @@ def test_two_named_points_with_the_same_texts_give_one_entry() -> None:
     """A cess edge lies on its formation edge: named after it, it reads the same and gives no entry."""
     section, entries = _entries(_codes_key("formation_edge", "cess_edge"))
     cess = [k for k, code in enumerate(section.code) if code == "cess_edge"]
-    assert len(cess) == 4
-    assert [code for _index, code, _y, _h in entries] == ["formation_edge"] * 4
+    assert len(cess) == 2
+    assert [code for _index, code, _y, _h in entries] == ["formation_edge"] * 2
     _section, alone = _entries(_codes_key("cess_edge"))
-    assert [code for _index, code, _y, _h in alone] == ["cess_edge"] * 4
+    assert [code for _index, code, _y, _h in alone] == ["cess_edge"] * 2
 
 
 def test_a_style_naming_every_code_gives_t_218_as_table() -> None:

@@ -571,7 +571,7 @@ def needs_heights(project: ProjectState, variant_id: str | None) -> bool:
     if any(row.kind in laid_out and row.variant_id == chosen for row in project.design.values()):
         return True
     active = chosen == project.active_variant_id()
-    return active and quantity_jobs._cache_key(project) not in project.quantity_results
+    return active and quantity_jobs.held_now(project) is None
 
 
 def entity_of(project: ProjectState, row_id: str) -> EntityInfo | None:

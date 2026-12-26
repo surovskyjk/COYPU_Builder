@@ -38,13 +38,16 @@ const COLUMN_EXPAND: Array[float] = [3.0, 2.0, 0.0, 0.0, 0.0, 0.0]
 const KEY_W := 60.0
 const TRACK_W := 96.0
 const TABLE_MIN_H := 160.0
+const TREE_MIN_H := 100.0  # a long footer never squeezes the rows it speaks of out of sight (T-317)
 const TAB_QUANTITIES := 0
 const TAB_ESTIMATE := 1
 const TAB_COMPARE := 2
 const COMPARE_W := 120.0
 const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
-const NO_TERRAIN := "no_terrain"  # the reason of a row whose earthworks wait for a terrain of the project (T-302)
+## The reasons of a design with a section whose layers and earthworks are not measured (T-302, T-317): a terrain of the project is not
+## available, its corridor is not built, or it is out of date.
+const CORRIDOR_REASONS: Array[String] = ["no_terrain", "corridor_not_built", "corridor_stale"]
 const KEY_CHOICES: Array[String] = ["wbs", "wbs:1", "wbs:2", "wbs:3", "track", "range", "status", "stage", "mode", "code"]
 
 var _session: QuantitiesSession
@@ -394,18 +397,68 @@ static func not_measured_text(count: int) -> String:
 	) % Fmt.count(count)
 
 
-## The footer of the rows not measured: the designs whose earthworks wait for a terrain of the project (T-302), then the others.
+## The footer of the rows not measured: the designs whose corridor is missing, by reason (T-302, T-317), then the others.
 static func footer_text(not_measured: Array) -> String:
-	var waiting := not_measured.filter(func(row: Variant) -> bool: return row is Dictionary and String(row.get("reason", "")) == NO_TERRAIN)
 	var lines := PackedStringArray()
-	if not waiting.is_empty():
-		lines.append(TranslationServer.translate_plural(
-			"The earthworks of %s design are not measured: a terrain of the project is not available. See Data sources.",
-			"The earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources.", waiting.size()
-		) % Fmt.count(waiting.size()))
-	if not_measured.size() > waiting.size():
-		lines.append(not_measured_text(not_measured.size() - waiting.size()))
+	var others := not_measured.size()
+	for reason in CORRIDOR_REASONS:
+		var count := not_measured.filter(func(row: Variant) -> bool: return row is Dictionary and String(row.get("reason", "")) == reason).size()
+		if count > 0:
+			others -= count
+			lines.append(corridor_missing_text(reason, count))
+	if others > 0:
+		lines.append(not_measured_text(others))
 	return "\n".join(lines)
+
+
+## The footer's sentence for `count` designs whose layers and earthworks are not measured for `reason`, with what to do.
+static func corridor_missing_text(reason: String, count: int) -> String:
+	var text := ""
+	match reason:
+		"no_terrain":
+			text = TranslationServer.translate_plural(
+				"The layers and earthworks of %s design are not measured: a terrain of the project is not available. See Data sources.",
+				"The layers and earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources.", count)
+		"corridor_stale":
+			text = TranslationServer.translate_plural(
+				"The layers and earthworks of %s design are not measured: its corridor is out of date. Build it and compute again.",
+				"The layers and earthworks of %s designs are not measured: their corridors are out of date. Build them and compute again.", count)
+		_:
+			text = TranslationServer.translate_plural(
+				"The layers and earthworks of %s design are not measured: its corridor is not built. Build it and compute again.",
+				"The layers and earthworks of %s designs are not measured: their corridors are not built. Build them and compute again.", count)
+	return text % Fmt.count(count)
+
+
+## Why a design's row holds no quantity, as its row says it.
+static func corridor_reason_text(reason: String) -> String:
+	match reason:
+		"no_terrain":
+			return TranslationServer.translate("Not measured: a terrain is not available")
+		"corridor_stale":
+			return TranslationServer.translate("Not measured: the corridor is out of date")
+	return TranslationServer.translate("Not measured: the corridor is not built")
+
+
+## One row per design with a section whose layers and earthworks are not in the table (T-317), above the groups.
+func _unmeasured_rows(root: TreeItem, not_measured: Array) -> void:
+	var names := {}
+	for entry: Dictionary in Session.alignments():
+		names[String(entry.get("alignment_id", ""))] = String(entry.get("name", ""))
+	for item: Variant in not_measured:
+		if not item is Dictionary or not CORRIDOR_REASONS.has(String(item.get("reason", ""))):
+			continue
+		var design := String(item.get("entity_id", ""))
+		var reason := String(item["reason"])
+		var row := _table.create_item(root)
+		DataText.set_cell(row, COL_CODE, String(names.get(design, design)))
+		row.set_text(COL_DESCRIPTION, corridor_reason_text(reason))
+		row.set_text(COL_QUANTITY, "–")
+		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
+		for column in [COL_CODE, COL_DESCRIPTION]:
+			row.set_tooltip_text(column, tr("%s: %s") % [String(names.get(design, design)), corridor_missing_text(reason, 1)])
+			row.set_custom_color(column, ThemeText.colour(self, ThemeText.WARNING))
+		row.set_metadata(COL_CODE, {"labels": PackedStringArray(["not_measured", design]), "code": "", "total": false})
 
 
 ## The heading of the estimate's codes without a price.
@@ -433,6 +486,7 @@ func _fill_table() -> void:
 	if not empty.is_empty():
 		return
 	var root := _table.create_item()
+	_unmeasured_rows(root, not_measured)
 	var keys := _session.group_by()
 	if not keys.is_empty():
 		var levels := {}
@@ -446,7 +500,7 @@ func _fill_table() -> void:
 				var id := "\u001f".join(prefix)
 				if not levels.has(id):
 					var item := _table.create_item(parent)
-					item.set_text(COL_CODE, _session.label_text(keys[depth], labels[depth]))
+					DataText.set_cell(item, COL_CODE, _session.label_text(keys[depth], labels[depth]))
 					item.set_tooltip_text(COL_CODE, tr("%s: %s") % [QuantitiesSession.key_title(keys[depth]), _session.label_text(keys[depth], labels[depth])])
 					item.set_metadata(COL_CODE, {"labels": prefix, "code": "", "total": false})
 					levels[id] = item
@@ -654,7 +708,7 @@ func _fill_estimate() -> void:
 		for index in labels.size():
 			parts.append(_session.label_text(keys[index] if index < keys.size() else "", labels[index]))
 		var row := _estimate.create_item(root)
-		row.set_text(COL_CODE, " / ".join(parts))
+		DataText.set_cell(row, COL_CODE, " / ".join(parts))
 		row.set_tooltip_text(COL_CODE, " / ".join(parts))
 		row.set_metadata(COL_CODE, {"kind": "subtotal", "labels": labels})
 		_estimate_money(row, COL_AMOUNT, String((subtotal as Dictionary).get("amount", "")))
@@ -835,6 +889,7 @@ func _build() -> void:
 	_table.column_titles_visible = true
 	_table.select_mode = Tree.SELECT_ROW
 	_table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_table.custom_minimum_size.y = TREE_MIN_H
 	_table.item_selected.connect(_on_row_selected)
 	_table.item_activated.connect(select_in_view_requested.emit)
 	quantities.add_child(_table)

@@ -4170,9 +4170,7 @@ def _bare_ground(stack: TerrainStack):
 def _earthworks_ground(project: ProjectState, cache: TerrainCache):
     """The bare ground a corridor is built on: the terrain stack's, or no ground anywhere while a terrain of
     the project is not available (T-302), so no volume comes from the terrain left without it."""
-    if corridor_sections.ground_note(project) is not None:
-        return _bare_ground(TerrainStack(()))
-    return _bare_ground(cache.stack)
+    return corridor_sections.known_ground(project, cache.stack) or _bare_ground(TerrainStack(()))
 
 
 def _rebuild_of(previous: corridor_sections.CorridorBuild) -> Rebuild:
@@ -4243,6 +4241,10 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
     project.corridors[req.design_id] = corridor_sections.CorridorBuild(
         corridor, inputs, cache.revision, request
     )
+    if session.project is project and project.quantity_results:
+        from coypu_server import quantity_jobs  # T-317: a result may lack this corridor; it builds on us
+
+        quantity_jobs.announce_outgrown(session, project)
     result = CorridorBuildResult(
         design_id=req.design_id,
         revision=revision,
@@ -4542,7 +4544,7 @@ async def handle_alignment_ground_profile(session: Session, params: dict[str, An
     if missing is not None:
         warnings = (missing.message, *warnings)
     build = corridor_sections.current(project, req.alignment_id)
-    bare = None if stack is None else _bare_ground(stack)
+    bare = corridor_sections.known_ground(project, stack)
     placed = structure_views.placed_on(project, req.alignment_id, bare)  # T-195: a design's structures
 
     def work() -> HandlerResult:
@@ -7053,16 +7055,16 @@ async def handle_design_export_csv(session: Session, params: dict[str, Any] | No
 
 
 async def _ground_sampler(session: Session, project: ProjectState) -> placement_views.Ground | None:
-    """The bare-ground height at one point, None where no terrain covers it; None without terrain."""
+    """The bare-ground height at one point, None where no terrain covers it; None without known ground
+    (`sections.known_ground`)."""
     if not _terrain_snapshot(project):
         return None
-    cache = await _ensure_terrain(session, project)
-    stack = cache.stack
-    if stack is None or not stack.surfaces:
+    known = corridor_sections.known_ground(project, (await _ensure_terrain(session, project)).stack)
+    if known is None:
         return None
 
     def ground(e: float, n: float) -> float | None:
-        heights, _ = stack.heights_and_source(np.array([e]), np.array([n]), bare_ground=True)
+        heights, _ = known(np.array([e]), np.array([n]))
         value = float(heights[0])
         return value if math.isfinite(value) else None
 
@@ -7108,9 +7110,9 @@ async def handle_measure_points(session: Session, params: dict[str, Any] | None)
 
 
 async def _structure_heights(session: Session, project: ProjectState):
-    """The bare ground of the terrain stack current when the request was ordered; None without a stack."""
-    cache = await _ensure_terrain(session, project)
-    return None if cache.stack is None else _bare_ground(cache.stack)
+    """The known bare ground of the terrain stack current when the request was ordered, or None
+    (`sections.known_ground`)."""
+    return corridor_sections.known_ground(project, (await _ensure_terrain(session, project)).stack)
 
 
 def handle_structure_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -7170,6 +7172,9 @@ async def _scatter_heights(session: Session, project: ProjectState, spec: Any) -
     """The ground under a scatter's points, in their seeded order; nothing for an array."""
     if not isinstance(spec, ScatterSpecDTO):
         return ()
+    unknown = corridor_sections.ground_unknown(project)
+    if unknown is not None:  # T-317: objects set on another ground would stay there once it is back
+        raise refusal(ErrorCode.BAD_PARAMS, unknown)
     domain = placement_commands.spec_of(spec)
     try:
         points, _yaw = await _offload(session, placement_generators.scatter_points, domain)
@@ -7327,6 +7332,7 @@ DISPATCH: dict[str, Handler] = {
     "generator.create": handle_generator_create,
     "generator.set": handle_generator_set,
     "generator.delete": command_handler("generator.delete"),
+    "generator.rerun_outdated": command_handler("generator.rerun_outdated"),
     "object.list": placement_views.handle_object_list,
     "object.get": placement_views.handle_object_get,
     "object.mesh": placement_views.handle_object_mesh,

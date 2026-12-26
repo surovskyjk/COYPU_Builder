@@ -406,7 +406,7 @@ def quantity_source(project: ProjectState, variant: str, heights: Any) -> Quanti
 
     if variant != project.active_variant_id():
         return QuantitySource(variant)
-    held = project.quantity_results.get(quantity_jobs._cache_key(project))
+    held = quantity_jobs.held_now(project)
     if held is not None:
         return QuantitySource(variant, result=held)
     return QuantitySource(variant, facts=quantity_view.snapshot(project, heights))

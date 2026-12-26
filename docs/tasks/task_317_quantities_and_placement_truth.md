@@ -27,3 +27,30 @@ The audits of T-302 to T-304 left eight places where a number or a position is w
 3. Chapters 17, 20, 22 and 24 (en, cs) where they describe the changed behaviour.
 
 ## As built
+
+1. **F470.** `quantity_jobs` lists a design with regions and no current corridor in `not_measured` as `<design>/corridor`, reason `corridor_not_built` or
+   `corridor_stale`, or as `<design>/earthworks`, `no_terrain`. The panel, the workbook, the PDF and a quantity table on a sheet show the row; the estimate
+   lacks its layers. The earthworks checks give the same three reasons in `not_checked`, and `sections.corridor_reason` is the one source of them.
+2. **F477.** `heavy_rail_ballasted_double` meets its second bed halfway; the two formations share one ridge at any difference of the tracks' levels (`meets: {component, point}`, in the Czech doubles too). Its `track_spacing` follows the bound
+   track on either side (`side: either`). `test_section_overlaps.py` sweeps every section that ships, at cants of 0 to 150 mm to either hand. It also found the cable
+   trough inside the Czech sub-ballast (0.096 to 0.100 m² of each section) and the platform's body inside the station sections' layers; both are outlined apart now.
+3. **F478.** A section's point may say `moves_with: {component, point}` (`section_1.schema.json`). `evaluate._shift` places the leader with the station's cant and
+   without, and moves the point out by the difference; never inwards. Ditch, trough and daylight follow, because they are attached to it. Without
+   cant the numbers are those of before, bit for bit. A formation edge of the built-in single section goes from 3.5 m to 4.31 m at 150 mm, of the Czech one
+   from 3.0 m to 3.50 m.
+4. **F480.** `free_space.py` puts signals, boards and posts behind the rear edge of a platform narrower than `WIDE_PLATFORM_M` (6 m), else 0.5 m past its
+   nearer end; `moved` says `rule.behind_platform` or `rule.platform_end`. Posts always stand behind.
+5. **F472.** `sections.known_ground` and `sections.ground_unknown` answer for structures, objects, cables, crossings, drawings and the IFC file. While a terrain
+   is not available none of them reads the ground that is left, and the note is `ground.terrain_not_available`. A design's start, the bands, the labels'
+   names and the ground line of the profile still show the ground that is left: they measure nothing.
+6. **F482.** Each run of a rule stamps its generator with digests of what lies beside its tracks (`rule_surroundings.py`, `GeneratorRecord.around`).
+   `object.list` compares them and gives `outdated` with `track`, `platform` or `structure`; `generator.rerun_outdated` runs those rules as one entry. The
+   Inspector says it and has the button; the Systems group has **Rerun (n)** while there is one. A portal's `mast_offset` counts from the outermost track.
+7. **F456.** The Czech cantilever's arm did not reach the wire where the mast's offset or the stagger differed from the item's own. The assembly
+   takes `wire_offset`, and the arm is as long as the offset and the stagger ask. `test_rule_catenary_pack.py` runs T-300's test over the pack's rules on
+   straight, curve, cant and both sides.
+8. **F459.** `checks/cables.py` runs the seven checks of `cables/checks.py` as the family `cables` of a full run, with the strictest limit of the active packs
+   and its source. The Czech packs give no cable limit, so a project with cables shows five rows "not checked".
+
+**Left.** Platforms drawn by a station section are not seen by rule 4. `earthworks.double_track` and `earthworks.target_missing` give nothing without a build, as
+before. The two-track portal placed by hand has its droppers over the track's axis, not at the stagger; no rule of the pack places it.
