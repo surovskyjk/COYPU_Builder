@@ -169,7 +169,11 @@ def key_images(document: ProjectDocument, key: RowKey) -> tuple[RowImage, ...]:
         return ()
     if group == SOURCE_FILES:
         if identity in document.sources:
-            return tuple(coypub.source_file_images(identity, document.sources[identity].files))
+            stored = document.sources[identity]
+            rows = coypub.source_file_images(identity, stored.files)
+            if not stored.linked:  # files that were links until now bring their reading's products (T-312)
+                rows += coypub.product_images(stored.reading)
+            return tuple(rows)
         return ()
     if group == PROJECT:
         return (coypub.place_image(document),)

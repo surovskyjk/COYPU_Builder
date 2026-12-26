@@ -373,6 +373,10 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "project.open",
         "source.update",
         "source.remove",
+        "reference.set_storage",  # T-312: the linked files of a source
+        "reference.locate",
+        "reference.reload",
+        "reference.set_info",
         "context.override",
         "alignment.update",
         "design.create",

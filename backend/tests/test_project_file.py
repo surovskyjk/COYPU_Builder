@@ -338,8 +338,8 @@ def _refused_files(good: Path, folder: Path) -> dict[str, tuple[Path, str]]:
             "is not a COYPU Builder project file (another application wrote it)",
         ),
         "newer schema": (
-            _edited(good, folder / "newer.coypub", "UPDATE project SET schema_version = 3"),
-            "was made by a newer COYPU Builder (schema 3, this version reads up to 2)",
+            _edited(good, folder / "newer.coypub", "UPDATE project SET schema_version = 4"),
+            "was made by a newer COYPU Builder (schema 4, this version reads up to 3)",
         ),
         "failing quick_check": (damaged, "is damaged"),
         "quick_check rows": (
@@ -448,21 +448,21 @@ def test_migration_chain_runs_in_order(tmp_path, monkeypatch):
         seen.append(("two", conn.execute("SELECT schema_version FROM project").fetchone()[0]))
         conn.execute("INSERT INTO migrated VALUES (2)")
 
-    # the file is schema 2 (the writer's version): the chain starts at step 2 and runs to the test's version 4
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, step_one)
-    monkeypatch.setitem(migrations.MIGRATIONS, 3, step_two)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)
+    # the file is schema 3 (the writer's version): the chain starts at step 3 and runs to the test's version 5
+    monkeypatch.setitem(migrations.MIGRATIONS, 3, step_one)
+    monkeypatch.setitem(migrations.MIGRATIONS, 4, step_two)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 5)
     document = coypub.read_document(target, readers=INSTALLED)
-    assert seen == [("one", 2), ("two", 3)]
+    assert seen == [("one", 3), ("two", 4)]
     assert document.stops == (Stop(station_m=10.0, dwell_s=5.0),)
     assert _sha(target) == before
 
 
 def test_a_missing_migration_step_refuses_the_file(tmp_path, monkeypatch):
     target = _write_good(tmp_path / "v1.coypub")
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)  # no step 2 to 3 is registered
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)  # no step 3 to 4 is registered
     with pytest.raises(
-        coypub.ProjectFileError, match=r"could not upgrade .* \(step 2\): this schema has no upgrade"
+        coypub.ProjectFileError, match=r"could not upgrade .* \(step 3\): this schema has no upgrade"
     ):
         coypub.read_document(target, readers=INSTALLED)
 
@@ -865,8 +865,8 @@ def test_an_older_file_is_copied_and_every_reader_connection_is_configured(tmp_p
     monkeypatch.setattr(coypub, "configure_reader", lambda conn: (seen.append(conn), original(conn)))
     coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 1
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
+    monkeypatch.setitem(migrations.MIGRATIONS, 3, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)
     seen.clear()
     coypub.read_document(target, readers=INSTALLED)
     assert len(seen) == 2  # the file's connection and the memory copy

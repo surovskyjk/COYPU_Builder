@@ -1,8 +1,8 @@
 # The project file (`.coypub`)
 
-Status: schema version 2 (T-166, Parts A and B2; ADR 0014), on top of schema version 1 of Parts A1 and A2 of
-T-145 (the backend half of save and open). A schema-1 file is migrated on open and written as schema 2 by its next
-save. Part B2 gave a source's objects and the bytes of its files tables of their own (`source_object`,
+Status: schema version 3 (T-312, ADR 0032: linked files, see [references.md](references.md)), on top of schema
+version 2 (T-166, Parts A and B2; ADR 0014) and version 1 of Parts A1 and A2 of T-145 (the backend half of save and
+open). An older file is migrated on open and written as schema 3 by its next save. Part B2 gave a source's objects and the bytes of its files tables of their own (`source_object`,
 `file_body`) and names every array by its content. ADR 0005 defines the document format and its 2026-11-27
 addendum; this page is the contract the code follows.
 
@@ -17,10 +17,10 @@ addendum; this page is the contract the code follows.
 - **Not stored:** client state (camera, playback time, selected tab), autosave. The undo history is stored from
   schema 2 on, in the `history` table below.
 
-## Schema, version 2
+## Schema, version 3
 
 One file is one SQLite database. Nothing else in it is read. The tables and columns of schema 1 keep their meaning;
-schema 2 adds the columns and tables below (ADR 0014 §§4–5).
+schema 2 adds the columns and tables below (ADR 0014 §§4–5), and schema 3 the storage of a source's files.
 
 | Table | Columns | Holds |
 |---|---|---|
@@ -35,7 +35,7 @@ schema 2 adds the columns and tables below (ADR 0014 §§4–5).
 | `blob` | `id` TEXT PK, `dtype` TEXT, `shape` TEXT (JSON), `data` BLOB | arrays referenced from `entity.data` and `source_dataset.data`, the nested objects an entity row stores apart (see "Codec"), and the parse products a source's reading names (uint8 arrays, T-181). A schema-2 writer names each by its content: `arr:<sha256>` |
 | `source_dataset` | `id` TEXT PK, `data` TEXT (JSON) | a source's header: its record without its objects, with its settings, report and flags |
 | `source_object` | `source_id` TEXT, `key` TEXT, `guid` TEXT, `data` TEXT (JSON, an `ObjectRecord`), PK (`source_id`, `key`) | one row per object of a source, in the record's order (by `rowid`). Added by T-166 B2 |
-| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `companion_of` INTEGER NULL, `body` TEXT, PK (`source_id`, `ordinal`) | each file a file source imported, and each companion its reader read beside it. `sha256` is the digest the import recorded; `body` is the key of its bytes in `file_body` |
+| `source_file` | `source_id` TEXT, `ordinal` INTEGER, `name` TEXT, `sha256` TEXT, `size` INTEGER, `companion_of` INTEGER NULL, `body` TEXT NULL, `storage` TEXT (`embedded` or `linked`; a CHECK), `root` TEXT NULL, `path` TEXT NULL, PK (`source_id`, `ordinal`) | each file a file source imported, and each companion its reader read beside it. `sha256` is the digest the import recorded; `body` is the key of its bytes in `file_body`. A linked file has no `body`, and its `root` and `path` are its link, or null when only the computer that linked it knows the place (T-312). The files of one source are all embedded or all linked |
 | `file_body` | `sha256` TEXT PK, `size` INTEGER, `data` BLOB | the bytes of the embedded files, once per content. The key is the SHA-256 of the bytes stored, computed as they are written, so it is the row's `sha256` except for a snapshot body kept as it was read (see "Snapshot bodies"). Added by T-166 B2 |
 
 **Migration from schema 1** (`coypu_document/migrations.py`, step 1 to 2). It runs on the copy the reader makes, never
@@ -50,8 +50,14 @@ into `source_object`, in their order, and the record keeps an empty `objects` li
 `source_file` is rebuilt without its `data` column, with the `body` key. The schema-2 file's
 `project.schema_version` is then 2.
 
+**Migration from schema 2** (step 2 to 3, T-312). `source_file` is rebuilt with `body` nullable and the columns
+`storage`, `root` and `path`. Every row keeps its values and gets the storage `embedded`, so nothing is lost and no
+byte is read. `source_dataset.data` may now hold `info`, the container fields of a source; a source without any has
+no such key. A file row in the change sets of a schema-2 history has no `storage` and is read as embedded.
+
 **Compatibility.** A build that reads schema 1 refuses a schema-2 file with the "made by a newer COYPU Builder"
-refusal below, because its check is `version > 1`. Each file of schema 1 is readable by this build.
+refusal below, because its check is `version > 1`, and one that reads schema 2 refuses a schema-3 file the same way.
+Each file of schema 1 or 2 is readable by this build.
 
 Rows of each kind in `entity`:
 
@@ -319,7 +325,8 @@ A change set never holds an array or a file body (ADR 0013 §1, T-166 B2): a row
 stored apart, by its `arr:<sha256>` id, and a file row names its body by its key. The commit writes the blobs and
 bodies an after-image names beside the change, each once; undo and redo write none. Save's sweep (below) keeps
 every blob and body that a row or a change set names, so an undone import's redo finds its bytes after a save and
-a reopen.
+a reopen. A linked file's bytes are the exception (T-312): a save leaves them out while the link holds the
+recorded content, and an undo that needs them takes them from the link or is refused.
 
 Imports and source removals are commands from T-166 B2: each is one entry (a COYPU import of several parts is one
 entry, `commands.group`). An entry from an earlier build has the marker `{"untracked": "<method>"}` instead. It is
@@ -478,13 +485,17 @@ parameters.
 
 ## Writing (save)
 
-- **Version.** A save writes schema 2 whole, as before. The file it writes holds the Base variant (or the project's
-  variants), the two counters and the schema-2 tables. The working copy is written by each commit as it happens (T-166
+- **Version.** A save writes schema 3 whole. The file it writes holds the Base variant (or the project's
+  variants), the two counters and every table. The working copy is written by each commit as it happens (T-166
   B1), so a save publishes it rather than rebuilding the journal from memory.
 - **Sweep and copy** (T-166 B2). A save first deletes from the working copy each blob and file body that no row,
   no change set and no file row names (a blob stored apart is kept when a kept blob names it). It then copies the
   working copy with SQLite's backup API: nothing is re-encoded and no row is rewritten, so the cost does not grow
   with the history or with the source bodies.
+- **Linked files** (T-312). The bodies that a linked file holds, with the recorded content at that moment, are left
+  out of the copy that becomes the file, also when a change set names them. Free pages of 1 MiB or more are then given
+  back. A save that left no bytes to a link gives them back when they are also a quarter of the file. A save to another folder writes the links anew. The working copy follows once the file is
+  in place, so a failed save has changed neither.
 - **Target.** `project.save` takes an absolute path that ends in `.coypub` (any case). Its folder must exist,
   and the path must not be a folder or lie inside the repository. A save with no path goes to the project's
   own file, and gets the same folder, file and repository checks on that stored path, apart from the suffix
@@ -633,7 +644,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: `app` another value | `'<name>' is not a COYPU Builder project file (another application wrote it)` |
 | open: a table missing | `'<name>' is damaged: table '<table>' is missing` |
 | open: `quick_check` fails | `'<name>' is damaged: SQLite reports '<first line>'` |
-| open: schema newer than this version | `'<name>' was made by a newer COYPU Builder (schema <n>, this version reads up to 2)` |
+| open: schema newer than this version | `'<name>' was made by a newer COYPU Builder (schema <n>, this version reads up to 3)` |
 | open: a schema-2 table or project column missing | `'<name>' is damaged: table '<table>' is missing`, or `'<name>' is damaged: column 'project.<column>' is missing` |
 | open: no variant preferred, or more than one (`variant`) | `'<name>' is damaged in table 'variant': exactly one variant must be preferred` |
 | save: a document with no preferred variant | `could not save: exactly one variant must be preferred` (nothing is written) |
@@ -666,6 +677,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: a snapshot's rows that are not its recorded bodies (count, order, digest or companion) | `'<name>' is damaged in table 'source_file': the bodies do not match the source's origin` |
 | open: a fetch time this build does not accept (not text, not ISO 8601 UTC, naive, or more than a day ahead of the clock) | a warning, not a refusal: `the fetch time of '<name>' is not kept: it is not a time this build accepts`; the time reads as null |
 | open: files of a source the file does not hold | `'<name>' is damaged in table 'source_file': a file belongs to a source the file does not hold` |
+| open: a link that is not usable, or a linked file with a body | `'<name>' is damaged in table 'source_file': ...`, naming the row |
 | open: file rows out of order, or a row not valid | `'<name>' is damaged in table 'source_file': the file rows are out of order` / `a file row is not valid` |
 | save: a source over the caps (1,000 files, 4 GiB, or a file over 1,000,000,000 bytes) | `E_BAD_PARAMS`, `could not save: '<name>' is larger than a project file can hold (<limit>)`; nothing is written |
 | save: more than 256 sources in the project | `E_BAD_PARAMS`, `could not save: a project file holds at most 256 sources`; nothing is written |
@@ -775,7 +787,7 @@ open's refusal, are scrubbed the same way (re-review item 4).
 ## Security
 
 - Nothing in a file is executed or imported. Type tags come from the closed registry, and no stored string is
-  used as a path.
+  used as a path, except a linked file's link after the checks in [references.md](references.md).
 - Blobs are restricted to the closed dtype set, their shapes are checked in Python integers, and their byte
   counts must match.
 - Opening a file never modifies it.

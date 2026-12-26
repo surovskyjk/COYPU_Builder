@@ -211,6 +211,24 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-293: the check report, a read and a job
     "checks.report": FeatureHandler("coypu_server.check_report", "handle_checks_report"),
     "checks.export_report": FeatureHandler("coypu_server.check_report", "handle_checks_export_report"),
+    # T-312: the external references (ADR 0032): the reads, this computer's roots, the pack, the commands
+    "reference.list": FeatureHandler("coypu_server.reference_views", "handle_reference_list"),
+    "reference.check": FeatureHandler("coypu_server.reference_views", "handle_reference_check"),
+    "reference.roots": FeatureHandler("coypu_server.reference_views", "handle_reference_roots"),
+    "reference.set_root": FeatureHandler("coypu_server.reference_views", "handle_reference_set_root"),
+    "project.pack": FeatureHandler("coypu_server.project_pack", "handle_project_pack"),
+    "reference.set_storage": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_set_storage", command=True
+    ),
+    "reference.locate": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_locate", command=True
+    ),
+    "reference.reload": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_reload", command=True
+    ),
+    "reference.set_info": FeatureHandler(
+        "coypu_server.reference_commands", "handle_reference_set_info", command=True
+    ),
 }
 
 
