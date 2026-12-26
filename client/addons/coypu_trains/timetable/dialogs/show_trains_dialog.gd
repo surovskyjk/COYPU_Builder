@@ -62,16 +62,24 @@ func _submit() -> bool:
 	return true
 
 
-## What was made, in words, with the trips that have no run.
+## What was made, in words, with the trips left out: those without a run, and those that serve only a part of the line.
 static func told_of(found: Dictionary, data: TimetableData) -> String:
 	var trains := int(found["trains"])
 	var out: String = TranslationServer.translate_plural("%s train from %s on.", "%s trains from %s on.", trains) \
 		% [Fmt.count(trains), ClockText.text(float(found.get("start_s", 0.0)))]
 	var without: Array = found.get("without_run", [])
 	if not without.is_empty():
-		var numbers := PackedStringArray()
-		for trip_id: String in without.slice(0, 5):
-			numbers.append(str(int((data.trips.get(trip_id, {"number": 0}) as Dictionary)["number"])))
 		out += " " + TranslationServer.translate_plural("%s trip has no run and is left out: %s", "%s trips have no run and are left out: %s", without.size()) \
-			% [Fmt.count(without.size()), ", ".join(numbers) + (", …" if without.size() > 5 else "")]
+			% [Fmt.count(without.size()), _numbers(without, data)]
+	var parts: Array = found.get("part_only", [])
+	if not parts.is_empty():
+		out += " " + TranslationServer.translate_plural("%s trip serves only a part of the line and is left out: %s",
+			"%s trips serve only a part of the line and are left out: %s", parts.size()) % [Fmt.count(parts.size()), _numbers(parts, data)]
 	return out
+
+
+static func _numbers(ids: Array, data: TimetableData) -> String:
+	var numbers := PackedStringArray()
+	for trip_id: String in ids.slice(0, 5):
+		numbers.append(str(int((data.trips.get(trip_id, {"number": 0}) as Dictionary)["number"])))
+	return ", ".join(numbers) + (", …" if ids.size() > 5 else "")

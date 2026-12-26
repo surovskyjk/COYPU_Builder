@@ -29,8 +29,9 @@ from coypu_design.timetable import model
 from coypu_design.timetable.model import Line, LineDirection, LineStop, Timetable, Trip, TripTime
 from coypu_design.timetable.resolved import Resolved
 from coypu_io_reports.csv_writer import FORMULA_STARTS, TEXT_MARK, text_guarded_from_formulas
+from coypu_io_reports.timetable_cells import refusal
 from coypu_io_reports.timetable_files import checked_archive
-from coypu_io_reports.timetable_grid import ReadTimetable, Skipped, median_plan, refusal
+from coypu_io_reports.timetable_reader import ANYTHING, ReadTimetable, Skipped, median_plan
 from coypu_io_reports.xlsx_writer import ZIP_DATE
 from coypu_kernel.messages import MessageError
 from coypu_kernel.modes import Mode
@@ -429,12 +430,13 @@ class _Feed:
         return iter(()) if info is None else _records(self.archive, info, name)
 
     def skip(self, name: str, line: int, reason: MessageError) -> None:
-        self.found.skipped.append(Skipped(name, line, reason))
+        self.found.skipped.append(Skipped(name, line, reason, hides=ANYTHING))
 
     def read(self) -> ReadTimetable:
         found = self.found
         for _line, row in self.rows("agency.txt"):
             found.name = found.name or row.get("agency_name", "")[: model.MAX_NAME_CHARS]
+        found.exported = "coypu_day_types.txt" in self.parts
         names = {row["stop_id"]: row.get("stop_name", "") for _line, row in self.rows("stops.txt")}
         lines = self._routes()
         services = self._services()

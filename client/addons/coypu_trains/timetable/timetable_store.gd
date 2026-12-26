@@ -116,10 +116,11 @@ func refresh() -> void:
 	_entries = reply.result.get("timetables", [])
 	listed.emit()
 	var ids := _entries.map(func(entry: Dictionary) -> String: return String(entry["id"]))
+	var readable := _entries.find_custom(func(entry: Dictionary) -> bool: return entry.get("problem") == null)
 	if data != null and ids.has(data.id):
 		await reload()
-	elif not ids.is_empty():
-		await open(ids[0])
+	elif readable >= 0:
+		await open(ids[readable])
 	elif data != null:
 		_show(null)
 

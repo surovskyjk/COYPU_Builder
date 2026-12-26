@@ -36,7 +36,7 @@ from coypu_kinematics.table import bake_run_table
 from coypu_protocol import messages_timetable as wire
 from coypu_protocol.messages import RunSummary
 from coypu_protocol.messages_run_plan import PlanRunDTO
-from coypu_protocol.spec import ErrorCode
+from coypu_protocol.spec import ErrorCode, MessageRef
 from coypu_server import computed_runs, handlers
 from coypu_server.message_keys import MESSAGES, refusal, refusal_of
 from coypu_server.run_plan_views import plan_run_of, runs_of, served_run
@@ -52,21 +52,50 @@ def refused(code: ErrorCode, key: str, /, **args: Any) -> Exception:
     return refusal(code, keyed(MESSAGES, key, **args))
 
 
-def timetable_row(project: ProjectState, timetable_id: str) -> tuple[DesignRow, Timetable]:
-    """The row and the timetable `timetable_id` of the active variant; refused with `timetable.unknown`."""
+def stored_row(project: ProjectState, timetable_id: str) -> DesignRow:
+    """The row `timetable_id` of the active variant; refused with `timetable.unknown`."""
     row = project.design.get(timetable_id)
     if row is None or row.kind != KIND or row.variant_id != project.active_variant_id():
         raise refused(ErrorCode.NOT_FOUND, "timetable.unknown", id=timetable_id)
+    return row
+
+
+def timetable_row(project: ProjectState, timetable_id: str) -> tuple[DesignRow, Timetable]:
+    row = stored_row(project, timetable_id)
     try:
         return row, timetable_rows.timetable_in(row.data)
     except ValueError as exc:
         raise refusal_of(ErrorCode.INTERNAL, exc) from exc
 
 
-def _timetables(project: ProjectState) -> Iterator[tuple[str, Timetable]]:
-    for row_id, row in sorted(project.design.items()):
-        if row.kind == KIND and row.variant_id == project.active_variant_id():
-            yield row_id, timetable_row(project, row_id)[1]
+def _problem(wrong: ValueError) -> MessageRef:
+    if isinstance(wrong, MessageError):
+        return MessageRef(key=wrong.key, args=dict(wrong.message_args), message=wrong.message)
+    refusal_ = keyed(MESSAGES, "timetable.unreadable", reason=str(wrong))
+    return MessageRef(key=refusal_.key, args=dict(refusal_.message_args), message=refusal_.message)
+
+
+def _summaries(project: ProjectState) -> Iterator[wire.TimetableSummaryDTO]:
+    """The timetables of the active variant; one that cannot be read is named with the reason."""
+    for row_id, row in project.design.items():
+        if row.kind != KIND or row.variant_id != project.active_variant_id():
+            continue
+        try:
+            timetable = timetable_rows.timetable_in(row.data)
+        except ValueError as exc:
+            name = timetable_rows.name_in(row.data) or row_id
+            yield wire.TimetableSummaryDTO(
+                id=row_id, name=name, day_types=(), lines=0, trips=0, blocks=0, problem=_problem(exc)
+            )
+            continue
+        yield wire.TimetableSummaryDTO(
+            id=row_id,
+            name=timetable.name,
+            day_types=tuple(wire.DayTypeDTO(code=day.code, name=day.name) for day in timetable.day_types),
+            lines=len(timetable.lines),
+            trips=len(timetable.trips),
+            blocks=len(timetable.blocks),
+        )
 
 
 def mint() -> str:
@@ -171,17 +200,7 @@ def _run_dto(run: PlanRun, now: RunSummary | None) -> PlanRunDTO:
 
 def handle_timetable_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = handlers._require_project(session)
-    entries = tuple(
-        wire.TimetableSummaryDTO(
-            id=row_id,
-            name=timetable.name,
-            day_types=tuple(wire.DayTypeDTO(code=day.code, name=day.name) for day in timetable.day_types),
-            lines=len(timetable.lines),
-            trips=len(timetable.trips),
-            blocks=len(timetable.blocks),
-        )
-        for row_id, timetable in sorted(_timetables(project), key=lambda pair: (pair[1].name, pair[0]))
-    )
+    entries = tuple(sorted(_summaries(project), key=lambda entry: (entry.name, entry.id)))
     return msgspec.to_builtins(wire.TimetableListResult(revision=project.revision, timetables=entries)), {}
 
 

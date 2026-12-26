@@ -6682,13 +6682,25 @@ msgstr "Barva linky se zapisuje #rrggbb"
 msgid "timetable.bad_count"
 msgstr "Jízdní řád má {count} položek „{name}“; smí jich mít {low} až {high}"
 
+#. a duty's depot time of {time} is outside the service day, which goes from 0:00 to 30:00
+msgid "timetable.bad_depot_time"
+msgstr "Čas vozovny u výkonu je {time}; provozní den trvá od 0:00 do 30:00"
+
 #. trip {number} runs in a direction its line does not have
 msgid "timetable.bad_direction"
 msgstr "Spoj {number} jede směrem, který jeho linka nemá"
 
+#. a dwell of {time} is outside 0:00 to 30:00 (hours and minutes)
+msgid "timetable.bad_dwell"
+msgstr "Pobyt {time} je mimo rozsah 0:00 až 30:00 (hodiny a minuty)"
+
 #. trips follow each other after {low} seconds or more
 msgid "timetable.bad_headway"
 msgstr "Spoje po sobě následují nejdřív po {low} s"
+
+#. the least layover and the least gap are 0 to {high:g} seconds, not {value:g}
+msgid "timetable.bad_least"
+msgstr "Nejkratší obrat a nejkratší mezera mají 0 až {high:g} s, ne {value:g}"
 
 #. the timetable's '{name}' is one line of at most {limit} characters with no control character
 msgid "timetable.bad_line"
@@ -6701,6 +6713,18 @@ msgstr "„{mode}“ není druh dopravy; druhy jsou {modes}"
 #. the trips' numbers leave the range from 0 to {limit}, or do not differ
 msgid "timetable.bad_numbers"
 msgstr "Čísla spojů jsou mimo rozsah 0 až {limit}, nebo se opakují"
+
+#. a running time of {time} is outside 0:00 to 30:00 (hours and minutes)
+msgid "timetable.bad_run_time"
+msgstr "Jízdní doba {time} je mimo rozsah 0:00 až 30:00 (hodiny a minuty)"
+
+#. a stop's station of {value:g} m is outside ±{limit:g} m
+msgid "timetable.bad_station"
+msgstr "Staničení zastávky {value:g} m je mimo ±{limit:g} m"
+
+#. a time of {time} is outside the service day, which goes from 0:00 to 30:00
+msgid "timetable.bad_time"
+msgstr "Čas {time} je mimo provozní den, který trvá od 0:00 do 30:00"
 
 #. trip {number} has {count} times, but its direction has {stops} stops
 msgid "timetable.bad_times"
@@ -6774,9 +6798,9 @@ msgstr "Žádný spoj v tomto časovém úseku nemá jízdu k přehrání; vynec
 msgid "timetable.number_twice"
 msgstr "Linka {line} má v typu dne {day_type} dva spoje s číslem {number}"
 
-#. the timetable's '{name}' is {value:g}, outside {low:g} to {high:g}
-msgid "timetable.out_of_range"
-msgstr "„{name}“ v jízdním řádu je {value:g}, mimo rozsah {low:g} až {high:g}"
+#. no trip of the window serves its whole line; {count} trips were left out: only whole trips play
+msgid "timetable.only_parts"
+msgstr "Žádný spoj v tomto časovém úseku nejede po celé lince; vynechané spoje: {count}. Přehrát lze jen celé spoje"
 
 #. trip {number} arrives at {stop} before it leaves the stop before
 msgid "timetable.time_goes_back"
@@ -6797,6 +6821,10 @@ msgstr "Spoj {number} je ve výkonu {first} i ve výkonu {second}"
 #. duty {duty} holds trip {number}, which does not run on day type {day_type}
 msgid "timetable.trip_other_day"
 msgstr "Výkon {duty} obsahuje spoj {number}, který v typu dne {day_type} nejede"
+
+#. trip {number} has the time {time}, outside the service day, which goes from 0:00 to 30:00
+msgid "timetable.trip_out_of_day"
+msgstr "Spoj {number} má čas {time} mimo provozní den, který trvá od 0:00 do 30:00"
 
 #. trip {number} stops at fewer than two stops
 msgid "timetable.trip_too_short"
@@ -6830,9 +6858,21 @@ msgstr "Jízdní řád nemá linku s identifikátorem {id}"
 msgid "timetable.unknown_trip"
 msgstr "Výkon {number} obsahuje spoj {id}, který jízdní řád nemá"
 
+#. the stored timetable cannot be read: {reason}
+msgid "timetable.unreadable"
+msgstr "Uložený jízdní řád nelze přečíst: {reason}"
+
 #. {stop}: the vehicle of trip {after} comes {seconds:g} s after the one of trip {before} has left; the gap asked is {least:g} s
 msgid "timetable.vehicles_close"
 msgstr "{stop}: vozidlo spoje {after} přijíždí {seconds:g} s po odjezdu vozidla spoje {before}; požadovaný odstup je {least:g} s"
+
+#. trip {number} runs on '{text}', which is no day type; there are {codes}
+msgid "timetable_file.bad_day_type"
+msgstr "Spoj {number} jede v typu dne „{text}“, který neexistuje; k dispozici jsou {codes}"
+
+#. a duty has a number of 1 to {limit} characters, and its name and note are one line each
+msgid "timetable_file.bad_duty"
+msgstr "Výkon má číslo o délce 1 až {limit} znaků; název a poznámka jsou každá na jednom řádku"
 
 #. the timetable's form is one of {forms}, got '{form}'
 msgid "timetable_file.bad_form"
@@ -6842,9 +6882,25 @@ msgstr "Podoba jízdního řádu je jedna z {forms}, zadáno „{form}“"
 msgid "timetable_file.bad_format"
 msgstr "Formát jízdního řádu je jeden z {formats}, zadáno „{format}“"
 
+#. a line has a number of 1 to {limit} characters
+msgid "timetable_file.bad_line_number"
+msgstr "Číslo linky má 1 až {limit} znaků"
+
+#. a note is one line of at most {limit} characters
+msgid "timetable_file.bad_note"
+msgstr "Poznámka je jeden řádek nejvýše {limit} znaků"
+
 #. '{text}' is not a number
 msgid "timetable_file.bad_number"
 msgstr "„{text}“ není číslo"
+
+#. '{text}' is not a duration; write minutes and seconds, such as 0:02:30
+msgid "timetable_file.bad_span"
+msgstr "„{text}“ není doba; zapište minuty a sekundy, například 0:02:30"
+
+#. a stop has a name of 1 to {limit} characters
+msgid "timetable_file.bad_stop_name"
+msgstr "Název zastávky má 1 až {limit} znaků"
 
 #. the table has {count} stops; a direction has {low} to {high}
 msgid "timetable_file.bad_stops"
@@ -6854,9 +6910,13 @@ msgstr "Tabulka má počet zastávek {count}; směr jich má mít {low} až {hig
 msgid "timetable_file.bad_time"
 msgstr "„{text}“ není čas"
 
-#. trip {number}: {reason}
-msgid "timetable_file.bad_trip"
-msgstr "Spoj {number}: {reason}"
+#. '{text}' is not a trip number, which is a whole number
+msgid "timetable_file.bad_trip_number"
+msgstr "„{text}“ není číslo spoje; to je celé číslo"
+
+#. trip {number}: '{text}' is not a time
+msgid "timetable_file.bad_trip_time"
+msgstr "Spoj {number}: „{text}“ není čas"
 
 #. the file is encrypted, so it cannot be read
 msgid "timetable_file.encrypted"
@@ -6882,6 +6942,18 @@ msgstr "Počet zastávek bez polohy: {count}, protože jejich linka nemá jízdu
 msgid "timetable_file.gtfs_unknown"
 msgstr "{name} odkazuje na „{id}“, které v datech GTFS není"
 
+#. a dwell of {text} is hours, minutes and seconds, which is long; half a minute is 0:00:30
+msgid "timetable_file.long_dwell"
+msgstr "Pobyt {text} jsou hodiny, minuty a sekundy, a to je mnoho; půl minuty se píše 0:00:30"
+
+#. a running time of {text} is hours, minutes and seconds, far longer than the trips take; two minutes are 0:02:00
+msgid "timetable_file.long_run"
+msgstr "Jízdní doba {text} jsou hodiny, minuty a sekundy, mnohem víc, než spoje jedou; dvě minuty se píší 0:02:00"
+
+#. there are times here but no trip number
+msgid "timetable_file.no_trip_number"
+msgstr "Jsou tu časy, ale chybí číslo spoje"
+
 #. the file is not a workbook or a feed: it is no ZIP archive
 msgid "timetable_file.not_an_archive"
 msgstr "Soubor není sešit ani data GTFS: není to archiv ZIP"
@@ -6897,6 +6969,10 @@ msgstr "Soubor není text ve známém kódování"
 #. the file holds no timetable that could be read
 msgid "timetable_file.nothing_read"
 msgstr "V souboru není jízdní řád, který by šel načíst"
+
+#. the number of the table's line could not be read
+msgid "timetable_file.table_without_line"
+msgstr "Číslo linky, ke které tabulka patří, nelze přečíst"
 
 #. line {line} has two directions already
 msgid "timetable_file.third_direction"
@@ -6918,9 +6994,9 @@ msgstr "Soubor má víc než {limit} řádků"
 msgid "timetable_file.unknown_kind"
 msgstr "{name} není CSV, XLSX ani GTFS; vyberte formát"
 
-#. '{text}' starts no known row
+#. '{text}': this row belongs to no table
 msgid "timetable_file.unknown_row"
-msgstr "„{text}“ nezačíná žádný známý řádek"
+msgstr "„{text}“: tento řádek nepatří do žádné tabulky"
 
 #. line {line} has no trip {number} left for this duty
 msgid "timetable_file.unknown_trip"
@@ -6929,6 +7005,26 @@ msgstr "Linka {line} už nemá pro tento výkon volný spoj {number}"
 #. the file unpacks to more than {limit} MB, or to far more than its size, so it is not read
 msgid "timetable_file.unpacks_too_large"
 msgstr "Soubor by po rozbalení měl víc než {limit} MB nebo by byl mnohem větší, než odpovídá jeho velikosti, a proto se nečte"
+
+#. these trips have another time in the vehicle timetable only, which changes nothing: {numbers}. Change it in the line timetable
+msgid "timetable_file.unused_times"
+msgstr "Tyto spoje mají jiný čas jen ve vozovém jízdním řádu, a tím se nic nezmění: {numbers}. Změňte ho v linkovém jízdním řádu"
+
+#. {place} names no trip of the timetable, so these trips would lose their duty: {names}. Nothing was changed: correct it in the file and import again
+msgid "timetable_file.would_leave_duty"
+msgstr "{place} neoznačuje žádný spoj jízdního řádu, a tyto spoje by proto přišly o svůj výkon: {names}. Nic se nezměnilo: opravte buňku v souboru a importujte znovu"
+
+#. {place} could not be read, and without it the import would delete these duties: {names}. Nothing was changed: correct it in the file and import again
+msgid "timetable_file.would_lose_duties"
+msgstr "{place} nelze přečíst a import by kvůli tomu smazal tyto výkony: {names}. Nic se nezměnilo: opravte buňku v souboru a importujte znovu"
+
+#. {place} could not be read, and without it the import would delete these stops: {names}. Nothing was changed: correct it in the file and import again
+msgid "timetable_file.would_lose_stops"
+msgstr "{place} nelze přečíst a import by kvůli tomu smazal tyto zastávky: {names}. Nic se nezměnilo: opravte buňku v souboru a importujte znovu"
+
+#. {place} could not be read, and without it the import would delete these trips: {names}. Nothing was changed: correct it in the file and import again
+msgid "timetable_file.would_lose_trips"
+msgstr "{place} nelze přečíst a import by kvůli tomu smazal tyto spoje: {names}. Nic se nezměnilo: opravte buňku v souboru a importujte znovu"
 
 #. the link {link} ends at {node}, which is not in the network
 msgid "topology.dangling_end"

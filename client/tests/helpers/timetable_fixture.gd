@@ -12,6 +12,10 @@ var calls: Array = []  # [method, params]
 var issues: Array = []
 ## The next edit is refused with this message, once.
 var refuse_next := ""
+## What `timetable.import` answers, by the file's path: [the look without a timetable, the import into the open one].
+var imports := {}
+## The timetables that cannot be read: id -> the reason.
+var broken := {}
 var _undo: Array = []
 
 
@@ -69,6 +73,8 @@ func request(method: String, params: Dictionary) -> IpcEnvelope:
 			for id: String in timetables:
 				entries.append({"id": id, "name": timetables[id]["name"], "day_types": timetables[id]["day_types"], "lines": timetables[id]["lines"].size(),
 					"trips": timetables[id]["trips"].size(), "blocks": timetables[id]["blocks"].size()})
+				if broken.has(id):
+					entries[-1]["problem"] = {"key": "", "args": {}, "message": broken[id]}
 			reply.result = {"revision": revision, "timetables": entries}
 		"timetable.get":
 			reply.result = {"id": params["id"], "revision": revision, "timetable": (timetables[params["id"]] as Dictionary).duplicate(true)}
@@ -106,6 +112,13 @@ func request(method: String, params: Dictionary) -> IpcEnvelope:
 			reply.result = {"revision": revision, "run": {"run_id": "run", "alignment_id": "a", "trainset_id": "v", "direction": 1.0}, "stops": [
 				{"stop_id": "s1", "name": "Mill", "station": 0.0, "run_s": 0.0, "dwell_s": 0.0}, {"stop_id": "s2", "name": "", "station": 400.0, "run_s": 71.0,
 				"dwell_s": 15.0}, {"stop_id": "s3", "name": "Park", "station": 900.0, "run_s": 100.0, "dwell_s": 0.0}]}
+		"timetable.import":
+			var answer: Dictionary = imports[params["path"]][1 if params.has("id") else 0]
+			if answer.has("refused"):
+				reply.type = "err"
+				reply.error = {"code": "E_BAD_PARAMS", "message": answer["refused"]}
+			else:
+				reply.result = answer.merged({"id": params.get("id", "tt"), "revision": revision, "dry_run": params.get("dry_run", false)}, true)
 		"timetable.to_plan":
 			reply.result = {"plan_id": "plan", "revision": revision, "services": 2, "trains": 5, "start_s": params["from_s"], "without_run": ["t1-0"]}
 		_:

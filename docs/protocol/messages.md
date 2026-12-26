@@ -167,11 +167,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `timetable.bad_code` | `limit` | `a day type's code has 1 to {limit} characters, with no space, comma or bar` |
 | `timetable.bad_colour` | — | `a line's colour is written #rrggbb` |
 | `timetable.bad_count` | `count`, `name`, `low`, `high` | `the timetable has {count} of '{name}'; it holds {low} to {high}` |
+| `timetable.bad_depot_time` | `time` | `a duty's depot time of {time} is outside the service day, which goes from 0:00 to 30:00` |
 | `timetable.bad_direction` | `number` | `trip {number} runs in a direction its line does not have` |
+| `timetable.bad_dwell` | `time` | `a dwell of {time} is outside 0:00 to 30:00 (hours and minutes)` |
 | `timetable.bad_headway` | `low` | `trips follow each other after {low} seconds or more` |
+| `timetable.bad_least` | `high`, `value` | `the least layover and the least gap are 0 to {high:g} seconds, not {value:g}` |
 | `timetable.bad_line` | `name`, `limit` | `the timetable's '{name}' is one line of at most {limit} characters with no control character` |
 | `timetable.bad_mode` | `mode`, `modes` | `'{mode}' is not a mode; the modes are {modes}` |
 | `timetable.bad_numbers` | `limit` | `the trips' numbers leave the range from 0 to {limit}, or do not differ` |
+| `timetable.bad_run_time` | `time` | `a running time of {time} is outside 0:00 to 30:00 (hours and minutes)` |
+| `timetable.bad_station` | `value`, `limit` | `a stop's station of {value:g} m is outside ±{limit:g} m` |
+| `timetable.bad_time` | `time` | `a time of {time} is outside the service day, which goes from 0:00 to 30:00` |
 | `timetable.bad_times` | `number`, `count`, `stops` | `trip {number} has {count} times, but its direction has {stops} stops` |
 | `timetable.bad_trip_number` | `limit` | `a trip's number is a whole number from 0 to {limit}` |
 | `timetable.depot_in_early` | `duty` | `duty {duty} is back in the depot before its last trip arrives` |
@@ -185,10 +191,10 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `timetable.not_number` | `name` | `the timetable's '{name}' is not a finite number` |
 | `timetable.not_record` | `name` | `the timetable's '{name}' is missing or is not what it should be` |
 | `timetable.number_twice` | `line`, `number`, `day_type` | `line {line} has two trips with the number {number} on day type {day_type}` |
-| `timetable.out_of_range` | `name`, `value`, `low`, `high` | `the timetable's '{name}' is {value:g}, outside {low:g} to {high:g}` |
 | `timetable.time_goes_back` | `number`, `stop` | `trip {number} arrives at {stop} before it leaves the stop before` |
 | `timetable.trip_in_two_duties` | `number`, `first`, `second` | `trip {number} is in duty {first} and in duty {second}` |
 | `timetable.trip_other_day` | `duty`, `number`, `day_type` | `duty {duty} holds trip {number}, which does not run on day type {day_type}` |
+| `timetable.trip_out_of_day` | `number`, `time` | `trip {number} has the time {time}, outside the service day, which goes from 0:00 to 30:00` |
 | `timetable.trip_too_short` | `number` | `trip {number} stops at fewer than two stops` |
 | `timetable.trip_without_duty` | `number`, `day_type` | `trip {number} is in no duty on day type {day_type}` |
 | `timetable.trip_without_line` | `number` | `trip {number} belongs to a line the timetable does not hold` |
@@ -773,30 +779,46 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `report.target_is_folder` | `path`, `expected` | `{path} is a folder; give a file name ending in {expected}` |
 | `report.unknown_section` | `section`, `sections` | `'{section}' is not a report section; the sections are {sections}` |
 | `report.xlsx_unavailable` | — | `XLSX output needs the optional openpyxl, which is not installed: run uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` |
+| `timetable_file.bad_day_type` | `number`, `text`, `codes` | `trip {number} runs on '{text}', which is no day type; there are {codes}` |
+| `timetable_file.bad_duty` | `limit` | `a duty has a number of 1 to {limit} characters, and its name and note are one line each` |
 | `timetable_file.bad_form` | `forms`, `form` | `the timetable's form is one of {forms}, got '{form}'` |
 | `timetable_file.bad_format` | `formats`, `format` | `the timetable's format is one of {formats}, got '{format}'` |
+| `timetable_file.bad_line_number` | `limit` | `a line has a number of 1 to {limit} characters` |
+| `timetable_file.bad_note` | `limit` | `a note is one line of at most {limit} characters` |
 | `timetable_file.bad_number` | `text` | `'{text}' is not a number` |
+| `timetable_file.bad_span` | `text` | `'{text}' is not a duration; write minutes and seconds, such as 0:02:30` |
+| `timetable_file.bad_stop_name` | `limit` | `a stop has a name of 1 to {limit} characters` |
 | `timetable_file.bad_stops` | `count`, `low`, `high` | `the table has {count} stops; a direction has {low} to {high}` |
 | `timetable_file.bad_time` | `text` | `'{text}' is not a time` |
-| `timetable_file.bad_trip` | `number`, `reason` | `trip {number}: {reason}` |
+| `timetable_file.bad_trip_number` | `text` | `'{text}' is not a trip number, which is a whole number` |
+| `timetable_file.bad_trip_time` | `number`, `text` | `trip {number}: '{text}' is not a time` |
 | `timetable_file.encrypted` | — | `the file is encrypted, so it cannot be read` |
 | `timetable_file.gtfs_calendar` | `codes` | `the weekdays of the day types {codes} are not known; set them in the feed's calendar` |
 | `timetable_file.gtfs_column` | `name`, `column` | `{name} has no column {column}` |
 | `timetable_file.gtfs_missing` | `name` | `the feed has no {name}` |
 | `timetable_file.gtfs_no_positions` | `count` | `{count} stops have no position, since their line has no run or no stations; a feed needs every one` |
 | `timetable_file.gtfs_unknown` | `name`, `id` | `{name} names '{id}', which the feed does not hold` |
+| `timetable_file.long_dwell` | `text` | `a dwell of {text} is hours, minutes and seconds, which is long; half a minute is 0:00:30` |
+| `timetable_file.long_run` | `text` | `a running time of {text} is hours, minutes and seconds, far longer than the trips take; two minutes are 0:02:00` |
+| `timetable_file.no_trip_number` | — | `there are times here but no trip number` |
 | `timetable_file.not_an_archive` | — | `the file is not a workbook or a feed: it is no ZIP archive` |
 | `timetable_file.not_readable` | `reason` | `the file cannot be read: {reason}` |
 | `timetable_file.not_text` | — | `the file is not a text in a known encoding` |
 | `timetable_file.nothing_read` | — | `the file holds no timetable that could be read` |
+| `timetable_file.table_without_line` | — | `the number of the table's line could not be read` |
 | `timetable_file.third_direction` | `line` | `line {line} has two directions already` |
 | `timetable_file.too_large` | `limit` | `the file is larger than {limit} MB` |
 | `timetable_file.too_many_columns` | `limit` | `a row of the file has more than {limit} cells` |
 | `timetable_file.too_many_rows` | `limit` | `the file has more than {limit} rows` |
 | `timetable_file.unknown_kind` | `name` | `{name} is none of CSV, XLSX and GTFS; choose the format` |
-| `timetable_file.unknown_row` | `text` | `'{text}' starts no known row` |
+| `timetable_file.unknown_row` | `text` | `'{text}': this row belongs to no table` |
 | `timetable_file.unknown_trip` | `line`, `number` | `line {line} has no trip {number} left for this duty` |
 | `timetable_file.unpacks_too_large` | `limit` | `the file unpacks to more than {limit} MB, or to far more than its size, so it is not read` |
+| `timetable_file.unused_times` | `numbers` | `these trips have another time in the vehicle timetable only, which changes nothing: {numbers}. Change it in the line timetable` |
+| `timetable_file.would_leave_duty` | `place`, `names` | `{place} names no trip of the timetable, so these trips would lose their duty: {names}. Nothing was changed: correct it in the file and import again` |
+| `timetable_file.would_lose_duties` | `place`, `names` | `{place} could not be read, and without it the import would delete these duties: {names}. Nothing was changed: correct it in the file and import again` |
+| `timetable_file.would_lose_stops` | `place`, `names` | `{place} could not be read, and without it the import would delete these stops: {names}. Nothing was changed: correct it in the file and import again` |
+| `timetable_file.would_lose_trips` | `place`, `names` | `{place} could not be read, and without it the import would delete these trips: {names}. Nothing was changed: correct it in the file and import again` |
 
 ## coypu_io_render
 
@@ -1228,10 +1250,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `timetable.no_direction` | `line` | `line {line} does not run in that direction` |
 | `timetable.nothing_to_drop` | `name`, `id` | `the timetable holds no {name} with the id {id}, so it cannot be deleted` |
 | `timetable.nothing_to_play` | `count` | `no trip of the window has a run to play; {count} trips were left out: choose a run for their line` |
+| `timetable.only_parts` | `count` | `no trip of the window serves its whole line; {count} trips were left out: only whole trips play` |
 | `timetable.too_many_trains` | `limit` | `the window has more than {limit} trips; choose a shorter one` |
 | `timetable.too_uneven` | `count`, `limit` | `the window's trips make {count} services, more than {limit}; choose a shorter one` |
 | `timetable.unknown` | `id` | `the variant holds no timetable with the id {id}` |
 | `timetable.unknown_line` | `id` | `the timetable holds no line with the id {id}` |
+| `timetable.unreadable` | `reason` | `the stored timetable cannot be read: {reason}` |
 | `trainset.unknown` | `id` | `the project holds no trainset with the id {id}` |
 | `trainset.unknown_livery` | `livery`, `known` | `there is no livery named {livery}; the liveries are {known}` |
 | `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |

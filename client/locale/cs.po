@@ -636,11 +636,11 @@ msgstr[2] "%s odkazů nenalezeno"
 msgid "%s right"
 msgstr "%s vpravo"
 
-msgid "%s row was not read:"
-msgid_plural "%s rows were not read:"
-msgstr[0] "%s řádek se nepodařilo načíst:"
-msgstr[1] "%s řádky se nepodařilo načíst:"
-msgstr[2] "%s řádků se nepodařilo načíst:"
+msgid "%s row or cell was not read:"
+msgid_plural "%s rows or cells were not read:"
+msgstr[0] "%s řádek nebo buňka se nepřečetly:"
+msgstr[1] "%s řádky nebo buňky se nepřečetly:"
+msgstr[2] "%s řádků nebo buněk se nepřečetlo:"
 
 msgid "%s rule pack"
 msgid_plural "%s rule packs"
@@ -695,6 +695,12 @@ msgid_plural "%s sources"
 msgstr[0] "%s zdroj"
 msgstr[1] "%s zdroje"
 msgstr[2] "%s zdrojů"
+
+msgid "%s stop"
+msgid_plural "%s stops"
+msgstr[0] "%s zastávka"
+msgstr[1] "%s zastávky"
+msgstr[2] "%s zastávek"
 
 msgid "%s stop from %s to %s, %s min"
 msgid_plural "%s stops from %s to %s, %s min"
@@ -786,11 +792,23 @@ msgstr[0] "%s spoj jede jen ve dnech, které tu odebíráte. Dejte mu nejdřív 
 msgstr[1] "%s spoje jedou jen ve dnech, které tu odebíráte. Dejte jim nejdřív jiný den."
 msgstr[2] "%s spojů jede jen ve dnech, které tu odebíráte. Dejte jim nejdřív jiný den."
 
+msgid "%s trip serves only a part of the line and is left out: %s"
+msgid_plural "%s trips serve only a part of the line and are left out: %s"
+msgstr[0] "%s spoj jede jen po části linky a je vynechán: %s"
+msgstr[1] "%s spoje jedou jen po části linky a jsou vynechány: %s"
+msgstr[2] "%s spojů jede jen po části linky a je vynecháno: %s"
+
 msgid "%s trip was made in the other direction."
 msgid_plural "%s trips were made in the other direction."
 msgstr[0] "V opačném směru vznikl %s spoj."
 msgstr[1] "V opačném směru vznikly %s spoje."
 msgstr[2] "V opačném směru vzniklo %s spojů."
+
+msgid "%s trip was pasted by its number and the names of the stops."
+msgid_plural "%s trips were pasted by their numbers and the names of the stops."
+msgstr[0] "%s spoj se vložil podle svého čísla a názvů zastávek."
+msgstr[1] "%s spoje se vložily podle svých čísel a názvů zastávek."
+msgstr[2] "%s spojů se vložilo podle svých čísel a názvů zastávek."
 
 msgid "%s trip, number %s: %s"
 msgid_plural "%s trips, numbers %s: %s"
@@ -1607,6 +1625,9 @@ msgstr "Přidá se na každém konci: vývod do rozvaděče a k objektu."
 
 msgid "Added the parallel track."
 msgstr "Souběžná kolej je přidána."
+
+msgid "Added: %s."
+msgstr "Přidáno: %s."
 
 msgid "Adding the item to the library…"
 msgstr "Položka se přidává do knihovny…"
@@ -2507,6 +2528,9 @@ msgstr "Změněná pole"
 
 msgid "Changed on disk"
 msgstr "Změněn na disku"
+
+msgid "Changed: %s."
+msgstr "Změněno: %s."
 
 msgid "Changes"
 msgstr "Změny"
@@ -3482,6 +3506,9 @@ msgstr "Smazat?"
 
 msgid "Deleted. Undo brings it back."
 msgstr "Smazáno. Příkaz Zpět to vrátí."
+
+msgid "Deleted: %s."
+msgstr "Smazáno: %s."
 
 msgid "Deletes the junction and its legs. Ctrl+Z brings them back."
 msgstr "Smaže spojení i jeho větve. Ctrl+Z je vrátí."
@@ -5045,6 +5072,9 @@ msgstr "Importovat jízdní řád"
 
 msgid "Import an alignment to see its ground profile"
 msgstr "Importujte trasu, ukáže se podélný řez terénem"
+
+msgid "Import and delete"
+msgstr "Importovat a smazat"
 
 msgid "Import as"
 msgstr "Importovat jako"
@@ -7734,14 +7764,17 @@ msgstr "Nový import zdroje „%s“"
 msgid "Re-import…"
 msgstr "Importovat znovu…"
 
-msgid "Read %s: %s, %s, %s."
-msgstr "Načteno %s: %s, %s, %s."
+msgid "Read %s: %s."
+msgstr "Načteno: %s – %s."
 
 msgid "Read a junction family file (coypu/junction/1) into the project, so that it can be placed."
 msgstr "Načte soubor rodiny spojení (coypu/junction/1) do projektu, aby ji bylo možné umístit."
 
 msgid "Read from “%s”, the active pack of %s:"
 msgstr "Čte se z „%s“, aktivního balíčku (%s):"
+
+msgid "Read into %s. %s"
+msgstr "Načteno do jízdního řádu %s. %s"
 
 msgid "Read it into the open timetable"
 msgstr "Načíst do otevřeného jízdního řádu"
@@ -9594,6 +9627,12 @@ msgstr "Vypočítaná jízda, podle které jedou spoje druhého směru ve 3D"
 msgid "The construction stage the object is built or removed in."
 msgstr "Etapa výstavby, ve které se objekt staví nebo odstraňuje."
 
+msgid "The copied cells have %s rows of times and the line has %s stops, so nothing was pasted. Copy the names of the stops too."
+msgstr "Zkopírované buňky mají řádků s časy %s, ale linka má zastávek %s, takže se nic nevložilo. Zkopírujte i názvy zastávek."
+
+msgid "The copied cells hold no times, so nothing was pasted."
+msgstr "Ve zkopírovaných buňkách nejsou časy, takže se nic nevložilo."
+
 msgid "The corridor around the alignments, in metres."
 msgstr "Koridor kolem tras, v metrech."
 
@@ -9786,6 +9825,9 @@ msgstr "Soubor neuvádí, kde leží."
 msgid "The file has not changed."
 msgstr "Soubor se nezměnil."
 
+msgid "The file holds %s: %s."
+msgstr "V souboru je %s: %s."
+
 msgid "The file holds several alignments. Which one becomes the design?"
 msgstr "Soubor obsahuje několik tras. Ze které se má stát návrh?"
 
@@ -9843,11 +9885,11 @@ msgstr "Soubor {name} nelze najít. Zvolte ho znovu."
 msgid "The file {name} could not be read as a model."
 msgstr "Soubor {name} nelze přečíst jako model."
 
-msgid "The file's lines and duties take the place of those with their numbers. Other lines and days stay."
-msgstr "Linky a výkony ze souboru nahradí ty se stejnými čísly. Ostatní linky a dny zůstanou."
-
 msgid "The file's name"
 msgstr "Název souboru"
+
+msgid "The file's trips and duties take the place of those with their numbers. What the file does not hold stays: other lines, directions and days."
+msgstr "Spoje a výkony ze souboru nahradí ty se stejnými čísly. Co v souboru není, zůstane: jiné linky, směry a dny."
 
 msgid "The fill slope is steeper than the maximum"
 msgstr "Svah násypu je strmější než maximum"
@@ -10130,6 +10172,12 @@ msgstr "Světlo, které materiál sám vydává, 0 pro žádné."
 
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr "Meze, podle kterých diagnostika obarvuje, pro druh dopravy vykreslované trasy. 0 znamená bez omezení."
+
+msgid "The line has no stop called %s, so nothing was pasted."
+msgstr "Linka nemá zastávku %s, takže se nic nevložilo."
+
+msgid "The line has no stop called %s, so nothing was pasted. Add the stop first, or leave its row out."
+msgstr "Linka nemá zastávku %s, takže se nic nevložilo. Nejdřív zastávku přidejte, nebo její řádek vynechte."
 
 msgid "The line has one direction. Add the way back in the line's properties."
 msgstr "Linka má jen jeden směr. Opačný směr přidáte ve vlastnostech linky."
@@ -10827,11 +10875,17 @@ msgstr "Text, který kóta ukazuje: <> stojí za její hodnotu. Prázdný ukáž
 msgid "The time between two departures: 10, 7.5 or 7:30"
 msgstr "Doba mezi dvěma odjezdy: 10, 7,5 nebo 7:30"
 
+msgid "The timetable %s cannot be read: %s. Delete it? An undo brings it back."
+msgstr "Jízdní řád %s nelze přečíst: %s. Smazat ho? Příkaz Zpět ho vrátí."
+
 msgid "The timetable has no line yet. Add one with its stops."
 msgstr "Jízdní řád zatím nemá žádnou linku. Přidejte ji i s jejími zastávkami."
 
 msgid "The timetable is open in its own window."
 msgstr "Jízdní řád je otevřený ve vlastním okně."
+
+msgid "The timetable keeps what it had."
+msgstr "V jízdním řádu zůstává původní hodnota."
 
 msgid "The timetable was written: %s"
 msgstr "Jízdní řád byl zapsán: %s"
@@ -11105,6 +11159,9 @@ msgstr "Tato složka je ve složce projektu. Ostatní soubor uvidí, když dosta
 
 msgid "This folder is outside the project's folder and in no named folder. Others have to show where the file is, with Locate."
 msgstr "Tato složka je mimo složku projektu i mimo pojmenované složky. Ostatní musí ukázat, kde soubor je, tlačítkem Vyhledat."
+
+msgid "This import deletes something. %s"
+msgstr "Tento import něco smaže. %s"
 
 msgid "This installation cannot read IFC files."
 msgstr "Tato instalace neumí číst soubory IFC."
@@ -11886,6 +11943,12 @@ msgstr "Odkud se měří hloubka výkopu."
 msgid "What warns the road users and closes the road before a train."
 msgstr "Co varuje uživatele komunikace a zavírá komunikaci před vlakem."
 
+msgid "What you paste has %s more stop than the line: %s. Add it to the line?"
+msgid_plural "What you paste has %s more stops than the line: %s. Add them to the line?"
+msgstr[0] "Vkládaná tabulka má o %s zastávku víc než linka: %s. Přidat ji na linku?"
+msgstr[1] "Vkládaná tabulka má o %s zastávky víc než linka: %s. Přidat je na linku?"
+msgstr[2] "Vkládaná tabulka má o %s zastávek víc než linka: %s. Přidat je na linku?"
+
 msgid "When the vehicle is back in the depot"
 msgstr "Kdy se vozidlo vrátí do vozovny"
 
@@ -12297,6 +12360,9 @@ msgstr "podle pravidla šablony %s"
 msgid "cant"
 msgstr "převýšení"
 
+msgid "cell %s"
+msgstr "buňka %s"
+
 msgid "changed on disk"
 msgstr "změněn na disku"
 
@@ -12494,6 +12560,9 @@ msgstr "na dotaz „%s“ nepřišla odpověď do %s s"
 
 msgid "not connected to backend"
 msgstr "výpočetní část není připojena"
+
+msgid "nothing"
+msgstr "nic"
 
 msgid "nothing in the project to check"
 msgstr "v projektu není co kontrolovat"

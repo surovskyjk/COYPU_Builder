@@ -4507,6 +4507,7 @@ Make a service plan (`run_plan.list`) of a day type's trips that depart in a win
 | `trains` | `int` | required |
 | `start_s` | `float` | required |
 | `without_run` | `tuple[str, ...]` | required |
+| `part_only` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -4514,7 +4515,7 @@ Make a service plan (`run_plan.list`) of a day type's trips that depart in a win
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Read a timetable from a CSV file or an XLSX workbook in the layout of the exported tables, or from a GTFS feed, and store it as a new one or into the timetable `id`, whose other lines and day types stay. Rows that could not be read are returned with their line and the reason. One history entry.
+Read a timetable from a CSV file or an XLSX workbook in the layout of the exported tables, or from a GTFS feed, and store it as a new one or into the timetable `id`, whose other lines and day types stay. The answer counts what is added, changed and removed, and names each cell that could not be read; the timetable keeps its value there. `dry_run` answers without storing. One history entry.
 
 **Params**
 
@@ -4523,20 +4524,25 @@ Read a timetable from a CSV file or an XLSX workbook in the layout of the export
 | `path` | `str` | required |
 | `format` | `str` | `'auto'` |
 | `id` | `str | None` | `None` |
+| `dry_run` | `bool` | `False` |
 
 **Result**
 
 | Field | Type | Default |
 |---|---|---|
-| `id` | `str` | required |
+| `id` | `str | None` | required |
 | `revision` | `int` | required |
+| `dry_run` | `bool` | `False` |
+| `from_export` | `bool` | `False` |
 | `format` | `str` | required |
 | `name` | `str` | required |
 | `lines` | `int` | required |
 | `trips` | `int` | required |
 | `blocks` | `int` | required |
+| `changes` | `TimetableChangesDTO` | required |
 | `skipped` | `tuple[SkippedRowDTO, ...]` | `()` |
 | `skipped_count` | `int` | `0` |
+| `notes` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_READ_ONLY`
 
