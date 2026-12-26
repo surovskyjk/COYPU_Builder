@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -213,6 +213,7 @@ var library_docks: Dictionary = {}
 var run_plans: Dictionary = {}
 ## T-311: the pictures of the timetables as tables (see [TimetableCapture]); empty when the file has none.
 var timetable: Dictionary = {}
+var vr_first_use: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -760,6 +761,11 @@ func _read(root: Dictionary) -> void:
 			_read_run_plans(root["run_plans"] as Dictionary)
 		else:
 			_errors.append("run_plans must be an object")
+	if root.has("vr_first_use"):
+		if root["vr_first_use"] is Dictionary:
+			_read_vr_first_use(root["vr_first_use"] as Dictionary)
+		else:
+			_errors.append("vr_first_use must be an object")
 
 	if root.has("timetable"):
 		if root["timetable"] is Dictionary:
@@ -2054,6 +2060,14 @@ func _read_timetable(raw: Dictionary) -> void:
 	if not raw.get("stops") is Array or (raw["stops"] as Array).size() < 2:
 		_errors.append("timetable: stops must name two stops or more")
 	timetable = raw
+
+
+## T-313: `vr_first_use` pictures VR through the scripted headset: the cab at the run's `time_s`, the walk and the table at `station_m`.
+func _read_vr_first_use(raw: Dictionary) -> void:
+	_reject_unknown_keys("vr_first_use", raw, ["time_s", "station_m"] as Array[String])
+	for key: String in ["time_s", "station_m"]:
+		var value: Variant = _number("vr_first_use: %s" % key, raw.get(key))
+		vr_first_use[key] = value if value != null else 0.0
 
 
 ## The keys of an `output` block (T-235 A) and of its stills, panoramas and colour cube.

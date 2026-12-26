@@ -128,6 +128,7 @@ func _aim_away() -> void:
 
 ## The right hand's ray aimed at the centre of the control `control_name`, from 0.3 m in front of the panel.
 func _aim_at(control_name: String) -> void:
+	_panel().ui().reveal(control_name)
 	var pixel := _panel().ui().centre_of(control_name)
 	var on_panel := _panel().point_of(pixel)
 	var normal := _panel().transform.basis.z.normalized()
@@ -172,6 +173,9 @@ func test_the_speed_buttons_change_the_rate() -> void:
 
 ## The number pad types a chainage in km, and Go asks for that station in metres.
 func test_the_number_pad_types_a_station_and_go_jumps_to_it() -> void:
+	_panel().ui().show_page(XrPanelUi.KEYPAD)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	for key: String in ["Key1", "Key3", "KeyPoint", "Key4", "Key5", "Key9", "Back"]:
 		_press(key)
 	assert_str(_panel().ui().entry()).is_equal("13.45")
@@ -233,9 +237,9 @@ func test_the_panel_shows_while_the_palm_faces_the_head() -> void:
 	assert_float(_panel().transform.basis.z.normalized().dot(to_head)).is_greater(0.999)
 
 
-## The panel is a quad of 0.24 × 0.18 m showing a viewport of 1024 × 768 px, and the timing line reads the monitor's last second.
+## The panel is a quad of 0.32 × 0.24 m showing a viewport of 1024 × 768 px, and the timing line reads the monitor's last second.
 func test_the_panel_size_and_the_timing_line() -> void:
-	assert_vector((_panel().get_node("Quad") as MeshInstance3D).mesh.get_aabb().size).is_equal_approx(Vector3(0.24, 0.18, 0.0), Vector3.ONE * 1e-6)
+	assert_vector((_panel().get_node("Quad") as MeshInstance3D).mesh.get_aabb().size).is_equal_approx(Vector3(0.32, 0.24, 0.0), Vector3.ONE * 1e-6)
 	assert_vector(Vector2(_panel().viewport().size)).is_equal(Vector2(1024, 768))
 	_panel().ui().set_timing({"gpu_ms": 7.25, "cpu_main_ms": 3.0, "cpu_render_ms": 4.5})
 	assert_str(_panel().ui().timing_text()).contains(Fmt.number(7.25, 1)).contains(Fmt.number(4.5, 1))

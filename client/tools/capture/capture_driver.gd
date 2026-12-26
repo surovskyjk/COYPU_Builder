@@ -302,6 +302,8 @@ func _capture_all() -> void:
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
 	if not _scenario.timetable.is_empty():  # T-311
 		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
+	if not _scenario.vr_first_use.is_empty():  # T-313
+		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 

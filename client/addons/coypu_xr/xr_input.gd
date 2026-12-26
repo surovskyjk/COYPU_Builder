@@ -5,6 +5,9 @@ extends RefCounted
 ## The poses are `aim` and `grip`; the buttons `trigger_click`, `grip_click`, `ax_button`, `by_button` and `menu_button`; the thumbstick
 ## is the two-axis `primary`; the analog inputs are `trigger` and `grip`.
 ##
+## Which hand does what (T-313): [member pointing] has the ray and [member holding] the panel. They are the right and the left hand, and
+## swap for a left-handed user ([method set_left_handed]). Whoever reads an input asks for the role, never for a side.
+##
 ## [method update] is called once per frame, before anything reads: it keeps each button's state of the frame before, so
 ## [method just_pressed] is true on the one frame a button goes down, however long it is held.
 
@@ -16,6 +19,10 @@ const POSES: Array[StringName] = [&"aim", &"grip"]
 const BUTTONS: Array[StringName] = [&"trigger_click", &"grip_click", &"ax_button", &"by_button", &"menu_button"]
 const STICK := &"primary"
 const FLOATS: Array[StringName] = [&"trigger", &"grip"]
+
+## The hand with the ray, and the hand with the panel.
+var pointing := RIGHT
+var holding := LEFT
 
 ## side -> {button name -> pressed}, as read by the last [method update], and as read by the one before it.
 var _now := {}
@@ -36,6 +43,26 @@ func update() -> void:
 		for name in BUTTONS:
 			state[name] = _read_bool(side, name)
 		_now[side] = state
+
+
+func set_left_handed(on: bool) -> void:
+	pointing = LEFT if on else RIGHT
+	holding = RIGHT if on else LEFT
+
+
+## Whether the hand `side` is tracked now: the runtime gives its `grip` pose. A controller asleep, or out of sight for long, is not.
+static func tracked(side: StringName) -> bool:
+	var tracker := tracker_of(side)
+	if tracker == null:
+		return false
+	var grip := tracker.get_pose(&"grip")
+	return grip != null and grip.has_tracking_data
+
+
+## Whether the hand `side` has had a pose since VR began: its last one still stands for it while it is not tracked.
+static func has_pose(side: StringName) -> bool:
+	var tracker := tracker_of(side)
+	return tracker != null and tracker.has_pose(&"grip")
 
 
 ## Whether the button `name` of the hand `side` is held, as the last update read it.

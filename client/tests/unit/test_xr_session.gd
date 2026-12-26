@@ -62,8 +62,10 @@ func test_without_vr_mode_the_reason_is_not_vr_mode() -> void:
 
 func test_vr_mode_requested_without_a_runtime_says_no_runtime() -> void:
 	_session.set_args_seam(PackedStringArray(["--xr-mode", "on"]))
+	_session.set_runtime_seam(false)
 	assert_str(_session.unavailable_reason()).is_equal(XrSession.NO_RUNTIME)
 	assert_bool(XrSession.vr_mode_requested(PackedStringArray(["--xr-mode=on"]))).is_true()
+	assert_bool(XrSession.vr_mode_requested(PackedStringArray(["--vr"]))).is_true()
 	assert_bool(XrSession.vr_mode_requested(PackedStringArray(["--xr-mode", "off"]))).is_false()
 
 
@@ -282,6 +284,7 @@ func test_the_vr_buttons_sit_in_the_view_group_and_the_home_tab_fits() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		assert_object(group.get_parent()).is_not_null()
+		assert_str(group.enter_button().text).is_equal("VR" if preset == &"engineering" else "")
 		var limit := 1256.0 if preset == &"engineering" else 1280.0
 		var width := ribbon.get_combined_minimum_size().x
 		print("T-237 ribbon Home tab in %s at 1280 px: %.1f px (limit %.1f)" % [preset, width, limit])

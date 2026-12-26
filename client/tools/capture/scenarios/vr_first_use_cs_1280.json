@@ -1,0 +1,16 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "locale": "cs",
+  "imports": [
+    {"kind": "terrain", "path": "backend/tests/fixtures/synthetic/fill_valley_tin.xml", "name": "Synthetic valley surface", "settings": {"horizontal_crs": "EPSG:5514"}}
+  ],
+  "shots": [
+    {"name": "vr_before", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering"}
+  ],
+  "vr_first_use": {
+    "time_s": 900.0,
+    "station_m": 15425.0
+  }
+}

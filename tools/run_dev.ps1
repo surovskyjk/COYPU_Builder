@@ -63,6 +63,10 @@ if ($Editor) {
         $godotArgs += @("--xr-mode", "on")
     }
     $godotArgs += @("--", "--attach", "--backend-url", "ws://127.0.0.1:$Port")
+    if ($VR) {
+        # The engine keeps --xr-mode to itself, so the app is told too: Enter VR then says what is missing.
+        $godotArgs += "--vr"
+    }
 }
 $backendArgs = "run coypu-builder-backend serve --port $Port --exit-with-parent $PID"
 if ($DryRun) {

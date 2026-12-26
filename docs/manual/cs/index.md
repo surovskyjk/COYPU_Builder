@@ -106,8 +106,9 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     panoramata 360°, kamerové dráhy a jejich náhled, video jako řada obrázků PNG
 29. [Vykreslování v Blenderu](29-offline-rendering.md) — instalace Blenderu, podporované verze, fotorealistické
     snímky, panoramata a kamerové dráhy, kódování do MP4, soukromí
-30. [Prohlídka ve virtuální realitě](30-vr-review.md) — spuštění v režimu VR, běhové prostředí OpenXR, vstup do VR
-    a odchod z něj, nastavení pohodlí, záznam doby vykreslování snímků, práce bez brýlí
+30. [Prohlídka ve virtuální realitě](30-vr-review.md) — prvních pět minut, co dělá které tlačítko, když VR
+    nezačne, panel, kabina, chůze a model na stole, měření a poznámky, nastavení pohodlí, záznam doby vykreslování
+    snímků
 31. [Zdvoukolejnění úseku trati](31-doubling-a-section.md) — návod: druhá kolej, spojky, výhybka a vlečka,
     zastávka, trakční vedení a návěstidla, nový most, etapy, ceny, výkresy, varianta, jízdy a kontroly
 32. [Tramvajová trať od prázdného projektu](32-a-tram-line.md) — návod: dvoukolejná tramvajová trať se zastávkou,

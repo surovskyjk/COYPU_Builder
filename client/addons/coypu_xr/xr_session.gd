@@ -1,7 +1,7 @@
 class_name XrSession
 extends Node
 ## VR mode (T-237, contracts 1 and 2; ADR 0026 §2). VR is a launch mode: the app started with Godot's `--xr-mode on` initialises
-## OpenXR at startup, and "Enter VR" switches the 3D view to the headset. Without it, "Enter VR" is disabled and says why.
+## OpenXR at startup, and "Enter VR" switches the 3D view to the headset. From a normal start [XrDesktop] offers to start again so (T-313).
 ##
 ## [method enter] stores the desktop rig and the look, stops the camera manager's own follow of the render origin, places the [XrRig]
 ## 1.6 m below the desktop camera at its yaw, switches the 3D view's [SubViewport] to the headset (`use_xr`) and the look to `vr`, and
@@ -30,12 +30,16 @@ signal availability_changed()
 ## The reasons Enter VR is unavailable (contract 1). Each is a key; [method reason_text] gives its sentence.
 const NOT_VR_MODE := "xr.not_vr_mode"
 const NO_RUNTIME := "xr.no_runtime"
+const NO_HEADSET := "xr.no_headset"
 const NO_SESSION := "xr.no_session"
 ## On entering, the XR origin is placed this far below the desktop camera, so a standing head is about where the camera was.
 const EYE_HEIGHT_M := 1.6
 const OPENXR := "OpenXR"
 ## The refresh rate VR asks the runtime for (ADR 0026 §5).
 const TARGET_REFRESH_HZ := 90.0
+
+## Whether entering shows the welcome (T-313): the app sets it; a scripted route and the tests of the parts leave it off.
+var welcome_on_enter := false
 
 var _cameras: CameraManager
 var _viewport: SubViewport
@@ -53,6 +57,8 @@ var _refresh := {}
 var _args_seam: Variant = null
 var _args := PackedStringArray()
 var _args_read := false
+var _runtime: Variant = null  # whether a runtime is installed; null before it was looked for
+var _runtime_kept := false
 
 
 ## Wires the session: the desktop rigs, the 3D view's viewport, the world node the rig is placed under, the user's settings (the comfort
@@ -73,6 +79,7 @@ func setup(cameras: CameraManager, viewport: SubViewport, world: Node3D, setting
 	add_child(_monitor)
 	_monitor.setup(viewport)
 	_rig.set_monitor(_monitor)
+	_rig.set_settings(settings)
 	if view != null:
 		_mirror = XrMirror.new()
 		_mirror.setup(viewport, view)
@@ -121,13 +128,15 @@ func available() -> bool:
 	return unavailable_reason().is_empty()
 
 
-## Why VR cannot be entered, as a key ([constant NOT_VR_MODE], [constant NO_RUNTIME] or [constant NO_SESSION]), or "" when it can.
+## Why VR cannot be entered, as a key ([constant NOT_VR_MODE], [constant NO_RUNTIME], [constant NO_HEADSET] or [constant NO_SESSION]), or
+## "" when it can. OpenXR that was asked for and did not start has no runtime on this computer, or a runtime without its headset.
 func unavailable_reason() -> String:
 	var interface := xr_interface()
 	var initialised := interface != null and interface.is_initialized()
 	if not initialised:
-		var requested := vr_mode_requested(_cmdline()) or interface is MockXRInterface
-		return NO_RUNTIME if requested else NOT_VR_MODE
+		if not vr_mode_requested(_cmdline()) and not interface is MockXRInterface:
+			return NOT_VR_MODE
+		return NO_HEADSET if runtime_installed() else NO_RUNTIME
 	if not session_running(interface):
 		return NO_SESSION
 	return ""
@@ -137,9 +146,11 @@ func unavailable_reason() -> String:
 static func reason_text(key: String) -> String:
 	match key:
 		NOT_VR_MODE:
-			return TranslationServer.translate("VR needs the app started in VR mode (with --xr-mode on). Close it and start it in VR mode.")
+			return TranslationServer.translate("VR needs the app started in VR mode. Press Enter VR to start it again so.")
 		NO_RUNTIME:
-			return TranslationServer.translate("No OpenXR runtime started. Start the headset's OpenXR runtime, then start the app in VR mode again.")
+			return TranslationServer.translate("This computer has no OpenXR runtime. Install the headset's software for this computer, set it as the OpenXR runtime in its settings, then press Enter VR again.")
+		NO_HEADSET:
+			return TranslationServer.translate("The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode.")
 		NO_SESSION:
 			return TranslationServer.translate("The headset is not ready. Put it on and wake it, then try again.")
 	return ""
@@ -153,13 +164,46 @@ static func xr_interface() -> XRInterface:
 	return XRServer.find_interface(OPENXR)
 
 
-## Whether the engine was started in VR mode: `--xr-mode on` among its arguments.
+## Whether the app was started in VR mode: `--vr` among its own arguments, which every start in VR mode passes, since the engine keeps
+## `--xr-mode on` to itself and does not list it (T-313).
 static func vr_mode_requested(args: PackedStringArray) -> bool:
 	for index in args.size():
 		var arg := args[index]
-		if arg == "--xr-mode=on":
+		if arg == "--xr-mode=on" or arg == "--vr":
 			return true
 		if arg == "--xr-mode" and index + 1 < args.size() and args[index + 1] == "on":
+			return true
+	return false
+
+
+## Whether this computer has an OpenXR runtime, as the OpenXR loader finds it: the variable `XR_RUNTIME_JSON`, the registry on Windows,
+## a file elsewhere. It is looked up once; [method look_for_runtime] looks again.
+func runtime_installed() -> bool:
+	if _runtime == null:
+		_runtime = find_runtime()
+	return bool(_runtime)
+
+
+func look_for_runtime() -> void:
+	if not _runtime_kept:
+		_runtime = null
+
+
+## Test seam: whether a runtime is installed. Null looks for it again.
+func set_runtime_seam(installed: Variant) -> void:
+	_runtime = installed
+	_runtime_kept = installed != null
+
+
+static func find_runtime() -> bool:
+	var named := OS.get_environment("XR_RUNTIME_JSON")
+	if not named.is_empty():
+		return FileAccess.file_exists(named)
+	if OS.get_name() == "Windows":
+		var out := []
+		return OS.execute("reg", PackedStringArray(["query", "HKLM\\SOFTWARE\\Khronos\\OpenXR\\1", "/v", "ActiveRuntime"]), out) == 0
+	for folder: String in [OS.get_environment("XDG_CONFIG_HOME"), OS.get_environment("HOME") + "/.config", "/etc/xdg", "/etc"]:
+		if not folder.is_empty() and FileAccess.file_exists(folder + "/openxr/1/active_runtime.json"):
 			return true
 	return false
 
@@ -196,12 +240,12 @@ func enter() -> bool:
 	var anchor := Origin.offset64(Origin.render_to_base(desktop.global_position), Vector3.DOWN, EYE_HEIGHT_M)
 	_rig.place_at(anchor, yaw_of(desktop.global_basis))
 	_rig.set_desktop_focus(_cameras.focus_point64())
-	if _settings != null:
-		_rig.comfort().apply_settings(_settings)
+	_rig.apply_settings()
 	_rig.current = true
 	_rig.camera().current = true
 	ViewLook.apply_camera_overlays(_rig.camera())
 	_rig.active = true
+	_rig.begin(xr_interface(), welcome_on_enter)
 	_collision.active = true
 	_cameras.lod_viewpoint = _rig.head_render
 	_viewport.use_xr = true
@@ -270,6 +314,7 @@ func leave() -> void:
 	_rig.set_mode(XrRig.Mode.NONE)
 	_rig.set_measuring(false)
 	_rig.clear_measurement()
+	_rig.end()
 	_rig.active = false
 	_collision.active = false
 	_cameras.lod_viewpoint = Callable()
@@ -296,7 +341,7 @@ func _cmdline() -> PackedStringArray:
 	if _args_seam != null:
 		return PackedStringArray(_args_seam)
 	if not _args_read:
-		_args = OS.get_cmdline_args()
+		_args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 		_args_read = true
 	return _args
 
@@ -307,11 +352,20 @@ func _watch(interface: XRInterface) -> void:
 		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
 			if _watched.has_signal(signal_name) and _watched.is_connected(signal_name, _on_session_ending):
 				_watched.disconnect(signal_name, _on_session_ending)
+		if _watched.has_signal(&"pose_recentered") and _watched.is_connected(&"pose_recentered", _on_pose_recentred):
+			_watched.disconnect(&"pose_recentered", _on_pose_recentred)
 	_watched = interface
 	if _watched != null:
+		if _watched.has_signal(&"pose_recentered"):
+			_watched.connect(&"pose_recentered", _on_pose_recentred)
 		for signal_name: StringName in [&"session_stopping", &"session_loss_pending", &"instance_exiting"]:
 			if _watched.has_signal(signal_name):
 				_watched.connect(signal_name, _on_session_ending)
+
+
+## The headset's own recentre moved the tracking space under the user: the app's Recentre puts them back in it (T-313).
+func _on_pose_recentred() -> void:
+	_rig.recentre.call_deferred()
 
 
 func _on_session_ending() -> void:

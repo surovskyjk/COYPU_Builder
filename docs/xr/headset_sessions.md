@@ -19,7 +19,8 @@ account names, and no screenshot that shows either.
 - [ ] The laptop runs on mains power, with its power plan on performance, and nothing else heavy is running. It was
       switched on at least 15 minutes ago: a processor filled by other programs stops Builder for up to about 100 ms at a
       time (T-296, F445).
-- [ ] Builder is started in VR mode, `tools\run_dev.ps1 -VR`, with its console visible to the worker.
+- [ ] Builder is started normally, `tools\run_dev.ps1`, with its console visible to the worker: the restart in VR mode
+      is one of the checks. `tools\run_dev.ps1 -VR` starts in VR mode at once, if the restart fails.
 - [ ] The worker knows where the logs land: `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`.
 
 ## Session 1, the setup
@@ -35,6 +36,27 @@ account names, and no screenshot that shows either.
       on the table. For each, note whether it shows and whether it matters.
 - [ ] **The table-top's cost.** The proxy found the table-top's main thread the slowest part (the pointer's pick);
       watch the panel's timing at 1:500 and 1:2 000 while pointing at the model.
+
+**The first five minutes** (T-313). The user does this alone, with only the headset's own help; the worker watches the
+desktop's mirror and writes down every place where the user stops or asks:
+- [ ] **From the desktop.** *Enter VR* in a normal start says that the app must restart, asks about unsaved changes, and
+      comes back with the same project and view. VR begins by itself once the headset is on. With the headset
+      disconnected, the app says after the restart that the headset did not answer, and what to do.
+- [ ] **The hands.** A controller is seen in each hand, where the hand feels it, and at the same angle. Note whether it
+      is the headset's own model or the neutral one. A pressed button and the stick move or light up. A controller put
+      behind the back fades out, and the panel says so.
+- [ ] **The labels.** They are readable at arm's length, each line ends at the right button, and they go after 20 s.
+      Looking at a raised controller brings them back; X keeps them. Note any that cross or cover each other.
+- [ ] **The welcome.** The panel stands in front at eye height. The five steps of *Show me how* are done without help;
+      note the time and the step that took longest.
+- [ ] **The panel.** Y opens and closes it, and so does the turned palm. Note whether the menu button reaches the app or
+      the headset keeps it. *Put it here* and *To the wrist* work. Every button is hit at the first try; the text is
+      read without leaning in; the taps on hover and press are felt and are not too strong.
+- [ ] **Moving.** The ring shows where one will stand and the arrow which way one will face. A red ring gives its reason.
+      *Walk* from the cab stands the user beside the train. Holding Y for a second brings the user back from any mode.
+- [ ] **For everyone.** Seated: the eyes are at a standing person's height after *Recentre*. Left-handed: every button of
+      the table works mirrored. The three text sizes, the turning angles, and the darkening of the edges on and off.
+- [ ] **Leaving.** *Leave VR* on the panel and in the bar above the desktop's 3D view; *Recentre* in the bar.
 
 **The setup:**
 - [ ] The active runtime is the headset vendor's, and the link is the cable link. The user confirms both.

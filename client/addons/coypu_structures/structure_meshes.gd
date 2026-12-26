@@ -100,6 +100,11 @@ func refetch_on(alignment_id: String) -> void:
 			await _fetch(id, row)
 
 
+## The rows of `structure.list` the meshes were fetched for (T-313: the panel in VR lists the structures).
+func rows() -> Array:
+	return _rows.values()
+
+
 func structure_ids() -> PackedStringArray:
 	return PackedStringArray(_instances.keys())
 

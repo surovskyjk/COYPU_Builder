@@ -119,14 +119,8 @@ func enter(rig: XrRig, focus_at: PackedFloat64Array, sun: DirectionalLight3D) ->
 	if _world == null or not is_instance_valid(_world):
 		_world = rig.get_parent() as Node3D
 	Origin.shift_to(focus_at[0], focus_at[1], focus_at[2])
-	_room = Transform3D(Basis(Vector3.UP, rig.yaw()), Vector3.ZERO)
-	var head := rig.camera().transform
-	var forward := -head.basis.z
-	forward.y = 0.0
-	forward = forward.normalized() if forward.length_squared() > 1e-8 else Vector3.FORWARD
-	var in_room := Vector3(head.origin.x, 0.0, head.origin.z) + forward * DISTANCE_M + Vector3.UP * TOP_HEIGHT_M
-	var top := _room * in_room
-	_table_basis = _room.basis * Basis(Vector3.UP, atan2(-forward.x, -forward.z))
+	_room = Transform3D(Basis(Vector3.UP, rig.yaw()), Vector3.UP * rig.lift())
+	var top := _set_before(rig.camera().transform)
 	_gesture = TableGesture.new(focus_at, PackedFloat64Array([top.x, top.y, top.z]), 0.0, TableGesture.DEFAULT_DENOMINATOR)
 	_place_table(rig)
 	_sun = sun if sun != null and is_instance_valid(sun) else null
@@ -141,6 +135,30 @@ func enter(rig: XrRig, focus_at: PackedFloat64Array, sun: DirectionalLight3D) ->
 	_active = true
 	apply(rig)
 	refresh_shown(rig, 0.0)
+
+
+## Sets the table before the head again with the model as it is (T-313): Recentre, for a user who has walked away from it, turned round, or
+## sat down.
+func recentre(rig: XrRig) -> void:
+	if not _active:
+		return
+	_room.origin.y = rig.lift()
+	var top := _set_before(rig.camera().transform)
+	_gesture.table_top = PackedFloat64Array([top.x, top.y, top.z])
+	_gesture.release()
+	_place_table(rig)
+	apply(rig)
+
+
+## Where the table's top stands for the head at `head`: [constant DISTANCE_M] before it, [constant TOP_HEIGHT_M] above the room's floor,
+## turned to it.
+func _set_before(head: Transform3D) -> Vector3:
+	var at := _room * head
+	var forward := -at.basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length_squared() > 1e-8 else Vector3.FORWARD
+	_table_basis = Basis(Vector3.UP, atan2(-forward.x, -forward.z))
+	return Vector3(at.origin.x, TOP_HEIGHT_M, at.origin.z) + forward * DISTANCE_M
 
 
 ## Leaves the table-top: the world node's identity transform, every hidden node shown, the sun as it was, the table gone, and the viewer
@@ -167,7 +185,7 @@ func leave(rig: XrRig) -> void:
 	var yaw_now := atan2(-forward.x, -forward.z) - _gesture.yaw
 	var head := Basis(Vector3.UP, yaw_now) * rig.camera().position
 	var focus_at := _gesture.focus
-	rig.place_at(PackedFloat64Array([focus_at[0] - float(head.x), focus_at[1], focus_at[2] - float(head.z)]), yaw_now)
+	rig.place_at(PackedFloat64Array([focus_at[0] - float(head.x), focus_at[1] + rig.lift(), focus_at[2] - float(head.z)]), yaw_now)
 
 
 ## One frame of the gestures: the grips of both hands, read from `input` and taken to the room.

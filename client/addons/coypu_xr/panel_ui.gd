@@ -1,22 +1,22 @@
 class_name XrPanelUi
 extends Control
-## The controls of the wrist panel (T-238, contract 1; ADR 0026 §4), built in code for the panel's [SubViewport] of 1024 × 768 px. It owns
-## no behaviour: each control emits a signal, and the rig calls the same APIs the desktop does. Its texts go through `tr()` and its numbers
-## through [Fmt].
+## The controls of the panel in VR (T-238, contract 1; T-313, contract 4), built in code for the panel's [SubViewport] of 1024 × 768 px. It
+## owns no behaviour: each control emits a signal, and the rig calls the same APIs the desktop does. Its texts go through `tr()` and its
+## numbers through [Fmt].
 ##
-## - the playback: Play or Pause, slower and faster, with the current rate;
-## - the station jump: a number pad that types a chainage in km, and Go;
-## - the viewpoint: Cab, Walk and Table;
-## - the tools: Measure and Markup (T-239), whose page ([XrMarkupPanel]) covers the panel while a markup is made;
-## - the table's scale: the presets 1:200 to 1:5 000 and the scale in use, enabled in the table-top (T-238 B);
-## - the measurement: Clear and the distance with its horizontal part and its height difference (T-238 B);
-## - Recentre and Leave VR;
-## - a line with the last second's p99 of the GPU and CPU frame times.
+## Pages, one at a time, under a row of tabs:
+## - **Go**: Cab, Walk and Table; the playback; and the places of the line ([XrPlaces]), six at a time. Chainage opens the number pad;
+## - **Tools**: Measure and its result, Markup (T-239), and the scale of the model on the table;
+## - **Look**: the comfort and the reading choices ([constant CHOICES]), and the last second's frame times;
+## - **Help**: every button of both controllers in the present mode, from [XrActions], and Show me how.
+## The welcome and the steps of Show me how ([XrGuidePages]) and a markup's page ([XrMarkupPanel]) cover the whole panel.
+##
+## Under every page are Recentre and Leave VR, with a line of status: why a button is disabled while the ray is on it, or what is wrong.
 
 signal play_pressed()
 signal slower_pressed()
 signal faster_pressed()
-## Go was pressed with the chainage `station_m` typed, in metres.
+## Go was pressed with the chainage `station_m` typed, or a place was pressed, in metres.
 signal station_entered(station_m: float)
 ## A viewpoint button: `cab`, `walk` or `table`.
 signal viewpoint_pressed(viewpoint: StringName)
@@ -30,122 +30,108 @@ signal clear_pressed()
 signal scale_chosen(denominator: int)
 ## Markup was pressed: it switches markups on or off (T-239).
 signal markup_pressed()
+## A comfort or reading choice was pressed, one of [constant CHOICES]: it goes to its next value.
+signal choice_pressed(choice: StringName)
+## The panel is to stand in the room, or to go back to the wrist.
+signal place_pressed()
+signal show_me_pressed()
+## The ray came onto a button that can be pressed, and a button was pressed: the hand feels both.
+signal hovered()
+signal pressed_any()
 
-const SIZE_PX := Vector2i(1024, 768)
-const FONT_PX := 30
-const BUTTON_PX := Vector2(132, 66)
-const MARGIN_PX := 18
-## The longest chainage the pad takes, in characters.
-const ENTRY_MAX := 8
+const SIZE_PX := XrPanelStyle.SIZE_PX
 const CAB := &"cab"
 const WALK := &"walk"
 const TABLE := &"table"
-const READOUT_FONT_PX := 24
-const BACKGROUND := Color(0.08, 0.09, 0.11, 0.92)
-const HIGHLIGHT := Color(0.25, 0.85, 1.0)
+const GO := &"go"
+const KEYPAD := &"keypad"
+const TOOLS := &"tools"
+const LOOK := &"look"
+const HELP := &"help"
+const TABS: Array[StringName] = [GO, TOOLS, LOOK, HELP]
+## The longest chainage the pad takes, in characters.
+const ENTRY_MAX := 8
+const PLACES_SHOWN := 6
+## The choices of Look and of the welcome: each button shows its value and goes to the next one.
+const TURN := &"turn"
+const VIGNETTE := &"vignette"
+const HAND := &"hand"
+const POSTURE := &"posture"
+const TEXT_SIZE := &"text_size"
+const LABELS := &"labels"
+const CHOICES: Array[StringName] = [TURN, VIGNETTE, HAND, POSTURE, TEXT_SIZE, LABELS]
 
 var _entry := ""
 var _buttons := {}  # node name -> Button
+var _pages := {}  # page -> its Control
+var _page := GO
+var _header: HBoxContainer
+var _footer: HBoxContainer
 var _rate: Label
 var _station: Label
 var _timing: Label
 var _scale: Label
 var _readout: Label
+var _status: Label
+var _status_kept := ""
+var _reason := ""
+var _places: Array[Dictionary] = []
+var _places_from := 0
+var _places_count: Label
+var _help_title: Label
+var _help_columns := {}  # side -> its VBoxContainer
+var _help_key := ""
+var _choice_buttons := {}  # choice -> the buttons that show it
 var _viewpoint := &""
-var _marked := false
 var _scale_shown := -1.0
 var _scale_enabled := true
 var _measuring := false
-var _measure_marked := false
 var _markup := false
 var _markup_page := XrMarkupPanel.new()
+var _guide_pages: XrGuidePages
 
 
 func _init() -> void:
 	name = "XrPanelUi"
 	size = Vector2(SIZE_PX)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var theme_here := Theme.new()
-	theme_here.default_font_size = FONT_PX
-	theme = theme_here
+	theme = XrPanelStyle.theme()
 	var background := ColorRect.new()
 	background.name = "Background"
-	background.color = BACKGROUND
+	background.color = XrPanelStyle.BACKGROUND
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
-	var margin := MarginContainer.new()
-	margin.name = "Margin"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, MARGIN_PX)
-	add_child(margin)
-	var rows := VBoxContainer.new()
-	rows.name = "Rows"
-	rows.add_theme_constant_override(&"separation", 10)
-	margin.add_child(rows)
-
-	var transport := _strip(rows, "Transport")
-	_button(transport, "Play", tr("Play"), play_pressed.emit)
-	_button(transport, "Slower", "−", slower_pressed.emit)
-	_rate = _label(transport, "Rate")
-	_rate.custom_minimum_size = Vector2(110, 0)
-	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_button(transport, "Faster", "+", faster_pressed.emit)
-
-	var station := _strip(rows, "StationRow")
-	var pad := GridContainer.new()
-	pad.name = "Pad"
-	pad.columns = 3
-	station.add_child(pad)
-	for key: String in ["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0"]:
-		_button(pad, "Key" + ("Point" if key == "." else key), Fmt.number(0.5, 1).substr(1, 1) if key == "." else key, _type.bind(key))
-	_button(pad, "Back", "⌫", _back)
-	var entry := VBoxContainer.new()
-	entry.name = "Entry"
-	station.add_child(entry)
-	_label(entry, "StationCaption").text = tr("Station")
-	_station = _label(entry, "StationEntry")
-	_station.custom_minimum_size = Vector2(300, 0)
-	_button(entry, "Go", tr("Go"), _go)
-
-	var views := _strip(rows, "Viewpoints")
-	_button(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
-	_button(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
-	_button(views, "Table", tr("Table", "table-top"), viewpoint_pressed.emit.bind(TABLE))
-	_button(views, "Measure", tr("Measure"), measure_pressed.emit)
-	_button(views, "Markup", tr("Markup"), markup_pressed.emit)
-
-	var scales := _strip(rows, "Scales")
-	for preset: int in TableGesture.PRESETS:
-		_button(scales, "Scale%d" % preset, scale_text(preset), scale_chosen.emit.bind(preset))
-	_scale = _label(scales, "Scale")
-	_scale.custom_minimum_size = Vector2(150, 0)
-	_scale.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var measuring := _strip(rows, "Measurement")
-	_button(measuring, "Clear", tr("Clear"), clear_pressed.emit)
-	_readout = _label(measuring, "Readout")
-	_readout.add_theme_font_size_override(&"font_size", READOUT_FONT_PX)
-
-	var session := _strip(rows, "Session")
-	_button(session, "Recentre", tr("Recentre"), recentre_pressed.emit)
-	_button(session, "LeaveVr", tr("Leave VR"), leave_pressed.emit)
-
-	_timing = _label(rows, "Timing")
+	_build_header()
+	_build_footer()
+	_build_go()
+	_build_keypad()
+	_build_tools()
+	_build_look()
+	_build_help()
+	_guide_pages = XrGuidePages.new(self)
+	add_child(_guide_pages)
 	# The markup page covers the controls while a markup is made (T-239).
 	add_child(_markup_page)
+	for control: Button in _markup_page.buttons():
+		_feel(control)
+	show_page(GO)
 	set_rate(1.0)
 	set_timing({})
 	set_table_scale(TableGesture.DEFAULT_DENOMINATOR, false)
 	set_measuring(false, "")
+	set_places([])
 	_show_entry()
 
 
-## The button named `button_name` (`Play`, `Slower`, `Faster`, `Key0` … `Key9`, `KeyPoint`, `Back`, `Go`, `Cab`, `Walk`, `Table`,
-## `Measure`, `Markup`, `Scale200` … `Scale5000`, `Clear`, `Recentre`, `LeaveVr`), or null.
+## The button named `button_name`, or null. Every button of every page has a name: `Play`, `Cab`, `Key0` … `Key9`, `Measure`, `Scale200`,
+## `Recentre`, `TabHelp`, `Place0` … `Place5`, `WelcomeWalk` and so on.
 func button(button_name: String) -> Button:
 	return _buttons.get(button_name)
+
+
+func button_names() -> Array:
+	return _buttons.keys()
 
 
 ## The centre of the control `control_name`, in the panel's pixels.
@@ -154,6 +140,33 @@ func centre_of(control_name: String) -> Vector2:
 	if control == null:
 		return Vector2(-1.0, -1.0)
 	return control.get_global_rect().get_center()
+
+
+## The pages: which one shows, and showing one. An open guide's page stays above it.
+func page() -> StringName:
+	return _page
+
+
+func show_page(wanted: StringName) -> void:
+	if not _pages.has(wanted):
+		return
+	_page = wanted
+	for key: StringName in _pages:
+		(_pages[key] as Control).visible = key == wanted
+	for tab in TABS:
+		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD)
+
+
+## Shows the page that holds the button `button_name`, as a user who looks for it would.
+func reveal(button_name: String) -> void:
+	for key: StringName in _pages:
+		if (_pages[key] as Control).is_ancestor_of(_buttons.get(button_name)):
+			show_page(key)
+
+
+## The pages of the welcome and of Show me how.
+func guide_pages() -> XrGuidePages:
+	return _guide_pages
 
 
 func set_playing(playing: bool) -> void:
@@ -174,24 +187,23 @@ func rate_text() -> String:
 	return _rate.text
 
 
-## Enables the Cab button, or disables it with the sentence `reason` as its tooltip.
+## Enables the playback's buttons while a run is bound.
+func set_playback_enabled(enabled: bool) -> void:
+	for key: String in ["Play", "Slower", "Faster"]:
+		_enable(_buttons[key], enabled, tr("There is no run to play. Load a run on the desktop first."))
+
+
+## Enables the Cab button, or disables it with the sentence `reason`.
 func set_cab_enabled(enabled: bool, reason: String = "") -> void:
-	var cab: Button = _buttons["Cab"]
-	var tip := "" if enabled else reason
-	if cab.disabled == enabled or cab.tooltip_text != tip:
-		cab.disabled = not enabled
-		cab.tooltip_text = tip
+	_enable(_buttons["Cab"], enabled, reason)
+	_guide_pages.set_cab_enabled(enabled, reason)
 
 
-## Marks the viewpoint in use: `cab`, `walk`, or empty for none.
+## Marks the viewpoint in use: `cab`, `walk`, `table`, or empty for none.
 func set_viewpoint(viewpoint: StringName) -> void:
-	if viewpoint == _viewpoint and _marked:
-		return
 	_viewpoint = viewpoint
-	_marked = true
 	for key: String in ["Cab", "Walk", "Table"]:
-		var chosen := StringName(key.to_lower()) == viewpoint
-		(_buttons[key] as Button).add_theme_color_override(&"font_color", HIGHLIGHT if chosen else Color.WHITE)
+		XrPanelStyle.mark(_buttons[key], StringName(key.to_lower()) == viewpoint)
 
 
 func viewpoint() -> StringName:
@@ -211,9 +223,7 @@ func set_table_scale(denominator: float, enabled: bool) -> void:
 	if enabled != _scale_enabled:
 		_scale_enabled = enabled
 		for preset: int in TableGesture.PRESETS:
-			var button: Button = _buttons["Scale%d" % preset]
-			button.disabled = not enabled
-			button.tooltip_text = "" if enabled else tr("The scale is for the table-top. Press Table first.")
+			_enable(_buttons["Scale%d" % preset], enabled, tr("The scale is for the table-top. Press Table first."))
 
 
 func scale_shown() -> String:
@@ -222,10 +232,8 @@ func scale_shown() -> String:
 
 ## Marks Measure while measuring is on, and shows `readout`: the measurement, or what to do next.
 func set_measuring(on: bool, readout: String) -> void:
-	if on != _measuring or not _measure_marked:
-		_measuring = on
-		_measure_marked = true
-		(_buttons["Measure"] as Button).add_theme_color_override(&"font_color", HIGHLIGHT if on else Color.WHITE)
+	_measuring = on
+	XrPanelStyle.mark(_buttons["Measure"], on)
 	if _readout.text != readout:
 		_readout.text = readout
 
@@ -237,7 +245,7 @@ func is_measuring() -> bool:
 ## Marks Markup while markups are on (T-239).
 func set_markup(on: bool) -> void:
 	_markup = on
-	(_buttons["Markup"] as Button).add_theme_color_override(&"font_color", HIGHLIGHT if on else Color.WHITE)
+	XrPanelStyle.mark(_buttons["Markup"], on)
 
 
 func is_markup_on() -> bool:
@@ -269,6 +277,305 @@ func entry() -> String:
 	return _entry
 
 
+## The places of Go, each as [method XrPlaces.gather] gives it. The list starts at its first page when it changes.
+func set_places(places: Array[Dictionary]) -> void:
+	if places == _places and not places.is_empty():
+		return
+	_places = places.duplicate()
+	_places_from = 0
+	_show_places()
+
+
+## The texts of the places shown now.
+func shown_places() -> PackedStringArray:
+	var out := PackedStringArray()
+	for index in PLACES_SHOWN:
+		var button_here: Button = _buttons["Place%d" % index]
+		if button_here.visible:
+			out.append(button_here.text)
+	return out
+
+
+## Shows the value of each choice, `{choice: text}`, on every button that has it.
+func set_choices(values: Dictionary) -> void:
+	for choice: StringName in values:
+		for shown: Button in _choice_buttons.get(choice, []):
+			if shown.text != String(values[choice]):
+				shown.text = String(values[choice])
+
+
+## Whether the panel stands in the room, for the caption of its button.
+func set_placed(placed: bool) -> void:
+	(_buttons["Place"] as Button).text = tr("To the wrist") if placed else tr("Put it here")
+
+
+## The line at the panel's foot while no reason of a button is shown: a controller that is not seen, for instance. Empty for none.
+func set_status(text: String) -> void:
+	_status_kept = text
+	_show_status()
+
+
+func status_text() -> String:
+	return _status.text
+
+
+## Fills Help for the present mode: what each button of each controller does.
+func set_help(mode: XrRig.Mode, pointing: StringName, tool: StringName) -> void:
+	var key := "%d %s %s" % [mode, pointing, tool]
+	if key == _help_key:
+		return
+	_help_key = key
+	_help_title.text = mode_title(mode)
+	for side: StringName in _help_columns:
+		var column: VBoxContainer = _help_columns[side]
+		for child in column.get_children():
+			column.remove_child(child)
+			child.free()
+		var head := label_in(column, "Head")
+		head.text = XrActions.side_name(side)
+		head.add_theme_color_override(&"font_color", XrPanelStyle.HIGHLIGHT)
+		for row in XrActions.rows(mode, side, pointing, tool):
+			var line := note_in(column, String(row["id"]))
+			line.text = tr("%s: %s") % [XrActions.control_name(row["control"], side), XrActions.sentence(row["id"])]
+
+
+func help_text(side: StringName) -> String:
+	var out := PackedStringArray()
+	for child: Label in (_help_columns[side] as VBoxContainer).get_children():
+		out.append(child.text)
+	return "\n".join(out)
+
+
+static func mode_title(mode: XrRig.Mode) -> String:
+	match mode:
+		XrRig.Mode.CAB:
+			return TranslationServer.translate("In the cab")
+		XrRig.Mode.WALK:
+			return TranslationServer.translate("Walking")
+		XrRig.Mode.TABLE:
+			return TranslationServer.translate("The model on the table")
+	return TranslationServer.translate("Before you choose where to go")
+
+
+# --- building -----------------------------------------------------------------------------------------------------------------------
+
+## A row of controls. The pages of the guide build with these four too.
+func strip_in(parent: Control, row_name: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = row_name
+	row.add_theme_constant_override(&"separation", XrPanelStyle.GAP_PX)
+	parent.add_child(row)
+	return row
+
+
+func label_in(parent: Control, label_name: String) -> Label:
+	var label := Label.new()
+	label.name = label_name
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	parent.add_child(label)
+	return label
+
+
+## A line of smaller text that wraps.
+func note_in(parent: Control, label_name: String) -> Label:
+	var note := label_in(parent, label_name)
+	note.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return note
+
+
+## A button that fills its row, at least [constant XrPanelStyle.BUTTON_PX].
+func button_in(parent: Control, button_name: String, caption: String, action: Callable, least := XrPanelStyle.BUTTON_PX) -> Button:
+	var made := XrPanelStyle.PanelButton.new()
+	made.name = button_name
+	made.text = caption
+	made.custom_minimum_size = least
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	made.focus_mode = Control.FOCUS_NONE
+	made.clip_text = true
+	made.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	made.pressed.connect(action)
+	parent.add_child(made)
+	_buttons[button_name] = made
+	_feel(made)
+	return made
+
+
+## A button that shows and changes `choice`.
+func choice_in(parent: Control, prefix: String, choice: StringName) -> Button:
+	var made := button_in(parent, prefix + String(choice).to_pascal_case(), "", choice_pressed.emit.bind(choice))
+	if not _choice_buttons.has(choice):
+		_choice_buttons[choice] = []
+	(_choice_buttons[choice] as Array).append(made)
+	return made
+
+
+## A page over the whole panel or between the tabs and the foot, as a column.
+static func column_of(page: Control, page_name: String, top_px: float, bottom_px: float) -> VBoxContainer:
+	page.name = page_name
+	page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.name = "Rows"
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	column.offset_left = XrPanelStyle.MARGIN_PX
+	column.offset_right = -XrPanelStyle.MARGIN_PX
+	column.offset_top = top_px
+	column.offset_bottom = -bottom_px
+	column.add_theme_constant_override(&"separation", XrPanelStyle.GAP_PX)
+	page.add_child(column)
+	return column
+
+
+func _build_header() -> void:
+	_header = _bar("Header", Control.PRESET_TOP_WIDE)
+	var captions := {GO: tr("Go", "the panel's page of places"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
+	for tab in TABS:
+		button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab))
+	button_in(_header, "Place", tr("Put it here"), place_pressed.emit, Vector2(230, XrPanelStyle.BUTTON_PX.y))
+
+
+func _build_footer() -> void:
+	_footer = _bar("Footer", Control.PRESET_BOTTOM_WIDE)
+	button_in(_footer, "Recentre", tr("Recentre"), recentre_pressed.emit, Vector2(210, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	button_in(_footer, "LeaveVr", tr("Leave VR"), leave_pressed.emit, Vector2(210, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	_status = note_in(_footer, "Status")
+	_status.max_lines_visible = 2
+	_status.custom_minimum_size = Vector2(0, XrPanelStyle.BUTTON_PX.y)
+	_status.add_theme_constant_override(&"line_spacing", -4)
+	_status.add_theme_color_override(&"font_color", XrPanelStyle.WARNING)
+
+
+func _bar(bar_name: String, preset: Control.LayoutPreset) -> HBoxContainer:
+	var bar := strip_in(self, bar_name)
+	bar.set_anchors_preset(preset)
+	var top := preset == Control.PRESET_TOP_WIDE
+	bar.offset_left = XrPanelStyle.MARGIN_PX
+	bar.offset_right = -XrPanelStyle.MARGIN_PX
+	bar.offset_top = XrPanelStyle.MARGIN_PX if top else -XrPanelStyle.MARGIN_PX - XrPanelStyle.BUTTON_PX.y
+	bar.offset_bottom = bar.offset_top + XrPanelStyle.BUTTON_PX.y
+	return bar
+
+
+func _add_page(key: StringName, page_name: String) -> VBoxContainer:
+	var page := Control.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(page)
+	_pages[key] = page
+	var edge := XrPanelStyle.MARGIN_PX + XrPanelStyle.BUTTON_PX.y + 16.0
+	return column_of(page, page_name, edge, edge)
+
+
+func _build_go() -> void:
+	var rows := _add_page(GO, "GoPage")
+	var views := strip_in(rows, "Viewpoints")
+	button_in(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
+	button_in(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
+	button_in(views, "Table", tr("Table", "table-top"), viewpoint_pressed.emit.bind(TABLE))
+	var transport := strip_in(rows, "Transport")
+	button_in(transport, "Play", tr("Play"), play_pressed.emit)
+	button_in(transport, "Slower", "−", slower_pressed.emit)
+	_rate = label_in(transport, "Rate")
+	_rate.custom_minimum_size = Vector2(110, 0)
+	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button_in(transport, "Faster", "+", faster_pressed.emit)
+	button_in(transport, "Chainage", tr("Chainage…"), show_page.bind(KEYPAD), Vector2(240, XrPanelStyle.BUTTON_PX.y))
+	var heading := strip_in(rows, "PlacesHeading")
+	_places_count = label_in(heading, "PlacesCount")
+	_places_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for turn: Array in [["PlacesBack", "‹", -1], ["PlacesNext", "›", 1]]:
+		button_in(heading, turn[0], turn[1], _turn_places.bind(turn[2])).size_flags_horizontal = 0
+	var grid := GridContainer.new()
+	grid.name = "Places"
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
+	grid.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
+	rows.add_child(grid)
+	for index in PLACES_SHOWN:
+		var place := button_in(grid, "Place%d" % index, "", _go_to_place.bind(index), Vector2(480, XrPanelStyle.BUTTON_PX.y))
+		place.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		place.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
+
+
+func _build_keypad() -> void:
+	var rows := _add_page(KEYPAD, "KeypadPage")
+	var station := strip_in(rows, "StationRow")
+	var pad := GridContainer.new()
+	pad.name = "Pad"
+	pad.columns = 3
+	pad.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
+	pad.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
+	station.add_child(pad)
+	for key: String in ["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0"]:
+		button_in(pad, "Key" + ("Point" if key == "." else key), Fmt.number(0.5, 1).substr(1, 1) if key == "." else key, _type.bind(key))
+	button_in(pad, "Back", "⌫", _back)
+	var typed := VBoxContainer.new()
+	typed.name = "Entry"
+	typed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	typed.add_theme_constant_override(&"separation", 14)
+	station.add_child(typed)
+	label_in(typed, "StationCaption").text = tr("Chainage in kilometres")
+	_station = label_in(typed, "StationEntry")
+	_station.add_theme_font_size_override(&"font_size", XrPanelStyle.TITLE_PX)
+	button_in(typed, "Go", tr("Go"), _go)
+	button_in(typed, "Places", tr("Places"), show_page.bind(GO))
+
+
+func _build_tools() -> void:
+	var rows := _add_page(TOOLS, "ToolsPage")
+	var measuring := strip_in(rows, "Measuring")
+	button_in(measuring, "Measure", tr("Measure"), measure_pressed.emit)
+	button_in(measuring, "Clear", tr("Clear"), clear_pressed.emit)
+	_readout = note_in(rows, "Readout")
+	_readout.custom_minimum_size = Vector2(0, 90)
+	var markups := strip_in(rows, "Markups")
+	button_in(markups, "Markup", tr("Markup"), markup_pressed.emit, Vector2(320, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	note_in(markups, "MarkupNote").text = tr("Marks a place or an object as a review topic.")
+	var heading := strip_in(rows, "ScaleHeading")
+	label_in(heading, "ScaleCaption").text = tr("Scale of the model on the table")
+	_scale = label_in(heading, "Scale")
+	_scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scale.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_scale.add_theme_color_override(&"font_color", XrPanelStyle.HIGHLIGHT)
+	var scales := strip_in(rows, "Scales")
+	for preset: int in TableGesture.PRESETS:
+		button_in(scales, "Scale%d" % preset, scale_text(preset), scale_chosen.emit.bind(preset))
+
+
+func _build_look() -> void:
+	var rows := _add_page(LOOK, "LookPage")
+	var grid := GridContainer.new()
+	grid.name = "Choices"
+	grid.columns = 2
+	grid.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
+	grid.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
+	rows.add_child(grid)
+	for choice in CHOICES:
+		choice_in(grid, "Look", choice)
+	note_in(rows, "SeatedNote").text = tr("Sitting raises your eyes to the height of a standing person.")
+	_timing = note_in(rows, "Timing")
+	_timing.add_theme_color_override(&"font_color", XrPanelStyle.DIM)
+
+
+func _build_help() -> void:
+	var rows := _add_page(HELP, "HelpPage")
+	var heading := strip_in(rows, "HelpHeading")
+	_help_title = label_in(heading, "HelpTitle")
+	_help_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button_in(heading, "ShowMe", tr("Show me how"), show_me_pressed.emit, Vector2(350, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	var columns := strip_in(rows, "Columns")
+	for side in XrInput.SIDES:
+		var column := VBoxContainer.new()
+		column.name = "Left" if side == XrInput.LEFT else "Right"
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.size_flags_stretch_ratio = 1.0
+		column.add_theme_constant_override(&"separation", 6)
+		columns.add_child(column)
+		_help_columns[side] = column
+
+
+# --- behaviour of the controls themselves -------------------------------------------------------------------------------------------
+
 func _type(key: String) -> void:
 	if _entry.length() >= ENTRY_MAX or (key == "." and _entry.contains(".")):
 		return
@@ -295,30 +602,54 @@ func _show_entry() -> void:
 	_station.text = tr("km %s") % (_entry.replace(".", separator) if not _entry.is_empty() else "–")
 
 
-func _strip(parent: Control, row_name: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.name = row_name
-	row.add_theme_constant_override(&"separation", 10)
-	parent.add_child(row)
-	return row
+func _turn_places(by: int) -> void:
+	_places_from = clampi(_places_from + by * PLACES_SHOWN, 0, maxi(0, (_places.size() - 1) / PLACES_SHOWN * PLACES_SHOWN))
+	_show_places()
 
 
-func _label(parent: Control, label_name: String) -> Label:
-	var label := Label.new()
-	label.name = label_name
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	parent.add_child(label)
-	return label
+func _go_to_place(index: int) -> void:
+	if _places_from + index < _places.size():
+		station_entered.emit(float(_places[_places_from + index]["station_m"]))
 
 
-func _button(parent: Control, button_name: String, caption: String, action: Callable) -> Button:
-	var made := Button.new()
-	made.name = button_name
-	made.text = caption
-	made.custom_minimum_size = BUTTON_PX
-	made.focus_mode = Control.FOCUS_NONE
-	if action.is_valid():
-		made.pressed.connect(action)
-	parent.add_child(made)
-	_buttons[button_name] = made
-	return made
+func _show_places() -> void:
+	for index in PLACES_SHOWN:
+		var shown: Button = _buttons["Place%d" % index]
+		var there := _places_from + index < _places.size()
+		shown.visible = there
+		if there:
+			var place := _places[_places_from + index]
+			shown.text = tr("%s, %s") % [String(place["name"]), Fmt.station(float(place["station_m"]))]
+	_places_count.text = tr("No places: load an alignment on the desktop first.") if _places.is_empty() else tr("Places %s to %s of %s") % [
+		Fmt.count(_places_from + 1), Fmt.count(mini(_places_from + PLACES_SHOWN, _places.size())), Fmt.count(_places.size())]
+	for turn: String in ["PlacesBack", "PlacesNext"]:
+		(_buttons[turn] as Button).visible = _places.size() > PLACES_SHOWN
+	(_buttons["PlacesBack"] as Button).disabled = _places_from == 0
+	(_buttons["PlacesNext"] as Button).disabled = _places_from + PLACES_SHOWN >= _places.size()
+
+
+static func _enable(control: Button, enabled: bool, reason: String) -> void:
+	var tip := "" if enabled else reason
+	if control.disabled == enabled or control.tooltip_text != tip:
+		control.disabled = not enabled
+		control.tooltip_text = tip
+
+
+## The ray on a button is felt in the hand when it can be pressed, and shows why it cannot when it cannot.
+func _feel(control: Button) -> void:
+	control.mouse_entered.connect(func() -> void:
+		_reason = control.tooltip_text if control.disabled else ""
+		_show_status()
+		if not control.disabled:
+			hovered.emit())
+	control.mouse_exited.connect(func() -> void:
+		_reason = ""
+		_show_status())
+	control.pressed.connect(pressed_any.emit)
+
+
+func _show_status() -> void:
+	var text := _reason if not _reason.is_empty() else _status_kept
+	if _status.text != text:
+		_status.text = text
+	_guide_pages.set_status(text)

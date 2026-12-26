@@ -413,8 +413,9 @@ func test_b_vr_teleports_onto_a_platform_of_the_new_station() -> void:
 	var truth := Origin.render_to_base((found["hit"] as Dictionary)["position"])
 	var teleports := _rig().walk().teleport_count()
 	_mock.set_hand(XrInput.RIGHT, aim, aim)
+	# The walk has just begun: the stick is first seen at rest, then pushed.
 	for frame in 40:
-		_mock.set_axis(XrInput.RIGHT, XrInput.STICK, Vector2(0.0, 1.0 if frame < 30 else 0.0))
+		_mock.set_axis(XrInput.RIGHT, XrInput.STICK, Vector2(0.0, 1.0 if frame > 0 and frame < 30 else 0.0))
 		_rig().advance(_DT)
 		await get_tree().process_frame
 	assert_int(_rig().walk().teleport_count()).append_failure_message("the thumbstick made no teleport").is_equal(teleports + 1)

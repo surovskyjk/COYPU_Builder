@@ -22,6 +22,12 @@ extends XROrigin3D
 ## the world frame. The render origin then follows the focus ([method viewpoint_render]), and the streaming layers choose their tiles
 ## from the head mapped into the world ([method stream_camera]). With Measure on, the right trigger at the scene sets the measuring
 ## points from the pointer's float64 hit.
+##
+## T-313 makes it explain itself: the controllers are drawn in the hands ([XrHandModel], or the runtime's own, [XrRuntimeModels]) with
+## what each button does beside it ([XrButtonLabels], from [XrActions]), and the welcome and Show me how ([XrGuide]) stand on the panel.
+## The hands have roles, `pointing` and `holding` ([XrInput]), which swap for a left-handed user. The menu button, or the holding hand's
+## upper button, opens and closes the panel; held for [constant HOLD_S] it recentres, which brings the user back to a good position in
+## every mode ([method recentre]). A seated user's eyes are raised to a standing height ([method lift]).
 
 ## The mode changed.
 signal mode_changed(mode: Mode)
@@ -46,6 +52,18 @@ const CAB_NO_RUN := "xr.cab_no_run"
 const MODE_NAMES := {Mode.NONE: &"", Mode.CAB: XrPanelUi.CAB, Mode.WALK: XrPanelUi.WALK, Mode.TABLE: XrPanelUi.TABLE}
 ## The panel's timing line is read from the monitor this often, and only while the panel shows.
 const TIMING_REFRESH_S := 0.5
+## Held this long, the button that opens the panel recentres instead.
+const HOLD_S := 0.8
+## The eyes of a standing person above the floor, which a seated user's are raised to, and the least a lift is ever for: a head lower than
+## [constant LOST_HEAD_M] when a standing user recentres means that the runtime does not know the floor.
+const STANDING_EYE_M := 1.65
+const LOST_HEAD_M := 0.7
+const MAX_LIFT_M := 1.4
+## The vibrations: `[amplitude, seconds]` for the ray coming onto a button, a press, and a thing done.
+const BUZZ_HOVER := [0.15, 0.012]
+const BUZZ_PRESS := [0.45, 0.03]
+const BUZZ_DONE := [0.6, 0.12]
+const HAPTIC := "haptic"
 
 ## The review mode.
 var mode := Mode.NONE
@@ -80,6 +98,22 @@ var _playback: PlaybackController
 var _table: AlignmentTable
 var _monitor: FrameTimingMonitor
 var _since_timing := INF
+var _settings: UserSettings
+var _models := {}  # side -> XrHandModel
+var _runtime_models := XrRuntimeModels.new()
+var _labels := XrButtonLabels.new()
+var _guide := XrGuide.new()
+var _lift := 0.0
+var _turns := 0
+var _held_s := 0.0
+var _hold_done := false
+var _entry_anchor := PackedFloat64Array()
+var _entry_yaw := 0.0
+var _seated := false
+var _settle := false  # VR has just begun, and the head has not been seen yet
+var _welcome := false
+var _places := Callable()
+var _line := Callable()
 
 
 func _init() -> void:
@@ -100,6 +134,13 @@ func _init() -> void:
 	_vignette = _eye_quad("Vignette", VIGNETTE_DISTANCE_M, preload("res://addons/coypu_xr/vignette.gdshader"))
 	_fade = _eye_quad("Fade", FADE_DISTANCE_M, null)
 	_comfort = XrComfort.new()
+	for side: StringName in [LEFT, RIGHT]:
+		var model := XrHandModel.new(side)
+		add_child(model)
+		_models[side] = model
+	_runtime_models.name = "RuntimeModels"
+	add_child(_runtime_models)
+	add_child(_labels)
 	add_child(_panel)
 	add_child(_pointer)
 	add_child(_arc)
@@ -279,6 +320,7 @@ func bind_subject(trainset: TrainsetNode, playback: PlaybackController, table: A
 	_table = table
 	if mode == Mode.CAB and not XrCabMode.available(_playback, _subject):
 		set_mode(Mode.NONE)
+	refresh_places()
 	_refresh_panel()
 
 
@@ -290,7 +332,10 @@ func playback() -> PlaybackController:
 	return _playback
 
 
+## The frame table VR's places and chainages are on: the bound run's, or without a run the drawn line's.
 func table() -> AlignmentTable:
+	if _table == null and _line.is_valid():
+		return _line.call()
 	return _table
 
 
@@ -339,6 +384,8 @@ func set_mode(wanted: Mode) -> bool:
 	if wanted != Mode.TABLE:
 		set_marker_scale(1.0)
 	_comfort.reset_motion()
+	_labels.restart()
+	refresh_places()
 	_refresh_panel()
 	mode_changed.emit(mode)
 	return true
@@ -353,24 +400,60 @@ func table_focus(from_mode: Mode) -> PackedFloat64Array:
 	return PackedFloat64Array([head[0], XrWalkMode.ground_below(self, head), head[2]])
 
 
-## Recentres the view: in the cab the head goes back to the eye point, facing the direction of travel (contract 4). The other modes
-## leave the user where they stand.
+## The one way back from a lost or odd position (T-313, contract 5), in every mode:
+## - in the cab the head goes back to the eye point, facing the direction of travel (T-238, contract 4);
+## - in the walk the user stands on the ground under them, or where they last stood when there is none;
+## - on the table-top the table stands before the user again;
+## - in no mode the user is back where VR was entered.
+## A seated user's eyes are raised anew from where the head is now, and a panel in the room comes back before the user.
 func recentre() -> void:
-	if mode == Mode.CAB:
-		_cab.recentre(self)
+	_measure_lift()
+	match mode:
+		Mode.CAB:
+			_cab.recentre(self)
+		Mode.WALK:
+			_recentre_walk()
+		Mode.TABLE:
+			_table_mode.recentre(self)
+		Mode.NONE:
+			if _entry_anchor.size() == 3:
+				_return_to_entry()
+	if _panel.is_placed():
+		_panel.place_in_room(_camera.transform, XrWristPanel.WELCOME_M if _guide.is_open() else XrWristPanel.ROOM_M)
+	buzz(_input.holding, BUZZ_DONE)
 
 
-## A station jump from the panel: the train seeks to it in the cab, the walk teleports beside the track there, and the table-top shows
-## the track there at the table's centre.
+func _recentre_walk() -> void:
+	var head := head_position64()
+	var spot := _walk.last_spot()
+	if not XrWalkMode.hit_below(self, head).is_empty():
+		spot = PackedFloat64Array([head[0], XrWalkMode.ground_below(self, head), head[2]])
+	if spot.size() == 3:
+		_walk.teleport_to(self, spot)
+
+
+func _return_to_entry() -> void:
+	var head := _camera.transform
+	var forward := -head.basis.z
+	var yaw_now := _entry_yaw - atan2(-forward.x, -forward.z)
+	var offset := Basis(Vector3.UP, yaw_now) * Vector3(head.origin.x, 0.0, head.origin.z)
+	place_at(PackedFloat64Array([_entry_anchor[0] - float(offset.x), _entry_anchor[1] + _lift, _entry_anchor[2] - float(offset.z)]), yaw_now)
+
+
+## A station jump from the panel: the train seeks to it in the cab, the walk teleports beside the track there, and the table-top shows the
+## track there at the table's centre. From no mode the walk begins there (T-313).
 func station_jump(station_m: float) -> void:
+	var line := table()
+	if mode == Mode.NONE and line != null and line.row_count() >= 2:
+		set_mode(Mode.WALK)
 	match mode:
 		Mode.CAB:
 			_cab.station_jump(self, station_m)
 		Mode.WALK:
 			_walk.station_jump(self, station_m)
 		Mode.TABLE:
-			if _table != null and _table.row_count() >= 2:
-				_table_mode.move_focus(self, _table.position64_at(clampf(station_m, _table.station_start(), _table.station_end())))
+			if line != null and line.row_count() >= 2:
+				_table_mode.move_focus(self, line.position64_at(clampf(station_m, line.station_start(), line.station_end())))
 
 
 ## Places the origin at `anchor` (float64, Godot axes relative to the base point) turned `yaw_rad` about the vertical (contract 3). It
@@ -442,6 +525,7 @@ func motion_position64() -> PackedFloat64Array:
 ## Turns the rig by `angle_rad` about the vertical through the head (contract 6): the head keeps its place in the world, and the origin
 ## moves around it. Positive turns to the left, as a yaw does. In the cab the seat turns instead, about the head, as the train rides on.
 func turn_about_head(angle_rad: float) -> void:
+	_turns += 1
 	if mode == Mode.TABLE:
 		_table_mode.turn(self, angle_rad)
 		return
@@ -483,11 +567,14 @@ func fade() -> float:
 
 
 ## One frame of the rig: the inputs, the panel, the mode (the cab's ride, the walk's arc or the table's gestures), the comfort turns and
-## vignette, the pointer and the measuring, then the origin's follow (contract 3). In the table-top the model is drawn again after a
-## shift, and the nodes beyond its footprint are hidden. The session calls it from `_process` while the rig is active; a test calls it
-## directly.
+## vignette, the pointer and the measuring, the controllers and their labels, then the origin's follow (contract 3). In the table-top the
+## model is drawn again after a shift, and the nodes beyond its footprint are hidden. The session calls it from `_process` while the rig is
+## active; a test calls it directly.
 func advance(delta: float) -> void:
 	_input.update()
+	if _settle and head_tracked():
+		_settle_in()
+	_update_buttons(delta)
 	_panel.update(_input, _camera.transform)
 	match mode:
 		Mode.CAB:
@@ -497,10 +584,16 @@ func advance(delta: float) -> void:
 		Mode.TABLE:
 			_table_mode.update(self, _input)
 	_comfort.update(self, _input, delta)
+	var trigger := &"trigger_click"
 	var reach := _table_mode.pointer_reach(self) if mode == Mode.TABLE else XrPointer.MAX_M
-	_pointer.update(_input.pose(RIGHT, &"aim"), tracking_to_world(), _panel, _input.pressed(RIGHT, &"trigger_click"), reach)
-	if _measuring and not _pointer.on_panel() and _input.just_pressed(RIGHT, &"trigger_click"):
+	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
+	_pointer.visible = XrInput.has_pose(_input.pointing) and not (mode == Mode.WALK and _walk.is_aiming())
+	_pointer.update(_input.pose(_input.pointing, &"aim"), tracking_to_world(), _panel, _input.pressed(_input.pointing, trigger), reach)
+	if _measuring and not _guide.is_open() and not _pointer.on_panel() and _input.just_pressed(_input.pointing, trigger):
 		measure().press(_pointer.hit())
+		buzz(_input.pointing, BUZZ_PRESS)
+	_guide.update(self, delta)
+	_update_hands(delta)
 	_refresh_panel()
 	_since_timing += delta
 	if _panel.visible and _since_timing >= TIMING_REFRESH_S and _monitor != null and is_instance_valid(_monitor):
@@ -510,6 +603,59 @@ func advance(delta: float) -> void:
 		_table_mode.apply(self)
 	if mode == Mode.TABLE:
 		_table_mode.refresh_shown(self, delta)
+
+
+## The buttons that work the same in every mode (T-313): the panel's button pressed shortly opens and closes the panel, held it recentres;
+## the holding hand's lower button is Help; and in the cab the pointing hand's lower button plays and pauses.
+func _update_buttons(delta: float) -> void:
+	var held := _input.pressed(LEFT, &"menu_button") or _input.pressed(RIGHT, &"menu_button") or _input.pressed(_input.holding, &"by_button")
+	if held:
+		_held_s += delta
+		if _held_s >= HOLD_S and not _hold_done:
+			_hold_done = true
+			recentre()
+	elif _held_s > 0.0:
+		if not _hold_done and not _guide.on_menu(self):
+			_panel.toggle()
+		_held_s = 0.0
+		_hold_done = false
+	if _input.just_pressed(_input.holding, &"ax_button"):
+		_on_choice(XrPanelUi.LABELS)
+	if mode == Mode.CAB and _input.just_pressed(_input.pointing, &"ax_button"):
+		_transport(&"toggle")
+
+
+## The controllers, their labels, and what the panel says of a controller that is not seen.
+func _update_hands(delta: float) -> void:
+	var wanted := _guide.wanted()
+	for side: StringName in _models:
+		var model: XrHandModel = _models[side]
+		model.replaced = _runtime_models.draws(side)
+		model.update(_input, delta)
+		model.set_hint(wanted["control"] if not wanted.is_empty() and XrActions.on_side({"hand": wanted["hand"]}, side, _input.pointing) else &"")
+	var covered := _input.holding if _panel.visible and not _panel.is_placed() else &""
+	_labels.update(_input, _camera.transform, _models, mode, tool(), covered, delta)
+	_panel.ui().set_status(tracking_text())
+
+
+## The tool that is on, as [XrActions] names it: `measure`, `markup` or empty.
+func tool() -> StringName:
+	if _panel.ui().is_markup_on():
+		return &"markup"
+	return &"measure" if _measuring else &""
+
+
+## Which controller is not seen, in a sentence, or "" when both are.
+static func tracking_text() -> String:
+	var left := XrInput.tracked(LEFT)
+	var right := XrInput.tracked(RIGHT)
+	if left and right:
+		return ""
+	if not left and not right:
+		return TranslationServer.translate("The headset does not see the controllers. Pick them up and press a button.")
+	if not left:
+		return TranslationServer.translate("The headset does not see the left controller. Pick it up and press a button.")
+	return TranslationServer.translate("The headset does not see the right controller. Pick it up and press a button.")
 
 
 func _process(delta: float) -> void:
@@ -534,6 +680,17 @@ func _wire_panel() -> void:
 	ui.measure_pressed.connect(func() -> void: set_measuring(not _measuring))
 	ui.clear_pressed.connect(clear_measurement)
 	ui.scale_chosen.connect(_on_scale_chosen)
+	ui.choice_pressed.connect(_on_choice)
+	ui.place_pressed.connect(_on_place)
+	ui.show_me_pressed.connect(func() -> void: _guide.start(self))
+	ui.hovered.connect(func() -> void: buzz(_input.pointing, BUZZ_HOVER))
+	ui.pressed_any.connect(func() -> void: buzz(_input.pointing, BUZZ_PRESS))
+	var pages := ui.guide_pages()
+	pages.go_chosen.connect(_on_welcome_way)
+	pages.show_me_chosen.connect(func() -> void: _guide.start(self))
+	pages.tried.connect(_guide.try_pressed)
+	pages.skip_pressed.connect(func() -> void: _guide.next(self))
+	pages.end_pressed.connect(func() -> void: _guide.close(self))
 
 
 ## Calls the transport method `method` of the bound playback, as the desktop's transport does.
@@ -569,5 +726,227 @@ func _refresh_panel() -> void:
 	ui.set_cab_enabled(refusal.is_empty(), reason_text(refusal))
 	ui.set_viewpoint(MODE_NAMES[mode])
 	ui.set_table_scale(_table_mode.denominator(), mode == Mode.TABLE)
+	ui.set_playback_enabled(bound)
+	ui.set_help(mode, _input.pointing, tool())
 	var tool := _measure if _measure != null and is_instance_valid(_measure) else null
 	ui.set_measuring(_measuring, tool.text() if tool != null and (_measuring or tool.has_measurement()) else "")
+
+
+# --- T-313: the user's choices, the hands, and the first minutes. ---
+
+## The user's settings: the comfort, the hand that points, the posture and the size of the text. Null keeps the defaults.
+func set_settings(settings: UserSettings) -> void:
+	if _settings != null and _settings.changed.is_connected(apply_settings):
+		_settings.changed.disconnect(apply_settings)
+	_settings = settings
+	if _settings != null:
+		_settings.changed.connect(apply_settings)
+	apply_settings()
+
+
+## Takes every choice from the settings, whichever side changed them: the panel, the welcome or the desktop's Settings.
+func apply_settings() -> void:
+	if _settings != null:
+		_comfort.apply_settings(_settings)
+		_input.set_left_handed(_settings.xr_flag(&"left_handed"))
+		_labels.always = _settings.xr_flag(&"labels")
+		_labels.text_scale = _settings.xr_text_scale()
+		_panel.set_text_scale(_settings.xr_text_scale())
+		if _settings.xr_flag(&"seated") != _seated:
+			_seated = not _seated
+			if active:
+				_measure_lift()
+	_panel.ui().set_choices(choice_texts())
+
+
+## What the buttons of the choices say now.
+func choice_texts() -> Dictionary:
+	var left_handed := _input.pointing == LEFT
+	var sizes := {1.0: tr("Text: normal"), 1.2: tr("Text: large"), 1.4: tr("Text: very large")}
+	return {
+		XrPanelUi.TURN: tr("Turning: smooth") if _comfort.smooth_turn else tr("Turning: by %s°") % Fmt.count(_comfort.snap_deg),
+		XrPanelUi.VIGNETTE: tr("Dark edges in motion: on") if _comfort.vignette_on else tr("Dark edges in motion: off"),
+		XrPanelUi.HAND: tr("Pointing hand: left") if left_handed else tr("Pointing hand: right"),
+		XrPanelUi.POSTURE: tr("Posture: sitting") if is_seated() else tr("Posture: standing"),
+		XrPanelUi.TEXT_SIZE: sizes[text_scale()],
+		XrPanelUi.LABELS: tr("Button labels: always") if _labels.always else tr("Button labels: at first"),
+	}
+
+
+## A choice's button: the next value of it, kept in the settings. Without settings nothing changes.
+func _on_choice(choice: StringName) -> void:
+	if _settings == null:
+		return
+	match choice:
+		XrPanelUi.TURN:
+			var steps := UserSettings.XR_SNAP_CHOICES
+			var at := steps.find(_settings.xr_snap_deg())
+			if _settings.xr_smooth_turn():
+				_settings.set_xr_smooth_turn(false)
+				_settings.set_xr_snap_deg(steps[0])
+			elif at == steps.size() - 1:
+				_settings.set_xr_smooth_turn(true)
+			else:
+				_settings.set_xr_snap_deg(steps[at + 1])
+		XrPanelUi.VIGNETTE:
+			_settings.set_xr_vignette(not _settings.xr_vignette())
+		XrPanelUi.HAND:
+			_settings.set_xr_flag(&"left_handed", not _settings.xr_flag(&"left_handed"))
+		XrPanelUi.POSTURE:
+			_settings.set_xr_flag(&"seated", not _settings.xr_flag(&"seated"))
+		XrPanelUi.TEXT_SIZE:
+			var sizes := UserSettings.XR_TEXT_SCALES
+			_settings.set_xr_text_scale(sizes[(sizes.find(_settings.xr_text_scale()) + 1) % sizes.size()])
+		XrPanelUi.LABELS:
+			_settings.set_xr_flag(&"labels", not _settings.xr_flag(&"labels"))
+	_settings.save()
+
+
+func is_seated() -> bool:
+	return _seated
+
+
+func text_scale() -> float:
+	return _settings.xr_text_scale() if _settings != null else 1.0
+
+
+## Whether Show me how has been offered before: the welcome marks it only the first time.
+func guide_offered() -> bool:
+	return _settings != null and _settings.xr_flag(&"guide_offered")
+
+
+func set_guide_offered() -> void:
+	if _settings != null and not guide_offered():
+		_settings.set_xr_flag(&"guide_offered", true)
+		_settings.save()
+
+
+## How far the tracking space's floor stands above the ground the user walks on (contract 6): 0 for a standing user, and for a seated one
+## what raises the eyes to [constant STANDING_EYE_M]. Every placement on the ground adds it.
+func lift() -> float:
+	return _lift
+
+
+## Takes the lift anew from the head as it is tracked now: on entering, on recentring, and when the posture changes. A head that is not
+## tracked yet says nothing.
+func _measure_lift() -> void:
+	if not head_tracked():
+		return
+	var height := _camera.position.y
+	_change_lift(clampf(STANDING_EYE_M - height, 0.0, MAX_LIFT_M) if _seated or height < LOST_HEAD_M else 0.0)
+
+
+## Whether the headset's own pose is known now.
+static func head_tracked() -> bool:
+	var tracker := XRServer.get_tracker(&"head") as XRPositionalTracker
+	if tracker == null:
+		return false
+	var pose := tracker.get_pose(&"default")
+	return pose != null and pose.has_tracking_data
+
+
+func _change_lift(value: float) -> void:
+	var change := value - _lift
+	_lift = value
+	if not active or is_zero_approx(change):
+		return
+	match mode:
+		Mode.TABLE:
+			_table_mode.recentre(self)
+		Mode.NONE, Mode.WALK:
+			move_to(Origin.offset64(_anchor, Vector3.UP, change))
+			_comfort.reset_motion()
+
+
+## The head's yaw in the world, radians.
+func head_yaw() -> float:
+	var forward := -(basis * _camera.basis).z
+	return atan2(-forward.x, -forward.z)
+
+
+## How many turns the user has made.
+func turn_count() -> int:
+	return _turns
+
+
+func hand_model(side: StringName) -> XrHandModel:
+	return _models.get(side)
+
+
+func runtime_models() -> XrRuntimeModels:
+	return _runtime_models
+
+
+func labels() -> XrButtonLabels:
+	return _labels
+
+
+func guide() -> XrGuide:
+	return _guide
+
+
+## Begins VR at the pose the rig was just placed at ([method XrSession.enter]): Recentre in no mode comes back here. With `welcome` the
+## welcome stands in front of the user. Both wait for the first frame that knows where the head is.
+func begin(interface: XRInterface, welcome: bool) -> void:
+	_entry_anchor = _anchor.duplicate()
+	_entry_yaw = _yaw
+	_held_s = 0.0
+	_hold_done = false
+	_lift = 0.0
+	_settle = true
+	_welcome = welcome
+	_labels.restart()
+	_runtime_models.start(interface, _settings == null or _settings.xr_flag(&"runtime_models"))
+	_panel.ui().show_page(XrPanelUi.GO)
+	refresh_places()
+
+
+func _settle_in() -> void:
+	_settle = false
+	_measure_lift()
+	if mode == Mode.NONE and _anchor == _entry_anchor:
+		_return_to_entry()
+	if _welcome:
+		_guide.welcome(self)
+
+
+## Ends VR: the runtime's models go, and the panel and the guide close.
+func end() -> void:
+	_settle = false
+	_runtime_models.stop()
+	_guide.close(self)
+	_panel.to_wrist()
+
+
+## The places of the line: `source` gives them as [method XrPlaces.gather] does, and `line` the drawn line's frame table, which stands in
+## where no run is bound. The places are read on entering VR and each time a run or a mode changes.
+func set_places(source: Callable, line := Callable()) -> void:
+	_places = source
+	_line = line
+	refresh_places()
+
+
+func refresh_places() -> void:
+	if _places.is_valid():
+		_panel.ui().set_places(_places.call())
+
+
+## A short vibration of the controller `side`: `strength` is one of the BUZZ constants.
+func buzz(side: StringName, strength: Array) -> void:
+	var one := hand(side)
+	if active and one != null and one.is_inside_tree():
+		one.trigger_haptic_pulse(HAPTIC, 0.0, float(strength[0]), float(strength[1]), 0.0)
+
+
+func _on_place() -> void:
+	if _panel.is_placed():
+		_panel.to_wrist(true)
+	else:
+		_panel.place_in_room(_camera.transform)
+
+
+## A way of the welcome: the mode begins, and the panel goes to the wrist.
+func _on_welcome_way(viewpoint: StringName) -> void:
+	_guide.close(self)
+	if viewpoint != &"":
+		_on_viewpoint(viewpoint)

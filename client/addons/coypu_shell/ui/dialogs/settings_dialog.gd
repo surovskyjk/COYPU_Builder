@@ -50,6 +50,7 @@ var _body: ScrollContainer  # the settings, scrolled when the window is short (T
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
 var _rules_date: RulesDateRow  # T-289: the project's date for the rules
+var _vr: VrSettingsRow  # T-313: the choices of VR
 var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
 var _program_refusal: Label  # T-236 B: why a typed program path is not kept
 var _program_dialog: FileDialog  # T-236 B: picks a program file
@@ -262,6 +263,16 @@ func bind_rules_date(checks: ChecksSession) -> void:
 	about_to_popup.connect(_rules_date.refresh)
 
 
+## Shows and keeps the choices of VR in `settings` (T-313).
+func bind_vr(settings: UserSettings) -> void:
+	_vr.bind(settings)
+	about_to_popup.connect(_vr.refresh)
+
+
+func vr_row() -> VrSettingsRow:
+	return _vr
+
+
 func rules_date_row() -> RulesDateRow:
 	return _rules_date
 
@@ -381,6 +392,8 @@ func _build() -> void:
 	_build_sun(grid)
 	_rules_date = RulesDateRow.new()
 	column.add_child(_rules_date)
+	_vr = VrSettingsRow.new()
+	column.add_child(_vr)
 	_build_diagnostics(column)
 	_build_overpass(column)
 
