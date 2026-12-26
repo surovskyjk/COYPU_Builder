@@ -8,7 +8,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1503
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1504
 msgid "  (%s)"
 msgstr ""
 
@@ -1052,7 +1052,7 @@ msgstr ""
 msgid "%s → %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1503
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1504
 msgid "%s%s\n%s"
 msgstr ""
 
@@ -2292,7 +2292,7 @@ msgstr ""
 msgid "Anywhere keeps the object where it is placed. Along a track keeps its station and offset, so it follows the track."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1338
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1339
 msgid "Application"
 msgstr ""
 
@@ -3178,7 +3178,7 @@ msgstr ""
 msgid "Cable type"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_connect_dialog.gd:53 client/addons/coypu_cables/cable_editor.gd:124 client/addons/coypu_cables/cables_group.gd:121 client/addons/coypu_checks/checks_session.gd:574 client/addons/coypu_sheets/wiring_sheet.gd:46 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:422 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:88 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1333
+#: client/addons/coypu_cables/cable_connect_dialog.gd:53 client/addons/coypu_cables/cable_editor.gd:124 client/addons/coypu_cables/cables_group.gd:121 client/addons/coypu_checks/checks_session.gd:574 client/addons/coypu_sheets/wiring_sheet.gd:46 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:422 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:88 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1334
 msgid "Cables"
 msgstr ""
 
@@ -3254,7 +3254,7 @@ msgstr ""
 msgid "Canopy height"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:231 client/addons/coypu_profile/bands_strip.gd:175 client/addons/coypu_profile/bands_strip.gd:194 client/addons/coypu_sheets/table_options_panel.gd:142 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1343
+#: client/addons/coypu_alignment/design_inspector_section.gd:231 client/addons/coypu_profile/bands_strip.gd:175 client/addons/coypu_profile/bands_strip.gd:194 client/addons/coypu_sheets/table_options_panel.gd:142 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1344
 msgid "Cant"
 msgstr ""
 
@@ -4452,7 +4452,7 @@ msgstr ""
 msgid "Current each [A]"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1343
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1344
 msgid "Curvature"
 msgstr ""
 
@@ -5412,7 +5412,7 @@ msgstr ""
 msgid "Ends"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_preset.gd:49 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1453
+#: client/addons/coypu_shell/ui/shell/ui_preset.gd:49 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1454
 msgid "Engineering"
 msgstr ""
 
@@ -5836,7 +5836,7 @@ msgstr ""
 msgid "Facts:"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1336
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1337
 msgid "Family"
 msgstr ""
 
@@ -6404,7 +6404,7 @@ msgstr ""
 msgid "Grade out %s %%"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1343
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1344
 msgid "Gradient"
 msgstr ""
 
@@ -7788,7 +7788,7 @@ msgstr ""
 msgid "Limit to part of the alignment"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1347
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1348
 msgid "Limits"
 msgstr ""
 
@@ -7912,7 +7912,7 @@ msgstr ""
 msgid "Longest span"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1432
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1433
 msgid "Look"
 msgstr ""
 
@@ -8224,7 +8224,7 @@ msgstr ""
 msgid "Maximum road grade at a level crossing"
 msgstr ""
 
-#: client/addons/coypu_measure/measure_panel.gd:60 client/addons/coypu_shell/ui/top_bar/ribbon.gd:355 client/addons/coypu_shell/ui/top_bar/ribbon.gd:356 client/addons/coypu_xr/panel_ui.gd:565
+#: client/addons/coypu_measure/measure_panel.gd:60 client/addons/coypu_shell/ui/top_bar/ribbon.gd:355 client/addons/coypu_shell/ui/top_bar/ribbon.gd:356 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1331 client/addons/coypu_xr/panel_ui.gd:565
 msgid "Measure"
 msgstr ""
 
@@ -8628,7 +8628,7 @@ msgstr ""
 msgid "Needs a project: make a new one or open one first."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1337
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1338
 msgid "Network"
 msgstr ""
 
@@ -10482,7 +10482,7 @@ msgstr ""
 msgid "Preparing the point cloud “%s” for display: %s %%"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1453
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1454
 msgid "Presentation"
 msgstr ""
 
@@ -10750,7 +10750,7 @@ msgstr ""
 msgid "Railway"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1347
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1348
 msgid "Ramp"
 msgstr ""
 
@@ -12034,11 +12034,11 @@ msgstr ""
 msgid "Show earlier changes…"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1437
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1438
 msgid "Show editing overlays"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1439
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1440
 msgid "Show ground grid"
 msgstr ""
 
@@ -12314,7 +12314,7 @@ msgstr ""
 msgid "Smooths shimmering edges further. It can blur motion."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1331
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1332
 msgid "Snap"
 msgstr ""
 
@@ -12860,7 +12860,7 @@ msgstr ""
 msgid "System"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:85 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1332 client/addons/coypu_systems/systems_group.gd:183
+#: client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:85 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1333 client/addons/coypu_systems/systems_group.gd:183
 msgid "Systems"
 msgstr ""
 
@@ -16566,7 +16566,7 @@ msgstr ""
 msgid "Video"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/radial_menu/shell_radial_items.gd:54 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1338
+#: client/addons/coypu_shell/ui/radial_menu/shell_radial_items.gd:54 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1339
 msgid "View"
 msgstr ""
 
@@ -18819,7 +18819,7 @@ msgctxt "review topic type"
 msgid "Question"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1334
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1335
 msgctxt "ribbon group"
 msgid "IFC"
 msgstr ""
@@ -18829,7 +18829,7 @@ msgctxt "ribbon group"
 msgid "Import"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1331
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1332
 msgctxt "ribbon group"
 msgid "Library"
 msgstr ""
@@ -18839,7 +18839,7 @@ msgctxt "ribbon group"
 msgid "Output"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1336
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1337
 msgctxt "ribbon group"
 msgid "Place"
 msgstr ""
@@ -18854,7 +18854,7 @@ msgctxt "ribbon group"
 msgid "Runs"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1335
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1336
 msgctxt "ribbon group"
 msgid "Sheets"
 msgstr ""

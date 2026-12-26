@@ -465,3 +465,9 @@ func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_com
 		shell.apply_preset(&"engineering")
 		await get_tree().process_frame
 	get_window().size = window_size
+
+
+func test_every_group_has_a_title_of_its_own_so_it_can_be_translated() -> void:
+	var titles := Ribbon.group_titles()
+	for group in Ribbon.GROUP_ORDER:
+		assert_bool(titles.has(group)).append_failure_message("no title: %s" % group).is_true()
