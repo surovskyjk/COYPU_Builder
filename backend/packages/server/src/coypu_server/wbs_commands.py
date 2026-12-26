@@ -308,7 +308,7 @@ def _entity_set_wbs(session: Session, project: ProjectState, req: EntitySetWbsPa
 def _project_set_setting(
     session: Session, project: ProjectState, req: ProjectSetSettingParams
 ) -> CommandOutcome:
-    wanted = {req.key: req.value, **req.also}
+    wanted = {**req.also, req.key: req.value}  # the reply names `key`, so its value wins
     texts = {key: _setting_text(project, key, value) for key, value in wanted.items()}
     changed = {key: text for key, text in texts.items() if project.settings.get(key) != text}
     for key, text in changed.items():

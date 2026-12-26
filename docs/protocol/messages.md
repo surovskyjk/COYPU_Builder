@@ -169,7 +169,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.fill_zones_side` | `side` | `the {side} fill rule cannot have zones of its own: give the zones in the fill of both sides` |
 | `section.quantity_unit` | `name`, `dimension` | `the quantity '{name}' has the dimension {dimension}, which is not a length, area, volume, mass or count` |
 | `section.quantity_value` | `name`, `section`, `reason` | `the quantity '{name}' of '{section}' has no value: {reason}` |
-| `section.sleeper_volume` | — | `the parameter 'sleeper_volume' is the volume of one sleeper, above 0, such as 0.105 m3` |
+| `section.sleeper_volume` | — | `the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3` |
 | `section.station_name` | `name` | `'{name}' is a station variable, which the expressions read at each station: a parameter cannot take its name` |
 | `section.target_bounds` | `component`, `low`, `high` | `a point of '{component}' has a target minimum of {low:g} m above its maximum of {high:g} m` |
 | `section.target_side` | `component`, `side`, `held` | `a point of '{component}' looks for its target on the {side}, but the component is on the {held} only` |

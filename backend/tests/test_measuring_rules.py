@@ -314,7 +314,7 @@ def test_whose_volume_a_sleeper_has(kind, extra, volume, source):
     assert bed.value - bed.other[0].value == pytest.approx(volume * 200.0 / 0.6, rel=1e-6)
 
 
-@pytest.mark.parametrize("given", ["0 m3", "-0.1 m3", "0.1 m"])
+@pytest.mark.parametrize("given", ["0 m3", "-0.1 m3", "0.1 m", "30 m3"])
 def test_a_sleeper_volume_that_is_no_volume_is_refused(given):
     with pytest.raises(SectionDefinitionError) as caught:
         load(timber(extra=f"  sleeper_volume: {given}\n"))

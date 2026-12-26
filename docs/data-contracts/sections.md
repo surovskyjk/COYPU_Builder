@@ -112,7 +112,7 @@ holds the names and their default sizes. All are optional.
 | Parameter | Takes |
 |---|---|
 | `sleeper_type` | `concrete_mono`, `concrete_twin`, `timber`, `steel_trough`, `steel_y`, `slab_block`, `none` |
-| `sleeper_volume` | the volume of one sleeper, above 0 (T-322), for a ballast bed measured without them; else that of its mass, else the drawn body's (`quantities.md`) |
+| `sleeper_volume` | the volume of one sleeper, above 0 and at most 1 m³ (T-322), for a ballast bed measured without them; else that of its mass, else the drawn body's (`quantities.md`) |
 | `fastening_type` | `elastic_clip`, `tension_clamp`, `rigid_plate`, `none` |
 | `rail_profile` | `rail_heavy`, `rail_medium`, `rail_light`, `rail_grooved` |
 | `sleeper_length`, `sleeper_width`, `sleeper_height`, `sleeper_spacing` | a length each; the type's own when absent or not above 0 |

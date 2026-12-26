@@ -214,7 +214,8 @@ MESSAGES: Final[dict[str, str]] = {
         "top of the fill"
     ),
     "section.sleeper_volume": (
-        "the parameter 'sleeper_volume' is the volume of one sleeper, above 0, such as 0.105 m3"
+        "the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as "
+        "0.105 m3"
     ),
     "section.station_name": (
         "'{name}' is a station variable, which the expressions read at each station: a parameter cannot "

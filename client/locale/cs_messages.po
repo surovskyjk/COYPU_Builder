@@ -5606,9 +5606,9 @@ msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá ko
 msgid "section.second_track_missing"
 msgstr "Úsek {region}: od {station_from:km} do {station_to:km} chybí druhá kolej; leží tam řez jedné koleje"
 
-#. the parameter 'sleeper_volume' is the volume of one sleeper, above 0, such as 0.105 m3
+#. the parameter 'sleeper_volume' is the volume of one sleeper, above 0 and at most 1 m3, such as 0.105 m3
 msgid "section.sleeper_volume"
-msgstr "parametr 'sleeper_volume' je objem jednoho pražce, větší než 0, například 0.105 m3"
+msgstr "parametr 'sleeper_volume' je objem jednoho pražce, větší než 0 a nejvýše 1 m3, například 0.105 m3"
 
 #. region {region}: the other track lies {real:.3f} m away and the section declares {declared:.3f} m, from station {station_from:.3f} m to {station_to:.3f} m; the volumes follow the real {real:.3f} m
 msgid "section.spacing_differs"

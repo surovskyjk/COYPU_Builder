@@ -73,6 +73,7 @@ QUANTITY_DIMENSIONS: Final = frozenset({LENGTH, AREA, VOLUME, MASS, DIMENSIONLES
 A count is dimensionless, so `length / 0.6 m` is a count."""
 LENGTH_NAME: Final = "length"
 SLEEPER_VOLUME: Final = "sleeper_volume"
+LARGEST_SLEEPER_M3: Final = 1.0
 """A section's volume of one sleeper (m³), which its ballast bed gives up (`quantities.sleeper_space`)."""
 """The region's length, in scope in every quantity expression (ADR 0027 §3)."""
 CANT_SIDE: Final = "cant_side"
@@ -1067,9 +1068,10 @@ def _names_a_type(name: str, value: Quantity) -> bool:
 
 
 def _is_a_sleeper(values: Mapping[str, Quantity]) -> bool:
-    """Whether the volume a section gives its sleeper, if any, is a volume above 0 (T-322)."""
+    """Whether the volume a section gives its sleeper, if any, is one a sleeper can have (T-322): above 0,
+    and at most `LARGEST_SLEEPER_M3`, so that a slip such as `30 m3` does not empty the bed."""
     given = values.get(SLEEPER_VOLUME)
-    return given is None or (given.dimension == VOLUME and given.value > 0.0)
+    return given is None or (given.dimension == VOLUME and 0.0 < given.value <= LARGEST_SLEEPER_M3)
 
 
 def station_scope(

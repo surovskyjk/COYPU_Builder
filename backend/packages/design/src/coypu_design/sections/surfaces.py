@@ -320,12 +320,18 @@ def region_surface_areas(
         cursor += len(section.offset)
     world = np.concatenate(worlds)
     rows: list[tuple[int, int, int, int, int, int]] = []
+    known: dict[tuple, list[tuple[int, int, int]]] = {}  # a line has few distinct pairs of outlines
     for q, i in enumerate(joins):
         if checkpoint is not None and q % CHECKPOINT_JOINS == 0:
             checkpoint()
         base_a, base_b = first_point[i], first_point[i + 1]
         la, lb = links[i], links[i + 1]
-        for surface, ia, jb in _join_pairs(sections[i], sections[i + 1], surfaces_of):
+        a, b = sections[i], sections[i + 1]
+        outline = (a.link_key, a.link_code, b.link_key, b.link_code)
+        matched = known.get(outline)
+        if matched is None:
+            matched = known[outline] = _join_pairs(a, b, surfaces_of)
+        for surface, ia, jb in matched:
             rows.append(
                 (q, surface, base_a + la[ia][0], base_a + la[ia][1], base_b + lb[jb][1], base_b + lb[jb][0])
             )
