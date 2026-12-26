@@ -429,8 +429,23 @@ msgstr[2] "%s obrázků se kreslí zmenšených, aby se všechny vešly do %s MB
 msgid "%s info"
 msgstr "%s info"
 
+msgid "%s is active, but its program file is missing: %s. Repair or install it again."
+msgstr "%s je aktivní, ale chybí soubor programu: %s. Program opravte nebo nainstalujte znovu."
+
 msgid "%s is already at the top"
 msgstr "%s už je na nejvyšší úrovni"
+
+msgid "%s is installed and active."
+msgstr "%s: nainstalováno a aktivní."
+
+msgid "%s is installed, but it is not set as the active OpenXR software of this PC."
+msgstr "%s: nainstalováno, ale v tomto počítači není nastaveno jako aktivní software OpenXR."
+
+msgid "%s is running, but without a headset."
+msgstr "%s běží, ale bez brýlí."
+
+msgid "%s is running."
+msgstr "%s běží."
 
 msgid "%s issue"
 msgid_plural "%s issues"
@@ -1749,6 +1764,9 @@ msgstr "Podél koleje"
 msgid "Along the track or road"
 msgstr "Podél koleje nebo komunikace"
 
+msgid "Also installed: %s."
+msgstr "Dále nainstalováno: %s."
+
 msgid "Always show what each button does"
 msgstr "Vždy ukazovat, co které tlačítko dělá"
 
@@ -1814,6 +1832,9 @@ msgstr "Animace"
 
 msgid "Another folder"
 msgstr "Jiná složka"
+
+msgid "Another headset"
+msgstr "Jiné brýle"
 
 msgid "Anti-aliasing"
 msgstr "Vyhlazování hran"
@@ -2178,6 +2199,15 @@ msgstr "Blossova"
 msgid "Boards"
 msgstr "Tabule"
 
+msgid "Both controllers are seen, but only with their two main buttons. Restart the headset's software, then test again."
+msgstr "Oba ovladače jsou vidět, ale jen se dvěma hlavními tlačítky. Restartujte software brýlí a test zopakujte."
+
+msgid "Both controllers are seen, but the software does not say which buttons they have. Press a button on each, then test again."
+msgstr "Oba ovladače jsou vidět, ale software neříká, jaká mají tlačítka. Na každém stiskněte nějaké tlačítko a test zopakujte."
+
+msgid "Both controllers are seen: %s."
+msgstr "Oba ovladače jsou vidět: %s."
+
 msgid "Both directions"
 msgstr "Oba směry"
 
@@ -2247,8 +2277,50 @@ msgstr "Sestaví koridor vybraného návrhu z jeho řezů: plochy ve 3D a kubatu
 msgid "Build the corridor of this design from its sections."
 msgstr "Sestaví koridor tohoto návrhu z jeho řezů."
 
+msgid "Builder cannot ask for a refresh rate here. Set it to %s Hz yourself %s."
+msgstr "O obnovovací frekvenci tu Builder požádat nemůže. Nastavte %s Hz sami %s."
+
+msgid "Builder cannot check the cable of this headset."
+msgstr "Kabel těchto brýlí Builder ověřit neumí."
+
+msgid "Builder cannot tell how much memory is free."
+msgstr "Builder nezjistil, kolik paměti je volné."
+
+msgid "Builder cannot tell how this PC is connected to the network."
+msgstr "Builder nezjistil, jak je počítač připojený k síti."
+
+msgid "Builder cannot tell whether %s is running. Start it yourself."
+msgstr "Builder nepozná, zda %s běží. Spusťte tento software sami."
+
+msgid "Builder cannot tell whether the PC runs on mains power."
+msgstr "Builder nezjistil, zda je počítač napájený ze sítě."
+
+msgid "Builder cannot tell which graphics card draws its picture."
+msgstr "Builder nezjistil, která grafická karta kreslí jeho obraz."
+
 msgid "Builder catalogue"
 msgstr "Katalog Builderu"
+
+msgid "Builder could not read the USB ports."
+msgstr "Builder nemohl přečíst porty USB."
+
+msgid "Builder could not read which VR software is installed. The test in step 3 shows whether it works."
+msgstr "Builder nemohl přečíst, jaký software pro VR je nainstalovaný. Zda funguje, ukáže test v kroku 3."
+
+msgid "Builder draws without a graphics card (%s). VR needs one: install its driver."
+msgstr "Builder kreslí bez grafické karty (%s). VR ji potřebuje: nainstalujte její ovladač."
+
+msgid "Builder holds the headset itself now, so there is nothing to test."
+msgstr "Brýle teď používá sám Builder, takže není co testovat."
+
+msgid "Builder is connected to %s."
+msgstr "Builder je připojený k softwaru %s."
+
+msgid "Builder is testing the headset. This window closes by itself."
+msgstr "Builder testuje brýle. Toto okno se zavře samo."
+
+msgid "Builder runs in VR mode and waits for the headset. Press Enter VR, then put the headset on."
+msgstr "Builder běží v režimu VR a čeká na brýle. Stiskněte Vstoupit do VR a pak si brýle nasaďte."
 
 msgid "Building"
 msgstr "Budova"
@@ -2304,6 +2376,9 @@ msgstr "Autor: %s, %s. Změna: %s, %s."
 msgid "By %s°"
 msgstr "Po %s°"
 
+msgid "By cable"
+msgstr "Kabelem"
+
 msgid "By the template's rules"
 msgstr "Podle pravidel šablony"
 
@@ -2312,6 +2387,9 @@ msgstr "COYPU Builder"
 
 msgid "COYPU Builder project"
 msgstr "Projekt COYPU Builder"
+
+msgid "COYPU Builder: connecting a VR headset"
+msgstr "COYPU Builder: připojení brýlí pro VR"
 
 msgid "COYPU run"
 msgstr "Jízda COYPU"
@@ -2808,6 +2886,9 @@ msgstr "Zvolit…"
 msgid "Chosen: %s"
 msgstr "Zvoleno: %s"
 
+msgid "Chosen: %s, %s"
+msgstr "Zvoleno: %s, %s"
+
 msgid "Circle"
 msgstr "Kružnice"
 
@@ -3096,6 +3177,12 @@ msgstr "Kolize s jiným prvkem"
 msgid "Connect"
 msgstr "Připojit"
 
+msgid "Connect a headset"
+msgstr "Připojení brýlí pro VR"
+
+msgid "Connect a headset…"
+msgstr "Připojit brýle…"
+
 msgid "Connect a set of signals, lamps or other objects to a cabinet through a route, in one step."
 msgstr "Připojí sadu návěstidel, svítidel nebo jiných objektů k rozvaděči jednou trasou a v jednom kroku."
 
@@ -3104,6 +3191,21 @@ msgstr "Připojit objekty k rozvaděči"
 
 msgid "Connect objects…"
 msgstr "Připojit objekty…"
+
+msgid "Connect the headset by its cable, and choose the PC connection in the headset if it asks."
+msgstr "Připojte brýle jejich kabelem, a když se brýle zeptají, zvolte v nich připojení k počítači."
+
+msgid "Connect the headset first: do what step 2 lists, then press Test the connection. %s is not running yet."
+msgstr "Nejdřív připojte brýle: udělejte, co je vypsáno v kroku 2, a pak stiskněte Vyzkoušet připojení. %s ještě neběží."
+
+msgid "Connect the headset to a USB 3 port of the PC, and leave its Wi-Fi on, in the same network as the PC: the app looks for the PC there first. If the headset offers its maker's own PC link, refuse it."
+msgstr "Připojte brýle do portu USB 3 počítače a jejich Wi-Fi nechte zapnutou, ve stejné síti jako počítač: aplikace ho hledá nejdřív tam. Když brýle nabídnou vlastní propojení s počítačem od svého výrobce, odmítněte ho."
+
+msgid "Connect the headset to a USB 3 port of the PC."
+msgstr "Připojte brýle do portu USB 3 počítače."
+
+msgid "Connected:"
+msgstr "Připojení:"
 
 msgid "Connect…"
 msgstr "Připojit…"
@@ -3144,6 +3246,9 @@ msgstr "Souřadnice"
 msgid "Coordinates, stations and design lengths are map lengths. In the middle of the longest track, a kilometre on the ground is this much longer or shorter on the map."
 msgstr "Souřadnice, staničení a délky návrhu jsou délky v mapě. Uprostřed nejdelší koleje je kilometr ve skutečnosti v mapě o tolik delší nebo kratší."
 
+msgid "Copied"
+msgstr "Zkopírováno"
+
 msgid "Copied %s row of the pack"
 msgid_plural "Copied %s rows of the pack"
 msgstr[0] "Zkopírován %s řádek balíčku"
@@ -3158,6 +3263,9 @@ msgstr "Kopie z"
 
 msgid "Copies the files into the project file, which grows by their size. Nothing else is needed to open it."
 msgstr "Zkopíruje soubory do souboru projektu, který se o ně zvětší. K otevření pak není potřeba nic dalšího."
+
+msgid "Copies what this window knows as plain text, without your name, your folders or serial numbers."
+msgstr "Zkopíruje, co toto okno ví, jako prostý text bez vašeho jména, vašich složek a sériových čísel."
 
 msgid "Copy"
 msgstr "Kopírovat"
@@ -3182,6 +3290,9 @@ msgstr "Kopírovat GlobalId"
 
 msgid "Copy the GlobalId the export writes for this object."
 msgstr "Zkopíruje GlobalId, které export pro tento objekt zapíše."
+
+msgid "Copy the report"
+msgstr "Kopírovat zprávu"
 
 msgid "Copy the rows to the clipboard, tab-separated, for a spreadsheet"
 msgstr "Zkopíruje řádky do schránky, oddělené tabulátory, pro tabulkový procesor"
@@ -3681,6 +3792,9 @@ msgstr "Vzdálenost: klikněte na druhý bod, nebo napište délku (Tab: úhel) 
 msgid "Ditches"
 msgstr "Příkopy"
 
+msgid "Do step 1 first. What to press then stands here."
+msgstr "Nejdřív udělejte krok 1. Potom tu bude, co stisknout."
+
 msgid "Document (.pdf)"
 msgstr "Dokument (.pdf)"
 
@@ -4152,6 +4266,9 @@ msgstr "Každá zaškrtnutá hladina potřebuje název."
 msgid "Everything is embedded in one project file. It needs no folder beside it, but it can be very large."
 msgstr "Vše je vloženo v jediném souboru projektu. Nepotřebuje vedle sebe žádnou složku, ale může být velmi velký."
 
+msgid "Everything is ready. Press Enter VR."
+msgstr "Vše je připravené. Stiskněte Vstoupit do VR."
+
 msgid "Exactly %s"
 msgstr "Přesně %s"
 
@@ -4314,6 +4431,9 @@ msgstr "FFmpeg {version}"
 msgid "FFmpeg's program file"
 msgstr "Soubor programu FFmpeg"
 
+msgid "Facts:"
+msgstr "Údaje:"
+
 msgid "Family"
 msgstr "Rodina"
 
@@ -4466,6 +4586,9 @@ msgstr "Podle přechodnice"
 
 msgid "Foot elevation"
 msgstr "Výška paty"
+
+msgid "For %s that is %s, or the maker's own program %s. One of them is enough."
+msgstr "Pro %s je to %s, nebo program výrobce %s. Stačí jeden z nich."
 
 msgid "For a survey: the block attribute that gives a block's height. Blank uses the block's Z."
 msgstr "Pro zaměření: atribut bloku, který dává výšku bloku. Prázdné použije Z bloku."
@@ -4674,6 +4797,12 @@ msgstr "Svit"
 msgid "Go"
 msgstr "Přejít"
 
+msgid "Go on when the headset shows the PC's room or menu, not its own."
+msgstr "Pokračujte, až brýle ukážou prostředí nebo nabídku z počítače, ne svou vlastní."
+
+msgid "Go on when you stand in the empty room of %s, and its window on the PC shows the headset and both controllers."
+msgstr "Pokračujte, až budete stát v prázdném prostoru softwaru %s a jeho okno na počítači ukáže brýle i oba ovladače."
+
 msgid "Go to"
 msgstr "Přejít"
 
@@ -4712,6 +4841,15 @@ msgstr "Sklonovníky"
 
 msgid "Gradients"
 msgstr "Sklony"
+
+msgid "Graphics card: %s, %s of %s GB free."
+msgstr "Grafická karta: %s, volné %s z %s GB."
+
+msgid "Graphics card: %s, %s of %s GB free. That is little: close other programs that draw in 3D or play video."
+msgstr "Grafická karta: %s, volné %s z %s GB. To je málo: zavřete ostatní programy, které kreslí 3D nebo přehrávají video."
+
+msgid "Graphics card: %s. Its free memory is not known."
+msgstr "Grafická karta: %s. Kolik má volné paměti, není známo."
 
 msgid "Grass"
 msgstr "Tráva"
@@ -4784,6 +4922,36 @@ msgstr "Nadpis"
 
 msgid "Heading kinks of an import"
 msgstr "Směrové lomy v importované trase"
+
+msgid "Headset:"
+msgstr "Brýle:"
+
+msgid "Headset: choose this PC in the list and connect. The first time, the headset shows a code: type it in the window that %s opens on the PC."
+msgstr "Brýle: vyberte v seznamu tento počítač a připojte se. Napoprvé brýle ukážou kód: opište ho do okna, které na počítači otevře %s."
+
+msgid "Headset: choose this PC. For the cable, %s has to be off."
+msgstr "Brýle: vyberte tento počítač. Pro kabel musí být %s vypnutý."
+
+msgid "Headset: join the Wi-Fi of the same router as the PC, on its 5 or 6 GHz band, not a guest network."
+msgstr "Brýle: připojte se k Wi-Fi téhož routeru jako počítač, v pásmu 5 nebo 6 GHz, ne k síti pro hosty."
+
+msgid "Headset: join the same network as the PC, on its 5 or 6 GHz band, and start the streaming to the PC."
+msgstr "Brýle: připojte se ke stejné síti jako počítač, v pásmu 5 nebo 6 GHz, a spusťte přenos obrazu z počítače."
+
+msgid "Headset: open the app %s. It is free in the headset's store."
+msgstr "Brýle: otevřete aplikaci %s. V obchodě brýlí je zdarma."
+
+msgid "Headset: open the app %s. It is free in the headset's store. The cable needs the newest versions of the app, of the headset and of %s."
+msgstr "Brýle: otevřete aplikaci %s. V obchodě brýlí je zdarma. Kabel potřebuje nejnovější verzi aplikace, systému brýlí i softwaru %s."
+
+msgid "Headset: press %s. Go on when you stand in the room of %s."
+msgstr "Brýle: stiskněte %s. Pokračujte, až budete stát v prostoru softwaru %s."
+
+msgid "Headset: press the maker's button on the right controller, select the bar with the clock and the battery, and choose %s."
+msgstr "Brýle: na pravém ovladači stiskněte tlačítko se značkou výrobce, vyberte lištu s hodinami a baterií a zvolte %s."
+
+msgid "Headset: switch on %s, choose this PC and pair. The first time, the headset and the PC program both show a code: if it is the same, confirm it on the PC."
+msgstr "Brýle: zapněte %s, vyberte tento počítač a spárujte ho. Napoprvé ukážou kód brýle i program na počítači: když je stejný, potvrďte ho na počítači."
 
 msgid "Headwall height"
 msgstr "Výška čelní zdi"
@@ -5000,6 +5168,9 @@ msgstr "IFC je zapsáno: %s, %s"
 
 msgid "INSPIRE buildings"
 msgstr "Budovy INSPIRE"
+
+msgid "If the headset does not find this PC: Windows treats this network as public, and its firewall may keep the headset out. If the network is your own, set it to private in the Windows network settings."
+msgstr "Kdyby brýle počítač nenašly: Windows považuje tuto síť za veřejnou a brána firewall může brýle blokovat. Je-li síť vaše vlastní, nastavte ji v nastavení sítě Windows jako privátní."
 
 msgid "Image covers [m]"
 msgstr "Obrázek pokryje [m]"
@@ -5273,6 +5444,9 @@ msgstr "Je uvnitř souboru projektu, takže jej uvidí i ostatní."
 
 msgid "It is outside the project's folder: %s. Others have to show its place once, with Locate."
 msgstr "Leží mimo složku projektu: %s. Ostatní musí jednou ukázat jeho umístění tlačítkem Vyhledat."
+
+msgid "It is the PC program that comes with your headset. It has to support OpenXR."
+msgstr "Je to program pro počítač, který k vašim brýlím patří. Musí podporovat OpenXR."
 
 msgid "It is there, but it cannot be read. Another program may be using it."
 msgstr "Je na svém místě, ale nelze jej přečíst. Možná jej používá jiný program."
@@ -5550,6 +5724,9 @@ msgstr "Hladiny k načtení"
 msgid "Layover"
 msgstr "Obrat"
 
+msgid "Leads you from the headset in its box to VR, tests the connection, and finds the fault when VR does not start."
+msgstr "Provede vás od vybalení brýlí až do VR, vyzkouší připojení a najde závadu, když VR nezačne."
+
 msgid "Least gradient signed (rise/run)"
 msgstr "Nejmenší označený sklon (výškový rozdíl/délka)"
 
@@ -5739,6 +5916,9 @@ msgstr "Uveďte alespoň dvě zastávky, každou s minutami za středníkem: Tr�
 msgid "List what this viewport shows in the sheet's legend."
 msgstr "Uvede v legendě listu to, co tento výřez ukazuje."
 
+msgid "Little memory is free: %s of %s GB. Restart the PC before a long session."
+msgstr "Volné paměti je málo: %s z %s GB. Před delší prohlídkou restartujte počítač."
+
 msgid "Livery"
 msgstr "Nátěr"
 
@@ -5777,6 +5957,9 @@ msgstr "Pohled kolmo shora, sever nahoře, s popisem staničení a oblouků. Pro
 
 msgid "Looking at the files…"
 msgstr "Ověřují se soubory…"
+
+msgid "Looking at this PC…"
+msgstr "Zjišťuji stav počítače…"
 
 msgid "Looking for Blender and FFmpeg…"
 msgstr "Hledá se Blender a FFmpeg…"
@@ -5993,6 +6176,9 @@ msgstr "Střední vegetace"
 
 msgid "Medium-voltage power"
 msgstr "Silnoproud VN"
+
+msgid "Memory: %s of %s GB free."
+msgstr "Paměť: volné %s z %s GB."
 
 msgid "Menu button"
 msgstr "Tlačítko nabídky"
@@ -6324,11 +6510,17 @@ msgstr "Další"
 msgid "Next stop (Ctrl+Right)"
 msgstr "Další zastavení (Ctrl+šipka vpravo)"
 
+msgid "No VR software for a headset is installed on this PC. Install it, then press Check again."
+msgstr "V tomto počítači není nainstalovaný žádný software pro brýle. Nainstalujte ho a stiskněte Zkontrolovat znovu."
+
 msgid "No WBS node holds the object"
 msgstr "Objekt není v žádném uzlu WBS"
 
 msgid "No answer from the backend."
 msgstr "Backend neodpověděl."
+
+msgid "No answer within %s seconds. The VR software may still be starting. Wait until it shows the headset as connected, then test again."
+msgstr "Do %s sekund nepřišla odpověď. Software pro VR se možná ještě spouští. Počkejte, až ukáže připojené brýle, a test zopakujte."
 
 msgid "No attach point: it can only be the first part."
 msgstr "Nemá bod připojení: může být jen prvním dílem."
@@ -6356,6 +6548,9 @@ msgstr "Žádné prvky"
 
 msgid "No conflicts with the project."
 msgstr "Žádné konflikty s projektem."
+
+msgid "No controller is seen. %s"
+msgstr "Není vidět žádný ovladač. %s"
 
 msgid "No coordinate system declared — choose one in Settings"
 msgstr "Není uveden souřadnicový systém – zvolte ho na kroku Nastavení"
@@ -6398,6 +6593,9 @@ msgstr "Není tu terén: žádné zemní práce."
 
 msgid "No ground is known here, so its height is estimated."
 msgstr "Terén tu není známý, výška je proto odhadnutá."
+
+msgid "No headset is connected yet, or its software did not start. Do what step 2 lists until the headset shows the PC's room, then test again."
+msgstr "Brýle ještě nejsou připojené, nebo se nespustil jejich software. Udělejte, co je vypsáno v kroku 2, až brýle ukážou prostředí z počítače, a test zopakujte."
 
 msgid "No issue found."
 msgstr "Žádná vada."
@@ -6653,6 +6851,9 @@ msgstr "V projektu nenalezeno: IFC GlobalId ze souboru BCF, které neodpovídá 
 
 msgid "Not known"
 msgstr "Není známo"
+
+msgid "Not known yet. The controllers show while the headset is worn: the test in step 3 looks for them."
+msgstr "Zatím není známo. Ovladače jsou vidět, jen když máte brýle nasazené: hledá je test v kroku 3."
 
 msgid "Not mapped: the export leaves it out"
 msgstr "Nepřiřazeno: export ho vynechá"
@@ -6936,11 +7137,17 @@ msgstr "Jen část trasy"
 msgid "Only stations from"
 msgstr "Jen staničení od"
 
+msgid "Only the left controller is seen. %s"
+msgstr "Je vidět jen levý ovladač. %s"
+
 msgid "Only the records along this track"
 msgstr "Jen výměry podél této koleje"
 
 msgid "Only the records with this %s; with no chip of a kind on, all of them"
 msgstr "Jen výměry s touto hodnotou (%s); není-li zapnutý žádný štítek druhu, všechny"
+
+msgid "Only the right controller is seen. %s"
+msgstr "Je vidět jen pravý ovladač. %s"
 
 msgid "Only this computer knows where the file is. Others do not see it until they show its place with Locate, or until you send it to them with Pack project."
 msgstr "Umístění souboru zná jen tento počítač. Ostatní jej neuvidí, dokud neukážou jeho umístění tlačítkem Vyhledat, nebo dokud jim jej nepošlete příkazem Zabalit projekt."
@@ -7128,6 +7335,15 @@ msgstr "Přepsat třídu"
 msgid "Own window"
 msgstr "Vlastní okno"
 
+msgid "PC: open %s and sign in with the account of the headset."
+msgstr "Počítač: otevřete %s a přihlaste se stejným účtem jako v brýlích."
+
+msgid "PC: start %s and sign in. In its settings, %s has to be on. %s starts by itself when the headset connects."
+msgstr "Počítač: spusťte %s a přihlaste se. V jeho nastavení musí být zapnuto %s. %s se spustí samo, až se brýle připojí."
+
+msgid "PC: start the headset's own program."
+msgstr "Počítač: spusťte program, který k brýlím patří."
+
 msgid "PDF"
 msgstr "PDF"
 
@@ -7313,6 +7529,9 @@ msgstr "Výběr přejezdu je zrušen."
 
 msgid "Picking the range cancelled."
 msgstr "Výběr úseku je zrušen."
+
+msgid "Picture for each eye: %s × %s pixels"
+msgstr "Obraz pro každé oko: %s × %s pixelů"
 
 msgid "Pictures"
 msgstr "Snímky"
@@ -7578,6 +7797,9 @@ msgstr "Předvolba"
 msgid "Press"
 msgstr "Stisknout"
 
+msgid "Press Test the connection, then put the headset on within %s seconds."
+msgstr "Stiskněte Vyzkoušet připojení a do %s sekund si nasaďte brýle."
+
 msgid "Press at the point the note is about and drag to where its text stands. Esc cancels."
 msgstr "Stiskněte v bodě, kterého se poznámka týká, a táhněte tam, kde má stát text. Esc zruší."
 
@@ -7673,6 +7895,9 @@ msgstr "Nechat tady"
 
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr "Nejdřív umístěte kurzor do tohoto úseku: najeďte na profil, nebo posuňte příčný řez na dané staničení."
+
+msgid "Put the headset on now. %s s left."
+msgstr "Teď si nasaďte brýle. Zbývá %s s."
 
 msgid "Put the headset on. VR begins when it is ready."
 msgstr "Nasaďte si brýle pro VR. Prohlídka začne, jakmile budou připravené."
@@ -7874,6 +8099,21 @@ msgstr "Odkazy…"
 
 msgid "Refresh from the file"
 msgstr "Obnovit ze souboru"
+
+msgid "Refresh rate: %s Hz."
+msgstr "Obnovovací frekvence: %s Hz."
+
+msgid "Refresh rate: %s Hz. Builder could not ask for %s Hz; the headset's software sets it."
+msgstr "Obnovovací frekvence: %s Hz. O %s Hz Builder požádat nemohl, nastavuje ji software brýlí."
+
+msgid "Refresh rate: asked for %s Hz, given %s Hz."
+msgstr "Obnovovací frekvence: požadováno %s Hz, skutečně %s Hz."
+
+msgid "Refresh rates: %s Hz, without %s Hz. Set %s Hz %s, or VR runs less smoothly."
+msgstr "Obnovovací frekvence: %s Hz, chybí %s Hz. Nastavte %s Hz %s, jinak bude obraz ve VR méně plynulý."
+
+msgid "Refresh rates: %s Hz. Builder asks for %s Hz."
+msgstr "Obnovovací frekvence: %s Hz. Builder požádá o %s Hz."
 
 msgid "Refused, their objects are kept: %s."
 msgstr "Odmítnuto, jejich objekty zůstaly: %s."
@@ -9138,6 +9378,9 @@ msgstr "Zastaví export; formáty, které ještě nejsou zapsané, se nezačnou.
 msgid "Stop the output being rendered and drop the ones waiting. No partial file is left."
 msgstr "Zastaví právě vykreslovaný výstup a zahodí čekající. Nezůstane žádný neúplný soubor."
 
+msgid "Stop the test"
+msgstr "Zastavit test"
+
 msgid "Stopped; nothing was changed."
 msgstr "Zastaveno; nic se nezměnilo."
 
@@ -9351,6 +9594,15 @@ msgstr "Zdroj terénu"
 msgid "Terrain triangles (3D)"
 msgstr "Trojúhelníky terénu (3D)"
 
+msgid "Test again"
+msgstr "Vyzkoušet znovu"
+
+msgid "Test the connection"
+msgstr "Vyzkoušet připojení"
+
+msgid "Testing the headset"
+msgstr "Test brýlí"
+
 msgid "Text"
 msgstr "Text"
 
@@ -9408,8 +9660,29 @@ msgstr "Staničení Od musí být menší než Do."
 msgid "The IFC file has no such element."
 msgstr "Soubor IFC takový prvek nemá."
 
+msgid "The PC runs on its battery, which slows the graphics card. Plug it in."
+msgstr "Počítač běží na baterii, a ta grafickou kartu zpomaluje. Připojte ho k napájení."
+
+msgid "The PC runs on mains power."
+msgstr "Počítač je napájený ze sítě."
+
 msgid "The Quantities panel's grouping"
 msgstr "Seskupení panelu Výměry"
+
+msgid "The VR software and the graphics card do not work together. Update the graphics driver and the VR software, and restart the PC."
+msgstr "Software pro VR a grafická karta spolu nefungují. Aktualizujte ovladač grafické karty i software pro VR a restartujte počítač."
+
+msgid "The VR software is running, but it did not answer Builder. Close it, start it again and connect the headset, then test again. If that does not help, restart the PC; only after that install it again."
+msgstr "Software pro VR běží, ale Builderu neodpověděl. Zavřete ho, znovu ho spusťte, připojte brýle a test zopakujte. Když to nepomůže, restartujte počítač; teprve potom software nainstalujte znovu."
+
+msgid "The VR software of this PC did not start. Do step 1 first."
+msgstr "Software pro VR se nespustil. Nejdřív udělejte krok 1."
+
+msgid "The VR software works, but no headset is connected to it. Do what step 2 lists until the headset shows the PC's room, then test again."
+msgstr "Software pro VR funguje, ale žádné brýle k němu nejsou připojené. Udělejte, co je vypsáno v kroku 2, až brýle ukážou prostředí z počítače, a test zopakujte."
+
+msgid "The active VR software is set to a file that does not exist: %s. Install that program again, or make another one active in its own settings."
+msgstr "Aktivní software pro VR odkazuje na soubor, který neexistuje: %s. Nainstalujte ten program znovu, nebo zvolte jako aktivní jiný v jeho vlastním nastavení."
 
 msgid "The active rule pack of {mode} lacks the limit “{name}”, which the rule reads. Make a pack with it active."
 msgstr "Aktivnímu balíčku pravidel ({mode}) chybí mez „{name}“, kterou pravidlo čte. Nastavte jako aktivní balíček, který ji má."
@@ -9633,8 +9906,17 @@ msgstr "Vypočítaná jízda, podle které jedou spoje prvního směru ve 3D"
 msgid "The computed run that plays the trips of the second direction in 3D"
 msgstr "Vypočítaná jízda, podle které jedou spoje druhého směru ve 3D"
 
+msgid "The connection"
+msgstr "Připojení"
+
+msgid "The connection to the headset has ended."
+msgstr "Spojení s brýlemi skončilo."
+
 msgid "The construction stage the object is built or removed in."
 msgstr "Etapa výstavby, ve které se objekt staví nebo odstraňuje."
+
+msgid "The controllers"
+msgstr "Ovladače"
 
 msgid "The copied cells have %s rows of times and the line has %s stops, so nothing was pasted. Copy the names of the stops too."
 msgstr "Zkopírované buňky mají řádků s časy %s, ale linka má zastávek %s, takže se nic nevložilo. Zkopírujte i názvy zastávek."
@@ -9882,6 +10164,9 @@ msgstr "Název souboru musí končit na .glb."
 msgid "The file name must end in .ifc."
 msgstr "Název souboru musí končit na .ifc."
 
+msgid "The file that describes the active VR software cannot be read: %s. Repair or install that program again."
+msgstr "Soubor, který popisuje aktivní software pro VR, nelze přečíst: %s. Ten program opravte nebo nainstalujte znovu."
+
 msgid "The file was linked on another computer, and this one does not know where it is. Use Locate."
 msgstr "Soubor byl připojen v jiném počítači a tento nezná jeho umístění. Použijte Vyhledat."
 
@@ -9984,6 +10269,15 @@ msgstr "Strana „{hand}“ není vlevo ani vpravo."
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr "Směr trasy {design} se v {at} mezi dvěma importovanými prvky láme"
 
+msgid "The headset answers"
+msgstr "Brýle odpovídají"
+
+msgid "The headset answers, and its picture works."
+msgstr "Brýle odpovídají a jejich obraz funguje."
+
+msgid "The headset answers. Keep it on, and hold both controllers in front of you."
+msgstr "Brýle odpovídají. Nechte si je nasazené a držte oba ovladače před sebou."
+
 msgid "The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode."
 msgstr "Brýle pro VR se při spuštění aplikace neozvaly. Připojte je k tomuto počítači, u bezdrátových spusťte přenos obrazu, nasaďte si je a restartujte aplikaci v režimu VR."
 
@@ -9999,8 +10293,35 @@ msgstr "Brýle nevidí levý ovladač. Vezměte ho do ruky a stiskněte tlačít
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr "Brýle nevidí pravý ovladač. Vezměte ho do ruky a stiskněte tlačítko."
 
+msgid "The headset follows your bare hands. Pick up the controllers and press a button on each: Builder needs their buttons."
+msgstr "Brýle sledují vaše prázdné ruce. Vezměte si ovladače a na každém stiskněte nějaké tlačítko: Builder jejich tlačítka potřebuje."
+
+msgid "The headset is connected but asleep. Press Test again, then put the headset on within %s seconds."
+msgstr "Brýle jsou připojené, ale spí. Stiskněte Vyzkoušet znovu a do %s sekund si je nasaďte."
+
+msgid "The headset is connected, but nobody wore it during the test, or its own menu was open. Press Test again, then put the headset on within %s seconds."
+msgstr "Brýle jsou připojené, ale při testu je nikdo neměl nasazené, nebo v nich byla otevřená jejich vlastní nabídka. Stiskněte Vyzkoušet znovu a do %s sekund si je nasaďte."
+
+msgid "The headset is connected."
+msgstr "Brýle jsou připojené."
+
+msgid "The headset is found, but the VR software refused to show a picture. Close other VR programs, restart the VR software, and test again."
+msgstr "Brýle byly nalezeny, ale software pro VR odmítl ukázat obraz. Zavřete ostatní programy pro VR, restartujte software pro VR a test zopakujte."
+
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr "Brýle pro VR nejsou připravené. Nasaďte si je, probuďte je a zkuste to znovu."
+
+msgid "The headset works.\nBuilder has found it."
+msgstr "Brýle fungují.\nBuilder je našel."
+
+msgid "The headset's software has ended the connection. Builder has to start again in VR mode: press Restart in VR mode."
+msgstr "Software brýlí ukončil spojení. Builder se musí znovu spustit v režimu VR: stiskněte Restartovat v režimu VR."
+
+msgid "The headset's software on this PC"
+msgstr "Software brýlí v tomto počítači"
+
+msgid "The headset's software starts. Have the headset ready. %s s of at most %s s."
+msgstr "Spouští se software brýlí. Mějte brýle připravené. %s s, nejvýše %s s."
 
 msgid "The headset's view"
 msgstr "Pohled v brýlích pro VR"
@@ -10632,6 +10953,9 @@ msgstr "Úseky návrhu, které leží ve stanici, například 1,200-1,850; 2,400
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr "Úseky sahají až na konec návrhu: další přidáte rozdělením u kurzoru."
 
+msgid "The report on the headset is on the clipboard."
+msgstr "Zpráva o brýlích je ve schránce."
+
 msgid "The resolution of the PNG pictures, in dots per inch."
 msgstr "Rozlišení obrázků PNG v bodech na palec."
 
@@ -10782,6 +11106,9 @@ msgstr "Strana koleje, na kterou pravidlo umísťuje, ve směru staničení."
 msgid "The snapshot is %s MiB, more than the %s MiB a topic holds, so it was not sent."
 msgstr "Snímek má %s MiB, víc než %s MiB, které připomínka pojme, proto nebyl odeslán."
 
+msgid "The software does not tell the refresh rate."
+msgstr "Software obnovovací frekvenci nesděluje."
+
 msgid "The spacing of the trees in a woodland, from 3 to 30 m."
 msgstr "Rozestup stromů v lese, od 3 do 30 m."
 
@@ -10874,6 +11201,12 @@ msgstr "Podmínky, za kterých jsou data sdílena."
 
 msgid "The terrain buffer must be between %s and %s m."
 msgstr "Šířka terénu vedle koridoru musí být od %s do %s m."
+
+msgid "The test ended without an answer. Restart the VR software and test again. If it happens again, restart the PC."
+msgstr "Test skončil bez odpovědi. Restartujte software pro VR a test zopakujte. Když se to stane znovu, restartujte počítač."
+
+msgid "The test starts the headset's own software on this PC, if it is not running yet, and shows a greeting in the headset. Your project stays open."
+msgstr "Test spustí v počítači software brýlí, pokud ještě neběží, a v brýlích ukáže pozdrav. Váš projekt zůstane otevřený."
 
 msgid "The text is {bytes} bytes; an assembly's text may have at most {limit}."
 msgstr "Text má {bytes} bajtů; text sestavy smí mít nejvýše {limit}."
@@ -10988,6 +11321,9 @@ msgstr "Obvyklá měřítka; pole vedle přijme jakékoli jiné."
 
 msgid "The value of {parameter} must be a number of at least 0."
 msgstr "Hodnota {parameter} musí být číslo alespoň 0."
+
+msgid "The variable %s chooses the software here, not the PC's own setting."
+msgstr "Software tu určuje proměnná %s, ne nastavení počítače."
 
 msgid "The variant the Quantities panel compares with"
 msgstr "Varianta, se kterou porovnává panel Výměry"
@@ -11117,6 +11453,21 @@ msgstr "Tyto hodnoty vyplní popisové pole každého listu sady. Přednost má 
 
 msgid "Thickness"
 msgstr "Tloušťka"
+
+msgid "This PC"
+msgstr "Tento počítač"
+
+msgid "This PC has no network. The headset and the PC need the same one."
+msgstr "Tento počítač není v žádné síti. Brýle a počítač musí být ve stejné."
+
+msgid "This PC is connected to its network by cable."
+msgstr "Počítač je k síti připojený kabelem."
+
+msgid "This PC is on Wi-Fi itself, so the picture may stutter. Connect the PC to the router by a network cable, or use the headset's USB cable."
+msgstr "Sám počítač je připojený přes Wi-Fi, takže se obraz může trhat. Připojte počítač k routeru síťovým kabelem, nebo použijte kabel USB k brýlím."
+
+msgid "This PC is on Wi-Fi. That is fine with the cable, but the headset has to be in the same network."
+msgstr "Počítač je připojený přes Wi-Fi. S kabelem to nevadí, ale brýle musí být ve stejné síti."
 
 msgid "This alignment cannot be expressed as a design."
 msgstr "Tuto trasu nelze zapsat jako návrh."
@@ -11289,6 +11640,9 @@ msgstr "Čas"
 msgid "Time between departures [s]"
 msgstr "Čas mezi odjezdy [s]"
 
+msgid "Time per picture: graphics card %s ms, processor %s ms. Each has to stay under %s ms."
+msgstr "Čas na jeden snímek: grafická karta %s ms, procesor %s ms. Každý musí zůstat pod %s ms."
+
 msgid "Timeline"
 msgstr "Časová osa"
 
@@ -11343,6 +11697,15 @@ msgstr "K odstranění"
 msgid "To end (End)"
 msgstr "Na konec (End)"
 
+msgid "To make %s active, look for OpenXR in its own settings."
+msgstr "Chcete-li mít jako aktivní %s, hledejte v jeho vlastním nastavení položku OpenXR."
+
+msgid "To make %s active: open it on the PC, then Settings and General, and set it as the active OpenXR runtime."
+msgstr "Chcete-li mít jako aktivní %s: otevřete tento program na počítači, v něm nastavení (Settings) a obecné (General) a nastavte ho jako aktivní běhové prostředí OpenXR."
+
+msgid "To make %s active: start it, open its menu, then Settings, and set it as the OpenXR runtime on the OpenXR page."
+msgstr "Chcete-li mít jako aktivní %s: spusťte ho, otevřete jeho nabídku, v ní nastavení (Settings) a na stránce OpenXR ho nastavte jako běhové prostředí OpenXR."
+
 msgid "To start (Home)"
 msgstr "Na začátek (Home)"
 
@@ -11354,6 +11717,9 @@ msgstr "Do strany vás otočí."
 
 msgid "To the wrist"
 msgstr "K zápěstí"
+
+msgid "To wake a controller, press any button on it and hold it in front of the headset. If it stays dark, change its battery."
+msgstr "Ovladač probudíte stisknutím kteréhokoli tlačítka; pak ho podržte před brýlemi. Když se nerozsvítí, vyměňte baterii."
 
 msgid "Tolerance (mm)"
 msgstr "Tolerance (mm)"
@@ -11721,6 +12087,9 @@ msgstr "VR"
 msgid "VR cannot start"
 msgstr "VR nejde spustit"
 
+msgid "VR is on."
+msgstr "VR běží."
+
 msgid "VR needs the app started in VR mode. Press Enter VR to start it again so."
 msgstr "VR potřebuje aplikaci spuštěnou v režimu VR. Stiskněte Vstoupit do VR a aplikace se tak znovu spustí."
 
@@ -11949,6 +12318,9 @@ msgstr "Čeho se připomínka týká"
 msgid "What the trench's depth is measured from."
 msgstr "Odkud se měří hloubka výkopu."
 
+msgid "What to press"
+msgstr "Co stisknout"
+
 msgid "What warns the road users and closes the road before a train."
 msgstr "Co varuje uživatele komunikace a zavírá komunikaci před vlakem."
 
@@ -12060,6 +12432,12 @@ msgstr "Šířka %s"
 msgid "Window width"
 msgstr "Šířka okna"
 
+msgid "Windows does not see the headset on a USB port. Wake the headset, and use a cable that carries data, in a USB 3 port."
+msgstr "Windows brýle na portu USB nevidí. Probuďte brýle a použijte datový kabel v portu USB 3."
+
+msgid "Windows sees the headset on a USB port."
+msgstr "Windows vidí brýle na portu USB."
+
 msgid "Wing wall length"
 msgstr "Délka křídla"
 
@@ -12083,6 +12461,9 @@ msgstr "Spoj vodiče a stožáru"
 
 msgid "Wireframe"
 msgstr "Drátový model"
+
+msgid "Wireless"
+msgstr "Bezdrátově"
 
 msgid "Wiring scheme"
 msgstr "Schéma zapojení"
@@ -12255,6 +12636,9 @@ msgstr "Otočení [°]"
 msgid "Yes"
 msgstr "Ano"
 
+msgid "You can press Enter VR now. One thing would make it run better: %s"
+msgstr "Už můžete stisknout Vstoupit do VR. Lepší bude ještě jedna věc: %s"
+
 msgid "Your changes to removed objects"
 msgstr "Vaše změny na odebraných objektech"
 
@@ -12321,6 +12705,9 @@ msgstr[0] "a %s další prvek"
 msgstr[1] "a %s další prvky"
 msgstr[2] "a %s dalších prvků"
 
+msgid "another headset"
+msgstr "jiné brýle"
+
 msgid "another vehicle"
 msgstr "jiné vozidlo"
 
@@ -12365,6 +12752,9 @@ msgstr "vestavěná"
 
 msgid "by the template's rule %s"
 msgstr "podle pravidla šablony %s"
+
+msgid "cable"
+msgstr "kabel"
 
 msgid "cant"
 msgstr "převýšení"
@@ -12494,6 +12884,15 @@ msgstr "id, station, height, radius"
 
 msgid "in %s"
 msgstr "před %s"
+
+msgid "in %s, among the settings of the device"
+msgstr "v programu %s v nastavení zařízení"
+
+msgid "in the settings of %s"
+msgstr "v nastavení softwaru %s"
+
+msgid "in the settings of the headset's software"
+msgstr "v nastavení softwaru brýlí"
 
 msgid "inherit"
 msgstr "zdědit"
@@ -12849,11 +13248,17 @@ msgstr "výškově"
 msgid "widened by"
 msgstr "na každou stranu"
 
+msgid "wireless"
+msgstr "bezdrátově"
+
 msgid "within 80 %"
 msgstr "do 80 %"
 
 msgid "work breakdown"
 msgstr "členění WBS"
+
+msgid "your folder"
+msgstr "vaše složka"
 
 msgid "yours"
 msgstr "vaše"
@@ -13062,6 +13467,10 @@ msgstr "▾ Nezkontrolováno"
 msgid "▾ Parameter overrides (%s)"
 msgstr "▾ Přepsané parametry (%s)"
 
+msgctxt "a numbered instruction"
+msgid "%s. %s"
+msgstr "%s. %s"
+
 msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
 msgstr "%d:%d: %s"
@@ -13069,6 +13478,22 @@ msgstr "%d:%d: %s"
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
+
+msgctxt "a step of connecting the headset"
+msgid "Done"
+msgstr "Hotovo"
+
+msgctxt "a step of connecting the headset"
+msgid "Fault"
+msgstr "Závada"
+
+msgctxt "a step of connecting the headset"
+msgid "Not known"
+msgstr "Není známo"
+
+msgctxt "a step of connecting the headset"
+msgid "To do"
+msgstr "Zbývá"
 
 msgctxt "backend state"
 msgid "connecting"
@@ -13461,6 +13886,14 @@ msgstr "žádný"
 msgctxt "table-top"
 msgid "Table"
 msgstr "Stůl"
+
+msgctxt "the VR software that answered"
+msgid "Software: %s"
+msgstr "Software: %s"
+
+msgctxt "the headset that answered"
+msgid "Headset: %s"
+msgstr "Brýle: %s"
 
 msgctxt "the panel's page of places"
 msgid "Go"

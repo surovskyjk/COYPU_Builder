@@ -308,6 +308,8 @@ func _capture_all() -> void:
 		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
 	if not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
+	if not _scenario.headset_helper.is_empty():  # T-324
+		await HeadsetHelperCapture.new(self, _main, _shell).run(_scenario.headset_helper)
 	if not _scenario.references.is_empty():  # T-312
 		await ReferencesCapture.new(self, _shell).run(_scenario.references)
 	if _scenario.has_perf() and not perf_first:

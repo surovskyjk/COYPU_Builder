@@ -8,9 +8,38 @@ si trať prohlížíte, měříte a zapisujete poznámky. Do projektu přidává
 připomínka k revizi, stejná, jakou vytvoří **Přidat připomínku** na ploše počítače. Návrhové panely zůstávají
 na ploše počítače.
 
+## Připojení brýlí
+
+Klikněte na **Připojit brýle…**, malé tlačítko vedle **VR** na kartě **Domů** (Home). Najdete ho i v nabídce
+**Nápověda** a v každém hlášení, které říká, proč VR nezačala. Řádek nahoře v okně vždy říká to jediné, co máte
+udělat teď, a provede to modré tlačítko. Pod ním je pět kroků a každý má svou značku: *Hotovo*, *Zbývá*,
+*Závada* nebo *Není známo*.
+
+![Připojení brýlí: co udělat teď a pět kroků se značkami](../img/30-connect-headset.png)
+
+1. **Software brýlí v tomto počítači.** Který software pro VR je nainstalovaný, který je aktivní a co je s ním
+   špatně. V počítači jich může být víc, používá se ale jen ten aktivní. Mění se to v jeho vlastním nastavení a
+   okno řekne kde.
+2. **Připojení.** Zvolte své brýle a to, zda jsou připojené **Kabelem**, nebo **Bezdrátově**. Seznam **Co
+   stisknout** po řadě uvádí vše, co uděláte na počítači a v brýlích. Pro Meta Quest 3 je přesný, pro jiné brýle
+   obecný. Pokračujte, až brýle ukážou prostředí z počítače, ne svou vlastní nabídku.
+3. **Brýle odpovídají.** Klikněte na **Vyzkoušet připojení** a do 20 sekund si nasaďte brýle. Test spustí software
+   brýlí, pokud ještě neběží, a oněch 20 sekund začne, až tento software odpoví. V brýlích ukáže pozdrav a sám
+   skončí, vždy do jedné minuty. Projekt zůstane otevřený. Pak uvidíte název brýlí, velikost jejich obrazu a
+   obnovovací frekvence, nebo co se nepovedlo a co s tím.
+4. **Ovladače.** Hledá je tentýž test. Ovladač, který spí, probudíte stisknutím kteréhokoli jeho tlačítka.
+5. **Tento počítač.** Grafická karta a její volná paměť, hlavní paměť a napájení ze sítě.
+
+Když něco změníte, tlačítko **Zkontrolovat znovu** přečte stav počítače znovu. Až bude vše připravené, klikněte na
+**Vstoupit do VR**.
+
+Okno v počítači nic nemění: nic neinstaluje, nic nenastavuje a program spouští jen test. **Kopírovat zprávu** dá do
+schránky vše, co okno ví, jako prostý text pro toho, kdo vám pomáhá. Vaše jméno, vaše složky a sériová čísla v něm
+nejsou. Během VR totéž okno ukazuje obnovovací frekvenci, čas na jeden snímek a ovladače.
+
 ## Prvních pět minut
 
-1. **Připojte brýle k počítači** a u bezdrátových spusťte přenos obrazu. Vezměte si do rukou oba ovladače.
+1. **Připojte brýle k počítači** podle části [Připojení brýlí](#připojení-brýlí). Vezměte si do rukou oba ovladače.
 2. Na ploše počítače otevřete projekt a klikněte na **VR** (nápověda tlačítka: **Vstoupit do VR**) na konci
    skupiny **Zobrazení** na kartě **Domů** (Home). Builder oznámí, že se musí znovu spustit v režimu VR, a
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
@@ -83,7 +112,9 @@ panel to oznámí.
 ## Když VR nezačne
 
 OpenXR se může spustit jen zároveň s aplikací a při běžném spuštění Builder brýle nehledá. Proto se po
-stisknutí tlačítka **VR** spustí znovu. Když něco chybí, hlášení řekne co:
+stisknutí tlačítka **VR** spustí znovu. Když něco chybí, hlášení řekne co. Jeho tlačítko
+**Připojit brýle…** vás provede vším ostatním krok za krokem a najde, co chybí
+([Připojení brýlí](#připojení-brýlí)):
 
 | Hlášení | Co udělat |
 |---|---|

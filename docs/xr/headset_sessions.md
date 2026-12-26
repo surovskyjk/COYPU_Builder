@@ -25,6 +25,27 @@ account names, and no screenshot that shows either.
 
 ## Session 1, the setup
 
+### Connecting, with *Connect a headset…*
+
+The user does this from the button beside **VR** (T-324); the worker watches and notes where the user stops. The window
+changes nothing on the PC. Its own marks are what is checked: a mark that is wrong is a finding.
+
+- [ ] **Step 1** names the runtime that is active on this PC. Another one is wanted: the window says where its setting
+      is, and the user sets it.
+- [ ] **Step 2**: the user chooses the headset and the way, and follows the list. Note each line that does not match what
+      the headset or the PC shows: menus change. Note whether the cable is seen, and after the list whether the runtime
+      is said to run.
+- [ ] **Step 3**: the user presses *Test the connection* and then puts the headset on, within 20 seconds of the line *Put
+      the headset on now*. The greeting is seen, and the window shows the runtime with its version, the headset's name, the
+      size of an eye and the refresh rates. Then once with the headset left on the desk: it says that the headset sleeps or
+      that nobody wore it. Note how long the runtime took to answer, cold and running; everything ends within 60 s.
+- [ ] After each test no second Builder is left in the task list.
+- [ ] **Step 4** names the controllers' kind. Two hands without controllers: the headset follows the bare hands.
+- [ ] **Step 5**: memory, graphics memory, mains power. *Little memory is free*: restart the PC now, not later.
+- [ ] *Copy the report*, and paste it into the session's notes. No name, no folder of the user and no serial number is in
+      it.
+- [ ] **Enter VR** from the window: Builder restarts with the same project and view.
+
 ### The first ten minutes
 
 In this order, before anything else. After each point stands what a fault would mean.
