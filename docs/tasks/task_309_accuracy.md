@@ -29,3 +29,32 @@ A finding is a number with a case that shows it, not an opinion. Do not widen a 
 4. A manual section "How accurate is it?" (en, cs), one page, for engineers.
 
 ## As built
+
+The numbers are in `docs/data-contracts/accuracy.md`; every row has a test in `backend/tests/accuracy/` (135 tests, 37 s).
+
+- **Second method.** `reference.py` (chains of lines, arcs, clothoids, Bloss and cubic parabolas by quadrature with
+  compensated sums, parabolas and circles, exact ring sectors) and `krovak.py` (the grid from its formulas). A test
+  holds that neither imports the product.
+- **Repaired**, old and new values:
+  - volumes in curves use the centroid's path: the fill of R 20 m was 10.8 % short, R 60 m 3.9 %, R 300 m 0.8 %; now exact. The
+    test case's fill 36 534.9 → 36 538.9 m³, its sub-ballast 1 998.8 → 1 998.66 m³;
+  - the corridor's surface takes a section where the chord would stray 5 mm: 156 mm at R 20 m → 6 mm;
+  - contact wires, messengers and portals lean with the track: at 150 mm of cant a wire hung 0.55 m to the outside of the
+    collector's middle, now 0.4 mm;
+  - the IFC rail axis: in right-hand curves it leaned to the left, up to 596 mm in height 3.2 m from the axis; now 0.06 mm;
+  - Czech places south of 49.61° N in the east took the Slovak datum operation, 0.6–1.1 m off with a step of 0.44 m
+    inside a data set; the operation now follows the border (`coypu_kernel/datum.py`);
+  - a LandXML `CircCurve` with a radius alone was dropped; curves shortened by an overlap now give a warning;
+  - stations reach the client in 64 bits (`station_rest`), and the section regions, structures, the design's patch and the plan's labels
+    send them back unrounded (F464: a region at 300 km ended 31 mm past the design);
+  - a radius on a sheet is never rounded by more than 0.5 mm (303.75 was printed 304).
+- **F266.** IFC 4.3's `RailHeadDistance` is along the slope, so asin(D/b), as the kernel has it. atan would be 0.029° less at
+  150 mm: 0.7 mm on the outer rail, 2.7 mm on a wire at 5.5 m.
+- **Map scale** `project.map_scale`; `measure.points` answers `ground_length`; the Inspector's Map scale.
+- **Setting out** `design.setting_out` (a read, 64-bit E and N) and `design.export_setting_out` (a job; `order`,
+  `decimals`, `language`), the dialog under **IFC ▾ › Setting-out table…**, where the exports are.
+- **Heights** the setting `heights.system`, else the name the grid implies; `import.heights_*` warnings; the name in LandXML
+  (`verticalDatum`), IFC, a profile's and a cross-section's datum on a sheet, and the setting-out table.
+- **Not repaired, with their numbers in the budget:** a parallel track's height on a grade in a curve (55 mm at R 300 m and 40 ‰, 237 mm on
+  a tram's 60 ‰); a parallel on the right of a reverse curve without a straight, refused for an overlap of 10 mm shown
+  as 0.0 m; ETRS89 read as WGS 84 (0.8–1.05 m in Slovakia); heights to 10 mm and grades to 0.1 ‰ on the sheets.

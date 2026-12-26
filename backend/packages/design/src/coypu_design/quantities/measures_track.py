@@ -30,7 +30,7 @@ from typing import Final
 
 import numpy as np
 
-from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, pair_ends, swept
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.context import Context, dimension_name
 from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
@@ -39,7 +39,7 @@ from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import CrossSection
 from coypu_design.sections.schema import Section, quantities_of, resolve
 from coypu_design.sections.surfaces import region_surface_areas
-from coypu_design.sections.volumes import average_end_area
+from coypu_design.sections.sweep import swept_areas
 from coypu_design.track.types import named_types
 from coypu_kernel.messages import keyed
 
@@ -102,13 +102,30 @@ def polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area:
     `layer_volume`)."""
     if not sections:
         return np.zeros(0, dtype=np.float64)
+    return _polygons(sections, points, area)[0]
+
+
+def swept_polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> np.ndarray:
+    """(n, 2) the areas of `polygon_areas` as a volume along a curve counts them (`earthworks.swept`)."""
+    if not sections:
+        return np.zeros((0, 2), dtype=np.float64)
+    areas, moments = _polygons(sections, points, area)
+    return swept(areas, moments, np.array([section.bends for section in sections], dtype=np.float64))
+
+
+def _polygons(
+    sections: Sequence[CrossSection], points: Sequence[str], area: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """The area and the first moment about the axis of the polygon of `points` at each section."""
     index = np.asarray(slots(sections[0].code, points, area), dtype=np.intp)
     x = np.stack([section.offset[index] for section in sections]).astype(np.float64)
     y = np.stack([section.height[index] for section in sections]).astype(np.float64)
-    value = 0.5 * np.abs(
-        np.sum(x * np.roll(y, -1, axis=1), axis=1) - np.sum(np.roll(x, -1, axis=1) * y, axis=1)
-    )
-    return np.where(np.isfinite(value), value, 0.0)
+    x2 = np.roll(x, -1, axis=1)
+    value = 0.5 * (np.sum(x * np.roll(y, -1, axis=1), axis=1) - np.sum(x2 * y, axis=1))
+    level = y - y[:, :1]  # heights from the first point: the moment of a small area high above zero
+    moment = np.sum((x + x2) * (x * np.roll(level, -1, axis=1) - x2 * level), axis=1) / 6.0
+    finite = np.isfinite(value) & np.isfinite(moment)
+    return np.where(finite, np.abs(value), 0.0), np.where(finite, np.copysign(1.0, value) * moment, 0.0)
 
 
 def area_pairs(sections: Sequence[CrossSection], areas: np.ndarray) -> Pairs:
@@ -122,26 +139,23 @@ def area_pairs(sections: Sequence[CrossSection], areas: np.ndarray) -> Pairs:
 
 def layer_pairs(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> Pairs:
     """The pairs of one area over a run of sections (see `area_pairs`)."""
-    return area_pairs(sections, polygon_areas(sections, points, area))
+    return area_pairs(sections, swept_polygon_areas(sections, points, area))
 
 
 def pairs_volume(pairs: Pairs) -> float:
     """The volume of a run of pairs by average end area: the sum over the used pairs, in the order of
     `average_end_area`."""
-    s, a = pairs.stations, pairs.areas
+    s = pairs.stations
     if len(s) < 2:
         return 0.0
-    return float(np.sum(((a[:-1] + a[1:]) / 2.0 * np.diff(s))[pairs.used]))
+    start, end = pair_ends(pairs.areas)
+    return float(np.sum(((start + end) / 2.0 * np.diff(s))[pairs.used]))
 
 
 def layer_volume(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> float:
     """The volume of one area over a run of sections by average end area, with the pairing rules of the cut
     and fill (no-ground and structure pairs skipped)."""
-    stations = np.array([s.station for s in sections], dtype=np.float64)
-    flags = np.array([s.flags for s in sections], dtype=np.int64)
-    areas = polygon_areas(sections, points, area)
-    valid = (flags & INVALID_FLAGS) == 0
-    return average_end_area(stations, areas, valid)
+    return pairs_volume(layer_pairs(sections, points, area))
 
 
 def _region_sections(corridor_sections: Sequence[CrossSection], region: int) -> list[CrossSection]:
@@ -150,7 +164,7 @@ def _region_sections(corridor_sections: Sequence[CrossSection], region: int) -> 
 
 def _earthworks_pairs(members: Sequence[CrossSection], area_of: str) -> Pairs:
     """The pairs of a region's cut, fill or topsoil area, the ones `corridor_volumes` sums."""
-    return area_pairs(members, np.array([getattr(section, area_of) for section in members], dtype=np.float64))
+    return area_pairs(members, swept_areas(members, area_of))
 
 
 def corridor_records(

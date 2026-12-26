@@ -28,7 +28,7 @@ guessed. The project must also have a CRS (open it with one, or import an alignm
 | Field | Meaning |
 |---|---|
 | `horizontal_crs` | EPSG code, WKT or PROJ string. `null` = the source's declared CRS. Must be a horizontal 2D CRS; a compound CRS contributes its horizontal part and a warning. |
-| `vertical_crs` | e.g. `"EPSG:5705"`. Validated and recorded; heights are not transformed in Phase 1. |
+| `vertical_crs` | e.g. `"EPSG:5705"`. Validated and recorded; heights are not transformed. When its height system is not the project's, or it is absent, a terrain and a model carry a warning (`import.heights_*`, T-309, `accuracy.md`). |
 | `coordinate_order` | `auto`, `EN` or `NE`: which token holds the east-axis and which the north-axis value (`NE` = north first). `auto` means the reader's native order (below). Applied through `coypu_io_landxml/dialects.py: resolve_coordinates`, which also holds the Křovák sign rule. |
 | `linear_unit_m` | Source unit in metres; scales all three columns. Must be finite and > 0. |
 | `clip` | `CorridorClip` or `BBoxClip`, below. |

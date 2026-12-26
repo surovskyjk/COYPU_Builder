@@ -20,6 +20,7 @@ KRALUPY_COYPU = FIXTURES / "kralupy" / "kralupy_neratovice_092.coypu"
 
 FRAME_TABLE_BLOBS = {
     "station",
+    "station_rest",
     "position",
     "rotation",
     "roll",

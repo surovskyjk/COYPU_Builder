@@ -77,6 +77,7 @@ from coypu_drafting.model import (
 from coypu_drafting.text import fit_text, text_width
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import (
+    HEIGHT_SYSTEM_FIELD,
     ComposeContext,
     DrawingView,
     PlanTrack,
@@ -432,6 +433,7 @@ class _Frame:
     transform: ViewTransform
     style: DrawingStyle
     breaks: tuple[ChainageBreak, ...]
+    height_system: str = ""
 
     def model(self, stations: np.ndarray, heights: np.ndarray) -> np.ndarray:
         s = np.asarray(stations, dtype=np.float64)
@@ -523,6 +525,7 @@ class ProfileComposer:
             transform=ctx.transform,
             style=style,
             breaks=tuple(view.chainage_breaks(target.alignment_id)),
+            height_system=view.project_fields().get(HEIGHT_SYSTEM_FIELD, ""),
         )
         issues: list[DrawingIssue] = []
         model = self._model(view, track, frame, options, layout, design_s, design_h, ground_s, ground_h)
@@ -832,26 +835,26 @@ class ProfileComposer:
                     )
                 )
         if hw > 2.0 * HEADER_PAD_MM:
-            fitted = fit_text(
-                frame.label("label.datum", {"datum": frame.datum}),
-                hw / 2.0,
-                LABEL_ROLE,
-                style,
-                ctx.metrics,
-            )
-            items.append(
-                Text(
-                    text=fitted.text,
-                    anchor=(hx + HEADER_PAD_MM, ay + HEADER_PAD_MM),
-                    height_mm=fitted.height_mm,
-                    rotation_rad=0.0,
-                    justify="bl",
-                    role=LABEL_ROLE,
-                    face=role.face,
-                    layer=layer,
-                    key=f"datum:{frame.viewport_id}",
+            up = ay + HEADER_PAD_MM
+            datum = frame.label("label.datum", {"datum": frame.datum})
+            for key, text in (("datum", datum), ("height_system", frame.height_system)):
+                if not text:
+                    continue
+                fitted = fit_text(text, hw / 2.0, LABEL_ROLE, style, ctx.metrics)
+                items.append(
+                    Text(
+                        text=fitted.text,
+                        anchor=(hx + HEADER_PAD_MM, up),
+                        height_mm=fitted.height_mm,
+                        rotation_rad=0.0,
+                        justify="bl",
+                        role=LABEL_ROLE,
+                        face=role.face,
+                        layer=layer,
+                        key=f"{key}:{frame.viewport_id}",
+                    )
                 )
-            )
+                up += 1.6 * fitted.height_mm
         return items, unplaced
 
     # --- annotation ------------------------------------------------------------------------------------

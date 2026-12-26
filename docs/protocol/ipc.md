@@ -399,7 +399,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. Opening never modifies the file. The project is editable when this process takes the file's lock (`<file>.lock` beside it). A live lock held by another process makes the project read-only: `read_only` is true, `holder` names the process, and every change is refused with `E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+Open a `.coypub` file, replacing the current project only when the whole file has been read and checked. Opening never modifies the file. The project is editable when this process takes the file's lock (`<file>.lock` beside it). A live lock held by another process makes the project read-only: `read_only` is true, `holder` names the process, and every change is refused with `E_READ_ONLY`. A lock whose process has stopped on this host is taken over, with a warning if it was another user's. A file that is not SQLite, has no COYPU Builder `app`, fails SQLite's quick check, or was written by a newer schema is refused with `E_BAD_PARAMS` and the current project stays as it was. An older schema is upgraded in a temporary copy only. Each file source's files are extracted into a new working store, checked against their SHA-256, and read again with the recorded settings. A source whose files the file does not hold, or whose reader or provider fails, opens unavailable with a warning. The warnings of an open are raised again on each open, and are not saved. A file with more than 256 sources is refused, and so is a file source whose input type the project does not hold and whose reader is not installed. Afterwards the project is named after the file and is clean. A connection that joined the app's session is refused with `E_BUSY` while the project has unsaved changes, and the project stays as it was. The check is made at the request's turn in the session's write order. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
 
 **Params**
 
@@ -645,6 +645,8 @@ Fetch one source's full provenance record: origin with file hashes, the settings
 | `warnings` | `tuple[str, ...]` | `()` |
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 | `resolution_m` | `float | None` | `None` |
+| `height_system` | `str | None` | `None` |
+| `height_warning` | `MessageRef | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -868,6 +870,7 @@ Bake a dense, render-ready frame table for one alignment.
 | Name | dtype | Shape | Description |
 |---|---|---|---|
 | `station` | `<f4` | `(n,)` | Absolute station along the alignment [m]. |
+| `station_rest` | `<f4` | `(n,)` | What the 32 bits of `station` leave out [m]: their sum in 64 bits is the station. |
 | `position` | `<f4` | `(n, 3)` | Track-plane centre in Godot axes, relative to the project base point [m]. |
 | `rotation` | `<f4` | `(n, 4)` | Orientation quaternion (x, y, z, w) mapping the local (tangent, left, up) frame into Godot axes. |
 | `roll` | `<f4` | `(n,)` | Roll about the tangent from cant [rad]. |
@@ -5172,6 +5175,105 @@ The scan's point that a ray meets: of the points close to the ray, those of the 
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
 
+### `project.map_scale`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+How much longer a length is on the project's map than on the ground, in millimetres per kilometre: from the projection, from the height, and together. Coordinates, stations and design lengths are map lengths. The point is given in the project's grid; a value left out is that of the middle of the project's longest track. A project whose CRS is no map projection is refused with `map_scale.no_projection`. It also names the project's height system: the setting `heights.system`, else the one the grid implies. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `e` | `float | None` | `None` |
+| `n` | `float | None` | `None` |
+| `h` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `e` | `float` | required |
+| `n` | `float` | required |
+| `h` | `float` | required |
+| `projection_mm_per_km` | `float` | required |
+| `height_mm_per_km` | `float` | required |
+| `combined_mm_per_km` | `float` | required |
+| `earth_radius_m` | `float` | required |
+| `crs` | `str` | required |
+| `height_system` | `str | None` | required |
+| `height_system_set` | `bool` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `design.setting_out`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The setting-out table of a track: its main points (of the plan, the profile and the cant), the points at whole multiples of `interval_m` of the shown chainage, or both, for the axis, the two rails and lines at level offsets. Each point has its names, station, chainage, E, N, height, bearing, radius, cant, grade and the distance to the point before, as 64-bit numbers with no rounding. A rail is the middle of its head; the axis and the offsets are at the height of the profile, which is the lower rail's top. At most 50 000 points. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `points` | `str` | `'both'` |
+| `interval_m` | `float` | `20.0` |
+| `lines` | `tuple[str, ...]` | `('axis',)` |
+| `offsets` | `tuple[float, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `name` | `str` | required |
+| `crs` | `str` | required |
+| `height_system` | `str | None` | required |
+| `combined_mm_per_km` | `float | None` | required |
+| `lines` | `tuple[SettingOutLineDTO, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `design.export_setting_out`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the table of `design.setting_out` as CSV, XLSX or PDF (A4 landscape), with labels in `language`. Every number is rounded once, so the three files hold the same values: the coordinates, heights, chainages and distances to `decimals`, the bearing to 5 decimals of a gon. `order` YX writes the positive Y and X of the Křovák grid, with the bearing from the +X axis. The head names the grid, the height system and the map's scale. `path` is absolute and outside the repository; an existing file is replaced only with `overwrite`. It changes nothing in the document. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `design_id` | `str` | required |
+| `points` | `str` | `'both'` |
+| `interval_m` | `float` | `20.0` |
+| `lines` | `tuple[str, ...]` | `('axis',)` |
+| `offsets` | `tuple[float, ...]` | `()` |
+| `order` | `str` | `'EN'` |
+| `decimals` | `int` | `3` |
+| `format` | `str | None` | `None` |
+| `language` | `str` | `'en'` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `bytes` | `int` | required |
+| `format` | `str` | required |
+| `language` | `str` | required |
+| `order` | `str` | required |
+| `rows` | `int` | required |
+| `pages` | `int | None` | `None` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
@@ -7538,5 +7640,6 @@ Measure points (T-202), in float64: each point's station, offset and height abov
 | `horizontal_length` | `float` | `0.0` |
 | `area` | `float | None` | `None` |
 | `closed` | `bool` | `False` |
+| `ground_length` | `float | None` | `None` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`

@@ -34,6 +34,7 @@ from coypu_design.track import (
     run_stations,
 )
 from coypu_document import migrations
+from coypu_document import settings as project_settings
 from coypu_io_ifc import spatial
 from coypu_io_ifc.errors import refuse
 from coypu_io_ifc.view import (
@@ -64,12 +65,6 @@ from coypu_server.errors import ProtocolError
 from coypu_server.ifc_terrain import terrain_tiles as clip_terrain
 from coypu_server.session import ProjectState
 
-HEIGHT_SYSTEM_BY_EPSG = {5514: "Bpv"}
-"""The height system a project's CRS implies.
-
-Křovák, EPSG:5514, is the Czech Baltic height, Bpv. A project has no height system of its own, so the
-export gives this one.
-"""
 JUNCTION_KIND = "junction"
 STRUCTURE_KIND = "structure"
 CABLE_ROUTE_KIND = "cable_route"
@@ -142,7 +137,7 @@ def _project_info(project: ProjectState) -> ProjectInfo:
         id=str(uuid.UUID(project.project_id)),
         name=project.name,
         crs_code=_crs_code(project),
-        height_system=HEIGHT_SYSTEM_BY_EPSG.get(epsg) if epsg is not None else None,
+        height_system=project_settings.height_system(project.settings, epsg),
         base_point=None if base is None else (base.easting, base.northing, base.height),
     )
 

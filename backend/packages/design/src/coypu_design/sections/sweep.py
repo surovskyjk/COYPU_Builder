@@ -40,6 +40,7 @@ from typing import Final
 import numpy as np
 
 from coypu_design.alignment.alignment_design import ChainageBreak
+from coypu_design.earthworks import bends_at, swept
 from coypu_design.sections.evaluate import (
     CLEAR,
     STATION_TOL_M,
@@ -59,6 +60,7 @@ from coypu_design.sections.schema import SectionError
 from coypu_design.sections.surfaces import ChunkPlan, fresh_plan, mapped_plan
 from coypu_design.sections.volumes import Volumes, corridor_volumes
 from coypu_kernel.cancel import CancelToken
+from coypu_kernel.geometry._common import CURVATURE_EPS
 
 MIN_SPACING_M: Final = 0.1
 MAX_SECTIONS: Final = 200_000
@@ -72,6 +74,9 @@ FINE_SPACING_M: Final = 1.0
 """The finest spacing of an adaptive sweep, where something changes along the track (T-205 C). A smaller
 `spacing_m` is kept as it is."""
 """The widest spacing of an adaptive sweep where nothing changes along the track (T-205 C)."""
+CHORD_ERROR_M: Final = 0.005
+"""How far a surface, drawn straight between two coarse sections, may lie beside the arc (T-309): in an arc of
+radius R the coarse step is at most `sqrt(8 R · CHORD_ERROR_M)`, 5 m from R = 625 m and 2 m at R = 100 m."""
 UNIFORM_BLOCK_M: Final = 25.0
 """The stretch over which an adaptive sweep samples the ground's cross slope and tests linearity."""
 CROSS_SLOPE_TOL: Final = 0.002
@@ -238,6 +243,18 @@ def _steps(a: float, b: float, step: float) -> np.ndarray:
     return np.append(points[points < b - STATION_TOL_M], b)
 
 
+def _coarse_steps(
+    design: CorridorDesign, blocks: Sequence[tuple[float, float]], fine_m: float
+) -> list[float]:
+    """The coarse step of each block: `COARSE_SPACING_M`, less where the axis is an arc so tight that a chord
+    of it leaves the arc by more than `CHORD_ERROR_M`, never below the fine spacing."""
+    if not blocks:
+        return []
+    bend = np.abs(design.alignment.horizontal.curvature(np.array([0.5 * (a + b) for a, b in blocks])))
+    chord = np.sqrt(8.0 * CHORD_ERROR_M / np.maximum(bend, CURVATURE_EPS))
+    return np.maximum(np.minimum(chord, COARSE_SPACING_M), fine_m).tolist()
+
+
 def _linear_blocks(design: CorridorDesign, blocks: Sequence[tuple[float, float]]) -> list[bool]:
     """Per block: whether its sections at both ends and in the middle lie on one straight line in the daylight
     offsets and heights, with the same daylight kinds (`LINEAR_TOL_M`). Three sections a block are
@@ -273,7 +290,7 @@ def adaptive_stations(
     design: CorridorDesign, lo: float, hi: float, spacing_m: float, breaks: Sequence[ChainageBreak] = ()
 ) -> np.ndarray:
     """The stations of an adaptive sweep over `[lo, hi]` (T-205 C): the round displayed chainages of
-    `spacing_m` where something changes, and at most `COARSE_SPACING_M` apart where nothing does. A stretch
+    `spacing_m` where something changes, and at most `_coarse_steps` apart where nothing does. A stretch
     is coarse when it is quiet (`_quiet_geometry`), its ground's cross slope agrees at the ends of each
     `UNIFORM_BLOCK_M` block (`CROSS_SLOPE_TOL`), and its sections are on one line across the block
     (`_linear_blocks`). Every key station is kept exactly, and a coarse stretch is stepped from its own key
@@ -301,9 +318,10 @@ def adaptive_stations(
     coarse_lo: list[float] = []
     coarse_hi: list[float] = []
     coarse: list[np.ndarray] = []
-    for (a, b), ok in zip(candidates, linear, strict=True):
+    steps = _coarse_steps(design, candidates, spacing_m)
+    for (a, b), ok, step in zip(candidates, linear, steps, strict=True):
         if ok:
-            coarse.append(_steps(a, b, COARSE_SPACING_M))
+            coarse.append(_steps(a, b, step))
             coarse_lo.append(a)
             coarse_hi.append(b)
     if not coarse:
@@ -435,15 +453,30 @@ def sweep(
     )
 
 
+MOMENT_OF: Final = {"cut_area": 0, "fill_area": 1, "topsoil_area": 2}
+
+
+def swept_areas(sections: Sequence[CrossSection], name: str) -> np.ndarray:
+    """(n, 2) the cut, fill or topsoil areas of the sections as a volume along a curve counts them
+    (`earthworks.swept`)."""
+    areas = np.array([getattr(x, name) for x in sections], dtype=np.float64)
+    moments = np.array([x.moments[MOMENT_OF[name]] for x in sections], dtype=np.float64)
+    return swept(areas, moments, np.array([x.bends for x in sections], dtype=np.float64))
+
+
 def volumes_of(sections: Sequence[CrossSection]) -> Volumes:
     return corridor_volumes(
         np.array([x.station for x in sections], dtype=np.float64),
         np.array([x.region for x in sections], dtype=np.int64),
-        np.array([x.cut_area for x in sections], dtype=np.float64),
-        np.array([x.fill_area for x in sections], dtype=np.float64),
-        np.array([x.topsoil_area for x in sections], dtype=np.float64),
+        swept_areas(sections, "cut_area"),
+        swept_areas(sections, "fill_area"),
+        swept_areas(sections, "topsoil_area"),
         np.array([x.flags for x in sections], dtype=np.int64),
     )
+
+
+def _same_bend(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    return abs(a[0] - b[0]) <= CURVATURE_EPS and abs(a[1] - b[1]) <= CURVATURE_EPS
 
 
 def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSection | None]:
@@ -476,6 +509,7 @@ def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSe
     if not found:
         return out
     now = frames_at(design, work.stations[found])
+    bends = bends_at(design.alignment.horizontal, work.stations[found]).tolist()
     for row, k in enumerate(found):
         section = out[k]
         assert section is not None
@@ -487,6 +521,7 @@ def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSe
             out[k] = None
             continue
         station, region = float(work.stations[k]), int(work.regions[k])
-        if section.station != station or section.region != region:
-            out[k] = replace(section, station=station, region=region, frame=now[row])
+        bend = (bends[row][0], bends[row][1])
+        if section.station != station or section.region != region or not _same_bend(section.bends, bend):
+            out[k] = replace(section, station=station, region=region, frame=now[row], bends=bend)
     return out

@@ -471,12 +471,17 @@ def _horizontal(
     return horizontal
 
 
-def _vertical(raw: LandXmlAlignment, station_start: float, station_end: float) -> VerticalAlignment:
+def _vertical(
+    raw: LandXmlAlignment, station_start: float, station_end: float, report: ConversionReport
+) -> VerticalAlignment:
+    """The profile. A circular curve given by its radius alone gets the length of its parabola, R·|Δg|. Curves
+    that would overlap are shortened by the kernel, and the report says which."""
     if not raw.profile:
         return VerticalAlignment.constant(0.0, station_start, station_end)
     stations: list[float] = []
     elevations: list[float] = []
     curves: list[VerticalCurve] = []
+    by_radius: list[tuple[float, float]] = []
     for item in raw.profile:
         if stations and abs(item.station - stations[-1]) < 1e-6:
             pass  # Feeder writes a PVI and a ParaCurve at the same station; keep one PVI
@@ -487,13 +492,28 @@ def _vertical(raw: LandXmlAlignment, station_start: float, station_end: float) -
             curves.append(VerticalCurve(item.station, item.length, "parabolic"))
         elif item.kind == "CircCurve":
             length = item.length
-            if (length is None or length <= 0) and item.radius and len(stations) >= 2:
-                length = None
-            if length:
+            if (length is None or length <= 0) and item.radius:
+                by_radius.append((item.station, abs(item.radius)))
+            elif length:
                 curves.append(
                     VerticalCurve(item.station, length, "circular", abs(item.radius) if item.radius else None)
                 )
-    return VerticalAlignment(np.array(stations), np.array(elevations), tuple(curves))
+    grades = np.diff(elevations) / np.diff(stations) if by_radius else np.zeros(0)
+    for station, radius in by_radius:
+        at = int(np.argmin(np.abs(np.array(stations) - station)))
+        if 0 < at < len(stations) - 1:
+            length = radius * abs(float(grades[at] - grades[at - 1]))
+            curves.append(VerticalCurve(station, length, "circular", radius))
+    vertical = VerticalAlignment(np.array(stations), np.array(elevations), tuple(curves))
+    half = vertical.curve_half_lengths()
+    short = [
+        curve.station
+        for curve in vertical.curves
+        if curve.length / 2.0 - half[int(np.argmin(np.abs(vertical.pvi_stations - curve.station)))] > 1e-6
+    ]
+    if short:
+        report.warnings.append(f"vertical curves shortened: {len(short)}, first at {min(short):.0f} m")
+    return vertical
 
 
 def _ramp_shapes(cant: RawCant, report: ConversionReport) -> tuple[RampShape, ...] | None:
@@ -564,6 +584,6 @@ def to_alignment(
     horizontal = _horizontal(raw, crs, order, report)
     _report_kinks(horizontal, kink_deg, report)
     s0, s1 = float(horizontal.stations[0]), horizontal.station_end
-    vertical = _vertical(raw, s0, s1)
+    vertical = _vertical(raw, s0, s1, report)
     cant = _cant(raw, s0, s1, dialect, report)
     return ConversionResult(Alignment(horizontal, vertical, cant, name=raw.name, mode=mode), report)

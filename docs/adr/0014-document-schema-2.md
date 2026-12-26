@@ -37,7 +37,8 @@ Adding the variant, status and stage later would migrate every design table, so 
    - Opening a project for editing creates `<file>.lock` beside it. It holds the process id, the host, the user
      name, the time and the app version.
    - A second open finds a live lock and opens the project read-only, saying who holds it.
-   - A lock whose process is gone on the same host is stale and is taken over with a warning.
+   - A lock whose process is gone on the same host is stale and is taken over, with a warning when it was another
+     user's. The user's own is taken over in silence, since every exit of the app may leave one.
    - Read-only sessions run no commands.
 4. **New tables:**
    - `history`: the journal of ADR 0013. It holds `seq`, `command`, `params`, `label`, `time`, `origin` (app,

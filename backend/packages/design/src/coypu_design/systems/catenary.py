@@ -35,6 +35,7 @@ from coypu_design.systems.wires import (
     SpanLimits,
     blocker,
     chords,
+    leaned,
     march,
     messengers,
     moved_report,
@@ -90,6 +91,8 @@ def portal(context: Context) -> RuleRun:
     on_b = [float(value) for value in t.tolist()]
     stagger_a = staggers(a, stations, limits.stagger)
     stagger_b = staggers(b, on_b, limits.stagger)
+    across_a, up_a = leaned(a, stations, stagger_a, height)
+    across_b, up_b = leaned(b, on_b, stagger_b, height)
     slots: dict[str, ObjectSpec] = {}
     for k, s in enumerate(stations):
         d = float(offset[k])
@@ -99,9 +102,9 @@ def portal(context: Context) -> RuleRun:
             "left_y": max(0.0, d) + off,
             "right_y": min(0.0, d) - off,
             "mast_offset": off,
-            "contact_height": height,
-            "stagger": stagger_a[k],
-            "stagger_b": stagger_b[k],
+            "contact_height": up_a[k],
+            "stagger": across_a[k],
+            "stagger_b": across_b[k],
         }
         if "system_height" in context.parameters:
             values["system_height"] = context.parameters["system_height"]
@@ -109,11 +112,11 @@ def portal(context: Context) -> RuleRun:
         slots[slot(PORTAL, first.design, k)] = ObjectSpec(
             PORTAL, rule.places[PORTAL], anchor, context.passed(PORTAL, values)
         )
-    for design, alignment, at, shifts in (
-        (first.design, a, stations, stagger_a),
-        (second.design, b, on_b, stagger_b),
+    for design, alignment, at, shifts, up in (
+        (first.design, a, stations, across_a, up_a),
+        (second.design, b, on_b, across_b, up_b),
     ):
-        spans = chords(alignment, design, at, shifts, height)
+        spans = chords(alignment, design, at, shifts, up)
         for k, chord in enumerate(spans):
             parameters = (("length", chord.length), ("rise", chord.rise))
             slots[slot("wire", design, k)] = ObjectSpec("wire", rule.places["wire"], chord.anchor, parameters)

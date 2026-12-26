@@ -11,10 +11,11 @@ jako okolí.
 ## Skupina IFC
 
 Karta pásu karet **Model** má za skupinou **Přichycení** skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se třemi příkazy:
+otevře nabídku se čtyřmi příkazy:
 
 - **Exportovat IFC…** otevře dialog exportu.
 - **Exportovat glTF…** zapíše 3D model pro prohlížeč nebo jiný 3D program (viz [Export glTF](#export-gltf)).
+- **Vytyčovací tabulka…** zapíše body koleje pro geodeta (viz [Jak je to přesné?](40-accuracy.md)).
 - **Importovat trasy IFC…** načte do projektu trasy ze souboru IFC 4.3.
 
 ## Export

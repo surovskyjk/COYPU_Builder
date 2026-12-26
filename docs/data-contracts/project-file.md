@@ -597,8 +597,8 @@ parameters.
   A read that fails releases the lock the open took.
 - **Live or stale.** A lock is live when its host is another host, or when its process runs on this host
   (`discovery.pid_alive`). Hosts are compared by their first name label, without case. A lock of a process that has
-  stopped on this host is stale: it is taken over, with the warning `'<name>': its lock was left by <holder>, which
-  has stopped; the lock is taken over`. An unreadable lock written in the last two seconds is live, with no holder
+  stopped on this host is stale: it is taken over. If it was another user's, the open or save gives the warning
+  `'<name>': its lock was left by <holder>, which has stopped; the lock is taken over`. An unreadable lock written in the last two seconds is live, with no holder
   named, and the file opens read-only; an older unreadable lock is taken over the same way.
 - **Release.** The project's lock is removed when the project is replaced or closed, when a save moves it to
   another file, and when the process exits normally (`atexit`). A killed process leaves its lock behind, and the

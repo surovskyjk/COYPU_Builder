@@ -240,6 +240,12 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "pointcloud.tile": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_tile"),
     "pointcloud.section": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_section"),
     "pointcloud.pick": FeatureHandler("coypu_server.pointcloud_views", "handle_pointcloud_pick"),
+    # T-309: the map's scale and the setting-out table, two reads and a job
+    "project.map_scale": FeatureHandler("coypu_server.accuracy_views", "handle_project_map_scale"),
+    "design.setting_out": FeatureHandler("coypu_server.accuracy_views", "handle_design_setting_out"),
+    "design.export_setting_out": FeatureHandler(
+        "coypu_server.accuracy_views", "handle_design_export_setting_out"
+    ),
 }
 
 

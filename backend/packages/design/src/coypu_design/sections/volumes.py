@@ -4,6 +4,9 @@ For consecutive sections of one region at stations `s_i < s_j`, both with ground
 `(A_i + A_j) / 2 · (s_j - s_i)`, summed separately for cut, fill and topsoil strip. The rule is exact for an
 area that changes linearly along the alignment, and is Phase 1's (`earthworks.end_area_volume`).
 
+Along a curve the areas are those of `earthworks.swept`: earth on the inside of a curve lies along a shorter
+way than the axis, so its volume is smaller than its area times the axis's length (T-309).
+
 A pair is never formed across regions: where one region ends and the next starts, each has its own section at
 that station, so an abrupt change of section is counted on both sides with each region's own area. A pair with
 a station without ground under the axis (flag 1) is never used, so a gap in the ground is never bridged. A
@@ -17,7 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, no_ground_spans
+from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, no_ground_spans, pair_ends
 
 
 @dataclass(frozen=True)
@@ -42,14 +45,16 @@ class Volumes:
 
 def average_end_area(stations: np.ndarray, areas: np.ndarray, valid: np.ndarray) -> float:
     """The volume of one run of sections by average end area. A pair is used only when both of its sections
-    are valid, so a section that is not valid is never bridged."""
+    are valid, so a section that is not valid is never bridged. `areas` holds one area per section, or the
+    two of `swept`."""
     s = np.asarray(stations, dtype=np.float64)
     a = np.asarray(areas, dtype=np.float64)
     v = np.asarray(valid, dtype=bool)
     if len(s) < 2:
         return 0.0
     pair = v[:-1] & v[1:]
-    return float(np.sum(((a[:-1] + a[1:]) / 2.0 * np.diff(s))[pair]))
+    start, end = pair_ends(a)
+    return float(np.sum(((start + end) / 2.0 * np.diff(s))[pair]))
 
 
 @dataclass(frozen=True)
@@ -85,11 +90,9 @@ def binned_volumes(
     region = np.asarray(regions, dtype=np.int64)
     bits = np.asarray(flags, dtype=np.int64)
     valid = (bits & (FLAG_NO_GROUND | FLAG_STRUCTURE)) == 0
-    a_cut = np.asarray(cut, dtype=np.float64)
-    a_fill = np.asarray(fill, dtype=np.float64)
     used = valid[:-1] & valid[1:] & (region[:-1] == region[1:]) & (np.diff(s) > 0.0)
-    pair_cut = np.where(used, (a_cut[:-1] + a_cut[1:]) / 2.0 * np.diff(s), 0.0)
-    pair_fill = np.where(used, (a_fill[:-1] + a_fill[1:]) / 2.0 * np.diff(s), 0.0)
+    pair_cut = np.where(used, sum(pair_ends(cut)) / 2.0 * np.diff(s), 0.0)
+    pair_fill = np.where(used, sum(pair_ends(fill)) / 2.0 * np.diff(s), 0.0)
     first = float(np.floor(s[0] / bin_m) * bin_m)
     count = max(1, int(np.ceil((s[-1] - first) / bin_m - 1e-9)))
     edges = first + np.arange(count + 1, dtype=np.float64) * bin_m
@@ -123,7 +126,8 @@ def corridor_volumes(
     flags: np.ndarray,
 ) -> Volumes:
     """Cut, fill and topsoil volumes per region and in total. The arrays hold one entry per section, in sweep
-    order (by station, and by region where two sections share a station)."""
+    order (by station, and by region where two sections share a station); `cut`, `fill` and `topsoil` may hold
+    the two areas of `swept` per section."""
     s = np.asarray(stations, dtype=np.float64)
     region = np.asarray(regions, dtype=np.int64)
     bits = np.asarray(flags, dtype=np.int64)

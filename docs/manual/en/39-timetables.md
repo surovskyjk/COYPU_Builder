@@ -101,3 +101,7 @@ one.
 
 After an import, the dialog lists each row that could not be read, with the reason. **Read it into the open
 timetable** replaces the lines and duties with the same numbers and keeps the others.
+
+---
+
+Previous: [Cables and their wiring](37-cables.md) · Next: [How accurate is it?](40-accuracy.md)

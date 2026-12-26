@@ -640,15 +640,15 @@ def _vertical_curve(file: Any, spec: VerticalSpec) -> Any:
     return _curve_segment(file, placement, parent, 0.0, arc)
 
 
-def _rail_axis(file: Any, mean: float, rail_head_distance: float) -> Any:
-    """`_get_axis` of the API: the cross-section's direction, from the mean cant and the rail head
-    distance."""
-    dy = rail_head_distance
-    dz = 2.0 * mean
-    d = math.sqrt(dy * dy + dz * dz)
-    if d == 0.0:
-        return file.create_entity("IfcDirection", DirectionRatios=(0.0, 0.0, 1.0))
-    return file.create_entity("IfcDirection", DirectionRatios=(0.0, dz / d, dy / d))
+def _rail_axis(file: Any, left: float, right: float, rail_head_distance: float) -> Any:
+    """The upward direction of the track plane, whose rail heads stand `left` and `right` above the profile.
+
+    It leans away from the higher rail: to the left (positive y) in a left curve, whose right rail is up, and
+    to the right in a right curve. IFC 4.3 gives the rail head distance between the centres of the two contact
+    patches, so along the tilted plane: the cant over it is the sine of the angle, as in the kernel. The
+    API's `_get_axis` takes the mean cant alone for the tangent of the angle, always to the left (F266)."""
+    y = (right - left) / rail_head_distance if rail_head_distance > 0.0 else 0.0
+    return file.create_entity("IfcDirection", DirectionRatios=(0.0, y, math.sqrt(max(0.0, 1.0 - y * y))))
 
 
 def _cant_curve(file: Any, spec: CantSpec, rail_head_distance: float) -> Any:
@@ -657,10 +657,9 @@ def _cant_curve(file: Any, spec: CantSpec, rail_head_distance: float) -> Any:
     third-order polynomial spiral, and a constant cant a line."""
     length = float(spec.length)
     ds = 0.5 * (spec.left_start + spec.right_start)
+    axis = _rail_axis(file, spec.left_start, spec.right_start, rail_head_distance)
     if spec.left_end is None or spec.predefined == CANT_CONSTANT:
-        placement = _placement_3d(
-            file, (spec.dist_along, ds, 0.0), _rail_axis(file, ds, rail_head_distance), 0.0
-        )
+        placement = _placement_3d(file, (spec.dist_along, ds, 0.0), axis, 0.0)
         return _curve_segment(file, placement, _line_parent(file), 0.0, length)
     de = 0.5 * (spec.left_end + spec.right_end)
     f = de - ds
@@ -676,7 +675,7 @@ def _cant_curve(file: Any, spec: CantSpec, rail_head_distance: float) -> Any:
         placement = _placement_3d(
             file,
             (spec.dist_along, y, 0.0),
-            _rail_axis(file, ds, rail_head_distance),
+            axis,
             start_direction,
         )
         return _curve_segment(file, placement, parent, 0.0, length)
@@ -691,7 +690,7 @@ def _cant_curve(file: Any, spec: CantSpec, rail_head_distance: float) -> Any:
         QuadraticTerm=float(big_a2) if big_a2 != 0.0 else None,
         ConstantTerm=float(big_a0) if big_a0 != 0.0 else None,
     )
-    placement = _placement_3d(file, (spec.dist_along, ds, 0.0), _rail_axis(file, ds, rail_head_distance), 0.0)
+    placement = _placement_3d(file, (spec.dist_along, ds, 0.0), axis, 0.0)
     return _curve_segment(file, placement, parent, 0.0, length)
 
 

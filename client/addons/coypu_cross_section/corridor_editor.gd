@@ -232,10 +232,17 @@ static func target_design() -> String:
 
 ## The first and the last station of `alignment_id`, from the project's alignments.
 static func station_range(alignment_id: String) -> Vector2:
+	var ends := station_ends(alignment_id)
+	return Vector2(ends[0], ends[1])
+
+
+## [method station_range] in 64 bits, for a station that goes to the backend: a `Vector2` rounds the design's end by up to 16 mm, and
+## the backend refuses a region that reaches past it (F464).
+static func station_ends(alignment_id: String) -> PackedFloat64Array:
 	for entry: Dictionary in Session.alignments():
 		if String(entry.get("alignment_id", "")) == alignment_id:
-			return Vector2(float(entry.get("station_start", 0.0)), float(entry.get("station_end", 0.0)))
-	return Vector2.ZERO
+			return PackedFloat64Array([float(entry.get("station_start", 0.0)), float(entry.get("station_end", 0.0))])
+	return PackedFloat64Array([0.0, 0.0])
 
 
 ## Shows or hides the cross-section dock.
@@ -456,7 +463,7 @@ func _show_target() -> void:
 	if built and is_nan(_view.station()):
 		var at := float(_cursor.get(design, NAN))
 		if is_nan(at):
-			at = station_range(design).x
+			at = station_ends(design)[0]
 		await _view.request_station(at)
 
 
@@ -564,6 +571,7 @@ func _load_inspector(design: String) -> void:
 			derived.append({"id": other, "name": String(entry.get("name", other.left(8)))})
 	if _regions_panel == null or not is_instance_valid(_regions_panel) or design != _inspector_design:
 		return
+	_regions_panel.set_ends(station_ends(design))
 	_regions_panel.show_regions(design, regions, sections, derived, station_range(design), float(_cursor.get(design, NAN)))
 	var index := clampi(int(_selected_region.get(design, 0)), 0, maxi(regions.size() - 1, 0))
 	if regions.size() > 0:

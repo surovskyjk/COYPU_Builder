@@ -82,8 +82,9 @@ def values_of(view: SyntheticView, track: str) -> dict[str, float]:
 
 
 def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone():
-    """1 074.6 m on flat ground, with a curve and a vertical curve: 36 534.9 m³ of fill and 1 998.8 m³ of
-    sub-ballast, which the fill held as well before."""
+    """1 074.6 m on flat ground, with a curve and a vertical curve: 36 538.9 m³ of fill and 1 998.7 m³ of
+    sub-ballast, which the fill held as well before. Before T-309 the fill was 36 534.9 m³ and the sub-ballast
+    1 998.8 m³: the cant raises the outside of the curve, where the fill is longer than the axis."""
     clothoid = TransitionSpec("clothoid", 100.0)
     alignment = evaluate_full(
         AlignmentDesign(
@@ -105,8 +106,8 @@ def test_a_fill_stops_at_the_subgrade_and_its_sub_ballast_is_a_layer_alone():
     )
     values = values_of(view, "t")
     assert alignment.length == pytest.approx(1074.6, abs=0.05)
-    assert values["earthworks.fill"] == pytest.approx(36_534.9, abs=1.0)
-    assert values["layer.sub_ballast.volume"] == pytest.approx(1_998.8, abs=0.1)
+    assert values["earthworks.fill"] == pytest.approx(36_538.9, abs=1.0)
+    assert values["layer.sub_ballast.volume"] == pytest.approx(1_998.66, abs=0.01)
     assert values["earthworks.cut"] == 0.0
 
 

@@ -10,12 +10,13 @@ party's IFC model as context in the view.
 
 ## The IFC group
 
-The **Model** tab holds the **IFC** group after the **Snap** group. Its one button, **IFC ▾**, opens a menu with three
+The **Model** tab holds the **IFC** group after the **Snap** group. Its one button, **IFC ▾**, opens a menu with four
 commands:
 
 - **Export IFC…** opens the export dialog.
 - **Export glTF…** writes the 3D model for a viewer or another 3D program (see
   [Exporting glTF](#exporting-gltf)).
+- **Setting-out table…** writes the points of a track for the surveyor (see [How accurate is it?](40-accuracy.md)).
 - **Import IFC alignments…** reads the alignments of an IFC 4.3 file into the project.
 
 ## Exporting

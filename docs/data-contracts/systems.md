@@ -151,7 +151,8 @@ The march starts at `s_from`. The last span is cut at `s_to`; if it is under `mi
 are split evenly (or the last is set to `min_span` when the split would break the bound).
 
 Stagger alternates ±`stagger` at successive supports on a straight; on a curve it lies to the outside.
-Supports stand level above the track centre (`y` across in plan, `contact_height` above the top of rail). A
+The stagger and the contact height are measured in the canted track plane, where the vehicle's collector is
+(T-309): in cant the support's point leans with the track, `systems/wires.py: leaned`. The mast or pole stands plumb. A
 wire is one object per span, anchored at its first support (`LrsAnchor(design, s, y, contact_height,
 heading_offset)`) and turned in plan to the next, with parameters `length` (plan length) and `rise`: the
 `contact_wire` item sweeps a tube from `(0, 0, 0)` to `(length, 0, rise)`. Masts and poles stand on the

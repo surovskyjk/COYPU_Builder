@@ -25,6 +25,7 @@ from coypu_kernel import __version__
 from coypu_protocol import PROTOCOL_VERSION, discovery
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.messages import Envelope
+from coypu_server.handlers import _lock_warnings
 
 # A child that takes the lock, reports its pid and whether it got the lock, and holds it until its standard
 # input closes.
@@ -186,6 +187,16 @@ def _age(path: Path, seconds: float) -> None:
     os.utime(path, (stamp, stamp))
 
 
+def test_only_another_users_stale_lock_is_told(tmp_path):
+    """The app ends its backend at every exit, so this user's own stale lock is an ordinary thing."""
+    target = tmp_path / "line.coypub"
+    for user, told in ((lock._user(), 0), ("somebody else", 1)):
+        previous = lock.LockHolder(1, socket.gethostname(), user, "2026-12-26T00:00:00+00:00", __version__)
+        warnings = _lock_warnings(target.name, lock.Acquisition(None, took_over=True, previous=previous))
+        assert len(warnings) == told
+    assert len(_lock_warnings(target.name, lock.Acquisition(None, took_over=True))) == 1  # unreadable
+
+
 def test_an_old_unreadable_lock_is_taken_over_with_no_holder_named(tmp_path):
     target = tmp_path / "project.coypub"
     lock.lock_path(target).write_bytes(b"not a lock record")
@@ -306,7 +317,9 @@ def test_two_backends_one_is_editable_the_other_read_only_and_a_killed_holder_is
         assert reopened.type == "res", reopened.error
         assert reopened.result["read_only"] is False
         assert reopened.result["holder"] is None
-        assert any("lock was left by" in warning for warning in reopened.result["warnings"])
+        assert not any(
+            "lock was left by" in warning for warning in reopened.result["warnings"]
+        )  # this user's own
         assert b.call("project.save", None).type == "res"
         assert _record(target)["pid"] == pid_b
     finally:

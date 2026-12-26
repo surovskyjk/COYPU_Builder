@@ -35,6 +35,7 @@ const PANEL_LAYERS := &"layers"
 const IFC_MENU_EXPORT := 0
 const IFC_MENU_IMPORT := 1
 const IFC_MENU_GLTF := 2
+const IFC_MENU_SETTING_OUT := 3
 const PANEL_INSPECTOR := &"inspector"
 const PANEL_TIMELINE := &"timeline"
 
@@ -231,6 +232,7 @@ var _import_dialog: ImportDialog
 ## The IFC group's two entries (T-227): the export dialog, and the import of IFC alignments with its change report.
 var _ifc_export_dialog: IfcExportDialog
 var _gltf_export_dialog: GltfExportDialog
+var _setting_out_dialog: SettingOutExportDialog
 var _ifc_import: IfcAlignmentImport
 var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
@@ -340,6 +342,9 @@ func _ready() -> void:
 	_gltf_export_dialog = GltfExportDialog.new()
 	_gltf_export_dialog.exported.connect(func(_result: Dictionary, summary: String) -> void: show_message(summary))
 	add_child(_gltf_export_dialog)
+	_setting_out_dialog = SettingOutExportDialog.new()
+	_setting_out_dialog.exported.connect(func(_result: Dictionary, summary: String) -> void: show_message(summary))
+	add_child(_setting_out_dialog)
 	_ifc_import = IfcAlignmentImport.new()
 	add_child(_ifc_import)
 	_ifc_menu = PopupMenu.new()
@@ -464,7 +469,8 @@ func _build_focus_model() -> void:
 	_segments.move_child(_view_indicator, 0)
 
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _run_compute_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog,
+			_run_compute_dialog]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -894,6 +900,10 @@ func gltf_export_dialog() -> GltfExportDialog:
 	return _gltf_export_dialog
 
 
+func setting_out_dialog() -> SettingOutExportDialog:
+	return _setting_out_dialog
+
+
 func ifc_alignment_import() -> IfcAlignmentImport:
 	return _ifc_import
 
@@ -1215,6 +1225,9 @@ func open_ifc_menu() -> void:
 	_ifc_menu.add_item(tr("Export glTF…"), IFC_MENU_GLTF)
 	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_GLTF),
 		tr("Write the 3D model with its colours as one .glb file, whole or along a stretch, for a viewer or another 3D program."))
+	_ifc_menu.add_item(tr("Setting-out table…"), IFC_MENU_SETTING_OUT)
+	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_SETTING_OUT),
+		tr("Write the coordinates and heights of a track's main points, or of points at an interval, as a table for the surveyor."))
 	_ifc_menu.add_item(tr("Import IFC alignments…"), IFC_MENU_IMPORT)
 	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_IMPORT),
 		tr("Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."))
@@ -1234,6 +1247,8 @@ func _on_ifc_menu_chosen(id: int) -> void:
 			_on_command(Ribbon.CMD_IFC_EXPORT)
 		IFC_MENU_GLTF:
 			_on_command(Ribbon.CMD_GLTF_EXPORT)
+		IFC_MENU_SETTING_OUT:
+			open_setting_out()
 		IFC_MENU_IMPORT:
 			_on_command(Ribbon.CMD_IFC_IMPORT_ALIGNMENTS)
 
@@ -1241,6 +1256,11 @@ func _on_ifc_menu_chosen(id: int) -> void:
 ## Export glTF… (T-291): the dialog with the project's variants and the alignments of the one shown.
 func open_gltf_export() -> void:
 	_gltf_export_dialog.open(Session.variants(), Session.active_variant_id(), Session.alignments())
+
+
+## Setting-out table… (T-309): the dialog with the tracks of the variant shown, the selected one chosen.
+func open_setting_out() -> void:
+	_setting_out_dialog.open(Session.alignments(), Session.selection().id() if Session.selection().kind() == InspectorPanel.SUBJECT_ALIGNMENT else "")
 
 
 ## Export IFC… (T-227): the dialog with the project's variants, the preferred one chosen.
@@ -1278,6 +1298,9 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"import":
 			open_import_dialog()
 			window = _import_dialog
+		&"setting_out":
+			open_setting_out()
+			window = _setting_out_dialog
 		&"ifc_export":
 			open_ifc_export()
 			window = _ifc_export_dialog
@@ -1536,6 +1559,7 @@ func chrome_rects() -> Array[Rect2]:
 	var rects := docked_chrome_rects()
 	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog, _ifc_menu]
 	windows.append(_gltf_export_dialog)
+	windows.append(_setting_out_dialog)
 	windows.append_array(_project_files.windows())
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
@@ -2509,7 +2533,7 @@ func _modal_open() -> bool:
 	if _project_files.is_busy():
 		return true
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu(),
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _ifc_menu]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _ifc_menu]:
 		if window.visible:
 			return true
 	if _ribbon.view_mode_popup().visible:

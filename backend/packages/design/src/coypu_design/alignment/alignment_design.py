@@ -239,15 +239,16 @@ class EditResult:
 
 def _pair_overlap_sentence(k: int, m: int, over: float) -> str:
     """The tangent between PI k and PI k+1 is too short for both curve ends; the sentence gives the fix."""
+    short = f"{over:.1f}" if over >= 0.05 else f"{max(over, 0.0001):.4f}"  # never "0.0 m" (T-309)
     remedy = (
-        f"the straight between them is short by {over:.1f} m: move a PI {over:.1f} m apart, "
+        f"the straight between them is short by {short} m: move a PI {short} m apart, "
         "or shorten a transition or reduce a radius"
     )
     if k == 0:
-        return f"the curve at PI {k + 1} reaches {over:.1f} m past the start point; {remedy}"
+        return f"the curve at PI {k + 1} reaches {short} m past the start point; {remedy}"
     if k + 1 == m - 1:
-        return f"the curve at PI {k} runs {over:.1f} m past the end point; {remedy}"
-    return f"the curves at PI {k} and PI {k + 1} overlap by {over:.1f} m; {remedy}"
+        return f"the curve at PI {k} runs {short} m past the end point; {remedy}"
+    return f"the curves at PI {k} and PI {k + 1} overlap by {short} m; {remedy}"
 
 
 def _length_issue(k: int, label: str, spec: TransitionSpec) -> Issue | None:

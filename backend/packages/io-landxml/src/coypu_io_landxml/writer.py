@@ -165,11 +165,13 @@ def write_landxml(
     krovak_tokens: str = "positive",
     application: tuple[str, str] = (APPLICATION_NAME, __version__),
     station_equations: Sequence[Sequence[StationEquation]] = (),
+    height_system: str | None = None,
 ) -> bytes:
     """LandXML 1.2 for the alignments, as UTF-8 with LF line endings. See the module docstring.
 
     `station_equations`, when given, holds the chainage breaks of each alignment, in the same order; each is
-    written as a `StaEquation` after the alignment's `CoordGeom`."""
+    written as a `StaEquation` after the alignment's `CoordGeom`. `height_system` names the system the heights
+    are in, as the `verticalDatum` of the coordinate system (T-309)."""
     if krovak_tokens not in KROVAK_TOKEN_MODES:
         raise ValueError(f"krovak_tokens must be 'positive' or 'negative', not {krovak_tokens!r}")
     if station_equations and len(station_equations) != len(alignments):
@@ -183,9 +185,12 @@ def write_landxml(
     )
     epsg = crs.epsg
     if epsg is not None:
-        root.add("CoordinateSystem", {"epsgCode": str(epsg), "desc": f"EPSG:{epsg}"})
+        system = {"epsgCode": str(epsg), "desc": f"EPSG:{epsg}"}
     else:
-        root.add("CoordinateSystem", {"name": _name_text(crs.name, f"CRS {crs.name!r}")})
+        system = {"name": _name_text(crs.name, f"CRS {crs.name!r}")}
+    if height_system is not None:
+        system["verticalDatum"] = _name_text(height_system, "the height system")
+    root.add("CoordinateSystem", system)
     alignments_node = root.add("Alignments", {"name": "alignments"})
     equations = station_equations or [()] * len(alignments)
     for alignment, breaks in zip(alignments, equations, strict=True):

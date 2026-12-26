@@ -134,6 +134,8 @@ var _design_was_shown := false
 ## The IFC section of a design object (T-227): parked like [member _design_sections], and placed last in the rows of a design,
 ## a placed object or a junction, after the sections the addons append on [signal rebuilt].
 var _ifc_section: IfcSection
+## The project's map scale and height system (T-309): parked like [member _design_sections], and shown under the project's rows.
+var _accuracy_section: AccuracySection
 
 
 func _ready() -> void:
@@ -161,6 +163,9 @@ func _ready() -> void:
 	_ifc_section = IfcSection.new()
 	_ifc_section.visible = false
 	add_child(_ifc_section)
+	_accuracy_section = AccuracySection.new()
+	_accuracy_section.edit_finished.connect(_on_design_edit_finished)
+	add_child(_accuracy_section)
 
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.source_list_changed.connect(_queue_rebuild)
@@ -187,6 +192,11 @@ func design_sections() -> DesignSections:
 ## The IFC section (T-227): visible, last in the rows, while a design, a placed object or a junction is shown.
 func ifc_section() -> IfcSection:
 	return _ifc_section
+
+
+## The project's map scale and height system (T-309); shown under the project's rows.
+func accuracy_section() -> AccuracySection:
+	return _accuracy_section
 
 
 ## What the panel shows now: [constant SUBJECT_PROJECT], [constant SUBJECT_ALIGNMENT] or [constant SUBJECT_SOURCE].
@@ -288,7 +298,8 @@ func _rebuild() -> void:
 	var target := _resolve_subject()
 	var kind: StringName = target[0]
 	var id: String = target[1]
-	if kind == _subject_kind and id == _subject_id and (not _focused_editor_key().is_empty() or _design_sections.has_field_focus()):
+	if kind == _subject_kind and id == _subject_id and (not _focused_editor_key().is_empty() or _design_sections.has_field_focus()
+			or _accuracy_section.heights_field().has_focus()):
 		_rebuild_waits_for_focus = true
 		return
 	_rebuild_waits_for_focus = false
@@ -298,6 +309,7 @@ func _rebuild() -> void:
 	_subject_id = id
 	_design_was_shown = _design_sections.get_parent() == _content
 	_design_sections.get_parent().remove_child(_design_sections)
+	_accuracy_section.get_parent().remove_child(_accuracy_section)
 	var ifc_ids := _ifc_section.ids()
 	_ifc_section.get_parent().remove_child(_ifc_section)
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
@@ -327,6 +339,9 @@ func _rebuild() -> void:
 	if _design_sections.get_parent() == null:
 		_design_sections.visible = false
 		add_child(_design_sections)
+	if _accuracy_section.get_parent() == null:
+		_accuracy_section.visible = false
+		add_child(_accuracy_section)
 	if kind == SUBJECT_SOURCE:
 		_remove_button = _make_remove_button()
 	_restore_focus(focus_path)
@@ -421,6 +436,9 @@ func _build_project() -> void:
 	_add_row(&"crs", tr("CRS"), _value_label(crs if not crs.is_empty() else tr("Not set")))
 	_add_row(&"base_point", tr("Base point"), _value_label(_base_point_text()))
 	_add_row(&"contents", tr("Contents"), _value_label(_contents_text()))
+	_content.add_child(_accuracy_section)
+	if not crs.is_empty():
+		_accuracy_section.refresh()
 	var warnings := Session.project_warnings()
 	if not warnings.is_empty():
 		_add_row(&"warnings", tr("Warnings"), _value_label("\n".join(warnings)))
@@ -768,6 +786,8 @@ func _add_source_details(id: String) -> void:
 	_add_row(&"declared_crs", tr("Declared CRS"), _value_label(_text_or_dash(detail.get("declared_crs"))))
 	_add_row(&"effective_crs", tr("Effective CRS"), _value_label(_text_or_dash(detail.get("effective_crs"))))
 	_add_row(&"transformation", tr("Transformation"), _value_label(_transformation_text(detail)))
+	if ["terrain", "models"].has(String(detail.get("kind", ""))):
+		_add_row(&"height_system", tr("Height system"), _value_label(_height_text(detail)))
 	_add_row(&"coordinate_order", tr("Coordinate order"), _value_label(_text_or_dash(settings.get("coordinate_order"))))
 	_add_row(&"linear_unit_m", tr("Linear unit"), _value_label(_plain_number(settings.get("linear_unit_m"), " m")))
 	_add_row(&"clip", tr("Clip"), _value_label(_clip_text(settings.get("clip"))))
@@ -1011,6 +1031,13 @@ static func _transformation_text(detail: Dictionary) -> String:
 	if transformation == "none" or accuracy == null or float(accuracy) == 0.0:
 		return transformation
 	return TranslationServer.translate("%s ± %s m") % [transformation, Fmt.number(float(accuracy), -1)]
+
+
+## The system of a source's heights, and under it the warning when it is not known to be the project's (T-309).
+static func _height_text(detail: Dictionary) -> String:
+	var named := TranslationServer.translate("Not named") if detail.get("height_system") == null else String(detail["height_system"])
+	var warning: Variant = detail.get("height_warning")
+	return named if not (warning is Dictionary) else named + "\n" + Messages.ref_text(warning)
 
 
 static func _clip_text(clip: Variant) -> String:

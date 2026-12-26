@@ -69,6 +69,9 @@ func test_the_restarts_arguments() -> void:
 		"--project", "/projects/Trať 1.coypub"])
 	# An exported build has no --path, and a project without a file none either.
 	assert_array(Array(XrRestart.arguments("", "", PackedStringArray()))).contains_exactly(["--xr-mode", "on", "--", "--vr", "--vr-resume"])
+	# The window comes back on the screen it was on.
+	assert_array(Array(XrRestart.arguments("", "", PackedStringArray(), 2))).contains_exactly(["--screen", "2", "--xr-mode", "on", "--",
+		"--vr", "--vr-resume"])
 	var parsed := CliArgs.parse(args.slice(args.find("--") + 1))
 	assert_bool(bool(parsed["vr"])).is_true()
 	assert_bool(bool(parsed["vr_resume"])).is_true()

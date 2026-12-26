@@ -103,6 +103,7 @@ from coypu_drafting.model import (
 from coypu_drafting.text import FontMetrics, fit_text, text_box, text_width
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.view import (
+    HEIGHT_SYSTEM_FIELD,
     ComposeContext,
     DrawingView,
     SectionTrack,
@@ -916,8 +917,10 @@ class _Cell:
         ctx: ComposeContext,
         missing: list[str],
         breaks: Sequence[Any],
+        height_system: str = "",
     ) -> None:
         self.cell = cell
+        self.height_system = height_system
         self.breaks = breaks
         self.layout = layout
         self.track = track
@@ -1207,7 +1210,7 @@ class _Cell:
             )
         datum = style_label(style.labels, "label.datum", {"datum": cell.datum}, formats)
         self.text(
-            datum,
+            " ".join([datum, self.height_system]).strip(),
             (x0 + TEXT_INSET_MM, cell.area_bottom_mm + TABLE_PAD_MM / 2.0),
             "bl",
             TABLE_ROLE,
@@ -1390,6 +1393,7 @@ class CrossSectionComposer:
         areas = _flag(_option(viewport, "areas", True), True)
         point_table = _flag(_option(viewport, "point_table", True), True)
         breaks = tuple(view.chainage_breaks(track.id))
+        heights = view.project_fields().get(HEIGHT_SYSTEM_FIELD, "")
         alignment = track.design.alignment
         missing: list[str] = []
         model: list[Path] = []
@@ -1399,7 +1403,7 @@ class CrossSectionComposer:
         for cell in layout.cells:
             if ctx.cancel is not None:
                 ctx.cancel.check()
-            built = _Cell(cell, layout, track, viewport, ctx, missing, breaks)
+            built = _Cell(cell, layout, track, viewport, ctx, missing, breaks, heights)
             elevation = float(alignment.vertical.elevation(np.array([cell.station]))[0])
             built.build(areas, point_table, elevation)
             model.extend(built.model)

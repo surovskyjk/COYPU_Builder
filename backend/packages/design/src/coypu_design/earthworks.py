@@ -24,6 +24,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.terrain_surface import NO_SOURCE
 
 FLAG_NO_GROUND = 1  # no ground under the centreline: no area, ground_h is NaN
@@ -35,6 +36,7 @@ MAX_SAMPLES_PER_SIDE = 10_000  # bounds the cost of one section: max_half_width_
 _CHUNK_POINTS = 200_000  # sample points per call to the heights callable
 MAX_PROFILE_STATIONS = 100_000  # the work budget of one profile: stations ...
 MAX_PROFILE_SAMPLES = 12_000_000  # ... and terrain samples, stations times samples per section (about 20 s)
+_SIDE_M = 1e-6  # how far beside a station `bends_at` reads the curvature
 _STATION_TOLERANCE_M = 1e-6  # a chainage this close to an end of the range is that end, not a row of its own
 BASIS_TEMPLATE = "template"  # the areas come from the formation template (Phase 1)
 BASIS_CORRIDOR = "corridor"  # the areas come from a built corridor's sections (T-179, contract 7)
@@ -86,6 +88,8 @@ class GroundProfile:
     fill_volume_m3: float
     no_ground_spans: tuple[tuple[float, float], ...]  # (first, last) station of each run of FLAG_NO_GROUND
     basis: str = BASIS_TEMPLATE  # where the cut and fill come from: BASIS_TEMPLATE or BASIS_CORRIDOR
+    cut_swept: np.ndarray | None = None  # (n, 2) `swept` of the cut, which the volumes use; None: the areas
+    fill_swept: np.ndarray | None = None
 
 
 Heights = Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]
@@ -150,10 +154,32 @@ def _linear_parts(width: float, da: float, db: float) -> tuple[float, float]:
     return db * (1.0 - f) * width / 2.0, -da * f * width / 2.0
 
 
+def _linear_moments(start: float, end: float, da: float, db: float) -> np.ndarray:
+    """The first moments (cut, fill), ∫ y·|d| dy, of the piece `_linear_parts` gives the areas of, which runs
+    from the offset `start` to `end`. Simpson's rule is exact on each side of the zero crossing."""
+    found = np.zeros(2)
+    middle = start + (end - start) * da / (da - db) if da * db < 0.0 else end
+    for y0, y1, d0, d1 in ((start, middle, da, 0.0 if middle != end else db), (middle, end, 0.0, db)):
+        width = abs(y1 - y0)
+        if width > 0.0:
+            value = width / 6.0 * (y0 * d0 + (y0 + y1) * (d0 + d1) + y1 * d1)
+            found[0 if d0 + d1 > 0.0 else 1] += math.copysign(1.0, d0 + d1) * value
+    return found
+
+
 def section_areas(
     offsets: np.ndarray, ground: np.ndarray, formation_h: float, template: FormationTemplate
 ) -> tuple[float, float, int]:
-    """(cut_area, fill_area, flags) of one cross-section; `ground` holds heights at `offsets`, NaN = none.
+    """`section_moments` without the moments."""
+    cut, fill, flags, _moments = section_moments(offsets, ground, formation_h, template)
+    return cut, fill, flags
+
+
+def section_moments(
+    offsets: np.ndarray, ground: np.ndarray, formation_h: float, template: FormationTemplate
+) -> tuple[float, float, int, np.ndarray]:
+    """(cut_area, fill_area, flags, the first moments of both about the axis) of one cross-section:
+    (cut_area, fill_area, flags) of one cross-section; `ground` holds heights at `offsets`, NaN = none.
 
     Each side is walked outward from its formation edge, starting after the edge sample, to the first finite
     sample where its template meets the ground (flag 2 if there is none within the section). Pairs of
@@ -169,13 +195,14 @@ def section_areas(
         raise ValueError(f"formation_h must be finite, got {formation_h}")
     centre = _index_of(x, 0.0)
     if not math.isfinite(g[centre]):
-        return 0.0, 0.0, FLAG_NO_GROUND
+        return 0.0, 0.0, FLAG_NO_GROUND, np.zeros(2)
 
     half = template.formation_width_m / 2.0
     edges = {1: _index_of(x, half), -1: _index_of(x, -half)}
     template_h = np.full(x.shape, float(formation_h))
     flags = 0
     cut_total = fill_total = 0.0
+    moments = np.zeros(2)
 
     for side, edge in edges.items():
         if not math.isfinite(g[edge]):
@@ -209,6 +236,7 @@ def section_areas(
                 width *= f
                 db = 0.0
             c, fl = _linear_parts(width, da, db)
+            moments += _linear_moments(float(x[a]), float(x[a]) + side * width, da, db)
             cut_total += c
             fill_total += fl
 
@@ -218,22 +246,50 @@ def section_areas(
             flags |= FLAG_PARTIAL
             continue
         c, fl = _linear_parts(x[b] - x[a], g[a] - template_h[a], g[b] - template_h[b])
+        moments += _linear_moments(x[a], x[b], g[a] - template_h[a], g[b] - template_h[b])
         cut_total += c
         fill_total += fl
-    return cut_total, fill_total, flags
+    return cut_total, fill_total, flags, moments
+
+
+def bends_at(horizontal: HorizontalAlignment, stations: np.ndarray) -> np.ndarray:
+    """(n, 2) the axis's curvature just before and just after each station: they differ where a line meets
+    an arc with no transition."""
+    s = np.asarray(stations, dtype=np.float64)
+    if not len(s):
+        return np.zeros((0, 2))
+    return np.column_stack([horizontal.curvature(s - _SIDE_M), horizontal.curvature(s + _SIDE_M)])
+
+
+def swept(areas: np.ndarray, moments: np.ndarray, bends: np.ndarray) -> np.ndarray:
+    """(n, 2) the areas a volume along a curve uses at each station, for the stretch before it and for the one
+    after it (T-309). A piece of the section at the offset y travels `1 - κ·y` metres per metre of the axis
+    (y and the curvature κ positive to the left), so an area A with the first moment `∫ y dA` counts as
+    `A - κ·∫ y dA` (Pappus). The rule holds while the section does not reach past the centre of the curve;
+    an area never counts below zero."""
+    a, m = np.asarray(areas, dtype=np.float64), np.asarray(moments, dtype=np.float64)
+    return np.maximum(a[:, None] - np.asarray(bends, dtype=np.float64).reshape(-1, 2) * m[:, None], 0.0)
+
+
+def pair_ends(areas: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The areas at the two ends of each pair of consecutive stations: of one area per station, or of the two
+    of `swept`."""
+    a = np.asarray(areas, dtype=np.float64)
+    return (a[:-1], a[1:]) if a.ndim == 1 else (a[:-1, 1], a[1:, 0])
 
 
 def end_area_volume(stations: np.ndarray, areas: np.ndarray, valid: np.ndarray) -> float:
     """Volume by average end area: the mean of the areas at each pair of consecutive stations, times the
     distance between them. A pair is used only when both of its stations are valid; a station that is not
-    valid is never bridged."""
+    valid is never bridged. `areas` holds one area per station, or the two of `swept`."""
     s = np.asarray(stations, dtype=np.float64)
     a = np.asarray(areas, dtype=np.float64)
     v = np.asarray(valid, dtype=bool)
-    if not (s.shape == a.shape == v.shape) or s.ndim != 1:
+    if not (s.shape == a.shape[:1] == v.shape) or s.ndim != 1:
         raise ValueError("stations, areas and valid must be 1-D arrays of one length")
     pair = v[:-1] & v[1:]
-    return float(np.sum(((a[:-1] + a[1:]) / 2.0 * np.diff(s))[pair]))
+    start, end = pair_ends(a)
+    return float(np.sum(((start + end) / 2.0 * np.diff(s))[pair]))
 
 
 def no_ground_spans(stations: np.ndarray, no_ground: np.ndarray) -> tuple[tuple[float, float], ...]:
@@ -291,6 +347,7 @@ def ground_profile(
     source = np.full(count, NO_SOURCE, dtype=np.int16)
     cut = np.zeros(count)
     fill = np.zeros(count)
+    moments = np.zeros((count, 2))
     flags = np.zeros(count, dtype=np.uint8)
     rows = max(1, _CHUNK_POINTS // len(offsets))
     for start in range(0, count, rows):
@@ -302,11 +359,13 @@ def ground_profile(
         src = np.asarray(src).reshape(stop - start, len(offsets))
         for row in range(stop - start):
             i = start + row
-            cut[i], fill[i], flags[i] = section_areas(offsets, h[row], formation_h[i], template)
+            cut[i], fill[i], flags[i], moments[i] = section_moments(offsets, h[row], formation_h[i], template)
         ground_h[start:stop] = h[:, centre]
         source[start:stop] = src[:, centre].astype(np.int16)
 
     valid = (flags & FLAG_NO_GROUND) == 0
+    bends = bends_at(alignment.horizontal, s)
+    cut_swept, fill_swept = swept(cut, moments[:, 0], bends), swept(fill, moments[:, 1], bends)
     return GroundProfile(
         station=s,
         rail_h=rail_h,
@@ -315,21 +374,30 @@ def ground_profile(
         cut_area=cut,
         fill_area=fill,
         flags=flags,
-        cut_volume_m3=end_area_volume(s, cut, valid),
-        fill_volume_m3=end_area_volume(s, fill, valid),
+        cut_volume_m3=end_area_volume(s, cut_swept, valid),
+        fill_volume_m3=end_area_volume(s, fill_swept, valid),
         no_ground_spans=no_ground_spans(s, ~valid),
+        cut_swept=cut_swept,
+        fill_swept=fill_swept,
     )
 
 
 def with_corridor_areas(
-    profile: GroundProfile, stations: np.ndarray, cut: np.ndarray, fill: np.ndarray, no_ground: np.ndarray
+    profile: GroundProfile,
+    stations: np.ndarray,
+    cut: np.ndarray,
+    fill: np.ndarray,
+    no_ground: np.ndarray,
+    cut_swept: np.ndarray | None = None,
+    fill_swept: np.ndarray | None = None,
 ) -> GroundProfile:
     """The profile with its cut and fill taken from a corridor's sections (T-179, contract 7). `stations` are
     the sections' stations, non-decreasing, and must cover the profile's. Where two sections share a station
     (a region boundary), the later one is used. An area is linear between the two sections around a profile
     station, and exact at a station a section stands on. A profile station next to a section with no ground
     has no area and is flag 1, as the template's own no-ground stations are. The volumes are the average end
-    area of the new areas, by the template basis's rule; the ground line and the other flags are kept."""
+    area of the new areas, by the template basis's rule; the ground line and the other flags are kept.
+    `cut_swept` and `fill_swept` are the sections' `swept` areas, which the volumes then use."""
     s = np.asarray(stations, dtype=np.float64)
     if s.ndim != 1 or s.size < 2 or np.any(np.diff(s) < 0.0):
         raise ValueError("the corridor's stations must be a non-decreasing 1-D array of at least two")
@@ -349,6 +417,16 @@ def with_corridor_areas(
     valid = (flags & FLAG_NO_GROUND) == 0
     new_cut = np.where(valid, np.interp(at, s, c), 0.0)
     new_fill = np.where(valid, np.interp(at, s, f), 0.0)
+
+    def between(ends: np.ndarray | None) -> np.ndarray | None:
+        if ends is None:
+            return None
+        e = np.asarray(ends, dtype=np.float64)[last]
+        t = (at - s[left]) / np.where(exact, 1.0, s[right] - s[left])
+        inner = e[left, 1] * (1.0 - t) + e[right, 0] * t
+        return np.where(valid[:, None], np.where(exact[:, None], e[right], inner[:, None]), 0.0)
+
+    swept_cut, swept_fill = between(cut_swept), between(fill_swept)
     return GroundProfile(
         station=profile.station,
         rail_h=profile.rail_h,
@@ -357,10 +435,12 @@ def with_corridor_areas(
         cut_area=new_cut,
         fill_area=new_fill,
         flags=flags,
-        cut_volume_m3=end_area_volume(at, new_cut, valid),
-        fill_volume_m3=end_area_volume(at, new_fill, valid),
+        cut_volume_m3=end_area_volume(at, new_cut if swept_cut is None else swept_cut, valid),
+        fill_volume_m3=end_area_volume(at, new_fill if swept_fill is None else swept_fill, valid),
         no_ground_spans=no_ground_spans(at, ~valid),
         basis=BASIS_CORRIDOR,
+        cut_swept=swept_cut,
+        fill_swept=swept_fill,
     )
 
 
@@ -387,8 +467,10 @@ def with_structures(profile: GroundProfile, cleared: Sequence[tuple[float, float
         cut_area=cut,
         fill_area=fill,
         flags=flags,
-        cut_volume_m3=end_area_volume(at, cut, valid),
-        fill_volume_m3=end_area_volume(at, fill, valid),
+        cut_volume_m3=end_area_volume(at, cut if profile.cut_swept is None else profile.cut_swept, valid),
+        fill_volume_m3=end_area_volume(at, fill if profile.fill_swept is None else profile.fill_swept, valid),
         no_ground_spans=profile.no_ground_spans,
         basis=profile.basis,
+        cut_swept=profile.cut_swept,
+        fill_swept=profile.fill_swept,
     )

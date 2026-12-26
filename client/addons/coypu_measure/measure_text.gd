@@ -121,6 +121,9 @@ static func running_lines(mode: StringName, reply: Dictionary) -> PackedStringAr
 			if reply.get("area") != null:
 				lines.append(TranslationServer.translate("Area %s") % area(float(reply["area"])))
 			lines.append(TranslationServer.translate("Perimeter %s") % length(float(reply.get("length", 0.0))))
+	var on_ground := GroundLength.line(reply) if mode == DISTANCE or mode == PATH else ""
+	if not on_ground.is_empty():
+		lines.append(on_ground)
 	var on_design := point_on_design(last)
 	if not on_design.is_empty():
 		lines.append(on_design)
@@ -168,6 +171,10 @@ static func result_lines(mode: StringName, reply: Dictionary, design_names: Dict
 		AREA:
 			lines.append(TranslationServer.translate_plural("%d corner", "%d corners", points.size()) % points.size())
 			lines.append(TranslationServer.translate("Perimeter %s") % length(float(reply.get("length", 0.0))))
+	if mode == DISTANCE or mode == PATH:
+		var on_ground := GroundLength.line(reply)
+		if not on_ground.is_empty():
+			lines.append(on_ground)
 	for index in points.size():
 		var point: Dictionary = points[index]
 		var on_design := point_on_design(point)

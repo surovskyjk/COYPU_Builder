@@ -89,7 +89,7 @@ func _preview(params: Dictionary) -> IpcEnvelope:
 
 
 func test_the_station_nearest_the_pointer_ray_is_refined_between_rows() -> void:
-	var stations := PackedFloat32Array([1000.0, 1010.0, 1020.0])
+	var stations := PackedFloat64Array([1000.0, 1010.0, 1020.0])
 	var positions := PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0), Vector3(20.0, 0.0, 0.0)])
 	var found := StructureTool.nearest_on_track(stations, positions, Vector3(13.25, 50.0, 0.0), Vector3.DOWN)
 	assert_float(found.x).is_equal_approx(1013.25, 1e-4)

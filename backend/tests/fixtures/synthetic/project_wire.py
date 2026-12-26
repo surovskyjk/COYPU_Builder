@@ -105,7 +105,8 @@ async def _kralupy(client: Client, profile_idealised: bool = False) -> dict[str,
     imported = await client.ok(
         "i", "import.coypu", {"path": str(KRALUPY_COYPU), "profile_idealised": profile_idealised}
     )
-    assert imported["warnings"] == []
+    # The file's own overlapping vertical curves are named (T-309), and nothing else.
+    assert all("vertical curves shortened" in line for line in imported["warnings"])
     return imported
 
 

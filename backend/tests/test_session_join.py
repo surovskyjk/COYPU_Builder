@@ -569,6 +569,8 @@ READ_SCOPE_ALLOWED = frozenset(
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
         "crossing.candidates",  # T-280: where the roads cross the tracks, read only
         "crossing.sight",  # T-280: a level crossing's sight triangles, read only
+        "project.map_scale",  # T-309: map and ground lengths at a point, read only
+        "design.setting_out",  # T-309: the setting-out table, computed and not written
         "checks.report",  # T-293: the rows of the newest check run, read only
         "design.fit_points",  # T-299: what a drawing makes before it is a design, read only
         "rules.details",  # T-266: a rule pack's limits and outlines with their sources, read only

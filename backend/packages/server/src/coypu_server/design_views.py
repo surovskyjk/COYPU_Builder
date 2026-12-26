@@ -244,6 +244,7 @@ def landxml_file(
     designs: list[AlignmentDesign],
     crs: ProjectCRS,
     krovak_tokens: str,
+    height_system: str | None = None,
 ) -> tuple[bytes, tuple[str, ...], int]:
     """The LandXML bytes of the alignments, their chainage breaks as `StaEquation`, the file's warnings, and
     the number of chainage breaks written (T-169, F99 and F100)."""
@@ -251,7 +252,13 @@ def landxml_file(
         [StationEquation(item.station, item.back, item.ahead) for item in design.chainage_breaks]
         for design in designs
     ]
-    data = write_landxml(alignments, crs, krovak_tokens=krovak_tokens, station_equations=equations)
+    data = write_landxml(
+        alignments,
+        crs,
+        krovak_tokens=krovak_tokens,
+        station_equations=equations,
+        height_system=height_system,
+    )
     warnings = landxml_warnings(alignments, krovak_tokens=krovak_tokens)
     return data, warnings, sum(len(item) for item in equations)
 

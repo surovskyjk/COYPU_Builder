@@ -28,6 +28,7 @@ from coypu_design.structures.mesh import ABUTMENT_THICKNESS_M
 from coypu_design.structures.schema import BRIDGE, TUNNEL, WALL
 from coypu_design.structures.structure_plan import structure_plan_parts
 from coypu_document import migrations, sheet_rows
+from coypu_document import settings as project_settings
 from coypu_document.definitions import DefinitionRecord, record_of
 from coypu_document.design_tables import DesignRow
 from coypu_document.recorder import DEFINITION, RowKey
@@ -47,6 +48,7 @@ from coypu_drafting.legend import lists_set
 from coypu_drafting.message_keys import MESSAGES as DRAWING_MESSAGES
 from coypu_drafting.sets import BUILTIN_SETS, DrawingSet, load_drawing_set
 from coypu_drafting.view import (
+    HEIGHT_SYSTEM_FIELD,
     DetailInfo,
     NetworkJunction,
     NetworkLink,
@@ -534,6 +536,7 @@ def content_key(project: ProjectState, variant_id: str) -> str:
                 "variant": variant_id,
                 "variant_name": names.get(variant_id, ""),
                 "project": project.name,
+                "heights": _height_system(project),
                 "rows": rows,
                 "terrain": project.terrain_cache().revision,  # current before `imagery_cache` reads it
                 "context": repr(project.context.fingerprint),
@@ -595,6 +598,11 @@ def set_members(project: ProjectState, sheet_id: str) -> tuple[str, ...]:
 # --- the view a composition reads ----------------------------------------------------------------
 
 
+def _height_system(project: ProjectState) -> str | None:
+    epsg = None if project.crs is None else project.crs.epsg
+    return project_settings.height_system(project.settings, epsg)
+
+
 class SnapshotView:
     """What a composition reads (`coypu_drafting.view.DrawingView`), as values taken on the event loop. The
     plan members are the tracks, corridors and junctions of the variant (T-216 A), with the objects,
@@ -628,8 +636,10 @@ class SnapshotView:
         drawn_sources: plan_sources.PlanSources | None = None,
         tables: TableRows | None = None,
         cables: CableNetwork | None = None,
+        height_system: str | None = None,
     ) -> None:
         self._project_name = project_name
+        self._height_system = height_system or ""
         self._variant_name = variant_name
         self._layout = layout
         self._breaks = dict(breaks)
@@ -655,7 +665,10 @@ class SnapshotView:
         self._crs_bounds: tuple[float, float, float, float] | None = None
 
     def project_fields(self) -> Mapping[str, str]:
-        return {"project.name": self._project_name}
+        fields = {"project.name": self._project_name}
+        if self._height_system:
+            fields[HEIGHT_SYSTEM_FIELD] = self._height_system
+        return fields
 
     def variant_fields(self, variant_id: str) -> Mapping[str, str]:
         return {"variant.name": self._variant_name}
@@ -1452,6 +1465,7 @@ def prepare(
         ),
         tables=table_records(project, row.variant_id, record),
         cables=cables,
+        height_system=_height_system(project),
     )
     key = composition_key(row, record, layout, content)
     return Prepared(

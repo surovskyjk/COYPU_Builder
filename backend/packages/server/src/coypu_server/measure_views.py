@@ -21,6 +21,7 @@ from coypu_design.analysis.measure import MeasureError, MeasureSnap, OnTrack, St
 from coypu_design.placement.snap import Track, nearest_track
 from coypu_design.sections.evaluate import CorridorDesign, section_at
 from coypu_design.sections.schema import SectionError
+from coypu_kernel.map_scale import map_scale
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import sections
@@ -174,6 +175,9 @@ def points_work(project: ProjectState, req: wire.MeasurePointsParams, ground: Gr
             )
         )
     result = measure.measure(np.array(xyz, dtype=np.float64), req.closed)
+    scale = None
+    if len(xyz) > 1 and project.crs is not None:
+        scale = map_scale(project.crs, *(float(value) for value in np.mean(xyz, axis=0)))
     reply = wire.MeasurePointsResult(
         seq=req.seq,
         points=tuple(measured),
@@ -185,5 +189,6 @@ def points_work(project: ProjectState, req: wire.MeasurePointsParams, ground: Gr
         horizontal_length=result.horizontal_length,
         area=result.area,
         closed=req.closed,
+        ground_length=None if scale is None else scale.ground(result.horizontal_length),
     )
     return msgspec.to_builtins(reply), {}

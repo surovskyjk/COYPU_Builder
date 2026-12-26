@@ -46,7 +46,7 @@ from coypu_design.placement.errors import PlacementError
 from coypu_design.sections.evaluate import section_at
 from coypu_design.sections.schema import SectionError
 from coypu_design.sections.surfaces import changed_chunks, surface_chunks, surface_codes
-from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep
+from coypu_design.sections.sweep import MIN_SPACING_M, Corridor, Rebuild, sweep, swept_areas
 from coypu_document import cache as provider_cache
 from coypu_document import (
     camera_path_rows,
@@ -650,13 +650,16 @@ FOR_READING_WARNING = (
 )
 """The warning of a read-only open (`project.open` with `read_only`, the assistant's read-only open)."""
 STALE_LOCK_WARNING = "'{name}': its lock was left by {holder}, which has stopped; the lock is taken over"
-"""The warning an open or a save gives when it takes over the lock of a process that has stopped."""
+"""The warning an open or a save gives when it takes over the lock of a process of another user that has
+stopped. This user's own is taken over in silence: every exit of the app ends its backend and leaves one."""
 UNREADABLE_LOCK_HOLDER = "a process whose lock record is unreadable"
 READ_ONLY_REFUSAL = "'{name}' is open read-only: {why}, so '{method}' is refused"
 
 
 def _lock_warnings(name: str, acquisition: project_lock.Acquisition) -> tuple[str, ...]:
-    if not acquisition.took_over:
+    if not acquisition.took_over or (
+        acquisition.previous is not None and project_lock.own(acquisition.previous)
+    ):
         return ()
     who = UNREADABLE_LOCK_HOLDER if acquisition.previous is None else acquisition.previous.describe()
     return (STALE_LOCK_WARNING.format(name=name, holder=who),)
@@ -2825,8 +2828,11 @@ def _settings_to_dto(settings: ImportSettings) -> ImportSettingsDTO:
     )
 
 
-def _dataset_dto(entry: SourceEntry) -> SourceDatasetDTO:
+def _dataset_dto(entry: SourceEntry, project: ProjectState) -> SourceDatasetDTO:
+    from coypu_server.accuracy_views import ref_of, source_heights  # it imports this module
+
     dataset = entry.dataset
+    system, warning = source_heights(project, dataset)
     origin = dataset.origin
     origin_dto: FileOriginDTO | ProviderOriginDTO = (
         FileOriginDTO(origin.paths, origin.sha256)
@@ -2851,6 +2857,8 @@ def _dataset_dto(entry: SourceEntry) -> SourceDatasetDTO:
         objects=tuple(ObjectRecordDTO(o.key, o.id, o.content_hash) for o in dataset.objects),
         warnings=entry.warnings,
         resolution_m=entry.resolution_m,
+        height_system=system,
+        height_warning=None if warning is None else ref_of(warning),
     )
 
 
@@ -3327,6 +3335,10 @@ async def _import_answer(
     await _record_command(session, project, "import.run", params, label, keys)
     recon = outcome.reconciliation
     dataset = outcome.dataset
+    from coypu_server.accuracy_views import ref_of, source_heights  # it imports this module
+
+    heights = source_heights(project, dataset)[1]
+    said = () if heights is None else (ref_of(heights),)
     result = ImportRunResult(
         source_id=dataset.id,
         name=dataset.name,
@@ -3337,8 +3349,8 @@ async def _import_answer(
         changed=len(recon.changed),
         unchanged=len(recon.unchanged),
         removed=len(recon.removed),
-        warnings=outcome.warnings,
-        warning_refs=outcome_refs(outcome),  # each importer warning keyed (T-250, F214)
+        warnings=(*outcome.warnings, *(ref.message for ref in said)),
+        warning_refs=(*outcome_refs(outcome), *said),  # each importer warning keyed (T-250, F214)
         changes=changes,
     )
     return msgspec.to_builtins(result), {}
@@ -3466,7 +3478,7 @@ def _source_entry(project: ProjectState, source_id: str) -> SourceEntry:
 def handle_source_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, SourceGetParams)
-    return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id))), {}
+    return msgspec.to_builtins(_dataset_dto(_source_entry(project, req.source_id), project)), {}
 
 
 def _refuse_lone_surrogate(text: str, field: str) -> None:
@@ -3861,6 +3873,12 @@ def _frame_table_range(
     )
 
 
+def _station_blobs(station: np.ndarray) -> dict[str, np.ndarray]:
+    """The stations in 32 bits, and what those leave out: together they are the stations (T-309)."""
+    coarse = station.astype(np.float32)
+    return {"station": coarse, "station_rest": (station - coarse.astype(np.float64)).astype(np.float32)}
+
+
 async def handle_alignment_frame_table(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, AlignmentFrameTableParams)
@@ -3879,7 +3897,7 @@ async def handle_alignment_frame_table(session: Session, params: dict[str, Any] 
             np.float32
         )
         blobs = {
-            "station": table.station.astype(np.float32),
+            **_station_blobs(table.station),
             "position": position,
             "rotation": rotation,
             "roll": table.roll.astype(np.float32),
@@ -4399,7 +4417,9 @@ def _with_corridor(profile: GroundProfile, build: corridor_sections.CorridorBuil
     (contract 7); else the template's, as before."""
     stations, cut, fill, missing = corridor_sections.profile_areas(build.corridor)
     try:
-        return with_corridor_areas(profile, stations, cut, fill, missing)
+        sections = build.corridor.sections
+        ends = (swept_areas(sections, "cut_area"), swept_areas(sections, "fill_area"))
+        return with_corridor_areas(profile, stations, cut, fill, missing, *ends)
     except ValueError:
         return profile
 
@@ -5896,7 +5916,9 @@ def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> Hand
     trainset = project.trainsets.get(req.trainset_id)
     if trainset is None:
         raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown trainset_id '{req.trainset_id}'")
-    return msgspec.to_builtins(_trainset_dto(trainset)), {}
+    # The id asked for, which is the project's key: an old file may hold another one inside the trainset.
+    dto = msgspec.structs.replace(_trainset_dto(trainset), trainset_id=req.trainset_id)
+    return msgspec.to_builtins(dto), {}
 
 
 # --- variants, status, stages and property sets (T-167) ---------------------------------------------------
@@ -6785,7 +6807,13 @@ async def handle_design_export(session: Session, params: dict[str, Any] | None) 
             evaluation_of(project.evaluations, design_id, entry.design).alignment
             for design_id, entry in zip(req.design_ids, entries, strict=True)
         ]
-        data, warnings, equations = design_views.landxml_file(alignments, designs, crs, req.krovak_tokens)
+        data, warnings, equations = design_views.landxml_file(
+            alignments,
+            designs,
+            crs,
+            req.krovak_tokens,
+            project_settings.height_system(project.settings, crs.epsg),
+        )
         out_path.write_bytes(data)
         return data, warnings, equations
 

@@ -923,6 +923,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
 | `gltf.vegetation` | — | `trees and shrubs are not written: the app draws them with models of its own` |
+| `import.heights_differ` | `name`, `system`, `project` | `the heights of '{name}' are {system} and the project's are {project}; they are read as they are, with no correction` |
+| `import.heights_differ_by` | `name`, `system`, `project`, `low`, `high` | `the heights of '{name}' are {system} and the project's are {project}: usually {low:+.2f} to {high:+.2f} m apart. They are read as they are, with no correction` |
+| `import.heights_unknown` | `name`, `project` | `'{name}' does not say which height system its heights are in; they are read as {project}. Ask who made the data` |
 | `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
 | `import.other_crs` | `declared`, `used` | `the file names {declared}, but its coordinates were read as {used}, the project's: if the track lies in the wrong place, start a new project from this file` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |
@@ -932,6 +935,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `kinematics.not_certified` | `vehicle`, `tier` | `{vehicle} is certified below the cant deficiency of tier {tier}, so it has no run on that tier` |
 | `kinematics.own_profile` | `profile`, `tier` | `runs its own speed profile '{profile}' on every tier, so tier {tier} does not apply` |
 | `landxml.not_xml` | `name`, `line`, `column` | `'{name}' is not a whole XML file: it breaks off or is damaged at line {line}, column {column}. Export it again from the program that made it` |
+| `map_scale.no_place` | — | `the project has no track and no base point yet; give a point` |
+| `map_scale.no_projection` | — | `the project's coordinates are not on a map projection, so a length on the ground and on the map cannot be compared` |
 | `material.cannot_read` | `name`, `reason` | `cannot read '{name}': {reason}` |
 | `material.image_part` | `parts`, `part` | `the image has {parts} part(s), counted from 0; there is no part {part}` |
 | `material.name_taken` | `name` | `the project has another material named '{name}': choose another name` |
@@ -1050,6 +1055,17 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `section.target_missing` | `station_from`, `station_to` | `a point's target is missing from station {station_from:.3f} m to {station_to:.3f} m: its points keep their own offsets there` |
 | `section.targets_unknown_design` | `design` | `no design '{design}' in the active variant` |
 | `session.read_only_runs_program` | `method` | `this connection is read-only; '{method}' runs a program on the backend's machine` |
+| `setting_out.bad_decimals` | `limit` | `the coordinates have 0 to {limit} decimals` |
+| `setting_out.bad_format` | `format` | `the setting-out table is written as csv, xlsx or pdf, got '{format}'` |
+| `setting_out.bad_interval` | `low`, `high` | `the interval lies between {low:g} and {high:g} m` |
+| `setting_out.bad_line` | `line` | `a line is axis, left_rail or right_rail, got '{line}'` |
+| `setting_out.bad_offsets` | `count`, `limit` | `at most {count} offsets, each within {limit:g} m of the axis` |
+| `setting_out.bad_order` | `order` | `the order of the coordinates is EN or YX, got '{order}'` |
+| `setting_out.bad_points` | `points` | `the points are main, interval or both, got '{points}'` |
+| `setting_out.no_height_system` | — | `the project names no height system, so the file says its heights are not named` |
+| `setting_out.no_line` | — | `choose a line: the axis, a rail or an offset` |
+| `setting_out.too_many` | `limit` | `the table would hold more than {limit} points; choose a longer interval` |
+| `setting_out.unknown_design` | `id` | `there is no track '{id}' in the active variant` |
 | `sheet.code_taken` | `code` | `the sheet code '{code}' is already used by another sheet of the variant` |
 | `sheet.field_key` | `key` | `the field key '{key}' is not valid: a letter, then letters, digits, '.' or '_'` |
 | `sheet.field_value` | `key` | `the value of the field '{key}' is too long or holds a control character` |

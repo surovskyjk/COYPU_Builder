@@ -114,6 +114,7 @@ ALLOWED_SUFFIXES = frozenset(
         ".wmts",
         ".wms",  # T-259: the WMS overlay's descriptor
         ".parcels",  # T-259: the INSPIRE cadastral parcels a fetch keeps
+        *(".xyz", ".txt", ".pts", ".asc", ".csv"),  # T-314: point clouds as text
         ".json",
         ".geojson",
         ".gpkg",

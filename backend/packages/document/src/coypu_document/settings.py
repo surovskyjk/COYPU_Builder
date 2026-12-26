@@ -18,6 +18,7 @@ from datetime import UTC, date, datetime
 from typing import Any, Final
 
 from coypu_document.message_keys import MESSAGES
+from coypu_kernel.heights import implied
 from coypu_kernel.messages import keyed
 
 ACTIVE_WBS: Final = "wbs.active"
@@ -48,6 +49,12 @@ RULES_DATE: Final = "rules.date"
 """The date the rule packs are read at (T-285), as `YYYY-MM-DD`: a limit a pack gives from a later date on is
 not in force yet. Unset, it is the current date."""
 
+HEIGHT_SYSTEM: Final = "heights.system"
+"""The name of the height system the project's heights are in (T-309), such as `Bpv`. Unset, it is the one the
+project's grid implies (`coypu_kernel.heights.implied`), or none. Setting it moves no height."""
+
+MAX_NAME: Final = 64
+
 SETTINGS: Final[Mapping[str, str]] = {
     ACTIVE_WBS: "sha256",
     SUN_UTC: "utc",
@@ -55,10 +62,12 @@ SETTINGS: Final[Mapping[str, str]] = {
     IMPORT_KINK_DEG: "degrees",
     RULES_DATE: "date",
     MATERIALS: "materials",
+    HEIGHT_SYSTEM: "name",
 }
 """Each settable key and the kind of its value. `sha256` is 64 lower-case hexadecimal digits, or null.
 `degrees` is a number above 0 and at most `MAX_KINK_DEG`. `date` is a calendar date, `YYYY-MM-DD`. `materials`
-is a map of at most `MAX_MATERIAL_NAMES` material names, each to a `sha256`."""
+is a map of at most `MAX_MATERIAL_NAMES` material names, each to a `sha256`. `name` is a text of 1 to
+`MAX_NAME` characters with no control character, its outer spaces taken off."""
 
 _SHA256: Final = re.compile(r"[0-9a-f]{64}")
 MATERIAL_NAME: Final = re.compile(r"[^\x00-\x1f\x7f]{1,64}")
@@ -87,6 +96,8 @@ def stored_text(key: str, value: Any) -> str | None:
         return canonical_text(_degrees(key, value))
     if SETTINGS[key] == "date":
         return canonical_text(_date_text(key, value))
+    if SETTINGS[key] == "name":
+        return canonical_text(_name(key, value))
     if SETTINGS[key] == "materials":
         return _materials_text(key, value)
     return canonical_text(value)
@@ -104,6 +115,20 @@ def _materials_text(key: str, value: Any) -> str | None:
         expected = "a map of material names to SHA-256 hashes, or null"
         raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
     return canonical_text(value) if value else None
+
+
+def _name(key: str, value: Any) -> str:
+    text = value.strip() if isinstance(value, str) else ""
+    if not 0 < len(text) <= MAX_NAME or any(ord(char) < 32 or 0xD800 <= ord(char) < 0xE000 for char in text):
+        expected = f"a name of 1 to {MAX_NAME} characters, or null"
+        raise keyed(MESSAGES, "setting.bad_value", name=key, expected=expected)
+    return text
+
+
+def height_system(settings: Mapping[str, str], epsg: int | None) -> str | None:
+    """The name of the project's height system: the setting, else the one its grid implies, else None."""
+    text = settings.get(HEIGHT_SYSTEM)
+    return implied(epsg) if text is None else str(value_of(text))
 
 
 def materials_map(settings: Mapping[str, str]) -> dict[str, str]:

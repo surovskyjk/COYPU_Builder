@@ -1131,7 +1131,7 @@ async def test_a_source_of_1001_files_imports_with_a_warning_and_will_not_save(
             paths.append(str(path))
         return paths
 
-    settings = {"horizontal_crs": "EPSG:5514"}
+    settings = {"horizontal_crs": "EPSG:5514", "vertical_crs": "EPSG:5705"}
     within = tmp_path / "within.coypub"
     target = tmp_path / "many.coypub"
     async with connect(server_url) as ws:
@@ -1905,7 +1905,7 @@ async def test_inspect_refuses_a_file_the_project_cannot_hold_at_its_first_step(
     once and names the suffixes its reader accepts."""
     monkeypatch.setattr(registry, "_READERS", {"grid-text": _TextGridReader()})
     monkeypatch.setattr(registry, "entry_points", lambda group: [])
-    wrong = tmp_path / "terrain.xyz"
+    wrong = tmp_path / "terrain.raw"
     wrong.write_text("0 0 0\n", encoding="ascii")
     right = tmp_path / "terrain.grd"
     right.write_text("0 0 0\n", encoding="ascii")
@@ -1915,7 +1915,7 @@ async def test_inspect_refuses_a_file_the_project_cannot_hold_at_its_first_step(
         reply, _ = await client.call("i", "import.inspect", {"path": str(wrong), "format_id": "grid-text"})
         assert (reply.type, reply.error.code) == ("err", "E_BAD_PARAMS")
         assert reply.error.message == (
-            "'terrain.xyz' cannot be held in a project file: rename it to end in one of .grd"
+            "'terrain.raw' cannot be held in a project file: rename it to end in one of .grd"
         )
         accepted, _ = await client.call("j", "import.inspect", {"path": str(right), "format_id": "grid-text"})
         assert accepted.type == "res", accepted.error

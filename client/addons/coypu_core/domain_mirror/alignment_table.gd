@@ -22,7 +22,7 @@ var _row_count := 0
 var _station_start := 0.0
 var _station_end := 0.0
 
-var _stations: PackedFloat32Array
+var _stations: PackedFloat64Array
 var _positions: PackedVector3Array
 var _rotations: PackedFloat32Array        # flat (x, y, z, w) per row — cols=4 decodes flat, not Vector4
 var _roll: PackedFloat32Array
@@ -47,7 +47,7 @@ static func from_envelope(envelope: IpcEnvelope) -> AlignmentTable:
 	table._station_start = float(envelope.result.get("station_start", 0.0))
 	table._station_end = float(envelope.result.get("station_end", 0.0))
 
-	table._stations = envelope.blobs.get("station", PackedFloat32Array())
+	table._stations = exact_stations(envelope.blobs)
 	table._positions = envelope.blobs.get("position", PackedVector3Array())
 	table._rotations = envelope.blobs.get("rotation", PackedFloat32Array())
 	table._roll = envelope.blobs.get("roll", PackedFloat32Array())
@@ -58,6 +58,19 @@ static func from_envelope(envelope: IpcEnvelope) -> AlignmentTable:
 	table._elevation = envelope.blobs.get("elevation", PackedFloat32Array())
 	table._segment_index = envelope.blobs.get("segment_index", PackedInt32Array())
 	return table
+
+
+## The stations of a frame table's blobs in 64 bits: each `station` with what its 32 bits left out, `station_rest` (T-309). 32 bits
+## alone are up to 16 mm off at 300 km. A table without the rest (a test's) gives its `station` as it is.
+static func exact_stations(blobs: Dictionary) -> PackedFloat64Array:
+	var coarse: PackedFloat32Array = blobs.get("station", PackedFloat32Array())
+	var rest: PackedFloat32Array = blobs.get("station_rest", PackedFloat32Array())
+	var out := PackedFloat64Array()
+	out.resize(coarse.size())
+	var whole := rest.size() == coarse.size()
+	for i in coarse.size():
+		out[i] = coarse[i] + (rest[i] if whole else 0.0)
+	return out
 
 
 func alignment_id() -> String:
@@ -209,7 +222,7 @@ func poses(from_station: float, spacing_m: float, count: int) -> Array[Transform
 
 
 ## Raw column access for bulk consumers (track meshing, diagnostics ramps). Do not mutate.
-func stations() -> PackedFloat32Array:
+func stations() -> PackedFloat64Array:
 	return _stations
 
 

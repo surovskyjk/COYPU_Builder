@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from coypu_kernel.datum import transformer
+
 if TYPE_CHECKING:
-    from pyproj import CRS, Transformer
+    from pyproj import CRS
 
 # S-JTSK / Křovák family. 2065 and 5513 use south/west-positive axes (the "engineering" Křovák X, Y);
 # 5514 and 8353 are the east/north (negative-valued) variants. LandXML files in Czech practice carry the
@@ -45,20 +46,13 @@ class BasePoint:
         return cls(round(easting / step) * step, round(northing / step) * step, round(height / step) * step)
 
 
-@lru_cache(maxsize=64)
-def _transformer(source: str, target: str) -> Transformer:
-    from pyproj import CRS, Transformer  # deferred: pyproj costs about 0.6 s at start-up (ADR 0012)
-
-    return Transformer.from_crs(CRS.from_user_input(source), CRS.from_user_input(target), always_xy=True)
-
-
 class ProjectCRS:
     """Any pyproj-resolvable CRS (EPSG code, 'EPSG:5514', WKT, PROJ string)."""
 
     __slots__ = ("crs",)
 
     def __init__(self, definition: str | int | CRS):
-        from pyproj import CRS  # deferred, as in _transformer
+        from pyproj import CRS  # deferred: pyproj costs about 0.6 s at start-up (ADR 0012)
 
         self.crs = definition if isinstance(definition, CRS) else CRS.from_user_input(definition)
 
@@ -89,12 +83,12 @@ class ProjectCRS:
 
     def from_crs(self, source: str | int | CRS, x, y) -> tuple[np.ndarray, np.ndarray]:
         """Transform (x, y) given in `source` (always x=east/lon first) into this CRS."""
-        tr = _transformer(ProjectCRS(source)._key(), self._key())
+        tr = transformer(ProjectCRS(source)._key(), self._key())
         e, n = tr.transform(np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64))
         return np.asarray(e), np.asarray(n)
 
     def to_crs(self, target: str | int | CRS, e, n) -> tuple[np.ndarray, np.ndarray]:
-        tr = _transformer(self._key(), ProjectCRS(target)._key())
+        tr = transformer(self._key(), ProjectCRS(target)._key())
         x, y = tr.transform(np.asarray(e, dtype=np.float64), np.asarray(n, dtype=np.float64))
         return np.asarray(x), np.asarray(y)
 

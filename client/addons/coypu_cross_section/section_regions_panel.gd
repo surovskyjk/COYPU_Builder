@@ -38,6 +38,7 @@ var _sections: Array = []
 var _derived: Array = []
 var _targets: Dictionary = {}  # the `section.targets` reply: alignments, lines and surfaces
 var _range := Vector2.ZERO
+var _ends := PackedFloat64Array()  # the design's first and last station in 64 bits, where the editor gave them
 var _cursor := NAN
 var _selected := 0
 var _list: VBoxContainer
@@ -93,6 +94,12 @@ func show_regions(design_id: String, regions: Array, sections: Array, derived: A
 	_cursor = cursor
 	_selected = clampi(_selected, 0, maxi(_regions.size() - 1, 0))
 	_draw_rows()
+
+
+## The design's first and last station as the project holds them: `station_range` is a `Vector2`, whose 32 bits can lie past the
+## design's end (F464).
+func set_ends(ends: PackedFloat64Array) -> void:
+	_ends = ends
 
 
 func set_cursor(station: float) -> void:
@@ -273,7 +280,8 @@ func add_region() -> void:
 		section_ref = String((_regions[_regions.size() - 1] as Dictionary).get("section_ref", ""))
 	elif not _sections.is_empty():
 		section_ref = String((_sections[0] as Dictionary).get("section_ref", ""))
-	var next := added(_regions, section_ref, _range.x, _range.y)
+	var exact := _ends.size() == 2
+	var next := added(_regions, section_ref, _ends[0] if exact else float(_range.x), _ends[1] if exact else float(_range.y))
 	if next.is_empty():
 		_show_error(tr("The regions reach the design's end: split one at the cursor to add another."))
 		return
