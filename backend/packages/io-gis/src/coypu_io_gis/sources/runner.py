@@ -187,6 +187,11 @@ def _companions_of(reader: SourceReader) -> Callable[[Path], tuple[Path, ...]]:
     return (lambda path: tuple(declared(path))) if declared is not None else (lambda path: ())
 
 
+def companions_for(format_id: str, path: Path) -> tuple[Path, ...]:
+    """The files the reader `format_id` reads beside `path` now, for a check of a linked file (T-312)."""
+    return _companions_of(reader_for(path, format_id=format_id))(path)
+
+
 def note(message: str | MessageRef) -> None:
     """Called by a reader while it reads: a warning for the import in progress, for example why a file
     contributed no object. A built-in reader gives it keyed (`warned`, T-250); a plugin's bare sentence is
@@ -659,6 +664,7 @@ def run_import(
     staged: StagedImport | None = None,
     token: CancelToken | None = None,
     taken_ids: Iterable[str] = (),
+    linked: bool = False,
 ) -> ImportOutcome:
     """Import one source, a file or a list of files read by the same reader, with the confirmed `settings`.
 
@@ -672,7 +678,8 @@ def run_import(
     Otherwise each file is masked with the value cast to its own type, and the confirmed value is recorded.
 
     With `store`, a file import first copies its inputs and their companions into the store and reads the
-    copies; the outcome's `files` are the rows the project file keeps.
+    copies; the outcome's `files` are the rows the project file keeps. With `linked` too, the files are read
+    where they are, and the rows are links that no root and no place is given yet (T-312).
     With `staged` (a project being opened), the readers read those working copies, and `paths` only give the
     names and the origin.
     A source that embeds its data (a file import with a store, or a snapshot) gets the reading of this parse
@@ -706,7 +713,8 @@ def run_import(
             f"not {kind.value} as '{reader.format_id}'"
         )
     if staged is None and store is not None and provider is None:
-        staged = store.stage(paths, _companions_of(reader), reader.suffixes)
+        stage = store.stage_in_place if linked else store.stage
+        staged = stage(paths, _companions_of(reader), reader.suffixes)
     try:
         return _import_read(
             paths,
@@ -1474,6 +1482,31 @@ def make_reading(
     except ValueError:  # a setting no project row could hold either
         return None, NOT_KEEPABLE_REASON
     return StoredReading(text, products), None
+
+
+def reading_of(
+    dataset: SourceDataset,
+    payloads: Mapping[EntityId, object],
+    files: Sequence[StoredFile],
+    project_crs: ProjectCRS,
+    alignments: Mapping[str, Alignment],
+) -> StoredReading | None:
+    """The reading of payloads a session holds (T-312), as the parse of the dataset's files made it: a linked
+    source that is embedded gets it when this computer's cache no longer holds the products."""
+    reader = reader_for(Path(dataset.name), format_id=dataset.format_id)
+    reading, _note = make_reading(
+        reader,
+        dataset.kind,
+        dataset.settings,
+        project_crs,
+        clip_polygon(dataset.settings.clip, alignments),
+        _scheme_of(reader, None),
+        None,
+        tuple(file.sha256 for file in files),
+        sum(file.size for file in files),
+        [(record.key, payloads[record.id]) for record in dataset.objects],
+    )
+    return reading
 
 
 def _scheme_of(reader: SourceReader, provider: SourceProvider | None) -> str | None:

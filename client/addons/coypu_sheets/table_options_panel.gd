@@ -224,7 +224,7 @@ func show_options(options: Dictionary, ranged := true) -> void:
 	for index in _source.item_count:
 		if String(_source.get_item_metadata(index)) == source:
 			_source.select(index)
-	_heading.text = String(options.get("title", ""))
+	DataText.show(_heading, String(options.get("title", "")))
 	_ranged.set_pressed_no_signal(ranged)
 	_level.set_value_no_signal(float(String(options.get("wbs_level", "0")).to_int()))
 	_fill(listed(source, String(options.get("columns", ""))))

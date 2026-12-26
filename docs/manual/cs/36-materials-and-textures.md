@@ -2,9 +2,9 @@
 
 [Obsah](index.md) · [English](../en/36-materials-and-textures.md)
 
-S vlastním materiálem se povrchy v projektu kreslí s obrázkem: kolejové lože se štěrkem, silnice s dlažbou, zeď
-s cihlami. Funguje to v obou vzhledech 3D pohledu. Obrázky se ukládají do projektu, takže se jinde otevře i bez
-původních souborů.
+S vlastním materiálem se povrchy v projektu kreslí s obrázkem: kolejové lože se štěrkem, komunikace s dlažbou,
+zeď s cihlami. Funguje to v obou vzhledech 3D pohledu. Obrázky se ukládají do projektu, takže se jinde otevře
+i bez původních souborů.
 
 ![Tramvajový přejezd s texturou štěrku a dlážděnou ulicí, vlevo otevřená stránka Materiály v knihovně](../img/36-materials.png)
 
@@ -16,7 +16,7 @@ původních souborů.
 3. Podle metrové sítě v náhledu nastavte **Obrázek pokryje [m]**, tedy délku, kterou jeden obrázek na zemi pokryje.
 4. Zvolte **Mapování**:
    - **Pevně k zemi**: obrázek má stálý směr, ať se kolej stáčí jakkoli.
-   - **Podél koleje nebo silnice**: obrázek sleduje staničení a odsazení.
+   - **Podél koleje nebo komunikace**: obrázek sleduje staničení a odsazení.
    - **Pevně ke každému objektu**: obrázek se otáčí a posouvá s objektem.
 5. Vyplňte **Licence** a **Zdroj**. Obě pole jsou povinná, protože se obrázky předávají s projektem.
 6. Stiskněte **Importovat**.
@@ -24,8 +24,8 @@ původních souborů.
 Obrázek smí mít nejvýše 4096 pixelů na stranu a 16 MB. V ostatních polích nastavíte barvu, drsnost, kovovost,
 neprůhlednost a svit.
 
-Aplikace obsahuje šest ukázkových materiálů: štěrk, beton, asfalt, trávu, dlažbu a cihly. Na stránce **Položky**
-stiskněte **Importovat balíček…**, potom **Dodané ▾** a *Example materials* (ukázkové materiály).
+Aplikace obsahuje šest ukázkových materiálů: štěrk, beton, asfalt, trávu, dlažbu a cihly. Na stránce
+**Položky** stiskněte **Importovat balíček…**, potom **Dodané ▾** a *Ukázkové materiály (example_materials)*.
 
 ## Použití materiálu
 
@@ -51,8 +51,8 @@ Tlačítko **Odebrat** ho z projektu odebere a to, co ho používalo, bude vypad
 
 ## Při exportu
 
-Export glTF obsahuje obrázky materiálů s mapováním podél koleje nebo silnice a pevně ke každému objektu. Povrch
-s materiálem pevně k zemi v něm má původní barvu.
+Export glTF obsahuje obrázky materiálů s mapováním podél koleje nebo komunikace a pevně ke každému objektu.
+Povrch s materiálem pevně k zemi v něm má původní barvu.
 
 ---
 

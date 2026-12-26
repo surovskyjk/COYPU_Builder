@@ -201,7 +201,7 @@ func _make_tile(item: Dictionary) -> Button:
 	content.add_child(picture)
 	var label := Label.new()
 	label.name = "Name"
-	label.text = String(item["name"])
+	DataText.show(label, String(item["name"]))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.max_lines_visible = 2

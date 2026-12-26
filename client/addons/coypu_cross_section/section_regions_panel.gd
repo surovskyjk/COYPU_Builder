@@ -381,13 +381,13 @@ func _region_block(index: int, region: Dictionary) -> Control:
 		var ref: Variant = row.get("section_ref")
 		if ref == null:
 			continue
-		section.add_item(section_name(String(ref)))
+		DataText.add_item(section, section_name(String(ref)))
 		section.set_item_metadata(section.item_count - 1, String(ref))
 		if String(ref) == current:
 			section.select(section.item_count - 1)
 			found = true
 	if not found:
-		section.add_item(section_name(current))
+		DataText.add_item(section, section_name(current))
 		section.set_item_metadata(section.item_count - 1, current)
 		section.select(section.item_count - 1)
 	# T-268 (F376): a long section name is cut with an ellipsis rather than widening the Inspector; the tooltip names it whole.
@@ -476,7 +476,7 @@ func _binding_row(index: int, role: String, bound: String) -> Control:
 	var found := bound.is_empty()
 	var listed := {}
 	for track: Dictionary in _derived:
-		picker.add_item(String(track.get("name", "")))
+		DataText.add_item(picker, String(track.get("name", "")))
 		picker.set_item_metadata(picker.item_count - 1, String(track.get("id", "")))
 		listed[String(track.get("id", ""))] = true
 		if String(track.get("id", "")) == bound:
@@ -486,7 +486,7 @@ func _binding_row(index: int, role: String, bound: String) -> Control:
 		var choice_id := String(choice.get("id", ""))
 		if choice_id == _design_id or listed.has(choice_id):
 			continue
-		picker.add_item(String(choice.get("name", choice_id)))
+		DataText.add_item(picker, String(choice.get("name", choice_id)))
 		picker.set_item_metadata(picker.item_count - 1, choice_id)
 		if choice_id == bound:
 			picker.select(picker.item_count - 1)
@@ -588,7 +588,7 @@ func _choice_row(node_name: String, caption_text: String, tip: String, choices: 
 		found = bound.is_empty()
 	for choice: Dictionary in choices:
 		var choice_id := String(choice.get("id", ""))
-		picker.add_item(String(choice.get("name", choice_id)))
+		DataText.add_item(picker, String(choice.get("name", choice_id)))
 		picker.set_item_metadata(picker.item_count - 1, choice_id)
 		if choice_id == bound:
 			picker.select(picker.item_count - 1)

@@ -57,3 +57,73 @@ leaves the project's folder by `..` is allowed only when the user made the link 
 5. B: unit tests with a fake backend for each state; one live test import → link → change → reload; a capture of the panel at 1280 × 800 in both languages.
 
 ## As built
+
+Part A (document, server, command line). Point 8 (a project as a reference) is cut: a source kind is part of the file format and needs a
+layer in the client, so it should have a specification of its own.
+
+- **Where it is.** `coypu_document`: `links.py` (the text of a link and its checks), `link_settings.py` (this computer), `readings.py` (the
+  cache), `link_rows.py` (rows and change sets). `coypu_server`: `reference_*.py` and `project_pack.py`. The contract of the link, the
+  states, the pack and `references.json` is `docs/data-contracts/references.md`; the storage knows no source kind.
+- **A linked source keeps its reading record.** The record names the products by content, and only the products are in this computer's cache.
+  So embed, link and embed again give the same rows, and a change of storage touches the file rows alone.
+- **A project becomes small although its history names the bytes.** A save leaves out the bytes that a linked file holds with the recorded
+  content at that moment (each is read whole for this), in the copy that becomes the file; the session's copy follows only when that is in place. A file that is changed,
+  missing or silent gives nothing away. An undo takes the bytes from the link, or is refused and changes nothing.
+- **The save rebuilds the file** (SQLite's `VACUUM`) when at least 1 MiB went to a link, and otherwise when a quarter of it is empty.
+  Before, a removed source left its space in the file until something else used it.
+- **Save As renews the links**, also those the history names.
+- **A link with `..`** works on the computer that made it. On another one it is `root_unmapped` until the user locates the file, so a project from somebody
+  else cannot make the app look outside its folder. A link that would name a user's folder is never written.
+- **The open** looks for files only for a source without a reading here, 2 s in total. Everything else is checked after the reply, 5 s for a
+  folder to answer; a drive that did not answer is not asked again in that turn. An undo that brings back unknown files starts the same check.
+- **`import.run`** with `auto` keeps a re-imported link a link. `reference.reload` is a re-import with the recorded settings, so its undo
+  shows the old ground from the cache; on a computer without that reading it is refused, unless the file has its old content again.
+- **One change to the contract:** `reference.set_info` has no `E_BUSY`, since it writes no file.
+
+Synthetic survey of 63.8 MB (2.1 million points), bytes of the saved project:
+
+| Storage | Project file |
+|---|---|
+| embedded | 100,970,496 |
+| linked at import | 106,496 |
+| embedded, then linked | 122,880 |
+
+The ground and the corridor's volumes are equal bit for bit. With a warm cache the linked project opens in 0.4 s.
+
+**After the review:**
+
+- `project.pack` replaces a file only with `overwrite` (`--overwrite`), never the session's own project or one that is open anywhere.
+  The pack is written beside its target and renamed. The finished project file is rebuilt, since SQLite keeps old text in its gaps.
+- A save compares the size and time of each linked file once more just before the rename, and keeps the bytes of one that differs.
+- A file that *Link…* writes is flushed to the disk before it gets its name.
+- `references.json` is changed behind a guard file. A read error refuses the change, and a damaged file is kept beside a new one.
+- Embed and the pack use the bytes the project still holds when the user's file is missing or changed.
+- `missing` needs a folder that answers. Anything else is `unchecked` with `reference.root_unreachable` or `reference.unreadable`.
+- A hash that passes its time limit goes on and answers the next look; one runs for each file at a time.
+- Save As names the linked files that stay in the old folder (`reference.stays_behind`), and the client shows it.
+
+### Part B, the client
+
+Built on 56ca6797, against the wire contract of part A; the code is in `client/addons/coypu_shell/ui/references/`.
+
+- **One place.** `ReferencesUi` is owned by the shell and holds a `ReferenceStore` (the only place that asks and sends), the References
+  window, *Pack project…*, the notice of the status bar and the button in the Data sources window. The window lists every source, also the
+  embedded and the online ones. The Data sources window stays what it was, the attribution of what is on screen, and leads to the new one.
+- **Ways in.** The ribbon (Import: References; File: Pack project…), a source's menu in the Layers panel, its card in the Inspector, the
+  Data sources window and the notice. In the compact ribbon of the sandbox style the two buttons are left out: with them a tab would keep
+  less than 150 px.
+- **Words.** `ReferenceText` holds them all: the state, where a file is, who else sees it, and what to do. A link that names a folder not
+  set here says *Folder not set*, one that only another computer knew says *Place not known*. A link that leads outside the project's
+  folder, or through another link on the disk, says so.
+- **Checks.** The files are looked at when the app's window gets the focus again and on *Check now*; `reference.changed` reads the list
+  again. No dialog opens by itself.
+- **Reload** opens the change report of the source, as a re-import does, when something changed.
+- **Import dialog.** The row *Keep the data* takes the size and the default from `import.inspect`. A link in place is allowed in a project
+  that was never saved; the row then says that only this computer will know the place, and offers *Save project*. A re-import keeps the
+  storage of its source.
+- **Drawings (T-308).** A linked drawing takes its state and its refresh from its reference. The folders kept in the settings under
+  `[drawings]` answer only for a drawing without one.
+- **Show in folder** of a link that only this computer knows asks `source.get` for the place, since such a link names no folder.
+- **Tests.** `ReferenceFake` (`client/tools/capture/`) is the fake backend of the unit tests and of the captures `references_1280` and
+  `references_1280_cs`. `test_references_live.gd` runs every command against a real backend, and tests nothing where the backend has no
+  `reference.list`.

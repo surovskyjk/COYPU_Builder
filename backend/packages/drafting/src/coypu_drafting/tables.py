@@ -27,7 +27,7 @@ import numpy as np
 from coypu_design.alignment.bands import compute_bands
 from coypu_design.alignment.chainage import displayed_station
 from coypu_drafting.annotate.curves import horizontal_rows, key_points
-from coypu_drafting.formats import DEFAULT_LABELS, style_label
+from coypu_drafting.formats import DEFAULT_LABELS, project_name, style_label
 from coypu_drafting.model import AlignmentRange, Stations, Viewport
 from coypu_drafting.titleblock import caption_of
 from coypu_drafting.view import ComposeContext, DrawingView, PlanTrack, SheetInfo
@@ -301,7 +301,7 @@ def project_records(ctx: ComposeContext, view: DrawingView) -> tuple[Record, ...
     """The project data an index sheet heads with: the project's, the set's and the variant's names, then the
     title block's user fields that have a value, in the template's order, and the set's other values."""
     names = {
-        **{key: str(value) for key, value in view.project_fields().items()},
+        "project.name": project_name(str(view.project_fields().get("project.name", "")), ctx.style.language),
         "set.name": ctx.layout.name,
         **{key: str(value) for key, value in view.variant_fields(ctx.sheet.variant_id).items()},
     }

@@ -68,6 +68,7 @@ from coypu_document import settings as project_settings
 from coypu_document import store as project_store
 from coypu_document.coypub import StageRecord, VariantRecord
 from coypu_document.design_tables import DesignRow
+from coypu_document.links import SourceInfo
 from coypu_document.store import (
     ProjectStore,
     StoredFile,
@@ -412,6 +413,7 @@ from coypu_server import (
     design_commands,
     design_start,
     design_views,
+    history_steps,
     input_checks,
     junction_core,
     junction_views,
@@ -420,6 +422,11 @@ from coypu_server import (
     placement_commands,
     placement_scene,
     placement_views,
+    plain_messages,
+    reference_files,  # T-312: the linked files (ADR 0032)
+    reference_imports,
+    reference_saves,
+    reference_state,
     rule_checks,
     rule_generators,
     rule_meshes,
@@ -463,6 +470,7 @@ from coypu_server.design_cache import evaluation_of
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES as SERVER_MESSAGES
 from coypu_server.message_keys import no_project, refusal, refusal_of
+from coypu_server.reference_files import Looker
 from coypu_server.session import (
     AlignmentEntry,
     ContextCache,
@@ -904,6 +912,7 @@ changes only the session (T-167), so it has no history entry either. The snapsho
 only the session's uploads, for the same reason."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
+NOT_READ_REASON = "this computer has no reading of its linked file"  # T-312
 _NO_FILES = "its files are not in this project file"  # the reason a source with no files shows (T-156 A2)
 UNKNOWN_PROVIDER_REASON = "made by a newer version: the provider '{provider}' is unknown"
 UNKNOWN_PROVIDER_ANY_REASON = "made by a newer version: an unknown provider"  # an id in no provider-id form
@@ -1106,12 +1115,13 @@ async def _history_goto(session: Session, project: ProjectState, target: int) ->
         entries = tuple(reversed(entries))
     for entry in entries:
         if entry.untracked:
+            step, fields = history_steps.step_of(entry.command, entry.label)
             raise ProtocolError(
                 ErrorCode.HISTORY_BLOCKED,
                 f"'{entry.label}' cannot be stepped over: it was not made by a command, "
                 "so the history stops there",
                 key=HISTORY_BLOCKED_KEY,
-                args={"label": entry.label, "seq": entry.seq},
+                args={**fields, "label": entry.label, "seq": entry.seq, "keyed": step},
             )
     side = "before" if undoing else "after"
     walk = tuple((recorder.decode(entry.change_set), side) for entry in entries)
@@ -1309,6 +1319,7 @@ def _document_of(project: ProjectState, name: str) -> coypub.ProjectDocument:
                 entry.fetched_at,  # the writer keeps only a time the reader accepts, else null (round 5)
                 as_read=not entry.available,  # an unavailable source is saved as it was read (fix round 2)
                 reading=entry.reading,
+                info=entry.info,  # T-312
             )
             for source_id, entry in project.sources.items()
         },
@@ -1384,6 +1395,7 @@ def _unavailable(stored: coypub.StoredSource, kept: tuple[str, ...], notice: str
         fetched_at=stored.fetched_at,
         unavailable_reason=reason,
         reading=None if stored.reading is None else stored.reading.bare(),  # kept with its products
+        info=stored.info,
     )
 
 
@@ -1433,6 +1445,8 @@ def _reopen_source(
         return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
     if snapshot and not stored.files and not origin.sha256:
         return _unavailable(stored, kept, SOURCE_UNAVAILABLE_WARNING.format(name=name), _NO_FILES), None
+    if stored.linked:  # T-312: its products are in this computer's cache, never read from a file here
+        stored = reference_files.with_cached_products(stored)
     if stored.damage is not None:  # a body that does not match its digest: only this source is unavailable
         notice = NOT_AVAILABLE_WARNING.format(name=name, reason=stored.damage)
         return _unavailable(stored, kept, notice, stored.damage), None
@@ -1458,6 +1472,11 @@ def _reopen_source(
         loaded, again = _from_reading(stored, kept, bodies, alignments, crs, snapshot, token)
         if loaded is not None:
             return loaded
+        if stored.linked:  # T-312: a cache without its reading is no news, and only a checked file is read
+            again = None
+            if any(file.path is None for file in stored.files):
+                notice = NOT_AVAILABLE_WARNING.format(name=name, reason=NOT_READ_REASON)
+                return _unavailable(stored, kept, notice, NOT_READ_REASON), None
     try:
         if crs is None:
             raise CrsRequired("the project has no coordinate reference system")
@@ -1560,6 +1579,7 @@ def _reopen_source(
         fetched_at=outcome.fetched_at,  # a snapshot's run returns the time it was given, so this is the same
         legacy=legacy,
         reading=outcome.reading,
+        info=stored.info,
     )
     return entry, outcome
 
@@ -1620,6 +1640,7 @@ def _from_reading(
         fetched_at=stored.fetched_at,
         reading=None if stored.reading is None else stored.reading.bare(),  # the working copy holds them
         from_products=True,
+        info=stored.info,
     )
     return (entry, outcome), None
 
@@ -1783,15 +1804,22 @@ def _open_blocking(
     entries: dict[str, SourceEntry] = {}
     outcomes: dict[str, ImportOutcome] = {}
     memo: dict[str, StoredFile] = {}  # each cached body is verified and copied once per open (fix round 3)
+    # T-312: the files of a source without a reading here are looked at for a short time, never for longer
+    looker = Looker(reference_files.context_of(document.project_id, path), reference_files.OPEN_LIMIT_S)
     total = len(document.sources)
     for done, (source_id, stored) in enumerate(document.sources.items()):
         check_job()
         report_progress("sources", done, total)
         entry, outcome = _reopen_source(stored, alignments, document.crs, store, memo, token=token)
+        if stored.linked and not entry.available:
+            states = looker.look_all(stored.dataset.format_id, stored.files)
+            arguments = (alignments, document.crs, store, memo, token)
+            entry, outcome = reference_state.read_linked(_reopen_source, stored, states, arguments)
         check_job()
         entries[source_id] = entry
         if outcome is not None:
             outcomes[source_id] = outcome
+    looker.finish()
     report_progress("sources", total, total)
     open_warnings, changed = _settle_open(document, entries, outcomes)
     check_job()
@@ -1885,11 +1913,12 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     new_lock: project_lock.HeldLock | None = None
     lock_warnings: tuple[str, ...] = ()
     input_checks.writable(target)
+    linked = reference_saves.links_of(project)  # T-312
     try:
         new_lock, lock_warnings = await _lock_for_save(session, project, target)
         saved_at = coypub.now_iso()
         # the working copy is copied with the backup API: no re-encode and no rewrite (ADR 0014 §2, T-166 B2)
-        await _offload(session, _publish_working, working, target, saved_at, store)
+        moved = await _offload(session, _publish_working, working, target, saved_at, store, linked)
         saved = True
     except coypub.ProjectFileError as exc:  # the target is in use by another program
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
@@ -1906,6 +1935,8 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
         project.read_only = False
         project.read_only_why = ""
         project.lock_holder = None
+    if moved is not None:
+        reference_saves.settle(project, moved)
     project.path = str(target)
     project.name = target.stem
     project.saved_at = saved_at
@@ -1917,6 +1948,8 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     info = msgspec.to_builtins(_project_info(project, session.epoch))
     # an unavailable source is named; a stale lock taken over for this save is named too
     info["warnings"] = [*info["warnings"], *lock_warnings, *_kept_as_read_warnings(project)]
+    if moved is not None and moved.warnings:
+        reference_saves.say(info, moved)
     return info, {}
 
 
@@ -1973,13 +2006,22 @@ def _require_working(project: ProjectState) -> WorkingCopy:
     return project.working
 
 
-def _publish_working(working: WorkingCopy, target: Path, saved_at: str, store: ProjectStore | None) -> None:
+def _publish_working(
+    working: WorkingCopy,
+    target: Path,
+    saved_at: str,
+    store: ProjectStore | None,
+    linked: reference_saves.ProjectLinks | None = None,
+) -> reference_saves.Moved | None:
     """Blocking: touch the project's store, then copy the working copy to `target` (ADR 0014 §2). The copy
     sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the history
-    use."""
+    use. With `linked` files, `reference_saves` also leaves their bytes to the links (T-312)."""
     if store is not None:
         store.touch()
+    if linked is not None:
+        return reference_saves.publish(working, target, saved_at, linked)
     working.publish(target, target.stem, saved_at)
+    return None
 
 
 async def handle_project_open(session: Session, params: dict[str, Any] | None) -> HandlerResult:
@@ -2084,6 +2126,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             await _offload(session, _reconcile_working, working, document_now, changed, loaded)
         check_job()  # the last point a cancel stops the open: the session's project is replaced next
         _replace_project(session, project, outcomes)
+        session.pending_reference_check = True  # after the reply: the open waits for no drive (T-312)
     except BaseException:
         _release_failed_open(lock)  # the new project was not put in place, so its lock goes too
         store.discard()  # and its store goes with it
@@ -2977,7 +3020,7 @@ async def _inspect_provider(session: Session, req: ImportInspectParams) -> Handl
             alignments,
             kind,
         )
-        result = _inspect_result(report)
+        result = msgspec.structs.replace(_inspect_result(report), storage="online")
     except Exception as exc:  # mapped to a wire error, never a dropped connection
         raise _provider_error(exc) from exc
     return msgspec.to_builtins(result), {}
@@ -3030,6 +3073,8 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
             _refuse_alignments_only(paths, report)
         _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
         result = _inspect_result(report, product_hints(paths, report.kind))
+        size, storage = await _offload(session, reference_imports.size_and_storage, paths, reader.format_id)
+        result = msgspec.structs.replace(result, bytes=size, storage=storage)
     except ProtocolError:
         raise
     except (GisExtraMissing, ReaderFailure) as exc:
@@ -3070,11 +3115,32 @@ def _run_import_with_coverage(
     attribution,
     store,
     taken=frozenset(),
+    linking: reference_imports.Linking | None = None,
 ):
     """Blocking: the import and the clip polygon it used (the source's coverage), from a snapshot of the
     alignments.
     Touches no project state.
-    The inputs are copied into `store` before they are read."""
+    The inputs are copied into `store` before they are read, or read in place when `linking` says that the
+    source is linked (T-312)."""
+    if linking is not None:
+        with linking.prepared(paths, format_id) as linked_paths:
+            outcome = run_import(
+                linked_paths,
+                kind,
+                settings,
+                project_crs,
+                alignments,
+                name=name,
+                format_id=format_id,
+                previous=previous,
+                licence=licence,
+                attribution=attribution,
+                store=store,
+                taken_ids=taken,
+                linked=True,
+            )
+            outcome = linking.linked(outcome, store)
+        return outcome, clip_polygon(settings.clip, alignments)
     outcome = run_import(
         paths,
         kind,
@@ -3137,6 +3203,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         )
     alignments = {alignment_id: entry.alignment for alignment_id, entry in project.alignments.items()}
     report_progress("reading", 0)
+    reference_imports.check_choice(req.storage, req.place)
     if req.provider is not None:
         try:
             outcome, coverage = await _offload(
@@ -3166,6 +3233,9 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
     if project.store is None:
         project.store = ProjectStore.create()  # the working copies of this project's files (T-145, A2)
     store = project.store
+    linking = await _offload(
+        session, reference_imports.linking_of, project.project_id, project.path, req, paths, previous
+    )
     store.pending += 1  # a group an import is still writing is not pruned (see ProjectStore.prune)
     try:
         outcome, coverage = await _offload(
@@ -3183,6 +3253,7 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
             attribution,
             store,
             taken_ids(project) if kind == SourceKind.MODELS else frozenset(),
+            linking,
         )
     except CrsRequired as exc:
         raise ProtocolError(ErrorCode.CRS_REQUIRED, str(exc)) from exc
@@ -3278,6 +3349,7 @@ def _store_import(project: ProjectState, outcome, coverage) -> SourceEntry:
         shown=True if earlier is None else earlier.shown,
         overrides=overrides,
         fetched_at=outcome.fetched_at,
+        info=SourceInfo() if earlier is None else earlier.info,  # T-312
     )
     # the parse's reading goes into the source's row; a snapshot whose bodies the import could not keep
     # opens from the cache, as a legacy one does, so it keeps none (T-181)
@@ -3301,6 +3373,9 @@ async def _import_answer(
     coverage,
     previous: SourceEntry | None,
     params: dict[str, Any] | None = None,
+    *,
+    method: str = "import.run",
+    label: str | None = None,
 ) -> HandlerResult:
     """The answer to an import (T-156). It stores the import; a re-import also reports what changed against
     `previous`, with each anchor at the height the project's terrain now gives. A new import has no report.
@@ -3319,6 +3394,7 @@ async def _import_answer(
     check_job()
     report_progress("storing", 0)
     entry = _store_import(project, outcome, coverage)
+    reference_imports.known(project, entry.files)  # T-312: the import has just read its linked files
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     changes = None
     if previous is not None:
@@ -3331,8 +3407,9 @@ async def _import_answer(
         )
         entry.changes = report
         changes = _changes_wire(report, base)
-    label = "Re-import a source" if previous is not None else "Import a source"
-    await _record_command(session, project, "import.run", params, label, keys)
+    if label is None:
+        label = "Re-import a source" if previous is not None else "Import a source"
+    await _record_command(session, project, method, params, label, keys)
     recon = outcome.reconciliation
     dataset = outcome.dataset
     from coypu_server.accuracy_views import ref_of, source_heights  # it imports this module
@@ -3776,11 +3853,13 @@ def _provider_dto(provider: Any) -> ImportFormatProviderDTO | None:
     notices = getattr(provider, "notices", ())
     if isinstance(notices, str):
         notices = (notices,)
+    description = str(getattr(provider, "description", ""))
     try:
         return ImportFormatProviderDTO(
             provider_id=provider.provider_id,
             title=str(getattr(provider, "title", provider.provider_id)),
-            description=str(getattr(provider, "description", "")),
+            description=description,
+            description_key=plain_messages.whole_key(description, GIS_MESSAGES),
             kinds=tuple(sorted(str(kind.value) for kind in provider.kinds)),
             licence=str(provider.licence),
             attribution=str(provider.attribution),
@@ -5881,6 +5960,7 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"before_seq must not be negative, got {req.before_seq}")
     cursor = project.history_cursor
     page, total = commands.history_page(project, req.before_seq, min(req.limit, HISTORY_PAGE_MAX))
+    named = ((entry, history_steps.step_of(entry.command, entry.label)) for entry in page)
     items = tuple(
         HistoryEntryDTO(
             seq=entry.seq,
@@ -5889,8 +5969,10 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
             origin=entry.origin,
             applied=entry.seq <= cursor,
             tracked=entry.tracked,
+            key=key,
+            args=args,
         )
-        for entry in page
+        for entry, (key, args) in named
     )
     result = HistoryListResult(entries=items, cursor=cursor, revision=project.revision, total=total)
     return msgspec.to_builtins(result), {}
@@ -5898,18 +5980,24 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
 
 async def handle_history_undo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    return msgspec.to_builtins(await _history_step(session, project, "undo")), {}
+    answer = await _history_step(session, project, "undo")
+    reference_state.watch_step(session, project)
+    return msgspec.to_builtins(answer), {}
 
 
 async def handle_history_redo(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
-    return msgspec.to_builtins(await _history_step(session, project, "redo")), {}
+    answer = await _history_step(session, project, "redo")
+    reference_state.watch_step(session, project)
+    return msgspec.to_builtins(answer), {}
 
 
 async def handle_history_goto(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     project = _require_project(session)
     req = _convert(params, HistoryGotoParams)
-    return msgspec.to_builtins(await _history_goto(session, project, req.seq)), {}
+    answer = await _history_goto(session, project, req.seq)
+    reference_state.watch_step(session, project)
+    return msgspec.to_builtins(answer), {}
 
 
 def handle_trainset_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:

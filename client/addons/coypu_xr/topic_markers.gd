@@ -189,8 +189,8 @@ func _show_topic(topic_id: String, summary: Dictionary, topic: Dictionary) -> vo
 	var head := marker.get_node("Head") as MeshInstance3D
 	head.material_override = _material(colour_of(topic_type))
 	(marker.get_node("Stem") as MeshInstance3D).material_override = head.material_override
-	(marker.get_node("Label") as Label3D).text = label_of(String(topic.get("title", summary.get("title", ""))),
-		int(summary.get("comments", (topic.get("comments", []) as Array).size())))
+	DataText.show_3d(marker.get_node("Label") as Label3D, label_of(String(topic.get("title", summary.get("title", ""))),
+		int(summary.get("comments", (topic.get("comments", []) as Array).size()))))
 	Origin.place(marker, anchor)
 
 

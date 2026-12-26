@@ -93,3 +93,78 @@ func test_a_refusal_with_refs_and_no_translation_shows_the_refs_english_joined()
 
 func test_an_error_without_refs_still_shows_its_own_text() -> void:
 	assert_str(Messages.of_error({"code": "E_X", "key": "", "message": "one sentence", "refs": []})).is_equal("one sentence")
+
+
+## T-315: the fields of the Czech templates. A number takes its format, the comma and the plural form of its noun; a station is
+## written in km; a word of the backend is translated; a value is told in words.
+func test_a_field_with_a_number_format_shows_the_number_so() -> void:
+	Fmt.set_decimal_separator(",")
+	var args := {"a": 12.3456, "b": 1500.0, "c": 0.000123456, "d": 2140000, "e": 3}
+	assert_str(Messages.fill("{a:.2f} {a:g} {b:g} {c:g} {d:,} {e:.1f} {a}", args)).is_equal(
+		"12,35 12,3456 1500 0,000123456 2 140 000 3,0 12,3456"
+	)
+
+
+func test_a_station_field_is_written_in_km_to_the_millimetre_it_has() -> void:
+	Fmt.set_decimal_separator(",")
+	assert_str(Messages.fill("{s:km}, {t:km}, {u:km}", {"s": 13450.0, "t": 13450.125, "u": "km 1,000"})).is_equal(
+		"km 13,450, km 13,450125, km 1,000"
+	)
+
+
+func test_a_plural_field_gives_the_form_of_the_number() -> void:
+	var shown := PackedStringArray()
+	for count: int in [0, 1, 2, 4, 5, 21, 22]:
+		shown.append(Messages.fill("{n} {n|zlom|zlomy|zlomů}", {"n": count}))
+	assert_str(", ".join(shown)).is_equal("0 zlomů, 1 zlom, 2 zlomy, 4 zlomy, 5 zlomů, 21 zlomů, 22 zlomů")
+
+
+func test_a_choice_field_gives_the_text_of_its_value() -> void:
+	assert_str(Messages.fill("{end?start=začátek|end=konec}", {"end": "end"})).is_equal("konec")
+	assert_str(Messages.fill("{end?start=začátek|end=konec}", {"end": "middle"})).is_equal("middle")
+
+
+func test_braces_that_are_no_field_and_a_field_without_a_value_stay() -> void:
+	assert_str(Messages.fill("[a-z]{1,64} {gone} {here}", {"here": "x"})).is_equal("[a-z]{1,64} {gone} x")
+
+
+func test_a_message_takes_the_first_template_whose_fields_are_there() -> void:
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("cs")
+	var key := "placement.unknown_parameter"
+	var with_owner := Messages.text(key, {"owner": "bench", "parameter": "w"}, "English")
+	var alone := Messages.text(key, {"parameter": "w"}, "English")
+	var neither := Messages.text(key, {}, "English")
+	TranslationServer.set_locale(locale)
+	assert_str(with_owner).is_equal("„bench“ nemá parametr „w“")
+	assert_str(alone).is_equal("Parametr „w“ neexistuje")
+	assert_str(neither).is_equal("English")
+
+
+## The whole way in both languages: the backend's error with its key, raw arguments and English.
+func test_an_error_reads_in_the_language_of_the_app() -> void:
+	var error := {
+		"key": "cable.near_track",
+		"args": {"form": "trench", "value": 1.5, "limit": 2.0},
+		"message": "the trench runs 1.50 m from the track's axis",
+	}
+	assert_str(Messages.of_error(error)).is_equal("the trench runs 1.50 m from the track's axis")
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("cs")
+	var czech := Messages.of_error(error)
+	TranslationServer.set_locale(locale)
+	assert_str(czech).is_equal("Kabelová trasa (výkop) vede 1,50 m od osy koleje, méně než mezních 2,00 m")
+
+
+func test_a_step_of_the_history_is_named_by_its_key_and_an_older_one_by_its_text() -> void:
+	var locale := TranslationServer.get_locale()
+	var moved := {"key": "step.object.move", "args": {"count": 3}, "label": "Move 3 object(s)"}
+	assert_str(Messages.step_text(moved)).is_equal("Move 3 object(s)")
+	TranslationServer.set_locale("cs")
+	var shown := Messages.step_text(moved)
+	var older := Messages.step_text({"key": "", "args": {}, "label": "Move things"})
+	var blocked := Messages.text("history.blocked", {"label": "Import a source", "seq": 4, "keyed": "step.import.run"}, "English")
+	TranslationServer.set_locale(locale)
+	assert_str(shown).is_equal("Posunout 3 objekty")
+	assert_str(older).is_equal("Move things")
+	assert_str(blocked).contains("„Importovat zdroj“")

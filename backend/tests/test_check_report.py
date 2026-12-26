@@ -35,7 +35,7 @@ pytest.importorskip("reportlab")
 LANGUAGES = ("en", "cs")
 SECTIONS = {
     "en": ["Alignment and speed", "Clearance and spacing", "Clashes", "Earthworks and drainage"],
-    "cs": ["Trasa a rychlost", "Volný prostor a vzdálenosti", "Kolize", "Zemní práce a odvodnění"],
+    "cs": ["Trasa a rychlost", "Průjezdný průřez a vzdálenosti", "Kolize", "Zemní práce a odvodnění"],
 }
 
 

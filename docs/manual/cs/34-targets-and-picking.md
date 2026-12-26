@@ -65,7 +65,7 @@ Každý úsek má řádek **Svahy k**:
 
 - **Terén (všechny zdroje)** je výchozí volba: svahy sahají k terénu složenému ze všech zdrojů.
 - S názvem jednoho zdroje terénu sahají svahy jen k němu, například k novému zaměření.
-- S názvem jiného návrhu sahají k jeho sestavenému koridoru, například k silnici vedle trati. Návrh, jehož
+- S názvem jiného návrhu sahají k jeho sestavenému koridoru, například ke komunikaci vedle trati. Návrh, jehož
   koridor ještě sestaven není, má za názvem *(ještě není sestaven)*; nejdřív ho sestavte.
 
 Kde zvolený povrch nemá data, zůstane strana otevřená, stejně jako když chybí terén, a patička panelu **Příčný

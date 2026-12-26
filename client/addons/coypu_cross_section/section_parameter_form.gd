@@ -245,7 +245,7 @@ func _draw() -> void:
 		_edit_text.disabled = true
 		return
 	var title := String(_result.get("title", ""))
-	_title.text = title if not title.is_empty() else String(_result.get("name", ""))
+	DataText.show(_title, title if not title.is_empty() else String(_result.get("name", "")))
 	var read_only := is_read_only()
 	_note.text = tr("A built-in section is read only: duplicate it to edit it.") if read_only else \
 		tr("A change rewrites only its own line of the file.")
@@ -264,7 +264,7 @@ func _add_row(parameter: Dictionary, read_only: bool) -> void:
 	row.name = "Row"
 	var label := Label.new()
 	label.name = "Caption"
-	label.text = parameter_name
+	DataText.show(label, parameter_name)
 	# T-268 (F376): the caption, the field and the value each give way to the Inspector's width, cut with an ellipsis
 	label.custom_minimum_size = Vector2(CAPTION_MIN_W_PX, 0.0)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

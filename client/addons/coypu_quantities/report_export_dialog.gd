@@ -127,7 +127,7 @@ func refresh() -> void:
 		keys.append(QuantitiesSession.key_title(key))
 	_group_by.text = " › ".join(keys) if not keys.is_empty() else tr("None: the totals only")
 	var other := _session.compare_with()
-	_compare.text = String(Session.variant_by_id(other).get("name", other.left(8))) if not other.is_empty() else tr("None")
+	DataText.show(_compare, String(Session.variant_by_id(other).get("name", other.left(8))) if not other.is_empty() else tr("None", "variant"))
 	var box: CheckBox = _checks["compare"]
 	box.disabled = other.is_empty()
 	if other.is_empty():

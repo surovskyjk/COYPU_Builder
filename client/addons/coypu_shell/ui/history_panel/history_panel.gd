@@ -192,7 +192,7 @@ func go_to(seq: int) -> void:
 static func refusal_text(error: Dictionary) -> String:
 	if String(error.get("code", "")) == "E_HISTORY_BLOCKED":
 		var args: Dictionary = error.get("args", {})
-		var label := String(args.get("label", ""))
+		var label := Messages.text(String(args.get("keyed", "")), args, String(args.get("label", "")))
 		if not label.is_empty():
 			return TranslationServer.translate("Cannot go there: “%s” cannot be undone, so the history stops at it.") % label
 	return Messages.of_error(error)
@@ -244,7 +244,7 @@ func _draw_rows() -> void:
 	for entry: Dictionary in _entries:
 		var seq := int(entry.get("seq", 0))
 		var tracked := bool(entry.get("tracked", true))
-		var text := String(entry.get("label", ""))
+		var text := Messages.step_text(entry)
 		if not tracked:
 			text = tr("%s (cannot be undone)") % text
 		_add_entry_row(root, {"role": ROLE_ENTRY, "seq": seq}, text, Fmt.local_time(String(entry.get("time", ""))),

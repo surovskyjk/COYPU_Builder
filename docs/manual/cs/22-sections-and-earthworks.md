@@ -38,9 +38,9 @@ Každá změna je jeden záznam historie: `Ctrl+Z` ji vrátí.
 
 ## Parametry řezu
 
-Kliknutím na staničení úseku zobrazíte pod seznamem **parametry** jeho řezu: každý s výrazem tak, jak je zapsán
-v souboru (číslo s jednotkou, nebo vzorec z jiných parametrů), a s hodnotou, kterou z něj Builder spočítal,
-i s jednotkou.
+Kliknutím na staničení úseku zobrazíte pod seznamem **parametry** jeho řezu: každý s výrazem tak, jak je
+zapsán v souboru (číslo s jednotkou, nebo vzorec z jiných parametrů), a s hodnotou, kterou z něj Builder
+vypočítal, i s jednotkou.
 
 Změňte výraz a stiskněte `Enter`: Builder přepíše jen tento řádek souboru řezu a všechny ostatní řádky ponechá,
 i s komentáři. Když novou hodnotu nelze použít, například je to délka bez jednotky, má nesprávnou jednotku nebo
@@ -165,11 +165,11 @@ Bez koridoru to panel oznámí a nabídne **Sestavit koridor**.
 
 Pásy pod podélným profilem (viz [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md))
 končí řádkem **Kubatury**: na každých 100 m koridoru sloupec výkopu (oranžový, nad čarou) a sloupec násypu
-(modrý, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek uvádí,
-čemu odpovídá plný sloupec (*Sloupce do … m³*). Čára je **hmotnice**: výkop minus násyp od začátku koridoru, v
-jednom měřítku pro celý koridor, popsaná svou hodnotou u pravého okraje zobrazeného úseku. Pod nimi první řádek
-udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven, s označením
-*(stará)*, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá celý.
+(modrý, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek
+uvádí, čemu odpovídá plný sloupec (*Sloupce do … m³*). Čára je **hmotnice**: výkop minus násyp od začátku
+koridoru, v jednom měřítku pro celý koridor, popsaná svou hodnotou u pravého okraje zobrazeného úseku. Pod
+nimi první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven,
+s označením *(zastaralá)*, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá celý.
 
 Každý metr krychlový se počítá jednou: výkop sahá od terénu po sejmutí ornice ke spodnímu líci podkladní vrstvy,
 násyp od terénu po tutéž úroveň a vrstvy nad ní se měří samostatně.

@@ -32,6 +32,7 @@ from coypu_protocol.messages_materials import MATERIAL_METHODS  # T-278: materia
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_pointcloud import POINTCLOUD_METHODS  # T-314: the point clouds
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
+from coypu_protocol.messages_references import REFERENCE_EVENTS, REFERENCE_METHODS  # T-312: linked files
 from coypu_protocol.messages_render import RENDER_METHODS  # T-236 A: the Blender bridge
 from coypu_protocol.messages_review import REVIEW_METHODS  # T-229 A: the review topics' wire names
 from coypu_protocol.messages_roads import ROAD_METHODS  # T-265: a street's carriageway
@@ -257,6 +258,8 @@ class HistoryEntryDTO(msgspec.Struct, frozen=True):
     origin: str  # "app" for now; "mcp" and "cli" come with their methods (ADR 0013 §9)
     applied: bool
     tracked: bool = True  # false for an untracked entry, which no command made and no step crosses (T-182)
+    key: str = ""  # the message key of the step's name (T-315), empty when only the stored label names it
+    args: dict[str, str | int | float] = {}  # the named values of `key`
 
 
 HISTORY_PAGE_DEFAULT = 200
@@ -546,6 +549,8 @@ class ImportInspectResult(msgspec.Struct, frozen=True):
     attribution_hint: str | None = None
     started_revision: int = 0  # the document revision the job started from (T-163, ADR 0013 §5)
     schema: str | None = None  # the file's schema when its format has one, e.g. "IFC4X3_ADD2" (T-226)
+    bytes: int = 0  # the files and the companions read beside them (T-312); 0 for an online source
+    storage: str = "embedded"  # what `storage: "auto"` would choose; "online" for an online source (T-312)
 
 
 class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
@@ -563,6 +568,12 @@ class ImportRunParams(msgspec.Struct, frozen=True, kw_only=True):
     # "unknown" and an empty attribution. A re-import without them keeps the previous dataset's values.
     attribution: str | None = None
     licence: str | None = None
+    # File imports only (T-312, ADR 0032). "embedded" keeps the bytes in the project, "linked" the link;
+    # "auto" links a source of more than 10 MB, and one that `reimport_of` names as a link.
+    storage: str = "auto"
+    # A linked file stays where it is ("in_place"), or is copied beside the project first ("beside", which
+    # needs a saved project).
+    place: str = "in_place"
     job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 
@@ -836,6 +847,9 @@ class ImportFormatProviderDTO(msgspec.Struct, frozen=True):
     # T-156 B2: the scheme and host the provider fetches from, its own allow-listed host; "" for osm-overpass,
     # whose server the user chooses in Settings.
     server: str
+    description_key: str = (
+        ""  # T-315: the description's key in docs/protocol/messages.md; "" when it has none
+    )
 
 
 class ImportFormatsResult(msgspec.Struct, frozen=True):
@@ -4593,6 +4607,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     CHECK_REPORT_METHODS,
     # T-314: the point clouds, five reads
     POINTCLOUD_METHODS,
+    # T-312: the external references, their roots and the pack (ADR 0032)
+    REFERENCE_METHODS,
     # T-309: the map's scale and the setting-out table, two reads and a job
     ACCURACY_METHODS,
 )
@@ -7052,4 +7068,6 @@ EVENTS: tuple[EventSpec, ...] = (
     ),
     # T-211 B: the quantity engine's job event
     *QUANTITY_EVENTS,
+    # T-312: a linked file's state
+    *REFERENCE_EVENTS,
 )

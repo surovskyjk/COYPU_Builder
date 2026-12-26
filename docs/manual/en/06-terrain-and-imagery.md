@@ -127,6 +127,7 @@ are, not converted.
 | **Attribution** | Who to credit when the data is shown. It appears in the status bar and in **Data sources**. |
 | **Licence** | The terms the data is shared under. |
 | **Name** | The name of the source in the project. |
+| **Keep the data** | Files only: **Embed in the project file** or **Link to the file**, with the size and the recommended choice. For a link it says where the file lies and who else will see it, and it offers to copy a file from elsewhere beside the project ([chapter 38](38-working-in-a-team.md)). |
 
 ![The coordinate system search: the text krovak typed in Horizontal CRS and the list of matching S-JTSK systems](../img/06-import-crs-search.png)
 
@@ -235,6 +236,7 @@ Click a source in the **Layers** panel.
 | **Attribution**, **Licence** | Editable for your own files. For an online source they come from the provider, and a note says *Set by the data provider: …*. |
 | **Heights** | Terrain only: the checkbox **Surface model** (treetops and rooftops, not bare ground; earthworks ignore it). Editable for your own files. |
 | **Imported** | The date and time of the import (UTC). |
+| **Storage** | Embedded, linked or online, with the size and the state of a linked file. **References…** opens the [References window](38-working-in-a-team.md#the-references-window). |
 | **Details ▸** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
 
 Changing the name, the attribution, the licence or the surface-model flag makes the project unsaved.
@@ -244,8 +246,8 @@ Changing the name, the attribution, the licence or the surface-model flag makes 
 Whenever terrain or imagery is on screen, the right end of the status bar shows the attribution of the
 sources that contribute to the view. Click it, or press **Ctrl+Shift+D**, to open the **Data sources** window.
 It lists every source on screen with its attribution, its licence and its notices. It also lists the warnings
-of the last opened project (**Project warnings**) and of the imagery (**Imagery warnings**). **Close** closes
-it.
+of the last opened project (**Project warnings**) and of the imagery (**Imagery warnings**). **References…** opens
+the window with every source of the project and its files ([chapter 38](38-working-in-a-team.md)). **Close** closes it.
 
 ![The Data sources window: Terrain · Copernicus GLO-30 with its attribution, licence and liability notice, and Imagery · ČÚZK orthophoto with © ČÚZK and CC BY 4.0](../img/06-data-sources.png)
 

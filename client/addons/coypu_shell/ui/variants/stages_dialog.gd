@@ -195,7 +195,7 @@ func reload(select_id: String) -> void:
 	for stage: Dictionary in _stages:
 		var item := _tree.create_item(root)
 		item.set_metadata(COLUMN_NAME, String(stage.get("id", "")))
-		item.set_text(COLUMN_NAME, String(stage.get("name", "")))
+		DataText.set_cell(item, COLUMN_NAME, String(stage.get("name", "")))
 		item.set_text(COLUMN_OBJECTS, Fmt.count(int(stage.get("objects", 0))))
 		item.set_text_alignment(COLUMN_OBJECTS, HORIZONTAL_ALIGNMENT_CENTER)
 	if not select_id.is_empty():
@@ -269,7 +269,7 @@ func _on_action(action: StringName) -> void:
 			for other_stage: Dictionary in _stages:
 				if other_stage == stage:
 					continue
-				_reassign.add_item(String(other_stage.get("name", "")))
+				DataText.add_item(_reassign, String(other_stage.get("name", "")))
 				_reassign.set_item_metadata(_reassign.item_count - 1, String(other_stage.get("id", "")))
 			_reassign.select(0)
 			_reassign_row.visible = int(stage.get("objects", 0)) > 0

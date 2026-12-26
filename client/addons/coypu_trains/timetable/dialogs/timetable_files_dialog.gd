@@ -10,6 +10,8 @@ const FORMATS: Array[String] = ["xlsx", "csv", "gtfs", "pdf"]
 const FORMS: Array[String] = ["all", "line", "vehicle"]
 const ENDINGS := {"xlsx": ".xlsx", "csv": ".csv", "gtfs": ".zip", "pdf": ".pdf"}
 
+const READ_TYPES := "*.xlsx, *.csv, *.zip, *.txt"
+
 var _importing := false
 var _line := ""
 var _day := ""
@@ -75,7 +77,7 @@ func open_import() -> void:
 	_replace.visible = store.data != null
 	_files.title = tr("Choose the file to read")
 	_files.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	_files.filters = PackedStringArray(["*.xlsx, *.csv, *.zip, *.txt ; " + tr("Timetables")])
+	_files.filters = PackedStringArray(["%s ; %s" % [READ_TYPES, tr("Timetables")]])
 	tell(tr("Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."))
 	popup_here()
 

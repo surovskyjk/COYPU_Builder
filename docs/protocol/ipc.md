@@ -224,6 +224,18 @@ Sent to every connection of the session when a `quantities.compute` run finishes
 | `variant_id` | `str` | required |
 | `history_position` | `int` | required |
 
+### `reference.changed`
+
+**Stability**: `experimental`  ·  **Sent by**: the server, never in reply to a request
+
+Sent to every connection of the session when a check found another state of a linked source, after an open or `reference.check`. The project is not changed; `reference.list` answers the states.
+
+**Payload** (the envelope's `result`; the envelope's `id` is empty)
+
+| Field | Type | Default |
+|---|---|---|
+| `source_ids` | `tuple[str, ...]` | required |
+
 ## Methods
 
 ### `session.hello`
@@ -547,6 +559,8 @@ Read a context-data source cheaply (terrain, imagery, later buildings, vegetatio
 | `attribution_hint` | `str | None` | `None` |
 | `started_revision` | `int` | `0` |
 | `schema` | `str | None` | `None` |
+| `bytes` | `int` | `0` |
+| `storage` | `str` | `'embedded'` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_NO_PROJECT`, `E_CRS_REQUIRED`, `E_EMPTY`, `E_CANCELLED`, `E_DEADLINE`
 
@@ -571,6 +585,8 @@ Import a context-data source with the confirmed `settings`, exactly as given exc
 | `reimport_of` | `str | None` | `None` |
 | `attribution` | `str | None` | `None` |
 | `licence` | `str | None` | `None` |
+| `storage` | `str` | `'auto'` |
+| `place` | `str` | `'in_place'` |
 | `job_id` | `Annotated[str, msgspec.Meta(pattern='^[A-Za-z0-9_.:-]+$', min_length=1, max_length=64)] | None` | `None` |
 
 **Result**
@@ -5179,6 +5195,242 @@ The scan's point that a ray meets: of the points close to the ray, those of the 
 | `point` | `PickedPointDTO | None` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`
+
+### `reference.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Every source of the project as a reference (T-312, ADR 0032): its storage, its files with their state on this computer, its container fields and its sizes, in the order of `source.list`. The states are those of the last check; no file is looked at. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `references` | `tuple[ReferenceDTO, ...]` | `()` |
+| `project_bytes` | `int` | `0` |
+| `embedded_bytes` | `int` | `0` |
+| `roots` | `tuple[ReferenceRootDTO, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
+
+### `reference.check`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Look at the linked files of the named sources, or of all: the size and the time first, the SHA-256 when either differs from what this computer saw last. A file that does not answer in time stays `unchecked`. Answers as `reference.list`, and sends `reference.changed` when a state changed. The project is not changed. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_ids` | `tuple[str, ...] | None` | `None` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `references` | `tuple[ReferenceDTO, ...]` | `()` |
+| `project_bytes` | `int` | `0` |
+| `embedded_bytes` | `int` | `0` |
+| `roots` | `tuple[ReferenceRootDTO, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `reference.set_storage`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Embed a linked source, or write an embedded one's files to `folder` and link them there. The source keeps its records, its reading and its place. An embedded source is refused a folder whose files have another content under the same names. Its undo needs the linked files with their recorded content, or the bytes still in the project. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `storage` | `str` | required |
+| `folder` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `name` | `str` | required |
+| `kind` | `str` | required |
+| `format_id` | `str` | required |
+| `storage` | `str` | required |
+| `state` | `str` | required |
+| `files` | `tuple[ReferenceFileDTO, ...]` | `()` |
+| `info` | `ReferenceInfoDTO` | `ReferenceInfoDTO(code='', revision='', status='', suitability='', discipline='', author='', note='')` |
+| `bytes` | `int` | `0` |
+| `stored_bytes` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+
+### `reference.locate`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Tell where a linked source's files are: in `folder`, or one path each in `files`. A file is accepted by its content only: another content is refused with `reference.other_content`, naming the file. The links are written anew, relative to the project or to a root where they can be. One history entry, or none when only this computer's settings changed.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `folder` | `str | None` | `None` |
+| `files` | `dict[str, str] | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `name` | `str` | required |
+| `kind` | `str` | required |
+| `format_id` | `str` | required |
+| `storage` | `str` | required |
+| `state` | `str` | required |
+| `files` | `tuple[ReferenceFileDTO, ...]` | `()` |
+| `info` | `ReferenceInfoDTO` | `ReferenceInfoDTO(code='', revision='', status='', suitability='', discipline='', author='', note='')` |
+| `bytes` | `int` | `0` |
+| `stored_bytes` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+
+### `reference.reload`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Take the changed files of a linked source: a re-import with the recorded settings, which keeps the ids of the objects it matches and makes a change report (`source.changes`). One history entry; its undo shows the earlier reading again while this computer's cache holds it. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `reference` | `ReferenceDTO` | required |
+| `added` | `int` | required |
+| `changed` | `int` | required |
+| `unchanged` | `int` | required |
+| `removed` | `int` | required |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_EMPTY`, `E_CRS_REQUIRED`, `E_READ_ONLY`, `E_CANCELLED`, `E_DEADLINE`
+
+### `reference.set_info`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Set a source's container fields: code, revision, status, suitability, discipline, author and note. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `info` | `ReferenceInfoDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `source_id` | `str` | required |
+| `name` | `str` | required |
+| `kind` | `str` | required |
+| `format_id` | `str` | required |
+| `storage` | `str` | required |
+| `state` | `str` | required |
+| `files` | `tuple[ReferenceFileDTO, ...]` | `()` |
+| `info` | `ReferenceInfoDTO` | `ReferenceInfoDTO(code='', revision='', status='', suitability='', discipline='', author='', note='')` |
+| `bytes` | `int` | `0` |
+| `stored_bytes` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_FORBIDDEN`, `E_READ_ONLY`
+
+### `reference.roots`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+This computer's folders for the named roots, and the roots the project's links name that have none here. Folders are this computer's settings, never stored in a project. Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `roots` | `tuple[ReferenceRootFolderDTO, ...]` | `()` |
+
+**Errors**: `E_NO_SESSION`
+
+### `reference.set_root`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Give a named root its folder on this computer, or forget it (`folder` null). Writes this computer's settings, not the project; `reference.check` then finds the new states. Answers as `reference.roots`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `name` | `str` | required |
+| `folder` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `roots` | `tuple[ReferenceRootFolderDTO, ...]` | `()` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_INTERNAL`
+
+### `project.pack`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Write the project as it is now, with its linked files, to send: a folder or a ZIP with the project, the files under `references/` and the list `references.json`, or one project file with everything embedded. A file that cannot be read is left out and named. The session's project and its file are not changed. A job (T-163): a `job_id` names the request for `job.cancel`, which ends it with `E_CANCELLED`, and for the `job.progress` events. Closing the connection cancels it too. Work past its deadline ends it with `E_DEADLINE`. A cancelled request changes nothing. The reply's `started_revision` is the document revision it started from.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `form` | `str` | `'zip'` |
+| `overwrite` | `bool` | `False` |
+| `job_id` | `str | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str` | required |
+| `form` | `str` | required |
+| `bytes` | `int` | required |
+| `files` | `tuple[PackedFileDTO, ...]` | `()` |
+| `left_out` | `tuple[PackLeftOutDTO, ...]` | `()` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_FORBIDDEN`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
 
 ### `project.map_scale`
 

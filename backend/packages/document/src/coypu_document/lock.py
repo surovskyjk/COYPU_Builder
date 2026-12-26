@@ -32,6 +32,7 @@ for `_UNLINK_RETRY_S` while another program holds the file open without delete s
 from __future__ import annotations
 
 import atexit
+import errno
 import getpass
 import json
 import os
@@ -319,6 +320,17 @@ def _guarded(guard: Path, mine: LockHolder) -> Iterator[None]:
         yield
     finally:
         _remove_own(guard, mine)
+
+
+@contextmanager
+def guarded(guard: Path) -> Iterator[None]:
+    """Holds the guard file `guard` while the block runs, against every other process of this computer. Raises
+    `OSError` when it stays held, or cannot be made."""
+    try:
+        with _guarded(guard, _this_holder()):
+            yield
+    except _Busy:
+        raise TimeoutError(errno.ETIMEDOUT, os.strerror(errno.ETIMEDOUT)) from None
 
 
 def _clear_stale_guard(guard: Path) -> None:

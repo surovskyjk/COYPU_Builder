@@ -315,7 +315,7 @@ func _build() -> void:
 		_road_ids.clear()
 		for design: Dictionary in _designs:
 			if SystemsText.ROAD_MODES.has(String(design.get("mode", ""))):
-				road.add_item(String(design.get("name", design.get("alignment_id", ""))))
+				DataText.add_item(road, String(design.get("name", design.get("alignment_id", ""))))
 				_road_ids.append(String(design.get("alignment_id", "")))
 		var at := _road_ids.find(String(inputs.get("road", "")))
 		if at >= 0:

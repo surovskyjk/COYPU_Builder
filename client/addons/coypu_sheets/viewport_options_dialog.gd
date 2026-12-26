@@ -800,7 +800,7 @@ func _fill_stages(stored: Variant) -> void:
 	_stage_choice.set_item_metadata(0, "")
 	var wanted := String((stored as Dictionary).get("stage_id", "")) if stored is Dictionary else ""
 	for stage: Dictionary in _stages:
-		_stage_choice.add_item(String(stage.get("name", "")))
+		DataText.add_item(_stage_choice, String(stage.get("name", "")))
 		var index := _stage_choice.item_count - 1
 		_stage_choice.set_item_metadata(index, String(stage.get("id", "")))
 		_stage_choice.set_item_tooltip(index, String(stage.get("name", "")))

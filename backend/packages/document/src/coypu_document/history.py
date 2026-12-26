@@ -93,6 +93,7 @@ class PageEntry:
     time: str
     origin: str
     tracked: bool
+    command: str = ""
 
 
 _UNTRACKED_PREFIX = '{"' + UNTRACKED_KEY + '":'
@@ -105,12 +106,13 @@ def page(conn: sqlite3.Connection, before_seq: int | None, limit: int) -> tuple[
     key, newest first, so a page costs the same however long the journal is."""
     bound = before_seq if before_seq is not None else -1
     rows = conn.execute(
-        "SELECT seq, label, time, origin, substr(change_set, 1, ?) != ? FROM history"
+        "SELECT seq, label, time, origin, substr(change_set, 1, ?) != ?, command FROM history"
         " WHERE (? < 0 OR seq < ?) ORDER BY seq DESC LIMIT ?",
         (len(_UNTRACKED_PREFIX), _UNTRACKED_PREFIX, bound, bound, limit),
     ).fetchall()
     return tuple(
-        PageEntry(seq, label, time, origin, bool(flag)) for seq, label, time, origin, flag in reversed(rows)
+        PageEntry(seq, label, time, origin, bool(flag), command)
+        for seq, label, time, origin, flag, command in reversed(rows)
     )
 
 

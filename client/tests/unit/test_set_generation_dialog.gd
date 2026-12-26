@@ -115,7 +115,7 @@ func test_the_drawing_sets_come_from_the_templates_with_the_imported_ones_marked
 	var dialog := await _dialog()
 	assert_int(dialog.set_choice().item_count).is_equal(2)
 	assert_str(String(dialog.set_choice().get_item_metadata(0))).is_equal("h-default")
-	assert_str(dialog.set_choice().get_item_text(0)).is_equal("Example drawing set (built-in)")
+	assert_str(dialog.set_choice().get_item_text(0)).is_equal("Example drawing set in English (built-in)")
 	assert_int(dialog.builtin_set_index()).is_equal(0)
 	assert_str(dialog.set_choice().get_item_text(1)).contains("Mine")
 	assert_str(dialog.set_choice().get_item_text(1)).is_not_equal("Mine")
@@ -137,6 +137,26 @@ func test_the_listed_built_in_set_is_generated_by_its_hash_and_no_name_is_offere
 	assert_int(without.set_choice().item_count).is_equal(1)
 	assert_str(String(without.set_choice().get_item_metadata(0))).is_equal("h-mine")
 	assert_int(without.builtin_set_index()).is_equal(-1)
+
+
+## T-315: the example set comes in English and in Czech, and the dialog starts with the one in the interface's language; a set the user
+## chose is kept.
+func test_the_dialog_starts_with_the_example_set_in_the_interfaces_language() -> void:
+	_replies["drawing.templates"] = _envelope("res", {"templates": [
+		{"hash": "h-en", "kind": "drawing_set", "name": "Track drawings (example)", "builtin": true, "language": "en"},
+		{"hash": "h-cs", "kind": "drawing_set", "name": "Výkresy trati (příklad)", "builtin": true, "language": "cs"},
+	]})
+	var before := TranslationServer.get_locale()
+	for pick: Array in [["en", "h-en"], ["cs", "h-cs"]]:
+		TranslationServer.set_locale(pick[0])
+		var dialog := await _dialog()
+		var choice := dialog.set_choice()
+		assert_str(String(choice.get_item_metadata(choice.selected))).is_equal(pick[1])
+		assert_int(dialog.builtin_set_index()).is_equal(choice.selected)
+		choice.select(0)
+		dialog.prepare(_alignments(), "d-2")
+		assert_int(choice.selected).is_equal(0)
+	TranslationServer.set_locale(before)
 
 
 func test_the_form_is_checked_before_anything_is_sent() -> void:

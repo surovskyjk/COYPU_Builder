@@ -346,12 +346,22 @@ labels:
   legend.symbol.signal: "Návěstidlo"
   legend.symbol.turnout: "Výhybka"
   legend.symbol.km_post: "Kilometrovník"
+  legend.symbol.vpi: "Lom sklonu"
   # the cross-section view (T-218 A)
   label.xsec_title: "{station} ({section})"
   label.xsec_structure: "{kind} {name}: bez zemních prací"
   label.xsec_no_ground: "Bez terénu"
   label.xsec_areas: "Výkop {cut} m², násyp {fill} m²"
   label.xsec_layer_area: "{code} {area} m²"
+  # T-315: the words of the section's areas
+  area.ballast: "Kolejové lože"
+  area.sub_ballast: "Podkladní vrstva"
+  area.formation_layer: "Konstrukční vrstva"
+  area.slab: "Pevná jízdní dráha"
+  area.grass: "Zatravnění"
+  area.platform: "Nástupiště"
+  area.carriageway: "Vozovka"
+  area.cable_trough: "Kabelový žlab"
   band.offset.title: "Vzdálenost"
   band.height.title: "Výška"
   # the detail view, its callouts and the schematic (T-218 B)

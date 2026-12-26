@@ -20,10 +20,12 @@ from typing import Any, Final, Literal
 import numpy as np
 
 from coypu_design.alignment import cant_design, pi_solver, vertical_design
+from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cant import CantProfile, RotationPivot
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.geometry.line import Line
+from coypu_kernel.messages import Sentence, said
 from coypu_kernel.modes import Mode
 
 TRANSITION_KINDS: Final = ("none", "clothoid", "cubic_parabola", "bloss")
@@ -151,6 +153,16 @@ class Issue:
     key: str = ""  # the message key of `sentence` (ADR 0019); "" while it is not keyed
     args: Mapping[str, Any] = field(default_factory=dict)  # the raw named values of `key`
 
+    def __post_init__(self) -> None:
+        """A `Sentence` brings its key and its values; the issue keeps its plain text."""
+        if isinstance(self.sentence, Sentence):
+            object.__setattr__(self, "key", self.sentence.key)
+            values = self.sentence.message_args.items()
+            # a value of a numpy type goes to the wire as the plain number it is
+            plain = {name: value.item() if hasattr(value, "item") else value for name, value in values}
+            object.__setattr__(self, "args", plain)
+            object.__setattr__(self, "sentence", str(self.sentence))
+
 
 class Infeasible(Exception):
     """A design that cannot be evaluated. `items` lists every reason, each with its PI or VPI index."""
@@ -237,18 +249,14 @@ class EditResult:
     evaluation: Evaluation
 
 
-def _pair_overlap_sentence(k: int, m: int, over: float) -> str:
+def _pair_overlap_sentence(k: int, m: int, over: float) -> Sentence:
     """The tangent between PI k and PI k+1 is too short for both curve ends; the sentence gives the fix."""
-    short = f"{over:.1f}" if over >= 0.05 else f"{max(over, 0.0001):.4f}"  # never "0.0 m" (T-309)
-    remedy = (
-        f"the straight between them is short by {short} m: move a PI {short} m apart, "
-        "or shorten a transition or reduce a radius"
-    )
+    over = round(over, 1) if over >= 0.05 else max(round(over, 4), 0.0001)  # never "0.0 m" (T-309)
     if k == 0:
-        return f"the curve at PI {k + 1} reaches {short} m past the start point; {remedy}"
+        return said(MESSAGES, "design.curve_past_start", pi=k + 1, over=over)
     if k + 1 == m - 1:
-        return f"the curve at PI {k} runs {short} m past the end point; {remedy}"
-    return f"the curves at PI {k} and PI {k + 1} overlap by {short} m; {remedy}"
+        return said(MESSAGES, "design.curve_past_end", pi=k, over=over)
+    return said(MESSAGES, "design.curves_overlap", pi=k, next=k + 1, over=over)
 
 
 def _length_issue(k: int, label: str, spec: TransitionSpec) -> Issue | None:
@@ -256,8 +264,7 @@ def _length_issue(k: int, label: str, spec: TransitionSpec) -> Issue | None:
         return Issue(
             "PI",
             k,
-            f"the {label} transition at PI {k} has length {spec.length:g} m, "
-            "which is not a finite non-negative length",
+            said(MESSAGES, "design.transition_length", end=label, pi=k, length=spec.length),
         )
     return None
 
@@ -276,9 +283,9 @@ def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
         end = "start" if k == 0 else "end"
         issues = []
         if pi.radius is not None:
-            issues.append(Issue("PI", k, f"PI {k} is the {end} point and cannot carry a curve"))
+            issues.append(Issue("PI", k, said(MESSAGES, "design.end_point_curve", pi=k, end=end)))
         if pi.entry.length != 0.0 or pi.exit.length != 0.0:
-            issues.append(Issue("PI", k, f"PI {k} is the {end} point and cannot carry transitions"))
+            issues.append(Issue("PI", k, said(MESSAGES, "design.end_point_transitions", pi=k, end=end)))
         return _Solve(None, 0.0, 0.0, 1.0, 0.0, "none", "none", 0.0, 0.0, 0.0, not issues, tuple(issues))
 
     u_in, _ = pi_solver.unit(points[k] - points[k - 1])
@@ -287,7 +294,7 @@ def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
     if pi.radius is None:
         issues = []
         if pi.entry.length != 0.0 or pi.exit.length != 0.0:
-            issues.append(Issue("PI", k, f"PI {k} has transitions but no radius: an angle point takes none"))
+            issues.append(Issue("PI", k, said(MESSAGES, "design.transitions_without_radius", pi=k)))
         return _Solve(None, 0.0, 0.0, sigma, turn, "none", "none", 0.0, 0.0, 0.0, not issues, tuple(issues))
 
     issues = []
@@ -300,7 +307,7 @@ def _solve(k: int, points: np.ndarray, pis: tuple[PI, ...]) -> _Solve:
                 Issue(
                     "PI",
                     k,
-                    f"PI {k} has no {label} transition, but a transition length of {spec.length:g} m",
+                    said(MESSAGES, "design.length_without_transition", pi=k, end=label, length=spec.length),
                 )
             )
     if issues:
@@ -374,7 +381,7 @@ def _build_horizontal(
     pis = design.pis
     m = len(pis)
     non_finite = [
-        Issue("PI", k, f"PI {k} has non-finite coordinates")
+        Issue("PI", k, said(MESSAGES, "design.pi_not_finite", pi=k))
         for k, p in enumerate(pis)
         if not (math.isfinite(p.e) and math.isfinite(p.n))
     ]
@@ -383,7 +390,7 @@ def _build_horizontal(
     points = np.array([[p.e, p.n] for p in pis], dtype=np.float64)
     gaps = np.hypot(*np.diff(points, axis=0).T)
     coincident = [
-        Issue("PI", k, f"PI {k} and PI {k + 1} are at one point")
+        Issue("PI", k, said(MESSAGES, "design.pis_at_one_point", pi=k, next=k + 1))
         for k in range(m - 1)
         if gaps[k] <= pi_solver.SEGMENT_EPS_M
     ]
@@ -434,31 +441,28 @@ def _cant_windows(
     for c in design.cant:
         k = c.pi_index
         if not 0 < k < m - 1:
-            issues.append(Issue("CANT", k, f"cant is set at PI {k}, which is not an inner PI"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_not_inner", pi=k)))
             continue
         solve = h.solves[k]
         if solve.radius is None:
-            issues.append(Issue("CANT", k, f"PI {k} has no curve to carry cant"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_without_curve", pi=k)))
             continue
         if k in seen:
-            issues.append(Issue("CANT", k, f"PI {k} has more than one cant setting"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_twice", pi=k)))
             continue
         seen.add(k)
         if not math.isfinite(c.cant_mm):
-            issues.append(Issue("CANT", k, f"the cant at PI {k} is not a finite number"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_not_finite", pi=k)))
             continue
         if c.cant_mm < 0.0:
-            issues.append(
-                Issue("CANT", k, f"the cant at PI {k} is negative; the curve direction sets its side")
-            )
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_negative", pi=k)))
             continue
         if abs(c.cant_mm) >= design.base_mm:
             issues.append(
                 Issue(
                     "CANT",
                     k,
-                    f"the cant at PI {k} is {c.cant_mm:g} mm, which is not below the base width of "
-                    f"{design.base_mm:g} mm",
+                    said(MESSAGES, "design.cant_too_large", pi=k, cant=c.cant_mm, base=design.base_mm),
                 )
             )
             continue
@@ -471,10 +475,10 @@ def _cant_windows(
         length_in = c.ramp_in[0] if c.ramp_in[0] is not None else solve.l1
         length_out = c.ramp_out[0] if c.ramp_out[0] is not None else solve.l2
         if not (math.isfinite(length_in) and math.isfinite(length_out)):
-            issues.append(Issue("CANT", k, f"the cant ramps at PI {k} are not finite lengths"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_ramps_not_finite", pi=k)))
             continue
         if length_in < 0.0 or length_out < 0.0:
-            issues.append(Issue("CANT", k, f"the cant ramps at PI {k} have negative length"))
+            issues.append(Issue("CANT", k, said(MESSAGES, "design.cant_ramps_negative", pi=k)))
             continue
         windows.append((k, c.cant_mm, sc - length_in, sc, cs, cs + length_out))
     return windows, issues

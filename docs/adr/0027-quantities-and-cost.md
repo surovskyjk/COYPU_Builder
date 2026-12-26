@@ -175,7 +175,8 @@ The built-in sections gain both, with round example values.
   keyed table in `io-reports` (the same keys as the English one), and its CSV uses a semicolon and a decimal
   comma, as Czech spreadsheet programs expect. XLSX numbers stay numbers in both. This amends ADR 0019 for the
   files the backend writes: a report's labels come from `io-reports`' keyed table for the request's `language`;
-  IPC replies stay untranslated.
+  IPC replies stay untranslated. The values that are words (a dimension, a status, a mode, `pcs`) and the names of the
+  workbook's sheets are Czech too (T-315); quantity codes and names stay as they are.
 - `report.export` is a method with the `file_write` effect, under ADR 0010's rules. The CLI has the same.
 
 ### 9. Budgets

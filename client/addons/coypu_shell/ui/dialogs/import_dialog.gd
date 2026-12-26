@@ -102,7 +102,7 @@ const UNCERTAIN_CODES: Array[String] = ["E_TIMEOUT", "E_DISCONNECTED"]
 const STORED_QUERY_LIMIT := 16384
 const OSM_PROVIDER_ID := "osm-overpass"
 static func step_names() -> Array[String]:
-	return [TranslationServer.translate("Source"), TranslationServer.translate("Inspect"), TranslationServer.translate("Settings"), TranslationServer.translate("Import"), TranslationServer.translate("Result")]
+	return [TranslationServer.translate("Source"), TranslationServer.translate("Inspect"), TranslationServer.translate("Settings"), TranslationServer.translate("Import", "import step"), TranslationServer.translate("Result")]
 
 
 static func order_titles() -> Array[String]:
@@ -110,7 +110,7 @@ static func order_titles() -> Array[String]:
 
 
 static func clip_titles() -> Array[String]:
-	return [TranslationServer.translate("Corridor"), TranslationServer.translate("Bounding box"), TranslationServer.translate("None")]
+	return [TranslationServer.translate("Corridor"), TranslationServer.translate("Bounding box"), TranslationServer.translate("None", "clip")]
 
 
 static func kind_titles() -> Array[String]:
@@ -327,6 +327,9 @@ var _kind_note: Label
 var _kind_definition_note: Label
 var _name_field: LineEdit
 var _name_row: HBoxContainer
+var _storage := ImportStorageBox.new()  # T-312: where the files are kept
+var _storage_row: HBoxContainer
+var _storage_store: ReferenceStore
 var _import_as_row: HBoxContainer
 var _provider_scroll: ScrollContainer
 var _provider_box: VBoxContainer
@@ -359,8 +362,8 @@ var _licence_note: Label
 
 func _init() -> void:
 	title = tr("Import data")
-	ok_button_text = "Next"
-	cancel_button_text = "Cancel"
+	ok_button_text = tr("Next")
+	cancel_button_text = tr("Cancel")
 	dialog_hide_on_ok = false
 	min_size = Vector2i(780, 0)
 	exclusive = true
@@ -420,7 +423,7 @@ static func format_label(format_id: String) -> String:
 
 ## What "Auto" means for a format: LandXML is read as North, East; the other readers as East, North.
 static func auto_order_text(format_id: String) -> String:
-	var order := "North, East" if format_id.begins_with("landxml") else "East, North"
+	var order := TranslationServer.translate("North, East") if format_id.begins_with("landxml") else TranslationServer.translate("East, North")
 	return TranslationServer.translate("Auto reads %s as %s.") % [format_label(format_id), order]
 
 
@@ -874,7 +877,7 @@ func file_filters(only_format_id: String = "") -> PackedStringArray:
 		if not patterns.is_empty():
 			filters.append("%s ; %s" % [", ".join(patterns), format_label(String(reader.get("format_id", "")))])
 	if not every.is_empty():
-		filters.insert(0, "%s ; All supported" % ", ".join(every))
+		filters.insert(0, ", ".join(every) + " ; " + tr("All supported"))
 	return filters
 
 
@@ -931,6 +934,7 @@ func choose_reimport(index: int) -> void:
 	var choice := clampi(index, 0, _sources.size())
 	_reimport.select(choice)
 	_reimport_of = String(_sources[choice - 1].get("id", "")) if choice > 0 else ""
+	_populate_storage()
 	_prefill_name()
 	_prefill_text_fields()
 	_refresh_buttons()
@@ -1317,7 +1321,7 @@ func _refresh_reimport_state() -> void:
 func _inspect() -> void:
 	_enter_step(STEP_INSPECT)
 	_clear_settings_error()
-	var busy_text := "Inspecting the online source…" if not _provider_id.is_empty() else "Inspecting the files…"
+	var busy_text := tr("Inspecting the online source…") if not _provider_id.is_empty() else tr("Inspecting the files…")
 	_set_busy(true, busy_text)
 	var params := _inspect_params()
 	params["job_id"] = _begin_job()
@@ -1567,7 +1571,7 @@ func _fail_import(reply: IpcEnvelope) -> void:
 ## is as it was. It has the one button, Close, as a finished import does; the status line carries the sentence while the window is hidden.
 func _show_failed_reimport(sentence: String, note: String) -> void:
 	_clear(_result_box)
-	_result_box.add_child(_wrapped_label("“%s” was not re-imported" % _reimport_name, &"PanelTitle"))
+	_result_box.add_child(_wrapped_label(tr("“%s” was not re-imported") % _reimport_name, &"PanelTitle"))
 	_result_box.add_child(_wrapped_label(sentence))
 	_result_box.add_child(_wrapped_label(note))
 	_outcome_unseen = not visible
@@ -1678,6 +1682,8 @@ func _import_params() -> Dictionary:
 		params["name"] = chosen_name
 	if not _reimport_of.is_empty():
 		params["reimport_of"] = _reimport_of
+	if _storage_row.visible:
+		params.merge(_storage.choice())
 	return params
 
 
@@ -1877,23 +1883,24 @@ func _rebuild_provider_rows() -> void:
 		var pick := CheckBox.new()
 		pick.name = "Pick"
 		pick.button_group = _provider_group
-		pick.text = String(info.get("title", provider_key))
+		DataText.show(pick, String(info.get("title", provider_key)))
 		pick.add_theme_font_size_override(&"font_size", PROVIDER_TITLE_PX)
 		pick.add_theme_icon_override(&"radio_unchecked", ring)
 		pick.toggled.connect(_on_provider_toggled.bind(provider_key))
 		row.add_child(pick)
-		row.add_child(_wrapped_label(String(info.get("description", "")), &"MutedLabel"))
+		var about := Messages.text(String(info.get("description_key", "")), {}, String(info.get("description", "")))
+		row.add_child(_wrapped_label(about, &"MutedLabel"))
 		var licence := String(info.get("licence", "")).strip_edges()
 		row.add_child(_wrapped_label(tr("Licence: %s") % (licence if not licence.is_empty() else tr("Not stated")), &"MutedLabel"))
 		var attribution := String(info.get("attribution", "")).strip_edges()
 		if not attribution.is_empty():
-			row.add_child(_wrapped_label("Attribution: %s" % attribution, &"MutedLabel"))
+			row.add_child(_wrapped_label(tr("Attribution: %s") % attribution, &"MutedLabel"))
 		var kind_titles := PackedStringArray()
 		for kind: Variant in info.get("kinds", []):
 			var kind_index := KIND_CHOICES.find(String(kind))
 			kind_titles.append(kind_titles()[kind_index] if kind_index >= 0 else String(kind))
 		if not kind_titles.is_empty():
-			row.add_child(_wrapped_label("Kinds: %s" % ", ".join(kind_titles), &"MutedLabel"))
+			row.add_child(_wrapped_label(tr("Kinds: %s") % ", ".join(kind_titles), &"MutedLabel"))
 		var notice_texts: Array = info.get("notices", [])
 		if not notice_texts.is_empty():
 			var notices := PanelContainer.new()
@@ -2564,12 +2571,33 @@ func _populate_settings() -> void:
 	_populate_raster()
 	_populate_vegetation()
 	_populate_kind()
+	_populate_storage()
 	_name_edited = false
 	_prefill_name()
 	_prefill_text_fields()
 	_populating = false
 	_refresh_buttons()
 	_fit_later()
+
+
+## Where the files are kept (T-312): only for files, and only when the backend's report proposes a storage.
+func _populate_storage() -> void:
+	var proposed := String(_report.get("storage", ""))
+	_storage_row.visible = _provider_id.is_empty() and _storage_store != null and not proposed.is_empty()
+	if _storage_row.visible:
+		var present := String(_storage_store.reference(_reimport_of).get("storage", ""))
+		_storage.show_for(PackedStringArray(_path_list()), int(_report.get("bytes", 0)), proposed, present)
+
+
+## The choice of where the files are kept (T-312). `store` knows the project's place and the named folders.
+func bind_references(store: ReferenceStore) -> void:
+	_storage_store = store
+	_storage.bind(store)
+	_storage.minimum_size_changed.connect(_fit_later)
+
+
+func storage_box() -> ImportStorageBox:
+	return _storage
 
 
 ## The Name of the import: the re-import source's name, else the automatic name (the file's name, or the online source's title).
@@ -2870,7 +2898,7 @@ func _fill_report() -> void:
 
 func _render_result() -> void:
 	_clear(_result_box)
-	_result_box.add_child(_wrapped_label("Imported \"%s\"" % String(_result.get("name", "")), &"PanelTitle"))
+	_result_box.add_child(_wrapped_label(tr("Imported \"%s\"") % String(_result.get("name", "")), &"PanelTitle"))
 	var grid := _pair_grid()
 	_add_pair(grid, tr("Added"), str(int(_result.get("added", 0))))
 	_add_pair(grid, tr("Changed"), str(int(_result.get("changed", 0))))
@@ -2969,7 +2997,7 @@ func _build() -> void:
 	_file_dialog.canceled.connect(_on_files_canceled)
 	add_child(_file_dialog)
 
-	_back = add_button("Back", false, "back")
+	_back = add_button(tr("Back"), false, &"back")
 	_share_requester()
 	_populating = false
 	_enter_step(STEP_SOURCE)
@@ -2978,6 +3006,7 @@ func _build() -> void:
 func _build_steps() -> Control:
 	var row := HBoxContainer.new()
 	row.name = "Steps"
+	row.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # the names are translated already, see [method Ribbon._init]
 	row.add_theme_constant_override(&"separation", 8)
 	for index in step_names().size():
 		if index > 0:
@@ -3115,6 +3144,9 @@ func _build_settings_page() -> Control:
 	# The Name row sits directly below Kind, for every kind (review fix 2, F1): with it at the foot of the form, the window at
 	# 1600 x 900 shows neither Name nor Licence.
 	form.add_child(_build_name_row())
+	_storage_row = _row(tr("Keep the data"), _storage)
+	_storage_row.visible = false
+	form.add_child(_storage_row)
 	form.add_child(_build_vegetation_rows())
 	form.add_child(_build_reimport_row())
 	form.add_child(_build_attribution_rows())
@@ -3286,9 +3318,9 @@ func _build_clip_row() -> Control:
 	_row_station.add_child(_station_check)
 	_station_from = _station_box("StationFrom")
 	_station_to = _station_box("StationTo")
-	_row_station.add_child(_caption("From"))
+	_row_station.add_child(_caption(tr("From")))
 	_row_station.add_child(_station_from)
-	_row_station.add_child(_caption("To"))
+	_row_station.add_child(_caption(tr("To")))
 	_row_station.add_child(_station_to)
 	_corridor_box.add_child(_row_station)
 	group.add_child(_corridor_box)
@@ -3303,16 +3335,16 @@ func _build_clip_row() -> Control:
 		_bbox.append(box)
 	var first := HBoxContainer.new()
 	first.add_theme_constant_override(&"separation", 8)
-	first.add_child(_caption("Min E"))
+	first.add_child(_caption(tr("Min E")))
 	first.add_child(_with_unit(_bbox[0], UNIT_SUFFIX))
-	first.add_child(_caption("Min N"))
+	first.add_child(_caption(tr("Min N")))
 	first.add_child(_with_unit(_bbox[1], UNIT_SUFFIX))
 	_bbox_box.add_child(first)
 	var second := HBoxContainer.new()
 	second.add_theme_constant_override(&"separation", 8)
-	second.add_child(_caption("Max E"))
+	second.add_child(_caption(tr("Max E")))
 	second.add_child(_with_unit(_bbox[2], UNIT_SUFFIX))
-	second.add_child(_caption("Max N"))
+	second.add_child(_caption(tr("Max N")))
 	second.add_child(_with_unit(_bbox[3], UNIT_SUFFIX))
 	_bbox_box.add_child(second)
 	_bbox_note = _note("")

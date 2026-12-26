@@ -48,7 +48,9 @@ One file is one SQLite database. It holds:
 - the definitions the project uses, such as its rule packs, sections and families;
 - the imported runs with their stops, and the trains. Runs computed in Builder are not saved; compute them again;
 - for every source imported from files: its settings, its provenance (file names, checksums, licence,
-  attribution) and a copy of the imported files themselves, so the project opens on another computer;
+  attribution) and a copy of the imported files themselves, so the project opens on another computer. A linked source
+  has a relative link in place of the copy, never the path of a folder on your computer
+  ([chapter 38](38-working-in-a-team.md));
 - for every online source: its settings only. Opening the project reads the same files from the cache, or fetches
   the data again when they are no longer there;
 - the visibility (eye) of each source.
@@ -129,7 +131,8 @@ many kilometres means a wrong coordinate system, axis order or drawing unit; cha
 
 When the file changes on disk, its row in the Layers panel says *changed on disk*. Right-click the row and choose
 **Refresh from the file** to read it again with the same settings, or **Re-import…** to take another file. A
-project opened from its file knows the drawing's name but not its folder, so use **Re-import…** there.
+project opened from its file finds an embedded drawing where it was on this computer; on another computer, use
+**Re-import…**. A linked drawing is found by its link ([chapter 38](38-working-in-a-team.md)).
 
 A drawing in the wrong place can be moved: right-click its row and choose **Move by points…**. Click a point of
 the drawing, then the place where it belongs, and do the same for a second point. The drawing is shifted, turned

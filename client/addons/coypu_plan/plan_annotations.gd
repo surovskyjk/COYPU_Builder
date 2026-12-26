@@ -434,13 +434,13 @@ static func labelled_marks(curve: Dictionary, metres_per_px: float) -> Array:
 	var l2 := float(curve["l2"]) / metres_per_px
 	var wide := MIN_MARK_GAP_PX
 	if float(curve["l1"]) > 0.0 and l1 >= wide:
-		out.append(["TS", "ts"])
+		out.append([TranslationServer.translate("TS", "key point"), "ts"])
 	if (float(curve["l1"]) <= 0.0 or l1 >= wide) and arc >= wide:
-		out.append(["SC", "sc"])
+		out.append([TranslationServer.translate("SC", "key point"), "sc"])
 	if arc >= wide and (float(curve["l2"]) <= 0.0 or l2 >= wide):
-		out.append(["CS", "cs"])
+		out.append([TranslationServer.translate("CS", "key point"), "cs"])
 	if float(curve["l2"]) > 0.0 and l2 >= wide:
-		out.append(["ST", "st"])
+		out.append([TranslationServer.translate("ST", "key point"), "st"])
 	return out
 
 

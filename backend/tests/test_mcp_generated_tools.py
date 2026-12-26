@@ -131,6 +131,8 @@ FILE_WRITING = {
     "history.export_recipe",
     "render.offline",
     "render.encode",
+    "project.pack",  # T-312
+    "reference.set_root",
 }
 RUNS_A_PROGRAM = {"render.status", "render.offline", "render.encode"}
 

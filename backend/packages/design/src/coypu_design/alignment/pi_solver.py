@@ -27,10 +27,12 @@ from typing import Final
 
 import numpy as np
 
+from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.arc import CircularArc
 from coypu_kernel.geometry.bloss import BlossCurve
 from coypu_kernel.geometry.clothoid import Clothoid
 from coypu_kernel.geometry.cubic_parabola import DEFLECTION_LIMIT_Q, CubicParabola, projected_length_from_arc
+from coypu_kernel.messages import said
 
 SEGMENT_EPS_M: Final = 1e-9
 """Lengths below this (m) are treated as zero: a straight is skipped, an arc is not built."""
@@ -229,24 +231,28 @@ def cubic_warning(name: str, label: str, length: float, radius: float) -> str | 
     if not q > DEFLECTION_LIMIT_Q:
         return None
     turn = turn_of("cubic_parabola", length, radius)
-    return (
-        f"the cubic parabola {label} at {name} turns {math.degrees(turn):.1f} degrees, past the "
-        f"{CUBIC_LIMIT_DEG:.2f} degrees at which its curvature stops rising monotonically"
+    return said(
+        MESSAGES,
+        "design.cubic_past_limit",
+        end=label,
+        name=name,
+        turn=math.degrees(turn),
+        limit=CUBIC_LIMIT_DEG,
     )
 
 
 def _cubic_problem(name: str, label: str, length: float, radius: float, deflection_rad: float) -> str | None:
     turn = turn_of("cubic_parabola", length, radius)
     if not math.isfinite(turn):
-        return (
-            f"the cubic parabola {label} transition at {name} has no finite turn for its length {length:g} m "
-            f"and radius {radius:g} m"
-        )
+        return said(MESSAGES, "design.cubic_no_turn", end=label, name=name, length=length, radius=radius)
     if not turn <= deflection_rad:
-        return (
-            f"the cubic parabola {label} transition at {name} turns {math.degrees(turn):.2f} degrees, more "
-            f"than the {math.degrees(deflection_rad):.2f} degree deflection; a shorter transition or a "
-            "larger radius brings it under the deflection"
+        return said(
+            MESSAGES,
+            "design.cubic_turns_more",
+            end=label,
+            name=name,
+            turn=math.degrees(turn),
+            deflection=math.degrees(deflection_rad),
         )
     return None
 
@@ -264,10 +270,10 @@ def curve_problem(
     """The first reason the curve at `name` cannot be built, as a sentence; None when it can. A cubic parabola
     past its end-deflection limit is not a reason here: cubic_warning reports it."""
     if not (math.isfinite(radius) and radius > 0.0):
-        return f"{name} has radius {radius:g} m, which is not a positive radius"
+        return said(MESSAGES, "design.radius_not_positive", name=name, radius=radius)
     degrees = math.degrees(deflection_rad)
     if not DEFLECTION_EPS_RAD < deflection_rad < math.pi - DEFLECTION_EPS_RAD:
-        return f"{name} turns by {degrees:.4f} degrees; a curve needs a turn between 0 and 180 degrees"
+        return said(MESSAGES, "design.turn_out_of_range", name=name, turn=degrees)
     for label, kind, length in (("entry", entry_kind, l1), ("exit", exit_kind, l2)):
         if kind == "cubic_parabola":
             problem = _cubic_problem(name, label, length, radius, deflection_rad) if length > 0.0 else None
@@ -275,17 +281,29 @@ def curve_problem(
                 return problem
         elif length > 2.0 * radius * deflection_rad:
             need = length / (2.0 * deflection_rad)
-            return (
-                f"the {label} transition at {name} is {length:.1f} m long and needs a radius of at least "
-                f"{need:.1f} m for its {degrees:.1f} degree turn; R is {radius:.1f} m"
+            return said(
+                MESSAGES,
+                "design.transition_needs_radius",
+                end=label,
+                name=name,
+                length=length,
+                need=need,
+                turn=degrees,
+                radius=radius,
             )
     arc = arc_length(radius, l1, l2, deflection_rad, entry_kind=entry_kind, exit_kind=exit_kind)
     if arc < -SEGMENT_EPS_M:
         need = (l1 + l2) / (2.0 * deflection_rad)
         fits = 2.0 * radius * deflection_rad
-        return (
-            f"the transitions at {name} ({l1 + l2:.1f} m in total) take more than the {degrees:.1f} degree "
-            f"turn at R = {radius:.1f} m: the arc would have length {arc:.1f} m; a radius of at least "
-            f"{need:.1f} m, or transitions totalling at most {fits:.1f} m, would fit"
+        return said(
+            MESSAGES,
+            "design.no_room_for_arc",
+            name=name,
+            total=l1 + l2,
+            turn=degrees,
+            radius=radius,
+            arc=arc,
+            need=need,
+            fits=fits,
         )
     return None

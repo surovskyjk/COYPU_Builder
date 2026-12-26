@@ -343,7 +343,7 @@ func refresh_picker() -> void:
 				selected = _picker.item_count
 				selected_text = String(plan["name"])
 				bound_stale = false
-			_picker.add_item(String(plan["name"]))
+			DataText.add_item(_picker, String(plan["name"]))
 			_picker_run_ids.append("")
 			_picker_plan_ids.append(String(plan["id"]))
 			_listed_runs += 1

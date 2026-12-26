@@ -121,7 +121,7 @@ func refresh() -> void:
 			if not item is Dictionary:
 				continue
 			var digest := String((item as Dictionary).get("hash", ""))
-			_list.add_item(String((item as Dictionary).get("name", "")), next_id)
+			DataText.add_item(_list, String((item as Dictionary).get("name", "")), next_id)
 			_list_ids[next_id] = digest
 			if digest == active and not active.is_empty():
 				selected = _list.item_count - 1

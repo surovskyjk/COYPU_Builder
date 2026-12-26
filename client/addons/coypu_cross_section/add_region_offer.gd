@@ -59,7 +59,7 @@ func offer(design_id: String, sentence: String) -> void:
 	if listed != null and listed.type == "res":
 		for row: Dictionary in listed.result.get("sections", []):
 			if row.get("section_ref") != null and (mode.is_empty() or String(row.get("mode", "")) == mode):
-				_sections.add_item(String(row.get("name", "")))
+				DataText.add_item(_sections, String(row.get("name", "")))
 				_sections.set_item_metadata(_sections.item_count - 1, String(row["section_ref"]))
 	get_ok_button().disabled = _sections.item_count == 0
 	if _sections.item_count == 0:

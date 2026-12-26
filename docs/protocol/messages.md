@@ -44,18 +44,54 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `camera_path.time_order` | `index`, `t`, `previous` | `keyframe {index} at {t:g} s is not after the keyframe before it at {previous:g} s` |
 | `camera_path.too_many_frames` | `count`, `fps`, `limit` | `the camera path has {count} frames at {fps} frames per second, more than {limit}; shorten it` |
 | `contours.step_not_positive` | `interval`, `step` | `the contour interval {interval:g} m and the grid step {step:g} m must both be positive` |
+| `design.cant_negative` | `pi` | `the cant at PI {pi} is negative; the curve direction sets its side` |
+| `design.cant_not_finite` | `pi` | `the cant at PI {pi} is not a finite number` |
+| `design.cant_not_inner` | `pi` | `cant is set at PI {pi}, which is not an inner PI` |
+| `design.cant_ramp_outside` | `pi` | `the cant ramp at PI {pi} reaches outside the alignment` |
+| `design.cant_ramps_negative` | `pi` | `the cant ramps at PI {pi} have negative length` |
+| `design.cant_ramps_not_finite` | `pi` | `the cant ramps at PI {pi} are not finite lengths` |
+| `design.cant_ramps_overlap` | `pi`, `next`, `over` | `the cant ramps at PI {pi} and PI {next} overlap by {over:.1f} m` |
+| `design.cant_stations_order` | — | `cant stations are not strictly increasing` |
+| `design.cant_too_large` | `pi`, `cant`, `base` | `the cant at PI {pi} is {cant:g} mm, which is not below the base width of {base:g} mm` |
+| `design.cant_twice` | `pi` | `PI {pi} has more than one cant setting` |
+| `design.cant_without_curve` | `pi` | `PI {pi} has no curve to carry cant` |
+| `design.cubic_no_turn` | `end`, `name`, `length`, `radius` | `the cubic parabola {end} transition at {name} has no finite turn for its length {length:g} m and radius {radius:g} m` |
+| `design.cubic_past_limit` | `end`, `name`, `turn`, `limit` | `the cubic parabola {end} at {name} turns {turn:.1f} degrees, past the {limit:.2f} degrees at which its curvature stops rising monotonically` |
+| `design.cubic_turns_more` | `end`, `name`, `turn`, `deflection` | `the cubic parabola {end} transition at {name} turns {turn:.2f} degrees, more than the {deflection:.2f} degree deflection; a shorter transition or a larger radius brings it under the deflection` |
 | `design.curve_ends_fixed` | — | `the first and last VPI cannot carry a curve` |
+| `design.curve_past_end` | `pi`, `over` | `the curve at PI {pi} runs {over:g} m past the end point; the straight between them is short by {over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius` |
+| `design.curve_past_start` | `pi`, `over` | `the curve at PI {pi} reaches {over:g} m past the start point; the straight between them is short by {over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius` |
+| `design.curves_overlap` | `pi`, `next`, `over` | `the curves at PI {pi} and PI {next} overlap by {over:g} m; the straight between them is short by {over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius` |
 | `design.derive_kinks` | `count`, `threshold_deg`, `angle_deg`, `station` | `the alignment has {count} heading kink(s) above {threshold_deg:g}° between its elements, the first of {angle_deg:.3f}° at {station:.3f} m: a PI design has no kinks, so it cannot be derived; the import is kept as it is` |
 | `design.derive_tolerance_note` | `tolerance_mm`, `default_mm` | `derived within a position tolerance of {tolerance_mm:g} mm, above the default of {default_mm:g} mm` |
 | `design.draw_no_radius` | `pi` | `PI {pi}: no curve fits here, so move the point` |
 | `design.draw_radius` | `pi`, `radius`, `fits` | `PI {pi}: a radius of {radius:.0f} m does not fit; {fits:.0f} m does` |
+| `design.end_point_curve` | `pi`, `end` | `PI {pi} is the {end} point and cannot carry a curve` |
+| `design.end_point_transitions` | `pi`, `end` | `PI {pi} is the {end} point and cannot carry transitions` |
+| `design.horizontal_not_built` | — | `the horizontal cannot be built` |
+| `design.length_without_transition` | `pi`, `end`, `length` | `PI {pi} has no {end} transition, but a transition length of {length:g} m` |
+| `design.no_room_for_arc` | `name`, `total`, `turn`, `radius`, `arc`, `need`, `fits` | `the transitions at {name} ({total:.1f} m in total) take more than the {turn:.1f} degree turn at R = {radius:.1f} m: the arc would have length {arc:.1f} m; a radius of at least {need:.1f} m, or transitions totalling at most {fits:.1f} m, would fit` |
 | `design.overlap_between` | `index`, `next`, `over`, `half`, `span` | `the vertical curves at VPI {index} and VPI {next} overlap by {over:.1f} m (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_end` | `index`, `over`, `half`, `span` | `the vertical curve at VPI {index} runs {over:.1f} m past the end VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.overlap_start` | `over`, `half`, `span` | `the vertical curve at VPI 1 runs {over:.1f} m past the start VPI (their half lengths total {half:.1f} m across a {span:.1f} m gap); reduce a radius or move the VPIs {over:.1f} m apart` |
 | `design.parallel.extent_not_on_straight` | `which`, `station`, `reason`, `start`, `stop` | `the {which} station {station:.3f} m of the extent lies {reason}, not on a straight of the reference: the nearest straight runs from {start:.3f} m to {stop:.3f} m` |
 | `design.parallel.extent_order` | `station_from`, `station_to` | `the extent from {station_from:.3f} m to {station_to:.3f} m must run forward and be at least 50 m long` |
 | `design.parallel.extent_outside` | `which`, `station`, `start`, `stop` | `the {which} station {station:.3f} m of the extent lies outside the reference, which runs from {start:.3f} m to {stop:.3f} m` |
+| `design.parallel.folds_back` | `pi` | `the straights at PI {pi} fold back on themselves, so they have no offset PI` |
+| `design.parallel.larger_than_shift` | `by`, `amount`, `pi`, `shift`, `end` | `the {by} of {amount:g} m at PI {pi} is larger than the {shift:.3f} m shift of the reference's {end} transition, so the outer track would need a negative transition length` |
+| `design.parallel.needs_transition` | `by`, `amount`, `pi`, `end` | `the {by} of {amount:g} m at PI {pi} needs an {end} transition, and the reference's curve has none there` |
+| `design.parallel.of_track` | `track_d`, `track_side`, `sentence` | `the parallel track {track_d:g} m to the {track_side}: {sentence}` |
+| `design.parallel.overrides` | — | `station-range overrides of the spacing are not supported yet: give one spacing for the whole track` |
+| `design.parallel.reaches_centre` | `by`, `amount`, `pi`, `width`, `radius` | `the {by} of {amount:g} m at PI {pi} reaches the centre of its curve: the spacing of {width:g} m is not smaller than the radius of {radius:g} m` |
+| `design.parallel.transition_too_long` | `by`, `amount`, `pi`, `end`, `turn`, `radius` | `the {by} of {amount:g} m at PI {pi} needs a longer {end} transition than its {turn:.1f} degree turn allows at a radius of {radius:.1f} m` |
+| `design.pi_not_finite` | `pi` | `PI {pi} has non-finite coordinates` |
+| `design.pis_at_one_point` | `pi`, `next` | `PI {pi} and PI {next} are at one point` |
+| `design.radius_not_positive` | `name`, `radius` | `{name} has radius {radius:g} m, which is not a positive radius` |
 | `design.too_few_vpis` | — | `a design needs a start VPI and an end VPI` |
+| `design.transition_length` | `end`, `pi`, `length` | `the {end} transition at PI {pi} has length {length:g} m, which is not a finite non-negative length` |
+| `design.transition_needs_radius` | `end`, `name`, `length`, `need`, `turn`, `radius` | `the {end} transition at {name} is {length:.1f} m long and needs a radius of at least {need:.1f} m for its {turn:.1f} degree turn; R is {radius:.1f} m` |
+| `design.transitions_without_radius` | `pi` | `PI {pi} has transitions but no radius: an angle point takes none` |
+| `design.turn_out_of_range` | `name`, `turn` | `{name} turns by {turn:.4f} degrees; a curve needs a turn between 0 and 180 degrees` |
 | `design.vpi_not_after` | `index`, `station`, `previous` | `VPI {index} at station {station:.3f} m is not after VPI {previous}` |
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
@@ -189,6 +225,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.station_range_shape` | — | `a station range must hold its start and its end` |
 | `design.station_ranges_order` | — | `the station ranges must run upwards and not overlap` |
 | `place_label.row_shape` | — | `a place label row holds no place label record` |
+| `reference.cannot_hold` | `name` | `'{name}' is a type of file the project cannot hold` |
+| `reference.changed_while_read` | `name` | `'{name}' changed while it was read, so nothing was taken from it: try again once it is not being written` |
 | `review.bad_id` | — | `a review topic's id is not a UUID` |
 | `review.bad_origin` | `origin` | `'{origin}' is not a topic origin` |
 | `review.bad_sha` | — | `a snapshot is not a SHA-256` |
@@ -1013,6 +1051,56 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
 | `recipe.untracked_entry` | `seq` | `history entry {seq} was not made by a command, so the history cannot be written as a recipe` |
+| `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
+| `reference.being_written` | `name` | `'{name}' is being written; check it again once that is done` |
+| `reference.cannot_reload` | `name`, `reason` | `'{name}' cannot be reloaded: {reason}` |
+| `reference.changed_while_copied` | `name` | `'{name}' changed while it was copied; try again` |
+| `reference.file_beside` | `beside`, `name` | `'{beside}' appeared beside '{name}' and changes how it is read; reload it` |
+| `reference.file_changed` | `name` | `'{name}' has another content than the project recorded; reload it to take the new one` |
+| `reference.file_missing` | `name` | `'{name}' is not where its link says` |
+| `reference.folder_missing` | — | `the folder does not exist, or is not a folder` |
+| `reference.folder_not_absolute` | — | `the folder must be an absolute path` |
+| `reference.folder_too_large` | `limit` | `the folder holds more than {limit} files; name one closer to the files` |
+| `reference.info_field` | `field`, `limit` | `the field '{field}' is not valid: a text of at most {limit} characters` |
+| `reference.info_status` | `status`, `statuses` | `'{status}' is not a status: one of {statuses}, or none` |
+| `reference.io_failed` | `reason` | `the files could not be read or written: {reason}` |
+| `reference.link_outside` | `name` | `the link of '{name}' leaves the project's folder, and nobody confirmed it on this computer; locate it to confirm` |
+| `reference.link_redirected` | `name` | `the link of '{name}' leads through a symbolic link or a junction, which is not followed; locate the file itself` |
+| `reference.link_unusable` | `name` | `the link of '{name}' is not one a file can have` |
+| `reference.locate_one` | — | `give either a folder or the files, not both and not neither` |
+| `reference.locate_unknown_file` | `source`, `name` | `'{source}' has no linked file named '{name}'` |
+| `reference.name_taken` | `name` | `the folder already holds another '{name}'; name another folder` |
+| `reference.no_answer` | `name` | `'{name}' did not answer in time; it is looked at again by the next check` |
+| `reference.no_crs` | — | `project has no CRS; set one first` |
+| `reference.no_files` | `name` | `'{name}' keeps no files, so it has no storage to change` |
+| `reference.no_reading` | `reason` | `this computer keeps no reading of it, and {reason}` |
+| `reference.not_checked` | — | `it was not looked at yet in this session` |
+| `reference.not_found` | `name` | `no file with the content of '{name}' was found there` |
+| `reference.not_linked` | `name` | `'{name}' is embedded in the project, so it has no link` |
+| `reference.not_ok` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
+| `reference.nothing_to_reload` | `name` | `the files of '{name}' are the ones the project recorded` |
+| `reference.other_content` | `name` | `'{name}' has another content than the project recorded` |
+| `reference.pack_exists` | `name` | `'{name}' exists already; it is replaced only when you say so` |
+| `reference.pack_folder_used` | — | `the folder of a pack must be new or empty` |
+| `reference.pack_form` | `form` | `'{form}' is not a form of a pack: 'folder', 'zip' or 'single'` |
+| `reference.pack_own_file` | — | `a pack cannot be written over the project itself` |
+| `reference.pack_suffix` | `form`, `suffix` | `a pack of the form '{form}' is written to a file that ends in {suffix}` |
+| `reference.pack_too_large` | `name`, `reason` | `'{name}' is left out: {reason}` |
+| `reference.place_unknown` | `name` | `this computer does not know where '{name}' is; locate it` |
+| `reference.project_not_saved` | — | `save the project first: its linked files are written to a folder beside it` |
+| `reference.read_differently` | — | `this version reads its linked file differently; reload it to take the new reading` |
+| `reference.root_name` | `name` | `'{name}' is not a name for a root: 1 to 40 lower-case letters, digits, '-' and '_', beginning with a letter, and not 'project'` |
+| `reference.root_unmapped` | `name`, `root` | `'{name}' is under the root '{root}', which has no folder on this computer` |
+| `reference.root_unreachable` | `name` | `the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check` |
+| `reference.settings_failed` | `reason` | `this computer's settings of the linked files could not be written: {reason}` |
+| `reference.stays_behind` | `names` | `these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will miss them` |
+| `reference.too_large` | `name`, `reason` | `'{name}' cannot be embedded: {reason}` |
+| `reference.undo_needs_file` | `source`, `reason` | `this step brings back an earlier content of '{source}', which the project no longer holds: {reason}. Nothing was changed` |
+| `reference.unknown_place` | `place` | `'{place}' is not a place for linked files: beside the project, or where they are now` |
+| `reference.unknown_source` | `source_id` | `no source has the id '{source_id}'` |
+| `reference.unknown_storage` | `storage`, `storages` | `'{storage}' is not a storage: one of {storages}` |
+| `reference.unreadable` | `name`, `reason` | `'{name}' is there and could not be read: {reason}` |
+| `reference.write_failed` | `name`, `reason` | `'{name}' could not be written: {reason}` |
 | `review.bad_author` | `limit` | `an author is 1 to {limit} characters, with no control character` |
 | `review.bad_description` | `limit` | `a description is at most {limit} characters` |
 | `review.bad_label` | `limit` | `a label is 1 to {limit} characters, with no control character` |
@@ -1058,7 +1146,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `setting_out.bad_decimals` | `limit` | `the coordinates have 0 to {limit} decimals` |
 | `setting_out.bad_format` | `format` | `the setting-out table is written as csv, xlsx or pdf, got '{format}'` |
 | `setting_out.bad_interval` | `low`, `high` | `the interval lies between {low:g} and {high:g} m` |
-| `setting_out.bad_line` | `line` | `a line is axis, left_rail or right_rail, got '{line}'` |
+| `setting_out.bad_line` | `line` | `a line is the axis, the left rail or the right rail, got '{line}'` |
 | `setting_out.bad_offsets` | `count`, `limit` | `at most {count} offsets, each within {limit:g} m of the axis` |
 | `setting_out.bad_order` | `order` | `the order of the coordinates is EN or YX, got '{order}'` |
 | `setting_out.bad_points` | `points` | `the points are main, interval or both, got '{points}'` |
@@ -1110,3 +1198,652 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `wbs.template_unknown` | `hash` | `the project holds no WBS template with hash '{hash}'` |
 | `wbs.unknown_entity` | `id` | `'{id}' is not a design row of the project` |
 | `wbs.unknown_node` | `id` | `no WBS node '{id}' in the project` |
+
+## coypu_server, raised with its own English
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `design.continues_not_anchored` | `leg` | `the design could not be re-anchored to the end of the leg '{leg}'` |
+| `design.continues_not_at_leg_end` | `distance_m` | `the design's first PI is {distance_m} m from the leg's end` |
+| `design.continues_unknown_leg` | `leg` | `'{leg}' is not a junction's leg in the active variant` |
+| `design.line_speed_refused` | `max`, `value` | `a line speed must be above 0 and at most {max:g} km/h, not {value}` |
+| `design.locked_by_junction` | `design`, `junction` | `the design '{design}' is a leg of the junction '{junction}': edit the junction` |
+| `design.parallel.no_template` | — | `give the spacing rule of the parallel track: the project has no template with a default spacing` |
+| `design.parallel.no_track_spacing` | `template` | `give the spacing rule of the parallel track: the template "{template}" has no track spacing` |
+| `family.a_below_tangent` | `value`, `tangent` | `a = {value} m is shorter than the tangent length {tangent} m` |
+| `family.angle_range_empty` | `min_deg`, `max_deg` | `the angle range {min_deg}° to {max_deg}° is empty` |
+| `family.b_below_tangent` | `value`, `tangent` | `b = {value} m is shorter than the tangent length {tangent} m` |
+| `family.bearer_spacing_not_positive` | `spacing` | `the bearer spacing {spacing} m must be positive` |
+| `family.bearer_wider_than_spacing` | `width`, `spacing` | `bearers {width} m wide overlap at a spacing of {spacing} m` |
+| `family.definition` | `line`, `column`, `message` | `the family does not load (line {line}, column {column}): {message}` |
+| `family.field_missing` | `kind`, `field` | `a {kind} family needs '{field}'` |
+| `family.legs_do_not_cross` | `b`, `minimum` | `b = {b} m ends the turnout before its rails cross; it needs at least {minimum} m` |
+| `family.length_not_positive` | `field`, `value` | `'{field}' must be positive, not {value}` |
+| `family.no_crossing_ratio` | `name` | `the family '{name}' gives no crossing ratio` |
+| `family.no_radius` | `name` | `the family '{name}' gives no radius` |
+| `family.not_text` | — | `the family file is not text` |
+| `family.radius_not_positive` | `radius` | `the radius {radius} m must be positive` |
+| `family.ratio_not_above_one` | `ratio` | `the crossing ratio 1:{ratio} must be above 1:1` |
+| `family.streets_not_diamond` | `kind` | `only a diamond family crosses streets, not a {kind} family` |
+| `family.tangent_undefined` | `field` | `'{field}' is the tangent length, which this family does not define` |
+| `family.turnout_missing` | `kind` | `A {kind} family must name the turnout family it is built from` |
+| `family.unknown_kind` | `kind` | `'{kind}' is not a junction kind` |
+| `generator.no_swept_mesh` | `id` | `the generator '{id}' sweeps no section: only a platform rule's is drawn swept` |
+| `history.blocked` | `label` | `'{label}' cannot be stepped over: it was not made by a command, so the history stops there` |
+| `ids.too_many` | — | `a process job made more ids than it was given` |
+| `job.cancelled` | — | `the job was cancelled` |
+| `job.deadline` | — | `the job took longer than its time limit, so it was stopped` |
+| `junction.angle_mismatch` | `angle_deg`, `ratio` | `the tracks cross at {angle_deg} degrees (1:{ratio}): the family refuses it` |
+| `junction.bad_direction` | `direction` | `the direction {direction} is neither +1 nor −1` |
+| `junction.bad_hand` | `hand` | `the hand '{hand}' is neither left nor right` |
+| `junction.bad_station` | `station` | `the station {station} is not a number` |
+| `junction.continuation_detached` | `design` | `the design '{design}' no longer continues from a leg: it was detached` |
+| `junction.curved_not_allowed` | `radius` | `this family cannot be bent onto the curve of radius {radius} m` |
+| `junction.cycle` | `junction` | `the junction '{junction}' would depend on its own legs` |
+| `junction.inside_junction` | `station`, `junction` | `the station {station} lies inside the junction '{junction}' on this leg` |
+| `junction.kind_mismatch` | `placement`, `family` | `A {placement} cannot be placed with a {family} family` |
+| `junction.leg_radius_too_small` | `radius`, `minimum` | `the leg's radius {radius} m is below the family's {minimum} m` |
+| `junction.main_not_uniform` | `track`, `stations` | `the track '{track}' changes element inside the junction, at {stations}` |
+| `junction.main_radius_too_small` | `radius`, `minimum` | `the main track's radius {radius} m is below the family's {minimum} m` |
+| `junction.no_intersection` | `main`, `second`, `station` | `the tracks '{main}' and '{second}' do not cross near {station}` |
+| `junction.outside_track` | `lo`, `hi`, `track` | `the junction would reach from {lo} to {hi}, outside the track '{track}'` |
+| `junction.reverse_cant` | `leg`, `cant_mm` | `the leg {leg} curves against the main track's cant of {cant_mm} mm` |
+| `junction.second_on_other_side` | `track` | `the track '{track}' lies on the other side` |
+| `junction.symmetrical_not_at_track_end` | `track_end`, `station` | `a symmetrical turnout sits where its main track ends ({track_end}), not at {station}` |
+| `junction.track_missing` | `track` | `the track '{track}' is not a design of the active variant` |
+| `junction.tracks_not_parallel` | `variation` | `the tracks vary in spacing by {variation} m over the crossover` |
+| `junction.tracks_too_close` | `spacing`, `minimum` | `the tracks are {spacing} m apart; this crossover needs {minimum} m` |
+| `junction.turnout_family_mismatch` | `turnout`, `name` | `the turnout family '{turnout}' does not match '{name}'` |
+| `junction.turnout_family_missing` | `turnout` | `the turnout family '{turnout}' is not known` |
+| `junction.unknown` | `id` | `no junction '{id}' in the active variant` |
+| `junction.unknown_family` | `family` | `no junction family is named '{family}'` |
+| `junction.vertical_curve_in_extent` | `track`, `station` | `A vertical curve of '{track}' lies inside the junction, at {station}` |
+| `kinematics.no_vehicles` | — | `no vehicle of the project can run: add a trainset, or import a COYPU archive with its vehicles` |
+| `kinematics.source_text_fallback` | — | `the speeds are computed from the app's own LandXML of the alignment, not from its source file, so they may differ from COYPU's in the last decimals` |
+| `kinematics.vehicle_refused` | — | `the vehicle cannot run on this alignment` |
+| `kinematics.vehicle_unusable` | `vehicle` | `{vehicle} has no vehicle data for the calculation` |
+| `measure.bad_point` | — | `give at least one point, with finite coordinates` |
+| `measure.bad_snap` | — | `the snapping settings are not valid` |
+| `measure.formation_not_available` | — | `the track has no formation there: the pointer's height is kept` |
+| `measure.ground_not_available` | — | `no terrain covers the point: the pointer's height is kept` |
+| `measure.no_track` | — | `no track within 20 m gives that height: the pointer's height is kept` |
+| `measure.too_many_points` | — | `the measurement has too many points` |
+| `measure.unknown_design` | — | `the design is not in the active variant` |
+| `model.accessor_range` | — | `the model's data point past their own end, so the file is damaged` |
+| `model.attribution_required` | — | `a model needs its attribution` |
+| `model.blob` | `reason` | `the imported model is not valid: {reason}` |
+| `model.buffers_too_large` | `size`, `limit` | `the model's data are {size} bytes, more than the cap of {limit}` |
+| `model.credit_too_long` | — | `the licence or the attribution is too long` |
+| `model.empty` | — | `the model has no triangles to import` |
+| `model.extension_unsupported` | `extension` | `the model needs the glTF extension {extension}, which the import does not read` |
+| `model.format` | `suffix` | `the import reads glTF, GLB, OBJ and IFC files, not '{suffix}'` |
+| `model.hierarchy_too_deep` | `limit` | `the model's parts are nested more than {limit} levels deep` |
+| `model.ifc_element` | `guid`, `ifc_class` | `the file has no element '{guid}' \|\| '{ifc_class}' is not an IFC class of this file` |
+| `model.ifc_unavailable` | — | `this installation cannot read IFC files` |
+| `model.index_range` | `index`, `count` | `a triangle names vertex {index}, but the model has {count}` |
+| `model.item_field` | `field`, `value` | `the item's {field} cannot be '{value}'` |
+| `model.licence_required` | — | `a model needs its licence` |
+| `model.malformed` | `line` | `the file is damaged at line {line} \|\| the file is damaged, or is not a valid glTF, OBJ or IFC model` |
+| `model.missing` | — | `the project does not hold the model's data` |
+| `model.not_finite` | `line` | `line {line} of the model has a number that is not finite \|\| the model holds a value that is not a number` |
+| `model.not_found` | `name`, `uri` | `the file '{name}' cannot be read \|\| the model's file '{uri}' is missing \|\| the path must be absolute` |
+| `model.path_outside` | `uri` | `the model names a file outside its own folder, '{uri}'` |
+| `model.read_failed` | `name` | `the file '{name}' could not be read as a model \|\| the file could not be read as a model` |
+| `model.too_many_materials` | `limit` | `the model has more than {limit} materials` |
+| `model.too_many_triangles` | `limit` | `the model has more than {limit} triangles` |
+| `model.truncated` | — | `the file is shorter than it says it is: it may have been cut off` |
+| `model.unit` | `low`, `high`, `unit` | `the unit must be from {low} to {high} metres, not {unit}` |
+| `model.unknown` | — | `the project no longer holds that model` |
+| `model.up_axis` | `up_axis` | `the up axis must be y or z, not '{up_axis}'` |
+| `model.worker_failed` | `name` | `the import of '{name}' failed; the log has the details \|\| the import failed; the log has the details` |
+| `placement.alignment_missing` | `alignment_id` | `no design '{alignment_id}' in the active variant \|\| the design is not in the active variant` |
+| `placement.ambiguous_name` | `name` | `the project holds several definitions named '{name}': name one by its SHA-256` |
+| `placement.anchoring` | `role` | `the item placed for "{role}" does not stand on a track \|\| the item is placed on a track, or in the world: the placement given is of the other kind` |
+| `placement.aspect` | `owner`, `aspect`, `known`, `part`, `parameter` | `'{owner}' has no aspect '{aspect}'; it has {known} \|\| the aspect '{aspect}' names the part '{part}', which does not exist \|\| '{parameter}' is not a text parameter of the item` |
+| `placement.cycle` | `assembly`, `part` | `'{assembly}' contains itself through the part '{part}'` |
+| `placement.definition` | `line`, `column`, `part` | `the definition cannot be read (line {line}, column {column}) \|\| the part name '{part}' is not valid: small letters, digits and _` |
+| `placement.duplicate_part` | `part` | `a part named '{part}' comes twice` |
+| `placement.expression` | `path` | `the value at '{path}' cannot be evaluated` |
+| `placement.formation_not_available` | — | `the track has no section with a formation there` |
+| `placement.generator_kind` | — | `the generator is of another kind` |
+| `placement.glyph` | `path`, `character` | `the text at '{path}' has no letter shape for '{character}'` |
+| `placement.ground_not_available` | — | `no terrain covers the point` |
+| `placement.height_ref` | `value` | `'{value}' is not a height reference` |
+| `placement.missing_part` | `kind`, `ref` | `no {kind} is named '{ref}' \|\| no part is named '{ref}'` |
+| `placement.move` | — | `the move is not valid` |
+| `placement.no_track` | — | `no track is within 20 m of the point` |
+| `placement.parameter` | `parameter`, `owner`, `minimum`, `maximum`, `value`, `part` | `the parameter '{parameter}' of '{owner}' must be from {minimum} to {maximum}, not {value} \|\| the part '{part}' passes '{owner}' a value of '{parameter}' that it does not take \|\| the value of the parameter '{parameter}' of '{owner}' is not valid \|\| the value of the parameter '{parameter}' is not valid` |
+| `placement.part_in_use` | `by`, `part` | `the part '{by}' attaches to '{part}': remove it first` |
+| `placement.path` | `path` | `the path at '{path}' has a step of no length, or turns back on itself` |
+| `placement.polygon` | — | `the area must be a simple polygon of 3 to 10 000 points with an area` |
+| `placement.primitive_segments` | `path`, `limit`, `value` | `at '{path}', the number of segments must be a whole number up to {limit}, not {value}` |
+| `placement.primitive_size` | `path`, `field`, `value` | `at '{path}', {field} cannot be {value}` |
+| `placement.profile` | `path` | `the profile at '{path}' must be a simple closed polygon with an area` |
+| `placement.scatter` | — | `the density and the least distance of a scatter must be numbers of at least 0` |
+| `placement.snap_step` | `field` | `the snap step '{field}' must be a number of at least 0` |
+| `placement.spacing` | `value`, `limit` | `the spacing cannot be {value} m \|\| a spacing table has 1 to {limit} rows` |
+| `placement.station_outside` | — | `the station is no longer on its track` |
+| `placement.station_range` | `start`, `end`, `field` | `the stations must lie from {start:.3f} to {end:.3f} m, the first before the last \|\| the station '{field}' must be a finite number` |
+| `placement.too_deep` | `limit` | `assemblies nest at most {limit} levels deep` |
+| `placement.too_large` | `bytes`, `limit` | `the definition is {bytes} bytes, over the cap of {limit}` |
+| `placement.too_many_instances` | `limit` | `an assembly flattens to at most {limit} items` |
+| `placement.too_many_parts` | `limit`, `count` | `an assembly holds at most {limit} parts, not {count}` |
+| `placement.too_many_slots` | `limit` | `a generator makes at most {limit} objects` |
+| `placement.unknown_generator` | `id` | `no generator '{id}' in the active variant` |
+| `placement.unknown_object` | `id` | `no object '{id}' in the active variant` |
+| `placement.unknown_parameter` | `owner`, `parameter` | `'{owner}' has no parameter '{parameter}' \|\| there is no parameter '{parameter}'` |
+| `placement.unknown_part` | `part` | `the assembly has no part named '{part}'` |
+| `placement.unknown_point` | `part`, `point` | `the part '{part}' cannot attach to '{point}': it is not an attach point there \|\| '{point}' is not an attach point` |
+| `placement.unknown_ref` | `ref` | `no item, assembly or rule is named '{ref}'` |
+| `placement.wrong_kind` | `kind` | `a file of the kind {kind} was expected` |
+| `rule.definition` | `line`, `column` | `the rule cannot be read (line {line}, column {column})` |
+| `rule.furniture_blocked` | `within`, `station` | `the platform has no free place within {within:.1f} m of station {station:.1f} m` |
+| `rule.inputs` | `design`, `side`, `limit`, `ref` | `the inputs of '{design}' are not valid: name one range per track, and the tracks far enough apart \|\| the side is 1 (left) or -1 (right), not {side} \|\| a rule places at most {limit} objects \|\| the rule's reference '{ref}' does not name the rule` |
+| `rule.limit_missing` | `mode`, `name` | `the active rule pack of '{mode}' does not define '{name}', which the rule reads` |
+| `rule.limits_inconsistent` | `limit` | `the limits of the rule pack contradict each other at '{limit}'` |
+| `rule.mast_blocked` | `station` | `the support at {station:.3f} m stands in an object, and no move within the span rule frees it` |
+| `rule.mast_moved` | `from`, `design`, `to` | `the support at {from:.3f} m on '{design}' stood in an object and was moved to {to:.3f} m` |
+| `rule.mode` | `design`, `mode` | `the mode of '{design}' does not suit the rule \|\| the rule does not serve the mode '{mode}'` |
+| `rule.no_intersection` | `road`, `rail`, `station`, `design` | `the road '{road}' does not cross the rail '{rail}' within its range \|\| the section line at {station:.3f} m on '{design}' does not meet the second track` |
+| `rule.not_available` | `kind` | `the rule kind '{kind}' is not available yet` |
+| `rule.parameter` | `parameter` | `the rule does not take this value of '{parameter}'` |
+| `rule.platform_missing` | `design` | `no platform placed by a rule stands on this side of '{design}' within the range` |
+| `rule.platform_too_narrow` | `width`, `needed` | `the platform is {width:.2f} m wide and the item needs {needed:.2f} m` |
+| `rule.range_too_short` | `length`, `limit` | `the range is {length} m long, shorter than the shortest span of {limit} m` |
+| `rule.refused` | — | `the rule refused its inputs when it ran again` |
+| `rule.role` | `role` | `the rule does not place '{role}', or it is not chosen what it places` |
+| `rule.signal_before_start` | `station`, `design`, `start`, `end` | `the signal would stand at {station:.3f} m, before the start of its track '{design}', which runs from {start:.3f} to {end:.3f} m` |
+| `rule.signal_type` | — | `only a signals rule names a signal type` |
+| `rule.span_below_min` | `station`, `span`, `limit` | `at station {station:.3f} m the curve allows a span of {span} m, under the shortest span of {limit} m \|\| the last spans before station {station:.3f} m cannot all be at least {limit} m` |
+| `rule.station_range` | `design`, `start`, `end` | `the range on '{design}' must lie from {start:.3f} to {end:.3f} m, its start before its end \|\| the range on '{design}' must start before it ends` |
+| `rule.texts` | — | `only a signs rule names its texts` |
+| `rule.too_large` | `bytes`, `limit` | `the rule is {bytes} bytes, over the cap of {limit}` |
+| `rule.track_missing` | `design` | `the design '{design}' is missing, or cannot be built` |
+| `rule.unit` | `parameter` | `the value of '{parameter}' has the wrong unit` |
+| `rule.unknown_kind` | `kind` | `'{kind}' is not a rule kind` |
+| `rule.unknown_limit` | `limit` | `'{limit}' is not a limit the rule can read` |
+| `rule.unknown_rule` | `ref` | `no layout rule is named '{ref}'` |
+| `rule.wrong_kind` | — | `the text is not a layout rule` |
+| `rules.refused` | — | `the rule pack is not valid` |
+| `run.not_coypu_comparable` | — | `the results cannot be compared with COYPU's bit for bit` |
+| `section.read_only` | — | `a built-in section, or one that the project does not hold, is read-only: duplicate it to edit it` |
+| `section.refused` | `line`, `column`, `sentence` | `the section is not valid (line {line}, column {column}): {sentence} \|\| the section is not valid` |
+| `speeds.not_computed` | — | `no speeds have been computed for this alignment: compute them first` |
+| `speeds.unconverged` | `tier`, `iterations` | `the cant design of tier {tier} did not converge after {iterations} iterations, so its speeds are provisional` |
+| `structure.alignment_missing` | — | `the structure's design was deleted` |
+| `structure.change` | — | `the change of the structure is not valid` |
+| `structure.definition` | `line`, `column`, `detail` | `the structure family cannot be read (line {line}, column {column}): {detail}` |
+| `structure.family_missing` | — | `give the structure's family` |
+| `structure.form` | `kind`, `form` | `a {kind} is not of the form '{form}'` |
+| `structure.low_cover` | `cover_m`, `needed_m` | `the ground lies {cover_m:.2f} m above the crown; {needed_m:g} m is needed` |
+| `structure.mode` | `family`, `mode` | `'{family}' does not serve the mode {mode}` |
+| `structure.model_not_available` | — | `placing a structure from an imported model is not available yet` |
+| `structure.no_corridor` | — | `the structure needs the corridor: build the corridor` |
+| `structure.no_ground` | — | `there is no ground under a pier` |
+| `structure.no_track` | `alignment_id` | `no design '{alignment_id}' in the active variant, or it cannot be built` |
+| `structure.not_text` | — | `a structure family is text` |
+| `structure.parameter` | `name`, `value` | `'{name}' cannot be {value} \|\| '{name}' must be a finite number` |
+| `structure.parameter_missing` | `kind`, `name` | `a {kind} needs the parameter '{name}'` |
+| `structure.shape` | `shape` | `'{shape}' does not reach far enough: a deck must reach below the formation, a tunnel above the rail` |
+| `structure.shape_missing` | `kind`, `shape` | `a {kind} needs '{shape}'` |
+| `structure.station_outside` | — | `the structure's range is no longer on its track` |
+| `structure.station_range` | `start`, `end`, `s_from`, `s_to` | `the range must lie on the track, from {start:.3f} to {end:.3f} m \|\| the range must start before it ends ({s_from} m, {s_to} m)` |
+| `structure.too_long` | `spans`, `max_spans` | `the deck needs {spans} spans; the family allows {max_spans}` |
+| `structure.too_short` | `length` | `the range must be longer than the two ends of the structure, {length} m` |
+| `structure.unknown_family` | `ref` | `no structure family '{ref}'` |
+| `structure.unknown_parameter` | `family`, `name` | `'{family}' has no parameter '{name}'` |
+| `structure.unknown_structure` | `id` | `no structure '{id}' in the active variant` |
+| `topology.dangling_end` | `link`, `node` | `the link {link} ends at {node}, which is not in the network` |
+| `topology.dangling_start` | `link`, `node` | `the link {link} starts at {node}, which is not in the network` |
+| `topology.degree_mismatch` | `kind`, `node`, `degree`, `expected` | `the {kind} node {node} joins {degree} links; it should join {expected}` |
+| `topology.duplicate_id` | `id` | `the id '{id}' is used twice in the network` |
+| `topology.ends_not_joined` | `node`, `other`, `gap_m` | `the ends {node} and {other} are {gap_m} m apart: they are not joined` |
+| `topology.issue` | `message` | `topology: {message}` |
+| `topology.junction_flagged` | `junction`, `reason` | `the junction '{junction}' is flagged: {reason}` |
+| `topology.station_outside` | `link`, `alignment` | `the link {link} runs outside its design '{alignment}'` |
+| `topology.undeclared_junction` | `node`, `degree` | `the node {node} joins {degree} links but is no junction` |
+| `topology.unknown_mode` | `mode` | `there is no network of the mode '{mode}'` |
+| `topology.zero_length` | `link` | `the link {link} has no length` |
+
+## coypu_server, sentences still raised as plain English
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `app.capture_busy` | — | `a capture is already running; ask again when it has finished` |
+| `app.no_answer` | — | `the app did not answer` |
+| `app.read_only_changes` | `name` | `this connection is read-only; '{name}' changes state` |
+| `archive.not_coypu` | — | `not a COYPU project file` |
+| `archive.vehicle` | `index`, `name` | `vehicle {index} ({name}): archive settings has trainParam but no trainMaxSpeed/trainBrakeDecel` |
+| `context.drape_failed` | `kind`, `reason` | `context drape failed: {kind}: {reason}` |
+| `context.index_failed` | `kind`, `reason` | `context index failed: {kind}: {reason}` |
+| `context.kind_unknown` | `kind` | `'{kind}' is not a context kind (buildings, vegetation, water or models)` |
+| `context.mesh_failed` | `kind`, `reason` | `context mesh failed: {kind}: {reason}` |
+| `csv.empty` | `path` | `{path}: kinematics CSV is empty` |
+| `csv.no_rows` | `path` | `{path}: kinematics CSV has a header but no data rows` |
+| `csv.no_time` | `path` | `{path}: kinematics CSV has no time data; cannot normalise without a time axis` |
+| `design.csv_new_needs_pis` | — | `a new design needs pis_path` |
+| `design.csv_paths` | — | `give pis_path, vpis_path or both` |
+| `design.ends_not_deleted` | — | `the start and end points cannot be deleted` |
+| `design.line_speed` | `limit`, `value` | `a line speed must be above 0 and at most {limit:g} km/h, got {value:g}` |
+| `design.lost_reference` | `name` | `'{name}' has lost its reference` |
+| `design.no_pi` | `pi` | `PI {pi} does not exist` |
+| `design.no_vpi` | `vpi` | `VPI {vpi} does not exist` |
+| `design.pi_insert_range` | `last`, `pi` | `a PI can be inserted at 1..{last}, not {pi}` |
+| `design.points_not_finite` | — | `every point needs finite coordinates` |
+| `design.vpi_ends_not_deleted` | — | `the start and end VPIs cannot be deleted` |
+| `design.vpi_insert_range` | `last`, `vpi` | `a VPI can be inserted at 1..{last}, not {vpi}` |
+| `file.archive_no_alignments` | — | `embedded LandXML carries no <Alignment> elements` |
+| `file.archive_no_landxml` | — | `archive carries no embedded assets/*.xml LandXML` |
+| `file.cannot_read` | `reason` | `the file cannot be read: {reason}` |
+| `file.missing` | `path` | `no such file: {path}` |
+| `file.no_alignments` | — | `file carries no <Alignment> elements` |
+| `file.no_crs` | — | `file carries no CRS; pass crs` |
+| `file.not_found_quoted` | `name` | `no such file: '{name}'` |
+| `formula.add_units` | `left`, `right` | `addition needs equal dimensions, found {left} and {right}` |
+| `formula.angle_unit` | `name` | `{name} needs an angle: write 30 deg or 0.52 rad, not a bare number` |
+| `formula.arguments` | `name`, `expected`, `count` | `'{name}' takes {expected} argument(s), found {count}` |
+| `formula.attribute` | — | `attribute access is not allowed` |
+| `formula.branch_units` | `left`, `right` | `the branches of 'if' need equal dimensions, found {left} and {right}` |
+| `formula.branches` | — | `both branches of 'if' must be values, or both conditions` |
+| `formula.chained` | — | `comparisons cannot be chained; join them with 'and'` |
+| `formula.character` | `char` | `the character {char} is not allowed` |
+| `formula.clamp` | — | `clamp needs its lower bound not above its upper bound` |
+| `formula.compare_units` | `left`, `right` | `a comparison needs equal dimensions, found {left} and {right}` |
+| `formula.condition_needed` | `operator` | `'{operator}' needs a condition, found a value` |
+| `formula.convert` | `found`, `unit`, `expected` | `cannot express {found} in '{unit}' of {expected}` |
+| `formula.division` | — | `division by zero` |
+| `formula.empty` | — | `the expression is empty` |
+| `formula.equality` | — | `use '==' for equality` |
+| `formula.expected` | `expected`, `found` | `expected '{expected}', found {found}` |
+| `formula.exponent` | `found` | `an exponent must be dimensionless, found {found}` |
+| `formula.function` | `name` | `the function '{name}' is not allowed` |
+| `formula.no_value` | — | `the expression has no value` |
+| `formula.not_condition` | — | `the expression is a value, not a condition` |
+| `formula.not_finite` | — | `the result is not a finite number` |
+| `formula.not_table` | `table` | `'{table}' is not a table` |
+| `formula.number_range` | — | `the number is out of range` |
+| `formula.percent` | — | `'%' after a number marks a percentage; there is no modulus operator` |
+| `formula.ratio` | — | `a ratio is written 1:n` |
+| `formula.ratio_number` | — | `a ratio is written 1:n, with n a plain number` |
+| `formula.ratio_positive` | — | `n in a ratio 1:n must be positive and not too small` |
+| `formula.root` | — | `the square root of a negative quantity is not real` |
+| `formula.step` | — | `the rounding step must be positive` |
+| `formula.string_only_key` | — | `a string is allowed only as a table key, as in name["key"]` |
+| `formula.table_entry` | `table`, `entry` | `table '{table}' has no entry "{entry}"` |
+| `formula.table_read` | `name`, `again` | `'{name}' is a table; read an entry as {again}["key"]` |
+| `formula.too_deep` | `limit` | `the expression nests deeper than {limit} levels` |
+| `formula.too_long` | `limit` | `the expression has more than {limit} nodes` |
+| `formula.unit` | `unit` | `unknown unit '{unit}'` |
+| `formula.units` | `operation`, `left`, `right` | `{operation} needs equal dimensions, found {left} and {right}` |
+| `formula.unknown_name` | `name` | `unknown name '{name}'` |
+| `formula.values_needed` | `operator` | `'{operator}' needs values, found a condition` |
+| `formula.whole_power` | — | `a dimensioned quantity can only be raised to a whole power` |
+| `history.no_entry` | `seq` | `the history has no entry {seq}` |
+| `history.no_redo` | — | `there is nothing to redo` |
+| `history.no_undo` | — | `there is nothing to undo` |
+| `history.not_by_command` | `label`, `verb` | `'{label}' cannot be {verb}: it was not made by a command, and undoing it is not supported yet` |
+| `history.not_recorded` | `reason` | `could not record the change: {reason}` |
+| `history.step_failed` | `reason` | `could not step the history: {reason}` |
+| `history.working_copy` | `reason` | `could not write the working copy: {reason}` |
+| `image.bands` | `count` | `the image has {count} bands; only 1 (grey), 3 (RGB) and 4 (RGBA) can be imported` |
+| `image.crs` | — | `the image cannot be transformed into the project CRS` |
+| `image.depth` | `kind` | `the image holds {kind} samples; only 8-bit (uint8) imagery can be imported` |
+| `image.krovak` | — | `an image with positive Krovak coordinates (X south, Y west) cannot be read; give it as East-North (negative) EPSG:5514 values` |
+| `image.no_georeference` | — | `the image is not georeferenced` |
+| `image.north_up` | — | `only north-up images (no rotation, rows running south) can be imported` |
+| `image.palette` | — | `the image uses an indexed-colour palette; convert it to RGB` |
+| `image.too_large` | `count`, `limit` | `the requested image area holds {count} pixels (limit {limit}); set a coarser display_resolution_m or a clip to import less` |
+| `import.clip_empty` | — | `the clip region is empty` |
+| `import.could_not` | `name`, `reason` | `could not import '{name}': {reason}` |
+| `import.crs_not_horizontal` | `what` | `{what} must be a horizontal 2D CRS (projected or geographic)` |
+| `import.crs_not_understood` | `what`, `text` | `{what} '{text}' is not a coordinate reference system pyproj understands` |
+| `import.failed` | `kind`, `reason` | `import failed: {kind}: {reason}` |
+| `import.formats_differ` | `names` | `the files are of different formats ({names}); import one format at a time` |
+| `import.from_provider` | — | `attribution and licence come from the provider` |
+| `import.no_path` | — | `no path given` |
+| `import.no_transformation` | `source`, `reason` | `cannot transform from {source} to the project CRS: {reason}` |
+| `import.path_given_twice` | `path` | `path '{path}' is given twice` |
+| `import.path_twice` | — | `'paths' lists a path twice` |
+| `import.paths_empty` | — | `'paths' must not be empty` |
+| `import.reader_kind` | `reader`, `kind` | `reader '{reader}' does not read {kind} sources` |
+| `landxml.curve_points` | `index` | `Curve {index} needs Center and End points` |
+| `landxml.name_control` | `where` | `{where} has a control character (tab, newline or another code below 0x20), which LandXML cannot carry unchanged; rename it` |
+| `landxml.no_end` | `index` | `Line {index} has no End point` |
+| `landxml.no_start` | `index`, `kind` | `element {index} ({kind}) has no Start point` |
+| `landxml.spiral_heading` | `index` | `Spiral {index} has neither a PI nor a continuous predecessor to take its heading from` |
+| `landxml.spiral_length` | `index` | `Spiral {index} has no length` |
+| `model.attribution` | — | `a model needs its attribution` |
+| `model.failed` | `name`, `reason` | `the import of '{name}' failed in its worker: {reason}` |
+| `model.licence` | — | `a model needs its licence` |
+| `model.no_mesh` | `name` | `the import of '{name}' returned no mesh blob` |
+| `model.not_held` | `model` | `the project holds no imported model '{model}'` |
+| `model.path` | — | `the model's path must be absolute` |
+| `model.text_length` | `licence`, `attribution` | `a licence has at most {licence} characters and an attribution {attribution}` |
+| `object.is_context` | `object_id` | `'{object_id}' is a context object: only design objects take this` |
+| `object.none_given` | — | `give at least one object` |
+| `object.twice` | — | `an object is listed more than once` |
+| `open.cannot_open` | `name`, `reason` | `'{name}' cannot be opened: {reason}` |
+| `open.cannot_read` | `name`, `reason` | `could not read '{name}': {reason}` |
+| `open.damaged_reports` | `name`, `reason` | `'{name}' is damaged: SQLite reports '{reason}'` |
+| `open.damaged_table` | `name`, `table` | `'{name}' is damaged: table '{table}' is missing` |
+| `open.damaged_unreadable` | `name` | `'{name}' is damaged: SQLite could not read it` |
+| `open.damaged_version` | `name` | `'{name}' is damaged: its schema version is not valid` |
+| `open.newer` | `name`, `version`, `limit` | `'{name}' was made by a newer COYPU Builder (schema {version}, this version reads up to {limit})` |
+| `open.no_reader` | `name`, `reader` | `'{name}' needs the reader '{reader}', which is not installed` |
+| `open.not_copied` | `name`, `reason` | `could not copy '{name}' into the project's working store: {reason}` |
+| `profile.too_many` | `stations`, `samples`, `station_limit`, `sample_limit` | `the profile needs {stations} stations and {samples} terrain samples; the limits are {station_limit} stations and {sample_limit} samples. Use a coarser spacing_m, a shorter station range or a coarser sample_spacing_m` |
+| `project.design_of_other_variant` | `design_id` | `design '{design_id}' belongs to another variant: activate that variant to use it` |
+| `project.no_crs_alignment` | — | `the project has no CRS, so its alignment cannot be written` |
+| `project.no_crs_export` | — | `the project has no CRS; set one before exporting` |
+| `project.no_crs_import` | — | `project has no CRS; import an alignment or open the project with a crs first` |
+| `project.no_working_copy` | — | `the project has no working copy` |
+| `project.nothing_to_change` | — | `nothing to change: give at least one field` |
+| `project.number_range` | — | `a number is out of range` |
+| `project.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
+| `project.unknown_design` | `design_id` | `unknown design_id '{design_id}'` |
+| `project.unknown_design_object` | `object_id` | `unknown design object '{object_id}'` |
+| `project.unknown_object` | `object_id` | `unknown object_id '{object_id}'` |
+| `project.unknown_run` | `run_id` | `unknown run_id '{run_id}'` |
+| `project.unknown_source` | `source_id` | `unknown source_id '{source_id}'` |
+| `project.unknown_stage` | `stage_id` | `unknown stage_id '{stage_id}'` |
+| `project.unknown_trainset` | `trainset_id` | `unknown trainset_id '{trainset_id}'` |
+| `project.unknown_variant` | `variant_id` | `unknown variant_id '{variant_id}'` |
+| `project.unknown_vehicle` | `vehicle_id` | `unknown vehicle_id '{vehicle_id}'` |
+| `raster.crs` | — | `the raster cannot be transformed into the project CRS` |
+| `raster.krovak` | — | `a raster with positive Krovak coordinates (X south, Y west) cannot be read; give it as East-North (negative) EPSG:5514 values` |
+| `raster.no_georeference` | — | `the raster is not georeferenced` |
+| `raster.north_up` | — | `only north-up rasters (no rotation, rows running south) can be imported` |
+| `raster.order` | — | `a raster is georeferenced by its own transform, which is east-north; coordinate_order 'NE' does not apply to it` |
+| `raster.too_large` | `count`, `limit` | `the requested raster area holds {count} cells (limit {limit}); set a clip to import less` |
+| `read.cityjson_empty` | `name` | `'{name}' has no CityObjects` |
+| `read.cityjson_version` | `name`, `version` | `'{name}' is CityJSON version {version}, and only versions 1.0 to 2.0 are read` |
+| `read.feature_vertices` | `count`, `limit` | `a feature has {count} vertices, more than the limit MAX_FEATURE_VERTICES = {limit}` |
+| `read.gpkg` | `name`, `reason` | `'{name}' is not a readable GeoPackage: {reason}` |
+| `read.gpkg_layer` | `layer` | `the file holds no feature layer named '{layer}'` |
+| `read.gpkg_no_layer` | `name` | `'{name}' holds no feature layer` |
+| `read.gpkg_slow` | `name`, `seconds` | `'{name}' took longer than {seconds:g} s to read; the file may be crafted` |
+| `read.image` | `name`, `reason` | `'{name}' is not a readable image: {reason}` |
+| `read.json` | `name`, `reason` | `'{name}' is not valid JSON: {reason}` |
+| `read.las` | `name`, `reason` | `'{name}' is not a readable LAS/LAZ file: {reason}` |
+| `read.nested` | `name`, `limit` | `'{name}' is nested deeper than {limit} levels` |
+| `read.no_features` | `name` | `'{name}' has no features list` |
+| `read.no_surface` | `name` | `'{name}' holds no <Surface> element` |
+| `read.not_cityjson` | `name` | `'{name}' is not a CityJSON file` |
+| `read.not_geojson` | `name` | `'{name}' is not a GeoJSON object` |
+| `read.not_geojson_kind` | `name` | `'{name}' is not a GeoJSON FeatureCollection or Feature` |
+| `read.not_osm` | `name` | `'{name}' is not an OpenStreetMap XML file: its root is not 'osm'` |
+| `read.raster` | `name`, `reason` | `'{name}' is not a readable raster: {reason}` |
+| `read.shp_bad` | `name`, `reason` | `'{name}' is not a readable shapefile: {reason}` |
+| `read.shp_cpg` | `name` | `the attribute text of '{name}' is not valid in the encoding its .cpg names` |
+| `read.shp_encoding` | `name`, `fallback` | `the attribute text of '{name}' is neither UTF-8 nor {fallback}, and no .cpg names its encoding` |
+| `read.shp_many` | `name`, `count`, `limit` | `'{name}' has {count} records, more than the limit MAX_FEATURES = {limit}` |
+| `read.shp_multipatch` | `name` | `'{name}' holds multipatch shapes, which are 3D solids and are not read` |
+| `read.shp_no_dbf` | `name` | `'{name}' has no .dbf beside it, and a shapefile needs one for its attributes` |
+| `read.source_vertices` | `count`, `limit` | `the source has {count} vertices, more than the limit MAX_VERTICES = {limit}` |
+| `read.surface_number` | `surface` | `surface '{surface}': a <P> holds a value that is not a number` |
+| `read.surface_points` | `surface` | `surface '{surface}': duplicate point ids` |
+| `read.too_large` | `name`, `size`, `limit` | `'{name}' is {size} bytes, more than the limit of {limit} bytes` |
+| `read.xml` | `name`, `reason` | `'{name}' is not well-formed XML: {reason}` |
+| `read.zip` | `name`, `reason` | `'{name}' is not a readable ZIP archive: {reason}` |
+| `read.zip_damaged` | `name`, `archive`, `reason` | `'{name}' in '{archive}' is damaged: {reason}` |
+| `read.zip_encrypted` | `name`, `archive` | `'{name}' in '{archive}' is encrypted` |
+| `read.zip_many` | `name`, `count`, `suffix`, `names` | `'{name}' holds {count} {suffix} files ({names}); a ZIP must hold exactly one, so import the files as separate paths` |
+| `read.zip_none` | `name`, `suffix` | `'{name}' holds no {suffix} file` |
+| `region.no_section` | `station` | `no section is assigned at station {station:g}` |
+| `region.order` | `label` | `{label} must start before it ends` |
+| `region.outside` | `label`, `start`, `end` | `{label} must lie on the alignment, from {start:g} to {end:g}` |
+| `region.overlap` | `label` | `{label} overlaps the region before it: regions run in station order` |
+| `region.target_needed` | `label`, `role` | `{label} needs the target '{role}' bound to an alignment` |
+| `region.target_not_alignment` | `label`, `role`, `bound` | `{label} binds '{role}' to '{bound}', which is not an alignment here` |
+| `region.transition_gap` | `label` | `the transition of {label} needs a region that ends where it starts` |
+| `region.transition_long` | `label` | `the transition of {label} is longer than the region` |
+| `region.transition_negative` | `label` | `the transition of {label} must be a length of at least 0` |
+| `region.transition_targets` | `label` | `the transition of {label} needs the same target bindings as the region before it` |
+| `region.wall_side` | — | `a wall stands on side 1 (left) or -1 (right)` |
+| `rules.note_length` | `limit`, `count` | `a note holds at most {limit} characters, got {count}` |
+| `rules.too_many` | `limit` | `a project holds at most {limit} rule packs` |
+| `rules.wrong_mode` | `name`, `modes`, `mode` | `the pack '{name}' covers {modes}, not '{mode}'` |
+| `run.catalogue_vehicle` | `vehicle` | `the catalogue has no vehicle '{vehicle}'` |
+| `run.catalogue_vehicle_key` | `vehicle` | `unknown catalogue vehicle '{vehicle}'` |
+| `run.landxml_empty` | — | `the LandXML text is empty, so there is no alignment to read` |
+| `run.names_no_alignment` | — | `the LandXML has no Alignment element, so there is no alignment to read` |
+| `run.no_elements` | — | `the alignment has no Line, Spiral or Curve element, so the engines have no track to design` |
+| `run.no_radius` | `what`, `station` | `{what} at station {station:g} m is missing, so the element has no radius` |
+| `run.no_speeds` | `alignment_id` | `no speeds have been computed for alignment '{alignment_id}'; compute them first` |
+| `run.no_vehicle` | — | `no vehicle of the project can run: add a trainset, or import a COYPU archive with its vehicles` |
+| `run.one_tier` | — | `at least one speed tier is needed` |
+| `run.one_vehicle` | — | `at least one vehicle is needed to run the engines` |
+| `run.span` | `span`, `limit` | `the horizontal span is {span:g} km, more than the {limit:g} km the port accepts; COYPU's result for such an alignment is undefined` |
+| `run.stations_fall` | `start`, `end` | `the element starts fall from {start:g} m to {end:g} m, so the stations do not increase; COYPU's result for such an alignment is undefined` |
+| `run.stop_fields` | — | `a stop needs a station in km and a dwell time in seconds` |
+| `run.units` | `count` | `units must be >= 1, got {count}` |
+| `save.changed_in_store` | `name` | `'{name}' changed in the working store since it was imported, so it was not written` |
+| `save.failed` | `name`, `reason` | `could not save '{name}': {reason}` |
+| `save.folder_missing` | `path` | `the folder of '{path}' does not exist` |
+| `save.folder_read_only` | `name` | `could not save '{name}': this folder cannot be written` |
+| `save.held_name` | `name`, `reason` | `'{name}' cannot be held in a project file: {reason}` |
+| `save.held_suffix` | `name`, `accepted` | `'{name}' cannot be held in a project file: rename it to end in one of {accepted}` |
+| `save.is_folder` | `path` | `'{path}' is a folder; give a file name` |
+| `save.lock_busy` | `name` | `could not save '{name}': its lock is being written by another process` |
+| `save.no_folder` | `path` | `no such folder: {path}` |
+| `save.no_working_copy` | `name` | `'{name}' has no working copy to save` |
+| `save.not_saved_yet` | — | `the project has not been saved yet; give a path` |
+| `save.open_elsewhere` | `name`, `holder` | `could not save '{name}': it is open for editing by {holder}` |
+| `save.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
+| `save.refused` | `reason` | `could not save: {reason}` |
+| `save.suffix` | `suffix`, `name` | `the project file must end in {suffix}, got '{name}'` |
+| `save.too_many_sources` | `limit` | `could not save: a project file holds at most {limit} sources` |
+| `section.built_in_read_only` | — | `a built-in section is read-only: duplicate it to edit it` |
+| `section.component_differs` | `name`, `first`, `second` | `component '{name}' is built differently in '{first}' and '{second}', so they cannot blend over a transition: insert a region of its own instead` |
+| `section.component_missing` | `name`, `first`, `second` | `component '{name}' exists in '{first}' but not in '{second}', so the two cannot blend over a transition: insert a region of its own instead` |
+| `section.daylights_differ` | `first`, `second` | `the daylights of '{first}' and '{second}' are built differently, so the two cannot blend over a transition: insert a region of its own instead` |
+| `section.no_corridor` | `design_id` | `no corridor is built for design '{design_id}': build it with corridor.build` |
+| `section.no_parameter` | `section`, `name` | `'{section}' has no parameter '{name}' to override` |
+| `section.not_finite` | `what`, `section` | `{what} of '{section}' is not finite` |
+| `section.not_held` | — | `the project does not hold this section: duplicate it to edit it` |
+| `section.one_daylight` | `first`, `second` | `only one of '{first}' and '{second}' has a daylight, so they cannot blend over a transition: insert a region of its own instead` |
+| `section.override_unit` | `name`, `found`, `expected` | `the override of '{name}' is {found}, but the parameter is {expected} (a unit error)` |
+| `section.override_unknown` | `name`, `other` | `the override of '{name}' names '{other}', which is not a parameter` |
+| `section.override_wrong` | `name`, `reason` | `the override of '{name}': {reason}` |
+| `section.parameter_wrong` | `name`, `section`, `reason` | `parameter '{name}' of '{section}': {reason}` |
+| `section.sweep_many` | `count`, `limit` | `the sweep needs {count} sections; the limit is {limit}. Use a coarser spacing_m or a shorter station range` |
+| `section.unit` | `what`, `section`, `found`, `expected` | `{what} of '{section}' is {found}, not {expected} (a unit error)` |
+| `service.attempts` | `server`, `status`, `attempts` | `{server}: HTTP {status} after {attempts} attempts; the fetch failed` |
+| `service.copernicus` | `reason` | `Copernicus DEM: {reason}` |
+| `service.cuzk` | `reason` | `ČÚZK download service: {reason}` |
+| `service.http_feature` | `server`, `status` | `{server}: HTTP {status} for a feature request` |
+| `service.http_query` | `server`, `status` | `{server}: HTTP {status} for a query` |
+| `service.many_boxes` | `count`, `edge`, `limit` | `the clip needs {count} boxes of {edge:g} m, more than the limit of {limit} requests a fetch; use a smaller clip` |
+| `service.many_ortho_sheets` | `count`, `limit` | `the clip selects {count} ČÚZK orthophoto sheets, more than the {limit} one import reads; use a smaller clip` |
+| `service.many_sheets` | `count`, `limit` | `the clip selects {count} ČÚZK sheets, more than the {limit} one import reads; use a smaller clip` |
+| `service.many_tiles` | `count`, `limit` | `the clip touches {count} Copernicus tiles, more than the {limit} one import reads; use a smaller clip` |
+| `service.no_ortho_sheet` | — | `no ČÚZK orthophoto sheet overlaps the clip region` |
+| `service.no_sheet` | — | `no ČÚZK sheet overlaps the clip region` |
+| `service.no_tile` | — | `no Copernicus DEM tile covers the clip region (open water has none)` |
+| `service.not_json` | `server` | `{server}: the response is not JSON` |
+| `service.slow` | `what`, `seconds` | `{what}: the response took longer than {seconds:g} s to read; refused` |
+| `service.wmts_crs` | `crs`, `project_crs`, `again` | `the ČÚZK orthophoto is in {crs}; this project is in {project_crs}, so create the project in {again}` |
+| `source.about_copernicus` | — | `Free worldwide heights on a grid of about 30 m. They follow treetops and rooftops, not bare ground, so use them only where better ground data is missing.` |
+| `source.about_dmp1g` | — | `A surface model: buildings and vegetation included. It gives building and canopy heights, and bare-ground queries skip it. Czech Republic only.` |
+| `source.about_dmr4g` | — | `A 5 m grid of bare-ground heights, downloaded one map sheet at a time. Czech Republic only.` |
+| `source.about_dmr5g` | — | `Bare-ground height points from the Czech national laser scan, downloaded one map sheet at a time. Czech Republic only.` |
+| `source.about_photo_sheets` | — | `Aerial photos of the Czech Republic, downloaded one map sheet at a time for offline work. Large: check the size first.` |
+| `source.about_photo_stream` | — | `Aerial photos of the Czech Republic, streamed tile by tile while you look at them. Nothing is downloaded in advance.` |
+| `source.file_missing` | `name` | `'{name}' is not available: its file is missing` |
+| `source.no_hidden_layers` | — | `hidden_layers is for a base map, and this is not one` |
+| `source.no_layer` | `name`, `layer` | `'{name}' has no layer named '{layer}'` |
+| `source.no_override` | `object_id`, `kind` | `'{object_id}' is an object of a {kind} source, which takes no override` |
+| `source.not_a_base_map` | `source_id` | `'{source_id}' is not a base map` |
+| `source.only_buildings` | — | `only a building has a height to override` |
+| `source.text_control` | `field` | `{field} must not hold a control character, a line or paragraph separator, or a bidirectional control character` |
+| `source.text_length` | `field`, `minimum`, `maximum`, `count` | `{field} must be {minimum} to {maximum} characters, got {count}` |
+| `source.text_visible` | `field` | `{field} must hold at least one visible character` |
+| `source.tile_too_dense` | `name`, `size`, `limit` | `{name} would need {size} bytes, more than the limit of {limit} bytes (15 MiB); the source is too dense for one tile` |
+| `source.too_many_overrides` | `limit` | `the project holds {limit} context overrides, the most it keeps; clear one first` |
+| `stage.date` | `field`, `value` | `{field} must be a date as YYYY-MM-DD, got '{value}'` |
+| `stage.end_before_start` | — | `planned_end is before planned_start` |
+| `stage.holds_objects` | `name`, `count` | `stage '{name}' holds {count} objects: give reassign_to, another stage or null` |
+| `stage.reassign_self` | — | `reassign_to must name another stage` |
+| `station.below` | `start`, `end` | `station_from must be below station_to, got {start} and {end}` |
+| `station.none_in_range` | — | `the range holds no station at this spacing` |
+| `station.not_finite` | — | `every station must be a finite number` |
+| `station.order` | — | `station_from must not exceed station_to` |
+| `station.outside` | `start`, `end` | `stations must lie in the alignment, from {start} to {end}` |
+| `station.spacing_least` | `limit`, `spacing` | `spacing_m must be at least {limit:g} m, got {spacing:g}` |
+| `survey.too_few` | `name`, `count`, `limit` | `the survey '{name}' has {count} point(s) inside the import; a survey needs at least {limit} to make a surface` |
+| `survey.too_many` | `limit` | `the survey has more than {limit:,} points after the clip` |
+| `terrain.build_failed` | `kind`, `reason` | `terrain build failed: {kind}: {reason}` |
+| `terrain.collinear` | — | `the points are collinear or otherwise cannot be triangulated` |
+| `terrain.revision_old` | `revision` | `terrain revision {revision} is out of date; list the tiles again` |
+| `terrain.three_points` | `count` | `a TIN needs at least 3 distinct points, got {count}` |
+| `terrain.too_sparse` | `limit` | `no triangle is inside the clip with all edges within {limit:g} m; the points are too sparse` |
+| `variant.last_one` | — | `a project keeps at least one variant, so this one stays` |
+| `variant.name_taken` | `name` | `a variant named '{name}' already exists in this project` |
+| `variant.preferred` | `name` | `'{name}' is the preferred variant: make another variant preferred first` |
+| `vehicle.no_brake` | `path` | `{path}: vehicle CSV has no Meta 'brakeDecelMs2' row` |
+| `vehicle.no_data` | `name` | `vehicle {name} has no traction, resistance or mass data to run` |
+| `vehicle.no_mass` | `path` | `{path}: vehicle CSV supplies no mass (neither Meta 'massTonnes' nor Param)` |
+| `vehicle.no_speed` | `path` | `{path}: vehicle CSV has no Meta 'maxSpeedKmh' row` |
+
+## coypu_server, steps of the history
+
+| Key | Arguments | English template |
+| --- | --- | --- |
+| `step.alignment.update` | — | `Set alignment profile` |
+| `step.alignment.update.rename` | — | `Rename alignment` |
+| `step.cable.add` | `name` | `Add the cable {name}` |
+| `step.cable.add.unnamed` | — | `Add the cable` |
+| `step.cable.add_route` | — | `Add a cable route` |
+| `step.cable.connect` | — | `Connect objects to a cabinet` |
+| `step.cable.delete` | — | `Delete cables` |
+| `step.cable.set` | — | `Change a cable` |
+| `step.cable.set_route` | — | `Change a cable route` |
+| `step.camera_path.create` | `name` | `Add a camera path '{name}'` |
+| `step.camera_path.delete` | — | `Delete a camera path` |
+| `step.camera_path.set` | `name` | `Change the camera path '{name}'` |
+| `step.catalogue.import` | — | `Import a catalogue definition` |
+| `step.catalogue.import_pack` | — | `Import a catalogue pack` |
+| `step.checks.note` | — | `Note an issue` |
+| `step.context.override` | — | `Edit a context object` |
+| `step.design.add_parallel` | — | `Add a parallel track` |
+| `step.design.create` | `name` | `Create design {name}` |
+| `step.design.create_from_points` | `name` | `Draw design {name}` |
+| `step.design.delete` | — | `Delete a design` |
+| `step.design.derive` | — | `Derive a design from an import` |
+| `step.design.detach` | — | `Detach a parallel track` |
+| `step.design.edit` | — | `Edit design: edit` |
+| `step.design.edit.delete_pi` | — | `Edit design: Delete PI` |
+| `step.design.edit.delete_vpi` | — | `Edit design: Delete VPI` |
+| `step.design.edit.insert_pi` | — | `Edit design: Insert PI` |
+| `step.design.edit.insert_vpi` | — | `Edit design: Insert VPI` |
+| `step.design.edit.move_pi` | — | `Edit design: Move PI` |
+| `step.design.edit.move_vpi` | — | `Edit design: Move VPI` |
+| `step.design.edit.set_cant` | — | `Edit design: Set cant` |
+| `step.design.edit.set_radius` | — | `Edit design: Set radius` |
+| `step.design.edit.set_transition` | — | `Edit design: Set transition` |
+| `step.design.edit.set_vertical_radius` | — | `Edit design: Set vertical radius` |
+| `step.design.from_line` | `layer` | `Design from a drawn line on {layer}` |
+| `step.design.import_csv` | — | `Import a design from CSV` |
+| `step.design.import_csv.into` | — | `Import PIs and VPIs from CSV` |
+| `step.design.set_line_speed` | — | `Set the line speed` |
+| `step.design.set_parallel_extent` | — | `Set the extent of a track` |
+| `step.design.set_parallel_extent.whole` | — | `Make a track whole` |
+| `step.design.set_spacing_rule` | — | `Set the spacing of a track` |
+| `step.design.set_track_use` | — | `Set the track category` |
+| `step.drawing.generate_set` | `name` | `Generate the drawing set '{name}'` |
+| `step.drawing.generate_set.again` | `name` | `Regenerate the drawing set '{name}'` |
+| `step.drawing.import_definition` | — | `Import a drawing definition` |
+| `step.entity.set_ifc` | — | `Set the IFC class` |
+| `step.entity.set_ifc.clear` | — | `Clear the IFC class` |
+| `step.entity.set_props` | — | `Edit an object's properties` |
+| `step.entity.set_stage` | — | `Assign objects to a stage` |
+| `step.entity.set_status` | — | `Set an object's status` |
+| `step.entity.set_wbs` | — | `Assign design objects to a WBS node` |
+| `step.generator.create` | `kind`, `ref` | `Create {kind} of {ref}` |
+| `step.generator.create.rule` | `rule` | `Create rule {rule}` |
+| `step.generator.delete` | — | `Delete a generator` |
+| `step.generator.set` | — | `Change a generator` |
+| `step.import.coypu` | — | `Import COYPU project` |
+| `step.import.ifc_alignments` | — | `Import IFC alignments` |
+| `step.import.kinematics` | — | `Import kinematics` |
+| `step.import.landxml` | — | `Import LandXML` |
+| `step.import.run` | — | `Import a source` |
+| `step.junction.delete` | — | `Delete a junction` |
+| `step.junction.family_import` | — | `Import a junction family` |
+| `step.junction.place` | `family` | `Place junction {family}` |
+| `step.junction.set` | — | `Change a junction` |
+| `step.label.add` | `text` | `Add the label '{text}'` |
+| `step.label.delete` | — | `Delete a label` |
+| `step.label.set` | `text` | `Change the label '{text}'` |
+| `step.material.import` | — | `Import a material` |
+| `step.material.remove` | — | `Remove a material` |
+| `step.material.set` | — | `Change a material` |
+| `step.material.use` | `name` | `Set the material of {name}` |
+| `step.model.make_item` | `name` | `Make the item {name} of a model` |
+| `step.object.delete` | `count` | `Delete {count} object(s)` |
+| `step.object.move` | `count` | `Move {count} object(s)` |
+| `step.object.place` | `name` | `Place {name}` |
+| `step.object.set` | — | `Set an object's parameters` |
+| `step.object.set_material` | — | `Set an object's material` |
+| `step.pricelist.import` | — | `Import a price list` |
+| `step.pricelist.set_active` | — | `Set the active price list` |
+| `step.project.set_setting` | — | `Change a project setting` |
+| `step.reference.set_info` | — | `Change a source's container fields` |
+| `step.review.comment` | — | `Comment on a review topic` |
+| `step.review.create` | — | `Add a review topic` |
+| `step.review.delete` | — | `Delete review topics` |
+| `step.review.import_bcf` | — | `Import a BCF archive` |
+| `step.review.update` | — | `Update a review topic` |
+| `step.rules.import` | — | `Import a rule pack` |
+| `step.rules.import_gauge` | — | `Import a gauge` |
+| `step.rules.set_active` | — | `Set the active rule pack` |
+| `step.run_plan.remove` | — | `Delete a service plan` |
+| `step.run_plan.set` | `name` | `Set the service plan '{name}'` |
+| `step.section.assign` | — | `Assign sections` |
+| `step.section.assign.clear` | — | `Clear the sections` |
+| `step.section.duplicate` | — | `Duplicate a section` |
+| `step.section.replace_text` | — | `Edit a section as text` |
+| `step.section.update_parameters` | — | `Set section parameters` |
+| `step.sheet.create` | `title` | `Add a sheet '{title}'` |
+| `step.sheet.delete` | — | `Delete a sheet` |
+| `step.sheet.reorder` | — | `Reorder the sheets of a set` |
+| `step.sheet.set` | — | `Change a sheet` |
+| `step.sheet_set.create` | `name` | `Add a sheet set '{name}'` |
+| `step.sheet_set.delete` | — | `Delete a sheet set` |
+| `step.sheet_set.set` | — | `Change a sheet set` |
+| `step.sheet_set.set_title_block` | — | `Fill a sheet set's title block` |
+| `step.source.remove` | — | `Remove a source` |
+| `step.source.update` | — | `Change source licence or attribution` |
+| `step.source.update.hide` | — | `Hide source` |
+| `step.source.update.opacity` | — | `Change opacity` |
+| `step.source.update.rename` | — | `Rename source` |
+| `step.source.update.show` | — | `Show source` |
+| `step.source.update.surface_model` | — | `Change surface model` |
+| `step.stage.create` | — | `Add a stage` |
+| `step.stage.delete` | — | `Delete a stage` |
+| `step.stage.reorder` | — | `Reorder the stages` |
+| `step.stage.update` | — | `Edit a stage` |
+| `step.structure.delete` | `count` | `Delete {count} structure(s)` |
+| `step.structure.place` | `name` | `Place {name}` |
+| `step.structure.place.unnamed` | — | `Place a structure` |
+| `step.structure.set` | — | `Change a structure` |
+| `step.timetable.delete` | — | `Delete a timetable` |
+| `step.timetable.edit` | — | `Change a timetable's lines` |
+| `step.timetable.import` | — | `Import a timetable` |
+| `step.timetable.set` | `name` | `Set the timetable '{name}'` |
+| `step.timetable.to_plan` | — | `Make a service plan of a timetable` |
+| `step.trainset.create` | — | `Add a trainset` |
+| `step.trainset.set_livery` | — | `Change a livery` |
+| `step.variant.create` | — | `Create a variant` |
+| `step.variant.delete` | — | `Delete a variant` |
+| `step.variant.rename` | — | `Rename a variant` |
+| `step.variant.set_note` | — | `Edit a variant's note` |
+| `step.variant.set_preferred` | — | `Make a variant preferred` |
+| `step.viewport.add` | — | `Add a viewport` |
+| `step.viewport.delete` | — | `Delete a viewport` |
+| `step.viewport.set` | — | `Change a viewport` |
+| `step.wbs.apply_template` | — | `Apply a WBS template` |
+| `step.wbs.create` | — | `Add a WBS node` |
+| `step.wbs.delete` | — | `Delete a WBS node` |
+| `step.wbs.move` | — | `Move a WBS node` |
+| `step.wbs.update` | — | `Rename a WBS node` |

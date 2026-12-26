@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Final
 
@@ -23,7 +23,7 @@ from coypu_design.cost.pricelist import PriceList
 from coypu_design.quantities.compare import Comparison
 from coypu_design.quantities.group import NO_STATION, UNASSIGNED, Key, group
 from coypu_design.quantities.records import QuantityResult
-from coypu_io_reports.labels import ENGLISH, tr
+from coypu_io_reports.labels import CS_WORDS, ENGLISH, tr
 
 SECTIONS: Final = ("summary", "quantities", "estimate", "unpriced", "compare", "records", "parcels")
 """Every section, in the order a report holds them."""
@@ -93,11 +93,30 @@ class ReportTable:
 @dataclass(frozen=True)
 class ReportSection:
     """One section of `SECTIONS`: its key (the sheet's name and the CSV file's suffix), its title in the
-    report's language, and its tables."""
+    report's language, its tables, and the name of its sheet where that is not the key (T-315: in Czech)."""
 
     key: str
     title: str
     tables: tuple[ReportTable, ...]
+    sheet: str = ""
+
+
+def _in_words(section: ReportSection, locale: str) -> ReportSection:
+    """`section` with the words among its values in Czech (`CS_WORDS`), and its sheet named by its title."""
+    if locale == ENGLISH:
+        return section
+    tables = []
+    for table in section.tables:
+        words = [CS_WORDS.get(column.key.rsplit(".", 1)[-1], {}) for column in table.columns]
+        rows = tuple(
+            tuple(
+                known.get(cell, cell) if known and isinstance(cell, str) else cell
+                for known, cell in zip(words, row, strict=True)
+            )
+            for row in table.rows
+        )
+        tables.append(replace(table, rows=rows))
+    return replace(section, tables=tuple(tables), sheet=section.title)
 
 
 @dataclass(frozen=True, eq=False)
@@ -613,4 +632,4 @@ def build_sections(
             built.append(_parcels(parcels, locale))
         else:
             built.append(_records(result, locale))
-    return tuple(built)
+    return tuple(_in_words(section, locale) for section in built)

@@ -62,6 +62,15 @@ edit the roadmap, do not edit other task files, and do not invent scope.
    parse: write `TranslationServer.translate("...")` (or `TranslationServer.translate_plural(...)` for a count), the call
    `tr()` wraps. The two tools read both forms.
 
+   **A new backend message, in one step (T-315).** Put its key and its English in a table of the backend: `message_keys.py`
+   of the package that raises it, or for a command's name in History the label's line in
+   `coypu_server/history_steps.py`. Then run `tools/check_catalogue.py --update` (from `backend/`:
+   `uv run --no-sync python ../tools/check_catalogue.py --update`), and write the Czech in the entry it added to
+   `client/locale/cs_messages.po`, whose `msgid` is the key and whose comment is the English. `test_czech_messages.py` names
+   every key that has no Czech, every command without a step name, and every field the Czech lacks. The fields and their
+   formats are in ADR 0019 (amended 2026-12-26). A name from the user's data goes to its control through `DataText`,
+   never through `tr()`.
+
 ## How tasks run
 
 Adopted 2026-10-06; models reassigned 2026-10-17. Rule 5 is unchanged for workers.

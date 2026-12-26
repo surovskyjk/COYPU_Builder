@@ -210,7 +210,7 @@ func prepare(variants: Array[Dictionary], active: String, alignments: Array[Dict
 	for entry in variants:
 		if String(entry.get("id", "")) == active:
 			shown = _variant.item_count
-		_variant.add_item(String(entry.get("name", "")))
+		DataText.add_item(_variant, String(entry.get("name", "")))
 		_variant.set_item_metadata(_variant.item_count - 1, String(entry.get("id", "")))
 	if _variant.item_count == 0:
 		_variant.add_item(tr("The preferred variant"))

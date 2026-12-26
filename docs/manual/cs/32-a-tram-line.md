@@ -91,13 +91,13 @@ tramvajovém projektu nakreslit nelze. Předpis ho vytvoří krokem `design.crea
 Tam, kde každá kolej kříží ulici, umístěte křížení s ulicí: na kartě **Výhybky** (Junctions) zvolte
 `tram_street_crossing`, klikněte na **Křížení** a umístěte ho na kolej Track 1 v 347 m s příčnou ulicí jako
 druhou kolejí, potom na kolej Track 2 v 347 m (viz [Výhybky a křížení](21-junctions.md)). Každé převádí
-kolejnice své koleje přes 7,0 m širokou vozovku ulice, 3,535 m na každou stranu od křížení pod úhlem 81,9°. Pás
-ulice je ve 3D pohledu přerušen tam, kde leží kolejnice, podél ulice 1,269 m na každou stranu od každého
+kolejnice své koleje přes 7,0 m širokou vozovku ulice, 3,535 m na každou stranu od křížení pod úhlem 81,9°.
+Pás ulice je ve 3D pohledu přerušen tam, kde leží kolejnice, podél ulice 1,269 m na každou stranu od každého
 křížení. Přerušení bližší než 1 m se spojí, takže zde mají obě koleje jedno společné. Je vykresleno jako
 zpevněný panel ve výšce temene kolejnice, takže kolejnice jsou vidět přes celou ulici. Křížení s ulicí nemá
 výhybku ani srdcovku, a kontrola vzdálenosti spojení ho proto vynechává; chybou je jen tehdy, když se na své
 koleji překrývá s jiným spojením. Dvě ulice, které se kříží navzájem, spojení mít nemohou: hlavní kolej této
-rodiny musí být tramvajová, takže silnici odmítne s chybou `junction.mode_mismatch`.
+rodiny musí být tramvajová, takže komunikaci odmítne s chybou `junction.mode_mismatch`.
 
 ![Křížení s ulicí zblízka: koleje Track 1 a Track 2 křížící příčnou ulici, jejich kolejnice nad zpevněným panelem v místě, kde je pás ulice přerušen](../img/32-crossing.png)
 
@@ -145,12 +145,12 @@ porovnává návrhy téhož druhu dopravy.
 **Bez nástroje:** stejně jako příčnou ulici ji předpis vytvoří krokem `design.create_from_points`
 s `template: trolleybus`. V aplikaci se pak poloměr a přechodnice nastaví jako v bloku 2.
 
-Silnici i trolejbusovou ulici ukazuje 3D pohled jako šedý pás vozovky bez kolejnic, tak široký jako vozovka v
-jejím řezu. Ulice bez řezu a importovaná ulice mají vozovku podle řezu svého druhu dopravy: podle řezu projektu,
-a když v něm žádný není, podle dodaného příkladu, tady `trolleybus_road`. Pevná šířka, 7,0 m u trolejbusové
-ulice a 6,0 m u obslužné komunikace, platí jen tam, kde žádný řez pro daný druh dopravy neoznačuje okraje
-vozovky. Jakmile sestavíte koridor ulice, nahradí pás povrchy koridoru. Ulice mají v panelu **Vrstvy** (Layers)
-vlastní vrstvu **Silnice**, takže je můžete skrýt odděleně od kolejí.
+Obslužnou komunikaci i trolejbusovou ulici ukazuje 3D pohled jako šedý pás vozovky bez kolejnic, tak široký
+jako vozovka v jejím řezu. Ulice bez řezu a importovaná ulice mají vozovku podle řezu svého druhu dopravy:
+podle řezu projektu, a když v něm žádný není, podle dodaného příkladu, tady `trolleybus_road`. Pevná šířka,
+7,0 m u trolejbusové ulice a 6,0 m u obslužné komunikace, platí jen tam, kde žádný řez pro daný druh dopravy
+neoznačuje okraje vozovky. Jakmile sestavíte koridor ulice, nahradí pás povrchy koridoru. Ulice mají v panelu
+**Vrstvy** (Layers) vlastní vrstvu **Komunikace**, takže je můžete skrýt odděleně od kolejí.
 
 Klikněte na **Trolejbus**, zvolte pravidlo `example_trolleybus` a vyberte úsek od 10 m do konce spojky,
 vlevo. S poloměrem R 50 m ze šablony by rozpětí trolejí byla menší než 10 m, které pravidlo vyžaduje.
@@ -187,7 +187,7 @@ krokem 5 m. Každá pláň leží v násypu, protože každá niveleta je na kon
    [Výkaz výměr a náklady](24-quantities-and-cost.md)).
 4. V poli ceníku zvolte **Importovat ceník…** a načtěte soubor scénáře `prices.yaml`: ukázkový ceník se třemi
    cenami přidanými na konec, pro svahy, příkopy a zarážedlo, takže žádný řádek rozpočtu nezůstane neoceněný.
-5. Stiskněte **Spočítat výměry**.
+5. Stiskněte **Vypočítat výměry**.
 
 Stožáry, troleje a nástupiště, které umísťují pravidla, dostanou etapu svého pravidla, hned i pokaždé, když je
 pravidlo umístí znovu, takže při seskupení podle etapy jsou jejich výměry v této etapě. Stožár, kterému potom
@@ -222,7 +222,7 @@ Exporty z předpisu a kde je najdete v aplikaci:
 
 - IFC 4.3 bez terénu, s etapami jako úlohami: **Exportovat IFC…** v nabídce **IFC** na kartě **Model** (viz
   [IFC](26-ifc.md)). Jeho validace projde.
-- Výměry jako CSV a XLSX: **Exportovat sestavu…** v nabídce **▾** skupiny **Výměry**.
+- Výměry jako CSV a XLSX: **Exportovat…** v nabídce **▾** skupiny **Výměry**.
 - Listy jako PDF a DXF: **Exportovat…** na kartě **Výkresy**.
 - Model území glTF k prohlížení jinde: **Exportovat glTF…** v nabídce **IFC** na kartě **Model**.
 

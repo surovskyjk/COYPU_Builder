@@ -56,8 +56,8 @@ Kliknutím na řádek nebo klávesou `Enter` na něm připomínku otevřete pod 
   danou vadu v něm vybere.
 - **Uložené pohledy.** Obrázek každého pohledu uloženého v připomínce. Kliknutím na něj do pohledu přejdete (viz
   níže).
-- **Komentáře.** Komentáře v pořadí, v jakém vznikly, každý s autorem a časem. Komentář napsaný i s pohledem má
-  tlačítko **Jeho pohled**, které do pohledu přejde.
+- **Komentáře.** Komentáře v pořadí, v jakém vznikly, každý s autorem a časem. Komentář napsaný i s pohledem
+  má tlačítko **Pohled**, které do pohledu přejde.
 - **Přidat komentář**. Napište text do pole a stiskněte **Přidat komentář** nebo `Ctrl+Enter`. Je-li
   zaškrtnuto **Se současným pohledem**, přidá se ke komentáři současná kamera a její
   obrázek jako pohled.

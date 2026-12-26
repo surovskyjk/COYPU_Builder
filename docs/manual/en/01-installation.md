@@ -101,7 +101,7 @@ live](#where-settings-and-data-live)), named `run_dev-backend-<date>-<time>.log`
 |---|---|
 | `-Port <number>` | The local port of the backend. The default is `8765`. |
 | `-NoBackend` | Do not start a backend; the client attaches to one that is already running. |
-| `-VR` | Start in VR mode ([chapter 30](30-vr-review.md#starting-in-vr-mode)). |
+| `-VR` | Start in VR mode ([chapter 30](30-vr-review.md#when-vr-does-not-start)). |
 | `-Editor` | Open the Godot editor instead of the application (for developers). |
 | `-Screen <index>` | The screen the window opens on, counted from 0. Anything but a whole number is refused before anything starts. |
 

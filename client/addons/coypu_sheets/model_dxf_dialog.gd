@@ -208,7 +208,7 @@ func prepare(alignments: Array[Dictionary]) -> void:
 	_alignment.add_item(tr("The whole variant"))
 	_alignment.set_item_metadata(0, "")
 	for design in _designs:
-		_alignment.add_item(String(design.get("name", "")))
+		DataText.add_item(_alignment, String(design.get("name", "")))
 		_alignment.set_item_metadata(_alignment.item_count - 1, String(design.get("alignment_id", "")))
 		if String(design.get("alignment_id", "")) == chosen:
 			_alignment.select(_alignment.item_count - 1)

@@ -44,7 +44,7 @@ from coypu_drafting.annotate.common import outline_of_symbol
 from coypu_drafting.annotate.labels import LABEL_LAYER, LabelRequest, apply_overrides, place_labels
 from coypu_drafting.definitions import DrawingDefinitions, DrawingStyle, SheetTemplate
 from coypu_drafting.filters import layer_selected, stage_selected, status_selected
-from coypu_drafting.formats import format_date, render_label
+from coypu_drafting.formats import format_date, project_name, render_label
 from coypu_drafting.hatching import hatched
 from coypu_drafting.legend import legend_entries, lists_set, merged
 from coypu_drafting.message_keys import MESSAGES
@@ -153,7 +153,7 @@ def field_values(
     index = next((info.index for info in layout.sheets if info.id == sheet.id), 1)
     latest = sheet.revisions[-1] if sheet.revisions else None
     derived = {
-        "project.name": str(project.get("project.name", "")),
+        "project.name": project_name(str(project.get("project.name", "")), style.language),
         "set.name": layout.name,
         "sheet.number": str(sheet.number),
         "sheet.title": sheet.title,

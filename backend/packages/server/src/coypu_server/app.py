@@ -46,7 +46,8 @@ from coypu_protocol.messages import (
     SpanDTO,
     VariantChangedEvent,
 )
-from coypu_server import commands, features, profiling
+from coypu_protocol.messages_references import ReferenceChangedEvent
+from coypu_server import commands, features, plain_messages, profiling, reference_state
 from coypu_server.handlers import (
     DISPATCH,
     ProtocolError,
@@ -127,6 +128,8 @@ def _error_frame(
     args: dict[str, str | int | float] | None = None,
     refs: list[MessageRef] | None = None,
 ) -> bytes:
+    if not key:
+        key, args = plain_messages.recognised(message)
     error = ErrorInfo(code, message, key, {} if args is None else args, [] if refs is None else refs)
     envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="err", method=method, error=error)
     return encode_frame(envelope)
@@ -355,7 +358,9 @@ def _announce_change(session: Session, requester: Connection) -> None:
         _send(member, own if member is requester else others)
 
 
-def _announce_document(session: Session, change: commands.DocumentChange, requester: Connection) -> None:
+def _announce_document(
+    session: Session, change: commands.DocumentChange, requester: Connection | None
+) -> None:
     """Queue the `document.changed` event of a change to the document, to every member of the session (T-166
     B1). `own` is true in the copy of `requester`, whose request made the change, and false in the others."""
     for member in list(session.members):
@@ -396,6 +401,13 @@ def _announce_variant(session: Session, variant_id: str) -> None:
 def _announce_checks(session: Session, event: msgspec.Struct) -> None:
     """Queue `checks.updated` to every member of the session when a full check run finishes (T-189)."""
     frame = _named_event_frame("checks.updated", event)
+    for member in list(session.members):
+        _send(member, frame)
+
+
+def announce_references(session: Session, source_ids: tuple[str, ...]) -> None:
+    """Queue `reference.changed` to every member of the session (T-312)."""
+    frame = _named_event_frame("reference.changed", ReferenceChangedEvent(source_ids=source_ids))
     for member in list(session.members):
         _send(member, frame)
 
@@ -550,6 +562,12 @@ async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job:
     session.pending_quantities = None
     if quantities is not None:
         _announce_quantities(session, quantities)
+    if session.pending_references:
+        announce_references(session, session.pending_references)
+        session.pending_references = ()
+    if session.pending_reference_check:
+        session.pending_reference_check = False
+        reference_state.start_after_open(session)
     if MUTATES.get(envelope.method) and project_state_key(session) != before and session.project is not None:
         _announce_change(session, conn)
     session.checkpoint.replied(session)  # the working copy's checkpoint waits for an idle moment (T-271)

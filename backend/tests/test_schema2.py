@@ -142,13 +142,13 @@ def _migrated_copy(path: Path) -> sqlite3.Connection:
 # --- a fresh schema-2 file --------------------------------------------------------------------------------
 
 
-def test_a_fresh_file_is_schema_2_with_the_base_variant_and_the_new_tables(tmp_path):
+def test_a_fresh_file_is_schema_3_with_the_base_variant_and_the_new_tables(tmp_path):
     target = tmp_path / "fresh.coypub"
     coypub.write_document(target, _document())
     conn = sqlite3.connect(target)
     try:
         header = conn.execute("SELECT schema_version, revision, history_cursor FROM project").fetchone()
-        assert header == (2, 0, 0)
+        assert header == (3, 0, 0)
         variants = conn.execute("SELECT id, name, preferred, parent_id, note FROM variant").fetchall()
         assert variants == [(migrations.base_variant_id("p-schema2"), "Base", 1, None, "")]
         for table in ("history", "stage", "wbs", "ifc_map", "definition"):
@@ -302,7 +302,7 @@ def test_a_phase1_file_saved_again_reopens_with_equal_content_at_schema_2(tmp_pa
     assert _content(reopened) == _content(opened)
     conn = sqlite3.connect(saved)
     try:
-        assert conn.execute("SELECT schema_version FROM project").fetchone() == (2,)
+        assert conn.execute("SELECT schema_version FROM project").fetchone() == (3,)
     finally:
         conn.close()
 
@@ -374,12 +374,12 @@ def test_the_step_from_1_to_2_does_not_read_the_live_design_kinds(tmp_path, monk
 # --- the version check -------------------------------------------------------------------------------------
 
 
-def test_a_version_1_app_refuses_a_version_2_file(tmp_path, monkeypatch):
+def test_a_version_1_app_refuses_a_version_3_file(tmp_path, monkeypatch):
     """The version 1 app's check is the same code with the version 1 constant: the file is refused."""
     target = tmp_path / "v2.coypub"
     coypub.write_document(target, _document())
     monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 1)
-    message = "was made by a newer COYPU Builder (schema 2, this version reads up to 1)"
+    message = "was made by a newer COYPU Builder (schema 3, this version reads up to 1)"
     with pytest.raises(coypub.ProjectFileError, match=re.escape(message)):
         coypub.read_document(target)
 

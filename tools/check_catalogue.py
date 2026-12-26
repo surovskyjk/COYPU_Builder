@@ -8,6 +8,9 @@ an entry left over, on plural forms that are missing, on placeholders that diffe
 on a line break or an outer space that got lost. `--update` keeps every translation whose source is
 unchanged, adds the new entries with an empty translation and drops the ones left over, in the template's
 order. It translates nothing: the check then names what is to be translated.
+
+The backend's keyed messages have a catalogue of their own, client/locale/cs_messages.po, by key. It is
+checked and updated in the same run (tools/message_catalogue.py).
 """
 
 from __future__ import annotations
@@ -166,13 +169,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true", help="rewrite the catalogue in the template's order")
     args = parser.parse_args(argv)
+    import message_catalogue
+
     template = read(TEMPLATE)
     if args.update:
         CZECH.write_bytes(render(template, read(CZECH)).encode("utf-8"))
+        message_catalogue.update()
+    messages = message_catalogue.tables()
     found = problems_of(template, read(CZECH))
+    found += message_catalogue.problems_of(messages, message_catalogue.load())
     for problem in found:
         print(problem.encode("ascii", "backslashreplace").decode("ascii"))
-    print(f"check_catalogue: {len(template)} entries, {len(found)} problems")
+    print(f"check_catalogue: {len(template)} texts and {len(messages)} messages, {len(found)} problems")
     return 1 if found else 0
 
 

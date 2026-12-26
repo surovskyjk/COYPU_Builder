@@ -26,8 +26,8 @@ Tato kapitola uvádí soubory, které COYPU Builder čte a zapisuje.
 | `.ifc` | IFC 4.3: trasy, ze kterých lze navrhovat; jakýkoli model jako kontext | software BIM, COYPU Builder | **Importovat trasy IFC…**, **Nový**, **Importovat…** | **Exportovat IFC…** ([kapitola 26](26-ifc.md)) |
 | `.gltf`, `.glb`, `.obj` | 3D model jednoho objektu do knihovny | software pro 3D modelování | **Importovat…** na kartě **Model** ([kapitola 18](18-library-and-placement.md#import-modelu)) | scénu zapíše **Exportovat glTF…** na kartě **Model** ([kapitola 26](26-ifc.md#export-gltf)) i příkaz `export --gltf` |
 | `.pdf`, `.svg`, `.png` | Výkresové listy; obrázky a snímky videa | COYPU Builder | — | **Exportovat…** na kartě **Výkresy** (Drawings) ([kapitola 25](25-drawings.md#export)), panel **Výstup** (Output) ([kapitola 28](28-presentation-and-output.md)) |
-| `.csv` | Body PI a VPI návrhu; výměry a náklady | vy, COYPU Builder | **Z CSV…** ([kapitola 13](13-starting-a-design.md#import-a-export-csv)) | **Do CSV…**, **Exportovat sestavu…** |
-| `.xlsx` | Výměry a náklady | COYPU Builder | — | **Exportovat sestavu…** ([kapitola 24](24-quantities-and-cost.md#export-sestavy)) |
+| `.csv` | Body PI a VPI návrhu; výměry a náklady | vy, COYPU Builder | **Z CSV…** ([kapitola 13](13-starting-a-design.md#import-a-export-csv)) | **Do CSV…**, **Exportovat…** |
+| `.xlsx` | Výměry a náklady | COYPU Builder | — | **Exportovat…** ([kapitola 24](24-quantities-and-cost.md#export-sestavy)) |
 | `.bcf`, `.bcfzip` | Připomínky | software BIM, COYPU Builder | **Importovat BCF…** | **Exportovat BCF…** ([kapitola 27](27-review-topics.md)) |
 | `.yaml`, `.yml`; složka nebo `.zip` s nimi | Definice: balíčky pravidel, řezy, rodiny, položky, šablony, ceníky; katalogové balíčky | vy | příkaz pro import daného druhu, **Importovat balíček…** ([kapitola 33](33-catalogue-packs.md)) | — |
 | `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Exportovat obálku…**, `envelope` |
@@ -49,7 +49,8 @@ Jeden soubor je jedna databáze SQLite. Obsahuje:
 - importované jízdy s jejich zastaveními a vlaky. Jízdy vypočtené v Builderu se neukládají; vypočtěte je znovu;
 - u každého zdroje importovaného ze souborů: jeho nastavení, jeho původ (názvy souborů, kontrolní součty,
   licenci, uvedení autorství) a kopii samotných importovaných souborů, takže se projekt otevře i na jiném
-  počítači;
+  počítači. Zdroj připojený odkazem má místo kopie relativní odkaz, nikdy cestu ke složce ve vašem počítači
+  ([kapitola 38](38-working-in-a-team.md));
 - u každého online zdroje pouze jeho nastavení. Při otevření projektu se data přečtou z mezipaměti, a pokud tam
   už nejsou, stáhnou se znovu;
 - viditelnost (oko) každého zdroje.
@@ -131,8 +132,9 @@ náhled se přizpůsobí.
 
 Když se soubor na disku změní, jeho řádek v panelu **Vrstvy** ukáže *změněn na disku*. Klikněte na řádek pravým
 tlačítkem a zvolte **Obnovit ze souboru**: výkres se znovu načte se stejným nastavením, nebo **Importovat
-znovu…** pro jiný soubor. V projektu otevřeném ze souboru je uložen název výkresu, ne jeho složka, takže tam
-použijte **Importovat znovu…**.
+znovu…** pro jiný soubor. Projekt otevřený ze souboru najde vložený výkres tam, kde byl v tomto
+počítači; v jiném počítači použijte **Importovat znovu…**. Připojený výkres se najde podle odkazu
+([kapitola 38](38-working-in-a-team.md)).
 
 Výkres na špatném místě lze posunout: klikněte na jeho řádek pravým tlačítkem a zvolte **Posunout podle bodů…**.
 Klikněte na bod výkresu, potom na místo, kam patří, a totéž zopakujte pro druhý bod. Výkres se posune, otočí a

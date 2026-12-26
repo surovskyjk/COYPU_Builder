@@ -1274,21 +1274,21 @@ func _refresh_readout() -> void:
 		_set_readout("difference", tr("Ground − rail %s") % ProfilePanel.signed_length_text(float(readout["difference"])))
 	elif bool(readout["surface_model"]):
 		# The source line names the surface model, as it names every row's source.
-		_set_readout("ground", "Ground " + tr("surface model only"))
-		_set_readout("difference", "Ground − rail —")
+		_set_readout("ground", tr("Ground surface model only"))
+		_set_readout("difference", tr("Ground − rail —"))
 	else:
-		_set_readout("ground", "Ground " + tr("no ground data"))
-		_set_readout("difference", "Ground − rail —")
+		_set_readout("ground", tr("Ground no ground data"))
+		_set_readout("difference", tr("Ground − rail —"))
 	# A row with no bare ground has no cut or fill to report, so its areas read "—", not 0.0 m², and neither has a row a bridge or a
 	# tunnel clears (T-195).
 	if _flagged(_profile["flags"], int(readout["row"])) or structure_flagged(_profile["flags"], int(readout["row"])):
-		_set_readout("cut", "Cut —")
-		_set_readout("fill", "Fill —")
+		_set_readout("cut", tr("Cut —"))
+		_set_readout("fill", tr("Fill —"))
 	else:
 		_set_readout("cut", tr("Cut %s m²") % Fmt.number(float(readout["cut_area"]), 1))
 		_set_readout("fill", tr("Fill %s m²") % Fmt.number(float(readout["fill_area"]), 1))
 	var source := String(readout["source_name"])
-	_set_readout("source", "Source " + (source if not source.is_empty() else "none"))
+	_set_readout("source", tr("Source %s") % (source if not source.is_empty() else tr("none", "status value")))
 	tooltip_text = tr("Terrain revision %s") % Fmt.count(int(_profile.get("terrain_revision", -1)))
 	_refresh_factor_label()
 

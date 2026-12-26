@@ -352,9 +352,9 @@ def format_chainage(metres: float, formats: NumberFormats) -> str:
     return f"{chainage.prefix}{text}"
 
 
-OPEN_LABEL_PREFIXES: Final = ("legend.layer.", "legend.hatch.", "legend.symbol.", "field.")
-"""Label keys named after a style's own layers, hatches and symbols, or a template's fields (T-258): a key
-under one of these prefixes is a plain text with no field."""
+OPEN_LABEL_PREFIXES: Final = ("legend.layer.", "legend.hatch.", "legend.symbol.", "field.", "area.")
+"""Label keys named after a style's own layers, hatches and symbols, a template's fields (T-258) or the area
+codes of a section (T-315): a key under one of these prefixes is a plain text with no field."""
 
 
 def label_fields(key: str) -> Mapping[str, str] | None:
@@ -463,6 +463,18 @@ def style_label(
     if template is None:
         template = parse_label(key, DEFAULT_LABELS[key])
     return render_label(key, template, values, formats)
+
+
+def project_name(name: str, language: str) -> str:
+    """The project's name as a drawing shows it: that of a project never saved is the app's word (T-315)."""
+    return "Bez názvu" if name == "Untitled" and language == "cs" else name
+
+
+def style_word(
+    labels: Mapping[str, tuple[LabelToken, ...]], key: str, fallback: str, formats: NumberFormats
+) -> str:
+    """The word a style gives for `key`, a label without fields; `fallback`, the code itself, without one."""
+    return style_label(labels, key, {}, formats) if key in labels else fallback
 
 
 def format_number(value: float, decimals: int, formats: NumberFormats) -> str:

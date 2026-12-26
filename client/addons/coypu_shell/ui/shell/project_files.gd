@@ -66,6 +66,7 @@ const START_EMPTY := &"empty"
 ## shortcut may fire at all (see [UiShell]).
 const SHORTCUT_NEW := &"shell_new"
 const SHORTCUT_OPEN := &"shell_open"
+const STAYS_BEHIND_KEY := "reference.stays_behind"  # the save's warning about linked files left in the old folder (T-312)
 const SHORTCUT_SAVE := &"shell_save"
 const SHORTCUT_SAVE_AS := &"shell_save_as"
 const SHORTCUT_ACTIONS: Array[StringName] = [SHORTCUT_NEW, SHORTCUT_OPEN, SHORTCUT_SAVE, SHORTCUT_SAVE_AS]
@@ -650,7 +651,7 @@ func _pick_alignment(alignments: Array) -> String:
 		return String(replaced)
 	_alignment_choice.clear()
 	for entry: Dictionary in alignments:
-		_alignment_choice.add_item(String(entry.get("name", entry.get("alignment_id", ""))))
+		DataText.add_item(_alignment_choice, String(entry.get("name", entry.get("alignment_id", ""))))
 	_alignment_choice.select(0)
 	var state := {"done": false, "ok": false}
 	var on_ok := func() -> void:
@@ -819,6 +820,9 @@ func _save_to(path: String) -> bool:
 	Session.set_project_state(envelope.result)
 	_remember(String(envelope.result.get("path", path)))
 	EventBus.status_message.emit(tr("Saved %s") % _project_name())
+	for ref: Dictionary in envelope.result.get("warning_refs", []):
+		if String(ref.get("key", "")) == STAYS_BEHIND_KEY:
+			show_failure(Messages.ref_text(ref))
 	if await Session.odbl_note_due():
 		show_odbl_notice(Session.odbl_note())
 	save_settled.emit(true)

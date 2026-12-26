@@ -117,11 +117,11 @@ func make_plan(runs: Array, taken: PackedStringArray) -> void:
 	for pick: Array in [[_forward, 1], [_reverse, -1]]:
 		var button: OptionButton = pick[0]
 		button.clear()
-		button.add_item(tr("None"))
+		button.add_item(tr("None", "run"))
 		button.set_item_metadata(0, NO_RUN)
 		for run: Array in _runs:
 			if int(run[2]) == int(pick[1]):
-				button.add_item(run[1])
+				DataText.add_item(button, run[1])
 				button.set_item_metadata(button.item_count - 1, run[0])
 		button.select(1 if button.item_count > 1 else 0)
 		button.tooltip_text = button.get_item_text(button.selected)

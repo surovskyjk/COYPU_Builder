@@ -41,7 +41,9 @@ The **Home** tab:
 |---|---|---|---|
 | **File** | **New**, **Open…**, **Save**, **Save As…**, **Open run…**, **Recent** | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
 | **File** | **Import pack…** | — | [Chapter 33](33-catalogue-packs.md#importing-a-pack) |
+| **File** | **Pack project…** | — | [Chapter 38](38-working-in-a-team.md#packing-a-project) |
 | **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
+| **Import** | **References** | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
 | **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
 | **View** | **Orbit**, **Wayside**, **Cab** | **1**, **2**, **3** | [Cameras](#the-three-cameras) |
 | **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
@@ -49,8 +51,8 @@ The **Home** tab:
 | **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
 
 When the window is too narrow for the whole **File** group, as at 1280 pixels, its last commands move into
-its **More ▾** menu: first **Import pack…**, then **Open run…**, then **Save As…**. They come back as the window
-widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
+its **More ▾** menu: first **Import pack…**, then **Pack project…**, **Open run…**, **References** and **Save As…**.
+They come back as the window widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
 library, the snapping and IFC; the **Equip** tab beside it holds the cables and the systems by rule.
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
@@ -60,14 +62,16 @@ being opened or saved.
 
 From left to right:
 
-- **Backend: ready** (green) when the backend is connected. Other states are *spawning*, *connecting*,
-  *handshaking* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
+- **Backend: ready** (green) when the backend is connected. Other states are *starting*,
+  *connecting* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
   [Troubleshooting](10-troubleshooting.md). Hold the pointer over it to see the backend's version and
   protocol number.
 - **Project:** the project name; the tooltip shows the file path, or *Not saved yet*.
 - **CRS:** the coordinate system of the project, for example *EPSG:5514*.
 - **Alignment:** the name and length of the alignment (with several: **Alignments:** their number and total
   length; with none: **Alignments: none**).
+- When a linked file changed or is not found: for example *1 reference changed*. Click it to see which one
+  ([chapter 38](38-working-in-a-team.md#what-the-state-means)).
 - A message field: *Saved …*, import results and error sentences.
 - On the right, as soon as terrain or imagery is shown: the attribution of the data on screen, or
   *N data sources* when the sources have no attribution text. Click it, or press **Ctrl+Shift+D**, to open the
@@ -242,7 +246,7 @@ excepted; **Close** closes the window.
 
 | Setting | Choices | Default |
 |---|---|---|
-| **Language** | **As the system**, **English**, **Čeština**. A change shows after you close COYPU Builder and start it again; the window says so. The texts the backend sends, such as error messages and the names of steps in **History**, stay English. | **As the system** |
+| **Language** | **As the system**, **English**, **Čeština**. A change shows after you close COYPU Builder and start it again; the window says so. Error messages, the results of the checks and the names of steps in **History** follow the language too; a few rare messages, such as those about a damaged file, stay English. Names from your data are never translated. | **As the system** |
 | **Interface style** | **Engineering**: a light theme with a ribbon and docked panels around the 3D view. **Sandbox**: the 3D view fills the window and the panels float over it as translucent cards. | **Engineering** |
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
@@ -276,7 +280,8 @@ time are the project's own: they are kept in it and can be undone.
 
 In the **Sandbox** style the ribbon becomes one floating bar at the top with icons and short labels
 (**Import**, **Envelope**, **Sources**, **Settings**, …); the **File** commands show only their icons, with the
-names in their tooltips. The panels float over the 3D view.
+names in their tooltips. The panels float over the 3D view. **References** has no button there: open it from the
+**Data sources** window or from the menu of a source in the Layers panel. **Pack project…** is in its window.
 
 ![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the timeline as a floating bar at the bottom. Attribution at the right end of the status bar.](../img/04-sandbox.png)
 

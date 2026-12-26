@@ -996,7 +996,10 @@ func _fill_new_sheet_choices() -> void:
 	if _session == null:
 		return
 	_fill_choice(_new_sheet_template, _session.templates("sheet"), true)
+	var chosen_before := not _chosen(_new_sheet_style).is_empty()
 	_fill_choice(_new_sheet_style, _session.templates("drawing_style"), false)
+	if not chosen_before:
+		SheetsSession.select_language(_new_sheet_style, _session.templates("drawing_style"))
 
 
 ## Fills `choice` with `entries` (each `hash`, `name`, `builtin`, and for a sheet its `paper`), keeping the chosen hash.

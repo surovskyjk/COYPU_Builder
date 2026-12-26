@@ -40,6 +40,7 @@ místo toho pište úplné cesty. Výstupní soubory musí ležet mimo `<checkou
 | `build` | Sestaví projekt (`.coypub`) podle předpisu, textového souboru s kroky. |
 | `export` | Zapíše exporty uloženého projektu: LandXML, IFC, glTF, DXF, výkresy, sestavu, BCF. |
 | `report` | Zapíše výměry a rozpočet uloženého projektu jako CSV nebo XLSX. |
+| `references` | Vypíše a zkontroluje soubory připojené k uloženému projektu odkazem a zabalí projekt i s nimi. |
 | `ifc validate` | Zkontroluje soubor IFC 4.3. |
 | `serve` | Spustí službu backendu pro okno aplikace. Obvykle ji sami nespouštíte. |
 
@@ -185,6 +186,21 @@ uv run coypu-builder-backend report $env:COYPU_DATA\smoke.coypub --out $env:COYP
 `--sections` vybírá z oddílů `summary`, `quantities`, `estimate`, `unpriced`, `compare` a `records`. Bez této volby
 sestava obsahuje výměry a rozpočet a rozpočet potřebuje v projektu aktivní ceník. `--language cs` zapíše popisky
 česky. Oddíly popisuje [kapitola 24](24-quantities-and-cost.md#export-sestavy).
+
+## references — soubory připojené odkazem
+
+```powershell
+uv run coypu-builder-backend references list $env:COYPU_DATA\smoke.coypub
+uv run coypu-builder-backend references check $env:COYPU_DATA\smoke.coypub
+uv run coypu-builder-backend references pack $env:COYPU_DATA\smoke.coypub --out $env:COYPU_DATA\smoke.zip
+```
+
+`list` vypíše každý zdroj se způsobem uložení a u každého jeho souboru stav a umístění. `check` vypíše totéž a skončí
+kódem 3, když se připojený soubor změnil nebo chybí. `pack` zapíše projekt i s připojenými soubory: do souboru `.zip`,
+do složky, nebo do jediného souboru `.coypub`, který obsahuje vše (`--form zip`, `folder` nebo `single`; bez této volby
+rozhoduje název výstupu). Kódem 3 skončí i tehdy, když musel některý soubor vynechat, a uvede který. Existující soubor se
+přepíše jen s volbou `--overwrite`. `--json` vypíše výsledek jako JSON. Projekt se otevírá jen pro čtení a jeho soubor
+se nemění.
 
 ## ifc validate — kontrola souboru IFC
 

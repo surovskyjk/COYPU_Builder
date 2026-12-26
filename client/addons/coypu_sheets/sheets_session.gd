@@ -148,6 +148,19 @@ func is_stale(sheet_id: String) -> bool:
 	return bool(sheet(sheet_id).get("stale", false)) and not _fresh.has(sheet_id)
 
 
+## Selects in `choice`, whose items carry a definition's hash, the first built-in one of `entries` in the interface's language, so a sheet
+## or a set made in the Czech interface is drawn in Czech (T-315). With none in that language the choice stays.
+static func select_language(choice: OptionButton, entries: Array[Dictionary]) -> void:
+	var language := "cs" if TranslationServer.get_locale().begins_with("cs") else "en"
+	for entry: Dictionary in entries:
+		if not bool(entry.get("builtin", false)) or String(entry.get("language", "")) != language:
+			continue
+		for index in choice.item_count:
+			if String(choice.get_item_metadata(index)) == String(entry.get("hash", "")):
+				choice.select(index)
+				return
+
+
 ## The definitions `drawing.templates` lists: sheets, styles and sets, built-in and imported.
 func templates(kind := "") -> Array[Dictionary]:
 	if kind.is_empty():

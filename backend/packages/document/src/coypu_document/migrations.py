@@ -4,8 +4,9 @@
 memory only: the reader applies the chain to a copy, and the file on disk changes only when the user
 saves. The constants are read at call time, so a test can register a step and raise the current version.
 
-Step 1 to 2 is frozen here: it is the record of what a schema-1 file gains. A fresh schema-2 file is written
-from `coypub.SCHEMA`, which composes the same statements, and a test checks that both give the same tables.
+Each step is frozen here: step 1 to 2 is the record of what a schema-1 file gains, and step 2 to 3 of what a
+schema-2 file gains (T-312, ADR 0032). A fresh file is written from `coypub.SCHEMA`, which composes the same
+statements, and a test checks that both give the same tables.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import sqlite3
 import uuid
 from collections.abc import Callable
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 """The schema this version writes and reads."""
 
 MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {}
@@ -83,6 +84,20 @@ SOURCE_FILE_TABLE = (
 and `body`, the key of its bytes in `file_body`. The key is the SHA-256 of the bytes stored, computed when
 they are written, so two different bodies never share a key. It equals `sha256` except for a snapshot body
 kept as it was read, whose bytes no longer match its recorded digest."""
+
+SOURCE_FILE_TABLE_3 = (
+    "CREATE TABLE source_file ("
+    " source_id TEXT NOT NULL, ordinal INTEGER NOT NULL, name TEXT NOT NULL, sha256 TEXT NOT NULL,"
+    " size INTEGER NOT NULL, companion_of INTEGER NULL, body TEXT NULL,"
+    " storage TEXT NOT NULL DEFAULT 'embedded' CHECK (storage IN ('embedded', 'linked')),"
+    " root TEXT NULL, path TEXT NULL,"
+    " PRIMARY KEY (source_id, ordinal), CHECK ((storage = 'embedded') = (body IS NOT NULL)))"
+)
+"""The schema-3 `source_file` table (T-312, ADR 0032): a file is `embedded`, and `body` names its bytes, or
+`linked`, and `body` is null. A linked file is looked for at `path`, relative to `root`: `project` for the
+project file's folder, or the name of a root that each computer maps to a folder of its own. Both are null
+when only a computer's own settings know the place. A change set of schema 2 names no storage: the default
+gives its rows the one they had, so its undo and redo need no rewriting."""
 
 NEW_TABLES: tuple[str, ...] = (
     "CREATE TABLE variant ("
@@ -218,6 +233,22 @@ def _move_file_bodies(conn: sqlite3.Connection) -> None:
 
 
 MIGRATIONS[1] = _v1_to_v2
+
+
+def _v2_to_v3(conn: sqlite3.Connection) -> None:
+    """Every file of a schema-2 project is embedded (ADR 0032, point 9). The table is made anew, because a
+    column cannot lose its NOT NULL; the rows keep their order, and no body is touched."""
+    columns = "source_id, ordinal, name, sha256, size, companion_of, body"
+    conn.execute("ALTER TABLE source_file RENAME TO source_file_2")
+    conn.execute(SOURCE_FILE_TABLE_3)
+    conn.execute(
+        f"INSERT INTO source_file ({columns}, storage, root, path)"
+        f" SELECT {columns}, 'embedded', NULL, NULL FROM source_file_2 ORDER BY rowid"
+    )
+    conn.execute("DROP TABLE source_file_2")
+
+
+MIGRATIONS[2] = _v2_to_v3
 
 
 def upgrade(conn: sqlite3.Connection, version: int) -> int:

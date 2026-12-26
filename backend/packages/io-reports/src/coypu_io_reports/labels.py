@@ -114,8 +114,8 @@ CS: Final[Mapping[str, str]] = {
     "section.estimate": "Rozpočet",
     "section.unpriced": "Neoceněné výměry",
     "section.compare": "Porovnání variant",
-    "section.records": "Záznamy výměr",
-    "section.parcels": "Pozemky",
+    "section.records": "Jednotlivé výměry",
+    "section.parcels": "Parcely",
     "key.wbs": "WBS",
     "key.wbs_depth": "WBS (úroveň {depth})",
     "key.track": "Kolej",
@@ -131,7 +131,7 @@ CS: Final[Mapping[str, str]] = {
     "column.code": "Kód výměry",
     "column.dimension": "Veličina",
     "column.quantity": "Množství",
-    "column.records": "Počet záznamů",
+    "column.records": "Počet výměr",
     "column.item_code": "Kód položky",
     "column.item_name": "Položka",
     "column.unit_price": "Jednotková cena",
@@ -172,20 +172,20 @@ CS: Final[Mapping[str, str]] = {
     "caption.variant_id": "Identifikátor varianty",
     "caption.history_position": "Pozice v historii",
     "caption.date": "Datum sestavy",
-    "caption.stale": "Neaktuální",
+    "caption.stale": "Zastaralé",
     "caption.pricelist": "Ceník",
     "caption.pricelist_hash": "SHA-256 ceníku",
     "caption.currency": "Měna",
     "caption.grouping": "Seskupení",
     "caption.priced_total": "Cena oceněných položek",
     "caption.total": "Celková cena včetně přirážek",
-    "caption.unpriced_records": "Neoceněné záznamy",
-    "caption.skipped_records": "Vynechané záznamy",
-    "caption.records": "Záznamy výměr",
+    "caption.unpriced_records": "Neoceněné výměry",
+    "caption.skipped_records": "Vynechané výměry",
+    "caption.records": "Jednotlivé výměry",
     "caption.compare_with": "Porovnáno s variantou",
     "caption.variant_a": "Varianta A",
     "caption.variant_b": "Varianta B",
-    "value.stale": "Výměry odpovídají dřívější pozici v historii; pro aktuální návrh je spočítejte znovu",
+    "value.stale": "Výměry odpovídají dřívější pozici v historii; pro aktuální návrh je vypočítejte znovu",
     "value.unassigned": "nepřiřazeno",
     "value.no_station": "bez staničení",
     "value.range": "{start} až {end}",
@@ -194,6 +194,31 @@ CS: Final[Mapping[str, str]] = {
     "value.skipped": "vynecháno",
     "value.more": "+{count}",
 }
+
+CS_WORDS: Final[Mapping[str, Mapping[str, str]]] = {
+    "dimension": {
+        "length": "délka",
+        "area": "plocha",
+        "volume": "objem",
+        "mass": "hmotnost",
+        "count": "počet",
+    },
+    "unit": {"pcs": "ks"},
+    "status": {
+        "existing": "stávající",
+        "new": "nové",
+        "modified": "upravené",
+        "to_be_removed": "k odstranění",
+    },
+    "mode": {
+        "heavy_rail": "železnice",
+        "light_rail_tram": "tramvaj",
+        "trolleybus": "trolejbus",
+        "road_service": "obslužná komunikace",
+    },
+}
+"""The Czech of the values that are words, by the last part of their column's key (T-315). An English report
+keeps the values as they are, and a value without an entry, a code, is never translated."""
 
 TABLES: Final[Mapping[str, Mapping[str, str]]] = {ENGLISH: EN, CZECH: CS}
 """The label table of each language a report may be written in."""

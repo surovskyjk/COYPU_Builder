@@ -86,7 +86,7 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
 2. Počkejte na okno. Skript nejprve spustí backend, který nemá vlastní okno (vypíše
    `Starting backend on ws://127.0.0.1:8765, without a window` a cestu k souboru protokolu backendu), počká,
    až bude backend připraven (nejvýše 60 sekund), a pak otevře okno COYPU Builder.
-3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: ready**, je
+3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: připraven**, je
    aplikace připravena k použití. Panel **Vrstvy** (Layers) zobrazuje nápovědu *Zatím není co ukázat. Otevřete
    jízdu COYPU, nebo importujte terén a snímky ze skupiny Import.*
 4. Pokračujte [Rychlým startem](02-quick-start.md).
@@ -101,7 +101,7 @@ data](#kde-jsou-uložena-nastavení-a-data)) a jmenuje se `run_dev-backend-<datu
 |---|---|
 | `-Port <number>` | Místní port backendu. Výchozí hodnota je `8765`. |
 | `-NoBackend` | Nespouštět backend; klient se připojí k backendu, který už běží. |
-| `-VR` | Spustit v režimu VR ([kapitola 30](30-vr-review.md#spuštění-v-režimu-vr)). |
+| `-VR` | Spustit v režimu VR ([kapitola 30](30-vr-review.md#když-vr-nezačne)). |
 | `-Editor` | Místo aplikace otevřít editor Godotu (pro vývojáře). |
 | `-Screen <index>` | Obrazovka, na které se okno otevře, počítáno od 0. Cokoli jiného než celé číslo je odmítnuto dřív, než se cokoli spustí. |
 

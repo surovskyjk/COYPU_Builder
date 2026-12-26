@@ -608,8 +608,8 @@ async def test_a_plain_save_of_a_file_source_writes_the_same_file_twice(
 def test_an_older_file_is_upgraded_in_a_copy_that_is_removed(tmp_path, monkeypatch, project_stores_in_tmp):
     target = tmp_path / "older.coypub"
     coypub.write_document(target, _plain_document())
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
+    monkeypatch.setitem(migrations.MIGRATIONS, 3, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)
     store = ProjectStore.create()
     coypub.read_document(target, store, readers=INSTALLED)
     assert list(store.root.glob("migrate-*")) == []  # the copy was deleted when the read ended
@@ -1682,8 +1682,8 @@ def test_the_migration_copy_is_a_file_in_the_store_during_the_upgrade(
     It is gone when the read ends."""
     target = tmp_path / "copied.coypub"
     coypub.write_document(target, _plain_document())
-    monkeypatch.setitem(migrations.MIGRATIONS, 2, lambda conn: None)
-    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 3)
+    monkeypatch.setitem(migrations.MIGRATIONS, 3, lambda conn: None)
+    monkeypatch.setattr(migrations, "CURRENT_SCHEMA_VERSION", 4)
     store = ProjectStore.create()
     seen: list[list[Path]] = []
     real_upgrade = migrations.upgrade

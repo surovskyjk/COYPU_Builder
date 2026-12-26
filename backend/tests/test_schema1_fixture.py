@@ -112,7 +112,7 @@ def test_every_phase1_table_round_trips_equal_after_migration():
             if table == "project":  # the schema version is what the migration moves
                 columns = [column for column in columns if column != "schema_version"]
             assert _phase1_rows(original, table, columns) == _phase1_view(migrated, table, columns), table
-        assert migrated.execute("SELECT schema_version FROM project").fetchone() == (2,)
+        assert migrated.execute("SELECT schema_version FROM project").fetchone() == (3,)
     finally:
         original.close()
         migrated.close()
@@ -165,7 +165,7 @@ def test_the_working_copy_of_the_fixture_is_migrated_and_the_source_file_is_kept
     try:
         conn = working.connect()
         try:
-            assert conn.execute("SELECT schema_version FROM project").fetchone() == (2,)
+            assert conn.execute("SELECT schema_version FROM project").fetchone() == (3,)
             assert conn.execute("SELECT name FROM source_file").fetchall() == [("terrain.las",)]
         finally:
             conn.close()

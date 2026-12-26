@@ -271,7 +271,7 @@ async def test_a_jump_across_an_untracked_entry_is_refused_and_changes_nothing(s
         assert refused.type == "err"
         assert refused.error.code == "E_HISTORY_BLOCKED"
         assert refused.error.key == handlers.HISTORY_BLOCKED_KEY
-        assert refused.error.args == {"label": label, "seq": blocking}
+        assert refused.error.args == {"label": label, "seq": blocking, "keyed": "step.import.landxml"}
         assert label in refused.error.message
         await client.ok("flush", "project.get")
         assert [event for event in client.events if event.method == "document.changed"] == []

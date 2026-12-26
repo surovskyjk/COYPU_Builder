@@ -110,7 +110,7 @@ func _init() -> void:
 	_new_assembly.pressed.connect(func() -> void: new_assembly_requested.emit())
 	assemblies.add_child(_new_assembly)
 	_edit_assembly.name = "EditAssembly"
-	_edit_assembly.text = tr("Edit assembly…")
+	_edit_assembly.text = tr("Edit assembly…", "narrow panel")
 	_edit_assembly.tooltip_text = tr("Open the chosen assembly in the assembly editor. Saving it adds the edited assembly to the project.")
 	_edit_assembly.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_edit_assembly.clip_text = true

@@ -119,9 +119,11 @@ const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
 const CMD_FILE_SAVE := &"file.save"
 const CMD_FILE_SAVE_AS := &"file.save_as"
+const CMD_FILE_PACK := &"file.pack"
 const CMD_FILE_OPEN_RUN := &"file.open_run"
 const CMD_FILE_RECENT := &"file.recent"
 const CMD_IMPORT_SOURCES := &"import.sources"
+const CMD_REFERENCES := &"import.references"
 const CMD_EXPORT_ENVELOPE := &"corridor.export_envelope"
 const CMD_EDIT_DESIGN := &"alignment.edit_design"
 const CMD_DRAW_DESIGN := &"alignment.draw_design"
@@ -187,7 +189,10 @@ const MENU_MARK := " ▾"
 ## The room the Engineering ribbon keeps beside its widest tab (review item 4 of T-174).
 const FIT_SPARE_PX := 24.0
 ## The File commands that leave the row for the "More ▾" menu when the group does not fit, first to leave first (T-264).
-const FILE_OVERFLOW: Array[StringName] = [CMD_IMPORT_PACK, CMD_FILE_OPEN_RUN, CMD_FILE_SAVE_AS]
+const FILE_OVERFLOW: Array[StringName] = [CMD_IMPORT_PACK, CMD_FILE_PACK, CMD_FILE_OPEN_RUN, CMD_REFERENCES, CMD_FILE_SAVE_AS]
+## The Home commands the compact ribbon has no room for (T-312). The Data sources popover, the Layers menu and the status bar lead to the
+## References window there, and that window has "Pack project…".
+const NOT_IN_COMPACT: Array[StringName] = [CMD_FILE_PACK, CMD_REFERENCES]
 ## The icon of the File group's "More ▾" menu button (T-268).
 const FILE_MORE_ICON := "file_more"
 
@@ -268,6 +273,11 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Save the project to a new .coypub file, which then becomes the project's file."),
 		},
 		{
+			"id": CMD_FILE_PACK, "group": FILE_GROUP, "label": TranslationServer.translate("Pack…"), "full": TranslationServer.translate("Pack project…"), "short": TranslationServer.translate("Pack"),
+			"icon": "file_pack", "route": &"shell", "icon_only": true,
+			"tip": TranslationServer.translate("Write the project with its linked files as a ZIP file, a folder or one project file, to send to someone else."),
+		},
+		{
 			"id": CMD_FILE_OPEN_RUN, "group": FILE_GROUP, "label": TranslationServer.translate("Open run…"), "full": TranslationServer.translate("Open a COYPU run…"), "short": TranslationServer.translate("Run"),
 			"icon": "file_run",
 			"route": &"shell", "icon_only": true,
@@ -284,6 +294,11 @@ static func default_commands() -> Array[Dictionary]:
 			"id": CMD_IMPORT_SOURCES, "group": &"import", "label": TranslationServer.translate("Import…"), "full": TranslationServer.translate("Import terrain or imagery…"), "short": TranslationServer.translate("Import"),
 			"icon": "import_sources", "action": "shell_import_sources",
 			"tip": TranslationServer.translate("Import terrain or imagery from files: inspect them, confirm the settings, then import."),
+		},
+		{
+			"id": CMD_REFERENCES, "group": &"import", "label": TranslationServer.translate("References"), "short": TranslationServer.translate("References"),
+			"icon": "references",
+			"tip": TranslationServer.translate("All sources of the project: where their files are, their size, and whether they changed. Embed, link, reload or find them here."),
 		},
 		{
 			"id": CMD_EXPORT_ENVELOPE, "group": &"corridor", "label": TranslationServer.translate("Export envelope…"), "full": TranslationServer.translate("Export corridor envelope…"),
@@ -540,6 +555,9 @@ static func shortcut_text(action: String) -> String:
 
 
 func _init() -> void:
+	# Every text of the ribbon is translated where it is set. Godot would translate it once more, and in Czech the caption
+	# "Import" is also the English word whose translation is "Importovat" (T-315).
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	theme_type_variation = &"RibbonBar"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -1117,6 +1135,9 @@ func fit_file_group() -> void:
 			file_buttons.append(shown)
 	if _file_import_pack != null:
 		_file_import_pack.visible = not _compact
+	for id: StringName in NOT_IN_COMPACT:
+		if _buttons.has(id):
+			(_buttons[id] as Button).visible = not _compact
 	_overflowed.clear()
 	_file_more.visible = false
 	if not _compact and home != null:

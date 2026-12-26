@@ -25,10 +25,10 @@ z online služby. Karta **Podélný profil** (Profile) pak ukazuje terén pod ko
 ## Dialog importu
 
 Klikněte na **Importovat…** ve skupině **Import** (nebo stiskněte `Ctrl+I`). Okno **Import dat** vás provede
-pěti kroky, které jsou uvedeny v jeho horní části: **1 Zdroj · 2 Kontrola · 3 Nastavení · 4 Importovat · 5
-Výsledek**. Tlačítko **Back** (zpět, i v českém rozhraní anglicky) vrací na předchozí krok, **Zrušit** okno
-zavře. Je-li hlavní tlačítko neaktivní, důvod uvádí jeho nápověda a řádek nad tlačítky. Importovaná data patří
-do projektu: není-li žádný otevřený, první krok nabízí **Nový projekt…**.
+pěti kroky, které jsou uvedeny v jeho horní části: **1 Zdroj · 2 Kontrola · 3 Nastavení · 4 Import · 5
+Výsledek**. Tlačítko **Zpět** vrací na předchozí krok, **Zrušit** okno zavře. Je-li hlavní tlačítko neaktivní,
+důvod uvádí jeho nápověda a řádek nad tlačítky. Importovaná data patří do projektu: není-li žádný otevřený,
+první krok nabízí **Nový projekt…**.
 
 ### Import vlastních souborů
 
@@ -80,8 +80,8 @@ a uvedení autorství ČÚZK; před importem návrh zkontrolujte.
 1. Klikněte na **Importovat…**.
 2. Klikněte na **Online zdroj**. Objeví se seznam zdrojů.
 3. Klikněte na požadovaný zdroj.
-4. Klikněte na **Další** a počkejte na zprávu **Kontrola** (*Inspecting the online source…*, tj. kontroluje se
-   online zdroj). U zdroje, který se stahuje předem, zpráva uvede, kolik dat koridor potřebuje.
+4. Klikněte na **Další** a počkejte na zprávu **Kontrola** (*Prohlíží se online zdroj…*). U zdroje, který se
+   stahuje předem, zpráva uvede, kolik dat koridor potřebuje.
 5. Klikněte na **Další**, zkontrolujte **Nastavení** — především **Poloviční šířka koridoru** a **Limit
    stahování** — a klikněte na **Importovat**.
 6. Přečtěte si **Výsledek** a klikněte na **Zavřít**.
@@ -110,7 +110,7 @@ použijí se tak, jak jsou, nepřevádějí se.
 
 ### Nastavení
 
-![Krok 3 Nastavení: Polohový souřadnicový systém EPSG:5514, Výškový systém, Pořadí souřadnic Automaticky, Délková jednotka 1 m, Ořez Žádné, Rozlišení zobrazení, Bez dat a Druh](../img/06-import-settings.png)
+![Krok 3 Nastavení: Polohový souřadnicový systém EPSG:5514, Výškový systém, Pořadí souřadnic Automaticky, Délková jednotka 1 m, Ořez Žádný, Rozlišení zobrazení, Bez dat a Druh](../img/06-import-settings.png)
 
 | Nastavení | Význam |
 |---|---|
@@ -118,7 +118,7 @@ použijí se tak, jak jsou, nepřevádějí se.
 | **Výškový systém** | Pouze se zaznamená — výšky se netransformují. |
 | **Pořadí souřadnic** | **Automaticky**, **Východ–sever** nebo **Sever–východ**. **Automaticky** použije obvyklé pořadí daného formátu (které to je, uvádí poznámka pod polem). |
 | **Délková jednotka** | Počet metrů v jednotce souboru: 1 pro metry, 0,3048 pro stopy. |
-| **Ořez** | Část dat, která se importuje. **Koridor**: pás kolem trasy s nastavením **Poloviční šířka koridoru** (nejvýše 5000 m) a u projektu s jedinou trasou i s volbou **Jen část trasy** a rozsahem staničení. **Ohraničující obdélník**: obdélník v souřadnicovém systému projektu (**Min. E**, **Min. N**, **Max. E**, **Max. N**). **Žádné**: vše, co soubor obsahuje; pro online zdroje se nenabízí. |
+| **Ořez** | Část dat, která se importuje. **Koridor**: pás kolem trasy s nastavením **Poloviční šířka koridoru** (nejvýše 5000 m) a u projektu s jedinou trasou i s volbou **Jen část trasy** a rozsahem staničení. **Ohraničující obdélník**: obdélník v souřadnicovém systému projektu (**Min. E**, **Min. N**, **Max. E**, **Max. N**). **Žádný**: vše, co soubor obsahuje; pro online zdroje se nenabízí. |
 | **Limit stahování** | Online zdroje stahované předem: největší povolený objem stahování v MB. |
 | **Třídy bodů** | Pouze LAS: třídy bodů, které se mají ponechat, s podílem každé třídy ve vzorku souboru. Ponechá se každá třída, kterou neodškrtnete. |
 | **Rozlišení zobrazení** | Pouze rastry: velikost buňky, o kterou se zobrazení snaží. |
@@ -128,6 +128,7 @@ použijí se tak, jak jsou, nepřevádějí se.
 | **Uvedení autorství** | Komu se při zobrazení dat připisuje autorství. Objeví se ve stavovém řádku a v okně **Zdroje dat**. |
 | **Licence** | Podmínky, za nichž jsou data poskytována. |
 | **Název** | Název zdroje v projektu. |
+| **Uložení dat** | Jen pro soubory: **Vložit do souboru projektu**, nebo **Připojit odkazem**, s velikostí a doporučenou volbou. U odkazu uvádí, kde soubor leží a kdo další jej uvidí, a nabídne zkopírovat soubor odjinud vedle projektu ([kapitola 38](38-working-in-a-team.md)). |
 
 ![Vyhledávání souřadnicového systému: v poli Polohový souřadnicový systém je zadán text krovak a pod ním seznam odpovídajících systémů S-JTSK](../img/06-import-crs-search.png)
 
@@ -170,32 +171,31 @@ Panel **Vrstvy** (Layers) uvádí zdroje každé skupiny v tomto pořadí.
 
 Sken stanice, koleje nebo tunelu může v projektu ležet vedle návrhu, aby se daly porovnat.
 
-1. Klikněte na **Import…** a zvolte soubor: LAS, LAZ nebo textový soubor s jedním bodem na řádku (`x y z`, potom
-   intenzita, nebo červená, zelená a modrá, nebo obojí).
-2. V poli **Import as** (importovat jako) zvolte **Point cloud (scan)** (mračno bodů — sken). Bez této volby se ze
-   souboru LAS stane terén.
+1. Klikněte na **Importovat…** a zvolte soubor: LAS, LAZ nebo textový soubor s jedním bodem na řádku (`x y z`,
+   potom intenzita, nebo červená, zelená a modrá, nebo obojí).
+2. V poli **Importovat jako** zvolte **Mračno bodů (sken)**. Bez této volby se ze souboru LAS stane terén.
 3. Pokračujte jako u každého zdroje: zkontrolujte souřadnicový systém, zvolte ořez a třídy a data importujte.
 
-Všechny body uvnitř ořezu se zachovají. První import velkého skenu chvíli trvá, protože jej program připraví
-k zobrazení: 20 milionů bodů zabere asi minutu. Tato příprava zůstává ve vašem počítači, ne v projektu. Počítač kolegy
-sken při prvním otevření projektu připraví znovu a stavový řádek ukazuje, jak je daleko.
+Všechny body uvnitř ořezu se zachovají. První import velkého skenu chvíli trvá, protože Builder připravuje
+body k zobrazení: u 20 milionů bodů asi minutu. Připravená data zůstávají ve vašem počítači, ne v projektu. V
+počítači kolegy se proto připraví znovu, až projekt poprvé otevře; postup ukazuje stavový řádek.
 
-**Ve 3D pohledu** se blízké body kreslí hustě a vzdálené řídce. Pod stromem panelu **Layers** (vrstvy):
+**Ve 3D pohledu** se blízké body kreslí hustě a vzdálené řídce. Pod stromem panelu **Vrstvy** jsou volby:
 
-- **Points' colour** (barva bodů) ukáže vlastní barvu bodů, jejich výšku, intenzitu nebo třídu;
-- **Points' size** (velikost bodů) body zvětší nebo zmenší;
-- **Points drawn** (kreslené body) je nejvyšší počet bodů kreslených najednou. Je-li pohled pomalý, snižte jej.
+- **Barva bodů** ukáže vlastní barvu bodů, jejich výšku, intenzitu nebo třídu;
+- **Velikost bodů** body zvětší nebo zmenší;
+- **Kreslené body** je nejvyšší počet bodů kreslených najednou. Je-li pohled pomalý, snižte ho.
 
-Skupina **Point clouds** (mračna bodů) má ve stromu oko pro každý sken a pro každou třídu, například pro terén, kolejnice
+Skupina **Mračna bodů** má ve stromu oko pro každý sken a pro každou třídu, například pro terén, kolejnice
 nebo vegetaci.
 
-**Porovnání skenu s návrhem.** Otevřete příčný řez koleje ([kapitola 22](22-sections-and-earthworks.md)). Přes řez se
-vykreslí body ležící nejvýše 0,25 m před ním a za ním. Volba **Scan** (sken) je vypne a hned vedle zvolíte jinou
-vzdálenost. Hlava kolejnice ve skenu vedle hlavy kolejnice v návrhu hned ukáže, o kolik se kolej posunula.
+**Porovnání skenu s návrhem.** Otevřete příčný řez koleje ([kapitola 22](22-sections-and-earthworks.md)). Přes
+řez se vykreslí body ležící nejvýše 0,25 m před ním a za ním. Volbou **Sken** je vypnete a hned vedle zvolíte
+jinou vzdálenost. Z polohy hlavy kolejnice ve skenu a v návrhu hned vidíte, o kolik se kolej posunula.
 
-**Měření na skenu.** V nástroji pro měření ([kapitola 23](23-measure.md)) zaškrtněte **Points of the scan** (body
-skenu). Kliknutí potom vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi a výškou. Kde sken žádný bod nemá,
-funguje kliknutí jako obvykle.
+**Měření na skenu.** V nástroji pro měření ([kapitola 23](23-measure.md)) zaškrtněte **Body skenu**. Kliknutí
+potom vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi a výškou. Kde sken žádný bod nemá, funguje
+kliknutí jako obvykle.
 
 ## Katastrální mapa a parcely
 
@@ -219,10 +219,11 @@ Projekt v jiném souřadnicovém systému je odmítnut dříve, než se k nim co
 - **Parcely.** Parcely se stahují pro koridor po oknech nejvýše 1 km × 1 km, celkem nejvýše 20 000 parcel.
   Koridor s více parcelami je odmítnut a zpráva uvede jejich počet; koridor se nikdy nezkrátí. Hranice a čísla
   leží ve 3D pohledu na terénu.
-- **Dotčené parcely.** Zaškrtněte **Parcely** v dialogu příkazu **Exportovat sestavu…** ([kapitola
+- **Dotčené parcely.** Zaškrtněte **Parcely** v dialogu příkazu **Exportovat…** skupiny **Výměry** ([kapitola
   24](24-quantities-and-cost.md)) a dostanete tabulku všech parcel, do kterých zasahují zemní práce návrhu, s
   číslem parcely, katastrálním územím a plochou záboru, v CSV nebo XLSX. Zábor ohraničují paty a horní hrany
-  svahů sestaveného koridoru. Týž seznam dávají kontroly skriptům a asistentům jako `parcels` v `checks.issues`.
+  svahů sestaveného koridoru. Týž seznam dávají kontroly skriptům a asistentům jako `parcels` v
+  `checks.issues`.
 
 ## Inspektor u zdroje
 
@@ -238,6 +239,7 @@ Klikněte na zdroj v panelu **Vrstvy**.
 | **Uvedení autorství**, **Licence** | U vlastních souborů je lze upravit. U online zdroje pocházejí od poskytovatele a poznámka uvádí *Určuje poskytovatel dat: …*. |
 | **Výšky** | Pouze terén: zaškrtávací políčko **Model povrchu** (koruny stromů a střechy, ne holý terén; výpočet zemních prací takový zdroj nebere v úvahu). U vlastních souborů je lze upravit. |
 | **Importováno** | Datum a čas importu (UTC). |
+| **Uložení** | Vloženo, odkaz, nebo online, s velikostí a stavem připojeného souboru. **Odkazy…** otevře [okno Odkazy](38-working-in-a-team.md#okno-odkazy). |
 | **Podrobnosti ▸** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
 
 Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je změnou projektu, kterou je třeba uložit.
@@ -247,7 +249,8 @@ Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je zm
 Kdykoli je na obrazovce terén nebo snímky, pravý konec stavového řádku ukazuje uvedení autorství zdrojů, které
 se na pohledu podílejí. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno **Zdroje dat**. Uvádí každý
 zdroj na obrazovce s jeho uvedením autorství, licencí a upozorněními. Uvádí také varování naposledy otevřeného
-projektu (**Varování projektu**) a snímků (**Varování snímků**). Tlačítko **Zavřít** okno zavře.
+projektu (**Varování projektu**) a snímků (**Varování snímků**). Tlačítko **Odkazy…** otevře okno se všemi
+zdroji projektu a jejich soubory ([kapitola 38](38-working-in-a-team.md)). Tlačítko **Zavřít** okno zavře.
 
 ![Okno Zdroje dat: Terén · Copernicus GLO-30 s uvedením autorství, licencí a upozorněním na odpovědnost a Snímky · ČÚZK orthophoto s © ČÚZK a CC BY 4.0](../img/06-data-sources.png)
 
@@ -298,9 +301,9 @@ Hlášení v grafu:
 | Hlášení | Význam |
 |---|---|
 | *Tuto trasu nepokrývá žádný terén – importujte terén, aby byl vidět* | Pod tratí není žádný zdroj terénu. |
-| *Tuto trasu pokrývá jen model povrchu (…) – pro zářez a násyp importujte terén bez staveb a porostu* | Je k dispozici jen model povrchu (například Copernicus GLO-30); vykreslí se, ale zářezy a násypy vyžadují data holého terénu. |
+| *Tuto trasu pokrývá jen model povrchu (…) – pro výkop a násyp importujte terén bez staveb a porostu* | Je k dispozici jen model povrchu (například Copernicus GLO-30); vykreslí se, ale zářezy a násypy vyžadují data holého terénu. |
 | *Výškové řešení je v těchto datech idealizované* | Trasa je označena jako idealizovaná ([kapitola 3](03-projects-and-alignments.md#prohlížení-trasy)): její výšky jsou návrhovým přiblížením. |
-| *Podélný řez terénem se nepodařilo spočítat* | Klikněte na **Zkusit znovu**. |
+| *Podélný řez terénem se nepodařilo vypočítat* | Klikněte na **Zkusit znovu**. |
 
 ---
 

@@ -101,7 +101,7 @@ func refresh() -> void:
 	for entry: Dictionary in _session.sets():
 		var set_id := String(entry.get("id", ""))
 		var set_row := create_item(root)
-		set_row.set_text(COLUMN_TITLE, String(entry.get("name", "")))
+		DataText.set_cell(set_row, COLUMN_TITLE, String(entry.get("name", "")))
 		set_row.set_text_overrun_behavior(COLUMN_TITLE, TextServer.OVERRUN_TRIM_ELLIPSIS)
 		set_row.set_tooltip_text(COLUMN_TITLE, set_tooltip(entry))
 		set_row.set_metadata(COLUMN_TITLE, {"kind": "set", "id": set_id, "set": set_id})

@@ -353,7 +353,7 @@ async def test_a_section_sheet_of_another_variant_reads_its_clearances_and_sweep
     flagged = [
         i for i in composed.paper_items if isinstance(i, Text) and (i.key or "").startswith("xsec_flag:")
     ]
-    assert flagged and all(i.text.startswith("bridge ") for i in flagged)
+    assert flagged and all(i.text.startswith("Bridge ") for i in flagged)
 
     first = await wire.ok("drawing.compose", {"sheet_id": sheet_id})
     second = await wire.ok("drawing.compose", {"sheet_id": sheet_id})

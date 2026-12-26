@@ -137,6 +137,8 @@ func set_choice() -> OptionButton:
 
 ## The index of the first built-in drawing set in [method set_choice], or -1 when none is offered.
 func builtin_set_index() -> int:
+	if _metadata(_set_choice) in _builtin_sets:
+		return _set_choice.selected
 	for index in _set_choice.item_count:
 		if String(_set_choice.get_item_metadata(index)) in _builtin_sets:
 			return index
@@ -315,13 +317,16 @@ func _fill_sets() -> void:
 	for entry: Dictionary in _session.templates(DRAWING_SET_KIND):
 		var label := tr("%s, imported") % String(entry.get("name", ""))
 		if bool(entry.get("builtin", false)):
-			label = tr("Example drawing set (built-in)")
+			label = (tr("Example drawing set in Czech (built-in)") if String(entry.get("language", "en")) == "cs"
+				else tr("Example drawing set in English (built-in)"))
 			_builtin_sets.append(String(entry.get("hash", "")))
 		_set_choice.add_item(label)
 		_set_choice.set_item_metadata(_set_choice.item_count - 1, String(entry.get("hash", "")))
 	for index in _set_choice.item_count:
 		if String(_set_choice.get_item_metadata(index)) == kept:
 			_set_choice.select(index)
+	if kept.is_empty():
+		SheetsSession.select_language(_set_choice, _session.templates(DRAWING_SET_KIND))
 
 
 func _on_alignment_chosen(index: int) -> void:

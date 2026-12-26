@@ -25,20 +25,20 @@ Karta **Kontrola** (Review) má za skupinou **Připomínky** skupinu **Výměry*
 | Ovládací prvek | Co dělá |
 |---|---|
 | **Ceník** | Vybere aktivní ceník: **Žádný ceník**, ceník projektu, jeden z dodaných příkladů, nebo **Importovat ceník…**, který načte ceník ze souboru YAML a učiní jej aktivním. |
-| **Spočítat výměry** | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
-| Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její nápověda zní *Výměry jsou zastaralé: spočítejte je znovu*. |
+| **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
+| Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její nápověda zní *Výměry jsou zastaralé: vypočítejte je znovu*. |
 | **Tabulka** | Otevře nebo zavře panel výměr. |
-| **▾** | Nabídka s položkami **Členění WBS…** a **Exportovat sestavu…**. |
+| **▾** | Nabídka s položkami **Členění WBS…** a **Exportovat…**. |
 
 Ve stylu Sandbox je tlačítko kratší a zní **Vypočítat**. Výběr ceníku je jeden krok historie, takže výměry také
 zastará, a jedno `Ctrl+Z` vrátí předchozí ceník.
 
 ## Panel výměr
 
-**Tabulka** nebo **Spočítat výměry** otevře panel pod panelem **Vrstvy** (Layers) a levý sloupec se po dobu, kdy
-je panel otevřený, rozšíří; ve stylu **Sandbox** plave vpravo od karty **Vrstvy**. Panely, které se otevírají
-vedle panelů **Vrstvy** a **Inspektor** (knihovna, výměry, připomínky a příčný řez), mají společný sloupec a
-žádný nezakrývá jiný. Horní část panelu má lišty, dolní tři karty.
+**Tabulka** nebo **Vypočítat výměry** otevře panel pod panelem **Vrstvy** (Layers) a levý sloupec se po dobu,
+kdy je panel otevřený, rozšíří; ve stylu **Sandbox** plave vpravo od karty **Vrstvy**. Panely, které se
+otevírají vedle panelů **Vrstvy** a **Inspektor** (knihovna, výměry, připomínky a příčný řez), mají společný
+sloupec a žádný nezakrývá jiný. Horní část panelu má lišty, dolní tři karty.
 
 - **Seskupit podle**. Až tři klíče, každý v rozbalovacím seznamu: WBS (všechny úrovně, nebo úroveň 1,
   2 či 3), kolej, úsek staničení, stav, etapa, druh dopravy a kód. **Žádné** seskupování zruší.
@@ -52,9 +52,9 @@ vedle panelů **Vrstvy** a **Inspektor** (knihovna, výměry, připomínky a př
 ### Karta Výměry
 
 Strom s jednou úrovní na klíč a kódy pod poslední úrovní. Sloupce jsou **Kód**, **Popis**, **Množství** a
-**Jednotka**, a je-li aktivní ceník, také **Jednotková cena** a **Částka**. Kód, který oceňuje více položek
-ceníku, má pod sebou řádek pro každou položku. Poslední řádek, **Celkem**, je součet všech výměr, které projdou
-filtry, s kódy pod ním. Částky se ukazují přesně tak, jak je spočítal backend, v měně ceníku.
+**Jednotka**, a je-li aktivní ceník, také **Jednotková cena** a **Cena**. Kód, který oceňuje více položek
+ceníku, má pod sebou řádek pro každou položku. Poslední řádek, **Celkem**, je součet všech výměr, které
+projdou filtry, s kódy pod ním. Ceny se ukazují přesně tak, jak je vypočítal backend, v měně ceníku.
 
 Zápatí uvádí počet prvků, které nešlo změřit: například objekt druhu, u kterého se nic neměří, nebo pilíř, pod
 kterým není terén.
@@ -65,14 +65,14 @@ Rozpočet podle seskupení: mezisoučet každé skupiny s řádky ceníku pod n�
 přirážky ceníku (například rezerva v procentech) a **Celkem**. Oddíl **Neoceněno** vypisuje
 kódy, které ceník neoceňuje; jejich počet je v názvu karty, například **Rozpočet · neoceněno 2**.
 
-### Karta Porovnat
+### Karta Porovnání
 
 **Porovnat s** nahoře na kartě vybere jinou variantu projektu; **Žádné** porovnání zruší. Tabulka obsahuje
 výměry zobrazené varianty (`A`) a vybrané varianty (`B`), seskupené jako v panelu. Sloupce jsou **Kód**, `A`,
-`B`, **Rozdíl** a **Změna**, a je-li aktivní ceník, také **Δ částka**, rozdíl částek B − A. Pod každým kódem
-jsou jeho dvojice: objekt a jeho kopie v druhé variantě. **Změna** označuje řádek stejně jako dialog **Porovnat
+`B`, **Rozdíl** a **Změna**, a je-li aktivní ceník, také **Δ cena**, rozdíl cen B − A. Pod každým kódem jsou
+jeho dvojice: objekt a jeho kopie v druhé variantě. **Změna** označuje řádek stejně jako dialog **Porovnat
 varianty**: **Přidáno**, je-li jen v B, **Odebráno**, je-li jen v A, **Změněno**, nebo **Beze změny**. Je-li
-některá strana zastaralá, uvádí to řádek nad tabulkou; spočítejte výměry té varianty znovu.
+některá strana zastaralá, uvádí to řádek nad tabulkou; vypočítejte výměry té varianty znovu.
 
 ### Úseky staničení
 
@@ -91,7 +91,7 @@ historie se nedostanou.
 ### Prázdný panel
 
 - *Otevřete projekt, ukážou se jeho výměry*: není otevřen žádný projekt.
-- *Spočítejte výměry, aby se ukázaly*: aktivní varianta ještě nebyla změřena. Stiskněte **Spočítat výměry**.
+- *Vypočítejte výměry, aby se ukázaly*: aktivní varianta ještě nebyla změřena. Stiskněte **Vypočítat výměry**.
 - *Zvolte ceník, ukážou se náklady*, na kartě **Rozpočet**: není aktivní žádný ceník.
 
 ## Výběr
@@ -138,11 +138,11 @@ přiřadit jinému uzlu, nebo zvolit **Podle pravidel šablony**.
 
 ## Export sestavy
 
-Příkaz **Exportovat sestavu…** v nabídce **▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
+Příkaz **Exportovat…** v nabídce **▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
 
 - **Formát**: **CSV**, jeden soubor se všemi oddíly, nebo **XLSX (Excel)**, jeden sešit s listem pro každý oddíl.
-- **Oddíly**: **Souhrn**, **Výměry** po skupinách, **Rozpočet**, **Neoceněno**, **Porovnání**, jednotlivé
-  **Výměry** a **Parcely**; na začátku jsou zaškrtnuté výměry po skupinách a rozpočet. Pro **Porovnání** musí
+- **Oddíly**: **Souhrn**, **Výměry** po skupinách, **Rozpočet**, **Neoceněno**, **Porovnání**, **Jednotlivé
+  výměry** a **Parcely**; na začátku jsou zaškrtnuté výměry po skupinách a rozpočet. Pro **Porovnání** musí
   být vybraná varianta v poli **Porovnat s**.
 - **Parcely**: parcely, které protíná půdorys zemních prací, ze zdroje parcel ČÚZK
   ([kapitola 6](06-terrain-and-imagery.md#katastrální-mapa-a-parcely)); bez něj je oddíl prázdný.

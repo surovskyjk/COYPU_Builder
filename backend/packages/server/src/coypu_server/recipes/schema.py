@@ -74,6 +74,8 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "checks.export_report": "a file write: the app or the command line writes it from the project",  # T-293
     "timetable.export": "a file write: the app writes it from the project",  # T-311
     "design.export_setting_out": "a file write: the app writes it from the project",  # T-309
+    "project.pack": "a file write: the app or the command line writes it from the project",  # T-312
+    "reference.set_root": "a file write: this computer's settings, which are not part of a project",  # T-312
     "history.export_recipe": "a file write: the history written as a recipe, which a recipe does not repeat",
     "history.goto": "moves the history cursor: a recipe is a forward run of commands",
     "history.undo": "moves the history cursor: a recipe is a forward run of commands",

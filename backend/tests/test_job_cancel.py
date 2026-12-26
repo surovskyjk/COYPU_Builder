@@ -155,6 +155,9 @@ def test_the_long_requests_are_jobs_and_job_cancel_is_answered_by_the_read_loop(
         "export.model_dxf",  # T-283: the model is collected and written on a worker thread, under the token
         "pointcloud.tiles",  # T-314: a child process makes the display tiles a computer has not got yet
         "drawing.export",  # T-220: the sheets are composed and written on a worker thread, under the token
+        "reference.check",  # T-312: linked files are looked at, read and packed on a worker thread
+        "reference.reload",
+        "project.pack",
     }
     assert set(JOB_METHODS) == expected
     specs = {spec.name: spec for spec in METHODS}

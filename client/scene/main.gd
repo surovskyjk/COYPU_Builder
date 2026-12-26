@@ -1917,7 +1917,7 @@ func _wire_playback(run_summary: Dictionary) -> String:
 	var run_id := _text_of(run_summary, "run_id")
 	var trainset_id := _text_of(run_summary, "trainset_id")
 	if alignment_id.is_empty() or run_id.is_empty() or trainset_id.is_empty():
-		return "the run names no alignment or trainset"
+		return tr("the run names no alignment or trainset")
 
 	_backend_failure = ""
 	var table := await Session.fetch_alignment_table(alignment_id)
@@ -1930,7 +1930,7 @@ func _wire_playback(run_summary: Dictionary) -> String:
 	if not is_inside_tree() or run_id != _requested_run_id:
 		return ""
 	if table == null or run == null or trainset_dto == null:
-		return _backend_failure if not _backend_failure.is_empty() else "the run could not be read"
+		return _backend_failure if not _backend_failure.is_empty() else tr("the run could not be read")
 	_bind_run(table, run, trainset_dto as Dictionary)
 	return ""
 
@@ -1942,7 +1942,7 @@ func _refuse_run(reason: String) -> void:
 	if not _requested_run_id.is_empty():
 		_run_choice = _requested_run_id
 	_shell.refresh_run_picker()
-	EventBus.status_message.emit("The run could not be loaded: %s" % reason)
+	EventBus.status_message.emit(tr("The run could not be loaded: %s") % reason)
 
 
 ## The run the playback is bound to, or "" when none is (T-146 D).

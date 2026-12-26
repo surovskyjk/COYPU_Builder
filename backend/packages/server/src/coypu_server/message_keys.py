@@ -16,6 +16,84 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 
 MESSAGES: Final[dict[str, str]] = {
+    # the linked files of a project (T-312, ADR 0032): the states, and the refusals of their commands
+    "reference.not_checked": "it was not looked at yet in this session",
+    "reference.no_answer": "'{name}' did not answer in time; it is looked at again by the next check",
+    "reference.being_written": "'{name}' is being written; check it again once that is done",
+    "reference.place_unknown": "this computer does not know where '{name}' is; locate it",
+    "reference.root_unmapped": "'{name}' is under the root '{root}', which has no folder on this computer",
+    "reference.link_unusable": "the link of '{name}' is not one a file can have",
+    "reference.link_outside": (
+        "the link of '{name}' leaves the project's folder, and nobody confirmed it on this computer; locate "
+        "it to confirm"
+    ),
+    "reference.link_redirected": (
+        "the link of '{name}' leads through a symbolic link or a junction, which is not followed; locate the "
+        "file itself"
+    ),
+    "reference.file_missing": "'{name}' is not where its link says",
+    "reference.root_unreachable": (
+        "the folder or the drive of '{name}' cannot be reached now; it is looked at again by the next check"
+    ),
+    "reference.unreadable": "'{name}' is there and could not be read: {reason}",
+    "reference.file_changed": (
+        "'{name}' has another content than the project recorded; reload it to take the new one"
+    ),
+    "reference.file_beside": "'{beside}' appeared beside '{name}' and changes how it is read; reload it",
+    "reference.no_reading": "this computer keeps no reading of it, and {reason}",
+    "reference.read_differently": (
+        "this version reads its linked file differently; reload it to take the new reading"
+    ),
+    "reference.stays_behind": (
+        "these linked files stay in the project's old folder: {names}. Whoever gets only the new folder will "
+        "miss them"
+    ),
+    "reference.unknown_source": "no source has the id '{source_id}'",
+    "reference.no_files": "'{name}' keeps no files, so it has no storage to change",
+    "reference.unknown_storage": "'{storage}' is not a storage: one of {storages}",
+    "reference.unknown_place": (
+        "'{place}' is not a place for linked files: beside the project, or where they are now"
+    ),
+    "reference.already": "'{name}' is already {storage}",
+    "reference.not_linked": "'{name}' is embedded in the project, so it has no link",
+    "reference.not_ok": "'{name}' cannot be embedded: {reason}",
+    "reference.too_large": "'{name}' cannot be embedded: {reason}",
+    "reference.project_not_saved": (
+        "save the project first: its linked files are written to a folder beside it"
+    ),
+    "reference.folder_not_absolute": "the folder must be an absolute path",
+    "reference.folder_missing": "the folder does not exist, or is not a folder",
+    "reference.folder_too_large": "the folder holds more than {limit} files; name one closer to the files",
+    "reference.name_taken": "the folder already holds another '{name}'; name another folder",
+    "reference.changed_while_copied": "'{name}' changed while it was copied; try again",
+    "reference.io_failed": "the files could not be read or written: {reason}",
+    "reference.no_crs": "project has no CRS; set one first",
+    "reference.write_failed": "'{name}' could not be written: {reason}",
+    "reference.settings_failed": (
+        "this computer's settings of the linked files could not be written: {reason}"
+    ),
+    "reference.locate_one": "give either a folder or the files, not both and not neither",
+    "reference.locate_unknown_file": "'{source}' has no linked file named '{name}'",
+    "reference.not_found": "no file with the content of '{name}' was found there",
+    "reference.other_content": "'{name}' has another content than the project recorded",
+    "reference.nothing_to_reload": "the files of '{name}' are the ones the project recorded",
+    "reference.cannot_reload": "'{name}' cannot be reloaded: {reason}",
+    "reference.info_field": "the field '{field}' is not valid: a text of at most {limit} characters",
+    "reference.info_status": "'{status}' is not a status: one of {statuses}, or none",
+    "reference.root_name": (
+        "'{name}' is not a name for a root: 1 to 40 lower-case letters, digits, '-' and '_', beginning with "
+        "a letter, and not 'project'"
+    ),
+    "reference.undo_needs_file": (
+        "this step brings back an earlier content of '{source}', which the project no longer holds: "
+        "{reason}. Nothing was changed"
+    ),
+    "reference.pack_form": "'{form}' is not a form of a pack: 'folder', 'zip' or 'single'",
+    "reference.pack_suffix": "a pack of the form '{form}' is written to a file that ends in {suffix}",
+    "reference.pack_folder_used": "the folder of a pack must be new or empty",
+    "reference.pack_own_file": "a pack cannot be written over the project itself",
+    "reference.pack_exists": "'{name}' exists already; it is replaced only when you say so",
+    "reference.pack_too_large": "'{name}' is left out: {reason}",
     # the check report's file (T-293)
     "check_report.bad_format": "the check report is written as xlsx or pdf, got '{format}'",
     "check_report.no_run": "the checks were not run yet; run them first",
@@ -30,7 +108,7 @@ MESSAGES: Final[dict[str, str]] = {
     "map_scale.no_place": "the project has no track and no base point yet; give a point",
     "setting_out.unknown_design": "there is no track '{id}' in the active variant",
     "setting_out.bad_points": "the points are main, interval or both, got '{points}'",
-    "setting_out.bad_line": "a line is axis, left_rail or right_rail, got '{line}'",
+    "setting_out.bad_line": "a line is the axis, the left rail or the right rail, got '{line}'",
     "setting_out.no_line": "choose a line: the axis, a rail or an offset",
     "setting_out.bad_offsets": "at most {count} offsets, each within {limit:g} m of the axis",
     "setting_out.bad_interval": "the interval lies between {low:g} and {high:g} m",

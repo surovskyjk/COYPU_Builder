@@ -213,6 +213,10 @@ func test_a_check_the_pack_lacks_is_listed_as_not_checked() -> void:
 	assert_bool(list.footer_toggle().visible).is_true()
 	assert_str(list.footer_toggle().text).is_equal("▸ Not checked")
 	assert_str(list.footer_toggle().tooltip_text).ends_with("Not checked: 1")
+	list.size.x = 236.0  # T-315: in a panel too narrow for the words the number stands for them, not a cut word
+	assert_str(list.footer_toggle().text).is_equal("▸ 1")
+	list.size.x = 320.0
+	assert_str(list.footer_toggle().text).is_equal("▸ Not checked")
 	list.footer_toggle().pressed.emit()
 	assert_str(list.footer_text()).is_equal("Minimum vertical radius: the pack sets no limit")
 	assert_array(list.shown()).is_empty()

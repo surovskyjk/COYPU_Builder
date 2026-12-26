@@ -39,6 +39,7 @@ In the examples, `$env:COYPU_DATA` stands for your data folder. Set it once in a
 | `build` | Builds a project (`.coypub`) from a recipe, a text file with the steps. |
 | `export` | Writes the exports of a saved project: LandXML, IFC, glTF, DXF, drawings, a report, BCF. |
 | `report` | Writes the quantities and the estimate of a saved project as CSV or XLSX. |
+| `references` | Lists and checks the linked files of a saved project, and packs the project with them. |
 | `ifc validate` | Checks an IFC 4.3 file. |
 | `serve` | Runs the backend service for the window. You normally do not start it yourself. |
 
@@ -184,6 +185,21 @@ uv run coypu-builder-backend report $env:COYPU_DATA\smoke.coypub --out $env:COYP
 report holds the quantities and the estimate, and the estimate needs a price list active in the project.
 `--language cs` writes the labels in Czech. The sections are described in
 [chapter 24](24-quantities-and-cost.md#exporting-a-report).
+
+## references — the linked files of a project
+
+```powershell
+uv run coypu-builder-backend references list $env:COYPU_DATA\smoke.coypub
+uv run coypu-builder-backend references check $env:COYPU_DATA\smoke.coypub
+uv run coypu-builder-backend references pack $env:COYPU_DATA\smoke.coypub --out $env:COYPU_DATA\smoke.zip
+```
+
+`list` prints each source with its storage, and the state and place of each of its files. `check` prints the same and
+ends with exit code 3 when a linked file has changed or is missing. `pack` writes the project with its linked files: a
+`.zip` file, a folder, or one `.coypub` file that holds everything (`--form zip`, `folder` or `single`; without the
+option the name of the output decides). It also ends with exit code 3 when it had to leave a file out, and names it.
+A file that exists is replaced only with `--overwrite`. `--json` prints the result as JSON. The project file is opened
+read-only and does not change.
 
 ## ifc validate — check an IFC file
 

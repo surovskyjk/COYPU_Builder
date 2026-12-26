@@ -390,9 +390,12 @@ def test_a_czech_report_has_czech_labels_and_the_english_numbers(kralupy, tmp_pa
     )
     en_book = openpyxl.load_workbook(tmp_path / "en.xlsx")
     cs_book = openpyxl.load_workbook(tmp_path / "cs.xlsx")
-    for sheet in en_book.worksheets:
+    assert cs_book.sheetnames == ["Souhrn", "Výkaz výměr", "Rozpočet"]
+    cells = {value for sheet in cs_book for row in sheet.iter_rows(values_only=True) for value in row}
+    assert {"délka", "ks"} <= cells and not {"length", "area", "volume", "count", "pcs"} & cells
+    for sheet, cs_sheet in zip(en_book.worksheets, cs_book.worksheets, strict=True):
         for row, cs_row in zip(
-            sheet.iter_rows(values_only=True), cs_book[sheet.title].iter_rows(values_only=True), strict=True
+            sheet.iter_rows(values_only=True), cs_sheet.iter_rows(values_only=True), strict=True
         ):
             for value, cs_value in zip(row, cs_row, strict=True):
                 if isinstance(value, int | float):

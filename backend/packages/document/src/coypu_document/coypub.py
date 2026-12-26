@@ -27,7 +27,7 @@ import uuid
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -46,6 +46,7 @@ from coypu_document import (
     design_codec,
     junction_rows,
     label_rows,  # noqa: F401  (T-275: registers the place label's design table)
+    links,
     migrations,
     placement_rows,
     review_rows,
@@ -59,6 +60,7 @@ from coypu_document import engine_sources as kept_sources
 from coypu_document import store as project_store
 from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_tables import DesignRow
+from coypu_document.links import SourceInfo, info_field_error
 from coypu_document.migrations import MigrationError
 from coypu_document.readers import NO_READERS, ReaderCatalogue
 from coypu_document.store import DATA_STEM, ProjectStore, StoredFile, quoted
@@ -141,7 +143,7 @@ SCHEMA: tuple[str, ...] = (
     _ENTITY_TABLE,
     "CREATE TABLE blob ( id TEXT PRIMARY KEY, dtype TEXT NOT NULL, shape TEXT NOT NULL, data BLOB NOT NULL)",
     "CREATE TABLE source_dataset (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
-    migrations.SOURCE_FILE_TABLE,
+    migrations.SOURCE_FILE_TABLE_3,
     *migrations.NEW_TABLES,
 )
 
@@ -218,7 +220,15 @@ class StoredSource:
     damage: str | None = None  # a snapshot source whose embedded body does not match its digest, on read (A2)
     # True when the save writes the source as it was read: its records, origin and bodies, unchecked (fix 2)
     as_read: bool = False
-    reading: StoredReading | None = None  # the fingerprint and products of its last parse (T-181)
+    # the fingerprint and products of its last parse (T-181); a linked source's products are in this
+    # computer's reading cache, never in the project (`readings.py`, T-312)
+    reading: StoredReading | None = None
+    info: SourceInfo = SourceInfo()  # the fields of a common data environment (T-312)
+
+    @property
+    def linked(self) -> bool:
+        """Whether the source's files are links (T-312): they all are, or none is."""
+        return bool(self.files) and all(file.linked for file in self.files)
 
 
 @dataclass(frozen=True)
@@ -535,7 +545,7 @@ def _entity_images(
 def source_file_images(source_id: str, files: tuple[StoredFile, ...]) -> list[RowImage]:
     """The `source_file` rows of one source: each file's name, digest, size, companion link and body key, in
     its order. The bytes are not in them: `write_body` keeps them in `file_body`, under the SHA-256 of the
-    bytes (T-166 B2)."""
+    bytes (T-166 B2). A linked file has no body key, but the place to look for it (T-312)."""
     return [
         _image(
             "source_file",
@@ -546,7 +556,10 @@ def source_file_images(source_id: str, files: tuple[StoredFile, ...]) -> list[Ro
                 "sha256": file.sha256,
                 "size": file.size,
                 "companion_of": file.companion_of,
-                "body": file.body_key,
+                "body": None if file.linked else file.body_key,
+                "storage": "linked" if file.linked else "embedded",
+                "root": file.root if file.linked else None,
+                "path": file.link if file.linked else None,
             },
         )
         for ordinal, file in enumerate(files)
@@ -563,7 +576,10 @@ def write_body(conn: sqlite3.Connection, file: StoredFile, *, working: bool = Fa
     For a file whose bytes are its recorded digest the key is that digest; a snapshot body kept as it was read
     carries the digest of its actual bytes in `body` (T-156 A2, fix round 2). A file that changed in the
     working store since it was imported is refused the same way. A working copy keeps no bytes of an oversize
-    file: the save refuses that file before any write (`handlers._refuse_oversize`)."""
+    file: the save refuses that file before any write (`handlers._refuse_oversize`). A linked file has no
+    bytes in the project (T-312), so nothing is written for it."""
+    if file.linked:
+        return
     if file.path is None:
         raise ProjectFileError(f"'{file.name}' has no working copy to save")
     key = file.body_key
@@ -813,8 +829,10 @@ def source_images(source_id: str, stored: StoredSource) -> list[RowImage]:
     data["fetched_at"] = kept  # a file from before T-156 A2 has no key: no time
     if stored.reading is not None:
         data["reading"] = json.loads(stored.reading.text)
+    if stored.info != SourceInfo():  # a source without any field keeps the row it always had (T-312)
+        data["info"] = asdict(stored.info)
     images = [_image("source_dataset", {"id": source_id, "data": json.dumps(data, ensure_ascii=False)})]
-    return images + product_images(stored.reading)
+    return images if stored.linked else images + product_images(stored.reading)
 
 
 def product_images(reading: StoredReading | None) -> list[RowImage]:
@@ -1483,10 +1501,26 @@ def _review_bodies(
     return bodies
 
 
+_FILE_COLUMNS = "source_id, ordinal, name, sha256, size, companion_of, body, storage, root, path"
+
+
 def _file_row(
-    name: str, source_id: Any, ordinal: Any, file_name: Any, sha: Any, size: Any, companion: Any, body: Any
+    name: str,
+    source_id: Any,
+    ordinal: Any,
+    file_name: Any,
+    sha: Any,
+    size: Any,
+    companion: Any,
+    body: Any,
+    storage: Any,
+    root: Any,
+    link: Any,
 ):
-    """One `source_file` row's metadata, checked before anything is extracted. The bytes are not read here."""
+    """One `source_file` row's metadata, checked before anything is extracted. The bytes are not read here.
+    A link's text is checked here too (T-312): one that no user's file could have is damage, as an unusable
+    file name is. Whether it may be followed is decided where it becomes a path (`links.py`)."""
+    linked = storage == "linked"
     if (
         not isinstance(source_id, str)
         or type(ordinal) is not int
@@ -1497,19 +1531,24 @@ def _file_row(
         or type(size) is not int
         or size < 0
         or not (companion is None or (type(companion) is int and companion >= 0))
-        or not isinstance(body, str)
-        or not _SHA256.fullmatch(body)
+        or storage not in ("embedded", "linked")
+        or (body is not None if linked else not isinstance(body, str) or not _SHA256.fullmatch(body))
+        or (not linked and (root is not None or link is not None))
     ):
         raise _damaged(name, "source_file", "a file row is not valid")
-    return source_id, ordinal, StoredFile(file_name, sha, size, companion, body=None if body == sha else body)
+    if not linked:
+        kept = None if body == sha else body
+        return source_id, ordinal, StoredFile(file_name, sha, size, companion, body=kept)
+    if not links.link_ok(root, link):
+        raise _damaged(name, "source_file", "a link is not usable")
+    return source_id, ordinal, StoredFile(file_name, sha, size, companion, linked=True, root=root, link=link)
 
 
 def read_file_rows(conn: sqlite3.Connection, name: str, source_id: str) -> tuple[StoredFile, ...]:
     """The metadata of one source's embedded files, in their order (T-166 B2: a step reads one source's
     rows)."""
     rows = conn.execute(
-        "SELECT source_id, ordinal, name, sha256, size, companion_of, body FROM source_file"
-        " WHERE source_id = ? ORDER BY ordinal",
+        f"SELECT {_FILE_COLUMNS} FROM source_file WHERE source_id = ? ORDER BY ordinal",
         (source_id,),
     ).fetchall()
     files: list[StoredFile] = []
@@ -1524,10 +1563,7 @@ def read_file_rows(conn: sqlite3.Connection, name: str, source_id: str) -> tuple
 def _decode_file_rows(conn: sqlite3.Connection, name: str) -> dict[str, tuple[StoredFile, ...]]:
     """The metadata of every embedded file, by source. A file made before `companion_of` existed was given the
     column, empty, by the migration (T-166 B2), since the A1 writer embedded no companions."""
-    rows = conn.execute(
-        "SELECT source_id, ordinal, name, sha256, size, companion_of, body FROM source_file"
-        " ORDER BY source_id, ordinal"
-    ).fetchall()
+    rows = conn.execute(f"SELECT {_FILE_COLUMNS} FROM source_file ORDER BY source_id, ordinal").fetchall()
     grouped: dict[str, list[StoredFile]] = {}
     for row in rows:
         source_id, ordinal, stored = _file_row(name, *row)
@@ -1548,7 +1584,8 @@ def _check_caps(conn: sqlite3.Connection, name: str) -> None:
     if sources > MAX_SOURCES:
         raise _damaged(name, "source_dataset", f"a project file holds at most {MAX_SOURCES} sources")
     for count, total in conn.execute(
-        "SELECT COUNT(*), SUM(size) FROM source_file GROUP BY source_id"
+        "SELECT COUNT(*), SUM(CASE WHEN body IS NULL THEN 0 ELSE size END) FROM source_file"
+        " GROUP BY source_id"
     ).fetchall():
         if count > project_store.MAX_FILES_PER_SOURCE:
             raise _damaged(
@@ -1598,7 +1635,11 @@ def _check_source_files(
     if not files:
         return  # a source without rows opens unavailable, with a warning (A2 decision 6), not a refusal
     origin = dataset.origin
+    if any(file.linked for file in files) and not all(file.linked for file in files):
+        raise _damaged(name, "source_file", "a source holds some of its files and links the others")
     if isinstance(origin, ProviderOrigin):
+        if files[0].linked:
+            raise _damaged(name, "source_file", "the bodies of an online source cannot be links")
         _check_body_files(name, dataset, origin, files, readers)
         return
     if not isinstance(origin, FileOrigin):
@@ -1888,7 +1929,27 @@ def _decode_source_row(
     reading = None
     if isinstance(raw_reading, dict):
         reading = StoredReading(json.dumps(raw_reading, ensure_ascii=False))
-    return StoredSource(dataset, warnings, resolution, files, shown, changes, fetched_at, reading=reading)
+    info = _source_info(data.get("info"))
+    if info is None:
+        advisory.add(
+            "container fields are not kept",
+            f"the container fields of '{quoted(dataset.name)}' are not kept: they are not valid",
+        )
+        info = SourceInfo()
+    return StoredSource(
+        dataset, warnings, resolution, files, shown, changes, fetched_at, reading=reading, info=info
+    )
+
+
+def _source_info(raw: Any) -> SourceInfo | None:
+    """The container fields of a source row (T-312), or None when they are not ones this build writes. A field
+    this build does not know is left out."""
+    if raw is None:
+        return SourceInfo()
+    if not isinstance(raw, dict):
+        return None
+    info = SourceInfo(**{item.name: raw.get(item.name, "") for item in fields(SourceInfo)})
+    return info if info_field_error(info) is None else None
 
 
 def with_products(conn: sqlite3.Connection, stored: StoredSource) -> StoredSource:
@@ -1897,15 +1958,21 @@ def with_products(conn: sqlite3.Connection, stored: StoredSource) -> StoredSourc
     source again, so the open never fails on it."""
     if stored.reading is None:
         return stored
+    reading = StoredReading(stored.reading.text, products_of(conn, stored.reading))
+    return replace(stored, reading=reading)
+
+
+def products_of(conn: sqlite3.Connection, reading: StoredReading) -> dict[str, bytes]:
+    """The products of `reading` that `conn` holds, by blob id."""
     products: dict[str, bytes] = {}
-    for blob_id in stored.reading.product_ids():
+    for blob_id in reading.product_ids():
         row = conn.execute("SELECT dtype, shape, data FROM blob WHERE id = ?", (blob_id,)).fetchone()
         if row is None:
             continue
         dtype, shape, data = row
         if dtype == "|u1" and isinstance(data, bytes) and shape == json.dumps([len(data)]):
             products[blob_id] = data
-    return replace(stored, reading=StoredReading(stored.reading.text, products))
+    return products
 
 
 _PLAIN_TEXT = r'"([^"\\\x00-\x1f]*)"'  # a JSON string with no escape: its text is its value
@@ -2409,8 +2476,10 @@ def _check_file(conn: sqlite3.Connection, name: str) -> int:
         for column in ("revision", "history_cursor"):
             if column not in columns:
                 raise ProjectFileError(f"'{name}' is damaged: column 'project.{column}' is missing")
-        if "body" not in {row[1] for row in conn.execute("PRAGMA table_info(source_file)")}:
-            raise ProjectFileError(f"'{name}' is damaged: column 'source_file.body' is missing")
+        held = {row[1] for row in conn.execute("PRAGMA table_info(source_file)")}
+        for column in ("body", *(("storage", "root", "path") if version >= 3 else ())):  # T-312
+            if column not in held:
+                raise ProjectFileError(f"'{name}' is damaged: column 'source_file.{column}' is missing")
     return version
 
 
@@ -2479,6 +2548,18 @@ def _extract_member(
             name, "source_file", f"the stored bytes of file {position + 1} do not match its SHA-256"
         )
     return digest, size, matches
+
+
+def body_to_file(conn: sqlite3.Connection, file: StoredFile, target: Path) -> bool:
+    """Writes the bytes the project holds with the recorded content of `file` to the new file `target`. False
+    when it holds none that fit (T-312)."""
+    member = replace(file, linked=False, body=None)
+    try:
+        _extract_member(conn, file.name, "", 0, member, target)
+    except ProjectFileError:
+        target.unlink(missing_ok=True)
+        return False
+    return True
 
 
 def _extract_group(
@@ -2567,7 +2648,7 @@ def _extract_document(
 ) -> ProjectDocument:
     sources: dict[str, StoredSource] = {}
     for source_id, stored in document.sources.items():
-        if stored.files:
+        if stored.files and not stored.linked:
             installed = readers.declared(stored.dataset.format_id)
             declared = () if installed is None else installed
             snapshot = isinstance(stored.dataset.origin, ProviderOrigin)

@@ -19,7 +19,7 @@ Vše najdete na kartě pásu karet **Výhybky** (Junctions):
 | | **Importovat rodinu…** | Načte soubor rodiny do projektu |
 | **Umístit** | **Výhybka** | Umístí výhybku nebo souměrnou výhybku |
 | | **Kolejová spojka** | Umístí kolejovou spojku mezi dvěma kolejemi |
-| | **Dvojitá spojka** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
+| | **Dvojitá kolejová spojka** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
 | | **Křížení** | Umístí křížení tam, kde se dvě koleje kříží |
 | | **Křižovatková** | Umístí jednoduchou nebo dvojitou křižovatkovou výhybku tam, kde se dvě koleje kříží |
 | **Síť** | **Zkontrolovat topologii** | Zkontroluje síť kolejí a spojení a vypíše závady |
@@ -60,8 +60,8 @@ směrem ven z koleje.
 
 ## Umístění kolejové spojky
 
-1. Vyberte rodinu kolejové spojky nebo dvojité kolejové spojky a klikněte na **Kolejová spojka** nebo **Dvojitá
-   spojka**.
+1. Vyberte rodinu kolejové spojky nebo dvojité kolejové spojky a klikněte na **Kolejová spojka** nebo
+   **Dvojitá kolejová spojka**.
 2. Klikněte na první kolej ve staničení, kde spojka začíná. Značka ukáže staničení.
 3. Přesuňte ukazatel na druhou kolej a klikněte. Náhled ukáže spojku a karta uvede osovou vzdálenost
    změřenou mezi oběma kolejemi.
@@ -137,8 +137,8 @@ aktuální karty; klikněte na ně a vyberte jinou kartu. Styl **Technický** m�
 | Klávesa | Kde | Co dělá |
 |---|---|---|
 | `Tab` | Všechny nástroje spojení | Otočí směr |
-| `Shift` | **Výhybka**, **Kolejová spojka**, **Dvojitá spojka** | Přichytává staničení na 0,1 m |
-| `Alt` | **Výhybka**, **Kolejová spojka**, **Dvojitá spojka** | Umístí pod ukazatel bez přichycení |
+| `Shift` | **Výhybka**, **Kolejová spojka**, **Dvojitá kolejová spojka** | Přichytává staničení na 0,1 m |
+| `Alt` | **Výhybka**, **Kolejová spojka**, **Dvojitá kolejová spojka** | Umístí pod ukazatel bez přichycení |
 | `Esc` | Všechny nástroje spojení | Ukončí nástroj |
 
 ---

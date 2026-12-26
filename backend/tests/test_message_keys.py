@@ -110,7 +110,6 @@ PENDING: dict[str, int] = {
     "backend/packages/cli/src/coypu_cli/landxml.py": 6,
     "backend/packages/design/src/coypu_design/alignment/alignment_design.py": 5,
     "backend/packages/design/src/coypu_design/alignment/bands.py": 2,
-    "backend/packages/design/src/coypu_design/alignment/cant_design.py": 3,
     "backend/packages/design/src/coypu_design/alignment/edits.py": 6,
     "backend/packages/design/src/coypu_design/alignment/parallel.py": 6,
     "backend/packages/design/src/coypu_design/alignment/pi_solver.py": 3,

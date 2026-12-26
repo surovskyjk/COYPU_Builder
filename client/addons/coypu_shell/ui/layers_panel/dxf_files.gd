@@ -24,6 +24,8 @@ var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelop
 	return await Backend.request(method, params, IMPORT_TIMEOUT_SEC)
 
 var _settings := UserSettings.new()
+var _references: ReferenceStore  # T-312: a linked file's state and refresh are the reference's; the settings serve the embedded ones
+var _linked := {}  # source id -> state, of the linked sources of every kind
 var _states := {}  # source id -> state
 var _found_at := {}  # source id -> the paths the settings gave for a drawing whose project knows its name only
 var _digests := {}  # path -> [its time, its size, its SHA-256]
@@ -50,8 +52,33 @@ func use_settings(settings: UserSettings) -> void:
 	_settings = settings
 
 
+## The references of the project (T-312): a linked source's state is theirs, for every kind of source.
+func use_references(references: ReferenceStore) -> void:
+	_references = references
+	_references.changed.connect(_take_references)
+	_take_references()
+
+
+## Whether the References window has a row for the source.
+func has_reference(source_id: String) -> bool:
+	return _references != null and not _references.reference(source_id).is_empty()
+
+
+func _take_references() -> void:
+	var found := {}
+	for entry in _references.references():
+		if _references.is_linked(String(entry["source_id"])):
+			var reference_state := String(entry.get("state", ""))
+			found[entry["source_id"]] = MISSING if reference_state in ReferenceText.LOST else CHANGED if reference_state == CHANGED else SAME
+	if found != _linked:
+		_linked = found
+		changed.emit()
+
+
 ## "same", "changed", "missing" or "unknown"; "same" while it is not known.
 func state(source_id: String) -> String:
+	if _linked.has(source_id):
+		return String(_linked[source_id])
 	return String(_states.get(source_id, SAME))
 
 
@@ -74,6 +101,15 @@ static func word(state_name: String) -> String:
 	return ""
 
 
+## What the row's tooltip adds for a source, or "".
+func tooltip_of(source_id: String) -> String:
+	if _linked.has(source_id) and state(source_id) != SAME:
+		var shown := Session.sources().any(func(source: Dictionary) -> bool:
+			return String(source.get("id", "")) == source_id and bool(source.get("available", true)))
+		return ReferenceText.advice(_references.reference(source_id), shown)
+	return tooltip(state(source_id))
+
+
 ## What the row's tooltip adds for a state, or "".
 static func tooltip(state_name: String) -> String:
 	match state_name:
@@ -90,7 +126,7 @@ static func has_dxf(sources: Array[Dictionary]) -> bool:
 
 ## Coroutine: asks for the states. A failure leaves them as they are: the next focus or change asks again.
 func check() -> void:
-	if not has_dxf(Session.sources()):
+	if not has_dxf(Session.sources().filter(func(source: Dictionary) -> bool: return not _linked.has(String(source.get("id", ""))))):
 		_take({})
 		return
 	_asked += 1
@@ -102,6 +138,8 @@ func check() -> void:
 	var paths := {}  # source id -> its files, in order
 	for file: Dictionary in reply.result.get("files", []):
 		var source_id := String(file.get("source_id", ""))
+		if _linked.has(source_id):
+			continue
 		# A source of several files is as bad as the worst of them.
 		var next := String(file.get("state", SAME))
 		if next in [MISSING, UNKNOWN] or not found.has(source_id) or (next == CHANGED and found[source_id] == SAME):
@@ -180,7 +218,14 @@ func refresh(source_id: String, changed_settings: Dictionary = {}) -> bool:
 		return false
 	_refreshing[source_id] = true
 	changed.emit()
-	var ok := await _refresh(source_id, changed_settings)
+	var ok: bool
+	if _linked.has(source_id) and changed_settings.is_empty():
+		var done := await _references.reload(source_id)
+		ok = bool(done["ok"])
+		if not ok and not String(done["note"]).is_empty():
+			EventBus.status_message.emit(tr("“%s” was not refreshed: %s") % [String(_references.reference(source_id).get("name", "")), done["note"]])
+	else:
+		ok = await _refresh(source_id, changed_settings)
 	_refreshing.erase(source_id)
 	changed.emit()
 	return ok
@@ -191,6 +236,8 @@ func _refresh(source_id: String, changed_settings: Dictionary) -> bool:
 	var params := refresh_params(source_id, detail)
 	if not params.is_empty() and _found_at.has(source_id):
 		params["paths"] = Array(_found_at[source_id])
+	if not params.is_empty() and _linked.has(source_id) and not _references.paths_of(source_id).is_empty():
+		params["paths"] = Array(_references.paths_of(source_id))
 	if params.is_empty():
 		return false
 	(params["settings"] as Dictionary).merge(changed_settings, true)

@@ -516,6 +516,20 @@ func test_a_save_refreshes_the_project_state_from_its_result() -> void:
 	assert_str(String(Session.project_state()["name"])).is_equal("t145_unit_project")
 
 
+## T-312: Save As to another folder leaves linked files behind, and the message dialog names them.
+func test_a_save_names_the_linked_files_that_stay_behind() -> void:
+	var files := _files()
+	var result := _saved_result(_ABSOLUTE_PROJECT)
+	var text := "these linked files stay in the project's old folder: 'ground.las'"
+	result["warnings"] = ["an older warning", text]
+	result["warning_refs"] = [{"key": "", "args": {}, "message": "an older warning"}, {"key": "reference.stays_behind", "args": {"names": "'ground.las'"}, "message": text}]
+	_replies["project.save"] = _envelope("res", result)
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project()
+	assert_str(files.failure_dialog().dialog_text).contains("ground.las").not_contains("older warning")
+	assert_bool(files.failure_dialog().visible).is_true()
+
+
 ## Decision 3: while a save runs the status bar says so, and a save that succeeds says what it saved.
 func test_saving_says_so_in_the_status_bar() -> void:
 	var files := _files()

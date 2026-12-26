@@ -95,7 +95,7 @@ func start(executable: String, args: PackedStringArray) -> void:
 	_output_token = ""
 	var spawned := OS.execute_with_pipe(executable, build_args(args), false)
 	if spawned.is_empty():
-		backend_failed.emit("failed to spawn '%s'" % executable)
+		backend_failed.emit(tr("failed to spawn '%s'") % executable)
 		return
 	_stdio = spawned["stdio"]
 	_stderr = spawned["stderr"]
@@ -392,7 +392,7 @@ func _accept_startup(startup: Dictionary) -> void:
 	_waiting_for_port = false
 	_backend_pid = int(startup["pid"])
 	if String(startup["token"]).is_empty():
-		_fail_startup("the backend did not report a session token")
+		_fail_startup(tr("the backend did not report a session token"))
 		return
 	_token = startup["token"]
 	_confirmed_running = true
@@ -401,7 +401,7 @@ func _accept_startup(startup: Dictionary) -> void:
 
 func _check_startup(alive: bool) -> void:
 	if not alive:
-		_fail_startup("backend process exited before printing its port")
+		_fail_startup(tr("backend process exited before printing its port"))
 	elif Time.get_ticks_msec() > _wait_deadline_msec:
 		_fail_startup(tr("timed out waiting for the backend to report its port (waited %s s)") % Fmt.number(_port_wait_sec, -1))
 

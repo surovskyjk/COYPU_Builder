@@ -322,7 +322,7 @@ func _show_columns() -> void:
 	_status.select(status_index)
 	_stage.clear()
 	for stage: Dictionary in _stages:
-		_stage.add_item(String(stage.get("name", "")))
+		DataText.add_item(_stage, String(stage.get("name", "")))
 		_stage.set_item_metadata(_stage.item_count - 1, String(stage.get("id", "")))
 	_stage.add_item(tr("No stage"))
 	_stage.set_item_metadata(_stage.item_count - 1, null)

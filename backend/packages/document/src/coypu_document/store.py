@@ -38,11 +38,13 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
 
 from coypu_document import locations
+from coypu_document.message_keys import MESSAGES
+from coypu_kernel.messages import keyed
 
 STORE_FOLDER = "projects"
 FILES_FOLDER = "files"
@@ -150,7 +152,11 @@ class StoredFile:
     `path` is the working copy.
     It is None for a file read from a project file, until it is extracted into a store.
     `body` is the SHA-256 of the bytes the project keeps when they are not `sha256`: a snapshot body read back
-    as it was stored, whose bytes no longer match its recorded digest (T-166 B2). None when they match."""
+    as it was stored, whose bytes no longer match its recorded digest (T-166 B2). None when they match.
+
+    A `linked` file (T-312, ADR 0032) has no bytes in the project: `root` and `link` say where to look for
+    it (`links.py`), and `path` is the user's own file, or None while its place is not known here. It is
+    never written to, moved or deleted."""
 
     name: str  # the file's own name, never a folder
     sha256: str
@@ -158,6 +164,11 @@ class StoredFile:
     companion_of: int | None = None
     path: Path | None = None
     body: str | None = None
+    linked: bool = False
+    root: str | None = None  # "project", a root's name, or None: only a computer's settings know the place
+    link: str | None = None  # relative to the root, "/" between its parts
+    # a linked file's modification time (ns) when its content was last checked, for the guard of a read
+    modified: int | None = field(default=None, compare=False)
 
     @property
     def body_key(self) -> str:
@@ -170,13 +181,25 @@ class StagedImport:
     """What a reader reads: the working copies of the inputs, and the rows the source records.
 
     `created` lists the group folders this staging made, which a failed import removes.
-    A group that was already there is kept."""
+    A group that was already there is kept.
+    `guards` are the linked files read in place, each with its size and modification time when its content
+    was checked: a read during which one of them changed is refused (T-312)."""
 
     read_paths: tuple[Path, ...]
     names: tuple[str, ...]
     digests: tuple[str, ...]
     files: tuple[StoredFile, ...]
     created: tuple[Path, ...] = ()
+    guards: tuple[tuple[Path, int, int], ...] = ()
+
+    def check_guards(self) -> None:
+        for path, size, modified in self.guards:
+            try:
+                now = path.stat()
+            except OSError:
+                now = None
+            if now is None or (now.st_size, now.st_mtime_ns) != (size, modified):
+                raise keyed(MESSAGES, "reference.changed_while_read", name=path.name)
 
     def discard_created(self) -> None:
         for group in self.created:
@@ -251,6 +274,16 @@ def file_chunks(path: Path) -> Iterator[bytes]:
     with path.open("rb") as handle:
         while chunk := handle.read(CHUNK):
             yield chunk
+
+
+def hash_chunks(chunks: Iterable[bytes]) -> tuple[str, int]:
+    """The SHA-256 and the size of `chunks`."""
+    digest = hashlib.sha256()
+    size = 0
+    for chunk in chunks:
+        digest.update(chunk)
+        size += len(chunk)
+    return digest.hexdigest(), size
 
 
 def write_hashed(chunks: Iterable[bytes], target: Path) -> tuple[str, int]:
@@ -447,14 +480,16 @@ def oversize(source_name: str, files: Sequence[StoredFile]) -> str | None:
 
     A saved file holds at most `MAX_FILES_PER_SOURCE` files of a source and `MAX_SOURCE_BYTES` in all.
     No file may be over `MAX_EMBEDDED_BYTES` (review decision 3).
-    The sentence reads "'<name>' is larger than a project file can hold (<limit>)"."""
-    for file in files:
+    The sentence reads "'<name>' is larger than a project file can hold (<limit>)".
+    A linked file's bytes are not in the project, so only its row counts (T-312)."""
+    embedded = [file for file in files if not file.linked]
+    for file in embedded:
         if file.size > MAX_EMBEDDED_BYTES:
             limit = f"{MAX_EMBEDDED_BYTES / 1e9:g} GB per file"
             return f"'{file.name}' is larger than a project file can hold ({limit})"
     if len(files) > MAX_FILES_PER_SOURCE:
         return f"'{source_name}' is larger than a project file can hold ({MAX_FILES_PER_SOURCE} files)"
-    if sum(file.size for file in files) > MAX_SOURCE_BYTES:
+    if sum(file.size for file in embedded) > MAX_SOURCE_BYTES:
         return f"'{source_name}' is larger than a project file can hold ({MAX_SOURCE_BYTES / 2**30:g} GiB)"
     return None
 
@@ -472,6 +507,15 @@ def _link_or_copy(source: Path, target: Path) -> None:
             shutil.copyfileobj(reader, sink, CHUNK)
 
 
+def _readable_in_place(members: Sequence[StoredFile]) -> bool:
+    """Whether a linked input and its companions lie in one folder under their recorded names, so a reader
+    keys its objects by the recorded name and finds the companions without an alias (T-312)."""
+    folders = {member.path.parent for member in members if member.path is not None}
+    return len(folders) == 1 and all(
+        member.linked and member.path is not None and member.path.name == member.name for member in members
+    )
+
+
 @contextmanager
 def aliased_inputs(staged: StagedImport | None, store: ProjectStore) -> Iterator[list[Path] | None]:
     """The working copies of a staged import, each in a folder of its own under the store's `read` folder.
@@ -479,7 +523,8 @@ def aliased_inputs(staged: StagedImport | None, store: ProjectStore) -> Iterator
     Each copy carries the name the file was imported with, and its companions sit beside it under theirs, so a
     reader keys each object by the recorded name.
     Links are made where the system allows, copies otherwise.
-    The folder is deleted when the read ends.
+    A linked input that has its recorded name, with its companions beside it, is read in place (T-312).
+    The folder is deleted when the read ends, and a linked file that changed during the read refuses it.
     Yields None for an import without a store."""
     if staged is None:
         yield None
@@ -489,9 +534,14 @@ def aliased_inputs(staged: StagedImport | None, store: ProjectStore) -> Iterator
         inputs = [row for row in staged.files if row.companion_of is None]
         aliases: list[Path] = []
         for index, input_row in enumerate(inputs):
+            members = [input_row, *(row for row in staged.files if row.companion_of == index)]
+            if _readable_in_place(members):
+                for member in members:
+                    store.record(member.path, member.name)
+                aliases.append(input_row.path)
+                continue
             folder = root / str(index)
             folder.mkdir()
-            members = [input_row, *(row for row in staged.files if row.companion_of == index)]
             for member in members:
                 if member.path is None or not safe_name(member.name):
                     raise ValueError("a stored file has no working copy or an unusable name")
@@ -507,6 +557,7 @@ def aliased_inputs(staged: StagedImport | None, store: ProjectStore) -> Iterator
                 store.record(target, member.name)
             aliases.append(folder / input_row.name)
         yield aliases
+        staged.check_guards()
     finally:
         drop_folder(root)
 
@@ -522,6 +573,11 @@ def staged_from_files(files: Sequence[StoredFile]) -> StagedImport:
         names=tuple(f.name for f in inputs),
         digests=tuple(f.sha256 for f in inputs),
         files=tuple(files),
+        guards=tuple(
+            (f.path, f.size, f.modified)
+            for f in files
+            if f.linked and f.path is not None and f.modified is not None
+        ),
     )
 
 
@@ -552,6 +608,36 @@ def _spellings(path: str) -> set[str]:
     for form in forms:
         spellings.update((form, form.replace("\\", "\\\\"), form.replace("\\", "/")))
     return {spelling for spelling in spellings if spelling}
+
+
+def _plans(
+    sources: Sequence[Path], companions: Callable[[Path], Sequence[Path]], reader_suffixes: Iterable[str]
+) -> list[list[tuple[Path, str, str, bool]]]:
+    """The files of an import, input by input: each input first, then its companions, with their names,
+    their stored extensions and whether each is the input. A file a project cannot hold is refused by name."""
+    declared = tuple(reader_suffixes)
+    plans: list[list[tuple[Path, str, str, bool]]] = []
+    for source in sources:
+        name = base_name(str(source))
+        refuse_unsafe_name(name)
+        suffix = member_suffix(name, name, is_input=True, reader_suffixes=declared)
+        if suffix is None:
+            raise ValueError(f"'{name}' is a type of file the project cannot hold, so it cannot be imported")
+        members = [(source, name, suffix, True)]
+        for companion in companions(source):
+            companion_name = base_name(str(companion))
+            refuse_unsafe_name(companion_name)
+            companion_suffix = member_suffix(name, companion_name, is_input=False)
+            if companion_suffix is None or not _same_folder(companion, source):
+                raise ValueError(
+                    f"'{companion_name}' beside '{name}' changes how it is read, "
+                    "and a project file cannot hold it"
+                )
+            members.append((companion, companion_name, companion_suffix, False))
+        if clashing([member[2] for member in members]):
+            raise ValueError(f"two files beside '{name}' have the same type, so they cannot be imported")
+        plans.append(members)
+    return plans
 
 
 @dataclass(eq=False)
@@ -677,6 +763,37 @@ class ProjectStore:
             raise
         return target, True
 
+    def stage_in_place(
+        self,
+        sources: Sequence[Path],
+        companions: Callable[[Path], Sequence[Path]],
+        reader_suffixes: Iterable[str] = (),
+    ) -> StagedImport:
+        """The staging of inputs that stay where they are (T-312): the checks of `stage` and the hashes, with
+        no copy. Each file is guarded by its size and time from before its hash, so a read that ends with
+        another file refuses the import."""
+        self.touch()
+        inputs: list[StoredFile] = []
+        beside: list[StoredFile] = []
+        for index, members in enumerate(_plans(sources, companions, reader_suffixes)):
+            for path, name, _suffix, is_input in members:
+                self.record(path, name)
+                state = path.stat()
+                digest, size = hash_chunks(file_chunks(path))
+                if size != state.st_size:
+                    raise keyed(MESSAGES, "reference.changed_while_read", name=name)
+                row = StoredFile(
+                    name,
+                    digest,
+                    size,
+                    None if is_input else index,
+                    path,
+                    linked=True,
+                    modified=state.st_mtime_ns,
+                )
+                (inputs if is_input else beside).append(row)
+        return staged_from_files([*inputs, *beside])
+
     def stage(
         self,
         sources: Sequence[Path],
@@ -688,30 +805,7 @@ class ProjectStore:
         This runs before any reader does, so the bytes a reader reads are the bytes stored.
         A failed copy removes the groups this call made and raises `OSError`, naming the file."""
         self.touch()
-        declared = tuple(reader_suffixes)
-        plans: list[list[tuple[Path, str, str, bool]]] = []
-        for source in sources:
-            name = base_name(str(source))
-            refuse_unsafe_name(name)
-            suffix = member_suffix(name, name, is_input=True, reader_suffixes=declared)
-            if suffix is None:
-                raise ValueError(
-                    f"'{name}' is a type of file the project cannot hold, so it cannot be imported"
-                )
-            members = [(source, name, suffix, True)]
-            for companion in companions(source):
-                companion_name = base_name(str(companion))
-                refuse_unsafe_name(companion_name)
-                companion_suffix = member_suffix(name, companion_name, is_input=False)
-                if companion_suffix is None or not _same_folder(companion, source):
-                    raise ValueError(
-                        f"'{companion_name}' beside '{name}' changes how it is read, "
-                        "and a project file cannot hold it"
-                    )
-                members.append((companion, companion_name, companion_suffix, False))
-            if clashing([member[2] for member in members]):
-                raise ValueError(f"two files beside '{name}' have the same type, so they cannot be imported")
-            plans.append(members)
+        plans = _plans(sources, companions, reader_suffixes)
         created: list[Path] = []
         try:
             groups = [self._stage_group(members, created) for members in plans]
@@ -731,6 +825,38 @@ class ProjectStore:
             files=tuple([*inputs, *companion_rows]),
             created=tuple(created),
         )
+
+    def embed(self, files: Sequence[StoredFile], reader_suffixes: Iterable[str] = ()) -> StagedImport:
+        """Copies linked files, each at its `path`, into the store under their recorded names (T-312): the
+        same rows as embedded files. A file whose bytes are not the recorded ones is refused."""
+        self.touch()
+        declared = tuple(reader_suffixes)
+        placed: list[StoredFile | None] = [None] * len(files)
+        created: list[Path] = []
+        try:
+            for index, input_row in enumerate(files):
+                if input_row.companion_of is not None:
+                    continue
+                at = [index, *(i for i, row in enumerate(files) if row.companion_of == index)]
+                members = []
+                for i in at:
+                    path, name = files[i].path, files[i].name
+                    suffix = member_suffix(
+                        input_row.name, name, is_input=i == index, reader_suffixes=declared
+                    )
+                    if path is None or suffix is None:
+                        raise keyed(MESSAGES, "reference.cannot_hold", name=name)
+                    members.append((path, name, suffix, i == index))
+                _group, rows = self._stage_group(members, created)
+                for i, row in zip(at, rows, strict=True):
+                    if row.sha256 != files[i].sha256:
+                        raise keyed(MESSAGES, "reference.changed_while_read", name=row.name)
+                    placed[i] = replace(row, companion_of=files[i].companion_of)
+        except BaseException:
+            for group in created:
+                drop_folder(group)
+            raise
+        return replace(staged_from_files([row for row in placed if row is not None]), created=tuple(created))
 
     def _stage_group(
         self, members: list[tuple[Path, str, str, bool]], created: list[Path]

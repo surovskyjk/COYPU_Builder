@@ -267,6 +267,7 @@ var _provider_fetch: ProviderReimportDialog
 var _context_field: ContextField
 ## The Variants, Compare and Stages dialogs (T-182).
 var _variants_dialog: VariantsDialog
+var _references := ReferencesUi.new()  # T-312: the references: their list, their window, Pack project…, the status bar's notice
 var _compare_dialog: CompareDialog
 var _stages_dialog: StagesDialog
 const REPORT_PIN_S := 5.0
@@ -326,6 +327,7 @@ func _ready() -> void:
 	_right_slot.add_child(_panels[PANEL_INSPECTOR])
 	_bottom_slot.add_child(_panels[PANEL_TIMELINE])
 	_build_bottom_tabs()
+	add_child(_references)
 	_build_layers_dock()
 	_build_inspector_dock()
 	_build_issue_list()
@@ -410,6 +412,8 @@ func _ready() -> void:
 	_build_start_page()
 	_project_files.settings = _settings
 	_project_files.busy_changed.connect(_on_file_busy_changed)
+	_references.setup(self)
+	_references.changes_requested.connect(_on_changes_requested)
 	_run_compute = RunCompute.new()
 	_run_compute.setup(_ribbon)
 	# T-255: the command opens the compute dialog
@@ -469,8 +473,8 @@ func _build_focus_model() -> void:
 	_segments.move_child(_view_indicator, 0)
 
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog,
-			_run_compute_dialog]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _run_compute_dialog,
+			_references.panel(), _references.pack_dialog()]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
@@ -482,7 +486,7 @@ func _build_focus_model() -> void:
 func _view_indicator_width() -> float:
 	var font := _view_indicator.get_theme_font(&"font")
 	var font_size := _view_indicator.get_theme_font_size(&"font_size")
-	return ceilf(font.get_string_size(tr("View"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
 func _process(_delta: float) -> void:
@@ -508,7 +512,7 @@ func _process(_delta: float) -> void:
 ## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
 ## Layers highlights the first row, when no row is highlighted; a click does not.
 func _on_region_changed(region: StringName) -> void:
-	_view_indicator.text = tr("View") if region == REGION_VIEW else ""
+	_view_indicator.text = tr("View", "keyboard region") if region == REGION_VIEW else ""
 	if region == REGION_LAYERS and not _pointer_focus:
 		_layers_panel.highlight_entry()
 	_focus_outline.queue_redraw()
@@ -896,6 +900,11 @@ func ifc_export_dialog() -> IfcExportDialog:
 	return _ifc_export_dialog
 
 
+## The references (T-312): the store, the References window, "Pack project…" and the status bar's notice.
+func references() -> ReferencesUi:
+	return _references
+
+
 func gltf_export_dialog() -> GltfExportDialog:
 	return _gltf_export_dialog
 
@@ -1118,6 +1127,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 		_apply_status_label_metrics(_status_sources, _status_message)
 	if _status_variant != null:
 		_apply_status_label_metrics(_status_variant, _status_alignments)
+		_references.style_notice(_status_alignments)
 	_refresh_status()  # the backend's state is in the theme's colours
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
@@ -1325,6 +1335,12 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"view_mode_menu":
 			_ribbon.open_view_mode_menu()
 			return true
+		&"references":
+			_references.open()
+			window = _references.panel()
+		&"pack_project":
+			_references.open_pack()
+			window = _references.pack_dialog()
 		&"variants":
 			open_variants()
 			window = _variants_dialog
@@ -1406,6 +1422,7 @@ func close_dialogs() -> void:
 	_variants_dialog.hide()
 	_compare_dialog.hide()
 	_stages_dialog.hide()
+	_references.close()
 	_project_files.dismiss_prompt()
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
@@ -1434,6 +1451,7 @@ func popover_texts() -> PackedStringArray:
 func show_data_sources(offset: Vector2i = Vector2i.ZERO) -> void:
 	# Deferred: a popover closed in the same frame (see close_dialogs) would otherwise be hidden again.
 	_popover_request += 1
+	_refresh_data_popover()  # the storage and the state of a reference may be new (T-312)
 	_open_popover.call_deferred(offset, _popover_request)
 
 
@@ -1564,6 +1582,7 @@ func chrome_rects() -> Array[Rect2]:
 	windows.append(_remove_dialog)
 	windows.append_array([_change_report, _hidden_dialog, _height_dialog])
 	windows.append_array([_variants_dialog, _compare_dialog, _stages_dialog])
+	windows.append_array(_references.windows())
 	windows.append(_run_compute_dialog)
 	windows.append(_layers_panel.context_menu())
 	for window: Window in windows:
@@ -1658,10 +1677,10 @@ func _on_removal_confirmed(source_id: String) -> void:
 			source_name = String(source.get("name", ""))
 	_last_backend_error = ""
 	if await Session.remove_source(source_id):
-		EventBus.status_message.emit("Removed “%s” from the project." % source_name)
+		EventBus.status_message.emit(tr("Removed “%s” from the project.") % source_name)
 		return
 	EventBus.status_message.emit(
-		_last_backend_error if not _last_backend_error.is_empty() else "Could not remove “%s” from the project." % source_name
+		_last_backend_error if not _last_backend_error.is_empty() else tr("Could not remove “%s” from the project.") % source_name
 	)
 
 
@@ -1806,7 +1825,7 @@ func _on_show_again_requested(object_id: String) -> void:
 		object_id, _kind_of_source(source_id), false, override.get("height_m"), String(override.get("note", ""))
 	)
 	if reply.has("error"):
-		EventBus.status_message.emit("Could not show the object: %s" % Messages.of_error(reply))
+		EventBus.status_message.emit(tr("Could not show the object: %s") % Messages.of_error(reply))
 		return
 	_hidden_dialog.show_for(_name_of_source(source_id), Session.overrides_of_source(source_id))
 
@@ -2543,7 +2562,7 @@ func _modal_open() -> bool:
 			return true
 	if _data_popover.visible:
 		return true
-	for window: Window in _checks_windows():
+	for window: Window in _checks_windows() + _references.windows():
 		if window.visible:
 			return true
 	return _timeline_bar != null and (_timeline_bar.run_picker().get_popup().visible or _timeline_bar.rate_menu().get_popup().visible)
@@ -2619,8 +2638,12 @@ func _on_command(id: StringName) -> void:
 			_project_files.open_coypu_run()
 		Ribbon.CMD_FILE_RECENT:
 			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+		Ribbon.CMD_FILE_PACK:
+			_references.open_pack()
 		Ribbon.CMD_IMPORT_SOURCES:
 			open_import_dialog()
+		Ribbon.CMD_REFERENCES:
+			_references.open()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
 		Ribbon.CMD_IFC_MENU:
@@ -2714,12 +2737,16 @@ func _build_data_popover() -> void:
 	_popover_entries.custom_minimum_size = Vector2(POPOVER_WRAP_PX, 0)
 	scroll.add_child(_popover_entries)
 
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override(&"separation", 8)
+	column.add_child(actions)
+	actions.add_child(_references.popover_button())
 	_popover_close = Button.new()
 	_popover_close.name = "Close"
 	_popover_close.text = tr("Close")
-	_popover_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_popover_close.pressed.connect(close_data_sources)
-	column.add_child(_popover_close)
+	actions.add_child(_popover_close)
 
 
 ## A label that wraps at [constant POPOVER_WRAP_PX]: the width is fixed, so the popover's first layout is already right.
@@ -2789,6 +2816,9 @@ func _refresh_data_popover() -> void:
 			_popover_entries.add_child(_wrapped_label(tr("No attribution recorded for this file."), &"HintLabel"))
 		else:
 			_popover_entries.add_child(_wrapped_label(text, &""))
+		var kept := _references.line_of(String(source.get("source_id", "")))
+		if not kept.is_empty():
+			_popover_entries.add_child(_wrapped_label(kept, &"HintLabel"))
 		var licence := licence_line(source)
 		if not licence.is_empty():
 			_popover_entries.add_child(_wrapped_label(licence, &"HintLabel"))
@@ -2947,6 +2977,7 @@ func _build_status_bar() -> void:
 	_status_variant.tooltip_text = tr("The variant you edit in. Click to manage the variants.")
 	_status_variant.pressed.connect(open_variants)
 	_segments.add_child(_status_variant)
+	_segments.add_child(_references.notice())
 	_status_message = _status_label(true)
 	_status_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_segments.add_child(_status_message)
@@ -3025,6 +3056,21 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
+func _state_word(state: Backend.State) -> String:
+	match state:
+		Backend.State.READY:
+			return tr("ready", "backend state")
+		Backend.State.SPAWNING:
+			return tr("starting", "backend state")
+		Backend.State.CONNECTING, Backend.State.HANDSHAKING:
+			return tr("connecting", "backend state")
+		Backend.State.RECONNECTING:
+			return tr("reconnecting", "backend state")
+		Backend.State.FAILED:
+			return tr("failed", "backend state")
+	return tr("disconnected", "backend state")
+
+
 func _state_text(state: Backend.State) -> StringName:
 	match state:
 		Backend.State.READY:
@@ -3039,19 +3085,18 @@ func _refresh_status() -> void:
 	if _status_backend == null:
 		return
 	var state := Backend.state()
-	var state_name: String = Backend.State.keys()[state].to_lower()
-	_status_backend.text = tr("Backend: %s") % state_name
+	_status_backend.text = tr("Backend: %s") % _state_word(state)
 	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
 	var project_now := Session.project_state()
-	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none"))
+	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none", "status value"))
 	var path_value: Variant = project_now.get("path")
 	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
-	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none"))
+	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none", "status value"))
 	var variant_name := Session.active_variant_name() if not project_id.is_empty() else ""
 	_status_variant.text = tr("Variant: %s") % variant_name
 	_status_variant.visible = not variant_name.is_empty()

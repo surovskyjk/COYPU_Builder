@@ -1,5 +1,5 @@
-"""The session's working copy (ADR 0014 §2, T-166 B1): the schema-2 SQLite database that every command commits
-to.
+"""The session's working copy (ADR 0014 §2, T-166 B1): the SQLite database that every command commits to,
+in the current schema.
 
 The copy lives in the project's working store, never beside the user's file. Open copies the user's file into
 it through SQLite's backup API and migrates the copy; New writes a fresh one. Commands write it through a
@@ -9,15 +9,17 @@ rebuild happens on a save.
 
 from __future__ import annotations
 
+import contextlib
 import re
 import sqlite3
 import struct
 import threading
 import uuid
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 
-from coypu_document import coypub, history, migrations
+from coypu_document import coypub, history, link_rows, migrations
 from coypu_document.coypub import ProjectDocument, ProjectFileError
 
 WORKING_FILE = "working.coypub"
@@ -45,6 +47,10 @@ _NAMED_TEXTS = (
 )
 """Where the names of the arrays and bodies live: rows, the change sets of the journal (T-166 B2), and the
 definitions, where an imported model names its mesh blob (T-192)."""
+VACUUM_BYTES = 1024 * 1024
+VACUUM_SHARE = 0.25
+"""Save rebuilds the database when this much of it is empty, in bytes and as a share of it (T-312). After
+bytes went to a link the share does not count: the user linked them to make the project small."""
 CHECKPOINT_PAGES = 1000
 """The log's frames not yet copied at which the session's idle checkpoint copies them into the database: the
 mark of SQLite's automatic checkpoint, which the working copy turns off (T-271)."""
@@ -276,12 +282,27 @@ class WorkingCopy:
                 conn.execute("ROLLBACK")
             raise
 
-    def publish(self, target: Path, name: str, saved_at: str) -> None:
+    def publish(
+        self,
+        target: Path,
+        name: str,
+        saved_at: str,
+        *,
+        loose: Collection[str] = (),
+        relink: link_rows.Relink | None = None,
+        before_replace: Callable[[], None] | None = None,
+        rebuild: bool = False,
+    ) -> None:
         """Save: copy the working copy to `target` with the backup API, into a temporary file beside it. The
         copy gets the project's name and the save time, is fsynced, and replaces `target` atomically. A
         failure removes the temporary file and leaves `target` as it was (ADR 0014 §2). Before the copy a
         `TRUNCATE` checkpoint puts every commit into the working copy's database and empties its log
-        (T-271)."""
+        (T-271). `loose` goes to a sweep of the copy only, so a save that fails has taken nothing from the
+        session (T-312). `relink` gives the links of the copy their text for the folder of
+        `target`. The caller does both to the working copy once the save has succeeded. `before_replace` is
+        the last step before the file takes its name: what it raises fails the save. `rebuild` is for a file
+        that somebody else gets: SQLite keeps the old text of a changed row, such as a link's old folder, in
+        the gaps of its pages."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
         self.sweep()
         self.checkpoint("TRUNCATE")
@@ -294,43 +315,39 @@ class WorkingCopy:
             try:
                 conn.execute("BEGIN IMMEDIATE")
                 conn.execute("UPDATE project SET name = ?, saved_at = ?", (name, saved_at))
+                if relink is not None:
+                    link_rows.relink(conn, relink)
                 conn.execute("COMMIT")
+                if loose:
+                    _sweep(conn, loose)
+                if rebuild:
+                    conn.execute("VACUUM")
             finally:
                 conn.close()
             coypub.sync_file(temporary)
+            if before_replace is not None:
+                before_replace()
             coypub.replace_file(temporary, target)
         except BaseException:
             coypub.remove_leftovers(temporary)
             raise
 
-    def sweep(self) -> None:
-        """Save's sweep (T-166 B2): deletes each array and file body that no row and no history entry names. A
-        name is any token of a row's JSON, of a change set, or a source file's body key; a token that names
-        nothing keeps nothing, so the sweep never deletes a name it has read."""
+    def sweep(self, loose: Collection[str] = ()) -> None:
+        """Save's sweep (`_sweep`), on the working copy. After a save, with the `loose` contents of that save,
+        it makes the working copy as small as the file (T-312)."""
         conn = sqlite3.connect(self.path, isolation_level=None)
         try:
-            named: set[str] = set()
-            for sql in _NAMED_TEXTS:
-                for (text,) in conn.execute(sql):
-                    named.update(_NAME.findall(text))
-            named.update(key for (key,) in conn.execute("SELECT body FROM source_file"))
-            # a nested object stored as a blob of its own (`codec.DOC_KEY`) names more blobs inside it
-            documents = {blob_id for (blob_id,) in conn.execute("SELECT id FROM blob WHERE dtype = '|u1'")}
-            pending = documents & named
-            while pending:
-                scanned = pending
-                for blob_id in scanned:
-                    (data,) = conn.execute("SELECT data FROM blob WHERE id = ?", (blob_id,)).fetchone()
-                    named.update(_NAME.findall(bytes(data).decode("utf-8", errors="ignore")))
-                documents -= scanned
-                pending = documents & named
+            _sweep(conn, loose)
+        finally:
+            conn.close()
+
+    def relink(self, change: link_rows.Relink) -> None:
+        """Gives the links of the working copy the text a save has just given those of the file (T-312)."""
+        conn = self.connect()
+        try:
             conn.execute("BEGIN IMMEDIATE")
             try:
-                conn.execute("CREATE TEMP TABLE IF NOT EXISTS named (id TEXT PRIMARY KEY)")
-                conn.execute("DELETE FROM named")
-                conn.executemany("INSERT OR IGNORE INTO named (id) VALUES (?)", ((name,) for name in named))
-                conn.execute("DELETE FROM blob WHERE id NOT IN (SELECT id FROM named)")
-                conn.execute("DELETE FROM file_body WHERE sha256 NOT IN (SELECT id FROM named)")
+                link_rows.relink(conn, change)
                 conn.execute("COMMIT")
             except BaseException:
                 if conn.in_transaction:
@@ -338,6 +355,63 @@ class WorkingCopy:
                 raise
         finally:
             conn.close()
+
+
+def _sweep(conn: sqlite3.Connection, loose: Collection[str] = ()) -> None:
+    """Save's sweep (T-166 B2): deletes each array and file body that no row and no history entry names. A
+    name is any token of a row's JSON, of a change set, or a source file's body key; a token that names
+    nothing keeps nothing, so the sweep never deletes a name it has read, with one exception (T-312): `loose`
+    are the contents that a linked file of the project holds now, as the caller has just checked. Their
+    bytes, and the products read from them, go although a change set names them, unless an embedded source
+    uses them: a source that became a link then leaves the project small, and an undo takes the bytes from
+    the link."""
+    named: set[str] = set()
+    for sql in _NAMED_TEXTS:
+        for (text,) in conn.execute(sql):
+            named.update(_NAME.findall(text))
+    named.update(key for (key,) in conn.execute("SELECT body FROM source_file WHERE body NOT NULL"))
+    if loose:
+        firm: set[str] = set()
+        for (text,) in conn.execute("SELECT data FROM entity UNION ALL SELECT text FROM definition"):
+            firm.update(_NAME.findall(text))
+        named -= link_rows.loose_names(conn, loose) - firm
+    # a nested object stored as a blob of its own (`codec.DOC_KEY`) names more blobs inside it
+    documents = {blob_id for (blob_id,) in conn.execute("SELECT id FROM blob WHERE dtype = '|u1'")}
+    pending = documents & named
+    while pending:
+        scanned = pending
+        for blob_id in scanned:
+            (data,) = conn.execute("SELECT data FROM blob WHERE id = ?", (blob_id,)).fetchone()
+            named.update(_NAME.findall(bytes(data).decode("utf-8", errors="ignore")))
+        documents -= scanned
+        pending = documents & named
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS named (id TEXT PRIMARY KEY)")
+        conn.execute("DELETE FROM named")
+        conn.executemany("INSERT OR IGNORE INTO named (id) VALUES (?)", ((name,) for name in named))
+        conn.execute("DELETE FROM blob WHERE id NOT IN (SELECT id FROM named)")
+        conn.execute("DELETE FROM file_body WHERE sha256 NOT IN (SELECT id FROM named)")
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    _give_back_pages(conn, 0.0 if loose else VACUUM_SHARE)
+
+
+def _give_back_pages(conn: sqlite3.Connection, share: float) -> None:
+    """Rebuilds the database when the sweep left at least `VACUUM_BYTES` and `share` of it empty (T-312):
+    SQLite keeps the pages of deleted rows in the file, and the backup API copies them. A rebuild that
+    another connection keeps from running is left to the next save; the file is then only larger than it
+    needs to be."""
+    (free,) = conn.execute("PRAGMA freelist_count").fetchone()
+    (page,) = conn.execute("PRAGMA page_size").fetchone()
+    (pages,) = conn.execute("PRAGMA page_count").fetchone()
+    if free * page < VACUUM_BYTES or free < share * pages:
+        return
+    with contextlib.suppress(sqlite3.OperationalError):
+        conn.execute("VACUUM")
 
 
 def copy_working_to(source: Path, target: Path) -> None:

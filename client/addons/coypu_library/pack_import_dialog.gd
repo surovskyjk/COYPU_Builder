@@ -215,10 +215,21 @@ func refresh_bundled() -> void:
 	_bundled.disabled = _bundled_packs.is_empty()
 
 
+## The titles of the packs shipped with the app, by folder: they are the app's own words, so they are translated (T-315).
+static func bundled_titles() -> Dictionary:
+	return {
+		"cz_rail": TranslationServer.translate("CZ heavy rail"),
+		"cz_tram": TranslationServer.translate("CZ tram"),
+		"cz_street": TranslationServer.translate("Czech street and tram signs"),
+		"cz_trolleybus": TranslationServer.translate("CZ trolleybus"),
+		"example_materials": TranslationServer.translate("Example materials"),
+	}
+
+
 ## The label of a bundled pack in the menu: its title, and its folder's name when that differs.
 static func bundled_label(pack: Dictionary) -> String:
-	var title_text := String(pack.get("title", ""))
 	var folder := String(pack.get("name", ""))
+	var title_text := String(bundled_titles().get(folder, pack.get("title", "")))
 	if title_text.is_empty() or title_text == folder:
 		return folder
 	return TranslationServer.translate("%s (%s)") % [title_text, folder]

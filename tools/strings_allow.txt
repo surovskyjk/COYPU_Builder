@@ -32,6 +32,12 @@ client/addons/coypu_library/assembly_editor/assembly_editor.gd	↺|↻|⇣
 # T-266: a rule pack's `sources` key prefix of a gauge (ADR 0030), an identifier shown as the pack writes it.
 client/addons/coypu_checks/pack_details_dialog.gd	gauges\.
 
+# T-315: the patterns of a file filter, before the filter's translated name.
+client/addons/coypu_library/assembly_editor/assembly_editor.gd	\*\.yaml ;\s
+client/addons/coypu_library/model_import_dialog.gd	(\*\.\w+(, )?)+ ;\s
+
 [passthrough]
 # Messages.text: the key is a backend message key, translated where the backend declares its template (ADR 0019).
 client/addons/coypu_core/core/messages.gd	key
+# T-315: a word the backend sends as data (a kind, a severity), whose Czech stands in cs_messages.po under the context "word".
+client/addons/coypu_core/core/messages.gd	str\(value\)

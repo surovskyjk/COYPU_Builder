@@ -104,4 +104,4 @@ timetable** replaces the lines and duties with the same numbers and keeps the ot
 
 ---
 
-Previous: [Cables and their wiring](37-cables.md) · Next: [How accurate is it?](40-accuracy.md)
+Previous: [Working in a team](38-working-in-a-team.md) · Next: [How accurate is it?](40-accuracy.md)

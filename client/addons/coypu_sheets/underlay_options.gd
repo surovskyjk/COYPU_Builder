@@ -179,7 +179,7 @@ func _add_source(source: Dictionary, on: bool, chosen: Variant) -> void:
 	var source_id := String(source.get("id", ""))
 	var check := CheckBox.new()
 	check.name = "Source"
-	check.text = String(source.get("name", ""))
+	DataText.show(check, String(source.get("name", "")))
 	check.tooltip_text = check.text
 	check.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	check.button_pressed = on

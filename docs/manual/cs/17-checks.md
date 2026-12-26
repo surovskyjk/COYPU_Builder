@@ -76,7 +76,7 @@ vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
 
 ![Protokol o kontrolách pod Inspektorem s vybraným pravidlem](../img/17-check-report.png)
 
-- Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovělo**), pravidla s vadami (**S vadami**) a pravidla
+- Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovuje**), pravidla s vadami (**S vadami**) a pravidla
   nezkontrolovaná (**Nezkontrolováno**).
 - Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet vad. Má-li kontrola více pravidel,
   například podle rychlosti, je uvedena jako nadpis nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh

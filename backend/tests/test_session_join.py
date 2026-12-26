@@ -502,6 +502,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "source.list",
         "source.get",
         "source.changes",
+        "reference.list",  # T-312: `reference.roots` is the one read that answers folders of this computer
+        "reference.check",
+        "reference.roots",
         "context.overrides",
         "history.list",
         "ifc.classes",  # T-222: the IFC class table, read only
