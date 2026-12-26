@@ -27,6 +27,10 @@ extends VBoxContainer
 ## view never shows an older station after a newer one. Each request carries a sequence number, `max(previous + 1, Time.get_ticks_usec())`;
 ## an answer whose number is not the newest is dropped.
 ##
+## The areas the section's file names (T-321: the ballast bed, the sub-ballast) come with the reply, each a polygon with its size: the one
+## under the pointer is tinted and named with its size in m². The footer says when the shape is in the middle of a change: a parameter
+## whose table runs from one value to another here ([method set_regions]), or two ballast beds that are parting.
+##
 ## [param request] is a Callable `(method, params) -> IpcEnvelope` (a coroutine): `Backend.request` in the application.
 
 ## "Build corridor" was pressed.
@@ -55,6 +59,8 @@ const PLANE_EXTEND := 0.35
 const DIMENSION_RISE_PX := 26.0
 const TICK_PX := 5.0
 const FLAG_NO_GROUND := 1
+## The areas of a double track's ballast: the part under this track and the one under the second.
+const BEDS: Array[String] = ["ballast", "ballast_2"]
 const FLAG_STRUCTURE := 32
 const COLOURS := {
 	"ground": Color(0.45, 0.32, 0.18),
@@ -72,6 +78,7 @@ const COLOURS := {
 	"object": Color(0.40, 0.42, 0.47),
 	"selected": Color(0.16, 0.55, 1.0),
 	"structure": Color(0.28, 0.29, 0.32),
+	"area": Color(0.16, 0.55, 1.0, 0.22),
 }
 ## The fill of a structure part by its material code (T-262); a code not listed takes "other".
 const MATERIAL_TINTS := {
@@ -103,6 +110,9 @@ var _section_seq := 0
 var _scale := 0.0
 var _centre := Vector2.ZERO  # offset, height above the section's datum
 var _hover := -1
+var _pointer := Vector2(NAN, NAN)  # in the canvas, NAN when it is outside
+var _hover_area := -1  # index in the reply's `areas`
+var _regions: Array = []  # the design's section regions (T-321)
 var _drawn_points := PackedVector2Array()
 var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
@@ -157,7 +167,7 @@ func _init() -> void:
 	_canvas.gui_input.connect(_on_canvas_input)
 	# The scale is kept from station to station; a new size of the panel fits the section shown again.
 	_canvas.resized.connect(func() -> void: if not _section.is_empty(): fit())
-	_canvas.mouse_exited.connect(func() -> void: _set_hover(-1))
+	_canvas.mouse_exited.connect(func() -> void: _hover_at(Vector2(NAN, NAN)))
 	_canvas.resized.connect(func() -> void: _canvas.queue_redraw())
 	add_child(_canvas)
 	_footer = Label.new()
@@ -338,6 +348,54 @@ func hovered_point() -> int:
 	return _hover
 
 
+## The index of the named area under the pointer among the reply's `areas`, or -1 (T-321).
+func hovered_area() -> int:
+	return _hover_area
+
+
+## The name and the size of area `index`, as shown at the pointer: "Ballast bed, 1.92 m²".
+func area_text(index: int) -> String:
+	var areas: Array = _section.get("areas", [])
+	if index < 0 or index >= areas.size():
+		return ""
+	var area: Dictionary = areas[index]
+	var code := String(area.get("code", ""))
+	var size_m2 := float(area.get("area_m2", 0.0))
+	var bed := _common_bed_m2()
+	if code in BEDS and bed > 0.0:
+		return tr("Half of the common bed, %s of %s m²", "the part of a ballast bed under one of two tracks, and the whole") % [
+			Fmt.number(size_m2, 2), Fmt.number(bed, 2)]
+	return tr("%s, %s m²", "an area of a cross-section: its name and its size") % [SectionParameterGroups.area_title(code), Fmt.number(size_m2, 2)]
+
+
+## The size of the bed the two tracks share: the file names each track's part of it. 0 where each has its own, or there is one track only.
+func _common_bed_m2() -> float:
+	var whole := 0.0
+	var parts := 0
+	for area: Dictionary in _section.get("areas", []):
+		if String(area.get("code", "")) in BEDS:
+			whole += float(area.get("area_m2", 0.0))
+			parts += 1
+	var apart := float((_section.get("parameters", {}) as Dictionary).get(SectionParameterGroups.BED_SPLIT, 0.0)) >= 1.0
+	return whole if parts == 2 and not apart else 0.0
+
+
+## The area drawn under the canvas point `at`, the last of the file first, or -1.
+func area_at(at: Vector2) -> int:
+	var areas: Array = _section.get("areas", [])
+	for i in range(areas.size() - 1, -1, -1):
+		if Geometry2D.is_point_in_polygon(at, _canvas_ring((areas[i] as Dictionary).get("polygon", []))):
+			return i
+	return -1
+
+
+## The section regions of the design shown, whose tables say which parameters change at the station (T-321).
+func set_regions(regions: Array) -> void:
+	_regions = regions
+	if not _section.is_empty():
+		_footer.text = footer_text(_section, _regions)
+
+
 ## The text shown for the point `index`: its code, else its component key.
 func point_text(index: int) -> String:
 	var codes: Array = _section.get("code", [])
@@ -355,17 +413,20 @@ func _show(result: Dictionary, seq: int) -> void:
 	_section_seq = seq
 	_station = float(result.get("station", _wanted))
 	_hover = -1
+	_hover_area = -1
 	if first:
 		_centre = Vector2.ZERO
 		fit()
-	_footer.text = footer_text(result)
+	_footer.text = footer_text(result, _regions)
 	_title.text = Fmt.station(_station)
 	_canvas.queue_redraw()
+	if not is_nan(_pointer.x):
+		_hover_at.call_deferred(_pointer)  # what lies under a resting pointer follows the station
 	section_shown.emit(_station)
 
 
 ## The footer of a section: its section's region, its cut and fill areas, its cant, and why it has no earthworks when it has none.
-static func footer_text(result: Dictionary) -> String:
+static func footer_text(result: Dictionary, regions: Array = []) -> String:
 	var parts := PackedStringArray()
 	var flags := int(result.get("flags", 0))
 	if flags & FLAG_STRUCTURE:
@@ -382,10 +443,46 @@ static func footer_text(result: Dictionary) -> String:
 	var transition := float(result.get("transition", 1.0))
 	if transition < 1.0:
 		parts.append(TranslationServer.translate("Transition %s %%") % Fmt.number(transition * 100.0, 0))
+	parts.append_array(change_texts(result, regions))
 	for note: Variant in result.get("notes", []):
 		if note is Dictionary:
 			parts.append(Messages.ref_text(note as Dictionary))
 	return " · ".join(parts)
+
+
+## What changes at the section's station (T-321): each parameter of its region whose table runs from one value to another there, with the
+## value it has, and the two ballast beds while they part.
+static func change_texts(result: Dictionary, regions: Array) -> PackedStringArray:
+	var parts := PackedStringArray()
+	var index := int(result.get("region", 0))
+	var station := float(result.get("station", NAN))
+	var profiles := SectionValues.profiles_of(regions[index]) if index >= 0 and index < regions.size() else {}
+	for parameter: String in profiles:
+		var points: Array = profiles[parameter]
+		var pairs := SectionValues.numbers(points)
+		if parameter == SectionParameterGroups.BED_SPLIT or not SectionValues.is_changing(pairs, station):
+			continue
+		parts.append(TranslationServer.translate("%s is changing, here %s") % [SectionParameterGroups.title_of(parameter),
+			SectionValues.label(SectionValues.value_at(pairs, station), String((points[0] as Dictionary)["value"]), "")])
+	var split := float((result.get("parameters", {}) as Dictionary).get(SectionParameterGroups.BED_SPLIT, 0.0))
+	if split > 0.0 and split < 1.0:
+		parts.append(_parting_text(SectionValues.numbers(Array(profiles.get(SectionParameterGroups.BED_SPLIT, []))), station) % Fmt.number(split * 100.0, 0))
+	# the shape of the bed in a curve, and its run-out before and behind it (T-320)
+	var at: Dictionary = result.get("parameters", {})
+	if BedGlance.wider_of(at) > BedGlance.EPS_M or BedGlance.higher_of(at) > BedGlance.EPS_M:
+		var running := BedGlance.run_out_text(at)
+		parts.append(TranslationServer.translate("Ballast on the way to the %s") % running if not running.is_empty() else
+			TranslationServer.translate("Ballast in a curve: %s") % BedGlance.shape_title(BedGlance.shape_of(at)))
+	return parts
+
+
+## Whether the beds part or join at `station`, as the table `pairs` runs there; where no table says it, only how far they are apart.
+static func _parting_text(pairs: Array, station: float) -> String:
+	for i in range(1, pairs.size()):
+		if station > float(pairs[i - 1][0]) and station < float(pairs[i][0]) and float(pairs[i - 1][1]) != float(pairs[i][1]):
+			return TranslationServer.translate("The ballast beds are parting, %s %% apart") if float(pairs[i][1]) > float(pairs[i - 1][1]) else \
+				TranslationServer.translate("The ballast beds are joining, %s %% apart")
+	return TranslationServer.translate("The ballast beds are %s %% apart")
 
 
 func _refresh_state() -> void:
@@ -463,6 +560,7 @@ func _draw_canvas() -> void:
 		return
 	var font := _canvas.get_theme_default_font()
 	var font_size := _canvas.get_theme_default_font_size()
+	_draw_hovered_area()
 	_draw_structures()
 	_drawn_cables = CableCuts.draw(_canvas, _section.get("cables", []) as Array, to_canvas)
 	_draw_ground()
@@ -490,15 +588,31 @@ func _draw_canvas() -> void:
 	_draw_daylight()
 	_draw_dimensions(font, font_size)
 	_draw_legend(font, font_size)
+	if _hover_area >= 0 and not is_nan(_pointer.x):
+		_draw_name(font, font_size, _pointer + Vector2(14.0, 28.0), area_text(_hover_area))
 	if _hover >= 0 and _hover < _drawn_points.size():
-		var text := point_text(_hover)
-		var at := _drawn_points[_hover] + Vector2(8.0, -8.0)
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		at.x = minf(at.x, _canvas.size.x - w - 4.0)
-		_canvas.draw_rect(Rect2(at - Vector2(2.0, font.get_ascent(font_size) + 1.0), Vector2(w + 4.0, font.get_height(font_size) + 2.0)),
-			Color(1.0, 1.0, 1.0, 0.85))
-		_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
+		_draw_name(font, font_size, _drawn_points[_hover] + Vector2(8.0, -8.0), point_text(_hover))
 		_canvas.draw_circle(_drawn_points[_hover], POINT_PX + 2.0, COLOURS["daylight"], false, 1.5)
+
+
+## A name on a light plate at `at`, kept inside the canvas.
+func _draw_name(font: Font, font_size: int, at: Vector2, text: String) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	at.x = maxf(minf(at.x, _canvas.size.x - w - 4.0), 4.0)
+	at.y = clampf(at.y, font.get_ascent(font_size) + 2.0, maxf(_canvas.size.y - font.get_descent(font_size) - 2.0, 0.0))
+	_canvas.draw_rect(Rect2(at - Vector2(2.0, font.get_ascent(font_size) + 1.0), Vector2(w + 4.0, font.get_height(font_size) + 2.0)),
+		Color(1.0, 1.0, 1.0, 0.92))
+	_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
+
+
+## The named area under the pointer, tinted (T-321).
+func _draw_hovered_area() -> void:
+	var areas: Array = _section.get("areas", [])
+	if _hover_area < 0 or _hover_area >= areas.size():
+		return
+	var ring := _canvas_ring((areas[_hover_area] as Dictionary).get("polygon", []))
+	if ring.size() >= 3 and not Geometry2D.triangulate_polygon(ring).is_empty():
+		_canvas.draw_colored_polygon(ring, COLOURS["area"])
 
 
 ## The mode's gauge outline and the objects' cuts at this station (T-203 Part B): drawn where the backend gives them, an
@@ -818,7 +932,7 @@ func _on_canvas_input(event: InputEvent) -> void:
 			_centre += (event as InputEventMouseMotion).relative / _scale
 			_canvas.queue_redraw()
 			return
-		_set_hover(_nearest((event as InputEventMouseMotion).position))
+		_hover_at((event as InputEventMouseMotion).position)
 		return
 	var button := event as InputEventMouseButton
 	if button == null or not button.pressed:
@@ -955,8 +1069,14 @@ func _nearest(at: Vector2) -> int:
 	return best
 
 
-func _set_hover(index: int) -> void:
-	if index == _hover:
+## The pointer is at the canvas point `at` (NAN: outside): the point near it and the named area under it. Both are named: in a docked panel
+## a ballast bed is so thin that a point is always near.
+func _hover_at(at: Vector2) -> void:
+	_pointer = at
+	var point := _nearest(at) if not is_nan(at.x) else -1
+	var area := area_at(at) if not is_nan(at.x) else -1
+	if point == _hover and area == _hover_area and area < 0:
 		return
-	_hover = index
+	_hover = point
+	_hover_area = area
 	_canvas.queue_redraw()

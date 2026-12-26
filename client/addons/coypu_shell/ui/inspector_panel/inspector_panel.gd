@@ -129,6 +129,10 @@ var _detail_loading := false
 var _detail_failed := false
 var _last_error := ""
 var _references: ReferenceStore  # T-312
+## The meta of an addon's section in [method content] that is kept, not freed, while the same subject is drawn again (T-321): the rows a
+## person edits there keep their focus. The addon moves it to its place and reads its values again on [signal rebuilt].
+const KEEP_META := &"kept_over_rebuild"
+
 var _rebuild_queued := false
 var _rebuild_waits_for_focus := false
 ## A design object's Status, Stage and Properties (T-182). It is kept across rebuilds: taken out of the rows before they are freed and
@@ -309,6 +313,7 @@ func _rebuild() -> void:
 	_rebuild_waits_for_focus = false
 	# The control that has the focus is found by its place in the rows, before the rows are freed (T-162): the same row gets the focus again.
 	var focus_path := _focused_path()
+	var same := kind == _subject_kind and id == _subject_id
 	_subject_kind = kind
 	_subject_id = id
 	_design_was_shown = _design_sections.get_parent() == _content
@@ -319,6 +324,8 @@ func _rebuild() -> void:
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
 	# leave the old rows alive until the next frame.
 	for child: Node in _content.get_children():
+		if same and child.has_meta(KEEP_META):
+			continue
 		_content.remove_child(child)
 		child.free()
 	_fields.clear()

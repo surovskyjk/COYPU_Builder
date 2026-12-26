@@ -19,7 +19,8 @@ func before_test() -> void:
 
 
 func _request(method: String, params: Dictionary) -> IpcEnvelope:
-	_calls.append([method, params.duplicate(true)])
+	if method != "design.get":  # an edit reads the regions first (T-321)
+		_calls.append([method, params.duplicate(true)])
 	if _replies.has(method):
 		var reply: Variant = _replies[method]
 		return reply.call(params) if reply is Callable else reply

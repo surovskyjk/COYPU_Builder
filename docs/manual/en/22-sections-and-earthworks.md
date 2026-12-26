@@ -45,9 +45,10 @@ Each change is one entry in the history: **Ctrl+Z** undoes it.
 
 ## Section parameters
 
-Click a region's stations to show its section's **parameters** below the list: each with its expression as the
-file holds it (a number with its unit, or a formula of other parameters), and the value Builder computed from
-it, with its unit.
+Click a region's stations to choose it. **▸ The section's own values, for every region that uses it** below the list
+opens its section's **parameters**, in named groups with a search: each with its expression as the file holds it (a
+number with its unit, or a formula of other parameters). Under a formula stands the value Builder computed from it,
+with its unit. A change there holds in every region that uses the section.
 
 Change an expression and press **Enter**: Builder rewrites only that line of the section file and keeps every
 other line, comments included. When the new value cannot be used, for example a length without a unit, a
@@ -64,11 +65,71 @@ name and points this design's regions at the copy, which you can then change.
 
 ### A region's own values
 
-A region can change a parameter of its section without a copy of the file. Under a region's stations,
-**Parameter overrides** opens a field for each of the section's parameters. Each field starts empty, marked
-*inherit*: the region uses the section's own expression. Type an expression, as the file would hold it, for
-example `1:2` for `cut_slope`, and press **Enter**: the region uses it, and only this region. Clear the field
-to inherit again. Each change is one history entry, as every other region edit is.
+A region can change a parameter of its section without a copy of the file. Under a region's stations, **▸ Parameters**
+opens the section's parameters in groups: *Track*, *Ballast bed*, *Two tracks*, *Formation*, *Slopes and ditches* and
+*Other*. Each has a plain name and, under it, its name in the file; hold the pointer over the name to see its source.
+**Find a parameter** finds both names and the groups, so `crown` shows every width of the ballast's crown.
+**▸ Computed values** at the end of a group holds what the section works out from the other parameters, such as the
+foot of the bed; you set the others instead.
+
+A parameter gets its value in one of three ways. The small menu under its value says which, and changes it:
+
+| Way | Means |
+|---|---|
+| **From the section** | The section's own value, shown in grey: what it comes to at the cursor, or at the region's start while the cursor is elsewhere |
+| **Same along the region** | One value for the whole region. Typing a value in the field, for example `1:2` for `cut_slope`, chooses it; clearing the field goes back to the section's value |
+| **Changes along the track** | A table of stations and values: straight between two points, and constant before the first and after the last |
+
+A table opens under its parameter with a graph. Curves are shaded, transitions lighter, and the black line is the
+shared cursor with the value there. Drag a point along the track or up and down, double-click to add one, and
+zoom with **Ctrl**+wheel. The rows below take the station and the value with its unit; **×** deletes a point, and
+**Add at the cursor** adds one where the cursor stands. A sleeper, a fastening and a rail profile cannot change
+gradually, and the track spacing is that of your second track, so they have no table. Every change is one history
+entry. A value that cannot be used stays in its field in red, with the reason under it.
+
+![The Inspector with the crown of the ballast bed 5 cm wider from km 15.005 to km 15.035: the graph with four points, the cursor, and the table below](../img/22-parameter-along-the-track.png)
+
+**Example: a crown 5 cm wider over 30 m.**
+
+1. Put the cursor where the widening begins, for example at km 15.000.
+2. Under **▸ Parameters** type `crown` in the search. Open the small menu of *Crown beyond sleeper* and choose
+   **Change from here to there…**
+3. Type `+5 cm` as the **New value**, 5 m in **Over**, and 30 m in **Back again after**. The graph and the sentence
+   show what will be written: 0.4 m up to km 15.000, 0.45 m from km 15.005 to km 15.035, and 0.4 m again from km 15.040.
+4. Press **Change**.
+
+`+5 cm` and `-5 cm` are differences to the value before, and `+5 %` of a length is five per cent of it. A value below
+zero is written with an equals sign, `= -5 cm`. Without **Back again after**, the new value holds up to that length
+before the next point of the table, then goes to that point's value; the sentence says it.
+
+### One ballast bed or two
+
+In a double-track section the group *Two tracks* starts with the bed at a glance: **One bed**, **Two beds**, **By the
+spacing**, the section's own rule, which parts them where the tracks lie far enough apart, or **Changes along the
+track**, by a table. **Split here** makes two beds out of one from the cursor on, over the length beside it; where
+there are two beds, it reads **Join here**. The new state holds up to the first later point that has it already.
+
+**Example: two beds from km 15.250 on.** Put the cursor at km 15.200, open *Two tracks*, leave 50 m and press **Split
+here**. The beds part over the 50 m before km 15.250, and from there on each track has its own. In between, the
+cross-section panel says how far they are apart.
+
+### The ballast bed in curves
+
+Welded rail expands in the heat and pushes the track outwards in a curve, so the bed there is made wider, and in a
+tighter curve also higher, on the outer side. **Welded rail** in the group *Ballast bed* switches this on. The line
+under it names the shape at the cursor and the reason, and says when the curve needs sleeper anchors.
+
+**Example: the bed of a curve with the radius 377 m.** The built-in double-track section makes the bed 5 cm wider below
+500 m, and also 10 cm higher at its edge below 450 m.
+
+1. Put the cursor in the curve and press **Yes** beside **Welded rail**. The line reads *At the cursor: widened and
+   raised bed, since the curve's radius is 377 m, below 450 m*.
+2. Move the cursor towards the straight. Where the shape changes, over 5 m, the line reads for example *on the way to
+   the widened bed, 2.6 of 5 cm wider*. Steel Y sleepers keep the basic bed.
+3. Your own rule has other limits? Change *Bed wider in curves by*, *Bed edge raised in curves by*, *Basic bed from
+   radius* and *Widened bed from radius* below, for this region or along the track.
+
+![The cross-section of a double track in a curve: the bed widened and raised on the outer side, named under the drawing](../img/22-ballast-bed-in-a-curve.png)
 
 ### Sleepers, fastenings and rails
 
@@ -104,7 +165,7 @@ sleepers and rails the type and the sizes, and a price item can choose by the ty
 
 The example sections give their slopes, their ditch and their berms as parameters (`cut_slope`,
 `fill_slope`, `ditch_width`, `ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`,
-`topsoil_depth`), so the form above and a region's overrides change them; their cross-sections are the same as
+`topsoil_depth`), so the form above and a region's own values change them; their cross-sections are the same as
 before. In a section file of your own (**Edit as text…**):
 
 - The `daylight` rule may have a `left:` and a `right:` block, each with its own `cut` and `fill`. A side
@@ -160,12 +221,15 @@ Inspector). It shows the cross-section of the selected design at the shared curs
 along the profile, or along the track in the 3D or plan view, and the panel follows.
 
 - The ground is brown, each surface has its colour, and the points are dots. Hold the pointer over a point to
-  see its code.
+  see its code, and over an area, such as the ballast bed, to see its name and its size in m²; of a bed that two
+  tracks share, its half and the whole.
 - Each track's plane is a dashed blue line through its rail heads: in a canted curve both planes are tilted.
 - The spacing to the other track is a dimension above the section.
 - The red diamonds are the **daylight** points, where the slopes meet the ground.
 - The footer gives the cut and fill areas, the region, the track plane's tilt and, inside a transition, how
-  far the transition has gone. Inside a structure it says there are no earthworks.
+  far the transition has gone. Where a value changes along the track, it says which one and what it is here, and how
+  far two ballast beds are apart, and whether they part or join there; in a curve it names the shape of the bed.
+  Inside a structure it says there are no earthworks.
 
 The mouse wheel steps the station by the corridor's spacing (1 m); **Shift**+wheel steps 100 m. The scale stays
 the same from one station to the next, so you can compare them. **Ctrl**+wheel zooms at the pointer, a drag with the middle

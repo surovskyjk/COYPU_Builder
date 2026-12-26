@@ -89,7 +89,7 @@ The existing track is the reference of the new one, so its own inputs come first
    with the single-track section again. The double-track section sweeps the earthworks of both tracks. Where
    the formation is flat in cut, the recipe deepens the ditch in a sawtooth, from 0.5 m at each high point to
    the depth at each low point, region by region. Type such a value, for example a ditch depth of 0.911 m, under
-   the region's **Parameter overrides** (see [A region's own
+   the region's **▸ Parameters** (see [A region's own
    values](22-sections-and-earthworks.md#a-regions-own-values)).
 3. Type **70** in the **Line speed** of Track 2 as well.
 

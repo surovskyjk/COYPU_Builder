@@ -1505,3 +1505,24 @@ func test_f6_out_of_the_name_field_sends_no_request_and_restores_the_text() -> v
 	assert_str((panel.field(&"name") as LineEdit).text).append_failure_message("F6 did not restore the text").is_equal(stored)
 	assert_str(String(shell.focus_regions().current())).append_failure_message("F6 did not move the focus on").is_not_equal("inspector")
 	shell.close_dialogs()
+
+
+## T-321: an addon's section marked to be kept stays the same node while the same subject is drawn again, with its focus; another subject frees it.
+func test_a_section_marked_to_be_kept_outlives_a_rebuild_of_its_subject() -> void:
+	_seed()
+	var panel := await _make_panel()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(Session.alignments()[0]["alignment_id"]))
+	await _settle()
+	var kept := LineEdit.new()
+	kept.set_meta(InspectorPanel.KEEP_META, true)
+	var plain := Label.new()
+	panel.content().add_child(kept)
+	panel.content().add_child(plain)
+	kept.grab_focus()
+	panel._queue_rebuild()
+	await _settle()
+	assert_bool(is_instance_valid(plain)).is_false()
+	assert_bool(is_instance_valid(kept) and kept.get_parent() == panel.content() and kept.has_focus()).is_true()
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, String(Session.alignments()[1]["alignment_id"]))
+	await _settle()
+	assert_bool(is_instance_valid(kept)).is_false()

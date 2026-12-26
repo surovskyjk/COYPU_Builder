@@ -2314,6 +2314,15 @@ class SectionCableDTO(msgspec.Struct, frozen=True):
     system: str = ""
 
 
+class SectionAreaDTO(msgspec.Struct, frozen=True):
+    """An area the section's file names (T-321), such as `ballast`: its code, its size at the station and its
+    closed polygon as `(offset, height)` points, left positive, the first point not repeated."""
+
+    code: str
+    area_m2: float
+    polygon: tuple[tuple[float, float], ...]
+
+
 class CorridorSectionResult(msgspec.Struct, frozen=True):
     """One cross-section, in its own plane: offsets across (left positive) and absolute heights. A null height
     is a ground sample with no ground."""
@@ -2355,6 +2364,9 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     structures: tuple[SectionStructureDTO, ...] = ()
     # T-282: the cable routes and the cables the section cuts, back to front
     cables: tuple[SectionCableDTO, ...] = ()
+    # T-321: the areas the section's file names, each with its size at this station, in the file's order
+    areas: tuple[SectionAreaDTO, ...] = ()
+    curve_radius_m: float = 0.0  # the axis's radius at the station, 0 on a straight
 
 
 class CorridorSurfaceMeshParams(msgspec.Struct, frozen=True):

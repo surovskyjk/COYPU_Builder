@@ -175,6 +175,12 @@ func expression_of(parameter: String) -> String:
 	return file_expression(parameter)
 
 
+## Whether the place's region gives `parameter` a table along the track (T-321): its value here is shown, and edited in the table.
+func changes_along(parameter: String) -> bool:
+	var index := region_index()
+	return index >= 0 and index < _regions.size() and SectionValues.profiles_of(_regions[index]).has(parameter)
+
+
 func file_expression(parameter: String) -> String:
 	for row: Dictionary in _text.get("parameters", []):
 		if String(row.get("name", "")) == parameter:
@@ -184,7 +190,7 @@ func file_expression(parameter: String) -> String:
 
 ## Coroutine. Stores `expression` for `parameter`, in the scope the scope choice names. Returns the reply, or null when nothing was sent.
 func commit(parameter: String, expression: String) -> IpcEnvelope:
-	if _sending or _section.is_empty() or not _drivers.has(parameter):
+	if _sending or _section.is_empty() or not _drivers.has(parameter) or changes_along(parameter):
 		return null
 	var text := expression.strip_edges()
 	if text.is_empty() or text == expression_of(parameter).strip_edges():
@@ -223,6 +229,8 @@ func overridden(parameter: String, expression: String) -> Array:
 		if not (i == index or everywhere and String(region.get("section_ref", "")) == ref):
 			continue
 		var overrides: Dictionary = (region.get("parameter_overrides", {}) as Dictionary).duplicate()
+		if SectionValues.profiles_of(region).has(parameter):
+			continue  # T-321: a table along the track is edited in the region's parameters, and is not replaced from here
 		if expression == file_expression(parameter):
 			overrides.erase(parameter)
 		else:
@@ -313,6 +321,10 @@ func _add_parameter(parameter: String) -> void:
 	line_edit.text = expression_of(parameter)
 	line_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line_edit.tooltip_text = tr("A number with its unit, or a formula of the section's parameters: the region's override when it has one.")
+	if changes_along(parameter):
+		line_edit.editable = false
+		line_edit.text = tr("changes along the track")
+		line_edit.tooltip_text = tr("This region changes the parameter along the track: edit its table in the region's parameters.")
 	row.add_child(line_edit)
 	var value := Label.new()
 	value.name = "Value"
