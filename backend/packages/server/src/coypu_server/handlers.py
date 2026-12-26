@@ -651,13 +651,15 @@ FOR_READING_WARNING = (
 """The warning of a read-only open (`project.open` with `read_only`, the assistant's read-only open)."""
 STALE_LOCK_WARNING = "'{name}': its lock was left by {holder}, which has stopped; the lock is taken over"
 """The warning an open or a save gives when it takes over the lock of a process of another user that has
-stopped. This user's own is taken over in silence: the app ends its backend at every exit, which leaves one."""
+stopped. This user's own is taken over in silence: every exit of the app ends its backend and leaves one."""
 UNREADABLE_LOCK_HOLDER = "a process whose lock record is unreadable"
 READ_ONLY_REFUSAL = "'{name}' is open read-only: {why}, so '{method}' is refused"
 
 
 def _lock_warnings(name: str, acquisition: project_lock.Acquisition) -> tuple[str, ...]:
-    if not acquisition.took_over or (acquisition.previous is not None and project_lock.own(acquisition.previous)):
+    if not acquisition.took_over or (
+        acquisition.previous is not None and project_lock.own(acquisition.previous)
+    ):
         return ()
     who = UNREADABLE_LOCK_HOLDER if acquisition.previous is None else acquisition.previous.describe()
     return (STALE_LOCK_WARNING.format(name=name, holder=who),)
