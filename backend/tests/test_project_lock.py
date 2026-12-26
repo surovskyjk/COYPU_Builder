@@ -317,7 +317,9 @@ def test_two_backends_one_is_editable_the_other_read_only_and_a_killed_holder_is
         assert reopened.type == "res", reopened.error
         assert reopened.result["read_only"] is False
         assert reopened.result["holder"] is None
-        assert not any("lock was left by" in warning for warning in reopened.result["warnings"])  # this user's own
+        assert not any(
+            "lock was left by" in warning for warning in reopened.result["warnings"]
+        )  # this user's own
         assert b.call("project.save", None).type == "res"
         assert _record(target)["pid"] == pid_b
     finally:
