@@ -52,4 +52,4 @@ Křovákova zobrazení. Výkres zaokrouhluje výšky na centimetr, geodetovi pro
 
 ---
 
-Předchozí: [Kabely a jejich zapojení](37-cables.md) · [Obsah](index.md)
+Předchozí: [Jízdní řády](39-timetables.md) · [Obsah](index.md)

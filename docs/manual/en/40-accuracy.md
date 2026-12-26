@@ -53,4 +53,4 @@ X of the Křovák grid. A sheet rounds heights to a centimetre, so give the surv
 
 ---
 
-Previous: [Cables and their wiring](37-cables.md) · [Contents](index.md)
+Previous: [Timetables](39-timetables.md) · [Contents](index.md)
