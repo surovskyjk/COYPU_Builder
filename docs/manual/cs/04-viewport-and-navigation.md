@@ -247,7 +247,7 @@ okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 
 | Nastavení | Možnosti | Výchozí hodnota |
 |---|---|---|
-| **Jazyk** | **Podle systému**, **English**, **Čeština**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte; okno to připomene. Texty, které posílá backend, například chybová hlášení a názvy kroků v historii, zůstávají anglické. | **Podle systému** |
+| **Jazyk** | **Podle systému**, **English**, **Čeština**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte; okno to připomene. České jsou i chybová hlášení, výsledky kontrol a názvy kroků v historii; jen několik vzácných hlášení, například o poškozeném souboru, zůstává anglicky. Názvy z vašich dat se nepřekládají. | **Podle systému** |
 | **Styl rozhraní** | **Technický**: světlý motiv s pásem karet a ukotvenými panely kolem 3D pohledu. **Sandbox**: 3D pohled vyplní celé okno a panely se nad ním vznášejí jako průsvitné karty. | **Technický** |
 | **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
 | **Vyhlazování hran** | **Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |

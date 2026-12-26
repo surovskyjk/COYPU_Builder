@@ -60,7 +60,7 @@ func show_label(entry: Dictionary) -> void:
 	_controls.clear()
 	_message.text = ""
 	var label: Dictionary = _entry.get("label", {})
-	_heading.text = String(label.get("text", ""))
+	DataText.show(_heading, String(label.get("text", "")))
 	var sentences := PackedStringArray()
 	for flag: Variant in _entry.get("flags", []):
 		sentences.append(flag_sentence(String(flag)))

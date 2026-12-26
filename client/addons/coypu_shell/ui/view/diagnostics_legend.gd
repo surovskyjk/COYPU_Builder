@@ -10,7 +10,6 @@ const SWATCH_SIZE := Vector2(14, 14)
 const BAR_HEIGHT := 14.0
 const BAR_STOPS := 9
 const SCALE_ROW_HEIGHT := 16.0
-const NOUNS := {ViewState.CURVATURE: "curvature", ViewState.CANT: "cant", ViewState.GRADIENT: "gradient"}
 
 const FALLBACK_COLOURS := {
 	&"card": Color(0.98, 0.98, 0.97, 0.94),
@@ -90,13 +89,22 @@ func _build(quantity: StringName, scale: StringName, value_range: Vector2, limit
 	if quantity == ViewState.CURVATURE:
 		_content.add_child(_caption(tr("red = left curve · blue = right curve")))
 		if not flat:
-			_content.add_child(_caption("tightest curve R = %s" % _radius_text(extent)))
+			_content.add_child(_caption(tr("tightest curve R = %s") % _radius_text(extent)))
 	if flat:
-		_content.add_child(_caption("This line has no %s." % NOUNS[quantity]))
+		_content.add_child(_caption(_flat_text(quantity)))
 	if scale == ViewState.LIMITS:
 		_build_limits(quantity, limit)
 	elif not flat:
 		_build_ramp(quantity, value_range, extent)
+
+
+func _flat_text(quantity: StringName) -> String:
+	match quantity:
+		ViewState.CURVATURE:
+			return tr("This line has no curvature.")
+		ViewState.CANT:
+			return tr("This line has no cant.")
+	return tr("This line has no gradient.")
 
 
 func _title_row(quantity: StringName) -> Label:
@@ -161,9 +169,9 @@ static func _place_scale_labels(row: Control, low: Label, high: Label, zero: Lab
 
 
 func _build_limits(quantity: StringName, limit: float) -> void:
-	_content.add_child(_band_row(TrackDiagnostics.NEUTRAL_COLOUR, "within 80 %"))
+	_content.add_child(_band_row(TrackDiagnostics.NEUTRAL_COLOUR, tr("within 80 %")))
 	_content.add_child(_band_row(TrackDiagnostics.AMBER_COLOUR, "80–100 %"))
-	var over := "over the limit (no limit set)" if limit <= 0.0 else "over the limit (%s)" % _limit_text(quantity, limit)
+	var over := tr("over the limit (no limit set)") if limit <= 0.0 else tr("over the limit (%s)") % _limit_text(quantity, limit)
 	_content.add_child(_band_row(TrackDiagnostics.OVER_COLOUR, over))
 
 

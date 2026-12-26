@@ -182,15 +182,15 @@ def test_a_czech_workbook_holds_the_english_numbers():
     english = _load(xlsx_bytes(sections()))
     czech = _load(xlsx_bytes(sections(locale="cs")))
     numbers = 0
-    for sheet in english.worksheets:
-        for row, cs_row in zip(sheet.iter_rows(), czech[sheet.title].iter_rows(), strict=True):
+    for sheet, cs_sheet in zip(english.worksheets, czech.worksheets, strict=True):
+        for row, cs_row in zip(sheet.iter_rows(), cs_sheet.iter_rows(), strict=True):
             for cell, cs_cell in zip(row, cs_row, strict=True):
                 if isinstance(cell.value, int | float):
                     numbers += 1
                     assert cs_cell.value == cell.value and type(cs_cell.value) is type(cell.value)
                     assert cs_cell.number_format == cell.number_format
     assert numbers > 100
-    assert czech["summary"]["A1"].value == "Údaj"
+    assert czech["Souhrn"]["A1"].value == "Údaj"
 
 
 def test_a_list_with_no_decimals_formats_money_without_places():

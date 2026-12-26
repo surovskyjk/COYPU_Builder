@@ -536,6 +536,11 @@ def handle_sheet_get(session: Session, params: dict[str, Any] | None) -> Handler
     return msgspec.to_builtins(_sheet_dto(row, record)), {}
 
 
+def _with_language(shown: wire.TemplateDTO, builtin_name: str) -> wire.TemplateDTO:
+    """`shown` with the language of the built-in style or set `builtin_name`: a Czech one is named `…_cs`."""
+    return msgspec.structs.replace(shown, language="cs" if builtin_name.endswith("_cs") else "en")
+
+
 def _template_dto(record: DefinitionRecord, builtin: bool) -> wire.TemplateDTO:
     """A definition as `drawing.templates` lists it: a sheet's paper and user fields, a style's layers."""
     if record.kind == TEMPLATE_DEFINITION:
@@ -577,13 +582,14 @@ def handle_drawing_templates(session: Session, params: dict[str, Any] | None) ->
             if record is None:
                 continue
             builtin_digests.add(record.sha256)
-            found.append(_template_dto(record, True))
+            shown = _template_dto(record, True)
+            found.append(_with_language(shown, name) if kind == STYLE_DEFINITION else shown)
     for name in BUILTIN_SETS:  # T-254 (F272): the built-in drawing sets, as the templates and styles
         set_record = builtin_set_record(name)
         if set_record is None:
             continue
         builtin_digests.add(set_record.sha256)
-        found.append(_template_dto(set_record, True))
+        found.append(_with_language(_template_dto(set_record, True), name))
     for digest in sorted(project.definitions):
         if digest not in builtin_digests:
             found.append(_template_dto(project.definitions[digest], False))

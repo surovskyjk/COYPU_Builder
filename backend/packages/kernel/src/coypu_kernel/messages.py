@@ -30,6 +30,22 @@ class MessageError(ValueError):
         self.message = message
 
 
+class Sentence(str):
+    """An English sentence that knows its key and its raw values, for a function that returns the reason it
+    refuses instead of raising it. It reads, compares and joins as the text it is."""
+
+    key: str
+    message_args: dict[str, Any]
+
+
+def said(table: MessageTable, key: str, **args: Any) -> Sentence:
+    """The sentence of `key` with its named values; what `keyed` is for an error."""
+    sentence = Sentence(render(table, key, args))
+    sentence.key = key
+    sentence.message_args = args
+    return sentence
+
+
 def argument_names(template: str) -> tuple[str, ...]:
     """The named fields of `template`, in order of first appearance, without repeats."""
     names: list[str] = []

@@ -511,11 +511,11 @@ func _build_source(id: String) -> void:
 		_add_row(&"snapshot", tr("Data"), snapshot_value)
 	var named := PackedStringArray()
 	if read_only.has("attribution"):
-		named.append("attribution")
+		named.append(tr("attribution"))
 	if read_only.has("licence"):
-		named.append("licence")
+		named.append(tr("licence"))
 	if kind == "terrain" and read_only.has("surface_model"):
-		named.append("surface model")
+		named.append(tr("surface model"))
 	if not named.is_empty():
 		_add_row(&"read_only_note", "", _hint_label(tr("Set by the data provider: %s.") % ", ".join(named)))
 
@@ -654,7 +654,7 @@ func _build_vegetation_card(info: Dictionary) -> void:
 static func vegetation_rows(info: Dictionary) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	if info.has("length_m"):
-		rows.append({"key": &"length", "caption": "Length", "text": Fmt.length_m(float(info.get("length_m", 0.0)), 1)})
+		rows.append({"key": &"length", "caption": TranslationServer.translate("Length"), "text": Fmt.length_m(float(info.get("length_m", 0.0)), 1)})
 	elif info.has("crown_m"):
 		if not budget_refused(info):
 			rows.append({"key": &"height", "caption": "", "text": height_text(info)})
@@ -726,8 +726,9 @@ static func _elevation(relative: Variant) -> Variant:
 
 
 ## A building's height in words (T-155): the rule and its evidence. A plain text, as the Inspector shows its other values.
-static func height_text(info: Dictionary, caption: String = "Height") -> String:
-	var height := TranslationServer.translate("%s %s") % [caption, Fmt.length_m(float(info.get("height_m", 0.0)), 1)]
+static func height_text(info: Dictionary, caption: String = "") -> String:
+	var named := caption if not caption.is_empty() else String(TranslationServer.translate("Height"))
+	var height := TranslationServer.translate("%s %s") % [named, Fmt.length_m(float(info.get("height_m", 0.0)), 1)]
 	var raw_inputs: Variant = info.get("inputs", {})
 	var inputs: Dictionary = raw_inputs if raw_inputs is Dictionary else {}
 	# A tree's summary gives no inputs (ipc.md, context.mesh): its rule is then named without evidence in brackets.
@@ -796,13 +797,13 @@ func _build_details(kind: StringName, id: String) -> void:
 
 
 func _add_project_details() -> void:
-	_add_id_row(&"project_id", "Project id", Session.project_id())
+	_add_id_row(&"project_id", tr("Project id"), Session.project_id())
 	_add_row(&"base_point_precise", tr("Base point, precise"), _value_label(_base_point_precise_text()))
 
 
 func _add_alignment_details(id: String) -> void:
 	var alignment := _alignment_by_id(id)
-	_add_id_row(&"alignment_id", "Alignment id", id)
+	_add_id_row(&"alignment_id", tr("Alignment id"), id)
 	_add_row(&"station_start", tr("Station start"), _value_label(Fmt.length_m(float(alignment.get("station_start", 0.0)), 3)))
 	_add_row(&"station_end", tr("Station end"), _value_label(Fmt.length_m(float(alignment.get("station_end", 0.0)), 3)))
 
@@ -836,7 +837,7 @@ func _add_source_details(id: String) -> void:
 	var objects: Array = detail.get("objects", [])
 	_add_row(&"objects", tr("Objects"), _value_label(str(objects.size())))
 	_add_row(&"tool_version", tr("Tool version"), _value_label(_text_or_dash(detail.get("tool_version"))))
-	_add_id_row(&"source_id", "Source id", id)
+	_add_id_row(&"source_id", tr("Source id"), id)
 	var warnings: Array = detail.get("warnings", [])
 	if not warnings.is_empty():
 		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
@@ -920,7 +921,7 @@ func _make_remove_button() -> Button:
 
 func _value_label(text: String) -> Label:
 	var label := Label.new()
-	label.text = text
+	DataText.show(label, text)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	return label

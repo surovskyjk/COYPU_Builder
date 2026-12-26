@@ -19,6 +19,94 @@ MESSAGES: Final[dict[str, str]] = {
     "design.vpi_radius_not_positive": "VPI {index} has radius {radius:g} m, which is not a positive radius",
     "design.draw_radius": "PI {pi}: a radius of {radius:.0f} m does not fit; {fits:.0f} m does",
     "design.draw_no_radius": "PI {pi}: no curve fits here, so move the point",
+    # the PIs, their curves and the cant of a design (T-315)
+    "design.curve_past_start": (
+        "the curve at PI {pi} reaches {over:g} m past the start point; the straight between them is short "
+        "by {over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius"
+    ),
+    "design.curve_past_end": (
+        "the curve at PI {pi} runs {over:g} m past the end point; the straight between them is short by "
+        "{over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius"
+    ),
+    "design.curves_overlap": (
+        "the curves at PI {pi} and PI {next} overlap by {over:g} m; the straight between them is short by "
+        "{over:g} m: move a PI {over:g} m apart, or shorten a transition or reduce a radius"
+    ),
+    "design.transition_length": (
+        "the {end} transition at PI {pi} has length {length:g} m, which is not a finite non-negative length"
+    ),
+    "design.end_point_curve": "PI {pi} is the {end} point and cannot carry a curve",
+    "design.end_point_transitions": "PI {pi} is the {end} point and cannot carry transitions",
+    "design.transitions_without_radius": ("PI {pi} has transitions but no radius: an angle point takes none"),
+    "design.length_without_transition": (
+        "PI {pi} has no {end} transition, but a transition length of {length:g} m"
+    ),
+    "design.pi_not_finite": "PI {pi} has non-finite coordinates",
+    "design.pis_at_one_point": "PI {pi} and PI {next} are at one point",
+    "design.horizontal_not_built": "the horizontal cannot be built",
+    "design.radius_not_positive": "{name} has radius {radius:g} m, which is not a positive radius",
+    "design.turn_out_of_range": (
+        "{name} turns by {turn:.4f} degrees; a curve needs a turn between 0 and 180 degrees"
+    ),
+    "design.transition_needs_radius": (
+        "the {end} transition at {name} is {length:.1f} m long and needs a radius of at least {need:.1f} m "
+        "for its {turn:.1f} degree turn; R is {radius:.1f} m"
+    ),
+    "design.no_room_for_arc": (
+        "the transitions at {name} ({total:.1f} m in total) take more than the {turn:.1f} degree turn at "
+        "R = {radius:.1f} m: the arc would have length {arc:.1f} m; a radius of at least {need:.1f} m, or "
+        "transitions totalling at most {fits:.1f} m, would fit"
+    ),
+    "design.cubic_past_limit": (
+        "the cubic parabola {end} at {name} turns {turn:.1f} degrees, past the {limit:.2f} degrees at which "
+        "its curvature stops rising monotonically"
+    ),
+    "design.cubic_no_turn": (
+        "the cubic parabola {end} transition at {name} has no finite turn for its length {length:g} m and "
+        "radius {radius:g} m"
+    ),
+    "design.cubic_turns_more": (
+        "the cubic parabola {end} transition at {name} turns {turn:.2f} degrees, more than the "
+        "{deflection:.2f} degree deflection; a shorter transition or a larger radius brings it under the "
+        "deflection"
+    ),
+    "design.cant_not_inner": "cant is set at PI {pi}, which is not an inner PI",
+    "design.cant_without_curve": "PI {pi} has no curve to carry cant",
+    "design.cant_twice": "PI {pi} has more than one cant setting",
+    "design.cant_not_finite": "the cant at PI {pi} is not a finite number",
+    "design.cant_negative": "the cant at PI {pi} is negative; the curve direction sets its side",
+    "design.cant_too_large": (
+        "the cant at PI {pi} is {cant:g} mm, which is not below the base width of {base:g} mm"
+    ),
+    "design.cant_ramps_not_finite": "the cant ramps at PI {pi} are not finite lengths",
+    "design.cant_ramps_negative": "the cant ramps at PI {pi} have negative length",
+    "design.cant_ramps_overlap": "the cant ramps at PI {pi} and PI {next} overlap by {over:.1f} m",
+    "design.cant_ramp_outside": "the cant ramp at PI {pi} reaches outside the alignment",
+    "design.cant_stations_order": "cant stations are not strictly increasing",
+    # `keyed` is the key of `sentence`, whose values are here too, so that a client can translate both
+    "design.parallel.of_track": "the parallel track {track_d:g} m to the {track_side}: {sentence}",
+    "design.parallel.overrides": (
+        "station-range overrides of the spacing are not supported yet: give one spacing for the whole track"
+    ),
+    "design.parallel.folds_back": (
+        "the straights at PI {pi} fold back on themselves, so they have no offset PI"
+    ),
+    "design.parallel.reaches_centre": (
+        "the {by} of {amount:g} m at PI {pi} reaches the centre of its curve: the spacing of {width:g} m is "
+        "not smaller than the radius of {radius:g} m"
+    ),
+    "design.parallel.larger_than_shift": (
+        "the {by} of {amount:g} m at PI {pi} is larger than the {shift:.3f} m shift of the reference's {end} "
+        "transition, so the outer track would need a negative transition length"
+    ),
+    "design.parallel.needs_transition": (
+        "the {by} of {amount:g} m at PI {pi} needs an {end} transition, and the reference's curve has none "
+        "there"
+    ),
+    "design.parallel.transition_too_long": (
+        "the {by} of {amount:g} m at PI {pi} needs a longer {end} transition than its {turn:.1f} degree turn "
+        "allows at a radius of {radius:.1f} m"
+    ),
     "contours.step_not_positive": (
         "the contour interval {interval:g} m and the grid step {step:g} m must both be positive"
     ),

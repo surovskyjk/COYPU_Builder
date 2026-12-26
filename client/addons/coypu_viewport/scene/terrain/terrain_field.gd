@@ -813,12 +813,12 @@ func _attach_imagery(job: Dictionary) -> void:
 		if _decode_reported_revision != _imagery_revision:
 			_decode_reported_revision = _imagery_revision
 			push_warning("TerrainField: %s" % String(job["decode_error"]))
-			EventBus.status_message.emit("Some imagery could not be shown.")
+			EventBus.status_message.emit(tr("Some imagery could not be shown."))
 		return
 	# F48: a build that cannot compress the albedo still drapes it, uncompressed, and says so once.
 	if not bool(job["compressed"]) and not _uncompressed_reported:
 		_uncompressed_reported = true
-		EventBus.status_message.emit("Draped imagery is not compressed in this build.")
+		EventBus.status_message.emit(tr("Draped imagery is not compressed in this build."))
 	var material := TerrainMaterial.for_images(job["albedo"], job["alpha_image"], job["source_image"])
 	material.set_boundaries(_boundaries)
 	tile.set_imagery(material, _imagery_revision, PackedStringArray(job["source_ids"]), _imagery_visible())

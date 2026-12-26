@@ -64,7 +64,9 @@ def test_both_styles_declare_the_same_label_keys_layers_pens_and_statuses() -> N
     defs = definitions()
     english = defs.style(defs.builtin["neutral"])
     czech = defs.style(defs.builtin["neutral_cs"])
-    assert set(english.labels) == set(czech.labels)
+    # the Czech names the area codes and the VPI symbol, which the English shows as they are (T-315)
+    more = {key for key in czech.labels if key.startswith("area.")} | {"legend.symbol.vpi"}
+    assert set(english.labels) == set(czech.labels) - more
     assert [layer.name for layer in english.layers] == [layer.name for layer in czech.layers]
     assert set(english.pens) == set(czech.pens)
     assert set(english.statuses) == set(czech.statuses)

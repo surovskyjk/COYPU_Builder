@@ -181,7 +181,7 @@ def xlsx_bytes(sections: Sequence[ReportSection], *, checkpoint: Callable[[], No
     workbook.remove(workbook.active)
     for section in sections:
         check()
-        _fill(workbook.create_sheet(section.key), section, check, modules)
+        _fill(workbook.create_sheet(section.sheet or section.key), section, check, modules)
     properties = workbook.properties
     properties.creator = CREATOR
     properties.lastModifiedBy = None

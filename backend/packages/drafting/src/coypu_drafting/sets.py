@@ -105,7 +105,10 @@ from coypu_params.schema import LazySchema, Schema
 
 SET_KIND: Final = "drawing_set"
 MAJOR: Final = 1
-BUILTIN_SETS: Final[Mapping[str, str]] = {"default": "drawing_set_default.yaml"}
+BUILTIN_SETS: Final[Mapping[str, str]] = {
+    "default": "drawing_set_default.yaml",
+    "default_cs": "drawing_set_default_cs.yaml",
+}
 """The built-in set definitions by name, each a file of the drafting catalogue."""
 SERIES_KINDS: Final = ("cover", "index", "plan", "profile", "cross_sections", "detail", "schematic")
 TITLE_FIELDS: Final = ("set", "from", "to", "stage", "label", "n")

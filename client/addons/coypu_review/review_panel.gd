@@ -333,7 +333,7 @@ func refresh_list() -> void:
 		var comment_count := tr_n("%s comment", "%s comments", comments) % Fmt.count(comments)
 		item.set_metadata(COL_TITLE, topic_id)
 		item.set_icon(COL_TITLE, status_icon(status))
-		item.set_text(COL_TITLE, String(topic.get("title", "")))
+		DataText.set_cell(item, COL_TITLE, String(topic.get("title", "")))
 		item.set_text(COL_COMMENTS, Fmt.count(comments))
 		item.set_tooltip_text(COL_COMMENTS, comment_count)
 		item.set_text(COL_TYPE, value_title(String(topic.get("topic_type", ""))))
@@ -438,7 +438,7 @@ func _fill_components(topic: Dictionary) -> void:
 		var button := Button.new()
 		button.flat = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = String(info.get("name", "")) if not String(info.get("name", "")).is_empty() else String(entity_id).left(8)
+		DataText.show(button, String(info.get("name", "")) if not String(info.get("name", "")).is_empty() else String(entity_id).left(8))
 		button.tooltip_text = tr("Select it and frame it in the view")
 		button.pressed.connect(func() -> void: component_requested.emit(String(entity_id)))
 		_components_box.add_child(button)
@@ -607,7 +607,7 @@ func _build() -> void:
 		button.custom_minimum_size.x = 64.0
 		# The filters share the row's spare width with the search field, so "Any" shows whole in the docked panel.
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.size_flags_stretch_ratio = 0.7
+		button.size_flags_stretch_ratio = 0.9
 		button.tooltip_text = entry[3]
 		var kind: String = entry[2]
 		button.item_selected.connect(func(index: int) -> void: set_filter(kind, String(button.get_item_metadata(index))))

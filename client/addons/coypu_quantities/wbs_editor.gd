@@ -189,7 +189,7 @@ func _fill() -> void:
 		var parent: TreeItem = items.get(String(parent_id), root) if parent_id != null else root
 		var item := _tree.create_item(parent)
 		item.set_text(COL_CODE, String(node.get("code", "")))
-		item.set_text(COL_NAME, String(node.get("name", "")))
+		DataText.set_cell(item, COL_NAME, String(node.get("name", "")))
 		item.set_tooltip_text(COL_NAME, String(node.get("name", "")))
 		var explicit := int(node.get("explicit", 0))
 		item.set_text(COL_OBJECTS, Fmt.count(explicit) if explicit > 0 else "")

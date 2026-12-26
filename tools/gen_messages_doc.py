@@ -37,6 +37,9 @@ TABLE_MODULES: tuple[tuple[str, str], ...] = (
     ("coypu_mcp", "coypu_mcp.message_keys"),
     ("coypu_model", "coypu_model.message_keys"),
     ("coypu_server", "coypu_server.message_keys"),
+    ("coypu_server, raised with its own English", "coypu_server.raised_messages"),
+    ("coypu_server, sentences still raised as plain English", "coypu_server.plain_messages"),
+    ("coypu_server, steps of the history", "coypu_server.history_steps"),
 )
 
 _BANNER = (

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 
@@ -67,7 +67,7 @@ from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.geometry.cubic_parabola import arc_length_from_projected
 from coypu_kernel.geometry.horizontal import HorizontalAlignment
 from coypu_kernel.lrs import project_xy
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import keyed, said
 
 LEFT: Final = 1
 RIGHT: Final = -1
@@ -88,9 +88,7 @@ along an unchanged offset straight changes that straight by rounding alone."""
 _PROJECT_CHUNK: Final = 256
 """Points projected per call: `project_xy` compares each point with every coarse sample of the track."""
 _CUBIC_TURN_CAP_RAD: Final = 1.4
-OVERRIDES_SENTENCE: Final = (
-    "station-range overrides of the spacing are not supported yet: give one spacing for the whole track"
-)
+OVERRIDES_SENTENCE: Final = said(MESSAGES, "design.parallel.overrides")
 EXTENT_MIN_M: Final = 50.0
 """The shortest extent a partial derived track covers (T-244, contract 3)."""
 TANGENT_MARGIN_M: Final = 1.0
@@ -206,16 +204,25 @@ def check_side(side: int) -> None:
         raise ValueError(f"the side of a derived track is +1 (left) or -1 (right), not {side!r}")
 
 
-def _amount(rule: SpacingRule, e: float) -> str:
-    if e > 0.0:
-        return f"the widening of {e:g} m"
-    return f"the spacing of {rule.d:g} m"
+def _amount(rule: SpacingRule, e: float) -> dict[str, Any]:
+    """What asks for the offset, as the fields of a sentence: the widening of a curve, or the spacing."""
+    return {"by": "widening", "amount": e} if e > 0.0 else {"by": "spacing", "amount": rule.d}
 
 
 def _prefixed(issues, rule: SpacingRule, side: int) -> tuple[Issue, ...]:
-    where = "left" if side == LEFT else "right"
-    head = f"the parallel track {rule.d:g} m to the {where}"
-    return tuple(replace(item, sentence=f"{head}: {item.sentence}") for item in issues)
+    """The issues of a derived track, each naming the track before its own sentence and key."""
+    track = {"track_d": rule.d, "track_side": "left" if side == LEFT else "right"}
+    return tuple(
+        replace(
+            item,
+            sentence=said(
+                MESSAGES,
+                "design.parallel.of_track",
+                **{**item.args, **track, "sentence": item.sentence, "keyed": item.key},
+            ),
+        )
+        for item in issues
+    )
 
 
 def _shift(kind: str, length: float, radius: float) -> float:
@@ -298,7 +305,7 @@ def _offset_at(points: np.ndarray, k: int, d: float, side: int) -> tuple[np.ndar
     norm = float(np.hypot(half[0], half[1]))
     cos_half = norm / 2.0
     if cos_half <= 1e-12:
-        return points[k].copy(), f"the straights at PI {k} fold back on themselves, so they have no offset PI"
+        return points[k].copy(), said(MESSAGES, "design.parallel.folds_back", pi=k)
     return points[k] + (side * d / cos_half) * (half / norm), None
 
 
@@ -328,8 +335,14 @@ def _curve(
             Issue(
                 "PI",
                 k,
-                f"{_amount(rule, e)} at PI {k} reaches the centre of its curve: the spacing of "
-                f"{width:g} m is not smaller than the radius of {radius:g} m",
+                said(
+                    MESSAGES,
+                    "design.parallel.reaches_centre",
+                    **_amount(rule, e),
+                    pi=k,
+                    width=width,
+                    radius=radius,
+                ),
             )
         ]
     new_radius = radius - width if inside else radius + width
@@ -344,8 +357,14 @@ def _curve(
                 Issue(
                     "PI",
                     k,
-                    f"{_amount(rule, e)} at PI {k} is larger than the {shift:.3f} m shift of the reference's "
-                    f"{label} transition, so the outer track would need a negative transition length",
+                    said(
+                        MESSAGES,
+                        "design.parallel.larger_than_shift",
+                        **_amount(rule, e),
+                        pi=k,
+                        shift=shift,
+                        end=label,
+                    ),
                 )
             )
             continue
@@ -355,8 +374,13 @@ def _curve(
                     Issue(
                         "PI",
                         k,
-                        f"{_amount(rule, e)} at PI {k} needs an {label} transition, and the reference's "
-                        "curve has none there",
+                        said(
+                            MESSAGES,
+                            "design.parallel.needs_transition",
+                            **_amount(rule, e),
+                            pi=k,
+                            end=label,
+                        ),
                     )
                 )
                 continue
@@ -373,8 +397,15 @@ def _curve(
                 Issue(
                     "PI",
                     k,
-                    f"{_amount(rule, e)} at PI {k} needs a longer {label} transition than its "
-                    f"{math.degrees(turn):.1f} degree turn allows at a radius of {new_radius:.1f} m",
+                    said(
+                        MESSAGES,
+                        "design.parallel.transition_too_long",
+                        **_amount(rule, e),
+                        pi=k,
+                        end=label,
+                        turn=math.degrees(turn),
+                        radius=new_radius,
+                    ),
                 )
             )
             continue

@@ -184,11 +184,11 @@ func request(
 		method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC, blobs: Dictionary = {}
 ) -> IpcEnvelope:
 	if not _client.is_open() or _state == State.RECONNECTING or _state == State.FAILED:
-		return _error_envelope("", method, "E_DISCONNECTED", "not connected to backend")
+		return _error_envelope("", method, "E_DISCONNECTED", tr("not connected to backend"))
 
 	var request_id := _client.send_request(method, params, blobs)
 	if request_id.is_empty():
-		return _error_envelope("", method, "E_DISCONNECTED", "the request could not be sent to the backend")
+		return _error_envelope("", method, "E_DISCONNECTED", tr("the request could not be sent to the backend"))
 	var waker := _Waker.new()
 	var pending := {"resolved": false, "envelope": null, "method": method, "waker": waker, "timed_out": false}
 	_pending_requests[request_id] = pending
@@ -210,7 +210,7 @@ func request(
 		# the server would run on for nobody: its job is cancelled, and its reply, if one comes, is dropped
 		_client.send_request("job.cancel", {"job_id": params["job_id"]}, {})
 	return _error_envelope(
-		request_id, method, "E_TIMEOUT", "no reply to '%s' within %ss" % [method, Fmt.number(timeout_sec, 1)]
+		request_id, method, "E_TIMEOUT", tr("no reply to '%s' within %ss") % [method, Fmt.number(timeout_sec, 1)]
 	)
 
 
@@ -432,7 +432,7 @@ func _fail_all_pending() -> void:
 		var pending: Dictionary = _pending_requests[id]
 		if not pending["resolved"]:
 			pending["resolved"] = true
-			pending["envelope"] = _error_envelope(id, "", "E_DISCONNECTED", "connection lost")
+			pending["envelope"] = _error_envelope(id, "", "E_DISCONNECTED", tr("connection lost"))
 			(pending["waker"] as _Waker).wake()
 
 

@@ -277,6 +277,8 @@ class TemplateDTO(msgspec.Struct, frozen=True):
     paper: str | None = None  # the paper size, for a sheet: `A1 landscape`, or `297 x 1189 mm`
     user_fields: tuple[UserFieldDTO, ...] = ()
     layers: tuple[str, ...] = ()  # the layers, for a style, in drawing order
+    # The language a built-in style or set writes its labels and titles in, `en` or `cs` (T-315); else null.
+    language: str | None = None
 
 
 class DrawingTemplatesResult(msgspec.Struct, frozen=True):

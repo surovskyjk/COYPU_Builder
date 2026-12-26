@@ -198,7 +198,7 @@ func set_designs(designs: Array, preferred: String = "") -> void:
 	_design.clear()
 	_design_ids.clear()
 	for entry: Dictionary in designs:
-		_design.add_item(String(entry.get("name", entry.get("id", ""))))
+		DataText.add_item(_design, String(entry.get("name", entry.get("id", ""))))
 		_design_ids.append(String(entry.get("id", "")))
 	if _tool == null:
 		return

@@ -678,7 +678,7 @@ def test_a_structure_section_is_labelled_and_has_no_earthworks():
     composed = compose(view, vp)
     mm = xs.station_mm(330.0)
     texts = {i.key: i.text for i in composed.paper_items if isinstance(i, Text)}
-    assert texts[f"xsec_flag:v1:{mm}"] == "bridge Bridge one: no earthworks"
+    assert texts[f"xsec_flag:v1:{mm}"] == "Bridge Bridge one: no earthworks"
     assert f"xsec_areas:v1:{mm}" not in texts
     inside = [i for i in composed.viewports[0].model_items if cell_of_key(layout, i.key).station == 330.0]
     assert inside and not [i for i in inside if i.layer in ("xsec.cut", "xsec.fill")]
@@ -904,7 +904,7 @@ async def test_structure_ends_on_kralupy_add_the_bridges_ends_exactly(monkeypatc
     flagged = [
         i for i in composed.paper_items if isinstance(i, Text) and (i.key or "").startswith("xsec_flag:")
     ]
-    assert flagged and all(i.text.startswith("bridge ") for i in flagged)
+    assert flagged and all(i.text.startswith("Bridge ") for i in flagged)
 
 
 async def test_drawing_compose_of_a_section_sheet_reads_the_terrain_and_composes(monkeypatch):

@@ -23,6 +23,8 @@ from coypu_design.alignment.alignment_design import (
     Issue,
     TransitionSpec,
 )
+from coypu_design.message_keys import MESSAGES
+from coypu_kernel.messages import said
 from coypu_kernel.modes import Mode
 
 
@@ -66,7 +68,7 @@ def horizontal_end(design: AlignmentDesign) -> float:
     when the horizontal cannot be built."""
     built = alignment_design._build_horizontal(design)
     if built.horizontal is None:
-        raise Infeasible(built.issues or (Issue("PI", 0, "the horizontal cannot be built"),))
+        raise Infeasible(built.issues or (Issue("PI", 0, said(MESSAGES, "design.horizontal_not_built")),))
     return float(built.horizontal.station_end)
 
 

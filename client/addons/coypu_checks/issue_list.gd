@@ -529,8 +529,7 @@ func _refresh_header() -> void:
 func _refresh_footer() -> void:
 	var missing := _checks.not_checked()
 	_footer_toggle.visible = not missing.is_empty() and _checks.has_active_pack()
-	# The number is in the tooltip: beside "Go to" and "Accept…" in a 310 px panel it was cut (T-289).
-	_footer_toggle.text = tr("▾ Not checked") if _footer_open else tr("▸ Not checked")
+	_fit_footer_toggle()
 	_footer_toggle.tooltip_text = tr("The checks the pack sets no limit for: they did not run, so they did not pass") + "\n" \
 			+ tr("Not checked: %s") % Fmt.count(missing.size())
 	var lines := PackedStringArray()
@@ -545,6 +544,19 @@ func _refresh_footer() -> void:
 		lines.append(tr("%s: no rule pack is active for this mode (checks not run: %s)") % [ChecksSession.mode_title(mode), Fmt.count(int(no_pack[mode]))])
 	_footer.text = "\n".join(lines)
 	_footer.visible = _footer_open and _footer_toggle.visible
+
+
+## The toggle's words where they fit beside "Go to" and "Accept…", else its arrow and the number of checks (T-315): the tooltip says both.
+func _fit_footer_toggle() -> void:
+	var words := tr("▾ Not checked") if _footer_open else tr("▸ Not checked")
+	var margins := _footer_toggle.get_theme_stylebox(&"normal").get_minimum_size().x
+	var needed := _footer_toggle.get_theme_font(&"font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			_footer_toggle.get_theme_font_size(&"font_size")).x + margins
+	var room := size.x - 2.0 * _actions.get_theme_constant(&"separation")
+	for button: Button in [_go, _accept]:
+		room -= button.get_combined_minimum_size().x
+	var fits := not _go.visible or needed <= room
+	_footer_toggle.text = words if fits else words.left(2) + Fmt.count(_checks.not_checked().size())
 
 
 ## One not-checked entry as the footer says it. T-261: a check without a corridor build names the designs the entry names.
@@ -768,6 +780,7 @@ func _build() -> void:
 	_actions = HBoxContainer.new()
 	_actions.name = "Actions"
 	add_child(_actions)
+	resized.connect(func() -> void: if _checks != null: _fit_footer_toggle())
 	_go = Button.new()
 	_go.name = "Go"
 	_go.text = tr("Go to")

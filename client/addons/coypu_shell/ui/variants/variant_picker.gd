@@ -71,7 +71,7 @@ func is_switching() -> bool:
 static func item_text(variant: Dictionary) -> String:
 	var variant_name := String(variant.get("name", ""))
 	if bool(variant.get("preferred", false)):
-		return TranslationServer.translate("%s (preferred)") % variant_name
+		return TranslationServer.translate("%s (preferred)", "narrow picker") % variant_name
 	return variant_name
 
 
@@ -80,7 +80,7 @@ func _rebuild() -> void:
 	_ids = PackedStringArray()
 	var active := Session.active_variant_id()
 	for variant: Dictionary in Session.variants():
-		_dropdown.add_item(item_text(variant))
+		DataText.add_item(_dropdown, item_text(variant))
 		_ids.append(String(variant.get("id", "")))
 	var index := _ids.find(active)
 	_dropdown.select(index)

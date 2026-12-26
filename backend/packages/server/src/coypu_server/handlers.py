@@ -413,6 +413,7 @@ from coypu_server import (
     design_commands,
     design_start,
     design_views,
+    history_steps,
     input_checks,
     junction_core,
     junction_views,
@@ -421,6 +422,7 @@ from coypu_server import (
     placement_commands,
     placement_scene,
     placement_views,
+    plain_messages,
     reference_files,  # T-312: the linked files (ADR 0032)
     reference_imports,
     reference_saves,
@@ -1113,12 +1115,13 @@ async def _history_goto(session: Session, project: ProjectState, target: int) ->
         entries = tuple(reversed(entries))
     for entry in entries:
         if entry.untracked:
+            step, fields = history_steps.step_of(entry.command, entry.label)
             raise ProtocolError(
                 ErrorCode.HISTORY_BLOCKED,
                 f"'{entry.label}' cannot be stepped over: it was not made by a command, "
                 "so the history stops there",
                 key=HISTORY_BLOCKED_KEY,
-                args={"label": entry.label, "seq": entry.seq},
+                args={**fields, "label": entry.label, "seq": entry.seq, "keyed": step},
             )
     side = "before" if undoing else "after"
     walk = tuple((recorder.decode(entry.change_set), side) for entry in entries)
@@ -3848,11 +3851,13 @@ def _provider_dto(provider: Any) -> ImportFormatProviderDTO | None:
     notices = getattr(provider, "notices", ())
     if isinstance(notices, str):
         notices = (notices,)
+    description = str(getattr(provider, "description", ""))
     try:
         return ImportFormatProviderDTO(
             provider_id=provider.provider_id,
             title=str(getattr(provider, "title", provider.provider_id)),
-            description=str(getattr(provider, "description", "")),
+            description=description,
+            description_key=plain_messages.whole_key(description, GIS_MESSAGES),
             kinds=tuple(sorted(str(kind.value) for kind in provider.kinds)),
             licence=str(provider.licence),
             attribution=str(provider.attribution),
@@ -5953,6 +5958,7 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
         raise ProtocolError(ErrorCode.BAD_PARAMS, f"before_seq must not be negative, got {req.before_seq}")
     cursor = project.history_cursor
     page, total = commands.history_page(project, req.before_seq, min(req.limit, HISTORY_PAGE_MAX))
+    named = ((entry, history_steps.step_of(entry.command, entry.label)) for entry in page)
     items = tuple(
         HistoryEntryDTO(
             seq=entry.seq,
@@ -5961,8 +5967,10 @@ def handle_history_list(session: Session, params: dict[str, Any] | None) -> Hand
             origin=entry.origin,
             applied=entry.seq <= cursor,
             tracked=entry.tracked,
+            key=key,
+            args=args,
         )
-        for entry in page
+        for entry, (key, args) in named
     )
     result = HistoryListResult(entries=items, cursor=cursor, revision=project.revision, total=total)
     return msgspec.to_builtins(result), {}

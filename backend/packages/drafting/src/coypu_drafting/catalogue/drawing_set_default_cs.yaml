@@ -1,0 +1,53 @@
+# The example drawing set in Czech: the sheets of drawing_set_default.yaml, with Czech titles and the Czech style.
+schema: coypu/drawing_set/1
+name: "Výkresy trati (příklad)"
+style: neutral_cs
+numbering: {prefix: "D-", start: 1, digits: 3}
+sheets:
+  - kind: cover
+    template: a3_landscape
+    title: "{set}"
+  - kind: plan
+    template: a1_landscape
+    title: "Situace {from} až {to}"
+    scale: 1000
+    overlap_m: 20
+    notes: |-
+      Situace od {from} do {to}.
+
+      - Kóty a výšky v metrech.
+      - Staničení podle osy návrhu.
+
+      Platí společně s podélným profilem a příčnými řezy.
+    extend_m: 200
+    orientation: along_alignment
+  - kind: plan
+    template: a1_landscape
+    title: "{stage}: {from} až {to}"
+    scale: 1000
+    overlap_m: 20
+    extend_m: 200
+    orientation: along_alignment
+    per_stage: true
+  - kind: profile
+    template: a1_landscape
+    title: "Podélný profil {from} až {to}"
+    scale: 1000
+    vertical_scale: 100
+    bands: [stations, horizontal, cant, gradient, ground, design, difference]
+  - kind: cross_sections
+    template: a1_landscape
+    title: "Příčné řezy {from} až {to}"
+    scale: 100
+    spacing_m: 100
+    include: [structure_ends]
+  - kind: detail
+    template: a1_landscape
+    title: "Detail {label} v {from}"
+    scale: 200
+    at: platforms
+    base: plan
+    margin_m: 10
+  - kind: schematic
+    template: a3_landscape
+    title: "Schéma kolejí {from} až {to}"

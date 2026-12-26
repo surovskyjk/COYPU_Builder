@@ -143,7 +143,7 @@ func _init() -> void:
 	_header.add_child(_auto)
 	_fit = Button.new()
 	_fit.name = "Fit"
-	_fit.text = tr("Fit")
+	_fit.text = tr("Fit", "cross-section")
 	_fit.tooltip_text = tr("Fit the cross-section into the view. The scale then stays as it is from one station to the next. Ctrl+wheel zooms, the middle mouse button moves the picture.")
 	_fit.pressed.connect(fit)
 	_header.add_child(_fit)

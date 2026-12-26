@@ -255,7 +255,7 @@ func _fill_filters() -> void:
 		var button := Button.new()
 		button.name = "Chip_%s_%s" % [entry[0], String(entry[1]).left(12)]
 		button.toggle_mode = true
-		button.text = String(entry[2])
+		DataText.show(button, String(entry[2]))  # a stage's name, or a title through tr()
 		button.tooltip_text = tr("Only the records with this %s; with no chip of a kind on, all of them") % QuantitiesSession.key_title(entry[0]).to_lower()
 		button.button_pressed = bool(pressed.get(id, false))
 		button.toggled.connect(func(_on: bool) -> void: _apply_filters())
@@ -267,7 +267,7 @@ func _fill_filters() -> void:
 	_track.add_item(tr("All tracks"))
 	_track.set_item_metadata(0, "")
 	for entry: Array in _track_entries():
-		_track.add_item(String(entry[1]))
+		DataText.add_item(_track, String(entry[1]))
 		_track.set_item_metadata(_track.item_count - 1, String(entry[0]))
 		if String(entry[0]) == track:
 			_track.select(_track.item_count - 1)
@@ -318,14 +318,14 @@ func _fill_compare_choice() -> void:
 	_filling = true
 	var chosen := _session.compare_with()
 	_compare_choice.clear()
-	_compare_choice.add_item(tr("None"))
+	_compare_choice.add_item(tr("None", "variant"))
 	_compare_choice.set_item_metadata(0, "")
 	_compare_choice.select(0)
 	for variant: Dictionary in Session.variants():
 		var other := String(variant.get("id", ""))
 		if other.is_empty() or other == _session.variant_id():
 			continue
-		_compare_choice.add_item(String(variant.get("name", other.left(8))))
+		DataText.add_item(_compare_choice, String(variant.get("name", other.left(8))))
 		_compare_choice.set_item_metadata(_compare_choice.item_count - 1, other)
 		if other == chosen:
 			_compare_choice.select(_compare_choice.item_count - 1)
@@ -504,7 +504,7 @@ func _code_row(parent: TreeItem, labels: PackedStringArray, item_sum: Dictionary
 	for line: Dictionary in lines:
 		var child := _table.create_item(row)
 		child.set_text(COL_CODE, String(line.get("code", "")))
-		child.set_text(COL_DESCRIPTION, String(line.get("name", "")))
+		DataText.set_cell(child, COL_DESCRIPTION, String(line.get("name", "")))
 		child.set_text(COL_QUANTITY, String(line.get("quantity", "")))
 		child.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
 		child.set_text(COL_UNIT, QuantitiesSession.item_unit_text(String(line.get("unit", ""))))
@@ -666,7 +666,7 @@ func _fill_estimate() -> void:
 		var parent: TreeItem = groups.get("\u001f".join(labels), root)
 		var row := _estimate.create_item(parent)
 		row.set_text(COL_CODE, String(line.get("code", "")))
-		row.set_text(COL_DESCRIPTION, String(line.get("name", "")))
+		DataText.set_cell(row, COL_DESCRIPTION, String(line.get("name", "")))
 		row.set_tooltip_text(COL_DESCRIPTION, QuantitiesSession.records_text(int(line.get("count", 0))))
 		row.set_text(COL_QUANTITY, QuantitiesSession.item_quantity_text(String(line.get("quantity", "")), String(line.get("unit", ""))))
 		row.set_tooltip_text(COL_QUANTITY, String(line.get("quantity", "")))
@@ -684,7 +684,7 @@ func _fill_estimate() -> void:
 			continue
 		var row := _estimate.create_item(root)
 		row.set_text(COL_CODE, String(adjustment.get("code", "")))
-		row.set_text(COL_DESCRIPTION, String(adjustment.get("name", "")))
+		DataText.set_cell(row, COL_DESCRIPTION, String(adjustment.get("name", "")))
 		row.set_text(COL_QUANTITY, tr("%s %%") % String(adjustment.get("percent", "")))
 		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
 		row.set_tooltip_text(COL_QUANTITY, tr("%s %% of %s") % [String(adjustment.get("percent", "")), String(adjustment.get("base", ""))])
@@ -812,7 +812,7 @@ func _build() -> void:
 	_compare_choice.fit_to_longest_item = false
 	_compare_choice.custom_minimum_size.x = COMPARE_W
 	_compare_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_compare_choice.add_item(tr("None"))
+	_compare_choice.add_item(tr("None", "variant"))
 	_compare_choice.set_item_metadata(0, "")
 	_compare_choice.item_selected.connect(func(index: int) -> void:
 		if not _filling:
@@ -849,9 +849,9 @@ func _build() -> void:
 	_footer.theme_type_variation = &"MutedLabel"
 	_footer.visible = false
 	quantities.add_child(_footer)
-	var actions := HBoxContainer.new()
+	var actions := HFlowContainer.new()  # wider together than the docked column, the buttons take a row each (T-315)
 	actions.name = "Actions"
-	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.alignment = FlowContainer.ALIGNMENT_END
 	quantities.add_child(actions)
 	_export.name = "ExportReport"
 	_export.text = tr("Export report…", "quantities")

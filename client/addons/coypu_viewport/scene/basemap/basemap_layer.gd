@@ -377,7 +377,7 @@ func _make_tile(tile: Dictionary) -> Dictionary:
 	var texts: PackedStringArray = tile["texts"]
 	for index: int in range(texts.size()):
 		var label := Label3D.new()
-		label.text = texts[index]
+		DataText.show_3d(label, texts[index])
 		var anchor: Vector3 = tile["text_xyz"][index]
 		var height_m := float(tile["text_height"][index])
 		var angle := deg_to_rad(float(tile["text_rotation"][index]))

@@ -1026,7 +1026,7 @@ func _fill_offsets() -> void:
 		var row := HBoxContainer.new()
 		row.name = "Offset_%d" % index
 		var label := Label.new()
-		label.text = _design_name(String(offset["design"]))
+		DataText.show(label, _design_name(String(offset["design"])))
 		label.custom_minimum_size = Vector2(90.0, 0.0)
 		label.clip_text = true
 		label.tooltip_text = label.text
@@ -1099,7 +1099,7 @@ func _clear_errors() -> void:
 func _fill_rules() -> void:
 	_rule_pick.clear()
 	for rule_entry: Dictionary in _rules:
-		_rule_pick.add_item(String(rule_entry.get("name", "")))
+		DataText.add_item(_rule_pick, String(rule_entry.get("name", "")))
 	_rule_pick.disabled = _rules.is_empty()
 
 
@@ -1108,7 +1108,7 @@ func _fill_roads() -> void:
 	_road_ids.clear()
 	for design: Dictionary in _designs:
 		if SystemsText.ROAD_MODES.has(String(design.get("mode", ""))):
-			_road.add_item(String(design.get("name", design.get("alignment_id", ""))))
+			DataText.add_item(_road, String(design.get("name", design.get("alignment_id", ""))))
 			_road_ids.append(String(design.get("alignment_id", "")))
 	_road_row.visible = _kind == SystemsText.CROSSING
 	_road.disabled = _road_ids.is_empty()
@@ -1243,7 +1243,7 @@ func _fill_tracks() -> void:
 		var row := HBoxContainer.new()
 		row.name = "Track_%d" % index
 		var label := Label.new()
-		label.text = _design_name(String(track["design"]))
+		DataText.show(label, _design_name(String(track["design"])))
 		label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX - 10.0, 0.0)
 		label.clip_text = true
 		label.tooltip_text = label.text

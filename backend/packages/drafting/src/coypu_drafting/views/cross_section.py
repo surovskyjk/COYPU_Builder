@@ -85,7 +85,7 @@ from coypu_drafting.annotate.common import LABEL_GAP_MM, LABEL_ROLE, Annotation,
 from coypu_drafting.annotate.dimensions import DimensionEngine, section_point
 from coypu_drafting.annotate.labels import LabelRequest
 from coypu_drafting.definitions import TABLE_REST, DrawingStyle
-from coypu_drafting.formats import format_number, style_label
+from coypu_drafting.formats import format_number, style_label, style_word
 from coypu_drafting.model import (
     AlignmentRange,
     Anchor,
@@ -1132,7 +1132,12 @@ class _Cell:
             text = style_label(
                 self.style.labels,
                 "label.xsec_layer_area",
-                {"code": area.code, "area": value},
+                {
+                    "code": style_word(
+                        self.style.labels, f"area.{area.code}", area.code, self.style.number_formats
+                    ),
+                    "area": value,
+                },
                 self.style.number_formats,
             )
             self.requests.append(
@@ -1183,7 +1188,8 @@ class _Cell:
         flag = None
         if section.flags & FLAG_STRUCTURE:
             kind, label = self.structure_at(cell.station)
-            flag = style_label(style.labels, "label.xsec_structure", {"kind": kind, "name": label}, formats)
+            word = style_word(style.labels, f"structure.{kind}", kind, formats)
+            flag = style_label(style.labels, "label.xsec_structure", {"kind": word, "name": label}, formats)
         elif section.flags & FLAG_NO_GROUND:
             flag = style_label(style.labels, "label.xsec_no_ground", {}, formats)
         if flag is not None:

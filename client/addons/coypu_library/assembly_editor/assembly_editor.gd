@@ -645,7 +645,7 @@ func _draw(envelope: IpcEnvelope) -> void:
 	_snap.set_frames(_result.get("points", []), _point_rows)
 	if part(_selected).is_empty():
 		_selected = ASSEMBLY_ROW
-	_title.text = String(_result.get("name", ""))
+	DataText.show(_title, String(_result.get("name", "")))
 	_fill_parts()
 	_show_highlight()
 	_rebuild_grid()
@@ -1090,7 +1090,7 @@ static func _ground_grid() -> MeshInstance3D:
 func _fill_parts() -> void:
 	_parts.clear()
 	var root := _parts.create_item()
-	root.set_text(0, String(_result.get("name", tr("Assembly"))))
+	DataText.set_cell(root, 0, String(_result.get("name", tr("Assembly"))))
 	root.set_text(1, tr("assembly"))
 	root.set_metadata(0, ASSEMBLY_ROW)
 	var rows := {ASSEMBLY_ROW: root}
@@ -1098,7 +1098,7 @@ func _fill_parts() -> void:
 		var parent: TreeItem = rows.get(String(found.get("parent", "")), root)
 		var row := _parts.create_item(parent)
 		var part_name := String(found.get("name", ""))
-		row.set_text(0, part_name)
+		DataText.set_cell(row, 0, part_name)
 		row.set_text(1, String(found.get("ref", "")))
 		row.set_metadata(0, part_name)
 		var where := tr("the assembly's root") if String(found.get("parent", "")).is_empty() else \

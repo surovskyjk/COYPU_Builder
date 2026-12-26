@@ -47,7 +47,7 @@ from coypu_protocol.messages import (
     VariantChangedEvent,
 )
 from coypu_protocol.messages_references import ReferenceChangedEvent
-from coypu_server import commands, features, profiling, reference_state
+from coypu_server import commands, features, plain_messages, profiling, reference_state
 from coypu_server.handlers import (
     DISPATCH,
     ProtocolError,
@@ -128,6 +128,8 @@ def _error_frame(
     args: dict[str, str | int | float] | None = None,
     refs: list[MessageRef] | None = None,
 ) -> bytes:
+    if not key:
+        key, args = plain_messages.recognised(message)
     error = ErrorInfo(code, message, key, {} if args is None else args, [] if refs is None else refs)
     envelope = Envelope(v=PROTOCOL_VERSION, id=request_id, type="err", method=method, error=error)
     return encode_frame(envelope)

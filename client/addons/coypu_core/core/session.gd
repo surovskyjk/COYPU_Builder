@@ -252,10 +252,13 @@ func project_state() -> Dictionary:
 ## The project's state from a `project.state` event, or from a `project.save`'s result. Emits
 ## [signal EventBus.project_state_changed] only when something changed.
 func set_project_state(state: Dictionary) -> void:
-	var name_value: Variant = state.get("name", tr("Untitled"))
+	var name_value: Variant = state.get("name")
+	# A project that was never saved has no name yet: "Untitled" is then the app's word, not the user's (T-315).
+	var unnamed: bool = not name_value is String or String(name_value).is_empty() \
+			or (state.get("path") == null and String(name_value) == "Untitled")
 	var next := {
 		"project_id": String(state.get("project_id", _project_state.get("project_id", ""))),
-		"name": String(name_value) if name_value is String and not String(name_value).is_empty() else tr("Untitled"),
+		"name": tr("Untitled") if unnamed else String(name_value),
 		"path": state.get("path"),
 		"dirty": bool(state.get("dirty", false)),
 	}
@@ -1109,13 +1112,13 @@ func document_revision() -> int:
 ## `document.changed` event that the undo sends. With nothing to undo, the reason goes to [signal EventBus.status_message] and
 ## the result is false; any other error goes to [signal EventBus.backend_error].
 func undo() -> bool:
-	return await _history_step("history.undo", "Undid the last change.")
+	return await _history_step("history.undo", tr("Undid the last change."))
 
 
 ## Coroutine. `history.redo` (T-166 B1): re-applies the entry after the cursor. Returns true when it applied, with the same
 ## reporting as [method undo].
 func redo() -> bool:
-	return await _history_step("history.redo", "Redid the change.")
+	return await _history_step("history.redo", tr("Redid the change."))
 
 
 func _history_step(method: String, done_text: String) -> bool:
