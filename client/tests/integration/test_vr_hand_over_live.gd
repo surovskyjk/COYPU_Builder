@@ -59,6 +59,33 @@ func test_a_backend_that_hangs_costs_nothing(timeout := 300000, do_skip := OS.ge
 	assert_int(Session.alignments().size()).is_equal(1)
 
 
+## A close leaves no lock beside the project: with nothing unsaved, after Save, and after Don't save. The backend's process is then ended
+## as the app ends it, on Windows by force.
+func test_a_normal_close_leaves_no_lock(timeout := 300000) -> void:
+	var path := ProjectSettings.globalize_path("user://t326_close.coypub")
+	await _next_process()
+	await reopen()
+	await _open_changed_sample()
+	var files: ProjectFiles = main.shell().project_files()
+	var quits := [0]
+	main.set_quit_seam(func() -> void: quits[0] += 1)
+	assert_str((await Backend.request("project.save", {"path": path})).type).is_equal("res")
+	var kept_before: Array = (await Backend.request("recovery.list", {})).result["copies"]
+	for how: StringName in [&"clean", &"save", &"discard"]:
+		await files.open_at_startup(path)
+		assert_bool(FileAccess.file_exists(path + ".lock")).append_failure_message("%s: the open project has no lock" % how).is_true()
+		if how != &"clean":
+			assert_str((await Backend.request("project.set_setting", {"key": "heights.system", "value": "Bpv %s" % how})).type).is_equal("res")
+			assert_bool(await until(func() -> bool: return bool(Session.project_state()["dirty"]))).is_true()
+		files.set_prompt_override(func(_name: String) -> StringName: return how)
+		await main._close_requested()
+		assert_bool(FileAccess.file_exists(path + ".lock")).append_failure_message("%s: the lock stayed" % how).is_false()
+		await _next_process()
+	assert_int(quits[0]).is_equal(3)
+	assert_array((await Backend.request("recovery.list", {})).result["copies"]).is_equal(kept_before)
+	DirAccess.remove_absolute(path)
+
+
 func _next_process() -> void:
 	Backend.shutdown()
 	Session.set_project_info({"project_id": "", "alignments": []})

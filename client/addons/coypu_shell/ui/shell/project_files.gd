@@ -515,10 +515,14 @@ func confirm_close() -> bool:
 	if not _begin():
 		return false
 	var allowed := await _confirm_discard()
-	if allowed and bool(Session.project_state().get("dirty", false)):
-		await close_project(false)  # Don't save was the answer, so nothing is kept
 	_end()
 	return allowed
+
+
+## The end of the project once [method confirm_close] allowed it: the backend is stopped by force next, which would leave the project's
+## lock behind (T-326). Unsaved changes here are those the user chose not to save; a change nobody was asked about is kept.
+func leave_project() -> void:
+	await close_project(not bool(Session.project_state().get("dirty", false)))
 
 
 ## The end of the project before the app ends (T-326): the backend lets its file go, and keeps unsaved changes when `keep` says so.

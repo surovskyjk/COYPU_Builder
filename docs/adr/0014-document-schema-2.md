@@ -38,7 +38,9 @@ Adding the variant, status and stage later would migrate every design table, so 
    - A second open finds a live lock and opens the project read-only, saying who holds it.
    - A lock whose process is gone on the same host is stale, also when its number belongs to another process now
      (the start differs, as after a restart of the computer). It is taken over, with a warning when it was another
-     user's. The user's own is taken over in silence, since every exit of the app may leave one.
+     user's. The user's own is taken over in silence.
+   - The app lets the project go (`project.close`) before it stops its backend, so a normal close, a save and close,
+     and a restart for VR leave no lock (T-326). One is left when the backend is killed or does not answer in time.
    - Read-only sessions run no commands.
 4. **New tables:**
    - `history`: the journal of ADR 0013. It holds `seq`, `command`, `params`, `label`, `time`, `origin` (app,
