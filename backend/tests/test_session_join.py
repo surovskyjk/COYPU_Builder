@@ -550,6 +550,12 @@ READ_SCOPE_ALLOWED = frozenset(
         "camera_path.bake",  # T-235 B: a path's pose table, read only
         "run_plan.list",  # T-295: the service plans and their tracks are read, never changed
         "run_plan.tracks",
+        "timetable.list",  # T-311: the timetables are read, checked and proposed, never changed
+        "timetable.get",
+        "timetable.running_times",
+        "timetable.generate",
+        "timetable.make_blocks",
+        "timetable.check",
         "label.list",  # T-275: the place labels and the model's own names are read, never changed
         "label.model",
         "label.names",

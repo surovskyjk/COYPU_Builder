@@ -52,6 +52,7 @@ from coypu_document import (
     run_plan_rows,  # noqa: F401  (T-295: registers the service plan's design table)
     sheet_rows,
     structure_rows,
+    timetable_rows,  # noqa: F401  (T-311: registers the timetable's design table)
 )
 from coypu_document import cache as provider_cache
 from coypu_document import engine_sources as kept_sources

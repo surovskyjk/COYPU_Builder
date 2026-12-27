@@ -310,6 +310,20 @@ MESSAGES: Final[dict[str, str]] = {
     "run_plan.unusable_run": (
         "the run {id} names no trainset, or no alignment of the active variant, so it cannot be a service"
     ),
+    # T-311: the timetables; the model's own refusals and the check's issues are the design package's
+    "timetable.unknown": "the variant holds no timetable with the id {id}",
+    "timetable.unknown_line": "the timetable holds no line with the id {id}",
+    "timetable.no_day_type": "the timetable has no day type '{code}'",
+    "timetable.no_direction": "line {line} does not run in that direction",
+    "timetable.nothing_to_drop": "the timetable holds no {name} with the id {id}, so it cannot be deleted",
+    "timetable.too_many_trains": "the window has more than {limit} trips; choose a shorter one",
+    "timetable.too_uneven": (
+        "the window's trips make {count} services, more than {limit}; choose a shorter one"
+    ),
+    "timetable.bad_window": "the window ends after it starts, and lies between 0:00 and 30:00",
+    "timetable.nothing_to_play": (
+        "no trip of the window has a run to play; {count} trips were left out: choose a run for their line"
+    ),
     # T-275: the place labels; the spec's own refusals are the design package's
     "place_label.unknown": "no place label has the id {id}",
     "place_label.unknown_design": "the label names the design {id}, which the variant does not hold",
