@@ -40,10 +40,11 @@ Started without VR mode, Builder does not look for a headset at all and starts n
 
 ## In VR
 
-When you enter VR, you stand where the desktop camera was, facing the way it looked: your eyes are at the
-camera's place, and the floor is 1.6 m below it. The 3D view on the desktop shows what your left eye sees, so
-whoever sits at the PC can follow. The desktop look changes to the VR look, which keeps the lines and edges of
-the engineering look and draws them at the headset's frame rate. Your own look choice is kept for the desktop.
+When you enter VR, you stand where the desktop camera was, facing the way it looked: your eyes are at the camera's
+place, and the floor is 1.6 m below it. The 3D view on the desktop shows what your left eye sees, so whoever sits at
+the PC can follow. The desktop look changes to the VR look, which keeps the lines and edges of the engineering look,
+draws the land around the line as the [presentation look](28-presentation-and-output.md#the-surroundings) does in a
+lighter form, and holds the headset's frame rate. Your own look choice is kept for the desktop.
 
 Press **Leave VR**, on the same place on the ribbon, to return. The desktop camera, its view and your look are
 as they were before you entered. Taking the headset off, or quitting the OpenXR runtime, leaves VR by itself.

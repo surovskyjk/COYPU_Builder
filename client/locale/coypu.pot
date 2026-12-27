@@ -52,7 +52,7 @@ msgstr ""
 msgid " · surface model"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:582
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:584
 msgid " — %s more in Data sources"
 msgstr ""
 
@@ -258,7 +258,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:999
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1003
 msgid "%s at %s"
 msgstr ""
 
@@ -320,7 +320,7 @@ msgstr[1] ""
 msgid "%s could not be read"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1658
+#: client/addons/coypu_core/core/session.gd:1660
 msgid "%s data of %s"
 msgstr ""
 
@@ -1014,7 +1014,7 @@ msgstr ""
 msgid "%s; %s"
 msgstr ""
 
-#: client/addons/coypu_core/ipc/process_supervisor.gd:421
+#: client/addons/coypu_core/ipc/process_supervisor.gd:424
 msgid "%s; the backend's last output:\n%s"
 msgstr ""
 
@@ -1796,7 +1796,7 @@ msgstr ""
 msgid "An assembly holds at most {limit} parts; this would make {count}."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1345
+#: client/addons/coypu_core/core/session.gd:1347
 msgid "An assistant changed the project."
 msgstr ""
 
@@ -1808,7 +1808,7 @@ msgstr ""
 msgid "An assistant opened %s."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1024 client/addons/coypu_core/core/session.gd:1345
+#: client/addons/coypu_core/core/session.gd:1026 client/addons/coypu_core/core/session.gd:1347
 msgid "An assistant saved the project."
 msgstr ""
 
@@ -5600,7 +5600,7 @@ msgstr ""
 msgid "Imagery (orthophoto)"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:985
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1020
 msgid "Imagery level %s has too many tiles to list; those tiles show without imagery."
 msgid_plural "Imagery levels %s have too many tiles to list; those tiles show without imagery."
 msgstr[0] ""
@@ -8286,6 +8286,10 @@ msgstr ""
 msgid "Places"
 msgstr ""
 
+#: client/addons/coypu_viewport/scene/terrain/track_cut.gd:180
+msgid "Places like it: %s."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:319
 msgid "Plan"
 msgstr ""
@@ -10416,7 +10420,7 @@ msgstr ""
 msgid "Terrain is a height surface; imagery is a picture laid on it."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:987
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1022
 msgid "Terrain level %s has too many tiles to list; showing coarser levels."
 msgid_plural "Terrain levels %s have too many tiles to list; showing coarser levels."
 msgstr[0] ""
@@ -11102,6 +11106,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:447
 msgid "The ground at its finest level. It makes the file much larger."
+msgstr ""
+
+#: client/addons/coypu_viewport/scene/terrain/track_cut.gd:176
+msgid "The ground lies above the track %s from %s to %s, up to %s over the rails. No corridor is built there, so the view alone cuts the ground away."
 msgstr ""
 
 #: client/addons/coypu_profile/profile_panel.gd:1208
@@ -12094,7 +12102,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1030
+#: client/scene/main.gd:1034
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -12484,7 +12492,7 @@ msgstr ""
 msgid "This project has no place, so the design lies at E 0, N 0, not on the map. To give one, make a new project with a place."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1728
+#: client/addons/coypu_core/core/session.gd:1730
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -13756,7 +13764,7 @@ msgstr ""
 msgid "exit"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1666
+#: client/addons/coypu_core/core/session.gd:1668
 msgid "fetched at %s UTC"
 msgstr ""
 
@@ -14158,7 +14166,7 @@ msgstr ""
 msgid "the tree spacing"
 msgstr ""
 
-#: client/addons/coypu_core/ipc/process_supervisor.gd:403
+#: client/addons/coypu_core/ipc/process_supervisor.gd:406
 msgid "timed out waiting for the backend to report its port (waited %s s)"
 msgstr ""
 

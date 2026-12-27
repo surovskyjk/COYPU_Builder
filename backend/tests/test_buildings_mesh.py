@@ -94,7 +94,7 @@ def _godot_triangles(surface) -> np.ndarray:
 
 def test_a_square_with_a_square_hole_gives_eight_walls_and_one_roof():
     mesh = _build([_draped(_square_with_hole())])
-    walls, roofs = mesh.surfaces
+    walls, roofs = mesh.surfaces[:2]
     assert (walls.name, roofs.name) == ("walls", "roofs")
     assert len(walls.positions) == 8 * 4 and len(walls.indices) == 8 * 6
     assert len(roofs.positions) // 3 == len(roofs.indices) // 3
@@ -133,7 +133,7 @@ def test_wall_normals_point_out_of_the_solid_and_hole_walls_into_the_courtyard()
 
 
 def test_roof_normals_point_up_and_wall_normals_are_flat_and_unit():
-    walls, roofs = _build([_draped(_square_with_hole())]).surfaces
+    walls, roofs = _build([_draped(_square_with_hole())]).surfaces[:2]
     assert np.allclose(roofs.normals, [0.0, 1.0, 0.0])
     assert np.allclose(np.linalg.norm(walls.normals.astype(np.float64), axis=1), 1.0, atol=1e-6)
     assert np.all(walls.normals[:, 1] == 0.0)
@@ -308,7 +308,7 @@ def test_a_footprint_whose_roof_cannot_be_triangulated_keeps_its_walls_and_is_co
     collinear = _polygon([[(10.0, 10.0), (15.0, 10.0), (20.0, 10.0)]])
     with caplog.at_level(logging.DEBUG):
         mesh = _build([_draped(collinear)])
-    walls, roofs = mesh.surfaces
+    walls, roofs = mesh.surfaces[:2]
     assert len(walls.indices) > 0 and len(roofs.indices) == 0
     assert list(roofs.object_ranges) == [0, 0]
     assert mesh.roofless == 1
@@ -366,7 +366,7 @@ def test_a_121_vertex_star_footprint_is_repaired_and_bakes_in_under_two_seconds(
 
 def test_an_invalid_footprint_over_the_repair_cap_is_repaired_by_the_worker_not_dropped():
     mesh = _build([_draped(_polygon([_star(MAX_REPAIR_VERTICES + 1)]))])
-    walls, roofs = mesh.surfaces
+    walls, roofs = mesh.surfaces[:2]
     assert len(walls.indices) > 0 and len(roofs.indices) > 0
     assert mesh.roofless == 0
 
@@ -508,7 +508,7 @@ def test_the_deadline_is_checked_before_each_footprint_is_sampled(monkeypatch):
 def test_a_valid_footprint_over_the_triangulation_cap_gives_walls_and_no_roof():
     ring = _circle(MAX_TRIANGULATE_VERTICES + 10, 20.0)
     mesh = _build([_draped(_polygon([ring]))])
-    walls, roofs = mesh.surfaces
+    walls, roofs = mesh.surfaces[:2]
     assert len(walls.indices) > 0 and len(roofs.indices) == 0
     assert mesh.roofless == 1
     assert triangulate_footprint(footprint_geometry([[ring]])) is None
@@ -527,7 +527,7 @@ def test_a_valid_40000_vertex_comb_bakes_in_under_two_seconds_with_its_roof_skip
     start = time.perf_counter()
     mesh = _build([_draped(feature)])
     assert time.perf_counter() - start < 2.0
-    walls, roofs = mesh.surfaces
+    walls, roofs = mesh.surfaces[:2]
     assert mesh.roofless == 1 and len(walls.indices) > 0 and len(roofs.indices) == 0
 
 

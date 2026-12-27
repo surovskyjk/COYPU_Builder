@@ -4,7 +4,8 @@ Each polygon feature is one object. Its height comes from `coypu_model/buildings
 roof from the draped vertex heights. Walls are one quad per ring edge, holes included, with their own flat
 normals; roofs are the footprint triangulated with holes open. Point and line features are not extruded and
 count as skipped. A footprint whose roof cannot be made keeps its walls and is counted as `roofless`. The
-builder registers itself under `SourceKind.BUILDINGS`.
+builder registers itself under `SourceKind.BUILDINGS`. Beside the block stands its shell (T-318,
+`building_shell.py`), which the presentation and VR looks draw in its place.
 
 Triangles are clockwise seen from outside, which is Godot's front face
 (`client/scene/terrain/heightfield_mesh.gd`). The surface model is sampled inside each footprint only when
@@ -19,10 +20,12 @@ from typing import Any
 
 import numpy as np
 
+from coypu_io_mesh import building_shell
 from coypu_io_mesh.context_mesh import (
     ContextMesh,
     DrapedFeature,
     MeshContext,
+    MeshSurface,
     SurfaceAccumulator,
     check_deadline,
     feature_polygons,
@@ -32,6 +35,7 @@ from coypu_io_mesh.context_mesh import (
     surface_values,
     triangulate_footprint,
 )
+from coypu_kernel.crs import BasePoint, points_to_godot, vector_to_godot
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_model.buildings import (
     BuildingHeight,
@@ -125,6 +129,7 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         prepared.append((item, polygons, geometry, setting))
     samples = _surface_samples(prepared, context.stack, context)
     walls, roofs = SurfaceAccumulator(), SurfaceAccumulator()
+    shell = building_shell.ShellSurface()
     objects: list[dict[str, Any]] = []
     roofless = 0
     for index, (item, polygons, geometry, setting) in enumerate(prepared):
@@ -144,15 +149,21 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         foot, roof = building_levels(item.heights, height.height_m)
         walls.begin_object()
         roofs.begin_object()
-        for rings in polygons:
-            for position, ring in enumerate(rings):
-                corners, normals = wall_quads(solid_on_left(ring, exterior=position == 0), foot, roof)
+        oriented = [
+            [solid_on_left(ring, exterior=position == 0) for position, ring in enumerate(rings)]
+            for rings in polygons
+        ]
+        for rings in oriented:
+            for ring in rings:
+                corners, normals = wall_quads(ring, foot, roof)
                 _add_walls(walls, corners, normals)
         triangles = triangulate_footprint(geometry)
         if triangles is None:
             roofless += 1
         else:
             _add_roof(roofs, triangles, roof)
+        levels = (foot, _ground_floor(item.heights, roof - height.height_m), roof)
+        building_shell.add_building(shell, item.id, oriented, triangles, levels)
         summary: dict[str, Any] = {
             "id": item.id,
             "source_id": item.source_id,
@@ -169,17 +180,42 @@ def build_buildings(draped: Sequence[DrapedFeature], context: MeshContext) -> Co
         objects.append(summary)
     check_deadline(context)
     origin = np.asarray(context.origin, dtype=np.float64)
-    surfaces = (
+    surfaces = [
         walls.build(WALLS, WALL_MATERIAL, context.base, origin),
         roofs.build(ROOFS, ROOF_MATERIAL, context.base, origin),
-    )
+    ]
+    if 0 < shell.byte_count() <= building_shell.SHELL_MAX_BYTES:
+        surfaces.append(_shell_surface(shell, context.base, origin))
     skipped = len(draped) - len(polygons_features)
     return ContextMesh(
-        surfaces=surfaces,
+        surfaces=tuple(surfaces),
         instances=(),
         objects=tuple(objects),
         skipped=skipped,
         roofless=roofless,
+    )
+
+
+def _ground_floor(heights: np.ndarray, median: float) -> float:
+    """The level a building's ground floor stands at (T-318): the highest ground under its footprint, so no
+    window is buried, but at most 1 m over the median the building's height is measured from."""
+    return min(float(np.nanmax(heights)), median + 1.0)
+
+
+def _shell_surface(shell: building_shell.ShellSurface, base: BasePoint, origin: np.ndarray) -> MeshSurface:
+    """The buildings' shell in tile-local Godot axes, float32, with its `facade` numbers."""
+    ranges = np.array([*shell.starts, len(shell.triangles)], dtype=np.int32)
+    return MeshSurface(
+        building_shell.SHELL,
+        building_shell.SHELL_MATERIAL,
+        np.ascontiguousarray(
+            points_to_godot(np.array(shell.xyz).reshape(-1, 3), base, dtype=np.float64) - origin,
+            dtype=np.float32,
+        ),
+        np.ascontiguousarray(vector_to_godot(np.array(shell.normals).reshape(-1, 3), dtype=np.float32)),
+        np.ascontiguousarray(shell.triangles, dtype=np.uint32),
+        ranges,
+        np.ascontiguousarray(np.array(shell.facade).reshape(-1, 4), dtype=np.float32),
     )
 
 

@@ -180,7 +180,6 @@ static var _shader: Shader = null
 static var _tree_shader: Shader = null
 static var _opaque_cache: Dictionary = {}
 static var _opaque_shader: Shader = null
-static var _opaque_tree_shader: Shader = null
 static var _sway_m := 0.0
 
 
@@ -196,13 +195,17 @@ static func for_key(key: String) -> Material:
 	return material
 
 
-## The opaque variant of `key`'s material (T-245): made on first use and kept, or null for a key with no material. A water key has no
-## opaque variant, and answers its one material.
+## The opaque variant of `key`'s material (T-245): made on first use and kept, or null for a key with no material. A tree model's is
+## [FoliageModels]', the water's [WaterSurface]' and the buildings' shell's [BuildingFacade]' (T-318).
 static func opaque_for_key(key: String) -> Material:
 	if _opaque_cache.has(key):
 		return _opaque_cache[key]
 	if key == WaterMaterial.WATER or key == WaterMaterial.WATERCOURSE:
-		return WaterMaterial.for_key(key)
+		return WaterSurface.for_key(key)
+	if key == BuildingFacade.KEY:
+		return BuildingFacade.material()
+	if TREE_KEYS.has(key):
+		return FoliageModels.material_of(key)
 	var material := _make(key, true)
 	if material != null:
 		_opaque_cache[key] = material
@@ -244,9 +247,7 @@ static func set_sway(on: bool) -> void:
 	if reach == _sway_m:
 		return
 	_sway_m = reach
-	for key in TREE_KEYS:
-		if _opaque_cache.has(key):
-			(_opaque_cache[key] as ShaderMaterial).set_shader_parameter("sway_m", reach)
+	FoliageModels.set_sway(reach)
 
 
 static func sways() -> bool:
@@ -256,13 +257,13 @@ static func sways() -> bool:
 static func _make(key: String, opaque := false) -> Material:
 	if TREE_KEYS.has(key):
 		var tree := ShaderMaterial.new()
-		tree.shader = _shared_opaque_tree_shader() if opaque else _shared_tree_shader()
+		tree.shader = _shared_tree_shader()
 		tree.set_shader_parameter("albedo_colour", TREE_COLOURS[key])
 		tree.set_shader_parameter("roughness", ROUGHNESS)
 		tree.set_shader_parameter("select_colour", SELECT_COLOUR)
 		tree.set_shader_parameter("tree_vertices", TreeModels.texture_of(key))
 		tree.set_shader_parameter("variant_count", TreeModels.variant_count(key))
-		tree.set_shader_parameter("sway_m", _sway_m if opaque else 0.0)
+		tree.set_shader_parameter("sway_m", 0.0)
 		return tree
 	var colour: Variant = _colour_of(key)
 	if colour == null:
@@ -280,7 +281,7 @@ static func _make(key: String, opaque := false) -> Material:
 static func range_of(key: String) -> float:
 	if TREE_KEYS.has(key):
 		return RANGE_TREES_M
-	if key == BUILDING_WALL or key == BUILDING_ROOF:
+	if key == BUILDING_WALL or key == BUILDING_ROOF or key == BuildingFacade.KEY:
 		return RANGE_BUILDINGS_M
 	if key == CANOPY or key == CANOPY_EDGE:
 		return RANGE_CANOPY_M
@@ -317,13 +318,6 @@ static func _shared_opaque_shader() -> Shader:
 	return _opaque_shader
 
 
-static func _shared_opaque_tree_shader() -> Shader:
-	if _opaque_tree_shader == null:
-		_opaque_tree_shader = Shader.new()
-		_opaque_tree_shader.code = opaque_code(TREE_CODE)
-	return _opaque_tree_shader
-
-
 ## Switches the context shaders, the trees' and the water's to the flavour for MSAA on or off, as the terrain and the sleepers switch
 ## theirs (ADR 0011). Called from `main.gd`'s `sync_coverage`, beside theirs.
 static func use_coverage(on: bool) -> void:
@@ -331,6 +325,7 @@ static func use_coverage(on: bool) -> void:
 		_shader.code = TerrainMaterial.flavour(SHADER_CODE, on)
 	if _tree_shader != null:
 		_tree_shader.code = TerrainMaterial.flavour(TREE_CODE, on)
+	FoliageModels.use_coverage(on)
 	WaterMaterial.use_coverage(on)
 
 

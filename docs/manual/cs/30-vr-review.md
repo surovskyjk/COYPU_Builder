@@ -44,7 +44,8 @@ Spuštěný bez režimu VR Builder brýle vůbec nehledá a žádné běhové pr
 Po vstupu do VR stojíte tam, kde byla kamera na ploše, a díváte se stejným směrem: oči máte v místě kamery
 a podlaha je 1,6 m pod ní. 3D pohled na ploše počítače ukazuje, co vidí vaše levé oko, takže ten, kdo sedí
 u počítače, může sledovat totéž. Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického
-vzhledu a kreslí je s obnovovací frekvencí brýlí. Vzhled, který jste si zvolili, zůstává pro plochu počítače.
+vzhledu, krajinu kolem trati kreslí jako [prezentační vzhled](28-presentation-and-output.md#okolí-trati), jen úsporněji,
+a drží obnovovací frekvenci brýlí. Vzhled, který jste si zvolili, zůstává pro plochu počítače.
 
 Zpět se vrátíte tlačítkem **Leave VR** (opustit VR) na stejném místě pásu karet. Kamera na ploše, její pohled
 i váš vzhled jsou stejné jako před vstupem. Když si brýle sundáte nebo ukončíte běhové prostředí OpenXR,
