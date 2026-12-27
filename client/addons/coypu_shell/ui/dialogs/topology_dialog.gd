@@ -11,7 +11,6 @@ signal row_chosen(index: int)
 const WIDTH_PX := 560
 const HEIGHT_PX := 320
 const MARGIN_PX := 12
-const WARNING_COLOUR := Color(1.0, 0.62, 0.12)
 
 var _summary: Label
 var _list: ItemList
@@ -61,14 +60,24 @@ func show_rows(mode_title: String, rows: PackedStringArray) -> void:
 	_list.clear()
 	for text in rows:
 		var index := _list.add_item(text)
-		_list.set_item_custom_fg_color(index, WARNING_COLOUR)
 		_list.set_item_tooltip(index, text)
+	_colour_rows()
 	if rows.is_empty():
 		_summary.text = tr("The network has no topology warnings.")
 	else:
 		_summary.text = tr_n("%s warning. Click one to go to it.", "%s warnings. Click one to go to it.", rows.size()) % Fmt.count(rows.size())
 	if not visible and is_inside_tree():
 		popup_centered_clamped(Vector2i(WIDTH_PX, HEIGHT_PX), 0.9)  # clamped: it never spills over a small window
+
+
+func _colour_rows() -> void:
+	for index in _list.item_count:
+		_list.set_item_custom_fg_color(index, ThemeText.colour(_list, ThemeText.WARNING))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and _list != null:
+		_colour_rows.call_deferred()  # the list has the new theme only after its window
 
 
 ## The rows shown, as text, in order.

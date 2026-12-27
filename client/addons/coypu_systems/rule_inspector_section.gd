@@ -22,8 +22,6 @@ signal status_changed()
 ## "Edit…" was pressed (T-264): the owner opens the rule's dialog on `generator`, whose OK sends one `generator.set`.
 signal edit_requested(generator: Dictionary)
 
-const REFUSAL_COLOUR := Color(1.0, 0.45, 0.42)
-const FLAG_COLOUR := Color(1.0, 0.62, 0.12)
 const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
 const ROAD_KEY := "input.road"
@@ -68,7 +66,7 @@ func _init() -> void:
 	add_child(_summary)
 	_flags.name = "Flags"
 	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_flags.add_theme_color_override(&"font_color", FLAG_COLOUR)
+	_flags.theme_type_variation = &"WarningLabel"
 	add_child(_flags)
 	_edit.name = "Edit"
 	_edit.text = tr("Edit…")
@@ -86,7 +84,7 @@ func _init() -> void:
 	add_child(_places)
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_message.theme_type_variation = &"ErrorLabel"
 	add_child(_message)
 	_status_loop = PlacementPreviewLoop.new(Callable(self, "_status_request"), "generator.preview", Callable(self, "_on_status"))
 
@@ -506,7 +504,7 @@ func _keep_field(key: String, control: Control) -> void:
 	var error := Label.new()
 	error.name = "Error_" + key.replace(".", "_")
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	error.theme_type_variation = &"ErrorLabel"
 	error.visible = false
 	_rows.add_child(error)
 	_errors[key] = error

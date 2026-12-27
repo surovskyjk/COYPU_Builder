@@ -208,6 +208,6 @@ func _build() -> void:
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A wrapped label with no width asks for one word per line, which would make the dialog as tall as the screen.
 	_error.custom_minimum_size.x = 520 - 48
-	_error.add_theme_color_override(&"font_color", Color(1.0, 0.55, 0.45))
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	box.add_child(_error)

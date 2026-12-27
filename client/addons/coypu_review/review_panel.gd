@@ -29,7 +29,6 @@ const STATUS_COLOURS := {
 	"Closed": Color(0.55, 0.56, 0.6),
 }
 const OTHER_STATUS_COLOUR := Color(0.4, 0.6, 0.9)
-const UNRESOLVED_COLOUR := Color(0.55, 0.56, 0.6)
 const DOT_PX := 10
 const LIST_MIN_H := 96.0
 ## The list's columns: the status dot with the title, the comment count (no header: its tooltip names it), the type, the priority and
@@ -446,14 +445,14 @@ func _fill_components(topic: Dictionary) -> void:
 	for global_id: Variant in unresolved:
 		var label := Label.new()
 		label.text = String(global_id)
-		label.modulate = UNRESOLVED_COLOUR
+		label.theme_type_variation = &"MutedLabel"
 		label.mouse_filter = Control.MOUSE_FILTER_PASS
 		label.tooltip_text = tr("Not found in the project: an IFC GlobalId from a BCF file that names no object of this project")
 		_components_box.add_child(label)
 	if ids.is_empty() and unresolved.is_empty():
 		var none := Label.new()
 		none.text = tr("No components")
-		none.modulate = UNRESOLVED_COLOUR
+		none.theme_type_variation = &"MutedLabel"
 		_components_box.add_child(none)
 
 
@@ -504,7 +503,7 @@ func _fill_comments(topic: Dictionary) -> void:
 	if list.is_empty():
 		var none := Label.new()
 		none.text = tr("No comments yet")
-		none.modulate = UNRESOLVED_COLOUR
+		none.theme_type_variation = &"MutedLabel"
 		_comments.add_child(none)
 	for comment: Dictionary in list:
 		var head := HBoxContainer.new()
@@ -640,7 +639,7 @@ func _build() -> void:
 	add_child(_tree)
 	_empty.name = "Empty"
 	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.modulate = UNRESOLVED_COLOUR
+	_empty.theme_type_variation = &"MutedLabel"
 	add_child(_empty)
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"
@@ -691,7 +690,7 @@ func _build() -> void:
 	_title.focus_exited.connect(func() -> void: commit_field("title"))
 	_meta.name = "Meta"
 	_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_meta.modulate = UNRESOLVED_COLOUR
+	_meta.theme_type_variation = &"MutedLabel"
 	_editor.add_child(_meta)
 	_editor.add_child(_heading(tr("Components")))
 	_components_box.name = "Components"

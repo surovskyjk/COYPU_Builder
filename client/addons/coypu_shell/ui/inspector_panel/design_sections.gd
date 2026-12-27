@@ -27,8 +27,6 @@ const MAX_LINE_SPEED_KMH := 400.0
 ## The unit a number field shows for a key that ends with the suffix.
 const UNIT_SUFFIXES := {"_mm": "mm", "_m2": "m²", "_m3": "m³", "_m": "m", "_kg": "kg", "_t": "t", "_kn": "kN", "_deg": "°",
 	"_pct": "%"}
-const ERROR_COLOUR := Color(0.7059, 0.1373, 0.0941)
-const CAPTION_COLOUR := Color(0.3569, 0.4039, 0.451)
 
 var _object_id := ""
 var _object: Dictionary = {}
@@ -403,7 +401,7 @@ func _draw_props() -> void:
 		var caption := Label.new()
 		caption.name = "Set_%s" % set_name
 		caption.text = String(set_names().get(set_name, set_name.capitalize()))
-		caption.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+		caption.theme_type_variation = &"MutedLabel"
 		_props_box.add_child(caption)
 		var specs: Dictionary = set_info.get("specs", {}) if set_info.get("specs") is Dictionary else {}
 		for key: String in keys:
@@ -633,7 +631,7 @@ func _add_section(key: StringName, caption: String, value: Control, error: Label
 	var label := Label.new()
 	label.name = "Caption"
 	label.text = caption
-	label.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	label.theme_type_variation = &"MutedLabel"
 	box.add_child(label)
 	box.add_child(value)
 	box.add_child(error)
@@ -644,6 +642,6 @@ func _error_label() -> Label:
 	var label := Label.new()
 	label.name = "Error"
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	label.theme_type_variation = &"ErrorLabel"
 	label.visible = false
 	return label

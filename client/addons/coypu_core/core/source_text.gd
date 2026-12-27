@@ -5,7 +5,6 @@ extends RefCounted
 ## source gives the value, and a note.
 
 const TAG_FONT_PX := 11
-const TAG_COLOUR := Color(0.55, 0.56, 0.6)
 
 
 ## The tooltip of a value with the source `source`: the reference, or that no cited source gives it, then the note; with `overridden`,
@@ -37,5 +36,5 @@ static func tag(node_name: String, text: String, tip: String) -> Label:
 	label.tooltip_text = tip
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	label.add_theme_font_size_override(&"font_size", TAG_FONT_PX)
-	label.add_theme_color_override(&"font_color", TAG_COLOUR)
+	label.theme_type_variation = &"MutedLabel"
 	return label

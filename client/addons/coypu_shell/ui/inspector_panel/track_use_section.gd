@@ -13,8 +13,6 @@ signal edit_finished()
 
 const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
 const CATEGORIES: Array[String] = ["main", "regional", "siding", "tram"]
-const CAPTION_COLOUR := DesignSections.CAPTION_COLOUR
-const ERROR_COLOUR := DesignSections.ERROR_COLOUR
 
 var _design_id := ""
 var _category_value := ""
@@ -52,7 +50,7 @@ func _init() -> void:
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error.add_theme_color_override(&"font_color", ERROR_COLOUR)
+	_error.theme_type_variation = &"ErrorLabel"
 	_error.visible = false
 	add_child(_error)
 
@@ -177,5 +175,5 @@ func _show_error(text: String) -> void:
 func _caption(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_color_override(&"font_color", CAPTION_COLOUR)
+	label.theme_type_variation = &"MutedLabel"
 	return label
