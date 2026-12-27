@@ -128,6 +128,18 @@ func test_the_list_follows_the_recent_menu() -> void:
 	assert_array(Array(DirAccess.get_files_at(_folder))).is_equal([RecentProjectsFile.FILE_NAME])
 
 
+## What another program opens for reading leaves the list alone; a copy of it that the user saves is the user's.
+func test_a_read_only_start_is_not_a_recent_project() -> void:
+	var files := _files()
+	files.settings.push_recent(_OTHER)
+	files.publish_recent()
+	await files.open_at_startup(_PROJECT, true)
+	assert_array(Array(files.settings.recent_files())).is_equal([_OTHER])
+	assert_array(_listed_paths()).is_equal([_OTHER])
+	await files.save_to("/projects/copy.coypub")
+	assert_array(_listed_paths()).is_equal(["/projects/copy.coypub", _OTHER])
+
+
 func test_the_file_has_the_agreed_format() -> void:
 	assert_bool(RecentProjectsFile.write(_folder, PackedStringArray([_PROJECT]), _PROJECT, "an-id")).is_true()
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_folder.path_join("recent-projects.json")))

@@ -1053,8 +1053,9 @@ func _on_recent_chosen(id: int) -> void:
 		open_recent(_recent_paths[id])
 
 
+## A project that `--read-only` opened is not remembered (T-343): another program shows many files so, and they would push the user's own out.
 func _remember(path: String) -> void:
-	if settings == null or path.is_empty():
+	if settings == null or path.is_empty() or is_read_only_start():
 		return
 	settings.push_recent(path)
 	settings.save()

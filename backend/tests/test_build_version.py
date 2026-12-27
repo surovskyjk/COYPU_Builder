@@ -105,6 +105,12 @@ def test_the_hello_gives_the_build_version(monkeypatch):
     assert hello["server_version"] == "0.1.7+abcdef01"
 
 
+def test_the_launcher_finds_the_read_only_switch():
+    """The agreed way to see that a build has the switch, without running it: neither path nor text moves."""
+    source = Path(__file__).parents[2] / "client/addons/coypu_core/core/cli_args.gd"
+    assert '"--read-only"' in source.read_text(encoding="utf-8")
+
+
 def test_the_command_prints_the_agreed_line(capsys):
     with pytest.raises(SystemExit) as ended:
         main(["--version"])

@@ -41,6 +41,7 @@ only for reading, no list of recent projects it may rely on, and the version 0.1
     "projects": [{"path": "…", "used_at": "2026-12-27T09:30:42Z", "project_id": "…"}]}
    ```
 
+   - A project opened by `--read-only` is not remembered, in the menu or the file. A copy saved from it is.
    - The list is the app's Recent menu: the same projects, newest first, at most 8. `used_at` is the last open or save in UTC, and
      `project_id` the project's id; either is null when not known, as for an entry from before this task.
    - Builder writes it, whole, by a rename: after each open and save, after a missing file is dropped, and at a start that finds it differing
@@ -74,6 +75,8 @@ command that lists recent projects.
 
 - The commits are counted, rather than a number kept in a file: every pull request would have to change that file and would conflict.
 - The read-only start does not bind later opens. To protect a file from any editing, the Launcher sets its read-only attribute.
+- From the Launcher project, 2026-12-27: read-only starts stay out of the recent projects; the text `"--read-only"` in `cli_args.gd` is the
+  agreed check for the switch in every build; the version has a documented form without network.
 - The list is a file of its own, since `settings.cfg` is internal and may change.
 
 ## Verification

@@ -6,8 +6,13 @@ agreed with the Launcher first. The project file itself is in [project-file.md](
 
 ## Version
 
-    uv run --project <builder>/backend coypu-builder-backend --version
+    <builder>/backend/.venv/Scripts/coypu-builder-backend.exe --version      (Windows)
+    <builder>/backend/.venv/bin/coypu-builder-backend --version              (Linux)
     coypu-builder-backend 0.1.424+1a2b3c4d (protocol 2)
+
+This starts the installed program itself. It contacts no network and changes nothing, and when the file is not there, the backend has not been set
+up. `uv run --offline --no-sync --project <builder>/backend coypu-builder-backend --version` gives the same line without network, but in a
+copy that was never set up it makes an empty `.venv` and fails. Without the two options `uv run` may download packages.
 
 The version is `<major>.<minor>.<build>+<commit>`:
 
@@ -31,8 +36,9 @@ the `app_version` in a lock file do not: they stay `0.1.0`, since a file must no
 - **`--read-only`** opens the project for reading. Builder takes no lock, so others can edit the file meanwhile. It refuses every change, and a
   save to the same file. *Save As…* to another file is possible, and that copy is then edited. The window title says
   `<name> (read-only) — COYPU Builder`, in the language of the interface.
-- **Ask for the version first.** A Builder without the switch ignores it, with a warning in its log, and opens the project **for editing**. Every version
-  with a `+` has the switch. With a plain `0.1.0`, look for the text `"--read-only"` in `<builder>/client/addons/coypu_core/core/cli_args.gd`.
+- **Check for the switch first.** A Builder without it ignores it, with a warning in its log, and opens the project **for editing**. A build has
+  the switch exactly when `<builder>/client/addons/coypu_core/core/cli_args.gd` holds the text `"--read-only"`, with the quotes. This holds
+  for every build that runs from the sources, whatever its version, and needs nothing to be run. The path and the text stay as they are.
 - **It holds for that one open.** What the user opens later in the same window opens for editing, the same file included. Protect a file that
   nobody may edit with its read-only attribute: Builder then opens it for reading however it is opened.
 - When the user enters VR, Builder starts again as a new process, and the switch goes with the project it opened.
@@ -73,7 +79,8 @@ With `COYPU_BUILDER_HOME` set, which the tests use, the file is directly in that
 - **Only read it.** Builder writes the whole file from its own list, so an entry added by another program is lost.
 - Builder writes it after each open and save the user makes in the app, after it finds that a file in its menu is gone, and at a start when the file differs from the
   menu. Until the first such start the file does not exist: that means no list, not an error.
-- A project opened with `--read-only` is listed too. What an assistant opens or saves through the backend is not, as in the menu.
+- A project opened with `--read-only` is neither added nor moved up. A copy the user saves from it is listed. What an assistant opens or
+  saves through the backend is not listed either.
 - A listed file may be gone, moved or on a drive that is not connected. Check before offering it.
 - The file is replaced by a rename. On Windows it can be missing for a moment, so when it is missing or cannot be read, try once more after a
   short wait. Do not keep it open.

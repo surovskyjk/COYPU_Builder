@@ -14,7 +14,8 @@ extends RefCounted
 ## is marked idealised when it is imported. `--project` takes a `.coypub` (T-145 B), a `.coypu` run or a `.xml`
 ## LandXML file; [method project_kind] says which one a path is.
 ##
-## `--read-only` (T-343) is a switch: the `.coypub` that `--project` names opens for reading (docs/data-contracts/launcher.md).
+## `--read-only` (T-343) is a switch: the `.coypub` that `--project` names opens for reading. COYPU Launcher looks for
+## the quoted switch in this file to know that a build has it, so both stay as they are (docs/data-contracts/launcher.md).
 ##
 ## `--xr-mock` (T-237) is a switch: the scripted XR interface (`MockXRInterface`) is registered as the primary XR interface at startup,
 ## with its session running, so VR renders without a headset (the GPU proxy of T-240). VR mode itself is Godot's own `--xr-mode on`,
