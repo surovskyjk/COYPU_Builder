@@ -144,8 +144,7 @@ koridoru přepočítá starý i nový úsek.
 ## V souboru projektu
 
 Projekt uchovává text každé rodiny, kterou jeho objekty používají, takže se otevře i na jiném počítači bez
-souborů rodin. Objekt může také odkazovat na importovaný model; dokud import modelů není k dispozici, takové
-umístění se odmítne.
+souborů rodin.
 
 ---
 

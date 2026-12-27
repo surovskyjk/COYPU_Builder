@@ -2,10 +2,14 @@
 
 [Obsah](index.md) · [English](../en/06-terrain-and-imagery.md)
 
-Kolem koleje můžete doplnit dva druhy dat:
+Kolem koleje můžete doplnit tyto druhy dat:
 
 - **terén** — výškový povrch území;
-- **snímky** — obraz (obvykle letecké ortofoto) položený na terén.
+- **snímky** — obraz (obvykle letecké ortofoto) položený na terén;
+- **budovy**, **vegetace** a **voda** — objekty kolem trati, kreslené ve 3D;
+- **modely** — cizí model IFC zobrazený jako kontext ([kapitola 26](26-ifc.md#modely-ifc-jako-kontext));
+- **podkladové mapy** — výkres DXF ([kapitola 9](09-file-formats.md#výkresy-dxf-dxf)) nebo katastrální parcely
+  ([níže](#katastrální-mapa-a-parcely)) jako čáry a texty.
 
 Každý import se stane jedním **zdrojem** projektu. Zdroj pochází buď z vašich vlastních souborů, nebo
 z online služby. Karta **Profile** (podélný řez) pak ukazuje terén pod kolejí se zářezy a násypy.
@@ -15,14 +19,13 @@ z online služby. Karta **Profile** (podélný řez) pak ukazuje terén pod kole
 - Musí být otevřen projekt a ten už musí obsahovat trasu: trasa dává projektu souřadnicový systém a online
   zdroje se ořezávají na koridor kolem trasy. Bez trasy dialog uvede *The project has no coordinate system
   yet — import an alignment first* (projekt zatím nemá souřadnicový systém — nejprve importujte trasu).
-- Backend musí být nastaven s doplňkem GIS (`uv sync --extra gis`, viz
-  [kapitola 1](01-installation.md#nastavení-krok-za-krokem)).
+- Backend musí být nastaven se svými doplňky (viz [kapitola 1](01-installation.md#nastavení-krok-za-krokem)).
 - Online zdroje vyžadují připojení k internetu.
 
 ## Dialog importu
 
-Klikněte na **Import…** ve skupině **Import** (nebo stiskněte **Ctrl+I**). Okno **Import terrain or imagery**
-(import terénu nebo snímků) vás provede pěti kroky, které jsou uvedeny v jeho horní části:
+Klikněte na **Import…** ve skupině **Import** (nebo stiskněte **Ctrl+I**). Okno **Import data**
+(import dat) vás provede pěti kroky, které jsou uvedeny v jeho horní části:
 **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result** (zdroj · kontrola · nastavení · import ·
 výsledek). Tlačítko **Back** (zpět) vrací na předchozí krok, **Cancel** (zrušit) okno zavře. Je-li hlavní
 tlačítko neaktivní, jeho popisek a řádek nad tlačítky uvádějí proč.
@@ -34,8 +37,8 @@ tlačítko neaktivní, jeho popisek a řádek nad tlačítky uvádějí proč.
    zvolte soubory. Několik souborů jednoho formátu, například mapové listy jednoho zaměření, tvoří jeden
    zdroj.
 3. Volbu **Import as** (importovat jako) ponechte na **Detect from the files** (rozpoznat ze souborů).
-   **Terrain (heights)** (terén — výšky) nebo **Imagery (orthophoto)** (snímky — ortofoto) zvolte, jen když
-   je rozpoznání chybné.
+   Druh, například **Terrain (heights)** (terén — výšky) nebo **Buildings** (budovy), zvolte, jen když je
+   rozpoznání chybné.
 4. Klikněte na **Next** (další). Backend soubory přečte a zobrazí zprávu **Inspect** (kontrola).
 5. Přečtěte si zprávu a klikněte na **Next**.
 6. Zkontrolujte **Settings** (nastavení; viz tabulku níže). Pokud soubory neuvádějí souřadnicový systém,
@@ -60,7 +63,14 @@ Během importu můžete okno zavřít. Import pokračuje a jeho výsledek se obj
 | **LandXML surface** (povrch LandXML — trojúhelníková síť, TIN) | terén | `.xml`, `.landxml` |
 | **Georeferenced image** (georeferencovaný obraz) | snímky | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, u obrazu bez vlastní polohy s připojeným souborem world file (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **ČÚZK orthophoto sheet** (mapový list ortofota ČÚZK) | snímky | `.zip` tak, jak se stáhne z ČÚZK |
-| **ČÚZK orthophoto service (.wmts)** (služba ortofota ČÚZK) | snímky | `.wmts` |
+| **ČÚZK orthophoto service (.wmts)** (služba ortofota ČÚZK), **ČÚZK cadastral map service (.wms)** (služba katastrální mapy ČÚZK) | snímky | `.wmts`, `.wms` |
+| **GeoPackage** | budovy, vegetace, voda | `.gpkg` |
+| **GeoJSON** | budovy, vegetace, voda | `.geojson`, `.json` |
+| **Shapefile** | budovy, vegetace, voda | `.shp` se svými doprovodnými soubory |
+| **OSM XML** (OpenStreetMap) | budovy, vegetace, voda | `.osm` |
+| Budovy CityJSON, CityGML a INSPIRE | budovy | `.json`, `.gml`, `.xml` |
+| **IFC model** (model IFC) | modely | `.ifc` |
+| Výkres DXF | podkladová mapa, nebo terén ze zaměření | `.dxf` |
 
 Soubory terénu i georeferencované obrazy mohou být také zabaleny v archivu `.zip`.
 
@@ -78,7 +88,7 @@ a uvedení autorství ČÚZK; před importem návrh zkontrolujte.
    koridoru) a **Download limit** (limit stahování) — a klikněte na **Import**.
 6. Přečtěte si **Result** a klikněte na **Close**.
 
-![Krok 1 Source s online zdroji: vybraný Copernicus DEM GLO-30 s licencí a upozorněním na odpovědnost, dále ČÚZK DMR 4G, ČÚZK DMR 5G a ČÚZK ortofoto (sheets)](../img/06-import-online.png)
+![Krok 1 Source s online zdroji: Copernicus DEM GLO-30, budovy ČÚZK a katastrální mapa ČÚZK, každý s licencí, a pod nimi druh dat k importu (Kind)](../img/06-import-online.png)
 
 | Online zdroj | Druh | Co to je | Licence | Výchozí koridor |
 |---|---|---|---|---|
@@ -87,8 +97,14 @@ a uvedení autorství ČÚZK; před importem návrh zkontrolujte.
 | **ČÚZK DMR 5G** | terén | Výškové body holého terénu (digitální model reliéfu) z celostátního leteckého laserového skenování, stahované po jednotlivých mapových listech. Pouze Česká republika. | CC BY 4.0 | 250 m |
 | **ČÚZK ortofoto (sheets)** (mapové listy) | snímky | Letecké snímky České republiky stahované po jednotlivých mapových listech pro práci bez připojení. Velký objem dat: nejprve zkontrolujte velikost. | CC BY 4.0 | 250 m |
 | **ČÚZK ortofoto (WMTS)** | snímky | Letecké snímky České republiky streamované po dlaždicích během prohlížení. Nic se nestahuje předem. | CC BY 4.0 | 250 m |
+| **ČÚZK DMP 1G** | terén | Digitální model povrchu i s budovami a stromy. Dává výšky budov a korun; výpočty nad holým terénem jej vynechávají. Pouze Česká republika. | CC BY 4.0 | 250 m |
+| **ČÚZK buildings (RÚIAN, INSPIRE)** (budovy) | budovy | Obrysy budov z národního registru. Pouze Česká republika. | CC BY 4.0 | 250 m |
+| **ČÚZK ZABAGED** | vegetace, voda | Lesy, křoviny, řady stromů, vodní plochy a toky ze základní báze geografických dat. Pouze Česká republika. | CC BY 4.0 | 250 m |
+| **OpenStreetMap (Overpass)** | budovy, vegetace, voda | Stejné druhy objektů z OpenStreetMap, celosvětově. Veřejný server sdílejí všichni, proto jej používejte šetrně. | ODbL 1.0 | 250 m |
 
-**Download limit** zdrojů s mapovými listy je 500 MB pro DMR 4G a DMR 5G a 200 MB pro mapové listy ortofota;
+Dva zdroje katastru jsou popsány [níže](#katastrální-mapa-a-parcely).
+
+**Download limit** zdrojů s mapovými listy je 500 MB pro DMR 4G, DMR 5G a DMP 1G a 200 MB pro mapové listy ortofota;
 import, který potřebuje více, se odmítne dřív, než se cokoli stáhne. Stažená data se uchovávají
 v mezipaměti ([kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)), takže druhý import stejného
 území je rychlý. Výšky DMR 4G a DMR 5G jsou ve výškovém systému baltském po vyrovnání, Bpv (EPSG:5705);
@@ -161,7 +177,7 @@ Projekt v jiném souřadnicovém systému je odmítnut dříve, než se na cokol
 | Online zdroj | Druh | Co to je | Licence |
 |---|---|---|---|
 | **ČÚZK cadastral map (WMS)** | imagery | Hranice parcel, parcelní čísla a budovy, kreslené přes snímky pod nimi. Streamuje se při prohlížení, nic se předem nestahuje. | CC BY 4.0 |
-| **ČÚZK parcels (WFS)** | base map | Hranice a číslo každé parcely jako čáry a texty pro podkladovou mapu, výkresové listy a kontroly. Stahuje se jednou pro koridor. | CC BY 4.0 |
+| **ČÚZK cadastral parcels (INSPIRE)** | base map | Hranice a číslo každé parcely jako čáry a texty pro podkladovou mapu, výkresové listy a kontroly. Stahuje se jednou pro koridor. | CC BY 4.0 |
 
 - **Vrstvy mapy.** Krok Settings nabízí **Parcel boundaries** (hranice parcel), **Parcel numbers** (parcelní
   čísla) a **Buildings** (budovy). První dvě jsou zaškrtnuté; zaškrtněte vrstvy, které chcete kreslit.

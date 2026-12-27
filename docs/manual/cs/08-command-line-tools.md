@@ -3,8 +3,9 @@
 [Obsah](index.md) · [English](../en/08-command-line-tools.md)
 
 Backend aplikace COYPU Builder je zároveň program pro příkazový řádek, `coypu-builder-backend`. Bez otevírání
-okna aplikace kontroluje soubory LandXML, zapisuje obálky koridoru a vyhledává mapové listy ČÚZK. Jeho hlášení
-a výstupy jsou v angličtině.
+okna aplikace kontroluje a zapisuje soubory LandXML, sestaví projekt podle předpisu, zapisuje exporty a sestavy
+projektu, kontroluje soubory IFC, zapisuje obálky koridoru a vyhledává mapové listy ČÚZK. Jeho hlášení a výstupy
+jsou v angličtině.
 
 ## Jak jej spustit
 
@@ -35,9 +36,15 @@ místo toho pište úplné cesty. Výstupní soubory musí ležet mimo `<checkou
 | `envelope` | Zapíše obálku koridoru souboru LandXML jako GeoJSON nebo Shapefile. |
 | `cuzk sheets` | Vypíše mapové listy ČÚZK, kterých se koridor dotýká, s jejich velikostmi. |
 | `cuzk download` | Tyto mapové listy stáhne. |
+| `landxml export` | Zapíše trasy souboru LandXML nebo projektu `.coypu` jako LandXML 1.2. |
+| `build` | Sestaví projekt (`.coypub`) podle předpisu, textového souboru s kroky. |
+| `export` | Zapíše exporty uloženého projektu: LandXML, IFC, glTF, DXF, výkresy, sestavu, BCF. |
+| `report` | Zapíše výměry a rozpočet uloženého projektu jako CSV nebo XLSX. |
+| `ifc validate` | Zkontroluje soubor IFC 4.3. |
 | `serve` | Spustí službu backendu pro okno aplikace. Obvykle ji sami nespouštíte. |
 
-`envelope` a `cuzk` vyžadují doplněk GIS (`uv sync --extra gis`).
+Některé příkazy potřebují doplněk z [kapitoly 1](01-installation.md#nastavení-krok-za-krokem): `envelope` a `cuzk`
+doplněk `gis`, `ifc` doplněk `ifc`, PDF doplněk `pdf` a sestava XLSX doplněk `xlsx`.
 
 ## inspect — kontrola souboru LandXML
 
@@ -137,6 +144,57 @@ Postup a výstup popisuje
 [kapitola 7](07-corridor-envelope.md#vyhledání-a-stažení-mapových-listů-čúzk). Seznam mapových listů se
 ukládá do mezipaměti ve složce `%LOCALAPPDATA%\COYPU Builder\cache\cuzk-atom\`.
 
+## landxml export — zápis tras do LandXML
+
+```powershell
+uv run coypu-builder-backend landxml export $env:COYPU_DATA\run.coypu -o $env:COYPU_DATA\line.xml
+```
+
+Zapíše všechny trasy zdroje, tedy souboru LandXML nebo projektu programu COYPU. `--crs` zadá souřadnicový systém, když
+jej zdroj neobsahuje. `--krovak-tokens negative` zapíše body Křovákova zobrazení jako záporné hodnoty East a North; bez
+této volby se zapíší jako kladné Y a X. `--force` nahradí existující soubor.
+
+## build — projekt podle předpisu
+
+```powershell
+uv run coypu-builder-backend build tests\fixtures\recipes\kralupy_smoke\recipe.yaml -o $env:COYPU_DATA\smoke.coypub
+```
+
+Předpis je soubor YAML, který vypisuje kroky projektu: importy, návrhy, výhybky a další. Příklad je malý předpis
+z repozitáře; větší používají kapitoly [31](31-doubling-a-section.md) a [32](32-a-tram-line.md). `--force` nahradí
+existující soubor a `--keep-partial` ponechá projekt ve stavu, v jakém byl, když některý krok selže. Formát popisuje
+[build-recipe.md](../../data-contracts/build-recipe.md) (v angličtině).
+
+## export — exporty uloženého projektu
+
+```powershell
+uv run coypu-builder-backend export $env:COYPU_DATA\smoke.coypub --ifc $env:COYPU_DATA\smoke.ifc
+```
+
+Uveďte jeden nebo více exportů, každý se svým souborem: `--ifc`, `--landxml`, `--gltf`, `--model_dxf`, `--drawings`,
+`--report` a `--bcf`. `--landxml` potřebuje také `--design <id>`, tedy návrh, který se má zapsat. `--variant <id>`
+exportuje jinou variantu a `--force` nahradí existující soubory. Projektový soubor se nemění. S volbou
+`--variant` projekt nejprve v okně aplikace zavřete, protože příkaz pak potřebuje soubor jen pro sebe.
+
+## report — výměry a náklady
+
+```powershell
+uv run coypu-builder-backend report $env:COYPU_DATA\smoke.coypub --out $env:COYPU_DATA\smoke.xlsx --sections summary quantities
+```
+
+`--sections` vybírá z oddílů `summary`, `quantities`, `estimate`, `unpriced`, `compare` a `records`. Bez této volby
+sestava obsahuje výměry a rozpočet a rozpočet potřebuje v projektu aktivní ceník. `--language cs` zapíše popisky
+česky. Oddíly popisuje [kapitola 24](24-quantities-and-cost.md#export-sestavy).
+
+## ifc validate — kontrola souboru IFC
+
+```powershell
+uv run coypu-builder-backend ifc validate $env:COYPU_DATA\smoke.ifc
+```
+
+Vypíše jeden řádek na každé zjištění a jejich počet, u platného souboru 0. `--json` vypíše výsledek jako JSON. Co se
+kontroluje, popisuje [kapitola 26](26-ifc.md#ověření).
+
 ## serve — služba backendu
 
 `serve` spouští službu, se kterou komunikuje okno aplikace. Spouštěcí skript i okno ji spouštějí za vás
@@ -155,10 +213,25 @@ a zapíše záznam s portem a tokenem relace do souboru, který může číst je
 ## Server MCP pro asistenty s umělou inteligencí (experimentální)
 
 Repozitář obsahuje také `coypu-builder-mcp`, server pro Model Context Protocol (MCP). Díky němu může asistent
-s umělou inteligencí, který MCP podporuje, číst uložený projekt COYPU Builder: jeho trasy, zdroje, jízdy
-a podélný řez terénem. Server je pouze ke čtení, pokud není spuštěn s volbou `--allow-writes`, a pracuje se
-soukromou kopií projektu, nikdy s projektem otevřeným v okně aplikace. Je experimentální. Jak jej nastavit,
-popisuje dokument [docs/mcp.md](../../mcp.md) (v angličtině).
+s umělou inteligencí, který MCP podporuje, pracovat s projektem COYPU Builder.
+
+> **Asistent pracuje s projektem, který máte otevřený.** Když COYPU Builder běží, server se k němu připojí a asistent
+> vidí otevřený projekt tak, jak právě je, i se změnami, které jste neuložili.
+
+Co smí asistent dělat, záleží na tom, jak byl server spuštěn:
+
+| Spuštěn | Když COYPU Builder běží | Když neběží |
+|---|---|---|
+| bez `--allow-writes` (výchozí) | Čte otevřený projekt. Nemůže jej změnit ani místo něj otevřít jiný. | Otevírá uložené projekty a čte je. Nezapíše žádný soubor. |
+| s `--allow-writes` | **Může otevřený projekt měnit**, uložit jej, zapisovat soubory a otevřít nebo založit v okně jiný projekt. | Může měnit projekty, které otevře nebo založí, ukládat je a zapisovat soubory. |
+
+- Každá změna, kterou asistent provede, je jeden záznam na kartě **History** (historie) s označením **Assistant**
+  a **Ctrl+Z** ji vrátí. Uložený nebo zapsaný soubor příkaz zpět nevrátí.
+- Dokud má otevřený projekt neuložené změny, nemůže jej asistent nahradit jiným.
+- Server spouštějte s `--allow-writes`, jen když chcete, aby asistent něco měnil, a projekt předtím uložte.
+- Co asistent přečte, odchází do služby umělé inteligence, ke které jste jej připojili.
+
+Server je experimentální. Jak jej nastavit, popisuje dokument [docs/mcp.md](../../mcp.md) (v angličtině).
 
 ---
 

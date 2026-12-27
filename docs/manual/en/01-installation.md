@@ -35,16 +35,26 @@ listed below, but the repository ships no Linux start script.
    ```
 
 3. Open a new PowerShell window, so that it knows the new `uv` command.
-4. Go to the backend folder and create its environment, with the GIS add-on:
+4. Go to the backend folder and create its environment, with all its add-ons:
 
    ```powershell
    cd <checkout>\backend
-   uv sync --extra gis
+   uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
    ```
 
-   This creates `<checkout>\backend\.venv`. The `gis` add-on brings the libraries that read terrain and
-   imagery, export the corridor envelope and talk to the ČÚZK services. Without it the alignment, the run
-   and the playback still work, but those functions stop with a message that names `uv sync --extra gis`.
+   This creates `<checkout>\backend\.venv`. Each `--extra` is one add-on:
+
+   | Add-on | What needs it |
+   |---|---|
+   | `gis` | Terrain, imagery and other map data, the corridor envelope, the ČÚZK services |
+   | `ifc` | Importing, exporting and checking IFC files |
+   | `pdf` | Drawing sheets as PDF |
+   | `xlsx` | Reports as an Excel workbook |
+   | `mcp` | The server for AI assistants ([chapter 8](08-command-line-tools.md#the-mcp-server-for-ai-assistants-experimental)) |
+
+   Without an add-on the rest of the application still works, and the function that needs it stops with a message.
+   **Always give the whole command.** `uv sync` removes every add-on the command does not name, so
+   `uv sync --extra gis` alone would take the other four away.
 5. Download Godot into `<checkout>\tools\godot`:
 
    ```powershell
@@ -91,6 +101,7 @@ live](#where-settings-and-data-live)), named `run_dev-backend-<date>-<time>.log`
 |---|---|
 | `-Port <number>` | The local port of the backend. The default is `8765`. |
 | `-NoBackend` | Do not start a backend; the client attaches to one that is already running. |
+| `-VR` | Start in VR mode ([chapter 30](30-vr-review.md#starting-in-vr-mode)). |
 | `-Editor` | Open the Godot editor instead of the application (for developers). |
 | `-Screen <index>` | The screen the window opens on, counted from 0. Anything but a whole number is refused before anything starts. |
 
@@ -158,11 +169,11 @@ downloaded again when it is needed.
    git pull
    ```
 
-3. Bring the backend environment up to date:
+3. Bring the backend environment up to date, with the same command as at the set-up:
 
    ```powershell
    cd backend
-   uv sync --extra gis
+   uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx
    ```
 
 4. Run `..\tools\install_godot.ps1` again. It downloads a newer Godot only when the script asks for a

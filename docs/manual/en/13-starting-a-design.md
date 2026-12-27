@@ -2,8 +2,8 @@
 
 [Contents](index.md) · [Česky](../cs/13-starting-a-design.md)
 
-A new project can start a design in four ways: from nothing, from a project template, from a COYPU run or
-from a LandXML file. A design can also be drawn with clicks at any time, and its PIs and VPIs can be read
+A new project can start a design from nothing, from a project template, from a COYPU run, from a LandXML file or
+from an IFC file. A design can also be drawn with clicks at any time, and its PIs and VPIs can be read
 from and written to CSV files. Every way ends with the design selected and in edit mode (see
 [Editing an alignment](12-editing-an-alignment.md)).
 
@@ -18,6 +18,7 @@ how to start:
 | **From a template** | a project template | the project takes the template's CRS, and the Draw design tool opens; the curves you draw take the template's radius and transitions |
 | **From a COYPU run** | a `.coypu` file | the run is imported, a design is derived from its alignment, and the design opens in edit mode |
 | **From LandXML** | a LandXML file and its CRS | the file is imported; when it holds several alignments you pick one; a design is derived from it and opens in edit mode |
+| **From IFC 4.3 alignments** | an IFC file and its CRS | the same, from the alignments of the IFC file ([chapter 26](26-ifc.md#importing-alignments)) |
 
 If the alignment cannot be written as a design, the project opens with the import, and a message lists the
 reasons, one sentence each. The imported alignment is kept and can be used as before.

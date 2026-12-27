@@ -68,8 +68,9 @@ Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázk
 
 ## Objekty: průjezdný průřez a kolize
 
-Dvě kontroly čtou objekty projektu: objekty, které umístíte, objekty, které vytvoří pravidlo (stožáry trolejového
-vedení, návěstidla, nástupiště), a mosty a tunely.
+Některé kontroly čtou objekty projektu: objekty, které umístíte, objekty, které vytvoří pravidlo (stožáry trolejového
+vedení, návěstidla, nástupiště), a mosty a tunely. Tyto dvě jsou hlavní; další kontrolují nástupiště, přejezdy a volný
+prostor vedle koleje, pokud pro ně balíček stanoví meze.
 
 - **Gauge clearance** (volnost průjezdného průřezu) protne každý objekt u návrhu napříč kolejí na jeho koncích
   a nejméně po metru, s převýšením koleje, a řez porovná s obrysem průjezdného průřezu, který jmenuje balíček.

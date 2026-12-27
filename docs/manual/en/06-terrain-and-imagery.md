@@ -2,10 +2,14 @@
 
 [Contents](index.md) · [Česky](../cs/06-terrain-and-imagery.md)
 
-Around the track you can add two kinds of data:
+Around the track you can add these kinds of data:
 
 - **terrain** — a height surface of the ground;
-- **imagery** — a picture (usually an aerial orthophoto) laid on the terrain.
+- **imagery** — a picture (usually an aerial orthophoto) laid on the terrain;
+- **buildings**, **vegetation** and **water** — the objects around the line, drawn in 3D;
+- **models** — an IFC model of somebody else's work, shown as context ([chapter 26](26-ifc.md#ifc-models-as-context));
+- **base maps** — a DXF drawing ([chapter 9](09-file-formats.md#dxf-drawings-dxf)) or cadastral parcels
+  ([below](#the-cadastral-map-and-the-parcels)), as lines and texts.
 
 Each import becomes one **source** of the project. A source comes either from your own files or from an online
 service. The **Profile** tab then shows the ground under the track, with cut and fill.
@@ -15,14 +19,12 @@ service. The **Profile** tab then shows the ground under the track, with cut and
 - A project must be open, and it must already have an alignment: the alignment gives the project its
   coordinate system, and online sources are cut to a corridor around the alignment. Without an alignment the
   dialog says *The project has no coordinate system yet — import an alignment first*.
-- The backend must have been set up with the GIS add-on (`uv sync --extra gis`, see
-  [chapter 1](01-installation.md#set-up-step-by-step)).
+- The backend must have been set up with its add-ons (see [chapter 1](01-installation.md#set-up-step-by-step)).
 - Online sources need an internet connection.
 
 ## The import dialog
 
-Click **Import…** in the **Import** group (or press **Ctrl+I**). The window **Import terrain or imagery** leads
-you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
+Click **Import…** in the **Import** group (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
 **Back** returns to the previous step, **Cancel** closes the window. When the main button is disabled, its
 tooltip and the line above the buttons say why.
 
@@ -31,8 +33,8 @@ tooltip and the line above the buttons say why.
 1. Click **Import…**.
 2. Click **Files…** and choose the files in the dialog **Choose files to import**. Several files of one format,
    such as the map sheets of one survey, form one source.
-3. Leave **Import as** at **Detect from the files**. Choose **Terrain (heights)** or **Imagery (orthophoto)**
-   only when the detection is wrong.
+3. Leave **Import as** at **Detect from the files**. Choose a kind, such as **Terrain (heights)** or
+   **Buildings**, only when the detection is wrong.
 4. Click **Next**. The backend reads the files and shows the **Inspect** report.
 5. Read the report and click **Next**.
 6. Check the **Settings** (see the table below). If the files declare no coordinate system, choose one in
@@ -56,7 +58,14 @@ You can close the window while the import runs. The import goes on, and its resu
 | **LandXML surface** (a triangulated surface, TIN) | terrain | `.xml`, `.landxml` |
 | **Georeferenced image** | imagery | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, with a world file beside it where the image has no position of its own (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **ČÚZK orthophoto sheet** | imagery | `.zip` as downloaded from ČÚZK |
-| **ČÚZK orthophoto service (.wmts)** | imagery | `.wmts` |
+| **ČÚZK orthophoto service (.wmts)**, **ČÚZK cadastral map service (.wms)** | imagery | `.wmts`, `.wms` |
+| **GeoPackage** | buildings, vegetation, water | `.gpkg` |
+| **GeoJSON** | buildings, vegetation, water | `.geojson`, `.json` |
+| **Shapefile** | buildings, vegetation, water | `.shp` with its companion files |
+| **OSM XML** (OpenStreetMap) | buildings, vegetation, water | `.osm` |
+| CityJSON, CityGML and INSPIRE buildings | buildings | `.json`, `.gml`, `.xml` |
+| **IFC model** | models | `.ifc` |
+| DXF drawing | base map, or terrain from a survey | `.dxf` |
 
 The terrain files and the georeferenced images can also come packed in a `.zip` archive.
 
@@ -74,7 +83,7 @@ When every file name starts with a ČÚZK map sheet code (for example `KRAV82.la
    **Download limit** — and click **Import**.
 6. Read the **Result** and click **Close**.
 
-![Step 1 Source with the online sources: Copernicus DEM GLO-30 selected with its licence and liability notice, then ČÚZK DMR 4G, ČÚZK DMR 5G and ČÚZK ortofoto (sheets)](../img/06-import-online.png)
+![Step 1 Source with the online sources: Copernicus DEM GLO-30, ČÚZK buildings and the ČÚZK cadastral map, each with its licence, and below them the Kind of data to import](../img/06-import-online.png)
 
 | Online source | Kind | What it is | Licence | Corridor by default |
 |---|---|---|---|---|
@@ -83,8 +92,14 @@ When every file name starts with a ČÚZK map sheet code (for example `KRAV82.la
 | **ČÚZK DMR 5G** | terrain | Bare-ground height points from the Czech national laser scan, downloaded one map sheet at a time. Czech Republic only. | CC BY 4.0 | 250 m |
 | **ČÚZK ortofoto (sheets)** | imagery | Aerial photos of the Czech Republic, downloaded one map sheet at a time for offline work. Large: check the size first. | CC BY 4.0 | 250 m |
 | **ČÚZK ortofoto (WMTS)** | imagery | Aerial photos of the Czech Republic, streamed tile by tile while you look at them. Nothing is downloaded in advance. | CC BY 4.0 | 250 m |
+| **ČÚZK DMP 1G** | terrain | A surface model with buildings and trees in it. It gives building and canopy heights; bare-ground calculations skip it. Czech Republic only. | CC BY 4.0 | 250 m |
+| **ČÚZK buildings (RÚIAN, INSPIRE)** | buildings | Building outlines from the national register. Czech Republic only. | CC BY 4.0 | 250 m |
+| **ČÚZK ZABAGED** | vegetation, water | Woods, scrub, tree rows, lakes and streams from the national topographic base map. Czech Republic only. | CC BY 4.0 | 250 m |
+| **OpenStreetMap (Overpass)** | buildings, vegetation, water | The same kinds of objects from OpenStreetMap, worldwide. Its public server is shared by everyone, so use it gently. | ODbL 1.0 | 250 m |
 
-The **Download limit** of the sheet sources is 500 MB for DMR 4G and DMR 5G and 200 MB for the orthophoto
+The two cadastral sources are described [below](#the-cadastral-map-and-the-parcels).
+
+The **Download limit** of the sheet sources is 500 MB for DMR 4G, DMR 5G and DMP 1G and 200 MB for the orthophoto
 sheets; an import that needs more is refused before anything is downloaded. Downloaded data is kept in the
 cache ([chapter 1](01-installation.md#where-settings-and-data-live)), so a second import of the same area is
 fast. The heights of DMR 4G and DMR 5G are in the Czech height system Bpv (EPSG:5705); they are used as they
@@ -155,7 +170,7 @@ project in another coordinate system is refused before anything is asked, and th
 | Online source | Kind | What it is | Licence |
 |---|---|---|---|
 | **ČÚZK cadastral map (WMS)** | imagery | The parcel boundaries, the parcel numbers and the buildings, drawn over the imagery beneath them. Streamed while you look; nothing is downloaded in advance. | CC BY 4.0 |
-| **ČÚZK parcels (WFS)** | base map | Each parcel's boundary and number as lines and texts, for the base map, the plan sheets and the checks. Downloaded once for the corridor. | CC BY 4.0 |
+| **ČÚZK cadastral parcels (INSPIRE)** | base map | Each parcel's boundary and number as lines and texts, for the base map, the plan sheets and the checks. Downloaded once for the corridor. | CC BY 4.0 |
 
 - **The layers of the map.** The Settings step lists **Parcel boundaries**, **Parcel numbers** and
   **Buildings**. The first two are ticked; tick the layers you want drawn.

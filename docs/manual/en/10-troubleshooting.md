@@ -14,7 +14,7 @@ with `tools\run_dev.ps1`, which prints its path) or in the console from which yo
 |---|---|
 | *uv not found; install with: winget install --id astral-sh.uv -e* | Install `uv` with that command, open a new PowerShell window and try again. |
 | *Godot not installed; run tools\install_godot.ps1 first* | Run `tools\install_godot.ps1` ([chapter 1](01-installation.md#set-up-step-by-step)). |
-| *the backend did not publish a discovery record on port 8765 within 60 s* | The backend did not start. Read its log file, whose path the message and the console name. Usual causes: the backend environment was not created (`uv sync --extra gis` in `<checkout>\backend`), or another program uses the port; start with another port: `tools\run_dev.ps1 -Port 8766`. |
+| *the backend did not publish a discovery record on port 8765 within 60 s* | The backend did not start. Read its log file, whose path the message and the console name. Usual causes: the backend environment was not created ([chapter 1](01-installation.md#set-up-step-by-step)), or another program uses the port; start with another port: `tools\run_dev.ps1 -Port 8766`. |
 
 ### The status bar does not reach "Backend: ready"
 
@@ -50,10 +50,15 @@ message *not a COYPU project file* means that the file is not a `.coypu` project
 
 ### The timeline stays empty after Open run…
 
-The **Timeline** tab still says *Open a COYPU run to play it here* although the run opened and the track is
-drawn: the vehicle of the first run is not in Builder's built-in catalogue, so no train could be built. The
-catalogue holds *DMU BR 650 (CD 840)*, *Generic BEMU* and *Generic low-floor tram*. There is no way to add a
-vehicle in this build.
+The **Timeline** tab still says *Open a COYPU run to play it here* although the file opened and the track is drawn: the
+COYPU project was saved without its runs, and the status bar said so when it opened. Compute them in Builder: select
+the alignment and click **Compute runs** on the **Animate** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
+
+The runs you compute in Builder are not saved in the project file. After you open the project again, compute them
+again.
+
+A vehicle that is not in Builder's catalogue is no reason for an empty timeline: it is drawn as a generic train of its
+length.
 
 ### A LandXML file named with --project shows nothing
 
@@ -76,7 +81,7 @@ The most frequent reason is a file without a coordinate system (*file carries no
 | *The import is taking longer than expected — it may still finish; check the data sources before importing again* | Do not start the same import again at once; look in the **Layers** panel whether the source has appeared. |
 | *The backend did not answer in time — try again, or import fewer files* | Import fewer files at once, or use a narrower clip. |
 | *The online sources could not be listed — the backend did not answer.* | Wait until the status bar reads **Backend: ready** and open the dialog again. |
-| a message that names `uv sync --extra gis` | The GIS add-on is missing. Run `uv sync --extra gis` in `<checkout>\backend` and restart. |
+| a message that names `uv sync --extra …` | An add-on of the backend is missing. Run the whole command `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` in `<checkout>\backend` and restart. The shorter command of the message would remove the other add-ons. |
 | *Something went wrong in the backend — the log has the details* | Read the backend's console window. |
 
 For an online source that is downloaded in advance, the download limit can stop the import before anything is
@@ -94,7 +99,7 @@ downloaded. Raise **Download limit** in step 3, or make the corridor narrower.
 | *The From station must be smaller than the To station.* | Swap or correct the values. |
 | *Enter the output CRS as an EPSG number such as 4326, or leave it empty for the default.* | Type digits only. |
 | *That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.* | The code is a vertical, 3D or compound system. |
-| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* | As it says. |
+| *The backend is missing its GIS add-on. Run "uv sync --extra gis" in the backend folder, restart, then try again.* | Run the whole command of [chapter 1](01-installation.md#set-up-step-by-step) instead, so that the other add-ons stay, and restart. |
 | *The project has no alignments to export. Import an alignment first.* | Open a run or an alignment first. |
 
 ## The Profile tab
@@ -132,11 +137,14 @@ Yes: **Export IFC…** in the **IFC** menu on the **Model** tab writes an IFC 4.
 [IFC](26-ifc.md).
 
 **Can I play the second run of a project?**
-Not in this build: the window plays the first run of the project.
+Yes: choose it in the run picker, at the left of the scrub row in the **Timeline** tab
+([chapter 5](05-kinematic-playback.md#runs-grouped-by-vehicle)).
 
 **Where is my data sent?**
 The client talks only to the backend on your own computer (`127.0.0.1`). The backend goes online only for the
-online sources you import (Copernicus data on its public storage, ČÚZK services) and for the `cuzk` commands.
+online sources you import (Copernicus data on its public storage, ČÚZK services, an OpenStreetMap server) and for the `cuzk`
+commands. An AI assistant that you connect yourself reads the project too
+([chapter 8](08-command-line-tools.md#the-mcp-server-for-ai-assistants-experimental)).
 
 ---
 

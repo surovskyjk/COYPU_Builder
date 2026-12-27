@@ -2,7 +2,7 @@
 
 [Obsah](index.md) · [English](../en/04-viewport-and-navigation.md)
 
-Tato kapitola popisuje části okna, tři kamery, čtyři režimy zobrazení a okno **Settings** (nastavení).
+Tato kapitola popisuje části okna, tři kamery, režimy zobrazení a okno **Settings** (nastavení).
 Snímky obrazovky ukazují výchozí styl rozhraní **Engineering** (inženýrský).
 
 ## Části okna
@@ -11,16 +11,31 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Engineering** (inženýrsk
 
 | Část | Kde | Co dělá |
 |---|---|---|
-| Pás karet | nahoře | Všechny příkazy ve skupinách **File** (soubor), **Import**, **Corridor** (koridor), **View** (pohled) a **Application** (aplikace). Každé tlačítko má popisek s plným názvem a klávesovou zkratkou. |
-| **Layers** (vrstvy) | vlevo | Skupiny **Track** (kolej), **Terrain** (terén) a **Imagery** (snímky) s ikonami oka pro viditelnost, jeden řádek na každou trasu a každý importovaný zdroj a posuvník **Terrain opacity** (neprůhlednost terénu). |
-| 3D pohled | uprostřed | Kolej, vlak, terén a letecké snímky. |
-| **Inspector** (inspektor) | vpravo | Vlastnosti toho, co je vybráno v panelu **Layers**; když není vybráno nic, vlastnosti projektu. |
-| **Timeline** / **Profile** (časová osa / podélný řez) | pod 3D pohledem | Dvě karty: ovládání přehrávání jízdy ([kapitola 5](05-kinematic-playback.md)) a podélný řez terénem pod trasou ([kapitola 6](06-terrain-and-imagery.md#karta-profile)). |
+| Pás karet | nahoře | Příkazy na kartách **Home** (domů), **Construct** (návrh), **Review** (kontrola), **Junctions** (výhybky a křížení), **Model**, **Animate** (animace) a **Drawings** (výkresy). Každé tlačítko má popisek s plným názvem a klávesovou zkratkou. |
+| **Layers** (vrstvy) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a silnice, výhybky a křížení, objekty, koridor, terén, snímky a další importovaná data a jména. Pod nimi posuvník **Terrain opacity** (neprůhlednost terénu). |
+| 3D pohled | uprostřed | Trať, vlak a vše kolem nich. |
+| **Inspector** (inspektor) | vpravo | Vlastnosti toho, co je vybráno v panelu **Layers** nebo v pohledu; když není vybráno nic, vlastnosti projektu. |
+| **Timeline** / **Profile** / **History** (časová osa / podélný řez / historie) | pod 3D pohledem | Tři karty: ovládání přehrávání jízdy ([kapitola 5](05-kinematic-playback.md)), podélný řez trasou a terénem ([kapitola 6](06-terrain-and-imagery.md#karta-profile), jeho úpravy popisuje [kapitola 15](15-profile-and-plan-view.md)) a změny projektu ([kapitola 14](14-history-and-variants.md#karta-history)). |
 | Stavový řádek | dole | Stav backendu, název projektu, jeho souřadnicový systém, trasy, hlášení a vpravo uvedení autorství terénu a snímků, které jsou na obrazovce. |
 
 Nejmenší velikost okna je 1280 × 680 pixelů.
 
 ### Pás karet
+
+Kliknutím na kartu zobrazíte její příkazy. Ve stylu Sandbox jsou karty jedním tlačítkem s nabídkou, které ukazuje
+název aktuální karty.
+
+| Karta | K čemu slouží | Popsáno v kapitole |
+|---|---|---|
+| **Home** | Soubory, import dat, obálka, kamery a nastavení (viz další tabulku) | tato kapitola a kapitoly 3, 6 a 7 |
+| **Construct** | Návrhy, varianty, mosty a jiné objekty, koridor a příčný řez | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
+| **Review** | Kontroly, připomínky k revizi, výměry a měření | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
+| **Junctions** | Umístění výhybek a jiných spojení a kontrola sítě | [21](21-junctions.md) |
+| **Model** | Knihovna, umísťování objektů, jména, kabely, systémy podle pravidla a IFC | [18](18-library-and-placement.md), [37](37-cables.md), [20](20-systems.md), [26](26-ifc.md) |
+| **Animate** | Výpočet jízd, obrázky a video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
+| **Drawings** | Listy a model jako DXF | [25](25-drawings.md), [9](09-file-formats.md#model-jako-dxf) |
+
+Karta **Home**:
 
 | Skupina | Tlačítko | Klávesová zkratka | Popsáno v |
 |---|---|---|---|
@@ -150,7 +165,7 @@ v [kapitole 11](11-keyboard.md#kruhová-nabídka).
 Tlačítko režimu ve skupině **View** ukazuje aktuální režim (**Realistic ▾**). Kliknutím na něj otevřete
 nabídku, klávesou **V** přepnete na další režim. Režim mění jen 3D pohled; panely zůstávají stejné.
 
-![Nabídka režimů zobrazení otevřená pod tlačítkem režimu: režimy Realistic, Wireframe, X-ray a Diagnostics, pod nimi Curvature, Cant a Gradient a nakonec Ramp a Limits](../img/04-view-mode-menu.png)
+![Nabídka režimů zobrazení otevřená pod tlačítkem režimu: režimy Realistic, Wireframe, X-ray, Diagnostics a Checks, pod nimi Curvature, Cant a Gradient, pak Ramp a Limits a nakonec vzhled](../img/04-view-mode-menu.png)
 
 | Režim | Co vidíte |
 |---|---|
@@ -158,9 +173,11 @@ nabídku, klávesou **V** přepnete na další režim. Režim mění jen 3D pohl
 | **Wireframe** (drátový model) | Místo vyplněných ploch hrany všech ploch. |
 | **X-ray** (rentgen) | Terén se v kruhu kolem bodu, na který se kamera dívá, stane průhledným, takže je vidět kolej i tam, kde vede v zářezu nebo v tunelu. Kruh roste se vzdáleností kamery (60 % této vzdálenosti, v rozmezí 40 m až 1500 m). |
 | **Diagnostics** (diagnostika) | Kolej je obarvena podle křivosti, převýšení nebo sklonu a vykreslena nad vším ostatním; terén zešedne. V levém dolním rohu 3D pohledu se objeví legenda. |
+| **Checks** (kontroly) | Scéna ztmavne a ukazuje jen značku u každého nálezu kontrol ([kapitola 17](17-checks.md#kontroly-v-pohledu-a-v-pásech)). |
 
 Druhá část nabídky volí, co **Diagnostics** ukazuje: **Curvature** (křivost), **Cant** (převýšení) nebo
-**Gradient** (sklon). Třetí část volí způsob obarvení:
+**Gradient** (sklon). Třetí část volí způsob obarvení. Poslední část, **Look** (vzhled),
+popisuje [kapitola 28](28-presentation-and-output.md#prezentační-vzhled). Způsoby obarvení režimu **Diagnostics**:
 
 - **Ramp** (plynulá stupnice) — spojitá barevná stupnice přes vlastní rozsah hodnot trati. Křivost: červená
   pro levý oblouk, modrá pro pravý oblouk, bílá pro přímou kolej; legenda uvádí i nejostřejší oblouk
@@ -204,7 +221,7 @@ výšku nad místem a barvu. **Delete label** (smazat štítek) ho odstraní. Ka
 Klikněte na **Settings…** ve skupině **Application** (nebo stiskněte **Ctrl+,**). Změny se uplatní
 okamžitě; tlačítko **Close** (zavřít) okno zavře.
 
-![Okno Settings: styl rozhraní, průsvitnost panelů, volby vykreslování a tabulka mezí pro Diagnostics](../img/04-settings.png)
+![Okno Settings: styl rozhraní, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze pro Diagnostics](../img/04-settings.png)
 
 | Nastavení | Možnosti | Výchozí hodnota |
 |---|---|---|
@@ -218,10 +235,17 @@ Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nasta
 
 | Druh dopravy | Max cant (mm) | Min radius (m) | Max gradient (‰) |
 |---|---|---|---|
-| **Heavy rail** | 150 | 300 | 12,5 |
-| **Tram** | 100 | 25 | 70 |
+| **Heavy rail** | 160 | 150 | 40 |
+| **Tram** | 150 | 20 | 80 |
 | **Trolleybus** | 0 | 15 | 80 |
 | **Service road** | 0 | 15 | 120 |
+
+Tyto meze jen obarvují pohled. Meze, podle kterých se návrh kontroluje, pocházejí z balíčku pravidel
+([kapitola 17](17-checks.md)).
+
+V okně se nastavuje také čas pro **Sun** (slunce; [kapitola 28](28-presentation-and-output.md#slunce)), programy
+**Blender** a **FFmpeg** ([kapitola 29](29-offline-rendering.md)) a **OpenStreetMap server**, kterého se ptají online
+importy.
 
 Řádek druhu dopravy vykreslované trasy je vytištěn tučně a označen *(in use)* (používá se). Druh dopravy
 trasy ukazuje **Inspector** ([kapitola 3](03-projects-and-alignments.md#prohlížení-trasy)).

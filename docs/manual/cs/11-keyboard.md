@@ -32,7 +32,7 @@ nikdy neopustí. Escape vrátí zaostření do pohledu z kterékoli oblasti, ste
 | `[`, `]` | Zpomalí nebo zrychlí rychlost přehrávání |
 | 1, 2, 3 | Kamera Orbit, Wayside, Cab |
 | F | Kamera sleduje vlak |
-| V | Přepíná režim zobrazení (Realistic, Wireframe, X-ray, Diagnostics) |
+| V | Přepíná režim zobrazení (Realistic, Wireframe, X-ray, Diagnostics, Checks) |
 | B | Zobrazí nebo skryje hranice zdrojů |
 | Klávesa Nabídka, Shift+F10 | Otevře [kruhovou nabídku](#kruhová-nabídka) pro vybraný prvek |
 
@@ -62,7 +62,7 @@ změnu zachovat, stiskněte nejdřív Enter.
 běhu. Na řádku posuvníku posunou Vlevo a Vpravo běh o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve výběru běhu otevře Enter seznam, Nahoru
 a Dolů vyberou běh a Enter volbu potvrdí.
 
-## Zkratky souborů a nastavení
+## Zkratky souborů, kroku zpět a nastavení
 
 Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole nebo je otevřený dialog či nabídka.
 
@@ -72,6 +72,8 @@ Fungují v každé oblasti, kromě případu, kdy má zaostření textové pole 
 | Ctrl+O | Otevřít projekt |
 | Ctrl+S | Uložit projekt |
 | Ctrl+Shift+S | Uložit projekt jako |
+| Ctrl+Z | Vrátí poslední změnu |
+| Ctrl+Y, Ctrl+Shift+Z | Provede vrácenou změnu znovu |
 | Ctrl+I | Importovat zdroje |
 | Ctrl+E | Exportovat obálku |
 | Ctrl+, | Nastavení |
