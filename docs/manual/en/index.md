@@ -127,6 +127,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     for a surface or an object, the example materials
 37. [Cables and their wiring](37-cables.md) — a route in a trench, a trough, ducts or on poles, cabinets and
     chambers, connecting objects to a cabinet, the table and the checks, the wiring scheme on a sheet
+38. [Working in a team](38-working-in-a-team.md) — embedded and linked files, the References window and its states,
+    named folders, dividing the work, packing a project
 
 ---
 

@@ -324,6 +324,9 @@ var _kind_note: Label
 var _kind_definition_note: Label
 var _name_field: LineEdit
 var _name_row: HBoxContainer
+var _storage := ImportStorageBox.new()  # T-312: where the files are kept
+var _storage_row: HBoxContainer
+var _storage_store: ReferenceStore
 var _import_as_row: HBoxContainer
 var _provider_scroll: ScrollContainer
 var _provider_box: VBoxContainer
@@ -928,6 +931,7 @@ func choose_reimport(index: int) -> void:
 	var choice := clampi(index, 0, _sources.size())
 	_reimport.select(choice)
 	_reimport_of = String(_sources[choice - 1].get("id", "")) if choice > 0 else ""
+	_populate_storage()
 	_prefill_name()
 	_prefill_text_fields()
 	_refresh_buttons()
@@ -1675,6 +1679,8 @@ func _import_params() -> Dictionary:
 		params["name"] = chosen_name
 	if not _reimport_of.is_empty():
 		params["reimport_of"] = _reimport_of
+	if _storage_row.visible:
+		params.merge(_storage.choice())
 	return params
 
 
@@ -2561,12 +2567,33 @@ func _populate_settings() -> void:
 	_populate_raster()
 	_populate_vegetation()
 	_populate_kind()
+	_populate_storage()
 	_name_edited = false
 	_prefill_name()
 	_prefill_text_fields()
 	_populating = false
 	_refresh_buttons()
 	_fit_later()
+
+
+## Where the files are kept (T-312): only for files, and only when the backend's report proposes a storage.
+func _populate_storage() -> void:
+	var proposed := String(_report.get("storage", ""))
+	_storage_row.visible = _provider_id.is_empty() and _storage_store != null and not proposed.is_empty()
+	if _storage_row.visible:
+		var present := String(_storage_store.reference(_reimport_of).get("storage", ""))
+		_storage.show_for(PackedStringArray(_path_list()), int(_report.get("bytes", 0)), proposed, present)
+
+
+## The choice of where the files are kept (T-312). `store` knows the project's place and the named folders.
+func bind_references(store: ReferenceStore) -> void:
+	_storage_store = store
+	_storage.bind(store)
+	_storage.minimum_size_changed.connect(_fit_later)
+
+
+func storage_box() -> ImportStorageBox:
+	return _storage
 
 
 ## The Name of the import: the re-import source's name, else the automatic name (the file's name, or the online source's title).
@@ -2966,7 +2993,7 @@ func _build() -> void:
 	_file_dialog.canceled.connect(_on_files_canceled)
 	add_child(_file_dialog)
 
-	_back = add_button("Back", false, "back")
+	_back = add_button(tr("Back"), false, "back")
 	_share_requester()
 	_populating = false
 	_enter_step(STEP_SOURCE)
@@ -3112,6 +3139,9 @@ func _build_settings_page() -> Control:
 	# The Name row sits directly below Kind, for every kind (review fix 2, F1): with it at the foot of the form, the window at
 	# 1600 x 900 shows neither Name nor Licence.
 	form.add_child(_build_name_row())
+	_storage_row = _row(tr("Keep the data"), _storage)
+	_storage_row.visible = false
+	form.add_child(_storage_row)
 	form.add_child(_build_vegetation_rows())
 	form.add_child(_build_reimport_row())
 	form.add_child(_build_attribution_rows())

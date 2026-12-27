@@ -157,6 +157,7 @@ Renaming an alignment or changing the checkbox changes the project, so it become
 | **Open…** | **Ctrl+O** | Opens a `.coypub` file. |
 | **Save** | **Ctrl+S** | Saves the project to its file. A project that was never saved asks for a name first. |
 | **Save As…** | **Ctrl+Shift+S** | Saves the project to a new `.coypub` file, which becomes the project's file. |
+| **Pack project…** | — | Writes a copy of the project with its linked files, to send to someone else ([chapter 38](38-working-in-a-team.md#packing-a-project)). |
 | **Open run…** | — | Opens a `.coypu` file as a new project. |
 | **Recent** | — | Lists the last eight project files; click one to open it. A file that has gone is reported as *… no longer exists* and removed from the list. |
 
@@ -170,8 +171,8 @@ Rules for the file name and place:
 What a `.coypub` file contains:
 
 - the alignments, the runs and the trains;
-- for every source imported **from files**, a copy of those files, so the project can be opened on another
-  computer;
+- for every source imported **from files**, a copy of those files when it is embedded, so the project can be opened
+  on another computer, or a link to them when it is linked ([chapter 38](38-working-in-a-team.md));
 - for every **online source**, only its settings. When the project is opened, the very files the import read are
   taken from the local cache. If they are no longer there, the data is fetched again. Without a network
   connection such a source then opens as unavailable and comes back the next time the project is opened with the

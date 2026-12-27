@@ -399,7 +399,7 @@ func test_the_junctions_tab_fits_1280_px_and_every_sandbox_tab_keeps_150_px() ->
 
 
 ## T-264 contract 4 and acceptance 4: at 1280 px the Engineering File group shows its "More ▾" menu, which holds Import pack…, and the
-## menu runs the command; at 1600 px nothing leaves the row that fitted there before (only Import pack… may), and the Model tab keeps
+## menu runs the command; at 1600 px nothing leaves the row that fitted there before (only Import pack… and Pack… may), and the Model tab keeps
 ## its own Import pack…. The compact ribbon has no menu. The widths and what overflows are printed for the report.
 func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_commands_at_1600_px() -> void:
 	var window_size := get_window().size
@@ -418,7 +418,7 @@ func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_com
 		assert_str(String(ribbon.tab_of(Ribbon.CMD_IMPORT_PACK))).is_equal(String(Ribbon.TAB_MODEL))
 		if window_px == 1280.0:
 			assert_bool(ribbon.file_more_button().visible).append_failure_message("no More menu at 1280 px").is_true()
-			assert_array(ribbon.file_overflow()).contains([Ribbon.CMD_IMPORT_PACK])
+			assert_array(ribbon.file_overflow()).contains([Ribbon.CMD_IMPORT_PACK, Ribbon.CMD_FILE_PACK])
 			assert_bool(ribbon.file_import_pack_button().visible).is_false()
 			var popup := ribbon.file_more_button().get_popup()
 			var texts: Array[String] = []
@@ -441,7 +441,7 @@ func test_the_file_group_overflows_into_a_more_menu_at_1280_px_and_keeps_its_com
 			assert_float(recent.size.y).is_equal_approx(open.size.y, 0.5)
 		else:
 			for id: StringName in ribbon.file_overflow():
-				assert_str(String(id)).append_failure_message("%s left the File group at 1600 px" % id).is_equal(String(Ribbon.CMD_IMPORT_PACK))
+				assert_array([Ribbon.CMD_IMPORT_PACK, Ribbon.CMD_FILE_PACK]).append_failure_message("%s left the File group at 1600 px" % id).contains([id])
 			for id: StringName in [Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_SAVE_AS]:
 				assert_bool(ribbon.button(id).visible).append_failure_message(String(id)).is_true()
 		shell.apply_preset(&"sandbox")

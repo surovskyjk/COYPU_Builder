@@ -57,3 +57,29 @@ leaves the project's folder by `..` is allowed only when the user made the link 
 5. B: unit tests with a fake backend for each state; one live test import → link → change → reload; a capture of the panel at 1280 × 800 in both languages.
 
 ## As built
+
+### Part B, the client
+
+Built on 56ca6797, against the wire contract of part A; the code is in `client/addons/coypu_shell/ui/references/`.
+
+- **One place.** `ReferencesUi` is owned by the shell and holds a `ReferenceStore` (the only place that asks and sends), the References
+  window, *Pack project…*, the notice of the status bar and the button in the Data sources window. The window lists every source, also the
+  embedded and the online ones. The Data sources window stays what it was, the attribution of what is on screen, and leads to the new one.
+- **Ways in.** The ribbon (Import: References; File: Pack project…), a source's menu in the Layers panel, its card in the Inspector, the
+  Data sources window and the notice. In the compact ribbon of the sandbox style the two buttons are left out: with them a tab would keep
+  less than 150 px.
+- **Words.** `ReferenceText` holds them all: the state, where a file is, who else sees it, and what to do. A link that names a folder not
+  set here says *Folder not set*, one that only another computer knew says *Place not known*. A link that leads outside the project's
+  folder, or through another link on the disk, says so.
+- **Checks.** The files are looked at when the app's window gets the focus again and on *Check now*; `reference.changed` reads the list
+  again. No dialog opens by itself.
+- **Reload** opens the change report of the source, as a re-import does, when something changed.
+- **Import dialog.** The row *Keep the data* takes the size and the default from `import.inspect`. A link in place is allowed in a project
+  that was never saved; the row then says that only this computer will know the place, and offers *Save project*. A re-import keeps the
+  storage of its source.
+- **Drawings (T-308).** A linked drawing takes its state and its refresh from its reference. The folders kept in the settings under
+  `[drawings]` answer only for a drawing without one.
+- **Show in folder** of a link that only this computer knows asks `source.get` for the place, since such a link names no folder.
+- **Tests.** `ReferenceFake` (`client/tools/capture/`) is the fake backend of the unit tests and of the captures `references_1280` and
+  `references_1280_cs`. `test_references_live.gd` runs every command against a real backend, and tests nothing where the backend has no
+  `reference.list`.

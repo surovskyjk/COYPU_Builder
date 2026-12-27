@@ -41,7 +41,9 @@ Karta **Home**:
 |---|---|---|---|
 | **File** | **New** (nový), **Open…** (otevřít), **Save** (uložit), **Save As…** (uložit jako), **Open run…** (otevřít jízdu), **Recent** (naposledy otevřené) | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
 | **File** | **Import pack…** (importovat balíček) | — | [Kapitola 33](33-catalogue-packs.md#import-balíčku) |
+| **File** | **Pack project…** (zabalit projekt) | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
 | **Import** | **Import…** | **Ctrl+I** | [Kapitola 6](06-terrain-and-imagery.md) |
+| **Import** | **References** (odkazy) | — | [Kapitola 38](38-working-in-a-team.md#okno-references) |
 | **Corridor** | **Export envelope…** (exportovat obálku) | **Ctrl+E** | [Kapitola 7](07-corridor-envelope.md) |
 | **View** | **Orbit** (oběžná kamera), **Wayside** (u trati), **Cab** (stanoviště strojvedoucího) | **1**, **2**, **3** | [Kamery](#tři-kamery) |
 | **View** | tlačítko režimu (**Realistic ▾**) | **V** přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
@@ -49,8 +51,8 @@ Karta **Home**:
 | **Application** | **Settings…** (nastavení) | **Ctrl+,** | [Nastavení](#nastavení) |
 
 Když je okno na celou skupinu **File** příliš úzké, například při šířce 1280 pixelů, přesunou se její poslední
-příkazy do její nabídky **More ▾** (další): nejdřív **Import pack…**, pak **Open run…**, pak **Save As…**. Když
-se okno rozšíří, vrátí se. **Import pack…** je také na kartě **Model** ve skupině **Library**. Karta **Model**
+příkazy do její nabídky **More ▾** (další): nejdřív **Import pack…**, pak **Pack project…**, **Open run…**,
+**References** a **Save As…**. Když se okno rozšíří, vrátí se. **Import pack…** je také na kartě **Model** ve skupině **Library**. Karta **Model**
 obsahuje knihovnu, přichycení a IFC, karta **Equip** vedle ní kabely a systémy podle pravidel.
 
 Klávesové zkratky nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se
@@ -70,6 +72,8 @@ Zleva doprava:
 - **CRS:** souřadnicový systém projektu, například *EPSG:5514*.
 - **Alignment:** (trasa) název a délka trasy (je-li tras více: **Alignments:** jejich počet a celková délka;
   není-li žádná: **Alignments: none**).
+- Když se připojený soubor změnil nebo se nenašel: například *1 reference changed* (1 odkaz se změnil). Kliknutím
+  zjistíte který ([kapitola 38](38-working-in-a-team.md#co-znamenají-stavy)).
 - Pole pro hlášení: *Saved …* (uloženo …), výsledky importu a chybová hlášení.
 - Vpravo, jakmile se zobrazuje terén nebo snímky: uvedení autorství dat na obrazovce, případně
   *N data sources* (N zdrojů dat), když zdroje nemají text s uvedením autorství. Kliknutím na něj nebo
@@ -279,6 +283,8 @@ slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s ikonami a krátkými popisky
 (**Import**, **Envelope** — obálka, **Sources** — zdroje, **Settings** — nastavení, …); příkazy skupiny
 **File** ukazují jen ikony, jejich názvy jsou v popiscích. Panely se vznášejí nad 3D pohledem.
+**References** (odkazy) tam tlačítko nemají: otevřete je z okna **Data sources** nebo z nabídky zdroje v panelu
+Layers. **Pack project…** je v jejich okně.
 
 ![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Layers a Inspector, dole časová osa jako plovoucí lišta. Uvedení autorství na pravém konci stavového řádku.](../img/04-sandbox.png)
 

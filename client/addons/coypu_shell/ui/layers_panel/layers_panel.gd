@@ -14,6 +14,8 @@ extends VBoxContainer
 signal remove_requested(source_id: String)
 ## Emitted when the context menu's "Re-import…" is chosen for a file source (T-156 B1). The shell opens the import dialog in re-import mode.
 signal reimport_requested(source_id: String)
+## "References…" (T-312): the References window opens at the source.
+signal reference_requested(source_id: String)
 ## "Move by points…" of a DXF base map (T-283).
 signal move_drawing_requested(source_id: String)
 ## "Make a design from a line…" of a DXF base map (T-283).
@@ -163,6 +165,7 @@ const HIDDEN_ID := 3
 const REFRESH_ID := 4
 const MOVE_ID := 5
 const LINE_DESIGN_ID := 6
+const REFERENCE_ID := 7
 static func updating_text() -> Dictionary:
 	return {
 		"terrain": TranslationServer.translate("Updating terrain…"),
@@ -314,6 +317,11 @@ func _ready() -> void:
 	add_child(_dxf_files)
 	set_process(false)
 	_rebuild()
+
+
+## The references of the project (T-312): the rows of linked sources show their state, and the menu leads to the References window.
+func bind_references(references: ReferenceStore) -> void:
+	_dxf_files.use_references(references)
 
 
 ## The states of the DXF sources' files (T-283).
@@ -606,10 +614,12 @@ func _fill_menu(source: Dictionary, detail: Dictionary, changes: Dictionary) -> 
 		_menu.set_item_disabled(_menu.get_item_index(REFRESH_ID), not _dxf_files.can_refresh(source_id))
 		if _dxf_files.state(source_id) == DxfFiles.UNKNOWN:
 			_menu.set_item_tooltip(_menu.get_item_index(REFRESH_ID), tr("The project file keeps the name of the drawing, not its folder. Use Re-import… and choose the file."))
-		if String(source.get("kind", "")) == "basemap":
+		if kind == "basemap":
 			_menu.add_item(tr("Make a design from a line…"), LINE_DESIGN_ID)
 			_menu.add_item(tr("Move by points…"), MOVE_ID)
 			_menu.set_item_disabled(_menu.get_item_index(MOVE_ID), not _dxf_files.can_refresh(source_id))
+	if _dxf_files.has_reference(source_id):
+		_menu.add_item(tr("References…"), REFERENCE_ID)
 	_menu.add_item(tr("Changes…"), CHANGES_ID)
 	_menu.set_item_disabled(_menu.get_item_index(CHANGES_ID), changes.is_empty())
 	if CONTEXT_KINDS.has(kind):
@@ -884,6 +894,8 @@ func _on_menu_id_pressed(id: int) -> void:
 			remove_requested.emit(_menu_source_id)
 		REIMPORT_ID:
 			reimport_requested.emit(_menu_source_id)
+		REFERENCE_ID:
+			reference_requested.emit(_menu_source_id)
 		CHANGES_ID:
 			changes_requested.emit(_menu_source_id)
 		HIDDEN_ID:
@@ -1110,7 +1122,7 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 		var word := DxfFiles.word(_dxf_files.state(source_id))
 		item.set_text(1, word)
 		item.set_custom_color(1, _colour(&"warning"))
-		item.set_tooltip_text(1, DxfFiles.tooltip(_dxf_files.state(source_id)))
+		item.set_tooltip_text(1, _dxf_files.tooltip_of(source_id))
 		_widen_word_column(_word_width(word))
 	if context and available:
 		text = tr("%s · %s") % [text, _feature_count_text(int(source.get("object_count", 0)))]
@@ -1214,8 +1226,8 @@ func _source_tooltip(source: Dictionary) -> String:
 	if not bool(source.get("available", true)):
 		var reason: Variant = source.get("unavailable_reason")
 		lines.append(String(reason) if reason is String and not String(reason).is_empty() else tr("Its files are not in this project file. Import it again to use it."))
-	elif not DxfFiles.tooltip(_dxf_files.state(String(source.get("id", "")))).is_empty():
-		lines.append(DxfFiles.tooltip(_dxf_files.state(String(source.get("id", "")))))
+	elif not _dxf_files.tooltip_of(String(source.get("id", ""))).is_empty():
+		lines.append(_dxf_files.tooltip_of(String(source.get("id", ""))))
 	return "\n".join(lines)
 
 

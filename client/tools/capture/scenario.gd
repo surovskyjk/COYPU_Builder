@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "first_hour", "first_look"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "references", "first_hour", "first_look"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -209,6 +209,8 @@ var place_labels: Dictionary = {}
 var library_docks: Dictionary = {}
 ## T-295: the pictures of several trains at once (see [RunPlansCapture]); empty when the file has none.
 var run_plans: Dictionary = {}
+## T-312: the pictures of the references (see [ReferencesCapture]); empty when the file has none.
+var references: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
@@ -751,6 +753,13 @@ func _read(root: Dictionary) -> void:
 			_read_run_plans(root["run_plans"] as Dictionary)
 		else:
 			_errors.append("run_plans must be an object")
+
+	if root.has("references"):
+		if root["references"] is Dictionary and (root["references"] as Dictionary).get("suffix") is String:
+			_reject_unknown_keys("references", root["references"], ["suffix"] as Array[String])
+			references = root["references"]
+		else:
+			_errors.append("references must be an object with a suffix for the names of its pictures")
 
 	if root.has("output"):
 		if root["output"] is Dictionary:

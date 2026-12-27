@@ -49,7 +49,8 @@ Jeden soubor je jedna databáze SQLite. Obsahuje:
 - importované jízdy s jejich zastaveními a vlaky. Jízdy vypočtené v Builderu se neukládají; vypočtěte je znovu;
 - u každého zdroje importovaného ze souborů: jeho nastavení, jeho původ (názvy souborů, kontrolní součty,
   licenci, uvedení autorství) a kopii samotných importovaných souborů, takže se projekt otevře i na jiném
-  počítači;
+  počítači. Zdroj připojený odkazem má místo kopie relativní odkaz, nikdy cestu ke složce ve vašem počítači
+  ([kapitola 38](38-working-in-a-team.md));
 - u každého online zdroje pouze jeho nastavení. Při otevření projektu se přečtou tytéž soubory
   z mezipaměti, nebo se data stáhnou znovu, pokud tam už nejsou;
 - viditelnost (oko) každého zdroje.
@@ -129,8 +130,9 @@ znamená špatný souřadnicový systém, pořadí os nebo jednotku výkresu; zm
 
 Když se soubor na disku změní, jeho řádek v panelu Vrstvy ukáže *changed on disk* (změněno na disku). Klepněte na
 řádek pravým tlačítkem a zvolte **Refresh from the file** (obnovit ze souboru), které jej znovu načte se stejným
-nastavením, nebo **Re-import…** pro jiný soubor. Projekt otevřený ze souboru zná název výkresu, ne jeho složku,
-takže tam použijte **Re-import…**.
+nastavením, nebo **Re-import…** pro jiný soubor. Projekt otevřený ze souboru najde vložený výkres tam, kde byl
+v tomto počítači; v jiném počítači použijte **Re-import…**. Připojený výkres se najde podle odkazu
+([kapitola 38](38-working-in-a-team.md)).
 
 Výkres na špatném místě lze posunout: klepněte na jeho řádek pravým tlačítkem a zvolte **Move by points…**
 (posunout podle bodů). Klepněte na bod výkresu, potom na místo, kam patří, a totéž zopakujte pro druhý bod. Výkres

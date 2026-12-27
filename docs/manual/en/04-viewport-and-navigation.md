@@ -40,7 +40,9 @@ The **Home** tab:
 |---|---|---|---|
 | **File** | **New**, **Open…**, **Save**, **Save As…**, **Open run…**, **Recent** | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
 | **File** | **Import pack…** | — | [Chapter 33](33-catalogue-packs.md#importing-a-pack) |
+| **File** | **Pack project…** | — | [Chapter 38](38-working-in-a-team.md#packing-a-project) |
 | **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
+| **Import** | **References** | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
 | **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
 | **View** | **Orbit**, **Wayside**, **Cab** | **1**, **2**, **3** | [Cameras](#the-three-cameras) |
 | **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
@@ -48,8 +50,8 @@ The **Home** tab:
 | **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
 
 When the window is too narrow for the whole **File** group, as at 1280 pixels, its last commands move into
-its **More ▾** menu: first **Import pack…**, then **Open run…**, then **Save As…**. They come back as the window
-widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
+its **More ▾** menu: first **Import pack…**, then **Pack project…**, **Open run…**, **References** and **Save As…**.
+They come back as the window widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
 library, the snapping and IFC; the **Equip** tab beside it holds the cables and the systems by rule.
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
@@ -67,6 +69,8 @@ From left to right:
 - **CRS:** the coordinate system of the project, for example *EPSG:5514*.
 - **Alignment:** the name and length of the alignment (with several: **Alignments:** their number and total
   length; with none: **Alignments: none**).
+- When a linked file changed or is not found: for example *1 reference changed*. Click it to see which one
+  ([chapter 38](38-working-in-a-team.md#what-the-state-means)).
 - A message field: *Saved …*, import results and error sentences.
 - On the right, as soon as terrain or imagery is shown: the attribution of the data on screen, or
   *N data sources* when the sources have no attribution text. Click it, or press **Ctrl+Shift+D**, to open the
@@ -275,7 +279,8 @@ time are the project's own: they are kept in it and can be undone.
 
 In the **Sandbox** style the ribbon becomes one floating bar at the top with icons and short labels
 (**Import**, **Envelope**, **Sources**, **Settings**, …); the **File** commands show only their icons, with the
-names in their tooltips. The panels float over the 3D view.
+names in their tooltips. The panels float over the 3D view. **References** has no button there: open it from the
+**Data sources** window or from the menu of a source in the Layers panel. **Pack project…** is in its window.
 
 ![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the timeline as a floating bar at the bottom. Attribution at the right end of the status bar.](../img/04-sandbox.png)
 

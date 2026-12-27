@@ -50,6 +50,7 @@ var _body: ScrollContainer  # the settings, scrolled when the window is short (T
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
 var _rules_date: RulesDateRow  # T-289: the project's date for the rules
+var _roots := ReferenceRootsBox.new()  # T-312: the named folders of this computer
 var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
 var _program_refusal: Label  # T-236 B: why a typed program path is not kept
 var _program_dialog: FileDialog  # T-236 B: picks a program file
@@ -262,6 +263,22 @@ func bind_rules_date(checks: ChecksSession) -> void:
 	about_to_popup.connect(_rules_date.refresh)
 
 
+## The named folders of this computer (T-312), which linked files are found by.
+func bind_references(store: ReferenceStore) -> void:
+	_roots.bind(store)
+	about_to_popup.connect(_roots.refresh)
+
+
+func roots_box() -> ReferenceRootsBox:
+	return _roots
+
+
+## Scrolls the settings to the named folders ("Named folders…" of the References window).
+func show_roots() -> void:
+	_body.ensure_control_visible(_roots.add_button())
+	_roots.new_name_field().grab_focus()
+
+
 func rules_date_row() -> RulesDateRow:
 	return _rules_date
 
@@ -381,6 +398,7 @@ func _build() -> void:
 	_build_sun(grid)
 	_rules_date = RulesDateRow.new()
 	column.add_child(_rules_date)
+	column.add_child(_roots)
 	_build_diagnostics(column)
 	_build_overpass(column)
 
