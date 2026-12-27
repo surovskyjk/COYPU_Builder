@@ -6687,6 +6687,8 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 | `structures` | `tuple[SectionStructureDTO, ...]` | `()` |
 | `cables` | `tuple[SectionCableDTO, ...]` | `()` |
+| `areas` | `tuple[SectionAreaDTO, ...]` | `()` |
+| `curve_radius_m` | `float` | `0.0` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_BUSY`
 

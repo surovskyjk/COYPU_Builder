@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "references", "surroundings", "reality_meshes"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "section_tables", "first_hour", "first_look", "point_clouds", "vr_first_use", "references", "surroundings", "reality_meshes"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -215,6 +215,8 @@ var place_labels: Dictionary = {}
 var library_docks: Dictionary = {}
 ## T-295: the pictures of several trains at once (see [RunPlansCapture]); empty when the file has none.
 var run_plans: Dictionary = {}
+## T-321: the pictures of the section editor along the track (see [SectionTablesCapture]); empty when the file has none.
+var section_tables: Dictionary = {}
 ## T-311: the pictures of the timetables as tables (see [TimetableCapture]); empty when the file has none.
 var timetable: Dictionary = {}
 var vr_first_use: Dictionary = {}
@@ -779,6 +781,12 @@ func _read(root: Dictionary) -> void:
 			_read_vr_first_use(root["vr_first_use"] as Dictionary)
 		else:
 			_errors.append("vr_first_use must be an object")
+
+	if root.has("section_tables"):
+		if root["section_tables"] is Dictionary:
+			_read_section_tables(root["section_tables"] as Dictionary)
+		else:
+			_errors.append("section_tables must be an object")
 
 	if root.has("timetable"):
 		if root["timetable"] is Dictionary:
@@ -2080,6 +2088,19 @@ func _read_run_plans(raw: Dictionary) -> void:
 	else:
 		_errors.append("run_plans: tracks must name two designs")
 	run_plans = block
+
+
+## T-321: `section_tables` names the section, the parameter that changes, what is typed in the search and as the new value, and the station.
+func _read_section_tables(raw: Dictionary) -> void:
+	var keys: Array[String] = ["section", "parameter", "search", "to", "preset", "station", "stay_m", "curve_radius_m"]
+	_reject_unknown_keys("section_tables", raw, keys)
+	for key: String in keys:
+		if key in ["station", "stay_m", "curve_radius_m"]:
+			if not raw.get(key) is float:
+				_errors.append("section_tables: %s must be a number" % key)
+		elif not raw.get(key) is String:
+			_errors.append("section_tables: %s must be a text" % key)
+	section_tables = raw
 
 
 ## T-311: `timetable` names a made-up timetable, its line, the note of one trip and the line's stops.

@@ -315,3 +315,72 @@ func test_the_fit_keeps_an_object_cut_taller_than_the_section_inside_the_view() 
 	var cut := [[1.0, 100.2], [1.2, 100.2], [1.2, 116.0], [1.0, 116.0]]
 	var view := await _fitted_with([], cut)
 	_assert_inside(view, cut)
+
+
+# --- the areas and the changes (T-321, contract 6) ----------------------------------------------------------------
+
+## A reply with the ballast bed as an area of 2.4 m² in the middle, and two beds half apart.
+static func section_with_areas(station: float) -> Dictionary:
+	var section := section_at(station)
+	section["areas"] = [
+		{"code": "sub_ballast", "area_m2": 3.0, "polygon": [[-3.0, 98.6], [3.0, 98.6], [3.0, 99.0], [-3.0, 99.0]]},
+		{"code": "ballast", "area_m2": 2.4166, "polygon": [[-2.0, 99.0], [2.0, 99.0], [1.5, 99.8], [-1.5, 99.8]]}]
+	section["parameters"] = {"bed_split": 0.4}
+	return section
+
+
+## The area under the pointer is named with its size in m², beside the point near it; outside the canvas nothing is named.
+func test_the_area_under_the_pointer_is_named_with_its_size() -> void:
+	var view := _view()
+	await get_tree().process_frame
+	view._show(section_with_areas(100.0), 1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	view._hover_at(view._canvas_ring([[0.9, 99.4]])[0])
+	assert_str(view.area_text(view.hovered_area())).is_equal("Ballast bed, 2.42 m²")
+	view._hover_at(view._canvas_ring([[1.9, 98.75]])[0])
+	assert_str(view.area_text(view.hovered_area())).is_equal("Sub-ballast, 3.00 m²")
+	view._hover_at(view._canvas_ring([[0.0, 99.15]])[0])
+	assert_int(view.hovered_point()).append_failure_message("a point near the pointer is named too").is_greater_equal(0)
+	assert_int(view.hovered_area()).is_equal(1)
+	view._hover_at(view._canvas_ring([[0.75, 100.0]])[0])
+	assert_int(view.hovered_area()).is_equal(-1)
+	view._hover_at(Vector2(NAN, NAN))
+	assert_int(view.hovered_area()).is_equal(-1)
+	# a bed two tracks share is named as the part under one of them, with the whole; two beds are each its own
+	var shared := section_with_areas(100.0)
+	(shared["areas"] as Array).append({"code": "ballast_2", "area_m2": 2.6, "polygon": [[-6.0, 99.0], [-2.0, 99.0], [-2.5, 99.8], [-5.5, 99.8]]})
+	view._show(shared, 2)
+	assert_str(view.area_text(1)).is_equal("Half of the common bed, 2.42 of 5.02 m²")
+	assert_str(view.area_text(2)).is_equal("Half of the common bed, 2.60 of 5.02 m²")
+	assert_str(view.area_text(0)).is_equal("Sub-ballast, 3.00 m²")
+	shared["parameters"] = {"bed_split": 1.0}
+	view._show(shared, 3)
+	assert_str(view.area_text(2)).is_equal("Ballast bed, second track, 2.60 m²")
+
+
+## The footer says what is changing at the station: a value between two points of its region's table, and the beds while they part.
+func test_the_footer_says_what_is_changing_here() -> void:
+	var table := [{"station": 90.0, "value": "1.7 m"}, {"station": 110.0, "value": "1.8 m"}]
+	var regions := [{"parameter_profiles": {"ballast_crown": table, "bed_split": [{"station": 90.0, "value": "0"}, {"station": 110.0, "value": "1"}]}}]
+	var here := CrossSectionView.footer_text(section_with_areas(100.0), regions)
+	assert_str(here).contains("Crown width from axis is changing, here 1.75 m")
+	assert_str(here).contains("The ballast beds are parting, 40 % apart")
+	assert_str(CrossSectionView._parting_text([[100.0, 1.0], [200.0, 0.0]], 150.0) % "50").is_equal("The ballast beds are joining, 50 % apart")
+	assert_str(CrossSectionView._parting_text([], 150.0) % "50").is_equal("The ballast beds are 50 % apart")
+	assert_str(here).append_failure_message("the split is said once").not_contains("bed_split")
+	var still := section_with_areas(110.0)
+	still["parameters"] = {"bed_split": 1.0}
+	assert_str(CrossSectionView.footer_text(still, regions)).not_contains("changing")
+	assert_str(CrossSectionView.footer_text(still, regions)).not_contains("parting")
+
+
+## In a curve the footer names the bed's shape, and says a run-out with how far it is.
+func test_the_footer_names_the_bed_in_a_curve() -> void:
+	var curve := section_with_areas(100.0)
+	curve["parameters"] = {"bed_split": 0.0, "bed_widening": 0.05, "bed_heaping": 0.1, "wider_l": 0.0, "wider_r": 0.05, "higher_l": 0.0, "higher_r": 0.1}
+	assert_str(CrossSectionView.footer_text(curve)).contains("Ballast in a curve: widened and raised bed")
+	curve["parameters"].merge({"wider_r": 0.048, "higher_r": 0.0}, true)
+	assert_str(CrossSectionView.footer_text(curve)).contains("Ballast on the way to the widened bed, 4.8 of 5 cm wider")
+	curve["parameters"].merge({"wider_r": 0.0}, true)
+	assert_str(CrossSectionView.footer_text(curve)).not_contains("Ballast")

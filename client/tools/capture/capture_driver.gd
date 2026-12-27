@@ -306,6 +306,8 @@ func _capture_all() -> void:
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
 	if not _scenario.timetable.is_empty():  # T-311
 		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
+	if not _scenario.section_tables.is_empty():  # T-321
+		await SectionTablesCapture.new(self, _main, _shell).run(_scenario.section_tables)
 	if not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	if not _scenario.references.is_empty():  # T-312
@@ -3371,9 +3373,9 @@ func _capture_czech_pack() -> void:
 		(scroll as ScrollContainer).scroll_horizontal = 0
 	await _frames(20)
 	await _shot_png("tutorial_35_section_sources", "czech_pack")
-	var row := field.get_parent()
-	_record_check("czech_pack_section", "tutorial_35_section_sources", row.get_node_or_null("Overridden") != null,
-		{"tooltip": (row.get_node("Caption") as Label).tooltip_text})
+	var row := panel.parameters_node(0).row(String(block["override_parameter"]))
+	_record_check("czech_pack_section", "tutorial_35_section_sources", row.get_node_or_null("State/Overridden") != null,
+		{"tooltip": (row.get_node("Row/Caption") as Label).tooltip_text})
 	# A curve with more cant than the pack allows, and its issue.
 	var cant := {"kind": "set_cant", "pi_index": int(block["cant_pi"]), "cant_mm": float(block["cant_mm"])}
 	var canted := await Backend.request("design.edit", {"design_id": design_id, "edit": cant, "keep_chainage": true})

@@ -163,7 +163,7 @@ parametrem `lane_width` 2,25 m jen pro tento úsek: jedna vozovka 4,5 m.
 
 **Bez nástroje:** v tramvajovém projektu nelze nakreslit ani návrh obslužné komunikace. Předpis používá
 `design.create` s `mode: road_service`, jejím bodem PI a body VPI. Šířku pruhu v aplikaci nastavit lze: u úseku
-pod **▸ Přepsané parametry** napište pro `lane_width` hodnotu `2.25 m` (viz [Vlastní hodnoty
+pod **▸ Parametry** napište pro `lane_width` hodnotu `2.25 m` (viz [Vlastní hodnoty
 úseku](22-sections-and-earthworks.md#vlastní-hodnoty-úseku)).
 
 ## Koridory

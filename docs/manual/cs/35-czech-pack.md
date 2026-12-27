@@ -80,7 +80,7 @@ načte také.
 ![Úseky řezů v Inspektoru s rozbalenými přepsanými parametry úseku: každý parametr se svým polem, typické hodnoty se štítkem typická a fill_slope se štítkem přepsáno](../img/35-section-sources.png)
 
 Vyberte návrh, který používá některý řez balíčku. V oddílu **Úseky řezů** v **Inspektoru** (Inspector) rozbalte
-**▸ Přepsané parametry** úseku:
+**▸ Parametry** úseku:
 
 - Nápověda u názvu parametru ukáže jeho zdroj a poznámku.
 - Hodnota, kterou žádný citovaný zdroj neuvádí, má malý štítek **typická**.

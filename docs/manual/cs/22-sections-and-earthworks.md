@@ -42,9 +42,10 @@ Každá změna je jeden záznam historie: `Ctrl+Z` ji vrátí.
 
 ## Parametry řezu
 
-Kliknutím na staničení úseku zobrazíte pod seznamem **parametry** jeho řezu: každý s výrazem tak, jak je
-zapsán v souboru (číslo s jednotkou, nebo vzorec z jiných parametrů), a s hodnotou, kterou z něj Builder
-vypočítal, i s jednotkou.
+Úsek vyberete kliknutím na jeho staničení. **▸ Vlastní hodnoty řezu, pro každý úsek, který ho používá** pod seznamem
+rozbalí **parametry** jeho řezu v pojmenovaných skupinách a s hledáním: každý s výrazem tak, jak je zapsán v souboru
+(číslo s jednotkou, nebo vzorec z jiných parametrů). Pod vzorcem stojí hodnota, kterou z něj Builder vypočítal,
+i s jednotkou. Změna zde platí v každém úseku, který řez používá.
 
 Změňte výraz a stiskněte `Enter`: Builder přepíše jen tento řádek souboru řezu a všechny ostatní řádky ponechá,
 i s komentáři. Když novou hodnotu nelze použít, například je to délka bez jednotky, má nesprávnou jednotku nebo
@@ -61,11 +62,71 @@ tohoto návrhu přesměruje na kopii, kterou pak můžete měnit.
 
 ### Vlastní hodnoty úseku
 
-Úsek může změnit parametr svého řezu i bez kopie souboru. **▸ Přepsané parametry** pod staničením úseku rozbalí
-pole pro každý parametr řezu. Pole je na začátku prázdné, s nápisem *zdědit*: úsek použije výraz z řezu. Napište
-výraz stejně jako v souboru, například `1:2` pro `cut_slope`, a stiskněte `Enter`: použije ho jen tento úsek.
-Vymažete-li pole, vrátí se úsek ke zděděné hodnotě. Každá změna je jeden záznam historie, jako každá jiná úprava
-úseků.
+Úsek může změnit parametr svého řezu i bez kopie souboru. **▸ Parametry** pod staničením úseku rozbalí parametry
+řezu ve skupinách: *Kolej*, *Kolejové lože*, *Dvě koleje*, *Pláň*, *Svahy a příkopy* a *Ostatní*. Každý má běžný název
+a pod ním jméno ze souboru; podržením ukazatele nad názvem uvidíte jeho zdroj. **Najít parametr** hledá v obou
+jménech i ve skupinách, takže `koruna` ukáže všechny šířky koruny kolejového lože.
+**▸ Vypočtené hodnoty** na konci skupiny jsou ty, které řez počítá z ostatních parametrů, například pata lože;
+nastavujte místo nich ty ostatní.
+
+Hodnotu dostane parametr jedním ze tří způsobů. Který to je, říká malá nabídka pod hodnotou, a tam ho také změníte:
+
+| Způsob | Význam |
+|---|---|
+| **Z řezu** | Vlastní hodnota řezu, zobrazená šedě: kolik je u kurzoru, nebo na začátku úseku, když je kurzor jinde |
+| **Stejná v celém úseku** | Jedna hodnota pro celý úsek. Zvolí se sama, když do pole napíšete hodnotu, například `1:2` pro `cut_slope`; vymazáním pole se vrátíte k hodnotě řezu |
+| **Mění se podél trati** | Tabulka staničení a hodnot: mezi dvěma body se mění rovnoměrně, před prvním a za posledním je stálá |
+
+Tabulka se otevře pod parametrem i s grafem. Oblouky jsou v něm podbarvené, přechodnice světleji, a černá čára je
+sdílený kurzor s hodnotou v tom místě. Bod přesunete tažením podél trati nebo nahoru a dolů, dvojklikem přidáte další
+a `Ctrl`+kolečko mění měřítko. Do řádků pod grafem se píše staničení a hodnota s jednotkou; **×** bod smaže a **Přidat
+u kurzoru** přidá bod tam, kde stojí kurzor. Pražec, upevnění a tvar kolejnice se postupně měnit nemohou a osovou
+vzdálenost určuje druhá kolej, proto tabulku nemají. Každá změna je jeden záznam historie. Hodnota, kterou nelze
+použít, zůstane v poli červeně a pod ní stojí důvod.
+
+![Inspektor s korunou kolejového lože o 5 cm širší od km 15,005 do km 15,035: graf se čtyřmi body, kurzor a pod ním tabulka](../img/22-parameter-along-the-track.png)
+
+**Příklad: koruna o 5 cm širší na délce 30 m.**
+
+1. Umístěte kurzor tam, kde má rozšíření začít, například do km 15,000.
+2. Pod **▸ Parametry** napište do hledání `koruna`. V malé nabídce u parametru *Koruna za hlavou pražce* zvolte
+   **Změnit odtud až tam…**
+3. Do pole **Nová hodnota** napište `+5 cm`, do **Na délce** 5 m a do **Zpět po** 30 m. Graf i věta pod ním ukazují, co
+   se zapíše: 0,4 m až po km 15,000, 0,45 m od km 15,005 do km 15,035 a zase 0,4 m od km 15,040.
+4. Stiskněte **Změnit**.
+
+`+5 cm` a `-5 cm` jsou rozdíly proti předchozí hodnotě a `+5 %` u délky je pět procent z ní. Zápornou hodnotu zapište
+s rovnítkem, `= -5 cm`. Bez volby **Zpět po** platí nová hodnota tak dlouho, dokud do dalšího bodu tabulky nezbývá
+právě uvedená délka, a na ní přejde na hodnotu toho bodu; věta pod grafem to říká.
+
+### Jedno kolejové lože, nebo dvě
+
+U dvoukolejného řezu začíná skupina *Dvě koleje* volbou lože: **Jedno lože**, **Dvě lože**, **Podle osové
+vzdálenosti**, což je vlastní pravidlo řezu, které lože oddělí tam, kde jsou koleje dost daleko od sebe, nebo **Mění
+se podél trati** podle tabulky. **Rozdělit zde** udělá od kurzoru z jednoho lože dvě, a to na délce uvedené vedle;
+kde jsou lože dvě, jmenuje se tlačítko **Spojit zde**. Nový stav platí až po první další bod, který ho už má.
+
+**Příklad: dvě lože od km 15,250.** Umístěte kurzor do km 15,200, otevřete *Dvě koleje*, ponechte 50 m a stiskněte
+**Rozdělit zde**. Lože se rozdělí na 50 m před km 15,250 a odtud dál má každá kolej své. Mezi tím panel **Příčný
+řez** říká, nakolik už jsou lože oddělená.
+
+### Kolejové lože v obloucích
+
+Bezstyková kolej tlačí v oblouku za tepla ven, proto je tam lože na vnější straně širší a v ostřejším oblouku
+i vyšší. Zapíná to **Bezstyková kolej** ve skupině *Kolejové lože*. Řádek pod ní říká, jaký tvar má lože u kurzoru
+a proč, a upozorní, když oblouk potřebuje pražcové kotvy.
+
+**Příklad: lože v oblouku o poloměru 377 m.** Vestavěný dvoukolejný řez lože pod 500 m rozšíří o 5 cm a pod 450 m ho
+na kraji i nadvýší o 10 cm.
+
+1. Umístěte kurzor do oblouku a u **Bezstykové koleje** stiskněte **Ano**. Řádek říká *U kurzoru: rozšířené
+   a nadvýšené lože, protože poloměr oblouku je 377 m, méně než 450 m*.
+2. Posuňte kurzor k přímé. Kde se tvar na délce 5 m mění, říká řádek například *přechod na rozšířené lože, širší o 2,6
+   z 5 cm*. S ocelovými pražci Y zůstává lože základní.
+3. Platí u vás jiné meze? Změňte níže *Rozšíření lože v obloucích*, *Nadvýšení lože v obloucích*, *Základní tvar od
+   poloměru* a *Rozšířené lože od poloměru*, pro úsek nebo podél trati.
+
+![Příčný řez dvoukolejné trati v oblouku: lože na vnější straně rozšířené a nadvýšené, tvar je pojmenovaný pod kresbou](../img/22-ballast-bed-in-a-curve.png)
 
 ### Pražce, upevnění a kolejnice
 
@@ -101,7 +162,7 @@ typ i rozměry a položku ceníku lze podle typu omezit (`track_type`).
 
 Ukázkové řezy zadávají své svahy, příkop a lavičky jako parametry (`cut_slope`, `fill_slope`, `ditch_width`,
 `ditch_depth`, `ditch_slope_in`, `ditch_slope_out`, `berm_every`, `berm_width`, `topsoil_depth`), takže je
-změníte ve formuláři popsaném výše i v přepsaných parametrech úseku; jejich příčné řezy jsou stejné jako dříve.
+změníte ve formuláři popsaném výše i vlastními hodnotami úseku; jejich příčné řezy jsou stejné jako dříve.
 Ve vlastním souboru řezu (**Upravit jako text…**):
 
 - Pravidlo `daylight` může mít blok `left:` a `right:`, každý s vlastním `cut` a `fill`. Strana bez bloku
@@ -157,12 +218,16 @@ následujícího a pak koridor sestavte znovu:
 řez vybraného návrhu ve staničení sdíleného kurzoru: veďte ukazatel po podélném profilu nebo po koleji ve 3D či
 půdorysném pohledu a panel ho sleduje.
 
-- Terén je hnědý, každá plocha má svou barvu a body jsou tečky. Podržením ukazatele nad bodem uvidíte jeho kód.
+- Terén je hnědý, každá plocha má svou barvu a body jsou tečky. Podržením ukazatele nad bodem uvidíte jeho kód,
+  nad plochou, například nad kolejovým ložem, její název a velikost v m²; u lože společného dvěma kolejím jeho
+  polovinu i celek.
 - Rovina každé koleje je modrá čárkovaná čára přes temena jejích kolejnic: v oblouku s převýšením jsou skloněné
   obě roviny.
 - Osová vzdálenost k druhé koleji je kóta nad řezem.
 - Červené kosočtverce jsou body, kde se svahy napojují na terén.
 - Zápatí udává plochy výkopu a násypu, úsek, sklon roviny koleje a v přechodu i to, jaká jeho část už proběhla.
+  Kde se některá hodnota podél trati mění, řekne která a kolik je zde, a také nakolik jsou
+  dvě kolejová lože oddělená a zda se tam dělí, nebo spojují; v oblouku jmenuje tvar lože.
   Uvnitř objektu uvádí, že tam nejsou zemní práce.
 
 Kolečko myši posouvá staničení o krok koridoru (1 m); `Shift`+kolečko o 100 m. Měřítko zůstává stejné z jednoho
