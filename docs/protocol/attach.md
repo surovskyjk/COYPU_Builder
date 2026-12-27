@@ -37,11 +37,13 @@ no project path or project data.
   "port": 51234,
   "pid": 4242,
   "protocol": "2",
-  "backend_version": "0.1.0",
+  "backend_version": "0.1.424+1a2b3c4d",
   "token": "<the session token>",
   "started_at": "2026-10-08T10:00:00.123456+00:00"
 }
 ```
+
+`backend_version` rises with each build ([launcher.md](../data-contracts/launcher.md), Version).
 
 To attach: list `backend-*.json`, drop the ones whose `pid` is not running, pick the newest `started_at` (or
 the one whose `port` you were told), connect to `ws://127.0.0.1:<port>` and send `session.hello` with the
@@ -107,4 +109,5 @@ configuration, not against the holder of the token. The token and the loopback-o
 
 `godot --path client -- --attach` attaches to the newest live backend; `--attach --backend-url
 ws://127.0.0.1:<port>` picks the record on that port. A bare `godot --path client` spawns its own backend.
-`tools\run_dev.ps1` starts a backend and then the client with `--attach`.
+`tools\run_dev.ps1` starts a backend and then the client with `--attach`. How another program starts the client on a project, also only for
+reading, is in [launcher.md](../data-contracts/launcher.md).

@@ -27,6 +27,7 @@ from coypu_cli.__main__ import _discovery_warning as discovery_warning
 from coypu_cli.__main__ import _startup_line, build_parser
 from coypu_kernel import __version__
 from coypu_protocol import PROTOCOL_VERSION, discovery
+from coypu_protocol.build_version import build_version
 from coypu_protocol.codec import decode_frame, encode_frame
 from coypu_protocol.discovery import DiscoveryRecord
 from coypu_protocol.messages import METHODS, Envelope, MethodSpec, Stability
@@ -526,7 +527,7 @@ def test_cli_serve_end_to_end(runtime_root):
         assert same_pid
         assert same_token
         assert record.protocol == str(PROTOCOL_VERSION)
-        assert record.backend_version == __version__
+        assert record.backend_version == build_version()
 
         url = f"ws://127.0.0.1:{started['port']}"
         accepted = _hello_sync(url, token).type == "res"

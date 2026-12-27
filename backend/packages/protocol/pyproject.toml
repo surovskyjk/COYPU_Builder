@@ -4,7 +4,7 @@ name = "coypu-protocol"
 version = "0.1.0"
 description = "The msgspec wire messages, the IPC codec and endpoint discovery."
 requires-python = ">=3.13,<3.14"
-dependencies = ["msgspec>=0.19", "numpy>=2.2", "coypu-model"]
+dependencies = ["msgspec>=0.19", "numpy>=2.2", "coypu-kernel", "coypu-model"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -14,6 +14,7 @@ build-backend = "hatchling.build"
 packages = ["src/coypu_protocol"]
 
 [tool.uv.sources]
+coypu-kernel = { workspace = true }
 coypu-model = { workspace = true }
 
 [tool.coypu]

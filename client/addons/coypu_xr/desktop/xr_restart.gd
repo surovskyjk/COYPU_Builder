@@ -7,12 +7,23 @@ extends RefCounted
 
 const RESUME_PATH := "user://vr_resume.json"
 const MAX_AGE_S := 900
-const READ_ONLY := "--read-only"
 ## The user arguments that are not carried over: the new start opens its own backend, and has its own project and purpose.
 const DROPPED := {
 	"--attach": 0, "--backend-url": 1, "--project": 1, "--capture": 1, "--capture-out": 1, "--xr-route": 1, "--xr-mock": 0, "--vr": 0,
 	"--vr-resume": 0, "--vr-left": 0, "--vr-left-work": 1,
 }
+
+
+## `user_args`, the present arguments after `--`, with `--read-only` exactly when the open project is still the one it opened (T-343): the
+## user may have opened another one since.
+static func own_args(user_args: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for arg in user_args:
+		if arg != "--read-only":
+			out.append(arg)
+	if ProjectFiles.is_read_only_start():
+		out.append("--read-only")
+	return out
 
 
 ## The command line of the app started again in VR mode with `project` (its path, or "" for none). `project_dir` is the folder of a run
@@ -27,15 +38,6 @@ static func desktop_arguments(project_dir: String, project: String, user_args: P
 		maximised := false) -> PackedStringArray:
 	return _engine_part(project_dir, screen) + PackedStringArray(["--maximized", "--"] if maximised else ["--"]) \
 			+ _app_part(project, user_args, ["--vr-left"])
-
-
-## `user_args` for a start that opens the project of now again: `--read-only`, which holds for the project the app was started with, stays only
-## while the open project is `read_only`. The user may have opened another one since, to change it.
-static func args_for_open_project(user_args: PackedStringArray, read_only: bool) -> PackedStringArray:
-	var out := user_args.duplicate()
-	while not read_only and out.has(READ_ONLY):
-		out.remove_at(out.find(READ_ONLY))
-	return out
 
 
 ## Whether the open project was opened read-only. One saved as another file since is not: its path is a new one.

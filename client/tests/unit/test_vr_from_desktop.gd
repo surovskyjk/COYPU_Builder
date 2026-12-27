@@ -137,15 +137,6 @@ func test_the_arguments_of_the_start_that_takes_over() -> void:
 	assert_bool(XrSession.vr_mode_requested(args)).is_false()
 
 
-## `--read-only` belongs to the project the app was started with, so an editable one opened since comes back editable.
-func test_read_only_goes_along_only_with_a_read_only_project() -> void:
-	var args := PackedStringArray(["--read-only", "--profile-idealised"])
-	assert_array(XrRestart.args_for_open_project(args, false)).is_equal(PackedStringArray(["--profile-idealised"]))
-	assert_array(XrRestart.args_for_open_project(args, true)).is_equal(args)
-	assert_array(XrRestart.args_for_open_project(PackedStringArray(["--profile-idealised"]), true)).is_equal(
-			PackedStringArray(["--profile-idealised"]))
-
-
 ## The view goes through the file once, to the last digit, and an old one is not used.
 func test_the_view_comes_back_once() -> void:
 	var view := {"eye": [2400.123456789, 12.0, -3100.5], "time": 900.25}
@@ -209,6 +200,16 @@ func test_enter_vr_from_a_normal_start_restarts_in_vr_mode() -> void:
 	assert_array(Array(_calls[2][1])).contains(["--xr-mode", "--vr", "--vr-resume", "/projects/Trať 1.coypub"])
 	assert_float(float(XrRestart.take()["time"])).is_equal(12.0)
 	assert_str(XrDesktop.restart_text("")).is_not_equal(XrDesktop.restart_text("x"))
+
+
+## T-343: a project that `--read-only` opened stays read-only through the restart.
+func test_enter_vr_keeps_a_read_only_start() -> void:
+	ProjectFiles._read_only_start = "/projects/Trať 1.coypub"
+	Session.set_project_state({"project_id": "p", "name": "Trať 1", "path": "/projects/Trať 1.coypub", "read_only": true})
+	await _desktop._on_confirmed()
+	assert_array(Array(_calls[1][1])).contains(["--read-only"])
+	ProjectFiles._read_only_start = ""
+	Session.replace_project({}, PackedStringArray())
 
 
 func test_enter_vr_says_what_is_missing() -> void:

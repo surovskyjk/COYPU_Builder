@@ -121,7 +121,7 @@ func _on_runtime_quit() -> void:
 	XrRestart.keep((_hooks["view_state"] as Callable).call())
 	var project := String((_hooks["project_path"] as Callable).call())
 	var window := DisplayServer.window_get_mode()
-	var args := XrRestart.args_for_open_project(OS.get_cmdline_user_args(), XrRestart.is_project_read_only())
+	var args := XrRestart.own_args(OS.get_cmdline_user_args())
 	await (_hooks["hand_over"] as Callable).call(XrRestart.desktop_arguments(XrRestart.project_dir(), project, args,
 			DisplayServer.window_get_current_screen(), window == DisplayServer.WINDOW_MODE_MAXIMIZED))
 
@@ -232,7 +232,7 @@ func _on_confirmed() -> void:
 		return
 	XrRestart.keep((_hooks["view_state"] as Callable).call())
 	var project := String((_hooks["project_path"] as Callable).call())
-	(_hooks["restart"] as Callable).call(XrRestart.arguments(XrRestart.project_dir(), project, OS.get_cmdline_user_args(),
+	(_hooks["restart"] as Callable).call(XrRestart.arguments(XrRestart.project_dir(), project, XrRestart.own_args(OS.get_cmdline_user_args()),
 			DisplayServer.window_get_current_screen()))
 
 
