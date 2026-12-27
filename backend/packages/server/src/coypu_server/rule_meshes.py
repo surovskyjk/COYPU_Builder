@@ -28,7 +28,7 @@ from coypu_design.placement.primitives import triangulate
 from coypu_design.systems import platform
 from coypu_document.placement_rows import ObjectRecord
 from coypu_io_mesh.profiles import Profile
-from coypu_io_mesh.sweep import sweep_profile, tube_indices
+from coypu_io_mesh.sweep import profile_indices, ring_of, sweep_profile
 from coypu_kernel.crs import points_to_godot, vector_to_godot
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.lrs import frames
@@ -72,8 +72,9 @@ def swept_section(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """One extrusion of a section swept along its edge at `stations`: `(vertices, normals, uvs, indices)`,
     float64 project coordinates (E, N, H), the indices counter-clockwise from outside (the tube, then its two
-    caps). Profile point `j` at ring `i` is vertex `i * k + j` of the tube; the edge itself is the profile
-    point `(-ty, -tz)` of the extrusion at `(ty, tz)`."""
+    caps). A corner of the section that turns by more than `sweep.CREASE_DEG` stands twice in each ring of the
+    tube, once per face (T-300); the edge itself is the profile point `(-ty, -tz)` of the extrusion at
+    `(ty, tz)`."""
     sign = 1.0 if math.cos(anchor.heading_offset) >= 0.0 else -1.0
     points = np.asarray(profile, dtype=np.float64) + np.asarray(offset, dtype=np.float64)
     signed = 0.5 * float(
@@ -86,20 +87,22 @@ def swept_section(
     fr = frames(alignment, stations)
     edge = platform.edge(alignment, anchor, length, stations)
     carried = replace(fr, origin=edge, left=sign * fr.left)
-    vertices, normals, uvs = sweep_profile(Profile("section", points, True), carried)
+    section = Profile("section", points, True)
+    vertices, normals, uvs = sweep_profile(section, carried)
     k = len(points)
     n = len(stations)
-    tube = tube_indices(n, k).reshape(-1, 3)
+    tube = profile_indices(n, section).reshape(-1, 3)
+    corners = ring_of(section).first
     # The caps face along and against the track; their own vertices, so their normals are flat.
     true_points = points.copy()
     true_points[:, 0] *= sign
     caps = triangulate([(float(u), float(v)) for u, v in true_points]).reshape(-1, 3)
-    start = vertices[:k]
-    end = vertices[(n - 1) * k :]
+    start = vertices[corners]
+    end = vertices[len(vertices) - len(vertices) // n + corners]
     cap_vertices = np.concatenate([start, end])
     cap_normals = np.concatenate([np.tile(-fr.tangent[0], (k, 1)), np.tile(fr.tangent[-1], (k, 1))])
     cap_uvs = np.concatenate([points, points])
-    base = n * k
+    base = len(vertices)
     cap_indices = np.concatenate([caps[:, [0, 2, 1]] + base, caps + base + k])
     return (
         np.concatenate([vertices, cap_vertices]),

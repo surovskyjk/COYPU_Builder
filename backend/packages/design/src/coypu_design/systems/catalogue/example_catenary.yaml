@@ -3,15 +3,20 @@
 # the rule reads, so import it and make it the active pack before you rely on a layout.
 schema: coypu/layout/1
 name: example_catenary
-description: Masts along a track by the span rule, and a contact wire per span. An example, not a standard.
+description: >-
+  Masts along a track by the span rule, and a contact wire and a messenger wire with droppers per span. An
+  example, not a standard.
 kind: catenary
 mode: heavy_rail
 parameters:
   mast_offset: 3 m
   contact_height: 5.5 m
+  system_height: 1.4 m
+  ground_drop: 0.6 m
 places:
   mast: catenary_mast_assembly
   wire: contact_wire
+  messenger: catenary_messenger_wire
 limits:
   - catenary.stagger_m
   - catenary.max_offset_m

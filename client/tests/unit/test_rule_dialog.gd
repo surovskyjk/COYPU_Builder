@@ -94,8 +94,29 @@ func test_the_picker_lists_the_rules_that_serve_the_selected_designs_mode() -> v
 	# No design selected: every rule of the kind.
 	dialog.open_for("catenary", _rules(), _designs(), "")
 	assert_int(dialog.rule_option().item_count).is_equal(2)
-	assert_array(RuleDialog.rules_for(_rules(), "crossing", "light_rail_tram").map(func(rule: Dictionary) -> String: return rule["sha256"])) \
-		.is_equal([SHA_CROSSING])
+	assert_array(RuleDialog.rules_for(_rules(), "crossing", "light_rail_tram")).is_empty()
+
+
+## T-300: with no rule for the selected design's mode, the dialog says so on opening and Place is disabled; no other mode's rule or pack is
+## offered. A range picked on a design whose mode a rule serves offers that rule.
+func test_a_mode_no_rule_serves_is_said_on_opening_and_place_is_disabled() -> void:
+	var dialog := _dialog("crossing", "tram-1")
+	assert_int(dialog.rule_option().item_count).is_equal(0)
+	assert_str(dialog.rule_info()).contains(SystemsText.mode_title("light_rail_tram"))
+	assert_bool(dialog.get_ok_button().disabled).is_true()
+	dialog.set_pack("", [])
+	assert_str(dialog.pack_text()).is_empty()
+	assert_array(dialog.example_buttons()).is_empty()
+	dialog.add_range("rail-1", 100.0, 200.0)
+	assert_str(String(dialog.rule()["sha256"])).is_equal(SHA_CROSSING)
+	assert_bool(dialog.get_ok_button().disabled).is_false()
+	# A crossing opened on its road: the rules of every track.
+	dialog.open_for("crossing", _rules(), _designs(), "road-1")
+	assert_str(String(dialog.rule()["sha256"])).is_equal(SHA_CROSSING)
+	assert_bool(dialog.get_ok_button().disabled).is_false()
+	dialog.open_for("catenary", _rules(), _designs(), "tram-1")
+	assert_str(String(dialog.rule()["sha256"])).is_equal(SHA_TRAM)
+	assert_bool(dialog.get_ok_button().disabled).is_false()
 
 
 func test_a_picked_range_shows_its_stations_in_km_and_an_edit_moves_it() -> void:

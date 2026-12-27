@@ -1,0 +1,36 @@
+# A starter assembly of COYPU Builder: original and procedural. Its values are round examples made up for this
+# file, not taken from any standard, catalogue or product.
+schema: coypu/assembly/1
+name: tram_pole_assembly
+description: >-
+  A foundation, a round pole with a bracket arm, and an insulator that hangs from the arm and holds the contact
+  wire, contact_height above the rail and wire_offset from the pole; the foundation's top lies ground_drop
+  below the rail.
+parameters:
+  mast_offset: 3 m
+  wire_offset: mast_offset
+  contact_height: 5.5 m
+  ground_drop: 0.2 m
+  hanger: 0.5 m
+parts:
+  - name: foundation
+    item: foundation_block
+    parameters:
+      top_level: -ground_drop
+  - name: pole
+    item: tram_pole_bracket
+    parameters:
+      height: contact_height + hanger + 0.5 m + ground_drop
+      reach: wire_offset
+    attach:
+      to: foundation.top
+      point: base
+  - name: hanger
+    item: insulator_simple
+    parameters:
+      length: hanger
+    attach:
+      to: pole.hanger
+      point: base
+licence: CC0-1.0
+attribution: COYPU Builder project

@@ -14,25 +14,25 @@ from coypu_design.placement.item import DrawingMember, item_of, load_definition,
 CATALOGUE = resources.files("coypu_design.placement") / "catalogue"
 
 # The SHA-256 of each starter item's file bytes at the commit before the `drawing` member (a07a769). A change
-# to a catalogue file changes its identity, so these must not move by accident. T-286 redrew three of them on
-# purpose: a project keeps the definition it holds, by its hash, and gets the new one when it places it anew.
-# An item added since is not among them.
+# to a catalogue file changes its identity, so these must not move by accident. T-286 and T-300 redrew the
+# marked ones on purpose: a project keeps the definition it holds, by its hash, and gets the new one when it
+# places it anew. An item added since is not among them.
 HASHES_BEFORE_DRAWING = {
     "barrier_arm.yaml": "609a24544f64543d8d5e2c0ea87a9eca8a4baaa4b46deb99a03ba5d5ca92dd4c",
     "bench.yaml": "b6d63a9d27f95cddad576a85dc20a6fc82f2582bb9d90a0c1e62147f26966be2",  # T-286
     "bollard.yaml": "aaae6715686353ca048a78269a893606b368705de7b5fbe1cb48ffd60493fe6c",  # T-286
-    "cantilever_simple.yaml": "1a9e5c27d693ffe1c1c1517fddfc3e3a0256143aea1a68eb557ffdfa88bd1dbf",
-    "catenary_mast_assembly.yaml": "a5cd8baeb86c2bcbb27ddafc1890f28b0278e73c139f7cafdd50e846040e7268",
+    "cantilever_simple.yaml": "8e752930ff342759d5b1e114c77d73015fce7a3be00b2913857f3f673b3d96de",  # T-300
+    "catenary_mast_assembly.yaml": "126235c9244b880074d0783e1b28b461b4ca399cb7cc91dcf0ff64ecc7c57762",
     "catenary_mast_h.yaml": "7915383bd91f2cf426f5ba13ab873e77a3191a29f97e31eb430ef86dbf5ad5aa",
     "contact_wire.yaml": "7035ace62d862ef3895601b27ee49de25f2d3828dfb76dc5cb7355a15b10d861",
     "crossing_deck.yaml": "cfdbbf797bdeb537ca66388329e326d9f47e62b8f61a0f546ee8249b1b3a367f",
     "fence_panel.yaml": "21fc0425225086c158bf3141f0907432787d07c9c552b734257bb47a55f5af12",  # T-286
-    "foundation_block.yaml": "80390f085c404bf0612fb5e6c26f3fc3ecb0c0288fa3c54f386d368094532178",
+    "foundation_block.yaml": "3c283e191f54e3617e0800cd26606055a29af06cd3c5c92366b97f3740feb167",  # T-300
     "insulator_simple.yaml": "d1a587f0ab75cb86f49bcff80e50ea15ffe7b2bb3cca22e319dda459d7a38ecf",
     "platform_edge_block.yaml": "c818f278d02c17e23e05c9e2610dcfe71ce9ed0975be7fde8c13eb81b56f6a15",
     "platform_section.yaml": "5ae1c5c060e969ed0fbe40be0bebf3ea417744fe3ed96ece0bbed3159aa02e30",
     "signal_post.yaml": "ac7b2cbb0e2f4ee5bfdaf6cf1251fe91c663fd08fce8544350b192a87bb4d1b9",
-    "tram_pole_bracket.yaml": "267d752d66d4e8b07783e16a3539f6f7a1c340f5ec66ee8f8ab73524cea83639",
+    "tram_pole_bracket.yaml": "f29e3f8f28857f3b2295e4021f0e61535a8519ef72a3281ed32f6ae8e1c4d5dd",  # T-300
     "tree_simple.yaml": "28f3b53cfeefa9c06eeabe6b3a3f0a3c2d39d609b183742c079af505f0cb0a76",
     "trolleybus_pole.yaml": "b11b79d3406f8882ba29a3f1670e4d38a15e8a6d160a0a49333ca36a02d61700",
 }

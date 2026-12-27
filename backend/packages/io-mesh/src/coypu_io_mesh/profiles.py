@@ -27,6 +27,9 @@ class Profile:
     name: str
     points: np.ndarray  # (k, 2) float64, (y, z)
     closed: bool
+    round: bool = False
+    """Shaded round over its corners, with one normal per point (the track's rails and ballast). Otherwise a
+    corner that turns by more than `sweep.CREASE_DEG` is sharp: its two edges have flat faces (T-300)."""
 
 
 def _rail_silhouette(rail_height_m: float) -> np.ndarray:
@@ -67,7 +70,10 @@ def rail_profile(gauge_mm: float, rail_height_m: float = DEFAULT_RAIL_HEIGHT_M) 
     center = (gauge_mm / 1000.0 + RAIL_HEAD_WIDTH_M) / 2.0
     left = silhouette + np.array([center, 0.0])
     right = silhouette + np.array([-center, 0.0])
-    return Profile("rail_left", left, closed=True), Profile("rail_right", right, closed=True)
+    return (
+        Profile("rail_left", left, closed=True, round=True),
+        Profile("rail_right", right, closed=True, round=True),
+    )
 
 
 _WEB_HALF_M = 0.008
@@ -158,8 +164,8 @@ def typed_rail_profile(
     left = _grooved(height, head, foot) if kind == GROOVED else _flat_bottom(height, head, foot)
     centre = rail_centre_m(gauge_mm, head)
     return (
-        Profile("rail_left", left + np.array([centre, 0.0]), closed=True),
-        Profile("rail_right", _mirrored(left) + np.array([-centre, 0.0]), closed=True),
+        Profile("rail_left", left + np.array([centre, 0.0]), closed=True, round=True),
+        Profile("rail_right", _mirrored(left) + np.array([-centre, 0.0]), closed=True, round=True),
     )
 
 
@@ -187,4 +193,4 @@ def ballast_profile(
         ],
         dtype=np.float64,
     )
-    return Profile("ballast", points, closed=True)
+    return Profile("ballast", points, closed=True, round=True)

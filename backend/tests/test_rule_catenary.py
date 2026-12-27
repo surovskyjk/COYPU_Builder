@@ -12,11 +12,15 @@ from __future__ import annotations
 import math
 import statistics
 import time
+from functools import cache
 from importlib import resources
 
 import numpy as np
 import pytest
 
+from coypu_design.placement.assembly import flatten_full, load_any
+from coypu_design.placement.item import Item
+from coypu_design.placement.pose import as_matrix, lrs_pose
 from coypu_design.systems import RuleInputs, RuleSpec, TrackRange, load_layout, run_rule, wires
 from coypu_design.systems.layout import RANGE_TOO_SHORT, RuleError
 from coypu_kernel.lrs import frames, project_xy
@@ -316,3 +320,92 @@ def test_every_mast_and_wire_stands_on_the_frames_of_its_station():
         assert float(np.dot(support[:2] - fr.origin[0, :2], across)) == pytest.approx(
             spec.placement.y, abs=1e-9
         )
+
+
+# --- T-300: the wires hang on their masts -------------------------------------------------------------------
+
+
+@cache
+def _catalogue():
+    folder = resources.files("coypu_design.placement") / "catalogue"
+    loaded = [load_any(path.read_bytes().decode("utf-8"), source=path.name) for path in folder.iterdir()]
+    return {d.name: d for d in loaded}
+
+
+@cache
+def _attach_points(ref: str, given: tuple) -> dict:
+    library, parameters = _catalogue(), dict(given)
+    definition = library[ref]
+    if isinstance(definition, Item):
+        return definition.resolve(parameters).attach_points
+    return flatten_full(
+        definition, parameters, lambda _kind, ref: (library[ref].sha256, library[ref])
+    ).attach_points
+
+
+def _world(alignment, spec, name: str) -> np.ndarray:
+    """Where the attach point `name` of a placed object is, in project coordinates."""
+    points = _attach_points(spec.ref, spec.parameters)
+    return (lrs_pose(alignment, spec.placement, "level") @ as_matrix(points[name]))[:3, 3]
+
+
+@pytest.mark.parametrize("side", [1, -1])
+@pytest.mark.parametrize("height", [5.0, 6.2])
+@pytest.mark.parametrize("offset", [2.5, 3.0, 7.0])
+@pytest.mark.parametrize(
+    ("rule", "held"),
+    [("example_catenary", "cantilever.contact"), ("example_tram_catenary", "hanger.end")],
+)
+def test_the_contact_wire_meets_the_arm_of_every_mast(rule, held, offset, height, side):
+    """At three offsets, two heights and both sides, on straights and a curve: each wire starts and ends
+    within 1 mm of the end of its masts' arms, and the messenger within 1 mm of the end of their stays."""
+    library = _catalogue()
+    layout = _example(rule)
+    alignment = bend_design()[1].alignment
+    roles = {
+        role: frozenset(parameter.name for parameter in library[ref].parameters)
+        for role, ref in layout.places.items()
+    }
+    run = run_rule(
+        layout,
+        RuleInputs(
+            RuleSpec("r", (TrackRange("d", 0.0, 800.0),), side=side),
+            {"d": alignment},
+            {"d": layout.mode},
+            PACK_LIMITS,
+            {"mast_offset": offset, "contact_height": height, "ground_drop": 0.9},
+            role_parameters=roles,
+        ),
+    )
+    pairs = [("wire", held)]
+    if "messenger" in layout.places:
+        pairs.append(("messenger", "cantilever.messenger"))
+    masts = [key for key in run.slots if key.startswith("mast@")]
+    assert len(masts) > 5
+    for role, arm in pairs:
+        for k in range(len(masts) - 1):
+            wire = run.slots[f"{role}@d:{k}"]
+            for end, mast in (("start", k), ("end", k + 1)):
+                gap = _world(alignment, wire, end) - _world(alignment, run.slots[f"mast@d:{mast}"], arm)
+                assert np.linalg.norm(gap) <= 1e-3, (role, k, end)
+    for key in masts:
+        top = _world(alignment, run.slots[key], "foundation.top")
+        rail = frames(alignment, np.array([run.slots[key].placement.s])).origin[0, 2]
+        assert top[2] - rail == pytest.approx(-0.9, abs=1e-9)
+
+
+def test_the_droppers_run_from_the_contact_wire_to_the_messenger():
+    """Each dropper of a span that rises 0.4 m stands on the contact wire and ends on the messenger."""
+    length, rise, system = 48.0, 0.4, 1.4
+    item = _catalogue()["catenary_messenger_wire"]
+    resolved = item.resolve({"length": length, "rise": rise, "system_height": system})
+    sweep, *droppers = resolved.primitives
+    path = np.array(sweep.path)
+    sag = min(system / 2.0, length / 60.0)
+    f = path[:, 0] / length
+    assert np.allclose(path[:, 2], system + rise * f - 4.0 * sag * f * (1.0 - f), atol=1e-12)
+    assert len(droppers) == 7
+    for dropper in droppers:
+        x, _y, z = as_matrix(dropper.transform)[:3, 3]
+        assert z == pytest.approx(rise * x / length, abs=1e-12)
+        assert z + dropper.height == pytest.approx(np.interp(x, path[:, 0], path[:, 2]), abs=1e-12)

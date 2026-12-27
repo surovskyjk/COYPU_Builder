@@ -52,6 +52,10 @@ rules:
     wbs: "5"
   - match: {item: contact_wire}
     wbs: "5"
+  - match: {item: catenary_messenger_wire}
+    wbs: "5"
+  - match: {item: tram_pole_assembly}
+    wbs: "5"
   - match: {item: insulator_simple}
     wbs: "5"
   - match: {item: tram_pole_bracket}

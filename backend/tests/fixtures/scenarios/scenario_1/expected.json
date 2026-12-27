@@ -8,6 +8,7 @@
     "designs": 6,
     "generated_by_item": {
       "catenary_mast_assembly": 215,
+      "catenary_messenger_wire": 213,
       "contact_wire": 213,
       "platform_section": 2,
       "signal_post": 10
@@ -23,6 +24,7 @@
       "IfcBridgePart/FOUNDATION": 2,
       "IfcBridgePart/PIER": 2,
       "IfcBuildingElementProxy/ELEMENT": 2,
+      "IfcCableCarrierSegment/CATENARYWIRE": 213,
       "IfcCableSegment/CONTACTWIRESEGMENT": 213,
       "IfcColumn/COLUMN": 215,
       "IfcColumn/PIERSTEM": 8,
@@ -39,7 +41,7 @@
       "IfcMember/MEMBER": 215,
       "IfcRail/BLADE": 10,
       "IfcRail/CHECKRAIL": 10,
-      "IfcRail/RAIL": 142,
+      "IfcRail/RAIL": 150,
       "IfcRail/STOCKRAIL": 10,
       "IfcRail/USERDEFINED": 20,
       "IfcRailway/None": 1,
@@ -65,9 +67,9 @@
     "unplaced_labels": 35
   },
   "money": {
-    "comparison_delta": "1175937.80",
-    "estimate_base": "10856123.89",
-    "estimate_variant_b": "12032061.69"
+    "comparison_delta": "1175937.81",
+    "estimate_base": "11353935.61",
+    "estimate_variant_b": "12529873.42"
   },
   "totals": {
     "cut_m3": 109616.34882072195,

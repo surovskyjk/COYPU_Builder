@@ -21,6 +21,7 @@ from fixtures.synthetic.placement import call, instance_rows, kralupy, ok, saved
 
 SPACING_TABLE = [{"radius_min_m": 0.0, "spacing_m": 40.0}, {"radius_min_m": 1000.0, "spacing_m": 60.0}]
 OFFSET_Y = 3.5
+GROUND_DROP = 0.6  # m, the default of `catenary_mast_assembly`
 FOLLOW_BUDGET_MS = 300.0
 START_OFFSET = 1000.5  # the array starts inside the edit's span, so the follow moves every station
 EDITED_PI = 4  # a curve PI of the Kralupy design; moving it 40 m west changes the length by about -2.7 m
@@ -183,7 +184,8 @@ async def test_masts_follow_a_pi_edit_keep_their_guids_and_undo_restores_the_fil
 
 async def test_the_wire_transforms_put_each_mast_where_the_frames_say(tmp_path):
     """The instance transforms on the wire (float32, Godot axes, relative to the base point) put the
-    foundation of each mast where the frames put its station, to float32's resolution."""
+    foundation of each mast where the frames put its station, at the mast's `ground_drop` below the rail, to
+    float32's resolution."""
     session, _path, design_id, generator_id, _fences = await _scene(tmp_path)
     project = session.project
     alignment = placement_scene.alignment_of(project, design_id)
@@ -208,7 +210,7 @@ async def test_the_wire_transforms_put_each_mast_where_the_frames_say(tmp_path):
     assert foundation is not None
     ids, block = foundation
     expected = _expected_poses(alignment, [by_object[i] for i in ids], OFFSET_Y) - base
-    godot = np.column_stack([expected[:, 0], expected[:, 2], -expected[:, 1]])
+    godot = np.column_stack([expected[:, 0], expected[:, 2] - GROUND_DROP, -expected[:, 1]])
     assert np.max(np.abs(block[:, :, 3] - godot)) <= 5e-3
 
 

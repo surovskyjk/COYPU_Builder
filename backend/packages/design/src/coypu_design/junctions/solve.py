@@ -459,6 +459,21 @@ def _leg_through(
         zone.append(_add(parts, comp.RailRequest("through", key, leg, offset, u0, u1)))
 
 
+def _track_through(parts: _Parts, specs: list[_TurnoutSpec], g: float) -> None:
+    """The plain rails of each track of a crossover where none of its turnouts lies: with them, a track's
+    rails cover the junction's whole extent."""
+    elements = {spec.track_key: spec.element for spec in specs}
+    for key, e in elements.items():
+        starts = [(float(e.ell(x.s_start)), x.direction * x.track_reach) for x in specs if x.track_key == key]
+        covered = sorted((min(u, u + reach), max(u, u + reach)) for u, reach in starts)
+        at = 0.0
+        for lo, hi in [*covered, (e.path.length, e.path.length)]:
+            if lo - at > 1e-6:
+                for offset in (-g / 2.0, g / 2.0):
+                    _add(parts, comp.RailRequest("through", key, e.path, offset, at, lo))
+            at = max(at, hi)
+
+
 def _finish_components(
     family: JunctionFamily, parts: _Parts, to_lrs, zones: list[Zone] | None = None
 ) -> JunctionComponents:
@@ -862,7 +877,6 @@ def _solve_crossover(
     _leg_through(
         parts, CONNECTING, leg1.path, g, leg1.reach_from, leg1.path.length - leg1.reach_to, to_lrs, middle
     )
-    zones = list(parts.zones)
     if leg2 is not None:
         _leg_through(
             parts,
@@ -874,16 +888,10 @@ def _solve_crossover(
             to_lrs,
             middle,
         )
-        for e, key in ((element, main.id), (second_element, second.id)):
-            ell_lo, ell_hi = a + b, e.path.length - (a + b)
-            if ell_hi - ell_lo > 1e-9:
-                for offset in (-g / 2.0, g / 2.0):
-                    middle.append(
-                        _add(parts, comp.RailRequest("through", key, e.path, offset, ell_lo, ell_hi))
-                    )
         crossing_node = _scissors_crossing(turnout, leg1, leg2, main, element, parts, middle)
         nodes.append(crossing_node)
-        zones = [Zone(main_lo, main_hi, tuple(range(len(parts.rails))))]
+    _track_through(parts, specs, g)
+    zones = [Zone(main_lo, main_hi, tuple(range(len(parts.rails))))]
     components = _finish_components(turnout, parts, to_lrs, zones)
     extent = ((main.id, main_lo, main_hi), (second.id, sec_lo, sec_hi))
     paths = [leg.path for leg in (leg1, leg2) if leg is not None]
