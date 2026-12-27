@@ -27,7 +27,7 @@ at the file again, so the next save silently overwrote the new file. The user as
 - `client/tools/capture/`: two poses in `scenario.gd` and a scenario
 - `client/locale/`, `docs/adr/0014-document-schema-2.md`, `docs/data-contracts/project-file.md`, `docs/protocol/`, `docs/mcp.md`,
   the manual's chapter 3 in both languages
-- `backend/packages/mcp/src/coypu_mcp/tools.py` (the description of `project_save`), `tools/strings_allow.txt`, `client/README.md`
+- `backend/packages/mcp/src/coypu_mcp/tools.py` (the description of `project_save`) with its pinned text in `backend/tests/test_mcp_generated_tools.py`, `tools/strings_allow.txt`, `client/README.md`
 
 ## Contract
 

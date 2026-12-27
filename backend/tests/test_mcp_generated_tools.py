@@ -87,7 +87,8 @@ OLD_TABLE: dict[str, tuple[bool, str]] = {
     ),
     "project_save": (
         True,
-        "Save the open project to a .coypub file: its own file, or a new path given as absolute.",
+        "Save the open project to a .coypub file: its own file, or a new path given as absolute. A file that "
+        "another program replaced meanwhile is not overwritten: ask the user before you pass `overwrite`.",
     ),
     "import_run": (
         True,
