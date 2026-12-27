@@ -31,6 +31,8 @@ var _has_forces := false
 ## Where the run lies on the clock (T-295): it starts at `_start` of a clock `_span` long. An unshifted run is its own clock.
 var _start := 0.0
 var _span := -1.0
+var _top_speed := -1.0
+var _top_force := -1.0
 
 
 static func from_envelope(envelope: IpcEnvelope) -> RunTable:
@@ -219,6 +221,34 @@ func traction_at(t: float) -> float:
 	if not _has_forces or (is_shifted() and not is_under_way(t)):
 		return 0.0
 	return _sample(_traction, t)
+
+
+## The braking force's column, as the run carries it; 0.0 when the run has no force data.
+func braking_at(t: float) -> float:
+	if not _has_forces or (is_shifted() and not is_under_way(t)):
+		return 0.0
+	return _sample(_braking, t)
+
+
+## The run's greatest speed, in m/s (T-327: how far a speed dial reaches).
+func top_speed() -> float:
+	if _top_speed < 0.0:
+		_top_speed = _greatest(_speed)
+	return _top_speed
+
+
+## The greatest force of the run, driving or braking, in kN; 0.0 without force data.
+func top_force() -> float:
+	if _top_force < 0.0:
+		_top_force = maxf(_greatest(_traction), _greatest(_braking))
+	return _top_force
+
+
+static func _greatest(column: PackedFloat32Array) -> float:
+	var most := 0.0
+	for value in column:
+		most = maxf(most, absf(value))
+	return most
 
 
 ## During a dwell the source column is flat and speed is zero — lerping two equal-ish neighbouring rows

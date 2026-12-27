@@ -136,7 +136,7 @@ Decision 4 is replaced by §3 here.
 ### 4. Review tools (D16)
 
 - **The wrist panel** (left hand), a `SubViewport` on a quad, pointed at with the right hand's ray: play and
-  pause, speed, a station jump, the viewpoint (cab, walk, table), the tools (measure, markup), and leave VR. Since
+  pause, speed, a station jump, the viewpoint (cab, in front, walk, table), the tools (measure, markup), and leave VR. Since
   T-313 it has pages, a list of the line's places, and can stand in the room; its targets are at least 2.5° wide and
   its text 1.0° high. For a left-handed user the two hands swap. Since T-328 a page holds the map and the live figures, the
   same as the desktop's card (`coypu_navigation`): the map is drawn flat, 30 times a second and only while it is seen, and a
@@ -144,6 +144,9 @@ Decision 4 is replaced by §3 here.
   calls the same APIs the desktop does: `PlaybackController`, the camera rigs, the review commands. Its texts go
   through `tr()` and its numbers through `Fmt` (ADR 0019).
 - **Cab ride**: the XR origin rides the lead car at the cab's eye point. The head moves freely from there.
+  Since T-327 the cab is drawn round the head: its fittings by at most 25 draw calls and 60 000 triangles, the car's inside by 2 and 90 000, for the
+  car one is in and its neighbours alone. The pointing hand's trigger presses the keys of the desk.
+- **In front**: the same ride from a point ahead of the lead car, with nothing of the train in view (T-327).
 - **Walkthrough**: teleport with an arc to valid ground, and snap turns. Valid ground is found by ray casts
   against collision built from the displayed terrain tiles and the nearby track, corridor and structure meshes.
   That collision is built from data the backend sent, as the heightfield mesh is (ADR 0007), and is used for

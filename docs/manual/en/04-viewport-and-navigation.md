@@ -2,7 +2,7 @@
 
 [Contents](index.md) · [Česky](../cs/04-viewport-and-navigation.md)
 
-This chapter describes the parts of the window, the three cameras, the view modes and the **Settings**
+This chapter describes the parts of the window, the four cameras, the view modes and the **Settings**
 window. The screenshots show the default **Engineering** interface style.
 
 ## The parts of the window
@@ -45,7 +45,7 @@ The **Home** tab:
 | **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
 | **Import** | **References** | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
 | **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
-| **View** | **Orbit**, **Wayside**, **Cab** | **1**, **2**, **3** | [Cameras](#the-three-cameras) |
+| **View** | **Orbit**, **Wayside**, **Cab**, **In front** | **1**, **2**, **3**, **4** | [Cameras](#the-four-cameras) |
 | **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
 | **View** | **Source boundaries** | **B** | [Chapter 6](06-terrain-and-imagery.md#source-boundaries) |
 | **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
@@ -96,9 +96,9 @@ With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **B
 [chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **Details ▸** opens further rows, such as
 internal identifiers; **Details ▾** closes them again.
 
-## The three cameras
+## The four cameras
 
-Choose the camera with the buttons in the **View** group or with the keys **1**, **2** and **3**. All three
+Choose the camera with the buttons in the **View** group or with the keys **1**, **2**, **3** and **4**. All four
 follow the train of the run; without a run, only **Orbit** is useful.
 
 ### Orbit (1)
@@ -124,10 +124,47 @@ the line.
 
 ### Cab (3)
 
-The driver's view from the leading vehicle: 1.6 m above its floor, near its front end. The view tilts with
-the vehicle, so you see the cant in curves.
+You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams, trolleybuses, buses and service cars
+each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
+you see the cant in curves. Drag with the left button to look around. The mouse wheel leans you
+in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
 
-![The Cab camera: the track ahead, seen from the leading vehicle](../img/04-cab.png)
+![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
+
+**The driver's display** shows the values of the run at the train's place:
+
+- the speed on a dial, with the permitted speed as a mark on its edge;
+- the distance to what comes next: a lower permitted speed, or the next stop;
+- a strip of the 4 km ahead with the gradients, the changes of the permitted speed and the stops;
+- the chainage, the gradient and the time of the run, or the plan's time when an operating plan is played.
+
+The permitted speed is there only when speeds are computed for the design the run was computed for, for the same speed
+category, and nothing has changed since. Otherwise the display says that there is none. The gauges show the tractive and
+braking force, when the run has forces, and the acceleration. The display is an illustration of what a driver
+sees. It is not a certified display, and it is no proof of what a real one would show.
+
+**The keys on the desk** work with a click. Point at a key to read its name and its position; each click moves it on
+by one:
+
+| Key | Positions |
+|---|---|
+| **Headlights** | off, dimmed, full |
+| **Cab light** | off, on |
+| **Wipers** | off, slow, fast |
+| **Sun blind** | up, a little down, half down |
+| **Display** | three steps of brightness |
+
+Builder plays a run that is already computed. The power and brake lever therefore moves with the run and cannot be
+moved by hand, and the emergency brake, the direction switch, the pedal and the radio are there only to be seen. The
+head lamps light the track in the evening; by day you see no difference from the seat. A road vehicle has a steering
+wheel, the driver's display and the keys, but no gauges, radio or list of stops.
+
+### In front (4)
+
+The view from a point 1.5 m in front of the train, 1.6 m above its floor. Nothing of the train is in the picture. Drag
+to look around; **F** looks ahead again.
+
+![The camera in front of the train: the track with nothing in the way](../img/04-front.png)
 
 ## The right-click ring
 

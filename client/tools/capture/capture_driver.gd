@@ -6429,6 +6429,8 @@ static func _mode_of(camera: String) -> CameraManager.Mode:
 			return CameraManager.Mode.WAYSIDE
 		"cab":
 			return CameraManager.Mode.CAB
+		"front":
+			return CameraManager.Mode.FRONT
 		_:
 			return CameraManager.Mode.ORBIT
 

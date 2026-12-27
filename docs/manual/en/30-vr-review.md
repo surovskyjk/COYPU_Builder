@@ -130,7 +130,7 @@ hands swap, X with A and Y with B; only the menu button stays on the left contro
 
 | Hand | Button | When | What it does |
 |---|---|---|---|
-| Right controller | Trigger | always | Presses the button the ray points at. |
+| Right controller | Trigger | always | Presses the button or the key on the desk that the ray points at. |
 | Right controller | Trigger | while **Measure** is on | Sets a point of the measurement. |
 | Right controller | Trigger | while **Markup** is on | Places a markup where the ray points. |
 | Right controller | Stick, forward | walking | Forward shows where you will stand; let go to move there. |
@@ -181,7 +181,7 @@ press **Y** to open it and keep it open. **Y** closes a panel you see, however y
 on it show through walls and hills. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
 are free; **To the wrist** takes it back. It has five pages:
 
-- **Go**: **Cab**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
+- **Go**: **Cab**, **In front**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
   there: the start, the stops, the bridges and other structures, and the junctions, in the order of their
   chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
   there; in the walk you stand beside the track; at the table the model does.
@@ -196,7 +196,7 @@ are free; **To the wrist** takes it back. It has five pages:
 - **Help**: the buttons of the mode you are in, in words, and **Show me how** and **Take the tour** again.
 
 **Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
-**Cab** needs a run with a trainset, loaded on the desktop.
+**Cab** and **In front** need a run with a trainset, loaded on the desktop.
 
 ![The panel's Go page: cab, walk and table, the places of the line, and playback](../img/30-vr-panel.png)
 
@@ -207,8 +207,15 @@ are free; **To the wrist** takes it back. It has five pages:
 **Cab** puts you in the driver's place of the run's leading car, at the same eye point as the desktop's cab
 camera. You ride with the car: its curves, its cant and its grade are shown as they are, and the edges of the
 view darken while the train speeds up or slows down. Your head moves freely in the cab. **Recentre** brings your
-eyes back to the eye point, facing the way the train runs. The stick turns you in your seat. The car's own body
-is not drawn around you, as in the desktop's cab view.
+eyes back to the eye point, facing the way the train runs. The stick turns you in your seat. The cab
+is drawn around you at its real size, with the driver's display and the gauges of [chapter 4](04-viewport-and-navigation.md#cab-3).
+
+The five keys on the desk work with the ray: point at a key, read its name above it, and pull the trigger. They are the
+headlights, the cab light, the wipers, the sun blind and the brightness of the display. The lever follows the run and
+cannot be moved.
+
+**In front** has you ride 1.5 m in front of the train, with nothing between you and the line. The rest is as in the
+cab.
 
 ## Walking along the line
 

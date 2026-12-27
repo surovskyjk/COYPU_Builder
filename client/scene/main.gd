@@ -336,6 +336,7 @@ func _ready() -> void:
 	EventBus.source_list_changed.connect(_on_basemaps_changed)
 	_on_basemaps_changed()
 	_camera_manager.mode_changed.connect(_on_camera_mode_changed)
+	wire_cab_ride()
 	wire_diagnostics(_corridor, _shell)
 	_alignment_editor = AlignmentEditor.new()
 	add_child(_alignment_editor)
@@ -485,6 +486,28 @@ func _apply_look() -> void:
 	sync_coverage(_world as SubViewport)
 
 
+var _cab_ride: CabRide
+
+
+## The driver's cab and the cars' insides (T-327): drawn while the view's camera is in the train. The mouse works the desk except in VR and while a
+## camera path is previewed or written.
+func wire_cab_ride() -> void:
+	var in_path := func() -> bool: return is_instance_valid(_path_camera)
+	_cab_ride = CabRide.new()
+	_world_node.add_child(_cab_ride)
+	_cab_ride.setup(func() -> Camera3D: return _path_camera if in_path.call() else view_camera(),
+		func() -> bool:
+			if in_path.call():
+				return false
+			return _xr.rig().mode == XrRig.Mode.CAB if _xr != null and _xr.is_in_vr() else _camera_manager.mode() == CameraManager.Mode.CAB,
+		func() -> bool: return _xr == null or not _xr.is_in_vr(),
+		Callable(Backend, "request"))
+
+
+func cab_ride() -> CabRide:
+	return _cab_ride
+
+
 ## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the end of the Home tab's View group. With `mock`
 ## (`--xr-mock`), the scripted XR interface is registered first, with its session running, so VR renders without a headset. While in
 ## VR the terrain and the context choose their tiles from the headset's camera.
@@ -496,6 +519,7 @@ func wire_xr(mock: bool) -> void:
 	_xr.name = "XrSession"
 	add_child(_xr)
 	_xr.setup(_camera_manager, _world as SubViewport, _world_node, _shell.settings(), _shell.view_container())
+	_xr.rig().set_desk(_cab_ride)
 	_xr.entered.connect(_follow_view_camera)
 	_xr.left.connect(_follow_view_camera)
 	var group := XrRibbonGroup.new()
@@ -2197,6 +2221,8 @@ func _bind_playback(table: AlignmentTable, run: RunTable, node: TrainsetNode, pl
 	_playback.set_plan(plan)
 	_playback.bind(table, run, node, _timeline)
 	_camera_manager.bind_subject(node, _playback)
+	if _cab_ride != null:
+		_cab_ride.bind(node, _playback, table)
 	_shell.bind_playback(_playback)
 	if _xr != null:
 		_xr.bind_subject(node, _playback, table)
