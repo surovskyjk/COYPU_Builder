@@ -23,11 +23,14 @@ import hashlib
 import json
 import math
 from collections import Counter
-from collections.abc import Container, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from typing import Any, Final
 
+import numpy as np
+
 from coypu_design.message_keys import MESSAGES
+from coypu_design.sections.rows import Rows, Value, evaluate_rows
 from coypu_design.sources import Source, read_sources, unknown_key, unknown_message
 from coypu_design.track.types import TYPE_PARAMETERS, TYPE_VALUES, type_name, type_options
 from coypu_kernel.messages import MessageError, keyed, render
@@ -65,6 +68,15 @@ class SectionError(ValueError):
     reads."""
 
 
+class SectionMessageError(SectionError):
+    """A `SectionError` with a key (ADR 0019): `key` names the sentence, `message_args` are its raw values."""
+
+    def __init__(self, key: str, **args: Any) -> None:
+        super().__init__(render(MESSAGES, key, args))
+        self.key = key
+        self.message_args = args
+
+
 LOAD_ERRORS: Final = (ParamsError, SectionError)
 """What loading a section file raises when it refuses the file, so a caller outside `design` (the server's
 catalogue) can list the file with its sentence without importing `coypu_params` itself."""
@@ -76,12 +88,20 @@ LENGTH_NAME: Final = "length"
 CANT_SIDE: Final = "cant_side"
 CURVE_SIDE: Final = "curve_side"
 CANT_M: Final = "cant_m"
-STATION_NAMES: Final = (CANT_SIDE, CURVE_SIDE, CANT_M)
+CURVE_RADIUS: Final = "curve_radius"
+OTHER_CURVE_SIDE: Final = "other_curve_side"
+OTHER_CURVE_RADIUS: Final = "other_curve_radius"
+OTHER_NAMES: Final = (OTHER_CURVE_SIDE, OTHER_CURVE_RADIUS)
+STATION_NAMES: Final = (CANT_SIDE, CURVE_SIDE, CANT_M, CURVE_RADIUS, *OTHER_NAMES)
 """The station variables (T-262): read-only names every expression of a section reads at the evaluated
 station. `cant_side` is +1 where the left rail is higher, -1 where the right one is, 0 with no cant;
 `curve_side` +1 in a left-hand curve or its transition, -1 in a right-hand one, 0 on a straight; `cant_m`
-the applied cant in metres, signed as `cant_side`. At load, and wherever no station is given, all three are
-0, as on a straight with no cant."""
+the applied cant in metres, signed as `cant_side`; `curve_radius` the radius at the station in metres (T-320),
+0 where `curve_side` is. `other_curve_side` and `other_curve_radius` are the same two of the section's
+`other_track`, where the section line passes it, seen along the section's own track; where there is none, they
+are the own track's. At load, and wherever no station is given, all are 0, as on a straight with no cant. In a
+section whose other track lies on `either` side the sides are turned with it: they are what they would be with
+the other track on the left, the side the section is written for (T-320)."""
 
 
 class SectionDefinitionError(DefinitionError):
@@ -142,6 +162,30 @@ class MeetDef:
 
 
 @dataclass(frozen=True)
+class FallDef:
+    """The level a point's line runs down to (T-320): that of point `point` of a component that is on one side
+    only. Where the point before lies no higher, the point lies on it. The next point of the component lies
+    level with it, or on it where the line has already gone further out: at its own offset from the axis, or
+    the share `back` of the way from there to the point the line starts at. The points after those keep their
+    distance from the next one."""
+
+    component: str
+    point: int
+    back: Expr | None = None
+
+
+@dataclass(frozen=True)
+class TiltDef:
+    """The share of the track plane's roll that the line from the component's previous point to this one takes
+    (T-320): `rising` on the side where the plane rises outward, `falling` where it falls. 0 keeps the line as
+    it lies without cant, 1 turns it with the plane. The points after it follow it, and turn with the
+    plane."""
+
+    rising: Expr
+    falling: Expr
+
+
+@dataclass(frozen=True)
 class PointDef:
     """A point of a component: its offsets from the component's attach point, measured outward from the axis
     (`dx`) and up (`dy`), and the targets that may replace them (T-260). With `extend_to`, the offsets give
@@ -149,7 +193,9 @@ class PointDef:
     where that line meets the link's (T-303). With `moves_with`, the offsets hold on a track without cant, and
     where the cant carries the named point outward the point moves by as much (T-317). With `meets`, the point
     lies on the named one, and the offsets hold where the two tracks lie level: so the formations of two
-    tracks share one ridge at any difference of their levels (T-317)."""
+    tracks share one ridge at any difference of their levels (T-317). With `tilt`, the line up to the point
+    turns with the track plane by a share only, and with `falls_to` it ends at the level of another point
+    (T-320)."""
 
     code: str | None
     dx: Expr
@@ -159,6 +205,8 @@ class PointDef:
     extend_to: ExtendDef | None = None
     moves_with: MoveDef | None = None
     meets: MeetDef | None = None
+    tilt: TiltDef | None = None
+    falls_to: FallDef | None = None
 
 
 @dataclass(frozen=True)
@@ -174,6 +222,13 @@ class LinkDef:
 
 @dataclass(frozen=True)
 class ComponentDef:
+    """A component of the section. With `ends_at` (T-320) it is laid only where its line lies above the lines
+    of the named components: from its first point, or from where it comes out above them, outward to where it
+    first meets one of them. Its points beyond an end lie on that end, those of a line that is nowhere above
+    them on its last point, and a link left without a length is not laid. Every line is taken as it runs
+    before any of them is cut, so two beds may each end on the other. The points of all of them run
+    outward."""
+
     id: str
     side: str
     attach: str
@@ -181,6 +236,7 @@ class ComponentDef:
     target: str | None
     points: tuple[PointDef, ...]
     links: tuple[LinkDef, ...]
+    ends_at: tuple[str, ...] = ()
 
     @property
     def sides(self) -> tuple[int, ...]:
@@ -310,6 +366,8 @@ class Section:
     reads none is resolved once per region, as before."""
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its parameters' values come from (T-266, ADR 0030), by parameter name."""
+    ease: tuple[tuple[str, Expr], ...] = ()
+    """The parameters whose steps along the track are spread over a length, with it (T-320)."""
 
     def sides(self, component: ComponentDef, mirror: int) -> tuple[int, ...]:
         """The instances of a component as the sweep places them: its own sides, or, with `mirror` -1, the
@@ -422,22 +480,83 @@ class ComponentValues:
     dx_min: tuple[float, ...] = ()
     dx_max: tuple[float, ...] = ()
     hidden: tuple[int, ...] = ()  # T-317: the links whose `when` is 0
+    when: tuple[tuple[int, np.ndarray], ...] = ()  # T-320: the links whose `when` differs between the rows
+    tilt: tuple[tuple[float, float], ...] = ()  # T-320: per point with a `tilt`, its rising and falling share
+    back: tuple[float, ...] = ()  # T-320: per point with `falls_to`, its share `back`
 
 
 @dataclass(frozen=True)
 class SectionValues:
-    """A section's parameters resolved to SI numbers, and its geometry in numbers."""
+    """A section's parameters resolved to SI numbers, and its geometry in numbers. Resolved for many stations
+    at once (`RowResolver`), a number that differs between them is an array with one for each; `split_rows`
+    divides the stations so that the links they lay are the same, and `split_daylight` so that their daylight
+    is."""
 
     parameters: Mapping[str, float]
     components: tuple[ComponentValues, ...]
     daylight: DaylightValues | None
 
 
+def rows_of(values: SectionValues, rows: np.ndarray) -> SectionValues:
+    """`values` at `rows` only: each array becomes the array at them."""
+    return _mapped(values, lambda array: array[rows])
+
+
+def split_rows(values: SectionValues) -> list[tuple[np.ndarray | None, SectionValues]]:
+    """`values` divided into sets of rows that share the links they lay: the rows of each set (None for all of
+    them), and its values. The daylight's numbers may still differ in a set (`split_daylight`)."""
+    found = [when == 0.0 for c in values.components for _j, when in c.when]
+    if not found:
+        return [(None, values)]
+    sets = []
+    for rows in _alike(found):
+        kept = rows_of(values, rows)
+        components = tuple(
+            replace(c, hidden=tuple(sorted([*c.hidden, *(j for j, w in c.when if w[0] == 0.0)])), when=())
+            for c in kept.components
+        )
+        sets.append((rows, replace(kept, components=components)))
+    return sets
+
+
+def split_daylight(
+    values: DaylightValues, rows: np.ndarray
+) -> list[tuple[np.ndarray | None, DaylightValues]]:
+    """The places in `rows`, rows of `values`, that share a daylight rule (None for all of them), each with
+    the rule in plain numbers."""
+    found: list[np.ndarray] = []
+    _mapped(values, lambda array: found.append(array[rows]) or array)
+    if not found:
+        return [(None, values)]
+    return [(at, _mapped(values, lambda a, row=rows[at[0]]: float(a[row]))) for at in _alike(found)]
+
+
+def _alike(columns: Sequence[np.ndarray]) -> list[np.ndarray]:
+    """The rows that hold the same numbers in every column, set by set."""
+    table = np.column_stack(columns).astype(np.float64)
+    _, inverse = np.unique(table, axis=0, return_inverse=True)
+    return [np.nonzero(inverse.reshape(-1) == k)[0] for k in range(int(inverse.max(initial=-1)) + 1)]
+
+
+def _mapped(value: Any, change: Callable[[np.ndarray], Any]) -> Any:
+    """`value` (nested dataclasses, tuples and mappings of numbers) with `change` made to every array."""
+    if isinstance(value, np.ndarray):
+        return change(value)
+    if isinstance(value, tuple):
+        return tuple(_mapped(item, change) for item in value)
+    if isinstance(value, Mapping):
+        return {name: _mapped(item, change) for name, item in value.items()}
+    if is_dataclass(value):
+        return replace(value, **{f.name: _mapped(getattr(value, f.name), change) for f in fields(value)})
+    return value
+
+
 def _cut(text: str) -> str:
     return text if len(text) <= MESSAGE_LIMIT else text[:MESSAGE_LIMIT] + "…"
 
 
-def _dimension_name(dimension: Dimension) -> str:
+def dimension_name(dimension: Dimension) -> str:
+    """What a refusal calls a value of this dimension."""
     if dimension == LENGTH:
         return "a length"
     if dimension == DIMENSIONLESS:
@@ -511,6 +630,7 @@ class _Compiler:
         areas = self.areas(data.get("areas", []), components)
         quantities = self.quantities(data.get("quantities", {}), values)
         other_track = self.other_track(data.get("other_track"), components, values)
+        ease = self.ease(data.get("ease", {}), values, other_track)
         sources = self.sources(data.get("sources"), raw_parameters)
         return Section(
             name=data["name"],
@@ -529,7 +649,29 @@ class _Compiler:
             other_track=other_track,
             station_names=frozenset(self.station_names),
             sources=sources,
+            ease=ease,
         )
+
+    def ease(
+        self, raw: dict[str, str], scope: Mapping[str, Quantity], other_track: OtherTrackDef | None
+    ) -> tuple[tuple[str, Expr], ...]:
+        """The parameters whose steps along the track are spread over a length (T-320)."""
+        found = []
+        for name, text in raw.items():
+            path = ("ease", name)
+            if name not in self.data.get("parameters", {}):
+                raise self.keyed_fail(path, "section.ease_unknown", name=name)
+            if name in TYPE_PARAMETERS or (other_track is not None and name == other_track.spacing):
+                raise self.keyed_fail(path, "section.ease_stepless", name=name)
+            expr = self.expr(text, path)
+            try:
+                value = expr.evaluate(scope)
+            except ExpressionError as error:
+                raise self.fail(path, f"{_where(path)}: {error.message}") from None
+            if value.dimension != LENGTH or value.value < 0.0:
+                raise self.keyed_fail(path, "section.ease_length", name=name)
+            found.append((name, expr))
+        return tuple(found)
 
     def sources(self, raw: dict[str, Any] | None, parameters: Mapping[str, Any]) -> dict[str, Source]:
         """The `sources:` map (T-266): each key names a parameter, else it is refused at its line."""
@@ -560,7 +702,7 @@ class _Compiler:
         if value.dimension != LENGTH:
             raise self.fail(
                 ("other_track", "spacing"),
-                f"other_track's spacing '{spacing}' is {_dimension_name(value.dimension)}, not a length",
+                f"other_track's spacing '{spacing}' is {dimension_name(value.dimension)}, not a length",
             )
         return OtherTrackDef(target, raw["side"], spacing)
 
@@ -648,7 +790,7 @@ class _Compiler:
         if value.dimension != dimension:
             raise self.fail(
                 path,
-                f"{_where(path)} is {_dimension_name(value.dimension)}, not {_dimension_name(dimension)} "
+                f"{_where(path)} is {dimension_name(value.dimension)}, not {dimension_name(dimension)} "
                 "(a unit error)",
             )
         return value
@@ -689,6 +831,8 @@ class _Compiler:
                         self.extension(point, item, result, where),
                         self.movement(point, item, raw, where),
                         self.meeting(point, item, result, where),
+                        self.tilting(point, item, scope, where),
+                        self.falling(j, item, raw, scope, where),
                     )
                 )
             links = []
@@ -722,6 +866,7 @@ class _Compiler:
                 target=target,
                 points=tuple(points),
                 links=tuple(links),
+                ends_at=self.endings(item, raw, path),
             )
             if attach != AXIS:
                 for side in component.sides:
@@ -736,6 +881,82 @@ class _Compiler:
                 codes_by_side[side].update(p.code for p in points if p.code is not None)
             result.append(component)
         return tuple(result)
+
+    def tilting(
+        self, point: dict[str, Any], component: dict[str, Any], scope: Mapping[str, Quantity], path: Any
+    ) -> TiltDef | None:
+        """The share of the roll a point's line takes (T-320): on the track plane only, and not of a point
+        that another rule places; one that ends on a link (`extend_to`) runs there along its line."""
+        raw = point.get("tilt")
+        if raw is None:
+            return None
+        base = (*path, "tilt")
+        placed = ("target_offset", "target_level", "moves_with", "meets")
+        if component["plane"] != "track" or any(key in point for key in placed):
+            raise self.keyed_fail(base, "section.tilt_place", component=component["id"])
+        shares = [self.expr(raw[key], (*base, key)) for key in ("rising", "falling")]
+        for key, share in zip(("rising", "falling"), shares, strict=True):
+            self.quantity(share, scope, (*base, key), DIMENSIONLESS)
+        return TiltDef(*shares)
+
+    def falling(
+        self,
+        j: int,
+        component: dict[str, Any],
+        raw: Sequence[dict[str, Any]],
+        scope: Mapping[str, Quantity],
+        path: Any,
+    ) -> FallDef | None:
+        """The level a point's line runs down to (T-320): of a point between two others, in a component that
+        hangs from an axis, and neither it nor the next one placed by another rule."""
+        points = component["points"]
+        named = points[j].get("falls_to")
+        if named is None:
+            return None
+        base = (*path, "falls_to")
+        held = next((item for item in raw if item["id"] == named["component"]), None)
+        placed = ("target_offset", "target_level", "extend_to", "moves_with", "meets", "falls_to")
+        around = [
+            *points[j + 1 : j + 2],
+            {key: value for key, value in points[j].items() if key != "falls_to"},
+        ]
+        if (
+            not 0 < j < len(points) - 1
+            or component.get("attach", AXIS) != AXIS
+            or any(key in point for key in placed for point in around)
+        ):
+            raise self.keyed_fail(base, "section.falls_to_place", component=component["id"])
+        if (
+            held is None
+            or held is component
+            or held["side"] == "both"
+            or named["point"] >= len(held["points"])
+        ):
+            raise self.keyed_fail(
+                base,
+                "section.falls_to_unknown",
+                component=component["id"],
+                name=named["component"],
+                point=named["point"],
+            )
+        back = named.get("back")
+        share = None if back is None else self.expr(back, (*base, "back"))
+        if share is not None:
+            self.quantity(share, scope, (*base, "back"), DIMENSIONLESS)
+        return FallDef(named["component"], named["point"], share)
+
+    def endings(
+        self, component: dict[str, Any], raw: Sequence[dict[str, Any]], path: tuple[str | int, ...]
+    ) -> tuple[str, ...]:
+        """The components whose lines end this one (T-320), earlier or later in the file."""
+        names = tuple(component.get("ends_at", ()))
+        known = {item["id"] for item in raw} - {component["id"]}
+        for j, name in enumerate(names):
+            if name not in known:
+                raise self.keyed_fail(
+                    (*path, "ends_at", j), "section.ends_at_unknown", component=component["id"], name=name
+                )
+        return names
 
     def extension(
         self,
@@ -1018,16 +1239,27 @@ def _names_a_type(name: str, value: Quantity) -> bool:
 
 
 def station_scope(
-    cant_side: float = 0.0, curve_side: float = 0.0, cant_m: float = 0.0
+    cant_side: float = 0.0,
+    curve_side: float = 0.0,
+    cant_m: float = 0.0,
+    curve_radius: float = 0.0,
+    other_curve_side: float | None = None,
+    other_curve_radius: float | None = None,
 ) -> dict[str, Quantity]:
     """The names every expression reads besides the parameters: the station variables as quantities (T-262,
-    `STATION_NAMES`), the two sides plain numbers and the cant a length, and the track's type names (T-279,
-    `TYPE_VALUES`), which a parameter of the same name replaces."""
+    `STATION_NAMES`), the sides plain numbers, the cant and the radii lengths, and the track's type names
+    (T-279, `TYPE_VALUES`), which a parameter of the same name replaces. An other track that is not given
+    bends as the own one."""
+    other_side = curve_side if other_curve_side is None else other_curve_side
+    other_radius = curve_radius if other_curve_radius is None else other_curve_radius
     return {
         **{name: Quantity(value, DIMENSIONLESS) for name, value in TYPE_VALUES.items()},
         CANT_SIDE: Quantity(float(cant_side), DIMENSIONLESS),
         CURVE_SIDE: Quantity(float(curve_side), DIMENSIONLESS),
         CANT_M: Quantity(float(cant_m), LENGTH),
+        CURVE_RADIUS: Quantity(float(curve_radius), LENGTH),
+        OTHER_CURVE_SIDE: Quantity(float(other_side), DIMENSIONLESS),
+        OTHER_CURVE_RADIUS: Quantity(float(other_radius), LENGTH),
     }
 
 
@@ -1069,8 +1301,8 @@ def _topological(uses: Mapping[str, Sequence[str]], fail) -> tuple[str, ...]:
 # --- resolving the numbers --------------------------------------------------------------------------------
 
 
-StationValues = tuple[float, float, float]
-"""The station variables at one station (T-262): `(cant_side, curve_side, cant_m)`."""
+StationValues = tuple[float, ...]
+"""The station variables at one station (T-262), in the order of `STATION_NAMES`; one left out is 0."""
 
 
 def station_names_of(section: Section, overrides: Mapping[str, str] | None = None) -> frozenset[str]:
@@ -1086,13 +1318,73 @@ def station_names_of(section: Section, overrides: Mapping[str, str] | None = Non
 
 
 def resolve(
-    section: Section, overrides: Mapping[str, str] | None = None, station: StationValues | None = None
+    section: Section,
+    overrides: Mapping[str, str] | None = None,
+    station: StationValues | None = None,
+    given: Mapping[str, Quantity] | None = None,
 ) -> SectionValues:
     """The section's numbers, with `overrides` (parameter name -> expression text) in place of its own
-    expressions, and the station variables at `station` (all 0 when it is None). Raises `SectionError` with
-    its sentence for an unknown parameter, a cycle, a unit error, an override of another dimension, or a
-    value the section refuses."""
-    return _numbers(section, _scope_of(section, overrides, station))
+    expressions, the values `given` in place of either (T-320), and the station variables at `station` (all 0
+    when it is None). Raises `SectionError` with its sentence for an unknown parameter, a cycle, a unit error,
+    an override of another dimension, or a value the section refuses. `RowResolver` answers the same for many
+    stations at once."""
+    return _numbers(section, _scope_of(section, overrides, station, given))
+
+
+@dataclass(frozen=True, eq=False)
+class RowResolver:
+    """A region's section, its overrides applied, ready to be resolved at many stations at once (T-320). Its
+    numbers are, row by row and to the bit, those `resolve` gives at each station."""
+
+    section: Section
+    exprs: Mapping[str, Expr]
+    order: tuple[str, ...]
+
+    @staticmethod
+    def of(section: Section, overrides: Mapping[str, str] | None = None) -> RowResolver:
+        exprs = {**dict(section.parameters), **{n: compile_expr(t) for n, t in (overrides or {}).items()}}
+        uses = {name: sorted(_parameter_names(expr, exprs)) for name, expr in exprs.items()}
+        order = _topological(uses, lambda path: SectionError(_cycle_sentence(path)))
+        return RowResolver(section, exprs, order)
+
+    def scope(
+        self, given: Mapping[str, Value], names: Iterable[str] | None = None
+    ) -> dict[str, Quantity | Rows]:
+        """The parameters' values, or those behind `names`: `given` holds the station variables that are not
+        0, and the values that take the place of a parameter's expression."""
+        scope: dict[str, Quantity | Rows] = {**station_scope(), **given}
+        for other, own in zip(OTHER_NAMES, (CURVE_SIDE, CURVE_RADIUS), strict=True):
+            if own in given and other not in given:
+                scope[other] = given[own]
+        for name in self.order if names is None else self.behind(names):
+            if name in given:
+                continue
+            try:
+                scope[name] = evaluate_rows(self.exprs[name], scope)
+            except ExpressionError as error:
+                raise SectionError(f"parameter '{name}' of '{self.section.name}': {error.message}") from None
+        return scope
+
+    def values(self, given: Mapping[str, Value]) -> SectionValues:
+        """`resolve` at every station of `given`'s rows: a number that differs between them is an array."""
+        return _numbers(self.section, self.scope(given))
+
+    def behind(self, names: Iterable[str]) -> list[str]:
+        """The parameters `names` and all they read, in the order they are resolved."""
+        wanted: set[str] = set()
+        todo = list(names)
+        while todo:
+            name = todo.pop()
+            if name not in wanted:
+                wanted.add(name)
+                todo.extend(_parameter_names(self.exprs[name], self.exprs))
+        return [name for name in self.order if name in wanted]
+
+
+def parameter_dimensions(section: Section) -> dict[str, Dimension]:
+    """The dimension of each parameter, as the file's own expressions give it."""
+    scope = _scope_of(section, None)
+    return {name: scope[name].dimension for name in section.order}
 
 
 def quantities_of(
@@ -1122,10 +1414,17 @@ def quantities_of(
 
 
 def _scope_of(
-    section: Section, overrides: Mapping[str, str] | None, station: StationValues | None = None
+    section: Section,
+    overrides: Mapping[str, str] | None,
+    station: StationValues | None = None,
+    given: Mapping[str, Quantity] | None = None,
 ) -> dict[str, Quantity]:
-    """The section's parameters as quantities, with the overrides applied, and the station variables (see
-    `resolve`)."""
+    """The section's parameters as quantities, with the overrides and the values `given` applied, and the
+    station variables (see `resolve`)."""
+    if given:
+        resolver = RowResolver.of(section, overrides)
+        names = dict(zip(STATION_NAMES, station or (), strict=False))
+        return resolver.scope({**{n: station_scope(**{n: v})[n] for n, v in names.items()}, **given})
     exprs = dict(section.parameters)
     seed = station_scope(*station) if station is not None else station_scope()
     defaults = _scope(section, exprs, section.order, seed=seed)
@@ -1169,8 +1468,8 @@ def _scope(
             raise SectionError(f"parameter '{name}' of '{section.name}': {error.message}") from None
         if replaced and name in replaced and scope[name].dimension != replaced[name].dimension:
             raise SectionError(
-                f"the override of '{name}' is {_dimension_name(scope[name].dimension)}, but the parameter "
-                f"is {_dimension_name(replaced[name].dimension)} (a unit error)"
+                f"the override of '{name}' is {dimension_name(scope[name].dimension)}, but the parameter "
+                f"is {dimension_name(replaced[name].dimension)} (a unit error)"
             )
         if replaced and name in replaced and name in TYPE_PARAMETERS and not _names_a_type(name, scope[name]):
             options = ", ".join(type_options(name))
@@ -1179,23 +1478,37 @@ def _scope(
 
 
 def _value(
-    section: Section, expr: Expr, scope: Mapping[str, Quantity], what: str, dimension: Dimension
+    section: Section, expr: Expr, scope: Mapping[str, Quantity | Rows], what: str, dimension: Dimension
 ) -> float:
+    """The number of `expr`, or, in a scope that holds `Rows` (`RowResolver`), an array of them."""
     try:
-        value = expr.evaluate(scope)
+        value = evaluate_rows(expr, scope)
     except ExpressionError as error:
         raise SectionError(f"{what} of '{section.name}': {error.message}") from None
     if value.dimension != dimension:
         raise SectionError(
-            f"{what} of '{section.name}' is {_dimension_name(value.dimension)}, not "
-            f"{_dimension_name(dimension)} (a unit error)"
+            f"{what} of '{section.name}' is {dimension_name(value.dimension)}, not "
+            f"{dimension_name(dimension)} (a unit error)"
         )
-    if not math.isfinite(value.value):
-        raise SectionError(f"{what} of '{section.name}' is not finite")
     return value.value
 
 
-def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
+SHARE_PARAMETERS: Final = ("bed_split",)
+"""The parameters that say how far one shape has become another: a number from 0 to 1 (T-320)."""
+
+
+def _check_shares(section: Section, scope: Mapping[str, Quantity | Rows]) -> None:
+    for name in SHARE_PARAMETERS:
+        held = np.asarray(scope[name].value if name in section.order else 0.0)
+        beyond = held[(held < 0.0) | (held > 1.0)]
+        if len(beyond):
+            raise SectionMessageError(
+                "section.share_range", name=name, section=section.name, value=float(beyond[0])
+            )
+
+
+def _numbers(section: Section, scope: Mapping[str, Quantity | Rows]) -> SectionValues:
+    _check_shares(section, scope)
     components = []
     for component in section.components:
         dx = tuple(
@@ -1206,15 +1519,30 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
             _value(section, p.dy, scope, f"dy of point {j} of '{component.id}'", LENGTH)
             for j, p in enumerate(component.points)
         )
-        hidden = tuple(
-            j
+        laid = {
+            j: _value(section, link.when, scope, f"when of link {j} of '{component.id}'", DIMENSIONLESS)
             for j, link in enumerate(component.links)
             if link.when is not None
-            and _value(section, link.when, scope, f"when of link {j} of '{component.id}'", DIMENSIONLESS)
-            == 0.0
+        }
+        hidden = tuple(j for j, when in laid.items() if not np.ndim(when) and when == 0.0)
+        varying = tuple((j, when) for j, when in laid.items() if np.ndim(when))
+        tilt = tuple(
+            tuple(
+                _value(section, share, scope, f"tilt of point {j} of '{component.id}'", DIMENSIONLESS)
+                for share in (p.tilt.rising, p.tilt.falling)
+            )
+            for j, p in enumerate(component.points)
+            if p.tilt is not None
+        )
+        back = tuple(
+            0.0
+            if p.falls_to.back is None
+            else _value(section, p.falls_to.back, scope, f"back of '{component.id}'", DIMENSIONLESS)
+            for j, p in enumerate(component.points)
+            if p.falls_to is not None
         )
         if not any(p.target_offset is not None for p in component.points):
-            components.append(ComponentValues(dx, dy, hidden=hidden))
+            components.append(ComponentValues(dx, dy, hidden=hidden, when=varying, tilt=tilt, back=back))
             continue
         bounds: list[tuple[float, float]] = []
         for j, p in enumerate(component.points):
@@ -1228,7 +1556,10 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 high = _value(
                     section, target.max, scope, f"the target maximum of point {j} of '{component.id}'", LENGTH
                 )
-            if low > high:
+            if np.any(np.greater(low, high)):
+                low, high = np.broadcast_arrays(low, high)
+                worst = int(np.argmax(low - high))
+                low, high = float(low.flat[worst]), float(high.flat[worst])
                 raise SectionError(
                     render(
                         MESSAGES,
@@ -1238,14 +1569,14 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                 )
             bounds.append((low, high))
         low_bounds, high_bounds = zip(*bounds, strict=True)
-        components.append(ComponentValues(dx, dy, low_bounds, high_bounds, hidden))
+        components.append(ComponentValues(dx, dy, low_bounds, high_bounds, hidden, varying, tilt, back))
     daylight = None
     rule = section.daylight
     if rule is not None:
 
         def positive(expr: Expr, what: str, dimension: Dimension, *, zero: bool = False) -> float:
             value = _value(section, expr, scope, what, dimension)
-            if not (value > 0.0 or (zero and value == 0.0)):
+            if not np.all(np.greater_equal(value, 0.0) if zero else np.greater(value, 0.0)):
                 raise SectionError(
                     f"{what} of '{section.name}' must be {'at least 0' if zero else 'above 0'}"
                 )
@@ -1346,6 +1677,7 @@ def check_transition(previous: Section, section: Section) -> None:
             len(a.points),
             [(k.start, k.end, k.code) for k in a.links],
             _point_targets(a),
+            a.ends_at,
         )
         shape_b = (
             b.side,
@@ -1355,6 +1687,7 @@ def check_transition(previous: Section, section: Section) -> None:
             len(b.points),
             [(k.start, k.end, k.code) for k in b.links],
             _point_targets(b),
+            b.ends_at,
         )
         if shape_a != shape_b:
             raise SectionError(
@@ -1398,8 +1731,9 @@ def _daylight_shape(rule: DaylightDef) -> tuple:
 
 def _point_targets(component: ComponentDef) -> list[tuple]:
     """What a component's points follow (T-260), for the transition check: the name and side of each point's
-    horizontal target, the name of its level target, the link its line ends on (T-303), and the point it moves
-    out with (T-317)."""
+    horizontal target, the name of its level target, the link its line ends on (T-303), the point it moves
+    out with (T-317), whether it takes a share of the roll and the point it falls to the level of
+    (T-320)."""
     return [
         (
             None if p.target_offset is None else (p.target_offset.to, p.target_offset.side),
@@ -1407,6 +1741,8 @@ def _point_targets(component: ComponentDef) -> list[tuple]:
             p.extend_to,
             p.moves_with,
             p.meets,
+            p.tilt is None,
+            None if p.falls_to is None else (p.falls_to.component, p.falls_to.point),
         )
         for p in component.points
     ]
@@ -1414,13 +1750,16 @@ def _point_targets(component: ComponentDef) -> list[tuple]:
 
 def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionValues:
     """The numbers a fraction `t` of the way from `previous` to `values`: each varies linearly (ADR 0018
-    §5). A parameter only one of them holds keeps its own value. They must correspond (`check_transition`)."""
-    if t <= 0.0:
+    §5). A parameter only one of them holds keeps its own value. They must correspond (`check_transition`).
+    `t` may be an array between 0 and 1, one for each row of the values (T-320)."""
+    if np.all(np.less_equal(t, 0.0)):
         return previous
-    if t >= 1.0:
+    if np.all(np.greater_equal(t, 1.0)):
         return values
 
     def mix(a: float, b: float) -> float:
+        if not np.ndim(a) and not np.ndim(b) and a == b:
+            return a
         return (1.0 - t) * a + t * b
 
     parameters = dict(values.parameters)
@@ -1431,7 +1770,10 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
             parameters[name] = value
 
     def bound(a: float, b: float) -> float:
-        return a if a == b else mix(a, b)
+        if not np.ndim(a) and not np.ndim(b):
+            return mix(a, b)
+        with np.errstate(invalid="ignore"):
+            return np.where(np.equal(a, b), a, mix(a, b))
 
     components = tuple(
         ComponentValues(
@@ -1440,6 +1782,9 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
             tuple(bound(a, b) for a, b in zip(ca.dx_min, cb.dx_min, strict=True)),
             tuple(bound(a, b) for a, b in zip(ca.dx_max, cb.dx_max, strict=True)),
             cb.hidden,
+            cb.when,
+            tuple((mix(a[0], b[0]), mix(a[1], b[1])) for a, b in zip(ca.tilt, cb.tilt, strict=True)),
+            tuple(mix(a, b) for a, b in zip(ca.back, cb.back, strict=True)),
         )
         for ca, cb in zip(previous.components, values.components, strict=True)
     )

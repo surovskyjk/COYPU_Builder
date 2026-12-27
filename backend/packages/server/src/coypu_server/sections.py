@@ -55,6 +55,7 @@ from coypu_design.sections.evaluate import (
     TargetLine,
     check_regions,
 )
+from coypu_design.sections.profiles import normalised
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
 from coypu_design.sections.second_track import (
     MISSING,
@@ -259,6 +260,7 @@ def _region(project: ProjectState, record: RegionRecord, section: Section | None
         record.overrides,
         record.transition_m,
         record.daylight_surface,
+        record.profiles,
     )
 
 
@@ -392,7 +394,7 @@ def corridor_design(
     try:
         check_regions(design)
     except SectionError as exc:
-        raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+        raise _refusal(exc) from None
     return design
 
 
@@ -408,6 +410,10 @@ def region_dto(record: RegionRecord) -> wire.SectionRegionDTO:
         parameter_overrides=dict(record.overrides),
         transition_m=record.transition_m,
         daylight_surface=record.daylight_surface,
+        parameter_profiles={
+            name: tuple(wire.ProfilePointDTO(station, value) for station, value in points)
+            for name, points in record.profiles
+        },
     )
 
 
@@ -420,7 +426,16 @@ def _record(dto: wire.SectionRegionDTO) -> RegionRecord:
         tuple(sorted(dto.parameter_overrides.items())),
         float(dto.transition_m),
         dto.daylight_surface,
+        normalised(
+            {n: [(p.station, p.value) for p in points] for n, points in dto.parameter_profiles.items()}
+        ),
     )
+
+
+def _refusal(exc: SectionError) -> ProtocolError:
+    """The refusal of regions that cannot be swept, with its key where the sentence has one."""
+    args = getattr(exc, "message_args", {})
+    return ProtocolError(ErrorCode.BAD_PARAMS, str(exc), key=getattr(exc, "key", ""), args=args)
 
 
 def _assign_label(req: wire.SectionAssignParams) -> str:
@@ -449,7 +464,7 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
         try:
             check_regions(design)
         except SectionError as exc:
-            raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+            raise _refusal(exc) from None
         notes = second_track_notes(assigned_facts(design))
     reply = wire.SectionAssignResult(
         design_id=req.design_id,
@@ -582,7 +597,7 @@ def _repoint(
             try:
                 check_regions(design)
             except SectionError as exc:
-                raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+                raise _refusal(exc) from None
         changed.append((design_id, entry, records))
     keys: set[tuple[str, str]] = set()
     for design_id, entry, records in changed:

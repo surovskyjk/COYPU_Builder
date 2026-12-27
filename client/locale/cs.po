@@ -981,6 +981,9 @@ msgstr "%s: výchozí hodnota; zdroj výšku neuvádí"
 msgid "%s: a junction's legs, whose geometry is the family's"
 msgstr "%s: větve spojení, jejichž geometrii určuje rodina"
 
+msgid "%s: a section has no parameters for this check"
+msgstr "%s: řez nemá parametry pro tuto kontrolu"
+
 msgid "%s: a terrain of the project is not available; see Data sources"
 msgstr "%s: některý terén projektu není k dispozici; viz Zdroje dat"
 
@@ -7725,6 +7728,9 @@ msgstr "Poloměr podél nástupiště"
 msgid "Radius in a station"
 msgstr "Poloměr ve stanici"
 
+msgid "Radius of welded rail"
+msgstr "Poloměr bezstykové koleje"
+
 msgid "Rail"
 msgstr "Kolejnice"
 
@@ -10140,6 +10146,9 @@ msgstr "Pravidlo rozmístění, které se má spustit: vestavěná ukázka, nebo
 msgid "The layover: how many minutes after a trip arrives the trip back departs"
 msgstr "Obrat: kolik minut po příjezdu spoje odjíždí spoj zpět"
 
+msgid "The least radii of region {region} belong to {came}; check them for {now}"
+msgstr "Nejmenší poloměry úseku {region} platí pro: {came}; ověřte je pro: {now}"
+
 msgid "The leg leaves to the other side."
 msgstr "Větev odbočí na druhou stranu."
 
@@ -10601,6 +10610,9 @@ msgstr "Kód výměry, nebo položka ceníku"
 
 msgid "The radius at PI {pi} is below the minimum"
 msgstr "Poloměr u PI {pi} je pod minimem"
+
+msgid "The radius at {at} is below the least one for welded rail on these sleepers"
+msgstr "Poloměr v {at} je menší než nejmenší poloměr bezstykové koleje na těchto pražcích"
 
 msgid "The radius at {at} is below the minimum along a platform"
 msgstr "Poloměr v {at} je podél nástupiště pod minimem"
@@ -11910,6 +11922,15 @@ msgstr "U trati"
 msgid "Wayside camera: a fixed observer beside the track that watches the train pass."
 msgstr "Kamera u trati: stojí vedle koleje a sleduje projíždějící vlak."
 
+msgid "Welded rail needs an anchor on every second sleeper at {at}"
+msgstr "Bezstyková kolej potřebuje v {at} pražcovou kotvu na každém druhém pražci"
+
+msgid "Welded rail needs an anchor on every sleeper at {at}"
+msgstr "Bezstyková kolej potřebuje v {at} pražcovou kotvu na každém pražci"
+
+msgid "Welded rail needs an anchor on every third sleeper at {at}"
+msgstr "Bezstyková kolej potřebuje v {at} pražcovou kotvu na každém třetím pražci"
+
 msgid "Well done."
 msgstr "Výborně."
 
@@ -12297,6 +12318,9 @@ msgstr "koridor %s m kolem: %s"
 msgid "a platform"
 msgstr "nástupiště"
 
+msgid "a section has no parameters for this check"
+msgstr "řez nemá parametry pro tuto kontrolu"
+
 msgid "a structure"
 msgstr "stavební objekt"
 
@@ -12360,6 +12384,9 @@ msgstr "zásyp"
 msgid "base map"
 msgstr "podkladová mapa"
 
+msgid "blocks in a slab"
+msgstr "bloky v desce"
+
 msgid "built-in"
 msgstr "vestavěná"
 
@@ -12380,6 +12407,9 @@ msgstr "vypočteno %s%s"
 
 msgid "concrete"
 msgstr "beton"
+
+msgid "concrete sleepers"
+msgstr "betonové pražce"
 
 msgid "connecting"
 msgstr "spojovací"
@@ -12564,8 +12594,14 @@ msgstr "bez omezení"
 msgid "no node"
 msgstr "žádný uzel"
 
+msgid "no rail"
+msgstr "bez kolejnice"
+
 msgid "no reply to '%s' within %ss"
 msgstr "na dotaz „%s“ nepřišla odpověď do %s s"
+
+msgid "no sleepers"
+msgstr "bez pražců"
 
 msgid "not connected to backend"
 msgstr "výpočetní část není připojena"
@@ -12687,6 +12723,12 @@ msgstr "zastaralé"
 msgid "status"
 msgstr "stav"
 
+msgid "steel Y sleepers"
+msgstr "ocelové pražce Y"
+
+msgid "steel trough sleepers"
+msgstr "ocelové žlabové pražce"
+
 msgid "structure end"
 msgstr "konec objektu"
 
@@ -12735,11 +12777,23 @@ msgstr "Rozlišení zobrazení"
 msgid "the download limit"
 msgstr "Limit stahování"
 
+msgid "the grooved rail"
+msgstr "žlábková kolejnice"
+
+msgid "the heavy rail"
+msgstr "těžká kolejnice"
+
 msgid "the item's own"
 msgstr "vlastní výška položky"
 
+msgid "the light rail"
+msgstr "lehká kolejnice"
+
 msgid "the linear unit"
 msgstr "Délková jednotka"
+
+msgid "the medium rail"
+msgstr "střední kolejnice"
 
 msgid "the near band"
 msgstr "Blízký pás"
@@ -12795,6 +12849,9 @@ msgstr "výkony vozidel s jejich spoji"
 msgid "tightest curve R = %s"
 msgstr "nejmenší poloměr R = %s"
 
+msgid "timber sleepers"
+msgstr "dřevěné pražce"
+
 msgid "timed out waiting for the backend to report its port (waited %s s)"
 msgstr "vypršel čas čekání na port backendu (čekalo se %s s)"
 
@@ -12821,6 +12878,9 @@ msgstr "tramvajová kolej"
 
 msgid "trolleybus"
 msgstr "trolejbus"
+
+msgid "twin-block sleepers"
+msgstr "dvoublokové pražce"
 
 msgid "typical"
 msgstr "typická"
@@ -12953,6 +13013,9 @@ msgstr "Trasa {route} vede ve staničení {at} v zemi skrz {structure}"
 
 msgid "{route} runs too close to the axis of a track at {at}"
 msgstr "Trasa {route} vede ve staničení {at} příliš blízko osy koleje"
+
+msgid "{sleepers} {spacing} apart with {rail}"
+msgstr "{sleepers} po {spacing}, {rail}"
 
 msgid "{time} s"
 msgstr "{time} s"

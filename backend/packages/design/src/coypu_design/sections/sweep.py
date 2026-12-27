@@ -44,18 +44,24 @@ from coypu_design.earthworks import bends_at, swept
 from coypu_design.sections.evaluate import (
     CLEAR,
     STATION_TOL_M,
+    Check,
     CorridorDesign,
     CrossSection,
     Progress,
+    SectionRegion,
     Work,
     _frames,
+    content_at,
     evaluate_sections,
     frames_at,
+    no_check,
     region_at,
+    region_reach,
     role_targets,
     structure_state,
     target_crossing,
     transition_at,
+    transition_kind,
 )
 from coypu_design.sections.schema import SectionError
 from coypu_design.sections.surfaces import ChunkPlan, fresh_plan, mapped_plan
@@ -104,6 +110,8 @@ class Corridor:
     spacing_m: float
     chunks: ChunkPlan | None = None
     fresh: np.ndarray | None = None
+    laid: tuple[SectionRegion, ...] = ()
+    """The regions it was swept from (T-320): what a section was given beside its numbers."""
 
     @property
     def stations(self) -> np.ndarray:
@@ -185,7 +193,42 @@ def key_stations(design: CorridorDesign) -> np.ndarray:
             ends.append(0.5 * (clearance.station_from + clearance.station_to))
         keys.append(np.array([s for s in ends if start <= s <= end], dtype=np.float64))
     keys.append(_track_ends(design))
+    keys.extend(_along_keys(design))
     return np.unique(np.concatenate([np.asarray(k, dtype=np.float64) for k in keys]))
+
+
+def _along_keys(design: CorridorDesign) -> list[np.ndarray]:
+    """Where a parameter's values along the track break (T-320): the points of a region's tables, and the ends
+    of an eased parameter's ramps, where a section reads the region."""
+    return [np.array(along_stations(design, index)) for index in range(len(design.regions))]
+
+
+def along_stations(design: CorridorDesign, index: int) -> tuple[float, ...]:
+    """The breaks of `_along_keys` in region `index`, sorted."""
+    prepared = design.prepared[index]
+    if not prepared.along:
+        return ()
+    lo, hi = region_reach(design, index)
+    breaks = [table.stations for table in prepared.tables]
+    breaks += [ends for ramps in design.ramps[index].values() for ends in (ramps.start, ramps.stop)]
+    at = np.unique(np.concatenate([np.empty(0), *breaks]))
+    return tuple(at[(at > lo) & (at < hi)].tolist())
+
+
+def _along_changes(design: CorridorDesign, k0: np.ndarray, k1: np.ndarray) -> np.ndarray:
+    """Per interval between key stations: whether a parameter changes inside it along the track (T-320), by
+    its region's table or a ramp."""
+    changes = np.zeros(len(k0), dtype=bool)
+    mid = 0.5 * (k0 + k1)
+    for index, prepared in enumerate(design.prepared):
+        lo, hi = region_reach(design, index)
+        held = (mid > lo) & (mid < hi)
+        for table in prepared.tables:
+            changes |= held & (table.at(k0) != table.at(k1))
+        for ramps in design.ramps[index].values() if prepared.eased else ():
+            for start, stop in zip(ramps.start, ramps.stop, strict=True):
+                changes |= held & (mid > start) & (mid < stop)
+    return changes
 
 
 TRACK_END_M: Final = 1e-3
@@ -226,7 +269,8 @@ def _merge(grid: np.ndarray, keys: np.ndarray) -> np.ndarray:
 def _quiet_geometry(design: CorridorDesign, k0: np.ndarray, k1: np.ndarray) -> np.ndarray:
     """Per interval `[k0, k1]` between key stations: whether nothing changes inside it. It must lie on one
     horizontal segment of constant curvature (a line or a circular arc, not a transition), outside every
-    vertical curve, with the same cant at both ends, and outside every region's transition."""
+    vertical curve, with the same cant at both ends, outside every region's transition, and hold no change of
+    a parameter's value along the track."""
     alignment = design.alignment
     mid = 0.5 * (k0 + k1)
     horizontal = alignment.horizontal
@@ -244,14 +288,22 @@ def _quiet_geometry(design: CorridorDesign, k0: np.ndarray, k1: np.ndarray) -> n
         if region.transition_m > 0.0:
             ends = region.station_from + region.transition_m
             quiet &= ~((mid > region.station_from) & (mid < ends))
-    return quiet
+    return quiet & ~_along_changes(design, k0, k1)
 
 
-def _cross_slope(design: CorridorDesign, stations: np.ndarray) -> np.ndarray:
+CROSS_SLOPE_CHUNK: Final = 128
+"""The stations whose cross slope is read between two looks for a cancel."""
+
+
+def _cross_slope(design: CorridorDesign, stations: np.ndarray, check: Check) -> np.ndarray:
     """The ground's cross slope at each station: the height across the line at `GROUND_HALF_WIDTH_M` either
     side, over the width. Zero where the design has no ground model."""
     if design.heights is None or len(stations) == 0:
         return np.zeros(len(stations))
+    check()
+    if len(stations) > CROSS_SLOPE_CHUNK:
+        parts = np.array_split(stations, -(-len(stations) // CROSS_SLOPE_CHUNK))
+        return np.concatenate([_cross_slope(design, part, check) for part in parts])
     fr = _frames(design, stations, role_targets(design))
     centre, across = fr.centre, fr.across
     half = GROUND_HALF_WIDTH_M
@@ -283,7 +335,9 @@ def _coarse_steps(
     return np.maximum(np.minimum(chord, COARSE_SPACING_M), fine_m).tolist()
 
 
-def _linear_blocks(design: CorridorDesign, blocks: Sequence[tuple[float, float]]) -> list[bool]:
+def _linear_blocks(
+    design: CorridorDesign, blocks: Sequence[tuple[float, float]], token: CancelToken | None
+) -> list[bool]:
     """Per block: whether its sections at both ends and in the middle lie on one straight line in the daylight
     offsets and heights, with the same daylight kinds (`LINEAR_TOL_M`). Three sections a block are
     evaluated."""
@@ -296,7 +350,7 @@ def _linear_blocks(design: CorridorDesign, blocks: Sequence[tuple[float, float]]
     transitions = np.array(
         [transition_at(design.regions[int(r)], float(v)) for r, v in zip(regions, stations, strict=True)]
     )
-    sections = evaluate_sections(design, Work(stations, regions, transitions))
+    sections = evaluate_sections(design, Work(stations, regions, transitions), token=token)
     return [
         _on_one_line(sections[3 * i], sections[3 * i + 1], sections[3 * i + 2]) for i in range(len(blocks))
     ]
@@ -315,7 +369,12 @@ def _on_one_line(a: CrossSection, m: CrossSection, b: CrossSection) -> bool:
 
 
 def adaptive_stations(
-    design: CorridorDesign, lo: float, hi: float, spacing_m: float, breaks: Sequence[ChainageBreak] = ()
+    design: CorridorDesign,
+    lo: float,
+    hi: float,
+    spacing_m: float,
+    breaks: Sequence[ChainageBreak] = (),
+    token: CancelToken | None = None,
 ) -> np.ndarray:
     """The stations of an adaptive sweep over `[lo, hi]` (T-205 C): the round displayed chainages of
     `spacing_m` where something changes, and at most `_coarse_steps` apart where nothing does. A stretch
@@ -332,7 +391,8 @@ def adaptive_stations(
     quiet = _quiet_geometry(design, k0, k1)
     edges = [_steps(float(a), float(b), UNIFORM_BLOCK_M) for a, b in zip(k0[quiet], k1[quiet], strict=True)]
     samples = np.concatenate(edges) if edges else np.empty(0)
-    slope = _cross_slope(design, samples)
+    check = no_check if token is None else token.check
+    slope = _cross_slope(design, samples, check)
     candidates: list[tuple[float, float]] = []
     at = 0
     for edge in edges:
@@ -342,7 +402,7 @@ def adaptive_stations(
         for j in range(count - 1):
             if abs(s[j + 1] - s[j]) <= CROSS_SLOPE_TOL:  # NaN fails too: a block without ground is fine
                 candidates.append((float(edge[j]), float(edge[j + 1])))
-    linear = _linear_blocks(design, candidates)
+    linear = _linear_blocks(design, candidates, token)
     coarse_lo: list[float] = []
     coarse_hi: list[float] = []
     coarse: list[np.ndarray] = []
@@ -369,6 +429,7 @@ def plan(
     spacing_m: float = 1.0,
     stations: np.ndarray | None = None,
     uniform: bool = True,
+    token: CancelToken | None = None,
 ) -> Work:
     """The stations a sweep evaluates, each with its region and transition fraction. With `stations` given,
     exactly those (each in the region that holds it); otherwise the round stations and the key stations, or
@@ -381,9 +442,10 @@ def plan(
             f"the sweep must lie on the alignment, from {alignment.station_start:g} to "
             f"{alignment.station_end:g}"
         )
-    design.prepared  # noqa: B018 -- refuses regions that cannot be swept before any work
+    design.kept.ready(no_check if token is None else token.check)  # refuses regions that cannot be swept
     if stations is None and not uniform:
-        candidates = adaptive_stations(design, lo, hi, min(spacing_m, FINE_SPACING_M), design.chainage_breaks)
+        fine = min(spacing_m, FINE_SPACING_M)
+        candidates = adaptive_stations(design, lo, hi, fine, design.chainage_breaks, token)
     elif stations is None:
         grid = displayed_grid(lo, hi, spacing_m, design.chainage_breaks)
         keys = key_stations(design)
@@ -444,7 +506,10 @@ def sweep(
         spacing_m=spacing_m,
         stations=stations,
         uniform=uniform,
+        token=token,
     )
+    if token is not None:
+        token.check()
     total = len(work.stations)
     reused: list[CrossSection | None] = [None] * total
     if rebuild is not None:
@@ -478,6 +543,7 @@ def sweep(
         spacing_m=spacing_m,
         chunks=chunks,
         fresh=fresh_mask,
+        laid=design.regions,
     )
 
 
@@ -521,7 +587,7 @@ def _reuse(work: Work, design: CorridorDesign, rebuild: Rebuild) -> list[CrossSe
             continue
         old = station if station < s0 else station - rebuild.delta
         lo = int(np.searchsorted(old_stations, old - STATION_TOL_M))
-        key = design.regions[int(region)].content_key
+        key = content_at(design, int(region), transition_kind(float(t)))
         state = structure_state(design.structures, float(station))
         while lo < len(previous) and old_stations[lo] <= old + STATION_TOL_M:
             candidate = previous[lo]

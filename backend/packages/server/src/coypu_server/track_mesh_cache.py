@@ -8,7 +8,8 @@ list) are kept the same way. A bake runs on a worker thread, so every access is 
 
 The station ranges the junctions on a track occupy (T-187) are part of the key: a layout is keyed by all of
 them, and a chunk by those that overlap it, so placing a junction re-bakes only the chunks its extent touches.
-So are the rail profiles of the track's ranges (T-279), a chunk's those of the stretches it reaches into.
+So are the rail profiles of the track's ranges (T-279) and what its sections' beds are made from (T-320), a
+chunk's those of the stretches it reaches into.
 """
 
 from __future__ import annotations
@@ -77,7 +78,21 @@ class TrackMeshCache:
         # An imported alignment's content key, by the alignment object, which the entry holds so its id is
         # never reused while the entry lives.
         self._content: OrderedDict[int, tuple[Alignment, str]] = OrderedDict()
+        self._beds: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
         self._lock = threading.Lock()
+
+    def beds[T](self, key: tuple[Any, ...], build: Callable[[], T]) -> T:
+        """The section beds of a track under `key`, read by `build` when they are not held (T-320)."""
+        with self._lock:
+            held = self._beds.get(key)
+        if held is not None:
+            return held
+        built = build()
+        with self._lock:
+            self._beds[key] = built
+            while len(self._beds) > LAYOUTS:
+                self._beds.popitem(last=False)
+        return built
 
     def content_key(self, alignment: Alignment) -> str:
         with self._lock:

@@ -168,7 +168,7 @@ def test_a_section_whose_edge_moves_does_not_blend_into_one_whose_edge_stays():
 def test_the_edges_parameters_include_those_of_the_toe_it_moves_with():
     section = builtin("heavy_rail_ballasted_single")
     assert {"formation_half_width", "ballast_run"} <= set(
-        link_parameters(section, "formation.L.0", "formation")
+        link_parameters(section, "formation_l.L.0", "formation")
     )
 
 
@@ -216,6 +216,6 @@ def test_two_tracks_at_two_levels_share_one_ridge_and_the_fill_is_the_drawn_area
 def test_a_point_that_is_not_there_to_meet_is_refused(written):
     text = catalogue_text("heavy_rail_ballasted_double")
     held = "meets: {component: formation_in, point: 1}"
-    assert text.count(held) == 1
+    assert text.count(held) == 3
     with pytest.raises((SectionError, DefinitionError)):
-        load(text.replace(held, f"meets: {written}"))
+        load(text.replace(held, f"meets: {written}", 1))

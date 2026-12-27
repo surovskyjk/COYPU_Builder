@@ -12,6 +12,7 @@ import math
 import sqlite3
 import threading
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -55,9 +56,10 @@ DEPTH = 0.8
 FILL = ELEVATION - DEPTH - GROUND  # 4.2 m of fill under a level formation
 SLOPE = 1.5  # horizontal per vertical
 TRANSITION_M = 50.0
-BUDGET_MS = 20_000.0  # criterion 6
+BUDGET_MS = 13_000.0  # criterion 6, twice what T-320 asks of the machine it was measured on
 BUILDS = 3
-CANCEL_MS = 500.0
+CANCEL_MS = 100.0
+EARLY_CANCEL_MS = 200.0
 CANCELS = 10
 
 
@@ -383,7 +385,7 @@ def test_kralupy_double_track_at_1_m_builds_within_budget_in_a_worker_thread(kra
     assert_median_within_budget(times_ms, BUDGET_MS, "sweep of Kralupy's double track at 1 m")
 
 
-def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double):
+def test_kralupy_double_track_is_cancellable_within_a_tenth_of_a_second(kralupy_double):
     waits_ms: list[float] = []
     with measuring():
         for _ in range(CANCELS):
@@ -407,9 +409,31 @@ def test_kralupy_double_track_is_cancellable_within_half_a_second(kralupy_double
     assert_within_budget(waits_ms, CANCEL_MS, "a cancelled sweep's end", inclusive=True)
 
 
+@pytest.mark.parametrize("uniform", [True, False], ids=["uniform", "adaptive"])
+def test_a_cancel_soon_after_the_start_of_a_build_is_answered_at_once(kralupy_double, uniform):
+    """Before the first progress report a build lays out its stations: it reads the second track, finds the
+    ramps and, spacing them adaptively, sets sections of its own (T-320). A cancel 20 ms after the start waits
+    for none of it."""
+    waits_ms: list[float] = []
+    with measuring():
+        for _ in range(CANCELS):
+            token = CancelToken()
+            design = replace(kralupy_double, pivot=None, alignment=replace(kralupy_double.alignment))
+            thread, out = _in_thread(
+                lambda token=token, design=design: sweep(design, spacing_m=1.0, token=token, uniform=uniform)
+            )
+            time.sleep(0.02)
+            cancelled_at = time.perf_counter()
+            token.cancel()
+            thread.join()
+            waits_ms.append((time.perf_counter() - cancelled_at) * 1000.0)
+            assert isinstance(out.get("error"), Cancelled)
+    assert_within_budget(waits_ms, EARLY_CANCEL_MS, "an early cancelled sweep's end", inclusive=True)
+
+
 def test_a_cancel_is_looked_for_between_the_groups_of_a_chunk(kralupy_double):
-    """A second track whose spacing changes makes many small groups in one chunk of stations: checked only
-    between chunks, a cancel waited for all of them."""
+    """A chunk of 512 stations is looked at several times while its groups are laid and its sections put
+    together (T-320): checked only between chunks, a cancel waited for all of them."""
 
     class Counting(CancelToken):
         checks = 0
@@ -420,7 +444,7 @@ def test_a_cancel_is_looked_for_between_the_groups_of_a_chunk(kralupy_double):
 
     done: list[int] = []
     sweep(kralupy_double, spacing_m=1.0, token=Counting(), progress=lambda d, t: done.append(d))
-    assert Counting.checks > 20 * len(done), f"{Counting.checks} checks in {len(done)} chunks"
+    assert Counting.checks > 8 * len(done), f"{Counting.checks} checks in {len(done)} chunks"
 
 
 # --- surfaces ----------------------------------------------------------------------------------------------
@@ -565,7 +589,7 @@ async def test_corridor_build_of_kralupys_double_track_at_1_m_is_a_job_within_bu
     assert_median_within_budget(times_ms, BUDGET_MS, "corridor.build of Kralupy's double track at 1 m")
 
 
-async def test_job_cancel_stops_kralupys_corridor_build_within_half_a_second_and_it_keeps_nothing(
+async def test_job_cancel_stops_kralupys_corridor_build_within_a_tenth_of_a_second_and_it_keeps_nothing(
     server_url, monkeypatch
 ):
     use_ground(monkeypatch, rolling)

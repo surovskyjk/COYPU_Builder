@@ -32,12 +32,13 @@ import numpy as np
 
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_STRUCTURE, pair_ends, swept
 from coypu_design.message_keys import MESSAGES
+from coypu_design.quantities.along import region_quantities
 from coypu_design.quantities.context import Context, dimension_name
-from coypu_design.quantities.junction_ranges import Ranges, measured_length, taken_of, without_ranges
+from coypu_design.quantities.junction_ranges import Ranges, taken_of, without_ranges
 from coypu_design.quantities.records import COUNT, Pairs, Quantity, whole_count
 from coypu_design.quantities.view import KIND_DESIGN, CorridorFact, TrackFact
 from coypu_design.sections.evaluate import FLAG_TARGET_MISSING, CrossSection
-from coypu_design.sections.schema import Section, quantities_of, resolve
+from coypu_design.sections.schema import Section, resolve
 from coypu_design.sections.surfaces import region_surface_areas
 from coypu_design.sections.sweep import swept_areas
 from coypu_design.track.types import named_types
@@ -99,14 +100,19 @@ def slots(codes: Sequence[str], points: Sequence[str], area: str) -> list[int]:
 def held_slots(section: CrossSection, points: Sequence[str], area: str) -> list[int]:
     """`slots` for the points a section holds. Where the section line misses a target its components are left
     out (T-317), so its areas are drawn round the points that are left; under three of them there is none."""
-    if not section.flags & FLAG_TARGET_MISSING:
-        return slots(section.code, points, area)
-    held = Counter(section.code)
+    return laid_slots(section.code, bool(section.flags & FLAG_TARGET_MISSING), points, area)
+
+
+def laid_slots(codes: Sequence[str], missing: bool, points: Sequence[str], area: str) -> list[int]:
+    """`held_slots` of a section with the points `codes`, some of whose components are `missing`."""
+    if not missing:
+        return slots(codes, points, area)
+    held = Counter(codes)
     left: list[str] = []
     for code in points:
         if left.count(code) < held[code]:
             left.append(code)
-    return slots(section.code, left, area) if len(left) >= 3 else []
+    return slots(codes, left, area) if len(left) >= 3 else []
 
 
 def polygon_areas(sections: Sequence[CrossSection], points: Sequence[str], area: str) -> np.ndarray:
@@ -275,14 +281,11 @@ def corridor_records(
                 )
             )
         overrides = dict(region.parameter_overrides)
-        lo, hi = region.station_from, region.station_to
-        lengths = {
-            item.name: measured_length(lo, hi, taken.of_quantity(item.name)) for item in section.quantities
-        }
-        values = quantities_of(section, overrides, hi - lo, lengths)
+        left_out = {item.name: taken.of_quantity(item.name) for item in section.quantities}
+        values = region_quantities(design, index, members, left_out)
         types = named_types(resolve(section, overrides).parameters) if values else ()
         section_facts = {**facts, "track_types": types} if types else facts
-        for name, quantity in values.items():
+        for name, (quantity, course) in values.items():
             dimension = dimension_name(quantity.dimension, section.name, name)
             records.append(
                 ctx.record(
@@ -292,7 +295,8 @@ def corridor_records(
                     whole_count(quantity.value) if dimension == COUNT else quantity.value,
                     section_facts,
                     source=f"section:{section.sha256}.{name}",
-                    without=taken.of_quantity(name),
+                    without=left_out[name],
+                    course=course,
                     **span,
                 )
             )

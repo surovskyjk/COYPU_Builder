@@ -18,6 +18,11 @@ ends of a stretch with another rail become sample stations, and a chunk that hol
 per stretch. Without ranges every rail is the plain silhouette of `profiles.rail_profile`. The ballast takes
 its width and its sides from the range too, and a range with no bed (a street track, T-290) leaves the surface
 empty there.
+
+`beds` (T-320) are the beds the sections lay under the track. Over one, each ring of the ballast is the
+section's outline at the ring's own station, `BED_SINK_M` under it, so a table along the track, a parting
+bed, a curve and the cant show as they are measured. A ring the section gives no outline for, and a stretch
+without a bed, keep the range's own shape.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from coypu_design.track.beds import TrackBed
 from coypu_design.track.types import TrackRange
 from coypu_io_mesh.profiles import Profile, ballast_profile, rail_profile, typed_rail_profile
 from coypu_io_mesh.sweep import sweep_profile, tube_indices
@@ -42,6 +48,77 @@ RAIL_SURFACES = ("rail_left", "rail_right")
 BALLAST_BELOW_SEAT_M = 0.03
 """How far the drawn ballast's top lies below the sleepers' rail seats in a range (T-279), so that the
 sleepers stand clear of it."""
+BED_SINK_M = 0.003
+"""How far a section's own bed is drawn under its outline (T-320): the built corridor's finished surface has
+the same faces, and shows over them."""
+
+
+@dataclass(frozen=True, eq=False)
+class BedSpan:
+    """A stretch of the track that lies on a section's bed; `key` says what the bed is made from."""
+
+    station_from: float
+    station_to: float
+    bed: TrackBed
+    key: str = ""
+
+
+@dataclass(frozen=True, eq=False)
+class BedProfile:
+    """The ballast of a stretch on a section's bed, in the place of a `Profile`: another outline on each ring,
+    of as many points as `points` has. `plain` is the range's own shape."""
+
+    points: np.ndarray
+    bed: TrackBed
+    plain: Profile
+
+    @staticmethod
+    def of(bed: TrackBed, plain: Profile) -> BedProfile:
+        return BedProfile(np.zeros((bed.size, 2)), bed, plain)
+
+    def sweep(self, fr: TrackFrames) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """`sweep_profile`'s answer, each ring in the section's own plane."""
+        held = self.bed.outlines(fr.station, fr.origin[:, :2])
+        n, k = held.offset.shape
+        vertices = np.empty((n, k, 3))
+        vertices[..., :2] = held.centre[:, None, :] + held.offset[..., None] * held.across[:, None, :]
+        vertices[..., 2] = held.height - BED_SINK_M
+        nx, nh = _outline_normals(held.offset, held.height)
+        normals = np.concatenate([nx[..., None] * held.across[:, None, :], nh[..., None]], axis=2)
+        steps = np.hypot(np.diff(held.offset, axis=1), np.diff(held.height, axis=1))
+        around = np.concatenate([np.zeros((n, 1)), np.cumsum(steps, axis=1)], axis=1)
+        lost = ~held.found
+        if lost.any():
+            rows = np.nonzero(lost)[0]
+            shape = self.plain.points[np.minimum(np.arange(k), len(self.plain.points) - 1)]
+            plain = Profile(self.plain.name, shape, self.plain.closed, self.plain.round)
+            at, facing, uv = sweep_profile(plain, _picked(fr, rows))
+            vertices[rows] = at.reshape(-1, k, 3)
+            normals[rows] = facing.reshape(-1, k, 3)
+            around[rows] = uv[:, 0].reshape(-1, k)
+        uvs = np.column_stack([around.reshape(-1), np.repeat(fr.station, k)])
+        return vertices.reshape(-1, 3), normals.reshape(-1, 3), uvs
+
+
+def _outline_normals(x: np.ndarray, h: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per ring and point, the outward normal between the two edges beside it that have a length; the
+    outlines run counter-clockwise."""
+    ex, eh = np.roll(x, -1, axis=1) - x, np.roll(h, -1, axis=1) - h
+    length = np.hypot(ex, eh)
+    real = length > 1e-9
+    divisor = np.where(real, length, 1.0)
+    after = np.stack([np.where(real, eh / divisor, 0.0), np.where(real, -ex / divisor, 0.0)])
+    before = np.roll(after, 1, axis=2)
+    for _ in range(x.shape[1]):  # an edge without a length takes the next one's normal, or the one before
+        gap_after, gap_before = ~after.any(axis=0), ~before.any(axis=0)
+        if not (gap_after.any() or gap_before.any()):
+            break
+        after = np.where(gap_after, np.roll(after, -1, axis=2), after)
+        before = np.where(gap_before, np.roll(before, 1, axis=2), before)
+    both = after + before
+    size = np.hypot(both[0], both[1])
+    both = np.where(size > 1e-9, both / np.where(size > 1e-9, size, 1.0), after)
+    return both[0], both[1]
 
 
 @dataclass(frozen=True)
@@ -78,7 +155,7 @@ class ProfileSpan:
 
     station_from: float
     station_to: float
-    surfaces: tuple[tuple[str, Profile | None], ...]  # None: nothing is drawn of that surface here
+    surfaces: tuple[tuple[str, Profile | BedProfile | None], ...]  # None: nothing is drawn of it
     key: tuple[object, ...] = ()  # what the profiles were made from, for a chunk's cache key
 
 
@@ -159,7 +236,7 @@ class TrackMeshLayout:
             return (spans[0].key,)
         return tuple((span.station_from, span.station_to, *span.key) for span in spans)
 
-    def tubes(self, chunk_index: int, surface: str) -> tuple[tuple[int, int, Profile], ...]:
+    def tubes(self, chunk_index: int, surface: str) -> tuple[tuple[int, int, Profile | BedProfile], ...]:
         """The tubes a surface of the chunk is swept as: `[start, stop)` of the chunk's rings, with a profile.
         One tube over every ring where the chunk lies in one profile span and no excluded range touches it."""
         spans = self.spans_in(chunk_index)
@@ -282,10 +359,11 @@ def range_ballast(gauge_mm: float, item: TrackRange) -> Profile | None:
 
 
 def profile_spans(
-    alignment: Alignment, gauge_mm: float, ranges: Sequence[TrackRange] = ()
+    alignment: Alignment, gauge_mm: float, ranges: Sequence[TrackRange] = (), beds: Sequence[BedSpan] = ()
 ) -> tuple[ProfileSpan, ...]:
     """The stretches of `alignment` with one rail and one ballast height each, from the track's `ranges`; the
-    neighbours that share both are one stretch. Without ranges, one stretch of the plain silhouette."""
+    neighbours that share both are one stretch, on one of the `beds` or on none. Without ranges, one stretch
+    of the plain silhouette."""
     s0, s1 = float(alignment.station_start), float(alignment.station_end)
     if not ranges:
         left, right = rail_profile(gauge_mm)
@@ -298,15 +376,28 @@ def profile_spans(
             grouped[-1] = (grouped[-1][0], item.station_to, item)
         else:
             grouped.append((item.station_from, item.station_to, item))
-    spans = []
+    pieces: list[tuple[float, float, TrackRange, BedSpan | None]] = []
     for lo, hi, item in grouped:
+        cursor = lo
+        for span in beds:
+            a, b = max(span.station_from, cursor), min(span.station_to, hi)
+            if b - a <= _DUPLICATE_STATION_EPS_M:
+                continue
+            if a - cursor > _DUPLICATE_STATION_EPS_M:
+                pieces.append((cursor, a, item, None))
+            pieces.append((a, b, item, span))
+            cursor = b
+        if hi - cursor > _DUPLICATE_STATION_EPS_M or cursor == lo:
+            pieces.append((cursor, hi, item, None))
+    spans = []
+    for lo, hi, item, span in pieces:
         left, right = range_rails(gauge_mm, item)
-        surfaces = (
-            ("rail_left", left),
-            ("rail_right", right),
-            ("ballast", range_ballast(gauge_mm, item)),
-        )
-        spans.append(ProfileSpan(lo, hi, surfaces, item.rail_key))
+        ballast: Profile | BedProfile | None = range_ballast(gauge_mm, item)
+        key = item.rail_key
+        if span is not None and isinstance(ballast, Profile):
+            ballast, key = BedProfile.of(span.bed, ballast), (*key, span.key)
+        surfaces = (("rail_left", left), ("rail_right", right), ("ballast", ballast))
+        spans.append(ProfileSpan(lo, hi, surfaces, key))
     return tuple(spans)
 
 
@@ -320,18 +411,21 @@ def track_mesh_layout(
     pivot: RotationPivot | None = None,
     excluded: Iterable[tuple[float, float]] = (),
     ranges: Sequence[TrackRange] = (),
+    beds: Sequence[BedSpan] = (),
 ) -> TrackMeshLayout:
     """The chunks of `alignment`'s track mesh, their stations, tile origins and counts. It evaluates frames at
     the chunks' middle stations only, never sweeps a profile. `excluded` lists the station ranges whose rails
-    are left out. `ranges` are the track's types along it (T-279); none sweeps the plain silhouette."""
+    are left out. `ranges` are the track's types along it (T-279); none sweeps the plain silhouette. `beds`
+    are the sections' own beds under it, in station order, and count with `ranges` only."""
     gauge_mm = gauge_mm if gauge_mm is not None else alignment.cant.gauge_mm
     pivot = pivot or alignment.cant.pivot
 
     boundaries = _chunk_boundaries(alignment, chunk_length_m, spacing_m)
     left_out = merge_ranges(excluded, alignment.station_start, alignment.station_end)
-    spans = profile_spans(alignment, gauge_mm, ranges)
+    spans = profile_spans(alignment, gauge_mm, ranges, beds)
+    breaks = {s for span in beds for s in span.bed.cuts() if span.station_from < s < span.station_to}
     cuts = np.array(
-        sorted({s for pair in left_out for s in pair} | {span.station_from for span in spans[1:]}),
+        sorted({s for pair in left_out for s in pair} | {span.station_from for span in spans[1:]} | breaks),
         dtype=np.float64,
     )
     stations = _stations_with_boundaries(alignment, spacing_m, max_chord_error_m, boundaries, cuts)
@@ -355,18 +449,30 @@ def track_mesh_layout(
     )
 
 
+def _picked(fr: TrackFrames, rows: np.ndarray) -> TrackFrames:
+    return TrackFrames(*(getattr(fr, item.name)[rows] for item in fields(TrackFrames)))
+
+
+def _swept(
+    profile: Profile | BedProfile, chunk_frames: TrackFrames
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    if isinstance(profile, BedProfile):
+        return profile.sweep(chunk_frames)
+    return sweep_profile(profile, chunk_frames)
+
+
 def _sliced(fr: TrackFrames, start: int, stop: int) -> TrackFrames:
     return TrackFrames(*(getattr(fr, item.name)[start:stop] for item in fields(TrackFrames)))
 
 
 def _tubes(
-    chunk_frames: TrackFrames, tubes: tuple[tuple[int, int, Profile], ...]
+    chunk_frames: TrackFrames, tubes: tuple[tuple[int, int, Profile | BedProfile], ...]
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """One tube per run of rings and profile, in one vertex and one index buffer, wound as `tube_indices`
     winds."""
     if not tubes:
         return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros(0, dtype=np.int32)
-    parts = [sweep_profile(profile, _sliced(chunk_frames, start, stop)) for start, stop, profile in tubes]
+    parts = [_swept(profile, _sliced(chunk_frames, start, stop)) for start, stop, profile in tubes]
     offsets = np.cumsum([0, *(len(part[0]) for part in parts)])
     triangles = [
         tube_indices(stop - start, profile.points.shape[0]) + offsets[i]
@@ -405,7 +511,7 @@ def chunk_world(layout: TrackMeshLayout, chunk_index: int) -> tuple[WorldSurface
         tubes = layout.tubes(chunk_index, surface)
         if len(tubes) == 1 and tubes[0][:2] == (0, whole):
             profile = tubes[0][2]
-            vertices, normals, uvs = sweep_profile(profile, chunk_frames)
+            vertices, normals, uvs = _swept(profile, chunk_frames)
             indices = _clockwise_tube(whole, profile.points.shape[0])
         else:
             vertices, normals, uvs, triangles = _tubes(chunk_frames, tubes)
@@ -499,6 +605,7 @@ def bake_track_mesh(
     pivot: RotationPivot | None = None,
     excluded: Iterable[tuple[float, float]] = (),
     ranges: Sequence[TrackRange] = (),
+    beds: Sequence[BedSpan] = (),
 ) -> tuple[MeshChunk, ...]:
     layout = track_mesh_layout(
         alignment,
@@ -509,6 +616,7 @@ def bake_track_mesh(
         pivot=pivot,
         excluded=excluded,
         ranges=ranges,
+        beds=beds,
     )
     return bake_track_chunks(layout, range(layout.chunk_count))
 

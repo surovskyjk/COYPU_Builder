@@ -136,10 +136,31 @@ drawing.
 - **Double track.** Assign it to one track and bind `other_track` to the other one, on either side: the spacing is
   that of the bound track, and `track_spacing` = 4.0 m is what the check compares it with. The cable trough stays in
   the outer cess of the track the section is assigned to. The ballast is one bed up to a spacing of 5.5 m
-  (`common_bed_to`, typical) and two beyond it, each with its own slope. Where the other track is missing, one
-  track is laid. Each track's formation falls outward from the ridge midway
+  (`common_bed_to`, typical) and two beyond it, each with its own slope; `bed_split` sets it freely between 0 (one bed) and
+  1 (two), also gradually along the track. In cant the higher bed runs down at 1:1.25 onto the lower one between the
+  tracks. Where the other track is missing, one track is laid. Each track's formation falls outward from the ridge midway
   between them; the outer edges are 3.2 m from the outer axes, widened as above if needed, and in a canted curve as
   on a single track.
+- **The bed in a curve.** With `welded_rail` 1 (the packs' value; 0 is jointed track) the crown is 50 mm wider on the outer
+  side below `radius_basic`, and its edge also 100 mm higher below `radius_widened`, rising from the sleeper's end. The local radius
+  decides, in a transition too, for each track of a double section its own, and each change of shape is spread over `bed_run_out` = 5 m (typical). In cant the outer crown goes on
+  in the track's plane and the inner one, beyond the sleeper's end, lies level; jointed track is level on both sides. The
+  slopes keep 1:1.25 against the level. Steel Y sleepers take neither. The path, the ditch and the trough move out with a wider bed.
+  The radii are those of each section's own sleeper, rail and spacing; steel Y sleepers have 150 m alone, without anchors:
+
+  | Section | Basic | Widened | Raised, no anchors | Anchor on every 3rd | every 2nd | every sleeper |
+  |---|---|---|---|---|---|---|
+  | `cz_hr_double_49e1_b91s2` | 410 m | 360 m | 240 m | 210 m | 190 m | 160 m |
+  | `cz_hr_double_60e2_b91s1` | 480 m | 430 m | 290 m | 240 m | 220 m | 190 m |
+  | `cz_hr_single_49e1_b03` | 600 m | 500 m | 400 m | 330 m | 290 m | 230 m |
+  | `cz_hr_single_49e1_b91s2` | 410 m | 360 m | 240 m | 210 m | 190 m | 160 m |
+  | `cz_hr_single_49e1_sb8` | 500 m | 450 m | 320 m | 260 m | 240 m | 190 m |
+  | `cz_hr_single_60e2_b91s1` | 480 m | 430 m | 290 m | 240 m | 220 m | 190 m |
+  | `cz_hr_station_platform550_60e2_b91s1` | 480 m | 430 m | 290 m | 240 m | 220 m | 190 m |
+  | `cz_hr_station_platform760_60e2_b91s1` | 480 m | 430 m | 290 m | 240 m | 220 m | 190 m |
+
+  The check `track.welded_radius` reports a curve below them. The station sections do this on the open side only; the
+  platform's side is as it was.
 - **Station track with a platform.** The platform is on the right, its edge 1.69 m from the axis and 550 mm or
   760 mm above the rail top in the track plane; the formation falls left at 5 % and runs under the platform to
   its back, where the earthworks start. Use either this section (the platform as part of the corridor) or the
@@ -225,6 +246,8 @@ The recipe `cz_rail_library.recipe.yaml` builds the same library into a new proj
 | Sleeper spacing „u“ 600 mm, „c“ 667 mm (continuous welded rail) | SŽDC S3 díl XI, Tab. 2; S3 díl VII, Tab. 15 |
 | Ballast under the sleeper 350 / 300 / 250 mm (+50 mm with mats) | SŽDC S3 díl X, čl. 38 and 39 |
 | Ballast crown 1 700 mm from the axis | SŽ S3 (účinnost 2027), čl. 132(3); SŽDC S3 díl X, Obr. 10 |
+| The bed in a curve: outer crown 1 750 mm, its edge 100 mm higher; the inner crown level in cant | SŽ S3/2 (2024, změna č. 1), čl. 7, Obr. 1 and 2 |
+| Least radius of each bed and with sleeper anchors | SŽ S3/2 (2024, změna č. 1), čl. 8, Tab. 1 to 3 |
 | Ballast bed slopes 1:1.25 | SŽDC S3 díl X, čl. 44, Obr. 4 to 11 |
 | Formation widths 3.0 / 3.2 m (6.20 m), 3.2 m for double track, cess 550 / 400 mm, cross-fall 5 / 4 / 3 % | KTD Ž1, čl. 2.2, 2.2.2, 2.3 |
 | The cross-fall turned inward in a curve | KTD Ž1 (2025), čl. 2.3.1 |

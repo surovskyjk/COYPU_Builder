@@ -33,6 +33,16 @@ static func template_of(key: String, bound := "") -> String:
 			return TranslationServer.translate("The ballast under the sleeper at {at} is thinner than the minimum")
 		"ballast.crown":
 			return TranslationServer.translate("The ballast crown at {at} is narrower than the minimum")
+		"track.welded_radius":
+			return TranslationServer.translate("The radius at {at} is below the least one for welded rail on these sleepers")
+		"track.welded_radius.anchor_1":
+			return TranslationServer.translate("Welded rail needs an anchor on every sleeper at {at}")
+		"track.welded_radius.anchor_2":
+			return TranslationServer.translate("Welded rail needs an anchor on every second sleeper at {at}")
+		"track.welded_radius.anchor_3":
+			return TranslationServer.translate("Welded rail needs an anchor on every third sleeper at {at}")
+		"track.welded_radius.other_sleepers":
+			return TranslationServer.translate("The least radii of region {region} belong to {came}; check them for {now}")
 		"free_space.obstacle":
 			return TranslationServer.translate("{object} stands in the free space beside the track at {at}")
 		"platform.safe_strip":
@@ -52,6 +62,49 @@ static func template_of(key: String, bound := "") -> String:
 		"crossing.equipment_distance":
 			return TranslationServer.translate("{object} stands too close to the track at the crossing at {at}")
 	return ""
+
+
+## The track a region came with and the one it lays now, for the sentence of its least radii: {came} and {now} (T-320).
+static func track_words(args: Dictionary) -> Dictionary:
+	return {"came": _laid(args, "own_"), "now": _laid(args, "")}
+
+
+static func _laid(args: Dictionary, prefix: String) -> String:
+	return TranslationServer.translate("{sleepers} {spacing} apart with {rail}").format({
+		"sleepers": _sleepers(String(args.get(prefix + "sleeper", ""))),
+		"spacing": "%s mm" % Fmt.number(float(args.get(prefix + "spacing_mm", 0.0)), -1),
+		"rail": _rail(String(args.get(prefix + "rail", ""))),
+	})
+
+
+static func _sleepers(type: String) -> String:
+	match type:
+		"concrete_mono":
+			return TranslationServer.translate("concrete sleepers")
+		"concrete_twin":
+			return TranslationServer.translate("twin-block sleepers")
+		"timber":
+			return TranslationServer.translate("timber sleepers")
+		"steel_trough":
+			return TranslationServer.translate("steel trough sleepers")
+		"steel_y":
+			return TranslationServer.translate("steel Y sleepers")
+		"slab_block":
+			return TranslationServer.translate("blocks in a slab")
+	return TranslationServer.translate("no sleepers")
+
+
+static func _rail(profile: String) -> String:
+	match profile:
+		"rail_heavy":
+			return TranslationServer.translate("the heavy rail")
+		"rail_medium":
+			return TranslationServer.translate("the medium rail")
+		"rail_light":
+			return TranslationServer.translate("the light rail")
+		"rail_grooved":
+			return TranslationServer.translate("the grooved rail")
+	return TranslationServer.translate("no rail")
 
 
 ## The name of a check, or the check's id when it is not one of these.
@@ -75,6 +128,8 @@ static func title(check: String) -> String:
 			return TranslationServer.translate("Ballast under the sleeper")
 		"ballast.crown":
 			return TranslationServer.translate("Ballast crown width")
+		"track.welded_radius":
+			return TranslationServer.translate("Radius of welded rail")
 		"free_space.obstacle":
 			return TranslationServer.translate("Free space beside the track")
 		"platform.safe_strip":
@@ -106,4 +161,4 @@ static func decimals(check: String, unit: String) -> int:
 			return 0
 		ANGLE_UNIT, "‰":
 			return 2
-	return 1 if check.begins_with("radius.") else 3
+	return 1 if check.begins_with("radius.") or check == "track.welded_radius" else 3

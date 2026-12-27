@@ -60,14 +60,17 @@ def solved(name: str, tracks: dict[str, Alignment], placement: JunctionPlacement
     )
 
 
-def view_of(tracks: dict[str, Alignment], *junctions: JunctionFact, section="heavy_rail_ballasted_single"):
+def view_of(
+    tracks: dict[str, Alignment], *junctions: JunctionFact, section="heavy_rail_ballasted_single", **along
+):
     taken = {
         key: tuple(sorted((lo, hi) for j in junctions for track, lo, hi in j.extent if track == key))
         for key in tracks
     }
     corridors = {}
     for key, alignment in tracks.items():
-        design = CorridorDesign(alignment, (whole(alignment, builtin(section)),), heights=deep)
+        region = replace(whole(alignment, builtin(section)), **along)
+        design = CorridorDesign(alignment, (region,), heights=deep)
         corridors[key] = CorridorFact(key, design, sweep(design, spacing_m=10.0))
     return SyntheticView(
         entity_facts=(
@@ -116,6 +119,33 @@ def test_a_turnout_measures_the_plain_bed_it_took_and_the_bed_its_bearers_add():
 
     leg = fact.components  # the leg's own bed: a plain track's over the junction's length
     assert leg.bearers and plain < held["t"] + held["j"] < plain + PLAIN_M2 * (hi - lo)
+
+
+def test_the_bed_under_the_bearers_follows_a_table_along_the_track():
+    """T-320: a shoulder that grows from 0.3 m to 0.5 m through the junction gives what the bearers add at the
+    shoulder each row has there."""
+    tracks = {"t": line()}
+    fact = solved(TURNOUT, tracks, JunctionPlacement("turnout", "t", 100.0))
+    ((_, lo, hi),) = fact.extent
+
+    def added(**along) -> float:
+        held, plain = ballast(view_of(tracks, fact, **along)), ballast(view_of(tracks, **along))
+        return held["j"] + held["t"] - plain["t"]
+
+    flat = [added(parameter_overrides={"ballast_shoulder": f"{width} m"}) for width in (0.3, 0.5)]
+    constant = added(parameter_profiles={"ballast_shoulder": ((lo, "0.5 m"),)})
+    assert constant == pytest.approx(flat[1], rel=1e-9)
+    grows = added(parameter_profiles={"ballast_shoulder": ((lo, "0.3 m"), (hi, "0.5 m"))})
+    wanted = 0.0
+    crown = CROWN_M - 0.4  # half the sleeper: the section's own shoulder is 0.4 m
+    rows = rows_of(fact)
+    ends = [lo + 0.6 * k for k in range(len(rows))] + [hi]
+    for ((low, high),), a, b in zip(rows.values(), ends, ends[1:], strict=False):
+        shoulder = 0.3 + 0.2 * ((a + b) / 2.0 - lo) / (hi - lo)
+        half = crown + shoulder
+        low, high = low + 0.4 - shoulder, high - 0.4 + shoulder  # `rows_of` lays 0.4 m on both ends
+        wanted += (max(high, half) - min(low, -half) - 2.0 * half) * DEPTH_M * (b - a)
+    assert grows == pytest.approx(wanted, rel=2e-3)
 
 
 @pytest.mark.parametrize("spacing", [4.5, 9.0])

@@ -26,6 +26,7 @@ JUNCTION_GEOMETRY: Final = "junction_geometry"
 CORRIDOR_MISSING: Final = "corridor_not_built"
 CORRIDOR_STALE: Final = "corridor_stale"
 NO_TERRAIN: Final = "no_terrain"
+NO_PARAMETERS: Final = "no_parameters"
 EXISTING_ARG: Final = "existing"
 
 Severity = Literal["error", "warning", "info"]
@@ -37,7 +38,8 @@ class NotChecked(NamedTuple):
     lacks the limit, or the build it reads, which the limit then names; `junction_geometry`: the objects are a
     junction's generated legs, whose geometry is the family's, ADR 0021 §2; `corridor_not_built`: no corridor
     of the design is built yet, T-254; `corridor_stale`: the one built is of an earlier design or terrain, and
-    `no_terrain`: a terrain of the project is not available, so no build is current, T-317; `no_pack`: there
+    `no_terrain`: a terrain of the project is not available, so no build is current, T-317; `no_parameters`: a
+    section of the design has none of the parameters the check reads, T-320; `no_pack`: there
     are active packs, but none for the mode, which `mode` names, T-297) and the objects it left out (none for
     a missing limit)."""
 

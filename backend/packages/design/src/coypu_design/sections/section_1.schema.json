@@ -46,6 +46,13 @@
         "spacing": { "$ref": "#/$defs/name" }
       }
     },
+    "ease": {
+      "$comment": "T-320: a parameter whose steps along the track are spread over a length, on the side where its value is smaller.",
+      "type": "object",
+      "maxProperties": 200,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/expression" }
+    },
     "sources": { "$ref": "#/$defs/sources" }
   },
   "$defs": {
@@ -101,6 +108,14 @@
         },
         "plane": { "enum": ["track", "level"] },
         "target": { "$ref": "#/$defs/identifier" },
+        "ends_at": {
+          "$comment": "T-320: the component is laid only where it lies above the lines of the named ones, from its first point outward to where it first meets one of them.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
         "points": {
           "type": "array",
           "minItems": 1,
@@ -148,6 +163,27 @@
                 "properties": {
                   "component": { "$ref": "#/$defs/identifier" },
                   "point": { "type": "integer", "minimum": 0, "maximum": 99 }
+                }
+              },
+              "tilt": {
+                "$comment": "T-320: the share of the track plane's roll that the line from the point before to this one takes, where the plane rises outward there and where it falls.",
+                "type": "object",
+                "required": ["rising", "falling"],
+                "additionalProperties": false,
+                "properties": {
+                  "rising": { "$ref": "#/$defs/expression" },
+                  "falling": { "$ref": "#/$defs/expression" }
+                }
+              },
+              "falls_to": {
+                "$comment": "T-320: the line from the point before runs down toward this one only to the level of the named point, and from there level to the next point's own offset, or a share `back` of the way from there to the point before.",
+                "type": "object",
+                "required": ["component", "point"],
+                "additionalProperties": false,
+                "properties": {
+                  "component": { "$ref": "#/$defs/identifier" },
+                  "point": { "type": "integer", "minimum": 0, "maximum": 99 },
+                  "back": { "$ref": "#/$defs/expression" }
                 }
               },
               "meets": {

@@ -480,6 +480,25 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "ballast.crown": (
         "the ballast crown at {at:.1f} m is {value:.3f} m wide, below the limit of {limit:g} m"
     ),
+    "track.welded_radius": (
+        "the radius at {at:.1f} m is {radius} m, below the least radius of {limit:g} m for welded rail on "
+        "the section's sleepers"
+    ),
+    "track.welded_radius.anchor_1": (
+        "the radius at {at:.1f} m is {radius} m, below {limit:g} m: welded rail needs an anchor on every "
+        "sleeper there"
+    ),
+    "track.welded_radius.anchor_2": (
+        "the radius at {at:.1f} m is {radius} m, below {limit:g} m: welded rail needs an anchor on every "
+        "second sleeper there"
+    ),
+    "track.welded_radius.anchor_3": (
+        "the radius at {at:.1f} m is {radius} m, below {limit:g} m: welded rail needs an anchor on every "
+        "third sleeper there"
+    ),
+    "track.welded_radius.other_sleepers": (
+        "the least radii of region {region} belong to {came}; check them for {now}"
+    ),
     "free_space.obstacle": (
         "an object at {at:.1f} m stands {value:.3f} m from the track axis, inside the free space of "
         "{limit:g} m"
@@ -522,11 +541,12 @@ def message_of(issue: Issue) -> str:
     if issue.family == CABLE_FAMILY:
         values = {**issue.args, "value": issue.value, "limit": issue.limit}
         return render(DESIGN_MESSAGES, issue.check, values)
-    template = _MESSAGES.get(issue.check)
+    template = _MESSAGES.get(issue.key.removeprefix("check.")) or _MESSAGES.get(issue.check)
     limited = issue.limit is not None or (template is not None and "{limit" not in template)
     if template is not None and issue.value is not None and limited:
         try:
-            text = template.format(value=issue.value, limit=issue.limit, **issue.args)
+            words = _welded_words(issue) if issue.check == "track.welded_radius" else {}
+            text = template.format(value=issue.value, limit=issue.limit, **issue.args, **words)
         except (KeyError, ValueError, TypeError):
             pass
         else:
@@ -536,6 +556,37 @@ def message_of(issue: Issue) -> str:
     if issue.limit is None:
         return f"{issue.check}: {shown}"
     return f"{issue.check}: {shown} against the limit of {issue.limit:g} {issue.unit}"
+
+
+_SLEEPERS: Final[Mapping[str, str]] = {
+    "concrete_mono": "concrete sleepers",
+    "concrete_twin": "twin-block sleepers",
+    "timber": "timber sleepers",
+    "steel_trough": "steel trough sleepers",
+    "steel_y": "steel Y sleepers",
+    "slab_block": "blocks in a slab",
+}
+_RAILS: Final[Mapping[str, str]] = {
+    "rail_heavy": "the heavy rail",
+    "rail_medium": "the medium rail",
+    "rail_light": "the light rail",
+    "rail_grooved": "the grooved rail",
+}
+
+
+def _welded_words(issue: Issue) -> dict[str, str]:
+    """The words of the welded rail check: the radius with the decimals that tell it from its limit, and the
+    sleepers a section came with and lays now."""
+    if issue.limit is not None:
+        decimals = next((d for d in range(3) if float(f"{issue.value:.{d}f}") != issue.limit), 3)
+        return {"radius": f"{issue.value:.{decimals}f}"}
+    args = issue.args
+
+    def laid(prefix: str) -> str:
+        sleeper, rail = _SLEEPERS.get(args[f"{prefix}sleeper"]), _RAILS.get(args[f"{prefix}rail"])
+        return f"{sleeper or 'no sleepers'} {args[f'{prefix}spacing_mm']:g} mm apart with {rail or 'no rail'}"
+
+    return {"came": laid("own_"), "now": laid("")}
 
 
 def _args(args: Mapping[str, Any]) -> dict[str, str | int | float]:

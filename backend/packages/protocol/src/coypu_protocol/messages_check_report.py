@@ -36,6 +36,7 @@ class CheckReportRowDTO(msgspec.Struct, frozen=True):
     source_note: str = ""
     # why nothing was checked: "no_limit" (`missing` names the limit), "corridor_not_built",
     # "corridor_stale" or "no_terrain" (T-317: a corridor out of date, a terrain not available),
+    # "no_parameters" (T-320: a section without the parameters the check reads),
     # "junction_geometry", "other_speed" (no design has the entry's speed or category), or "nothing"
     reason: str = ""
     missing: str = ""

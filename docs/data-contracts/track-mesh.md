@@ -85,6 +85,20 @@ cess or ditches (out of scope, per the roadmap's fidelity decision).
 - A street track, grooved rails with no sleepers, has no bed (`has_ballast`): the `ballast` surface is empty there,
   with a vertex count of 0 where a whole chunk has none.
 
+**With a section's own bed it is the swept section's (T-320).** `beds` gives the baker `BedSpan`s: the stations of the
+track, a bed and a key. The bed is `coypu_design/track/beds.py: TrackBed`, one `ballast` area of a section on its own
+track or on the one a role binds to it. At each ring's station the baker asks it for the outline, which the section's
+evaluator gives (`evaluate.place_sections`, without daylight, ground or a built corridor). So the drawn bed follows the
+tables along the track, one bed or two, the wider and raised crown of welded rail in a curve, and the cant.
+
+- The rings stand where they stood, with one more at each table point and each end of a ramp. A bed span also ends a
+  tube.
+- The bed lies 3 mm (`BED_SINK_M`) below the section's outline, so it does not flicker against the corridor's surface.
+- An area's outline has more points than the trapezoid. Over a double track with one bed each track draws its own half.
+- Where the section gives no outline (a part left out, a section that cannot be read), the range's trapezoid is drawn.
+- `TrackRangeDTO.beds_key` names what the beds along the track are made from, in every range of a reply. A client
+  that finds another text draws the track again: a table changes no plain size of a range.
+
 ## Sweeping: `coypu_io_mesh/sweep.py`
 
 ```python
@@ -256,8 +270,8 @@ class AlignmentTrackMeshResult(msgspec.Struct, frozen=True):
 
 A `TrackRangeDTO` has `station_from`, `station_to`, `sleeper_type`, `sleeper_length_m`, `sleeper_width_m`,
 `sleeper_height_m`, `spacing_m` (0: no sleepers), `grid_start`, `fastening_type`, `fastening_height_m`, `rail_profile`,
-`rail_height_m`, `rail_head_width_m`, `rail_foot_width_m`, `rail_centre_m`, `ballast_half_width_m` (0: no ballast) and
-`ballast_run`.
+`rail_height_m`, `rail_head_width_m`, `rail_foot_width_m`, `rail_centre_m`, `ballast_half_width_m` (0: no ballast),
+`ballast_run` and `beds_key` (empty: no section's own bed, T-320).
 
 `chunks` carries one `TrackMeshChunkInfo` per `(chunk_index, surface)` pair actually returned. `gauge_mm`,
 `pivot` and `max_chord_error_m` are not exposed on the wire — the handler always uses the alignment's own

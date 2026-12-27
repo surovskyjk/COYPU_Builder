@@ -75,3 +75,40 @@ The section, corridor, quantity, drawing and IFC tests, the accuracy tests, both
 ## Report back
 
 The table of changed volumes; the timings; what an editor must know that the contract does not say.
+
+## As built
+
+1. **Fast.** `sections/rows.py` evaluates an expression for a block of stations in arrays, equal to the bit to one station alone;
+   `schema.RowResolver` resolves a section so, and `evaluate.py` places, groups and measures a chunk of 512 stations at once. The
+   names of a section's points and links are shared between sections. `kernel.lrs.project_xy` finds its seeds without a third array.
+   Kralupy's example double track goes from 9.5 to 6.5 s at 1 m and from 6.6 to 3.8 s adaptive, the Czech one from 10.8 to 7.0 and from 7.7 to 3.5 s
+   (medians of three, other work on the PC). `corridor.section` takes 29 to 34 ms on a double (41 to 49 before) and 13 to 16 on a single (12 before). A single track takes 6 to 20 % longer, for its new points. The arithmetic gives the old results, to the bit.
+2. **Values along the track.** `sections/profiles.py` holds the tables, their refusals (`section.profile_*`) and the ramps. The document's
+   `RegionRecord.profiles` carries them, so every command, variant and undo step that copies a record copies them. A design edit moves the points
+   with the ground (`design_commands.follow_regions`). A region's quantities are means along it (`quantities/along.py`), and a split by km shares each by its own course. An edited table
+   rebuilds only the stations whose values changed. A section in a transition is built again when the region before it changed; before, it was not.
+3. **`curve_radius`** is a fourth station variable; the names are reserved in every section file.
+4. **`ease`** gives one length per parameter and region, read with the station variables at 0. A value the region sets itself is not eased.
+5. **Three general rules** in a section file carry contracts 5 to 7, and the evaluator knows no ballast: `tilt: {rising, falling}`, `falls_to:
+   {component, point, back?}` and `ends_at: [components]` (`sections.md`). A link closed onto one point keeps its key; its surface ends in a triangle.
+   - **One bed or two.** `bed_split` is a parameter of the three double sections. Its default is 0 up to `common_bed_to` and 1 beyond it.
+   - **Two beds in cant.** The higher bed keeps its own crown and falls with the ballast slope onto the lower one, whose level is carried on to it.
+   - **In a curve.** The ten parameters of contract 7 stand in every ballasted section. The Czech ones take their values, each with its
+     source, from their own sleeper, rail and spacing; the examples have `welded_rail` 0. The crown has a point at the sleeper's end.
+   - The Czech slopes keep 1:1.25 against the level in cant; before, they turned with the track. In the station sections only the open side changes.
+   - The two example sections have new content hashes, named by scenario 1's recipe, the smoke recipe and the guide for assistants.
+6. **`track.welded_radius`** (`checks/welded.py`) reads the radius every metre: an error, or a note per anchor pattern with the stations where the
+   radius passes the limit. A railed section without the parameters is `not_checked` with the new reason `no_parameters`. Steel Y sleepers have
+   `radius_steel_y`. Where the sleepers, spacing or rail are changed and the radii are not, one note per region says so.
+7. **Changed volumes.** Every section that is not Czech keeps cut and fill to the bit; the ballast of the example with two tracks changes in cant by
+   up to 0.5 %, and elsewhere by at most 7.3e-5 m² a section. The Czech sections change below 480 m (or their own radius) and in cant: over Kralupy the fill grows by 0.06 to 0.16 %, the ballast by 0.2 to 0.7 %.
+8. **The drawn bed is the section's** (second hand-in). `track/beds.py` gives the outline of a `ballast` area at each ring of the track mesh, for the section's
+   own track and its second one, through `evaluate.place_sections`: the evaluator without daylight and ground. A chunk of 250 m takes about 35 to 45 ms in place of 2 ms, and
+   Kralupy's track has 22 % more triangles in as many draw calls. `TrackRangeDTO.beds_key` tells the client of a change that no plain size shows.
+9. **Each track's own radius.** `other_curve_side` and `other_curve_radius` are two more station variables, and the double sections' second bed reads them.
+   `track.welded_radius` judges a second track at its own stations and names it, where it is a design with no section of its own.
+10. **The search for the ramps** reads the whole region, so what it finds is kept for the next design of the same track (`evaluate._Kept`). A section asked for
+    before that searches only near its station, with the same result to the bit. A build looks for a cancel during all of it. It takes the second track's stations from nodes 10 m apart, exact to a few millimetres.
+11. **A slope that changes along the track** is placed once and only its daylight rule is split: 200 m of it add under 1 s to Kralupy's build, for 2.2 s before.
+    Paved widths are cut at a table's points and where a side moves by 0.1 m. A junction's bearer bed reads its shoulder at each row.
+12. **Known.** The tilt of the formation in a single Czech section still turns in one step at a transition's start.

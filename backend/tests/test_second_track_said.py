@@ -106,7 +106,7 @@ def test_a_transition_between_two_double_sections_follows_the_real_spacing_from_
     )
     design = CorridorDesign(alignment, regions, targets={"o": other}, heights=flat(197.0))
     for section_ in sweep(design, stations=np.array([801.0, 850.0, 899.0])).sections:
-        ends = [section_.point("ballast_in.L.1")[0], section_.point("ballast_in_2.R.1")[0]]
+        ends = [section_.point("ballast_in.L.5")[0], section_.point("ballast_in_2.R.5")[0]]
         assert ends == [pytest.approx(2.375, abs=1e-6)] * 2
 
 
