@@ -11,10 +11,15 @@ straight.
 **Every station goes through the one frame function.** For each design and each object within `NEAR_M` of its
 axis, the object is cut by the plane normal to the track at stations along its range there: its ends, every
 `CUT_STEP_M` or less between them, and the station of each box's centre. The planes and their `(y, z)` axes
-are `lrs.frames`' tangent, `left` and `up`, cant included; nothing else here applies cant. A box is cut into a
-convex polygon; a profile on this design is its own polygon, and a profile on another design is carried across
-through that design's frames. A rectangle test (`objects.rect_gap`) skips the boxes that cannot come within
-the clearance before any cut is made.
+are `lrs.frames`' tangent, `left` and `up`, cant included; nothing else here applies cant. A profile on this
+design is its own polygon, and a profile on another design is carried across through that design's frames.
+
+**The object's own outline (T-292).** An object is measured by the convex outline of each of its primitives
+(`solids.Hull`), not by their boxes: a skew ramp is cut as the skew plate it is, a post as the prism of its
+sides. The boxes are the first test: a rectangle test (`objects.rect_gap`) leaves out those that cannot come
+within the clearance before any cut is made. Each solid left is also cut where its corners lie along the
+track, and where its distance can be less than at the stations cut so far (`solids.refined`), so the value is
+the least distance along the whole object to `solids.SEARCH_M`, between two regular stations too.
 
 **An issue** is raised where the section's signed distance to the outline (`objects.signed_distance`, negative
 inside) is below `clearance.min`. Neighbouring stations that infringe merge into one station range, and its
@@ -25,12 +30,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Final
 
 import numpy as np
 
 from coypu_design.checks import speed as speeds
 from coypu_design.checks.issues import Issue
+from coypu_design.checks.measure import Solids
 from coypu_design.checks.objects import (
     CUT_STEP_M,
     CheckObject,
@@ -40,7 +47,6 @@ from coypu_design.checks.objects import (
     SweptProfile,
     box_stations,
     concat,
-    cut_box,
     cut_stations,
     pair_spans,
     prefetch,
@@ -49,6 +55,7 @@ from coypu_design.checks.objects import (
     widened,
 )
 from coypu_design.checks.registry import Check, Context, register
+from coypu_design.checks.solids import convex_gap, convex_parts
 from coypu_design.rules.pack import Widening
 from coypu_design.rules.schema import GAUGE_DEFAULT
 from coypu_kernel.geometry.alignment import Alignment
@@ -60,7 +67,6 @@ KEY: Final = "checks.gauge_infringement"
 CLEARANCE: Final = "clearance.min"
 OVERLAP_EPS_M: Final = 1e-6
 CURVED: Final = 1e-12  # 1/m: a smaller curvature is a straight, which is not widened
-CHECKPOINT_EVERY: Final = 256  # sections cut between two checks for a cancel
 WIDENINGS_KEPT: Final = 1 << 16  # widenings kept per expression across runs
 
 
@@ -224,6 +230,19 @@ class _Outline:
     def at(self, kappa: float) -> np.ndarray:
         return widened(self.outline, self.widening_at(kappa))
 
+    def distances(self, polygon: np.ndarray, kappa: float) -> np.ndarray:
+        """The signed distance of a section from the outline where the curvature is `kappa`, then from each of
+        the outline's convex parts."""
+        outline = self.at(kappa)
+        gaps = [convex_gap(polygon, outline[part]) for part in self.parts]
+        if min(gaps) > 0.0:
+            return np.array([min(gaps), *gaps])
+        return np.array([min(signed_distance(polygon, outline), 0.0), *gaps])
+
+    @cached_property
+    def parts(self) -> list[np.ndarray]:
+        return convex_parts(self.outline)
+
     def bounds(self, widening: float) -> tuple[np.ndarray, np.ndarray]:
         grow = np.array([widening, 0.0])
         return self.lo - grow, self.hi + grow
@@ -274,8 +293,9 @@ def _box_distances(
 ) -> tuple[_Cuts, np.ndarray]:
     """The stations box objects are cut at on a design, and the signed distance of each section to the outline
     (inf where nothing of the object comes within the clearance, or nothing of it is cut). Every object's
-    stations go through one call of `lrs.frames`, and one rectangle test over every box and station leaves
-    the few sections that are cut."""
+    regular stations go through one call of `lrs.frames`. One rectangle test over every box and station, then
+    the floor of each solid left (`measure.Solids`), leave the few that are cut, there and where each is
+    nearest."""
     ev = ctx.view.evaluation(design_id)
     assert ev is not None
     cuts = _cuts(ctx, design_id, items)
@@ -298,20 +318,28 @@ def _box_distances(
     gap = rect_gap(centre, reach, outline.lo[None, :] - grow, outline.hi[None, :] + grow)
     distance = np.full(len(kappa), np.inf)
     chosen = np.flatnonzero(hit & (gap <= clearance))  # a box the outline meets counts at a zero clearance
-    if chosen.size:
-        used = np.unique(boxes[chosen])
-        lookup = {int(b): i for i, b in enumerate(used)}
-        all_corners = arrays.take(used).corners()
-        for count, pair in enumerate(chosen):
-            if count % CHECKPOINT_EVERY == 0:
-                ctx.checkpoint()
-            station = int(stations[pair])
-            polygon = cut_box(all_corners[lookup[int(boxes[pair])]], planes, station)
-            if polygon is None:
-                continue
-            value = signed_distance(polygon, outline.at(float(kappa[station])))
-            distance[station] = min(distance[station], value)
-    return cuts, distance
+    if chosen.size == 0:
+        return cuts, distance
+    axis = projector(ctx, design_id)
+    assert axis is not None
+    near = np.unique(boxes[chosen])
+    solids = Solids(axis, outline, clearance, [arrays.solid(int(box)) for box in near], ctx.checkpoint)
+    extra_s, extra_d, extra_owner = [cuts.stations], [distance], [cuts.owner]
+    order = chosen[np.argsort(boxes[chosen], kind="stable")]
+    for k, group in enumerate(np.split(order, np.flatnonzero(np.diff(boxes[order])) + 1)):
+        if solids.floor[k] >= clearance:
+            continue
+        at = stations[group]
+        values = solids.distances(k, planes, kappa, at)
+        np.minimum.at(distance, at, values[:, 0])
+        more, found = solids.between(k, cuts.stations[at], values)
+        extra_s.append(more)
+        extra_d.append(found)
+        extra_owner.append(np.full(len(more), pair_owner[group[0]]))
+    s, d, owner = np.concatenate(extra_s), np.concatenate(extra_d), np.concatenate(extra_owner)
+    index = np.lexsort((s, owner))
+    owner = owner[index]
+    return _Cuts(s[index], owner, np.searchsorted(owner, np.arange(len(items) + 1))), d[index]
 
 
 def _profile_distances(
@@ -390,6 +418,7 @@ def _gauge(ctx: Context, design_id: str) -> Iterator[Issue]:
     rule = ctx.gauge_rule(mode, speed)
     outline = _Outline(np.asarray(points, dtype=np.float64), widening, _widenings(ctx, widening))
     near = near_objects(ctx, design_id, ctx.intervals(design_id))
+    near = [obj for obj in near if obj.on_track != design_id]
     boxed = [obj for obj in near if obj.boxes]
     measured: list[tuple[CheckObject, np.ndarray, np.ndarray, int, int]] = []
     if boxed:

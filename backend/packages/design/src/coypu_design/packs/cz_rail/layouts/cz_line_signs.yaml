@@ -1,15 +1,16 @@
 # COYPU Builder layout rule (coypu/layout/1), Czech heavy rail: the speed boards N of a line at every change of
-# its speed, the advance speed boards before each fall, and a station name board at both ends of a platform,
-# for both directions. Choose side right in its inputs; the left track of a double-track line takes side left.
-# The speeds follow from the design's curves and cant, the active pack's cant_deficiency.max and the design's
-# line speed. Gradient signs are placed by hand: 5 per mille and less is not signed.
+# its speed, the advance speed boards before each fall, a gradient sign at every change of gradient, and a
+# station name board at both ends of a platform, for both directions. Choose side right in its inputs; the left
+# track of a double-track line takes side left. The speeds follow from the design's curves and cant, the active
+# pack's cant_deficiency.max and the design's line speed.
 # Each value's source is in the sources map at the end of the file; a typical value is one that no cited
 # source gives: check it before relying on the boards.
 schema: coypu/layout/1
 name: cz_line_signs
 description: >-
   cz_speed_board at every change of speed, cz_speed_warning_board before a fall with the speed in tens of
-  km/h, and cz_station_name_board at both ends of a platform.
+  km/h, cz_gradient_board where a gradient steeper than 5 per mille starts, and cz_station_name_board at both
+  ends of a platform.
 kind: signs
 mode: heavy_rail
 parameters:
@@ -18,13 +19,17 @@ parameters:
   speed_step: 10 km/h
   shortest_section: 200 m
   name_inset: 1.2 m
+  gradient_from: 5.1 ‰
 places:
   speed: cz_speed_board
   warning: cz_speed_warning_board
+  gradient: cz_gradient_board
   station_name: cz_station_name_board
 texts:
   speed: {parameter: text}
   warning: {parameter: text, divide: 10}
+  gradient: {parameter: text}
+  gradient_length: {parameter: length_text}
   station_name: {parameter: text}
 limits:
   - cant_deficiency.max
@@ -46,3 +51,6 @@ sources:
   parameters/name_inset:
     typical: true
     note: "half the 2.2 m board and 0.1 m, so that it stands wholly on the platform"
+  parameters/gradient_from:
+    typical: true
+    note: "5 per mille and less is not signed; the least gradient a sign shows to a tenth above it"

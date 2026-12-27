@@ -16,7 +16,8 @@ range.
   either section enters the other (`objects.signed_distance`).
 
 **No issue** when the penetration is at most `clash.tolerance`, when the two share a `group` (the parts of one
-assembly instance, or the outputs of one generator), or when either lists the other in its `contacts`.
+assembly instance, or the outputs of one generator), when either lists the other in its `contacts`, or when
+one is meant to stand on the track the other, a bridge, carries (`CheckObject.on_track`).
 
 The issue's objects are both objects, its value the penetration in metres and its limit the tolerance.
 """
@@ -52,6 +53,7 @@ from coypu_design.checks.objects import (
     signed_distance,
 )
 from coypu_design.checks.registry import Check, Context, register
+from coypu_design.structures.schema import BRIDGE
 from coypu_kernel.lrs import frames
 
 FAMILY: Final = "clashes"  # D31's family, as ADR 0021 and the client's family filter name it
@@ -64,10 +66,21 @@ NO_DESIGN: Final = ""
 
 
 def excluded(a: CheckObject, b: CheckObject) -> bool:
-    """Whether a pair is meant to touch: one group, or one lists the other as a contact."""
+    """Whether a pair is meant to touch: one group, one lists the other as a contact, or one stands on the
+    track the other carries."""
     if a.group is not None and a.group == b.group:
         return True
-    return b.id in a.contacts or a.id in b.contacts
+    return b.id in a.contacts or a.id in b.contacts or _carries(a, b) or _carries(b, a)
+
+
+def _carries(bridge: CheckObject, item: CheckObject) -> bool:
+    """Whether a bridge's deck carries the track an item is meant to stand on."""
+    return (
+        item.on_track is not None
+        and bridge.category == BRIDGE
+        and bridge.profile is not None
+        and bridge.profile.design_id == item.on_track
+    )
 
 
 def _order(ctx: Context) -> dict[str, int]:

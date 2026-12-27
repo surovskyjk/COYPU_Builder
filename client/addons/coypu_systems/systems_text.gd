@@ -21,7 +21,7 @@ const KMH_PER_MPS := 3.6
 const RAIL_MODES: Array[String] = ["heavy_rail", "light_rail_tram"]
 const ROAD_MODES: Array[String] = ["trolleybus", "road_service"]
 ## The arguments that are lengths in metres.
-const LENGTH_ARGS: Array[String] = ["length", "limit", "span", "width", "needed"]
+const LENGTH_ARGS: Array[String] = ["length", "limit", "span", "width", "needed", "within"]
 ## The arguments that are stations, shown in km as the Inspector shows a station.
 const STATION_ARGS: Array[String] = ["station", "start", "end"]
 
@@ -264,6 +264,8 @@ static func parameter_title(name: String) -> String:
 			return TranslationServer.translate("Shortest section")
 		"name_inset":
 			return TranslationServer.translate("Name board inset")
+		"gradient_from":
+			return TranslationServer.translate("Least gradient signed (rise/run)")
 	return name.capitalize()
 
 
@@ -315,7 +317,7 @@ static func template_of(key: String) -> String:
 		"rule.platform_too_narrow":
 			return TranslationServer.translate("The platform is {width} wide, and the item needs {needed} from its edge.")
 		"rule.furniture_blocked":
-			return TranslationServer.translate("The platform has no free place left for it.")
+			return TranslationServer.translate("There is no free place on the platform within {within} of {station}, its place.")
 		"placement.alignment_missing":
 			return TranslationServer.translate("A design the rule reads was deleted: its objects are kept and not drawn.")
 	return ""

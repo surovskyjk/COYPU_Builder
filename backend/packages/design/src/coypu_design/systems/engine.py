@@ -177,7 +177,8 @@ class RuleInputs:
     so a run passes a definition only those it declares; `obstacles` are the objects a support avoids when the
     spec asks it to. T-286: `platforms` and the `shapes` of the roles, which the furniture of a platform
     reads. T-287, for a signs rule: `role_texts` names each role's text parameters with their longest length,
-    `speeds` holds each design's speed profile and `spans` the platforms on them."""
+    `speeds` holds each design's speed profile and `spans` the platforms on them. T-292: `standing` is what
+    stands on `platforms` already, which their furniture keeps clear of."""
 
     spec: RuleSpec
     alignments: Mapping[str, Alignment]
@@ -192,6 +193,7 @@ class RuleInputs:
     role_texts: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
     speeds: Mapping[str, tuple[SpeedSection, ...]] = field(default_factory=dict)
     spans: tuple[PlatformSpan, ...] = ()
+    standing: tuple[Obstacle, ...] = ()
 
 
 @dataclass(frozen=True)

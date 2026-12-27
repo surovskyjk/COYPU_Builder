@@ -82,8 +82,8 @@ geometry:
 attach_points:
   start:
     translation: [0, 0, 0]
-  end:
-    translation: [length, 0, 0]
+  end:  # the next bay's first post is this one's last
+    translation: ["length - 0.05 m", 0, 0]
 anchoring: lrs
 height_ref: top_of_rail
 follows: level

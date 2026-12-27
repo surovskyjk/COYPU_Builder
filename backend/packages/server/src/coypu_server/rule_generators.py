@@ -18,7 +18,8 @@ A rule generator runs again in the same command when its inputs change:
   or deleted, solved again inside a design edit, or flagged by a deleted track (`rerun_signals`);
 - for a signs rule, which reads its designs' line speeds and the platforms on them (T-287): a line speed set
   or cleared, and a platform generator made, changed or deleted (`rerun_signs`). The signs generators run
-  after every other one of a command, so they read the platforms as that command leaves them.
+  after every other one of a command but the furniture, so they read the platforms as that command leaves
+  them, and the furniture keeps clear of the signs (T-292).
 
 A rerun that the rule refuses (a pack that lacks a limit, a range now too short) keeps the objects and flags
 the generator with the refusal's key; the next run that succeeds clears it. Creating or setting a generator
@@ -80,7 +81,7 @@ from coypu_kernel.ids import new_id
 from coypu_model.anchor import LrsAnchor
 from coypu_protocol import messages as wire
 from coypu_protocol.messages import ErrorCode
-from coypu_server import check_view, junction_network, model_import
+from coypu_server import check_view, junction_network, model_import, platform_obstacles
 from coypu_server import placement_commands as placement
 from coypu_server.commands import CommandOutcome, SpanChange
 from coypu_server.errors import ProtocolError
@@ -548,13 +549,15 @@ def inputs_of(
     *,
     active_only: bool,
     roles: Mapping[str, Placeable] | None = None,
+    generator: str | None = None,
 ) -> RuleInputs:
     """What a run reads: the designs the spec names (of the active variant when `active_only`), their modes,
     the active pack's value of each limit the rule reads, at the pack's top speed band, and for a signals rule
     the derived network of its mode. The network is derived from the rows as they are now, never from the
     cache, which is keyed by the revision and so cannot see what the command has changed so far. T-261: the
     parameters each role's definition takes, and the platforms a support avoids when the spec asks it to.
-    T-287: for a signs rule, each design's speed profile and the platforms on them."""
+    T-287: for a signs rule, each design's speed profile and the platforms on them. T-292: for the furniture
+    of a platform, what stands there already that `generator`, the one that runs, did not place."""
     alignments = {}
     modes = {}
     speeds: dict[str, tuple[SpeedSection, ...]] = {}
@@ -589,6 +592,7 @@ def inputs_of(
     network = junction_network.derive(project, rule.mode).network if rule.kind == layout.SIGNALS else None
     obstacles = obstacles_of(project, spec.designs()) if spec.avoid else ()
     furniture = rule.kind == layout.PLATFORM_FURNITURE
+    under = _platforms_on(project, spec.designs()) if furniture else ()
     return RuleInputs(
         spec,
         alignments,
@@ -598,11 +602,12 @@ def inputs_of(
         network,
         role_parameters(roles),
         obstacles,
-        _platforms_on(project, spec.designs()) if furniture else (),
+        under,
         shapes_of(project, roles) if furniture and roles else {},
         role_texts(roles),
         speeds,
         platform_spans(project, spec.designs()) if signs else (),
+        platform_obstacles.standing_on(project, under, alignments, generator) if under else (),
     )
 
 
@@ -614,9 +619,12 @@ def run_of(
     *,
     active_only: bool = True,
     roles: Mapping[str, Placeable] | None = None,
+    generator: str | None = None,
 ) -> RuleRun:
     """The rule's run on the project as it is now; a refusal is a `ProtocolError` with the rule's key."""
-    inputs = inputs_of(project, rule, spec, parameters, active_only=active_only, roles=roles)
+    inputs = inputs_of(
+        project, rule, spec, parameters, active_only=active_only, roles=roles, generator=generator
+    )
     try:
         return run_rule(rule, inputs)
     except RuleError as exc:
@@ -857,8 +865,8 @@ def create(project: ProjectState, params: wire.GeneratorCreateParams) -> Command
         project, GENERATOR_KIND, placement_rows.generator_text(record), project.active_variant_id(), None
     )
     run_keys, counts = regenerate(project, row, record, run, prepared.roles, edited_generator=False)
-    run_keys |= follow_platforms(project, {row.id: {}})
     keys |= rerun_signs_of(project, record)
+    run_keys |= follow_platforms(project, {row.id: {}})
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys | {(ENTITY, row.id)})
 
 
@@ -876,7 +884,7 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
     raw = dict(record.parameters) if params.parameters is None else params.parameters
     parameters = _parameters(entry.layout, raw)
     prepared = prepare(project, effective(entry, spec), dict(record.refs) if same_rule else None)
-    run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles)
+    run = run_of(project, entry.layout, spec, dict(parameters), roles=prepared.roles, generator=row.id)
     keys = _add_definitions(project, prepared)
     flags = _clear_rule_flags(placement._flags(record.flags, errors.ALIGNMENT_MISSING, False))
     updated = replace(
@@ -889,8 +897,8 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
     )
     before = {row.id: platforms_of(project, row.id)}
     run_keys, counts = regenerate(project, row, updated, run, prepared.roles)
-    run_keys |= follow_platforms(project, before)
     keys |= rerun_signs_of(project, record, updated)
+    run_keys |= follow_platforms(project, before)
     return _reply(row.id, project, counts, run), frozenset(keys | run_keys)
 
 
@@ -899,7 +907,8 @@ def set_(project: ProjectState, row: DesignRow, record: GeneratorRecord, params:
 
 def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRecord]]:
     """The project's rule generators by id, those that read the platforms after the others, because a platform
-    generator of the same command may have moved them: the furniture (T-286), then the signs (T-287)."""
+    generator of the same command may have moved them: the signs (T-287), then the furniture (T-286), which
+    keeps clear of what stands on its platform, the signs too (T-292)."""
     found = []
     for _id, row in sorted(project.design.items()):
         if row.kind != GENERATOR_KIND:
@@ -910,7 +919,7 @@ def _rule_generators(project: ProjectState) -> list[tuple[DesignRow, GeneratorRe
     return sorted(found, key=lambda pair: _RUN_LAST.get(_kind_of(project, pair[1]) or "", 0))
 
 
-_RUN_LAST: Final[Mapping[str, int]] = {layout.PLATFORM_FURNITURE: 1, layout.SIGNS: 2}
+_RUN_LAST: Final[Mapping[str, int]] = {layout.SIGNS: 1, layout.PLATFORM_FURNITURE: 2}
 
 
 def _kind_of(project: ProjectState, record: GeneratorRecord) -> str | None:
@@ -996,6 +1005,7 @@ def rerun(project: ProjectState, row: DesignRow, record: GeneratorRecord) -> set
             dict(record.parameters),
             active_only=False,
             roles=prepared.roles,
+            generator=row.id,
         )
     except ProtocolError as exc:
         flagged = replace(

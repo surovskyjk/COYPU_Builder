@@ -8,9 +8,11 @@ with `rule.platform_missing`.
 
 **Along it.** For a platform from `a` to `b` of length `L`, a role with the distance `every` gets
 `n = max(1, round(L / every))` places at `s_k = a + (k + 0.5) · L / n`: even spacing, half a space at each
-end. An item keeps `end_margin` from both ends and `GAP_M` from an item already placed; one whose place is
-taken goes to the nearest free place along the platform, the later one of two as near. The roles are placed in
-the order of `ROLES`, so a bin stands beside its bench.
+end. An item keeps `end_margin` from both ends, and `GAP_M` from an item already placed and from everything
+else that stands on the platform (`RuleInputs.standing`: masts, stairs, railings, signs, other furniture). One
+whose place is taken goes to the nearest free place along the platform, the later one of two as near, by up to
+half a space; when there is none it is left out, with `rule.furniture_blocked`. The roles are placed in the
+order of `ROLES`, so a bin stands beside its bench.
 
 **Across it.** The nearest face of an item lies `<role>_offset` from the platform's edge, never nearer than
 `edge_clearance`, measured in plan over everything the item has, its arms too. On a curve the item's straight
@@ -111,7 +113,7 @@ def run(context: Context) -> RuleRun:
     missed: list[NotPlaced] = []
     for track in context.inputs.spec.tracks:
         platform = platform_of(context, track)
-        taken: list[_Taken] = []
+        taken = _standing(context, platform)
         for role in ROLES:
             if role in context.rule.places:
                 _furnish(context, platform, role, taken, slots, missed)
@@ -148,9 +150,17 @@ def _furnish(
                 )
             )
             continue
-        s = _free(context, platform, shape, across, wanted, taken)
+        within = length / places / 2.0
+        s = _free(context, platform, shape, across, wanted, within, taken)
         if s is None:
-            missed.append(NotPlaced(key, layout.FURNITURE_BLOCKED, "the platform has no free place left"))
+            missed.append(
+                NotPlaced(
+                    key,
+                    layout.FURNITURE_BLOCKED,
+                    f"the platform has no free place within {within:.1f} m of {wanted:.1f}",
+                    {"within": within, "station": wanted},
+                )
+            )
             continue
         across = _across(context, platform, shape, near, s)
         taken.append(_stand(platform, shape, across, s))
@@ -178,25 +188,45 @@ def _stand(platform: PlatformRange, shape: RoleShape, across: float, s: float) -
     return _Taken(s + low, s + high, across + shape.stand[2], across + shape.stand[3])
 
 
+def _standing(context: Context, platform: PlatformRange) -> list[_Taken]:
+    """What stands on the platform before the rule runs, by its distances from the platform's edge."""
+    found = []
+    for item in context.inputs.standing:
+        if item.design == platform.design:
+            across = sorted(platform.side * y - platform.edge for y in (item.y_from, item.y_to))
+            found.append(_Taken(item.s_from, item.s_to, *across))
+    return found
+
+
 def _free(
     context: Context,
     platform: PlatformRange,
     shape: RoleShape,
     across: float,
     wanted: float,
+    within: float,
     taken: list[_Taken],
 ) -> float | None:
-    """The free station nearest to `wanted`: itself, an end of the platform, or beside an item placed."""
+    """The free station nearest to `wanted` and at most `within` from it: itself, an end of the platform, or
+    beside something that stands there."""
     margin = context.parameters["end_margin"]
     low, high = _along(platform, shape.x_from, shape.x_to)
     first, last = platform.s_from + margin - low, platform.s_to - margin - high
     own = _stand(platform, shape, across, 0.0)
-    beside = [item for item in taken if item.y_from < own.y_to + GAP_M and own.y_from < item.y_to + GAP_M]
+    near, far = wanted - within + own.s_from - GAP_M, wanted + within + own.s_to + GAP_M
+    beside = [
+        item
+        for item in taken
+        if item.y_from < own.y_to + GAP_M
+        and own.y_from < item.y_to + GAP_M
+        and item.s_from < far
+        and near < item.s_to
+    ]
     tries = [wanted, first, last]
     for item in beside:
         tries += [item.s_to + GAP_M - own.s_from, item.s_from - GAP_M - own.s_to]
     for s in sorted(tries, key=lambda s: (abs(s - wanted), -s)):
-        if not first - TOLERANCE_M <= s <= last + TOLERANCE_M:
+        if abs(s - wanted) > within + TOLERANCE_M or not first - TOLERANCE_M <= s <= last + TOLERANCE_M:
             continue
         if all(
             s + own.s_from >= item.s_to + GAP_M - TOLERANCE_M
