@@ -46,10 +46,14 @@ func sweep(slot: int, frames: Array[Transform3D], profile: PackedVector2Array, c
 			var normals: Array[Vector3] = []
 			for pick: Vector2i in [Vector2i(i, p), Vector2i(i + 1, p), Vector2i(i + 1, p + 1), Vector2i(i, p + 1)]:
 				var at := profile[pick.y]
-				var y := flat_to + (at.y - flat_to) * rises[pick.x] if at.y > flat_to else at.y
-				corners.append(fit.call(frames[pick.x] * Vector3(0, y, -at.x)))
+				corners.append(fit.call(frames[pick.x] * Vector3(0, risen(at.y, rises[pick.x], flat_to), -at.x)))
 				normals.append(frames[pick.x].basis * Vector3(0, normal.y, -normal.x))
 			quad_smooth(slot, corners[0], corners[1], corners[2], corners[3], normals[0], normals[1], normals[2], normals[3], color)
+
+
+## The height `y` of a section where what lies over `flat_to` rises only by the share `rise`.
+static func risen(y: float, rise: float, flat_to: float) -> float:
+	return flat_to + (y - flat_to) * rise if y > flat_to else y
 
 
 ## The mesh, its surfaces dressed in `material`.

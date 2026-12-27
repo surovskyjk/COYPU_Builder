@@ -281,7 +281,7 @@ func test_while_the_new_table_is_missing_the_track_has_dashes() -> void:
 		_near(figures.station_m, 300.0, 0.01)
 		_near(figures.speed_ms, 10.0, NEAR)
 	assert_array(asked).is_empty()
-	_figures._missing["since"] -= LiveFigures.ASK_AFTER_MS
+	_figures._line._missing["since"] -= DrivenLine.ASK_AFTER_MS
 	for _again in 3:
 		_figures.of_train(_playback)
 	assert_array(asked).is_equal(["a"])

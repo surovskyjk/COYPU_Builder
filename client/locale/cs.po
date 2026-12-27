@@ -7651,7 +7651,7 @@ msgid "Next stop"
 msgstr "Příští zastávka"
 
 msgid "Next stop (Ctrl+Right)"
-msgstr "Další zastavení (Ctrl+šipka vpravo)"
+msgstr "Příští zastávka (Ctrl+šipka vpravo)"
 
 msgid "Next stop: %s"
 msgstr "Příští: %s"
@@ -9244,7 +9244,7 @@ msgid "Preview"
 msgstr "Náhled"
 
 msgid "Previous stop (Ctrl+Left)"
-msgstr "Předchozí zastavení (Ctrl+šipka vlevo)"
+msgstr "Předchozí zastávka (Ctrl+šipka vlevo)"
 
 msgid "Price list imported: %s"
 msgstr "Ceník je importován: %s"
@@ -16194,6 +16194,10 @@ msgstr "Radiostanice"
 msgctxt "cab"
 msgid "Run time %s"
 msgstr "Čas jízdy %s"
+
+msgctxt "cab"
+msgid "Stale run"
+msgstr "Zastaralá jízda"
 
 msgctxt "cab"
 msgid "Stop"

@@ -16,16 +16,16 @@ const TO_STOP := &"stop"
 const EMPTY := {
 	"bound": false, "speed_ms": 0.0, "accel": 0.0, "force_kn": NAN, "force_top_kn": NAN, "permitted_ms": NAN, "tier": "", "provisional": false, "judged": false,
 	"target": NO_TARGET, "target_m": NAN, "target_ms": NAN, "stop_name": "", "stop_m": NAN, "at_stop": false, "gradient": NAN,
-	"gradients": [], "speeds": [], "stops_ahead": [], "stops": [], "time_s": 0.0, "plan_clock": false, "station_m": NAN, "top_ms": 0.0, "train": "",
+	"gradients": [], "speeds": [], "stops_ahead": [], "stops": [], "time_s": 0.0, "plan_clock": false, "station_m": NAN, "top_ms": 0.0, "train": "", "run_is_old": false,
 }
 
 
-## The readings of `run` on `line` at the clock's time `t`. `stops` are [method RunTable.stop_times]. `permitted` is `{tier, converged,
+## The readings of `run` at the clock's time `t`. `line` is the track as it is now, null while it is read anew: then there are no gradients. `stops` are [method RunTable.stop_times]. `permitted` is `{tier, converged,
 ## station: PackedFloat64Array, speed_ms: PackedFloat64Array}`, or empty when the project has no permitted speed for this run's tier
 ## ([PermittedSpeeds]).
 static func read(run: RunTable, line: AlignmentTable, stops: Array[Dictionary], t: float, permitted := {}) -> Dictionary:
 	var out := EMPTY.duplicate(true)
-	if run == null or line == null or run.row_count() == 0:
+	if run == null or run.row_count() == 0:
 		return out
 	var way := 1.0 if run.direction() >= 0 else -1.0
 	var here := run.station_at(t)
@@ -41,7 +41,7 @@ static func read(run: RunTable, line: AlignmentTable, stops: Array[Dictionary], 
 	_read_stops(out, stops, t, here, way)
 	if not permitted.is_empty():
 		_read_permitted(out, permitted, here, way)
-	if line.row_count() > 1:
+	if line != null and line.row_count() > 1:
 		_read_gradients(out, line, here, way)
 	if out["target"] == NO_TARGET or not is_nan(out["stop_m"]) and float(out["stop_m"]) < float(out["target_m"]):
 		if not is_nan(out["stop_m"]):
@@ -142,7 +142,7 @@ static func _read_gradients(out: Dictionary, line: AlignmentTable, here: float, 
 	if column.is_empty():
 		return
 	var last := stations.size() - 1
-	out["gradient"] = _gradient(stations, column, here) * way * 1000.0
+	out["gradient"] = line.sample(here).gradient * way * 1000.0
 	var ahead := 0.0
 	while ahead < AHEAD_M:
 		var middle := here + (ahead + GRADIENT_STEP_M * 0.5) * way

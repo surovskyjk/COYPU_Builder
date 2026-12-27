@@ -389,6 +389,7 @@ func test_the_insides_are_ready_before_the_cab_is_entered() -> void:
 	var kit := CabKit.of(_train.car(0).spec())
 	assert_object(kit._inside).is_not_null()
 	assert_object(kit._fittings).is_not_null()
+	assert_object(kit._solid).is_not_null()
 	assert_object(CabKit.of(_train.car(1).spec())._inside).is_not_null()
 	assert_array(_ride._to_build).is_empty()
 	assert_object(_train.car(0).cab()).is_null()
@@ -456,6 +457,43 @@ func test_the_blind_and_the_cab_light_are_seen() -> void:
 
 
 ## A key's name stays over the key while the train runs on under a pointer that rests.
+## What the desk and the walls take up of the view, in every cab: the display, the keys and the wall behind the driver, but not the track ahead.
+func test_the_desk_and_the_walls_are_known_in_the_view() -> void:
+	for file in _files():
+		if CabLayout.of(CabLine.trainset(file, _CATALOGUE)["cars"][0]) == null:
+			continue
+		var lead := _enter_cab(file)
+		var camera := _cameras.active_camera()
+		var cover := _ride.view_cover()
+		var here := lead.global_transform
+		var ahead := camera.unproject_position(_line.position_at(_playback.lead_station() + 60.0) + Vector3.UP * 0.3)
+		assert_bool(ViewClearance.point_clear(ahead, cover)).append_failure_message("%s: the track is taken for the cab" % file).is_true()
+		var things: Array[Vector3] = [lead.model().display_at.origin]
+		for id in lead.model().keys:
+			things.append(lead.model().keys[id].origin)
+		for at in things:
+			var px := camera.unproject_position(here * at)
+			if Rect2(Vector2.ZERO, _view.size).has_point(px):
+				assert_bool(ViewClearance.point_clear(px, cover)).append_failure_message("%s: nothing at %s" % [file, px]).is_false()
+		var desk := _ride.desk_top(0.4, 0.6) * _view.size.y
+		assert_float(desk).append_failure_message(file).is_between(_view.size.y * 0.5, camera.unproject_position(here * lead.model().display_at.origin).y)
+		# It holds while the train runs, and is looked for again when the user looks round.
+		_playback.seek(60.0)
+		_cameras._process(_DT)
+		_ride.advance(_DT)
+		assert_bool(is_same(_ride.view_cover(), _ride._cover)).is_true()
+		var of: Array = _ride._cover_of
+		_ride.view_cover()
+		assert_bool(is_same(_ride._cover_of, of)).is_true()
+		camera.rotation.y = deg_to_rad(180.0)
+		if not is_nan(CabLayout.of(_train.car(0).spec()).wall_f):
+			assert_bool(ViewClearance.point_clear(Vector2(_view.size) * Vector2(0.2, 0.5), _ride.view_cover())).append_failure_message("%s: the wall behind" % file).is_false()
+	_cameras.set_mode(CameraManager.Mode.ORBIT)
+	_ride.advance(_DT)
+	assert_array(_ride.view_cover()).is_empty()
+	assert_float(_ride.desk_top(0.0, 1.0)).is_equal(INF)
+
+
 func test_the_name_rides_with_the_key() -> void:
 	var lead := _enter_cab()
 	_mouse_at(CabSwitches.WIPERS, false)

@@ -169,6 +169,23 @@ func test_the_lever_follows_the_run() -> void:
 
 
 ## The dial holds the greatest speed; the strip runs from the train to 4 km; the clock is never called the time of the day.
+## One rounding of a distance for the desk and the map's card.
+func test_a_distance_is_rounded_as_one_reads_it() -> void:
+	for case: Array in [[8.4, "8 m"], [99.4, "99 m"], [99.6, "100 m"], [931.0, "930 m"], [994.0, "990 m"], [996.0, "1.00 km"], [1254.0, "1.25 km"], [12340.0, "12.3 km"]]:
+		assert_str(Fmt.distance(case[0])).is_equal(case[1])
+		var figures := FigureSet.new()
+		figures.has_next_stop = true
+		figures.next_stop_m = case[0]
+		assert_str(FigureText.value(FigureText.NEXT_STOP, figures)).starts_with(case[1] + " · ")
+		var read := CabReadings.EMPTY.duplicate()
+		read["target"] = CabReadings.TO_STOP
+		read["target_m"] = case[0]
+		assert_str(CabSheet.target_text(read)).is_equal("Stop in " + String(case[1]))
+	assert_str(Fmt.signed(0.94, 1)).is_equal("+0.9")
+	assert_str(Fmt.signed(-0.94, 1)).is_equal("-0.9")
+	assert_str(Fmt.signed(0.04, 1)).is_equal("0.0")
+
+
 func test_the_displays_scales_and_words() -> void:
 	assert_int(CabSheet.dial_of(120.0 / _KMH)).is_equal(140)
 	assert_int(CabSheet.dial_of(140.0 / _KMH)).is_equal(140)

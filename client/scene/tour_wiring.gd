@@ -186,6 +186,8 @@ func _add_view() -> void:
 		if not playing and _main.playback() != null and _main.playback().is_playing():
 			_main.playback().toggle())
 	_registry.add_clear(_kept_clear)
+	# The map gives way where the tutorial's card has no other place ([NavigationWiring]).
+	_registry.add_clear(func() -> Array[Rect2]: return [_main.navigation().card().claimed_rect()] as Array[Rect2], true)
 
 
 ## The bends of the line being edited and the list of the sheets: the card does not cover what the user may want next.
