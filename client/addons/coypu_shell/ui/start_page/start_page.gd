@@ -12,6 +12,10 @@ const SAMPLE := "../backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu"
 
 var sample_path := ""
 
+## The tutorial (T-323): `func(button: Button) -> void`, given by the scene that has one. The first button for a user without a recent
+## project, and the last but one for everybody else.
+var _tutorial_open := Callable()
+
 var _files: ProjectFiles
 var _settings: UserSettings
 var _help: ManualHelp
@@ -22,6 +26,8 @@ var _new: Button
 var _open: Button
 var _sample: Button
 var _manual: Button
+var _tutorial: Button
+var _hint: Label
 
 
 ## `centre` gives the free 3D view's rectangle in window pixels, which the card is centred in; an empty one while a page hides the view.
@@ -64,6 +70,7 @@ func wanted() -> bool:
 func refresh() -> void:
 	if _new == null:
 		return
+	_place_tutorial()  # before the page shows, which gives its first button the keys
 	visible = wanted()
 	if not visible:
 		return
@@ -77,13 +84,49 @@ func refresh() -> void:
 ## Every button, from top to bottom.
 func buttons() -> Array[Button]:
 	var out: Array[Button] = [_new, _open]
+	if _tutorial.visible and _tutorial.get_index() < _new.get_index():
+		out.push_front(_tutorial)
 	if _sample.visible:
 		out.append(_sample)
 	for child in _recent_box.get_children():
 		if child is Button:
 			out.append(child)
+	if _tutorial.visible and not out.has(_tutorial):
+		out.append(_tutorial)
 	out.append(_manual)
 	return out
+
+
+## Shows the button *Tutorial*, which calls `open` with itself (T-323).
+func set_tutorial(open: Callable) -> void:
+	_tutorial_open = open
+	refresh()
+
+
+func tutorial_button() -> Button:
+	return _tutorial
+
+
+func new_button() -> Button:
+	return _new
+
+
+func sample_button() -> Button:
+	return _sample
+
+
+## The tutorial's place: first, with a sentence of its own the first time, for a user who has no recent project.
+func _place_tutorial() -> void:
+	_tutorial.visible = _tutorial_open.is_valid()
+	var newcomer := _tutorial.visible and _settings.recent_files().is_empty()
+	var column := _tutorial.get_parent()
+	column.move_child(_tutorial, _hint.get_index() + 1)
+	if not newcomer:
+		column.move_child(_tutorial, _manual.get_index() - 1)
+	if newcomer and not _settings.tour_offered():
+		_hint.text = tr("New here? The tutorial shows you the app in a few minutes. You can also start on your own.")
+	else:
+		_hint.text = tr("No project is open. Make a new one and draw its line or import it, or open one you have.")
 
 
 ## Centres the card in the free part of the 3D view.
@@ -114,12 +157,15 @@ func _build() -> void:
 	title.text = tr("Start")
 	title.theme_type_variation = &"PanelTitle"
 	column.add_child(title)
-	var hint := Label.new()
+	_hint = Label.new()
+	var hint := _hint
+	hint.name = "Hint"
 	hint.text = tr("No project is open. Make a new one and draw its line or import it, or open one you have.")
 	hint.theme_type_variation = ThemeText.HINT
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(WIDTH_PX, 0)
 	column.add_child(hint)
+	_tutorial = _button(column, tr("Tutorial"), tr("Learn the app by doing: short lessons that go with you step by step"), func() -> void: _tutorial_open.call(_tutorial))
 	_new = _button(column, tr("New project…"), tr("Choose how the project starts: blank, from a template, or from an imported line"), func() -> void: _files.new_project())
 	_open = _button(column, tr("Open…"), tr("Open a COYPU Builder project file (.coypub)"), func() -> void: _files.open_project())
 	_sample = _button(column, tr("Open the sample"), tr("An 18 km railway line with a train run, as a new project"), func() -> void: _files.open_run_file(sample_path))

@@ -397,6 +397,7 @@ func _ready() -> void:
 	wire_run_plans()
 	wire_livery()
 	wire_radial_menu()
+	wire_tour()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
@@ -1024,6 +1025,21 @@ func wire_radial_menu() -> void:
 
 func radial_menu() -> RadialMenuWiring:
 	return _radial_menu
+
+
+var _tour: TourWiring
+
+
+## The tutorial (T-323): first among the scene's children, so it hears a key only after every editor has left it.
+func wire_tour() -> void:
+	_tour = TourWiring.new()
+	add_child(_tour)
+	move_child(_tour, 0)
+	_tour.setup(self, _shell)
+
+
+func tour() -> TourWiring:
+	return _tour
 
 
 ## The frame table of the track `object_id` as the 3D view draws it. An edit that leaves the geometry alone (a section set, say) drops the
@@ -1805,6 +1821,9 @@ func _bootstrap_session() -> void:
 		return
 	_shell.start_page().set_project_known()
 	await Session.fetch_runs()
+	# The scene before may have read these runs already, and then nothing tells this one of them (T-323).
+	if _requested_run_id.is_empty() and not Session.runs().is_empty():
+		_on_runs_changed()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()
 	# A New project's start (T-176) asked for its first step: the Draw design tool, or the derived design in edit mode.

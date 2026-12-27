@@ -56,4 +56,4 @@ výkres.
 
 ---
 
-Předchozí: [Jízdní řády](39-timetables.md) · [Obsah](index.md)
+Předchozí: [Jízdní řády](39-timetables.md) · Další: [Průvodce](41-walkthrough.md)

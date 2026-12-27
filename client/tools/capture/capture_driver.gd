@@ -306,6 +306,8 @@ func _capture_all() -> void:
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
 	if not _scenario.timetable.is_empty():  # T-311
 		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
+	if not _scenario.tour.is_empty():  # T-323
+		await TourCapture.new(self).run(_scenario.tour)
 	if not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	if not _scenario.references.is_empty():  # T-312

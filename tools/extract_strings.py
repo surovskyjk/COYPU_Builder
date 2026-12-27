@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -37,6 +38,8 @@ HEADER = (
     '"Content-Transfer-Encoding: 8bit\\n"\n'
 )
 
+LESSONS = Path("client") / "addons" / "coypu_tour" / "lessons"
+_LESSON_TEXT = re.compile(r'^\s*"(?:title|summary|text|end)": ("(?:[^"\\]|\\.)*"),?$')
 _ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 
 
@@ -95,9 +98,24 @@ def collect(root: Path, allow: list | None = None) -> list[Entry]:
                 entry = Entry(context, message, plural)
                 entries[key] = entry
             entry.references.add((call.path, call.line))
+    for path, line, message in lesson_texts(root):
+        entry = entries.setdefault(("", message, None), Entry("", message))
+        entry.references.add((path, line))
     if problems:
         raise ExtractError("\n".join(problems))
     return sorted(entries.values(), key=lambda entry: (entry.context, entry.msgid, entry.plural or ""))
+
+
+def lesson_texts(root: Path) -> list[tuple[str, int, str]]:
+    """The texts of the tutorial's lessons (T-323), which are data: path, line and the English text."""
+    found: list[tuple[str, int, str]] = []
+    for path in sorted((root / LESSONS).glob("*.json")):
+        relative = path.relative_to(root).as_posix()
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            match = _LESSON_TEXT.match(line)
+            if match:
+                found.append((relative, number, json.loads(match.group(1))))
+    return found
 
 
 def render(entries: list[Entry]) -> str:

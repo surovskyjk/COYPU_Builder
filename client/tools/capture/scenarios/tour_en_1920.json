@@ -1,0 +1,39 @@
+{
+  "project": "none",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "first_look": true,
+  "shots": [
+    {
+      "name": "window",
+      "settle_frames": 10,
+      "camera": "orbit",
+      "ui": "visible",
+      "preset": "engineering"
+    }
+  ],
+  "tour": {
+    "start": "start",
+    "pictures": [
+      {
+        "name": "turn",
+        "lesson": "look_around",
+        "step": "turn"
+      },
+      {
+        "name": "bend",
+        "lesson": "own_line",
+        "step": "bend"
+      },
+      {
+        "name": "table",
+        "lesson": "section_and_volumes",
+        "step": "table"
+      }
+    ]
+  }
+}

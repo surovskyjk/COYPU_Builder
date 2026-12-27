@@ -166,6 +166,19 @@ func side() -> Control:
 	return _side
 
 
+## The button of the panel while there is nothing to show: a timetable's first, or a line's (T-323).
+func empty_button() -> Button:
+	return _empty_new
+
+
+func add_trips_button() -> Button:
+	return _add
+
+
+func tabs() -> TabBar:
+	return _tabs
+
+
 func dialogs() -> Array[TimetableDialog]:
 	return [_name_dialog, _line_dialog, _times_dialog, _add_dialog, _shift_dialog, _duties_dialog, _show_dialog, _days_dialog, _files_dialog]
 

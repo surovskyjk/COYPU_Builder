@@ -432,7 +432,8 @@ func _region_block(index: int, region: Dictionary) -> Control:
 		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		toggle.text = (tr("▾ Parameter overrides (%s)") if open else tr("▸ Parameter overrides (%s)")) % Fmt.count(overrides.size())
 		toggle.tooltip_text = tr("Give this region its own value of a section parameter. An empty field inherits the section's.")
-		toggle.pressed.connect(func() -> void: set_overrides_open(index, not open))
+		# Deferred: the rows, with this button, are drawn again, and a node must not be freed inside its own signal (T-323).
+		toggle.pressed.connect(func() -> void: set_overrides_open(index, not open), CONNECT_DEFERRED)
 		block.add_child(toggle)
 		if open:
 			var rows := VBoxContainer.new()

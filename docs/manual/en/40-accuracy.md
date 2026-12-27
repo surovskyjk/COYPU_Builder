@@ -54,4 +54,4 @@ E and N or the positive Y and X. A sheet rounds heights to a centimetre, so give
 
 ---
 
-Previous: [Timetables](39-timetables.md) · [Contents](index.md)
+Previous: [Timetables](39-timetables.md) · Next: [Walkthrough](41-walkthrough.md)
