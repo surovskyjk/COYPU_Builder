@@ -161,6 +161,7 @@ func test_the_review_tab_holds_measure_and_m_invokes_it() -> void:
 	var ribbon := shell.ribbon()
 	assert_str(String(ribbon.tab_of(Ribbon.CMD_MEASURE))).is_equal(String(Ribbon.TAB_REVIEW))
 	assert_object(ribbon.button(Ribbon.CMD_MEASURE).icon).is_not_null()
+	ribbon.set_project_open(true)
 	var key := InputEventKey.new()
 	key.keycode = KEY_M
 	key.pressed = true

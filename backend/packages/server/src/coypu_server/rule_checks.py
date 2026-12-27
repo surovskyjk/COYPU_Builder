@@ -34,6 +34,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import check_view, rule_generators
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.errors import ProtocolError
+from coypu_server.message_keys import no_project
 from coypu_server.session import ProjectState, Session, check_job, report_progress
 
 REFUSED_KEY: Final = "rules.refused"
@@ -66,7 +67,7 @@ def _require_project(session: Session) -> ProjectState:
     if not session.hello_received:
         raise ProtocolError(ErrorCode.NO_SESSION, "session.hello must be sent first")
     if session.project is None:
-        raise ProtocolError(ErrorCode.NO_PROJECT, "no project open; call project.new first")
+        raise no_project()
     return session.project
 
 

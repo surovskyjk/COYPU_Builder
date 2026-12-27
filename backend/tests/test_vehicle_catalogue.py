@@ -5,6 +5,7 @@ import pytest
 from coypu_io_coypu.catalogue.vehicles import (
     CATALOGUE_SCHEMA,
     VehicleSpecError,
+    catalogue_root,
     load_catalogue,
     load_vehicle_spec,
     resolve,
@@ -265,3 +266,44 @@ def test_a_stored_car_without_the_look_fields_still_opens():
     old = decode(CarSpec, stored, blobs)
     assert (old.look, old.cab_ends, old.pantographs) == ("", "", None)
     assert old.length_m == car.length_m
+
+
+RUNNABLE = {
+    "emu_generic",
+    "freight_generic",
+    "loco_coaches_generic",
+    "tram_classic_generic",
+    "tram_lowfloor_generic",
+    "trolleybus_generic",
+}
+
+
+def test_the_generic_vehicles_that_can_run_have_a_force_at_every_speed_and_reach_their_top(catalogue):
+    """T-299: a line drawn in the application can be run with a vehicle of the catalogue."""
+    assert {key for key, spec in catalogue.items() if spec.dynamics is not None} == RUNNABLE
+    for key in RUNNABLE:
+        dynamics = catalogue[key].dynamics
+        bands = dynamics.traction_bands
+        assert bands[0].v_bottom_ms == 0.0
+        assert bands[-1].v_top_ms == pytest.approx(dynamics.max_speed_ms), key
+        for before, after in zip(bands, bands[1:], strict=False):
+            v = before.v_top_ms
+            assert after.v_bottom_ms == pytest.approx(v)
+            assert before.b0 + before.b1 * v == pytest.approx(after.b0 + after.b1 * v), key
+        v = dynamics.max_speed_ms
+        force = bands[-1].b0 + bands[-1].b1 * v
+        resistance = dynamics.davis_a + dynamics.davis_b * v * 3.6 + dynamics.davis_c * (v * 3.6) ** 2
+        assert force > resistance * dynamics.mass_t * 9.81 / 1000.0, key
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("traction", []), ("traction", [[5, 60, 20, 10]]), ("davis", [1, 2]), ("mass_t", 0)],
+)
+def test_running_data_that_cannot_be_used_refuses_the_file(tmp_path, field, value):
+    raw = json.loads((catalogue_root() / "vehicles" / "emu_generic.json").read_text(encoding="utf-8"))
+    raw["dynamics"][field] = value
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(VehicleSpecError, match=f"dynamics.{field}"):
+        load_vehicle_spec(path)

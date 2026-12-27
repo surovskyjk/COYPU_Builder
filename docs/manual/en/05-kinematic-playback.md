@@ -8,7 +8,8 @@ replays the run exactly as COYPU computed it: the train is at the right station 
 vehicles follow the curves, and the cant and the gradient tilt them.
 
 Runs come from a COYPU project (`.coypu`), opened with **Open run…** ([chapter 3](03-projects-and-alignments.md#opening-a-coypu-run-coypu)).
-A LandXML alignment alone has no run, and the **Timeline** tab then says *Open a COYPU run to play it here*.
+A LandXML alignment or a design alone has no run. The **Timeline** tab then says *Compute runs on the Animate
+tab, or open a COYPU run, to play a train here*.
 
 ## Which run is played
 
@@ -49,7 +50,9 @@ the **Runs** group of the ribbon's **Animate** tab (in the Sandbox style it read
 2. Click **Compute runs**. The **Compute runs** dialog opens with the alignment's name and what to compute:
    - **Vehicles**: every train of the project, each with where its driving data comes from (*from the
      archive* or *Builder catalogue*). **All** and **None** choose every train or none. The tooltip of a
-     train names the tiers it is permitted on;
+     train names the tiers it is permitted on. **Add vehicle…** puts a vehicle of the built-in catalogue into the
+     project, those of the alignment's mode first, so a line you drew can be run too. The catalogue's values are
+     round and made up;
    - **Tiers**: the cant design tiers **I100**, **I130**, **I150** and **K**, with the design tier of the
      COYPU project's settings chosen (I150 when there are none). **TTP**, the published line speed, is offered
      when the COYPU project carries it; on TTP the engines run no cant design, and every vehicle is permitted;

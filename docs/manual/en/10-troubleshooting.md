@@ -50,8 +50,8 @@ message *not a COYPU project file* means that the file is not a `.coypu` project
 
 ### The timeline stays empty after Open run…
 
-The **Timeline** tab still says *Open a COYPU run to play it here* although the run opened and the track is
-drawn: the vehicle of the first run is not in Builder's built-in catalogue, so no train could be built. The
+The **Timeline** tab still says *Compute runs on the Animate tab, or open a COYPU run, to play a train here*
+although the run opened and the track is drawn: the vehicle of the first run is not in Builder's built-in catalogue, so no train could be built. The
 catalogue holds *DMU BR 650 (CD 840)*, *Generic BEMU* and *Generic low-floor tram*. There is no way to add a
 vehicle in this build.
 

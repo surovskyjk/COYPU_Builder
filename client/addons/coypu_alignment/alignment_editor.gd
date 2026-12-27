@@ -27,6 +27,10 @@ signal edit_mode_left()
 signal leg_lock_changed(reason: String)
 
 const SPACING_M := 1.0
+## The first view of an empty project (T-299): this many of the template's radii each way from the base point, or of
+## [constant EMPTY_VIEW_RADIUS_M] without a template.
+const EMPTY_VIEW_RADII := 1.5
+const EMPTY_VIEW_RADIUS_M := 300.0
 ## The most blob bytes one `alignment.track_mesh` reply of a span patch carries: half the socket's 16 MiB inbound buffer (F17).
 const TRACK_PAGE_BYTES := 8 * 1024 * 1024
 ## The most blob bytes one reply of a tail refresh carries (T-185 round 3): a few chunks, so that decoding a reply does not stall a frame
@@ -73,6 +77,8 @@ var _last_tail_chunks := 0
 var _pending_change: Dictionary = {}
 var _hovering := -1
 var _draw := DrawDesignTool.new()
+var _draw_readout := DrawReadout.new()  # the length and the radius that fits, at the pointer (T-299)
+var _draw_refusal := ""  # the refusal the status bar shows until the points change
 var _csv: CsvDesignDialog
 var _from_line := LineDesignTool.new()  # a drawn line made a design (T-283)
 var _move_drawing := DrawingMoveTool.new()  # an attached drawing moved by picked points (T-283)
@@ -115,9 +121,12 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_card.keep_chainage_toggled.connect(_on_keep_toggled)
 	_world.add_child(_draw)
 	_draw.setup(_handles, _request)
-	_draw.created.connect(_on_drawn)
+	_draw.created.connect(_on_draw_created)
 	_draw.refused.connect(_on_draw_refused)
 	_draw.cancelled.connect(_on_draw_cancelled)
+	_draw.points_changed.connect(_on_draw_points_changed)
+	_draw_readout.setup(_draw, _world, func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
+	add_child(_draw_readout)
 	_world.add_child(_from_line)
 	var line_dialog := LineDesignDialog.new()
 	(_shell if _shell != null else self as Node).add_child(line_dialog)
@@ -244,6 +253,11 @@ func drawing_move_tool() -> DrawingMoveTool:
 ## The tool that makes a design from a line of an attached drawing (T-283).
 func line_design_tool() -> LineDesignTool:
 	return _from_line
+
+
+## The read-out at the pointer while drawing (T-299).
+func draw_readout() -> DrawReadout:
+	return _draw_readout
 
 
 ## The dialog of Import CSV… and Export CSV… (T-176).
@@ -418,6 +432,9 @@ func on_command(id: StringName) -> void:
 		Ribbon.CMD_DRAW_DESIGN:
 			if _draw.is_active():
 				_draw.cancel()
+			elif Session.project_id().is_empty() and _shell != null:
+				# T-299: there is nothing to draw in yet. A blank or a template start begins drawing in the new project.
+				_shell.project_files().new_project()
 			else:
 				start_drawing()
 			_refresh_ribbon()
@@ -478,9 +495,37 @@ func start_drawing() -> void:
 	_move_drawing.cancel()
 	if _active:
 		leave()
+	var empty := Session.alignments().is_empty()
 	_draw.begin(tr("Design %s") % Fmt.count(_design_count() + 1))
-	EventBus.status_message.emit(tr("Click the points of the design; double-click or press Enter to finish."))
+	_draw_readout.begin()
+	EventBus.status_message.emit(_draw_instruction())
 	_refresh_ribbon()
+	if empty:
+		_frame_empty_project()
+
+
+static func _draw_instruction() -> String:
+	return TranslationServer.translate("Click the points of the design; double-click or press Enter to finish.")
+
+
+## Coroutine. The first view of an empty project (T-299): from above, wide enough for a curve of the template's radius with its tangents.
+func _frame_empty_project() -> void:
+	if _main == null or _shell == null:
+		return
+	var manager: CameraManager = _main.camera_manager()
+	if manager == null or manager.mode() != CameraManager.Mode.ORBIT:
+		return
+	var envelope: IpcEnvelope = await _request.call("design.fit_points", {})
+	var radius: Variant = envelope.result.get("radius_m") if envelope != null and envelope.type == "res" else null
+	if not _draw.is_active() or _draw.point_count() > 0:
+		return
+	var half := EMPTY_VIEW_RADII * (float(radius) if radius != null else EMPTY_VIEW_RADIUS_M)
+	var orbit := manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	orbit.set_view(0.0, OrbitCamera.MAX_PITCH, orbit.distance())
+	manager.fly_to_span(
+		PackedFloat64Array([-half, 0.0, half]), PackedFloat64Array([half, 0.0, -half]),
+		_shell.framing_offset_px(), _shell.free_view_rect().size, _shell.view_rect().size,
+	)
 
 
 ## Coroutine. The first step of a scene that a New project's start made (T-176, [method Session.set_pending_start]): the Draw
@@ -498,11 +543,28 @@ func resume_start(start: Dictionary) -> void:
 
 
 func _on_drawn(design_id: String) -> void:
+	_draw_refusal = ""
 	_refresh_ribbon()
 	if design_id.is_empty():
 		return
 	Session.selection().select(SelectionState.KIND_ALIGNMENT, design_id)
 	await enter(design_id)
+
+
+## The Draw design tool made its design: the status bar names it and gives its length (T-299).
+func _on_draw_created(design_id: String) -> void:
+	var design_name := _draw.design_name()
+	EventBus.status_message.emit("")
+	await _on_drawn(design_id)
+	if _active and _design_id == design_id and _table != null:
+		EventBus.status_message.emit(tr("%s made, %s.") % [design_name, Fmt.length_m(_table.station_end() - _table.station_start(), 0)])
+
+
+## A refusal goes once a point is placed or removed: its cause is gone, or the read-out says what is left of it.
+func _on_draw_points_changed(_count: int) -> void:
+	if not _draw_refusal.is_empty():
+		_draw_refusal = ""
+		EventBus.status_message.emit(_draw_instruction())
 
 
 func _on_line_design_made(design_id: String, result: Dictionary) -> void:
@@ -511,6 +573,7 @@ func _on_line_design_made(design_id: String, result: Dictionary) -> void:
 
 
 func _on_draw_refused(sentence: String) -> void:
+	_draw_refusal = sentence
 	EventBus.status_message.emit(sentence)
 
 

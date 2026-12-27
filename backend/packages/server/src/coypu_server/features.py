@@ -151,6 +151,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     # T-280: where the roads cross the tracks, and a level crossing's sight triangles, two reads
     "crossing.candidates": FeatureHandler("coypu_server.crossing_views", "handle_crossing_candidates"),
     "crossing.sight": FeatureHandler("coypu_server.crossing_views", "handle_crossing_sight"),
+    # T-299: what a drawing makes before it is a design, a read
+    "design.fit_points": FeatureHandler("coypu_server.draw_fit_view", "handle_design_fit_points"),
     # T-264: a gauge outline imported into a rule pack, a command
     "rules.import_gauge": FeatureHandler(
         "coypu_server.gauge_commands", "handle_rules_import_gauge", command=True

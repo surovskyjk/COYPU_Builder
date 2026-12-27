@@ -19,7 +19,8 @@ data outside `<checkout>`, for example `${COYPU_DATA}\Projects`.
 ## Open the sample run
 
 1. Start the application with `tools\run_dev.ps1`.
-2. Wait until the status bar reads **Backend: ready**.
+2. Wait until the status bar reads **Backend: ready**. With no project open, the commands that need one are
+   greyed out, and their tooltips say so.
 3. Click **Open run…** in the **File** group of the ribbon.
 4. In the file dialog **Open a COYPU run**, go to `<checkout>\backend\tests\fixtures\kralupy`.
 5. Select `kralupy_neratovice_092.coypu` and confirm.

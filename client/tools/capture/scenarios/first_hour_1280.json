@@ -1,0 +1,11 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "imports": [],
+  "shots": [],
+  "first_hour": {
+    "place": [-740000.0, -1040000.0],
+    "draw_points": [[0.3, 0.62], [0.45, 0.62], [0.5, 0.4], [0.68, 0.4]]
+  }
+}

@@ -54,8 +54,9 @@ Po neúspěšném **Open run…** (otevřít jízdu) Builder ponechá nový prá
 
 ### Po Open run… zůstane časová osa prázdná
 
-Karta **Timeline** (časová osa) stále uvádí *Open a COYPU run to play it here* (otevřete jízdu COYPU
-a přehrajte ji zde), přestože se jízda otevřela a kolej je vykreslena: vozidlo první jízdy není ve vestavěném
+Karta **Timeline** (časová osa) stále uvádí *Compute runs on the Animate tab, or open a COYPU run, to
+play a train here* (vypočtěte jízdy na kartě Animate, nebo otevřete jízdu COYPU), přestože se jízda otevřela
+a kolej je vykreslena: vozidlo první jízdy není ve vestavěném
 katalogu aplikace Builder, takže nebylo možné sestavit vlak. Katalog obsahuje *DMU BR 650 (CD 840)*,
 *Generic BEMU* a *Generic low-floor tram*. V tomto sestavení nelze vozidlo doplnit.
 
