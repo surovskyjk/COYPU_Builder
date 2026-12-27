@@ -219,9 +219,9 @@ func test_the_panel_changes_the_distance_the_scale_and_the_edge() -> void:
 	assert_int(_settings.draw_distance_m(DrawDistance.TABLE)).is_equal(DrawDistance.NEAR_M)
 	assert_str(ui.button("LookDistance").text).contains("1.5")
 	_rig().set_mode(XrRig.Mode.WALK)
-	assert_str(ui.button("LookDistance").text).contains("5")
+	assert_str(ui.button("LookDistance").text).contains("20")
 	ui.button("LookDistance").pressed.emit()
-	assert_int(_settings.draw_distance_m(DrawDistance.WALK)).is_equal(DrawDistance.FULL_M)
+	assert_int(_settings.draw_distance_m(DrawDistance.WALK)).is_equal(DrawDistance.NEAR_M)
 
 
 ## The main thread's part of the cut stays small with as many parts as a long line has, while the model moves.
@@ -230,12 +230,33 @@ func test_the_cut_of_many_parts_is_cheap() -> void:
 		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
 	_advance(2)
+	_time_the_cut("at 1 : 500, where many cross the edge", 10)
+	_table().set_denominator(_rig(), 5000.0)
+	_advance(2)
+	_time_the_cut("at 1 : 5000, where all show", 1)
+
+
+## Times the cut in frames in which the model moves; its parts cross the edge so that the count of the hidden ones has at least
+## `states` values.
+func _time_the_cut(what: String, states: int) -> void:
 	var samples: Array[float] = []
-	for frame in 120:
-		_table().gesture().focus[0] += 2.0
+	var applied: Array[float] = []
+	var hidden := {}
+	for frame in 240:
+		_table().gesture().focus[0] += (2.0 if frame < 120 else -2.0) * _table().denominator() / 500.0
+		_table().gesture().yaw += 0.004
+		var before := _world.transform
+		var start := Time.get_ticks_usec()
+		_table().apply(_rig())
 		var from := Time.get_ticks_usec()
 		_table().refresh_shown(_rig(), _DT)
 		samples.append((Time.get_ticks_usec() - from) / 1000.0)
+		applied.append((from - start) / 1000.0)
+		assert_bool(_world.transform == before).append_failure_message("the model moves in every frame that is timed").is_false()
+		hidden[_table().hidden_count()] = true
+	assert_int(hidden.size()).append_failure_message("parts cross the edge while the model moves").is_greater_equal(states)
 	samples.sort()
-	print("cut of 1500 parts: median %.2f ms, p90 %.2f ms" % [samples[60], samples[108]])
-	TimingBudget.assert_within_budget(self, samples, 1.5, "a frame of the cut of 1500 parts")
+	applied.sort()
+	print("cut of 1500 parts " + what + ", the model moving: median %.2f ms, p90 %.2f ms, longest %.2f ms; the move itself %.2f ms" % [
+			samples[120], samples[216], samples[-1], applied[120]])
+	TimingBudget.assert_within_budget(self, samples, 1.5, "a frame of the cut of 1500 parts " + what)

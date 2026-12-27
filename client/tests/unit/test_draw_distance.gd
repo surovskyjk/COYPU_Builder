@@ -30,11 +30,41 @@ func test_the_separate_limits_follow() -> void:
 		assert_float(DrawDistance.limit(600.0)).is_equal_approx(600.0, 1e-6)
 	DrawDistance.use(DrawDistance.WALK, 1500.0)
 	var short := DrawDistance.limit(600.0)
-	assert_float(short).is_between(300.0, 599.0)
+	assert_float(short).is_between(200.0, 599.0)
 	assert_float(DrawDistance.limit(9000.0)).is_equal(1500.0)
 	assert_float(DrawDistance.limit(0.0)).is_equal(0.0)
 	DrawDistance.use(DrawDistance.WALK, 20000.0)
-	assert_float(DrawDistance.limit(600.0)).is_greater(600.0)
+	assert_float(DrawDistance.limit(600.0)).is_equal(600.0)
+
+
+## Zooming out never takes what stands round the place looked at: a shortened limit counts on from there, up to the thing's own.
+func test_the_limits_count_from_the_place_looked_at() -> void:
+	for setting: float in [500.0, 1500.0, 5000.0]:
+		for away: float in [0.0, 40.0, 700.0, 2900.0, 15000.0]:
+			DrawDistance.use(DrawDistance.VIEW, setting)
+			var near := DrawDistance.limit(3000.0)
+			DrawDistance.use(DrawDistance.VIEW, setting, away)
+			assert_float(DrawDistance.track_limit(3000.0)).append_failure_message("%.0f m, %.0f m away" % [setting, away]).is_between(minf(near + away, 3000.0), 3000.0)
+			assert_float(DrawDistance.limit(0.0)).is_equal(0.0)
+	# At the default nothing changes, whatever the way, so nobody is told of a zoom.
+	DrawDistance.use(DrawDistance.VIEW, 20000.0)
+	assert_bool(DrawDistance.use(DrawDistance.VIEW, 20000.0, 3000.0)).is_false()
+	assert_float(DrawDistance.limit(3000.0)).is_equal(3000.0)
+	# A shortened one is told in steps, not at every metre.
+	var told := 0
+	for metre in range(100, 1100):
+		told += int(DrawDistance.use(DrawDistance.VIEW, 1500.0, metre))
+	assert_int(told).is_between(5, 13)
+
+
+## What is loaded stays by the table's own measure: the user's distance, or what one pull of the hand crosses.
+func test_what_is_kept_is_more_than_the_tables_edge() -> void:
+	DrawDistance.set_reach(1000.0)
+	assert_float(DrawDistance.keep()).is_equal_approx(1150.0, 1e-6)
+	assert_float(DrawDistance.table_keep(20000.0, 361.0, 500.0)).is_greater_equal(20000.0)
+	assert_float(DrawDistance.table_keep(1500.0, 1500.0, 5000.0)).is_greater_equal(1500.0 + 0.6 * 5000.0)
+	DrawDistance.set_reach(361.0, Vector3.ZERO, 0.0, 23000.0)
+	assert_float(DrawDistance.keep()).is_equal(23000.0)
 
 
 ## On the table the eye is far above a small model, so the track shows at least as far as the model reaches from the eye.
@@ -115,9 +145,12 @@ func test_a_shorter_reach_chooses_fewer_tiles() -> void:
 			assert_float(near.length()).is_less_equal(reach)
 
 
-## The dip is a step that covers the land's end below the horizon.
+## The dip is where the land ends below the horizon, to a step; an eye low over the land has none, so its sky is as it was.
 func test_the_horizon_reaches_down_to_the_lands_end() -> void:
 	assert_float(DaySky.dip_for(0.0, 5000.0)).is_equal(0.0)
 	assert_float(DaySky.dip_for(-4.0, 5000.0)).is_equal(0.0)
-	assert_float(DaySky.dip_for(600.0, 5000.0)).is_equal_approx(0.15, 1e-9)
+	for height: float in [2.0, 50.0, 150.0]:
+		assert_float(DaySky.dip_for(height, 20000.0)).append_failure_message("%.0f m up" % height).is_equal(0.0)
+	for height: float in [300.0, 600.0, 1700.0, 4000.0]:
+		assert_float(DaySky.dip_for(height, 5000.0)).is_equal_approx(height / 5000.0, DaySky.DIP_STEP * 0.5 + 1e-6)
 	assert_float(DaySky.dip_for(1.0e6, 500.0)).is_equal(0.95)

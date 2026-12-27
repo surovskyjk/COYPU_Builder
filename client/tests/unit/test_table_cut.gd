@@ -3,13 +3,61 @@ extends GdUnitTestSuite
 
 var _world: Node3D
 var _cut: XrTableCut
+var _seen: Recorder
+
+
+## The rendering server with a memory: the last of each thing the cut gave it, which the server itself does not tell.
+class Recorder:
+	extends RefCounted
+	var calls := 0
+	var masks := {}  # instance -> its layers
+	var overrides := {}  # instance -> its material override
+	var surfaces := {}  # [instance, surface] -> its material
+	var meshes := {}  # multimesh -> its mesh
+	var mesh_surfaces := {}  # [mesh, surface] -> its material
+	var shaders := {}  # material -> its shader
+
+	func instance_set_layer_mask(instance: RID, mask: int) -> void:
+		calls += 1
+		masks[instance] = mask
+		RenderingServer.instance_set_layer_mask(instance, mask)
+
+	func instance_geometry_set_material_override(instance: RID, material: RID) -> void:
+		calls += 1
+		overrides[instance] = material
+		RenderingServer.instance_geometry_set_material_override(instance, material)
+
+	func instance_geometry_set_material_overlay(instance: RID, material: RID) -> void:
+		calls += 1
+		RenderingServer.instance_geometry_set_material_overlay(instance, material)
+
+	func instance_set_surface_override_material(instance: RID, surface: int, material: RID) -> void:
+		calls += 1
+		surfaces[[instance, surface]] = material
+		RenderingServer.instance_set_surface_override_material(instance, surface, material)
+
+	func multimesh_set_mesh(multimesh: RID, mesh: RID) -> void:
+		calls += 1
+		meshes[multimesh] = mesh
+		RenderingServer.multimesh_set_mesh(multimesh, mesh)
+
+	func mesh_surface_set_material(mesh: RID, surface: int, material: RID) -> void:
+		calls += 1
+		mesh_surfaces[[mesh, surface]] = material
+		RenderingServer.mesh_surface_set_material(mesh, surface, material)
+
+	func material_set_shader(material: RID, shader: RID) -> void:
+		calls += 1
+		shaders[material] = shader
+		RenderingServer.material_set_shader(material, shader)
 
 
 func before_test() -> void:
 	_world = Node3D.new()
 	add_child(_world)
 	Origin.bind_world(_world)
-	_cut = XrTableCut.new()
+	_seen = Recorder.new()
+	_cut = XrTableCut.new(_seen)
 	_cut.place(Vector3(0.0, 0.9, 0.0), Vector2(1.0, 0.0), Vector2(0.6, 0.4), 100.0)
 
 
@@ -190,6 +238,175 @@ func test_a_text_shows_whole_or_not_at_all() -> void:
 	label.position.x = 0.59
 	_cut.update(0.1)
 	assert_bool(_off(label)).is_false()
+
+
+## F-T340-1: a tile dragged wholly off the table and partly back shows only the names that stand on it. What the renderer was given
+## counts, since the cut's own record once said otherwise.
+func test_a_text_off_the_table_stays_off_when_its_tile_comes_back() -> void:
+	var drawn := _placed(Vector3(0.0, 0.9, 0.0), StandardMaterial3D.new())
+	(drawn.mesh as BoxMesh).size = Vector3.ONE * 0.2
+	var names: Array[Label3D] = []
+	for x: float in [0.0, 0.5]:
+		var label := Label3D.new()
+		drawn.get_parent().add_child(label)
+		label.position.x = x
+		names.append(label)
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	for step: Array in [[0.0, 1, 1], [0.3, 1, 0], [5.0, 0, 0], [0.3, 1, 0], [0.0, 1, 1], [5.0, 0, 0], [0.3, 1, 0]]:
+		_world.position.x = step[0]
+		_cut.update(0.01)
+		for index in 2:
+			assert_int(_seen.masks.get(names[index].get_instance(), 1)).append_failure_message("name %d with the model at %.1f" % [index, step[0]]).is_equal(step[1 + index])
+			assert_bool(_off(names[index])).is_equal(step[1 + index] == 0)
+	_cut.end()
+	for label in names:
+		assert_int(_seen.masks[label.get_instance()]).is_equal(1)
+
+
+func _mesh_of_two(first: Material, second: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for material: Material in [first, second]:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	return mesh
+
+
+func _many(mesh: Mesh) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.mesh = mesh
+	node.multimesh.instance_count = 2
+	_world.add_child(node)
+	Origin.place(node, PackedFloat64Array([0.0, 0.9, 0.0]))
+	return node
+
+
+static func _shader_material() -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = Shader.new()
+	made.shader.code = "shader_type spatial;\nuniform vec4 tint;\nvoid fragment() {\n	ALBEDO = tint.rgb;\n}\n"
+	made.set_shader_parameter(&"tint", Color.RED)
+	return made
+
+
+## F594: the library's thumbnails draw the very meshes and materials the placed objects have, in a world of their own. The cut gives the
+## renderer nothing about either: only instances, multimeshes and copies of its own.
+func test_the_cut_touches_no_mesh_or_material_that_is_drawn_elsewhere() -> void:
+	var plain := StandardMaterial3D.new()
+	var shaded := _shader_material()
+	var two := _mesh_of_two(plain, shaded)
+	var one := BoxMesh.new()
+	one.material = shaded
+	var nodes: Array[MultiMeshInstance3D] = [_many(two), _many(two), _many(one)]
+	var single := _placed(Vector3(0.0, 0.9, 0.0), shaded)
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	for frame in 80:
+		_cut.update(0.01)
+	for mesh: Mesh in [two, one, single.mesh]:
+		for surface in mesh.get_surface_count():
+			assert_bool(_seen.mesh_surfaces.has([mesh.get_rid(), surface])).append_failure_message("a shared mesh was given a material").is_false()
+	for material: Material in [plain, shaded]:
+		assert_bool(_seen.shaders.has(material.get_rid())).append_failure_message("a shared material was given a shader").is_false()
+	# Yet each is drawn with the cut.
+	var copy: RID = _seen.meshes[nodes[0].multimesh.get_rid()]
+	assert_bool(copy == two.get_rid()).is_false()
+	assert_bool(_seen.meshes[nodes[1].multimesh.get_rid()] == copy).append_failure_message("one copy for all that share the mesh").is_true()
+	for surface in 2:
+		assert_bool((_seen.mesh_surfaces[[copy, surface]] as RID).is_valid()).is_true()
+	assert_bool(_seen.overrides[nodes[2].get_instance()] in [shaded.get_rid(), RID()]).is_false()
+	assert_bool(_seen.surfaces[[single.get_instance(), 0]] in [shaded.get_rid(), RID()]).is_false()
+	_cut.end()
+	assert_bool(_seen.meshes[nodes[0].multimesh.get_rid()] == two.get_rid()).is_true()
+	assert_bool(_seen.meshes[nodes[1].multimesh.get_rid()] == two.get_rid()).is_true()
+	assert_bool(_seen.overrides[nodes[2].get_instance()] == RID()).is_true()
+	assert_bool(_seen.surfaces[[single.get_instance(), 0]] == RID()).is_true()
+
+
+## A twin of a [ShaderMaterial] draws the values its material has: at once after a change of the view, else within a pass of the sweep.
+func test_a_twin_follows_its_material() -> void:
+	var source := _shader_material()
+	_placed(Vector3(0.0, 0.9, 0.0), source)
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	_cut.update(0.01)
+	var twin := _cut._cut_material(source)
+	assert_object(twin).is_not_same(source)
+	assert_that(twin.get_shader_parameter(&"tint")).is_equal(Color.RED)
+	source.set_shader_parameter(&"tint", Color.BLUE)
+	EventBus.view_changed.emit()
+	_cut.update(0.0)
+	assert_that(twin.get_shader_parameter(&"tint")).is_equal(Color.BLUE)
+	source.set_shader_parameter(&"tint", null)
+	for frame in 60:
+		_cut.update(0.01)
+	assert_that(twin.get_shader_parameter(&"tint")).is_null()
+	source.shader = Shader.new()
+	source.shader.code = "shader_type spatial;\nuniform float other;\nvoid fragment() {\n}\n"
+	source.set_shader_parameter(&"other", 2.0)
+	for frame in 60:
+		_cut.update(0.01)
+	assert_object(twin.shader).is_same(XrTableCutShaders.variant_of(source.shader))
+	assert_float(twin.get_shader_parameter(&"other")).is_equal(2.0)
+
+
+## A model that stands and does not change gives the renderer nothing, and a moved one only what came on or went off the table.
+func test_only_what_changed_is_sent() -> void:
+	var two := _mesh_of_two(StandardMaterial3D.new(), _shader_material())
+	_many(two)
+	for x: float in [0.0, 0.2, 5.0]:
+		_placed(Vector3(x, 0.9, 0.0), _shader_material())
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	_cut.update(0.01)
+	_seen.calls = 0
+	for frame in 200:
+		_cut.update(0.01)
+	assert_int(_seen.calls).append_failure_message("sent while nothing changed").is_equal(0)
+	for frame in 50:
+		_world.position.x += 0.001
+		_cut.update(0.01)
+	assert_int(_seen.calls).append_failure_message("sent while the model moved and nothing crossed the edge").is_equal(0)
+
+
+## A part that was given another material while it lay off the table comes on with the cut, however many others are watched.
+func test_a_part_changed_while_it_was_off_comes_on_cut() -> void:
+	var material := StandardMaterial3D.new()
+	for index in 3 * XrTableCut.WATCH_MOST:
+		_placed(Vector3(0.0, 0.9, 0.0), material)
+	var drawn := _placed(Vector3(1.7, 0.9, 0.0), material)
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	_cut.update(0.001)
+	assert_bool(_off(drawn)).is_true()
+	drawn.material_override = _shader_material()
+	_world.position.x = -0.8
+	_cut.update(0.001)
+	assert_bool(_off(drawn)).is_false()
+	assert_bool(_seen.overrides.get(drawn.get_instance(), RID()) in [RID(), drawn.material_override.get_rid()]).is_false()
+
+
+## An owner that sets the material it had set before puts it in the twin's place in the renderer, which shows nowhere on the node: after
+## a change of the look or the layers all is given again. A mesh built again in place is given its twins in the next frame.
+func test_what_owners_set_again_is_cut_again() -> void:
+	var material := StandardMaterial3D.new()
+	var drawn := _placed(Vector3(0.0, 0.9, 0.0), null)
+	drawn.material_override = material
+	var built := _placed(Vector3(0.0, 0.9, 0.0), null)
+	built.mesh = _mesh_of_two(material, material)
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	for frame in 60:
+		_cut.update(0.01)
+	var twin: RID = _seen.overrides[drawn.get_instance()]
+	drawn.material_override = material
+	_seen.overrides.clear()
+	EventBus.layers_changed.emit()
+	for frame in 60:
+		_cut.update(0.01)
+	assert_bool(_seen.overrides.get(drawn.get_instance()) == twin).is_true()
+	_seen.surfaces.clear()
+	(built.mesh as ArrayMesh).clear_surfaces()
+	(built.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+	(built.mesh as ArrayMesh).surface_set_material(0, material)
+	_cut.update(0.0)
+	assert_bool(_seen.surfaces.get([built.get_instance(), 0]) == twin).is_true()
 
 
 ## Acceptance 4's maths: where a ray is over the table, for a turned table and the circle of the drawing distance.

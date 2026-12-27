@@ -1438,7 +1438,7 @@ msgstr ""
 msgid "3D models"
 msgstr ""
 
-#: client/addons/coypu_review/review_panel.gd:479 client/addons/coypu_viewport/view/draw_distance.gd:139
+#: client/addons/coypu_review/review_panel.gd:479 client/addons/coypu_viewport/view/draw_distance.gd:168
 msgid "3D view"
 msgstr ""
 
@@ -3378,7 +3378,7 @@ msgstr ""
 msgid "CZ trolleybus"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:512 client/addons/coypu_viewport/view/draw_distance.gd:134 client/addons/coypu_xr/panel_ui.gd:552
+#: client/addons/coypu_shell/ui/top_bar/ribbon.gd:512 client/addons/coypu_viewport/view/draw_distance.gd:163 client/addons/coypu_xr/panel_ui.gd:552
 msgid "Cab"
 msgstr ""
 
@@ -5756,7 +5756,7 @@ msgstr ""
 msgid "Drawing"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:15
+#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:16
 msgid "Drawing distance"
 msgstr ""
 
@@ -7668,7 +7668,7 @@ msgstr ""
 msgid "How far before and after the section a point may be to be drawn."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:29
+#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:30
 msgid "How far the land, the track and the objects are drawn before they fade into haze, from %s to %s m. A shorter distance is easier on the computer. Cables, names, trees and buildings follow it."
 msgstr ""
 
@@ -7788,7 +7788,7 @@ msgstr ""
 msgid "Imagery (orthophoto)"
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1044
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1047
 msgid "Imagery level %s has too many tiles to list; those tiles show without imagery."
 msgid_plural "Imagery levels %s have too many tiles to list; those tiles show without imagery."
 msgstr[0] ""
@@ -11270,7 +11270,7 @@ msgstr ""
 msgid "Override the class"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:64
+#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:65
 msgid "Own distance"
 msgstr ""
 
@@ -14736,7 +14736,7 @@ msgstr ""
 msgid "Table (CSV)"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:57
+#: client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:58
 msgid "Table in VR"
 msgstr ""
 
@@ -14832,7 +14832,7 @@ msgstr ""
 msgid "Terrain is a height surface; imagery is a picture laid on it."
 msgstr ""
 
-#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1046
+#: client/addons/coypu_viewport/scene/terrain/terrain_field.gd:1049
 msgid "Terrain level %s has too many tiles to list; showing coarser levels."
 msgid_plural "Terrain levels %s have too many tiles to list; showing coarser levels."
 msgstr[0] ""
@@ -19062,7 +19062,7 @@ msgstr ""
 msgid "Wait for the last change to finish."
 msgstr ""
 
-#: client/addons/coypu_viewport/view/draw_distance.gd:136 client/addons/coypu_xr/guide/xr_guide_pages.gd:63 client/addons/coypu_xr/panel_ui.gd:554
+#: client/addons/coypu_viewport/view/draw_distance.gd:165 client/addons/coypu_xr/guide/xr_guide_pages.gd:63 client/addons/coypu_xr/panel_ui.gd:554
 msgid "Walk"
 msgstr ""
 
@@ -20192,7 +20192,7 @@ msgstr ""
 msgid "licence"
 msgstr ""
 
-#: client/addons/coypu_cross_section/bed_glance.gd:90 client/addons/coypu_cross_section/change_along_dialog.gd:66 client/addons/coypu_cross_section/section_regions_panel.gd:1026 client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:80 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:425 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
+#: client/addons/coypu_cross_section/bed_glance.gd:90 client/addons/coypu_cross_section/change_along_dialog.gd:66 client/addons/coypu_cross_section/section_regions_panel.gd:1026 client/addons/coypu_shell/ui/dialogs/draw_distance_box.gd:83 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:425 client/addons/coypu_structures/structure_parameter_form.gd:175 client/tests/unit/test_structure_authoring.gd:138
 msgid "m"
 msgstr ""
 
@@ -21477,17 +21477,17 @@ msgctxt "drainage pipe with a filter"
 msgid "Drain"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/draw_distance.gd:150
+#: client/addons/coypu_viewport/view/draw_distance.gd:179
 msgctxt "drawing distance"
 msgid "Far"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/draw_distance.gd:148
+#: client/addons/coypu_viewport/view/draw_distance.gd:177
 msgctxt "drawing distance"
 msgid "Medium"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/draw_distance.gd:146
+#: client/addons/coypu_viewport/view/draw_distance.gd:175
 msgctxt "drawing distance"
 msgid "Near"
 msgstr ""
@@ -21872,7 +21872,7 @@ msgctxt "status value"
 msgid "none"
 msgstr ""
 
-#: client/addons/coypu_viewport/view/draw_distance.gd:138 client/addons/coypu_xr/panel_ui.gd:555
+#: client/addons/coypu_viewport/view/draw_distance.gd:167 client/addons/coypu_xr/panel_ui.gd:555
 msgctxt "table-top"
 msgid "Table"
 msgstr ""

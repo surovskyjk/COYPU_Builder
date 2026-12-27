@@ -36,24 +36,26 @@ func refresh() -> void:
 	var plan := rig == null and _main.path_camera() == null and cameras.mode() == CameraManager.Mode.PLAN
 	var mode := mode_of(cameras.mode(), rig, _main.path_camera() != null)
 	var metres := float(DrawDistance.FULL_M) if plan else float(_settings.draw_distance_m(mode))
-	var changed := DrawDistance.use(mode, metres)
 	var height := 0.0
+	var away := 0.0
 	if plan:
 		DrawDistance.set_reach(INF)
 	elif mode == DrawDistance.TABLE:
 		var table := rig.table_mode()
 		var reach := minf(metres, table.model_radius())
-		DrawDistance.set_reach(reach, table.focus_render(), rig.head_render().distance_to(table.focus_render()) + reach)
+		DrawDistance.set_reach(reach, table.focus_render(), rig.head_render().distance_to(table.focus_render()) + reach,
+				DrawDistance.table_keep(metres, reach, table.denominator()))
 	else:
 		var camera: Camera3D = _main.path_camera() if _main.path_camera() != null else _main.view_camera()
-		var reach := metres
 		if mode == DrawDistance.VIEW and _main.path_camera() == null and camera.is_inside_tree():
 			var focus := cameras.focus_point()
-			reach += camera.global_position.distance_to(focus)
+			away = camera.global_position.distance_to(focus)
 			height = camera.global_position.y - focus.y
+		var reach := metres + away
 		DrawDistance.set_reach(reach)
 		if not is_equal_approx(camera.far, reach * DrawDistance.FAR_PLANE):
 			camera.far = reach * DrawDistance.FAR_PLANE
+	var changed := DrawDistance.use(mode, metres, away)
 	if mode == DrawDistance.TABLE:
 		rig.camera().far = CameraRig.FAR_M  # metres of the room: the model ends by the cut, not by the far plane
 		DrawDistance.set_haze(_environment.environment, INF, false)

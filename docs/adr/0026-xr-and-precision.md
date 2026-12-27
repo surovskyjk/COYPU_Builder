@@ -197,8 +197,8 @@ Decision 4 is replaced by §3 here.
   - the surroundings of the presentation look in their cheap form (T-318, ADR 0025 §3): trees with leaves to
     60 m and as flat pictures of two triangles to 1 000 m (this replaces the thinning beyond 200 m), leaves cut by
     alpha to coverage, a gradient sky that lights nothing, and a haze that is a term of each surface's shader.
-- **The drawing distance** (ADR 0025 §3) is the user's, one each for the cab, the walk and the table: 5 000 m by default
-  in the cab and the walk. It is the first thing to shorten when a scene misses the budget.
+- **The drawing distance** (ADR 0025 §3) is the user's, one each for the cab, the walk and the table: 20 000 m by
+  default. It is the first thing to shorten when a scene misses the budget.
 - **Scene budgets**, measured on the scenario-1 route: at most 2 500 draw calls and 4 million triangles per
   frame, and at most 5 GB of video memory.
 - **Streaming** keeps its work off the main thread. Building and attaching new tiles takes at most 2 ms of the
