@@ -10,7 +10,7 @@ const MAX_AGE_S := 900
 ## The user arguments that are not carried over: the new start opens its own backend, and has its own project and purpose.
 const DROPPED := {
 	"--attach": 0, "--backend-url": 1, "--project": 1, "--capture": 1, "--capture-out": 1, "--xr-route": 1, "--xr-mock": 0, "--vr": 0,
-	"--vr-resume": 0,
+	"--vr-resume": 0, "--vr-left": 0, "--vr-left-work": 1,
 }
 
 
@@ -18,12 +18,27 @@ const DROPPED := {
 ## from the sources, and empty for an exported build; `user_args` are the present ones after `--`. `screen` is where the window opens
 ## again, since a new start would open on the main screen; -1 leaves it there.
 static func arguments(project_dir: String, project: String, user_args: PackedStringArray, screen: int = -1) -> PackedStringArray:
+	return _engine_part(project_dir, screen) + PackedStringArray(["--xr-mode", "on", "--"]) + _app_part(project, user_args, ["--vr", "--vr-resume"])
+
+
+## The command line of the normal start that takes over when the VR software ended (T-326): no VR mode, the same project and window.
+static func desktop_arguments(project_dir: String, project: String, user_args: PackedStringArray, screen: int = -1,
+		maximised := false) -> PackedStringArray:
+	return _engine_part(project_dir, screen) + PackedStringArray(["--maximized", "--"] if maximised else ["--"]) \
+			+ _app_part(project, user_args, ["--vr-left"])
+
+
+static func _engine_part(project_dir: String, screen: int) -> PackedStringArray:
 	var out := PackedStringArray()
 	if not project_dir.is_empty():
 		out.append_array(["--path", project_dir])
 	if screen >= 0:
 		out.append_array(["--screen", str(screen)])
-	out.append_array(["--xr-mode", "on", "--"])
+	return out
+
+
+static func _app_part(project: String, user_args: PackedStringArray, purpose: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
 	var index := 0
 	while index < user_args.size():
 		var arg := user_args[index]
@@ -32,7 +47,7 @@ static func arguments(project_dir: String, project: String, user_args: PackedStr
 			continue
 		out.append(arg)
 		index += 1
-	out.append_array(["--vr", "--vr-resume"])
+	out.append_array(purpose)
 	if not project.is_empty():
 		out.append_array(["--project", project])
 	return out

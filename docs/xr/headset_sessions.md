@@ -136,6 +136,21 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
       *End* and *Leave VR* are each found within a few seconds when the worker asks for them.
 - [ ] **The tap** at the end of a step is felt, and told apart from the tap of the ray on a button.
 
+**The repairs of the first session** (T-326). Only a real headset and its software can show these:
+- [ ] **Close the VR software in VR**, with unsaved changes in the project. Within a few seconds Builder is back on the desktop
+      with the same project, view and changes, and says why. The VR software does not report that Builder did not quit
+      in time. Then once more from the desktop, with Builder in VR mode and VR left.
+- [ ] **The task list after that**, and after ending Builder there by force: no backend is left some seconds later. After the
+      forced end the next start offers the unsaved work.
+- [ ] **The backend's memory** in the task list, with the sample open: note it at the start, after ten minutes of play, and
+      after VR was entered and left five times. It was 1.1 GB; about 200 MB is expected.
+- [ ] **The sample.** One stands beside the track with the train in front, on the ground, in nothing. A jump lands, and a
+      markup can be put on the ground.
+- [ ] **The tour in the sample.** The made-up ground looks like ground, does not cover the rails, and is gone after *End*. The step down on
+      to it and up again is not unpleasant.
+- [ ] **The labels** end on the right button in both hands. Note whether the headset's own controller or Builder's is drawn; the
+      console says when the headset's model does not name its buttons.
+
 **The setup:**
 - [ ] The active runtime is the headset vendor's, and the link is the cable link. The user confirms both.
 - [ ] Tracking: the floor height looks right standing and kneeling; Recentre faces the user forward and keeps the
