@@ -16,7 +16,8 @@ For straight tracks crossing at `angle` that is `0.5 · width / tan(angle) + (ga
 either side of the crossing, since the solver lays the rails `0.5 · width / sin(angle)` either side along the
 tram; no rail end lies under the strip at any angle. Each gap carries the carriageway's reach there and the
 height of the tram's rail head over the street's profile at its four corners, so the client draws the gap as
-a paved panel at the rail head by offsetting the street's own rows. Gaps that overlap are one gap.
+a paved panel at the rail head by offsetting the street's own rows. Gaps that overlap, or lie closer than
+`GAP_JOIN_M`, are one gap (T-272), so no sliver of strip is drawn between the tracks of a double line.
 `width_spans`, what the crossing's solver reads, has no gap.
 """
 
@@ -47,6 +48,11 @@ MODE_SECTION: Final = "mode_section"
 FIXED: Final = "fixed"
 """A span's width is the fixed `DEFAULT_WIDTH_M` on at least one side: no section gave that side's edge."""
 STATION_EPS_M: Final = 1e-9
+GAP_JOIN_M: Final = 1.0
+"""Two gaps of one street closer than this are one gap: the piece of strip between them is left out."""
+MIN_SPAN_M: Final = 1e-3
+"""No span is shorter than this: a region that ends this close to the next one, or to the street's end, is
+taken up to it, and a piece this short beside a gap is left out."""
 
 
 @dataclass(frozen=True)
@@ -193,7 +199,9 @@ def paved_spans(project: ProjectState, entry: DesignEntry) -> tuple[PavedSpan, .
     at = start
     for index, region in enumerate(design.regions):
         lo, hi = max(region.station_from, start), min(region.station_to, end)
-        if hi <= lo:
+        lo = at if lo - at < MIN_SPAN_M else lo
+        hi = end if end - hi < MIN_SPAN_M else hi
+        if hi - lo < MIN_SPAN_M:
             continue
         if lo > at:
             spans.append(_filled(alignment, fallback, at, lo, half))
@@ -301,7 +309,7 @@ def _gap_of(
 def _merged(gaps: list[CrossingGap]) -> tuple[CrossingGap, ...]:
     out: list[CrossingGap] = []
     for gap in sorted(gaps, key=lambda item: (item.station_from, item.station_to)):
-        if not out or gap.station_from > out[-1].station_to + STATION_EPS_M:
+        if not out or gap.station_from - out[-1].station_to >= GAP_JOIN_M:
             out.append(gap)
             continue
         last = out[-1]
@@ -381,7 +389,7 @@ def level_crossing_cuts(
 
 def cut(spans: tuple[PavedSpan, ...], gaps: tuple[CrossingGap, ...]) -> tuple[PavedSpan, ...]:
     """`spans` with every gap left out: a span a gap overlaps keeps only its parts outside it, each ending
-    exactly at the gap's stations."""
+    exactly at the gap's stations; a part shorter than `MIN_SPAN_M` is left out."""
     out: list[PavedSpan] = []
     for span in spans:
         pieces = [(span.station_from, span.station_to)]
@@ -399,7 +407,7 @@ def cut(spans: tuple[PavedSpan, ...], gaps: tuple[CrossingGap, ...]) -> tuple[Pa
         out.extend(
             PavedSpan(lo, hi, span.left_m, span.right_m, span.source)
             for lo, hi in pieces
-            if hi - lo > STATION_EPS_M
+            if hi - lo >= MIN_SPAN_M
         )
     return tuple(out)
 

@@ -12,8 +12,9 @@ sends no blob. This module imports `spec.py` only.
   `source` says which applied. A rail alignment has no spans.
 - `gaps` (T-270) are where a placed tram street crossing takes the street as its second track: the spans
   leave out the footprint of the crossing's rails along the street, so no rail lies under the strip.
-  Each gap carries the carriageway's reach and the tram's rail head over the street's profile at its four
-  corners, so the view draws it as a paved panel at the rail head.
+  Two crossings whose cuts lie closer than 1 m, such as those of a double track, share one gap. Each gap
+  carries the carriageway's reach and the tram's rail head over the street's profile at its four corners, so
+  the view draws it as a paved panel at the rail head.
 - A whole level crossing (T-280) brings its own deck and ramps: the spans leave its stations out, and it has
   no gap, so nothing is drawn under the deck and its flangeways.
 """
