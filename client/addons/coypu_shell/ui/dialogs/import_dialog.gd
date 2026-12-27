@@ -36,12 +36,12 @@ const HEIGHT_MODE_CHOICES := [null, "file", "drape", "flat"]
 const CLIP_CORRIDOR := 0
 const CLIP_BBOX := 1
 const CLIP_NONE := 2
-const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water", "models"]
+const KIND_CHOICES: Array[String] = ["terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"]
 ## The context kinds (T-150): vector data, whose settings are the vector ones (no resolution, no no-data value). An IFC model
 ## (`models`, T-246) is not one: its file says what it holds, and its products are objects, not features.
 const VECTOR_KINDS: Array[String] = ["buildings", "vegetation", "water"]
 ## "Import as" on step 1: the empty kind is Detect, which sends no `kind` to `import.inspect`.
-const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water", "models"]
+const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings", "vegetation", "water", "models", "pointcloud"]
 ## The backend key of the inspection's warning for an IFC model without a map conversion (io-ifc, T-226): such a model is
 ## placed at an insertion point the user gives (T-246).
 const NO_MAP_CONVERSION_KEY := "ifc.no_map_conversion"
@@ -114,13 +114,14 @@ static func clip_titles() -> Array[String]:
 
 
 static func kind_titles() -> Array[String]:
-	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models")]
+	return [TranslationServer.translate("Terrain"), TranslationServer.translate("Imagery"), TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"), TranslationServer.translate("Point cloud")]
 
 
 static func import_as_titles() -> Array[String]:
 	return [
 		TranslationServer.translate("Detect from the files"), TranslationServer.translate("Terrain (heights)"), TranslationServer.translate("Imagery (orthophoto)"),
 		TranslationServer.translate("Buildings"), TranslationServer.translate("Vegetation"), TranslationServer.translate("Water"), TranslationServer.translate("Models"),
+		TranslationServer.translate("Point cloud (scan)"),
 	]
 
 
@@ -131,6 +132,8 @@ static func box_captions() -> Array[String]:
 static func format_labels() -> Dictionary:
 	return {
 		"las": TranslationServer.translate("LAS point cloud"),
+		"las-cloud": TranslationServer.translate("LAS point cloud"),
+		"text-cloud": TranslationServer.translate("Text file of points"),
 		"geotiff": TranslationServer.translate("GeoTIFF raster"),
 		"landxml-surface": TranslationServer.translate("LandXML surface"),
 		"raster-image": TranslationServer.translate("Georeferenced image"),

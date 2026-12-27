@@ -1,0 +1,16 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/station_scan.coypub",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 600,
+  "shots": [
+    {
+      "name": "scan_start",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "focus_design": {"name": "Track 1", "station_m": 100.0, "yaw": 0.7, "pitch": 0.4, "distance_m": 38.0},
+      "preset": "engineering"
+    }
+  ],
+  "point_clouds": {"station": 100.0, "section_station": 100.0, "view_distance_m": 38.0, "yaw": 0.7, "pitch": 0.4}
+}

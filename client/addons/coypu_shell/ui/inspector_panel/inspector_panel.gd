@@ -50,6 +50,7 @@ static func context_kind_names() -> Dictionary:
 		"vegetation": TranslationServer.translate("Vegetation"),
 		"water": TranslationServer.translate("Water"),
 		"models": TranslationServer.translate("Models"),
+		"pointcloud": TranslationServer.translate("Point cloud"),
 	}
 
 const NO_VALUE := "—"

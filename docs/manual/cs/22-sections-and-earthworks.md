@@ -156,7 +156,8 @@ půdorysném pohledu a panel jej sleduje.
   pokročil. Uvnitř objektu uvádí, že tam nejsou zemní práce.
 
 Kolečko myši posouvá staničení o krok koridoru (1 m); **Shift**+kolečko o 100 m. Měřítko zůstává stejné
-z jednoho staničení na druhé, takže je můžete porovnávat; **Fit** řez do panelu znovu přizpůsobí.
+z jednoho staničení na druhé, takže je můžete porovnávat. **Ctrl**+kolečko přiblíží nebo oddálí řez v místě
+ukazatele, tažení prostředním tlačítkem myši obraz posune a **Fit** řez do panelu znovu přizpůsobí.
 
 Bez koridoru to panel oznámí a nabídne **Build corridor**.
 

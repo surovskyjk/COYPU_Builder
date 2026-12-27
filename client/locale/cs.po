@@ -3252,6 +3252,9 @@ msgstr "Nakreslit trasu"
 msgid "Draw the imagery the project holds under the plan; areas without imagery stay empty."
 msgstr "Nakreslí pod situaci snímky, které projekt má; plochy bez snímků zůstanou prázdné."
 
+msgid "Draw the points of the scan over the section."
+msgstr "Vykreslí body skenu přes řez."
+
 msgid "Draw this label again where the composer places it, or where it was moved to."
 msgstr "Nakreslí popisek znovu tam, kam ho umístí skládání listu, nebo kam byl přesunut."
 
@@ -3804,8 +3807,8 @@ msgstr "Přizpůsobit"
 msgid "Fit range"
 msgstr "Přizpůsobit rozsah"
 
-msgid "Fit the cross-section into the view. The scale then stays as it is from one station to the next."
-msgstr "Přizpůsobí příčný řez pohledu. Měřítko pak zůstává od staničení ke staničení stejné."
+msgid "Fit the cross-section into the view. The scale then stays as it is from one station to the next. Ctrl+wheel zooms, the middle mouse button moves the picture."
+msgstr "Přizpůsobí příčný řez pohledu. Měřítko pak zůstává od staničení ke staničení stejné. Ctrl+kolečko obraz přiblíží, prostřední tlačítko myši jej posune."
 
 msgid "Fixed to each object"
 msgstr "Pevně ke každému objektu"
@@ -4281,8 +4284,14 @@ msgstr "Jak daleko má stožár být od nástupiště nebo stavebního objektu, 
 msgid "How far a straight or an arc may lie from the line's vertices. A line drawn by hand needs more."
 msgstr "Jak daleko smí přímá nebo oblouk ležet od vrcholů čáry. Čára kreslená ručně potřebuje víc."
 
+msgid "How far before and after the section a point may be to be drawn."
+msgstr "Jak daleko před řezem a za ním smí bod ležet, aby se vykreslil."
+
 msgid "How high the label's leader ends above its place."
 msgstr "Jak vysoko nad místem končí odkazová čára štítku."
+
+msgid "How large the points are drawn. A larger size closes the gaps of a surface, a smaller one shows its edges."
+msgstr "Jak velké se body kreslí. Větší body zaplní mezery v ploše, menší ukážou její hrany."
 
 msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 msgstr "Jak moc 3D pohled prosvítá plovoucími panely stylu Sandbox (neprůhlednost 40 % až 100 %)."
@@ -6411,11 +6420,32 @@ msgstr "Třída bodů"
 msgid "Point classes"
 msgstr "Třídy bodů"
 
+msgid "Point cloud"
+msgstr "Mračno bodů"
+
+msgid "Point cloud (scan)"
+msgstr "Mračno bodů (sken)"
+
+msgid "Point clouds"
+msgstr "Mračna bodů"
+
 msgid "Pointer"
 msgstr "Ukazatel"
 
 msgid "Pointer height"
 msgstr "Výška ukazatele"
+
+msgid "Points drawn"
+msgstr "Kreslené body"
+
+msgid "Points of the scan"
+msgstr "Body skenu"
+
+msgid "Points' colour"
+msgstr "Barva bodů"
+
+msgid "Points' size"
+msgstr "Velikost bodů"
 
 msgid "Pole %s"
 msgstr "Sloup %s"
@@ -6446,6 +6476,9 @@ msgstr "Sloupky od okraje silnice"
 
 msgid "Predefined type"
 msgstr "Předdefinovaný typ"
+
+msgid "Preparing the point cloud “%s” for display: %s %%"
+msgstr "Příprava mračna bodů „%s“ k zobrazení: %s %%"
 
 msgid "Presentation"
 msgstr "Prezentační"
@@ -7151,6 +7184,9 @@ msgstr "Měřítko 1:"
 
 msgid "Scale: %s"
 msgstr "Měřítko: %s"
+
+msgid "Scan"
+msgstr "Sken"
 
 msgid "Scatter"
 msgstr "Rozptýlit"
@@ -7917,6 +7953,9 @@ msgstr "Tabulka"
 msgid "Take the middle of a terrain, imagery or drawing file"
 msgstr "Převzít střed souboru s terénem, snímky nebo výkresem"
 
+msgid "Take the scan's point under the pointer, with its own coordinates. Where there is none, the other snaps are used."
+msgstr "Vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi. Kde žádný není, platí ostatní přichycení."
+
 msgid "Tangent length"
 msgstr "Délka tečny"
 
@@ -7970,6 +8009,9 @@ msgstr "Trojúhelníky terénu (3D)"
 
 msgid "Text"
 msgstr "Text"
+
+msgid "Text file of points"
+msgstr "Textový soubor bodů"
 
 msgid "That alignment is no longer in the project. Close this window, reopen it and choose again."
 msgstr "Tato trasa už v projektu není. Zavřete okno, znovu ho otevřete a zvolte jinou."
@@ -8703,6 +8745,9 @@ msgstr "Data modelu ukazují za jeho konec, soubor je tedy poškozený."
 msgid "The model's parts are nested more than {limit} levels deep."
 msgstr "Díly modelu jsou vnořené do více než {limit} úrovní."
 
+msgid "The most points drawn at once. More show finer detail far away and need a stronger graphics card. VR draws at most 1 million."
+msgstr "Nejvyšší počet bodů kreslených najednou. Víc bodů ukáže jemnější detail i v dálce, ale potřebuje silnější grafickou kartu. Ve VR se kreslí nejvýše 1 milion."
+
 msgid "The name of the DXF layer."
 msgstr "Název hladiny DXF."
 
@@ -8870,6 +8915,9 @@ msgstr "Hrana nástupiště v {at} je příliš nízko nad kolejnicí"
 
 msgid "The platform is {width} wide, and the item needs {needed} from its edge."
 msgstr "Nástupiště je široké {width} a položka potřebuje {needed} od jeho hrany."
+
+msgid "The point cloud “%s” is ready."
+msgstr "Mračno bodů „%s“ je připraveno."
 
 msgid "The point could not be measured."
 msgstr "Bod se nepodařilo změřit."
@@ -10101,6 +10149,9 @@ msgstr "Co určuje její tvar"
 msgid "What should be looked at"
 msgstr "Na co se má někdo podívat"
 
+msgid "What the colour of the points shows: their own colour, their height, their intensity or their class."
+msgstr "Co barva bodů ukazuje: jejich vlastní barvu, výšku, intenzitu nebo třídu."
+
 msgid "What the images may be used for. It goes with the project."
 msgstr "K čemu se obrázky smějí používat. Zůstává u projektu."
 
@@ -10635,6 +10686,9 @@ msgstr "půdorysný pohled"
 msgid "platform sections"
 msgstr "části nástupišť"
 
+msgid "point clouds"
+msgstr "mračna bodů"
+
 msgid "pointer"
 msgstr "ukazatel"
 
@@ -11129,6 +11183,26 @@ msgstr "Stanice"
 msgctxt "place labels"
 msgid "Structures"
 msgstr "Stavební objekty"
+
+msgctxt "point colour"
+msgid "Class"
+msgstr "Třída"
+
+msgctxt "point colour"
+msgid "Height"
+msgstr "Výška"
+
+msgctxt "point colour"
+msgid "Intensity"
+msgstr "Intenzita"
+
+msgctxt "point colour"
+msgid "Own colour"
+msgstr "Vlastní barva"
+
+msgctxt "points drawn"
+msgid "%s million"
+msgstr "%s mil."
 
 msgctxt "project"
 msgid "Place"

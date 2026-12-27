@@ -60,7 +60,8 @@ Během importu můžete okno zavřít. Import pokračuje a jeho výsledek se obj
 | Formát (jak jej dialog nazývá) | Druh | Přípony souborů |
 |---|---|---|
 | **GeoTIFF raster** | terén | `.tif`, `.tiff` |
-| **LAS point cloud** (mračno bodů LAS) | terén | `.las`, `.laz` |
+| **LAS point cloud** (mračno bodů LAS) | terén, nebo mračno bodů | `.las`, `.laz` |
+| **Text file of points** (textový soubor bodů) | mračno bodů | `.xyz`, `.txt`, `.pts`, `.asc`, `.csv` |
 | **LandXML surface** (povrch LandXML — trojúhelníková síť, TIN) | terén | `.xml`, `.landxml` |
 | **Georeferenced image** (georeferencovaný obraz) | snímky | `.tif`, `.tiff`, `.jpg`, `.jpeg`, `.png`, u obrazu bez vlastní polohy s připojeným souborem world file (`.tfw`, `.jgw`, `.pgw`, `.wld`, …) |
 | **ČÚZK orthophoto sheet** (mapový list ortofota ČÚZK) | snímky | `.zip` tak, jak se stáhne z ČÚZK |
@@ -169,6 +170,37 @@ Panel **Layers** (vrstvy) uvádí zdroje každé skupiny v tomto pořadí.
   zpět, importujte je znovu nebo projektový soubor znovu otevřete bez uložení.
 
 ![Potvrzovací okno Remove source: Remove "Synthetic orthophoto" from the project? s tlačítky Cancel a Remove. Zdrojem je syntetický testovací obraz.](../img/06-remove-source.png)
+
+## Laserové skeny a jiná mračna bodů
+
+Sken stanice, koleje nebo tunelu může v projektu ležet vedle návrhu, aby se daly porovnat.
+
+1. Klikněte na **Import…** a zvolte soubor: LAS, LAZ nebo textový soubor s jedním bodem na řádku (`x y z`, potom
+   intenzita, nebo červená, zelená a modrá, nebo obojí).
+2. V poli **Import as** (importovat jako) zvolte **Point cloud (scan)** (mračno bodů — sken). Bez této volby se ze
+   souboru LAS stane terén.
+3. Pokračujte jako u každého zdroje: zkontrolujte souřadnicový systém, zvolte ořez a třídy a data importujte.
+
+Všechny body uvnitř ořezu se zachovají. První import velkého skenu chvíli trvá, protože jej program připraví
+k zobrazení: 20 milionů bodů zabere asi minutu. Tato příprava zůstává ve vašem počítači, ne v projektu. Počítač kolegy
+sken při prvním otevření projektu připraví znovu a stavový řádek ukazuje, jak je daleko.
+
+**Ve 3D pohledu** se blízké body kreslí hustě a vzdálené řídce. Pod stromem panelu **Layers** (vrstvy):
+
+- **Points' colour** (barva bodů) ukáže vlastní barvu bodů, jejich výšku, intenzitu nebo třídu;
+- **Points' size** (velikost bodů) body zvětší nebo zmenší;
+- **Points drawn** (kreslené body) je nejvyšší počet bodů kreslených najednou. Je-li pohled pomalý, snižte jej.
+
+Skupina **Point clouds** (mračna bodů) má ve stromu oko pro každý sken a pro každou třídu, například pro terén, kolejnice
+nebo vegetaci.
+
+**Porovnání skenu s návrhem.** Otevřete příčný řez koleje ([kapitola 22](22-sections-and-earthworks.md)). Přes řez se
+vykreslí body ležící nejvýše 0,25 m před ním a za ním. Volba **Scan** (sken) je vypne a hned vedle zvolíte jinou
+vzdálenost. Hlava kolejnice ve skenu vedle hlavy kolejnice v návrhu hned ukáže, o kolik se kolej posunula.
+
+**Měření na skenu.** V nástroji pro měření ([kapitola 23](23-measure.md)) zaškrtněte **Points of the scan** (body
+skenu). Kliknutí potom vezme bod skenu pod kurzorem s jeho vlastními souřadnicemi a výškou. Kde sken žádný bod nemá,
+funguje kliknutí jako obvykle.
 
 ## Katastrální mapa a parcely
 

@@ -139,6 +139,8 @@ static func source_title(name: String) -> String:
 			return TranslationServer.translate("junctions")
 		"swept":
 			return TranslationServer.translate("platform sections")
+		"pointclouds":
+			return TranslationServer.translate("point clouds")
 	return name
 
 

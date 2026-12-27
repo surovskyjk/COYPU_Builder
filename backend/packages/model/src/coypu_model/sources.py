@@ -40,6 +40,7 @@ class SourceKind(StrEnum):
     WATER = "water"
     BASEMAP = "basemap"  # drawn lines, points and texts of a DXF drawing, shown in the 3D and plan views
     MODELS = "models"  # T-226: the products of another party's IFC model, each keyed by its GlobalId
+    POINTCLOUD = "pointcloud"  # T-314: a scan's points, drawn from this computer's cache of display tiles
 
 
 BASEMAP_HEIGHT_MODES = ("file", "drape", "flat")  # T-183: where a base map's vertices sit (ImportSettings)

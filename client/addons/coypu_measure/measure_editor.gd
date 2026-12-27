@@ -27,6 +27,12 @@ var _mode: StringName = MeasureText.DISTANCE
 ## T-235 B, contract 9: more rectangles over the view the panel keeps clear of, `() -> Array[Rect2]` in the view's pixels (the scene
 ## passes the Output mode's panel while it is open).
 var _extra_blocked := Callable()
+## T-314: the scan's point under the pointer, `(camera, screen) -> PackedFloat64Array` (a coroutine, empty for none), and whether there is a
+## scan in the view, `() -> bool`.
+var _point_pick := Callable()
+var _points_shown := Callable()
+var _picking := false
+var _pick_again := Vector2.INF
 var _project_id := ""
 
 
@@ -127,6 +133,7 @@ func start(mode: StringName = MeasureText.DISTANCE) -> void:
 	_tool.begin(mode)
 	_refresh_designs()
 	_panel.sync_from_tool()
+	refresh_points()
 	_panel.visible = true
 	_place_panel()
 	_on_progress_changed()
@@ -187,12 +194,72 @@ func handle_world_event(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button.button_index != MOUSE_BUTTON_LEFT or not button.pressed:
 		return false
+	if _picks_points():
+		_click_point(button.position, button.double_click)
+		return true
 	_on_motion(button.position)
 	if button.double_click:
 		_tool.finish()
 	else:
 		_tool.click()
 	return true
+
+
+## T-314: the scan to snap to: `pick` gives its point under the pointer, `shown` whether there is one in the view.
+func set_point_source(pick: Callable, shown: Callable) -> void:
+	_point_pick = pick
+	_points_shown = shown
+	refresh_points()
+
+
+## Offers the scan's points while there is a scan in the view.
+func refresh_points() -> void:
+	_panel.set_points_offered(_points_shown.is_valid() and bool(_points_shown.call()))
+
+
+func _picks_points() -> bool:
+	return _tool.snap_points and _point_pick.is_valid() and _points_shown.is_valid() and bool(_points_shown.call())
+
+
+## Coroutine. A click while the scan's points are snapped to: the point under it is asked for first, so what is measured is that point.
+func _click_point(screen: Vector2, ends: bool) -> void:
+	if ends:
+		while _picking:
+			await get_tree().process_frame
+		_tool.finish()
+		return
+	await _move_to_point(screen)
+	if _tool.is_active():
+		_tool.click()
+
+
+## Coroutine. The pointer goes to the scan's point under `screen`, or to where it would be without a scan. One pick is in flight at a
+## time; the newest place asked for meanwhile is next.
+func _move_to_point(screen: Vector2) -> void:
+	while _picking:
+		await get_tree().process_frame
+	_picking = true
+	var at: PackedFloat64Array = await _point_pick.call(active_camera(), screen)
+	_picking = false
+	if not is_inside_tree() or not _tool.is_active():
+		return
+	if at.size() == 3:
+		_ghost.set_pointer(Origin.local_of(Origin.to_base64(at[0], at[1], at[2])))
+		_tool.set_pointer(at[0], at[1], at[2], true)
+		return
+	_set_plane_pointer(screen)
+
+
+func _follow_points(screen: Vector2) -> void:
+	_pick_again = screen
+	if _picking:
+		return
+	while _pick_again != Vector2.INF:
+		var next := _pick_again
+		_pick_again = Vector2.INF
+		await _move_to_point(next)
+		if not is_inside_tree():
+			return
 
 
 ## Whether `screen` (the view's pixels) is over the panel. The running value's card is not counted.
@@ -253,11 +320,18 @@ func _input(event: InputEvent) -> void:
 
 func _on_motion(screen: Vector2) -> void:
 	_pointer_screen = screen
+	if _picks_points():
+		_follow_points(screen)
+	else:
+		_set_plane_pointer(screen)
+	_follow_card(screen)
+
+
+func _set_plane_pointer(screen: Vector2) -> void:
 	var hit := pointer_hit(screen)
 	if hit.size() == 3:
 		_ghost.set_pointer(Origin.local_of(Origin.to_base64(hit[0], hit[1], hit[2])))
 		_tool.set_pointer(hit[0], hit[1], hit[2])
-	_follow_card(screen)
 
 
 func _on_ghost_updated(reply: Dictionary) -> void:

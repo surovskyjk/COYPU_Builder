@@ -95,6 +95,7 @@ var _camera_manager: CameraManager
 var _view_capture: ViewCapture  # answers the backend's screenshot requests (T-146, Part B)
 var _terrain: TerrainField
 var _context: ContextField
+var _point_clouds: PointCloudField  # T-314: the scans
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
 var _cable_editor: CableEditor  # the cable routes and the cables of the Cables addon (T-282)
@@ -378,6 +379,7 @@ func _ready() -> void:
 	add_child(_measure_editor)
 	_measure_editor.setup(self, _world as SubViewport, _shell)
 	_shell.ribbon().command_invoked.connect(_measure_editor.on_command)
+	wire_point_clouds()
 	wire_look()
 	wire_xr(bool(args.get("xr_mock", false)))
 	wire_output()
@@ -491,6 +493,29 @@ func xr_session() -> XrSession:
 	return _xr
 
 
+## The scans (T-314): their points in the 3D view and over the cross-section, their controls in the Layers panel, and the points the
+## measure tool snaps to. The number of points drawn is kept in the settings.
+func wire_point_clouds() -> void:
+	var style := PointCloudStyle.new()
+	if _shell.settings().point_budget() > 0:
+		style.set_budget(_shell.settings().point_budget())
+	_point_clouds = PointCloudField.new(style)
+	_world_node.add_child(_point_clouds)
+	_point_clouds.set_camera(_camera_manager.active_camera())
+	var controls := PointCloudControls.new(style)
+	controls.budget_chosen.connect(_shell.settings().set_point_budget)
+	_shell.layers_panel().add_controls(controls)
+	PointCloudSection.new().setup(_corridor_editor.view(), _point_clouds)
+	_measure_editor.set_point_source(_point_clouds.pick, _point_clouds.has_shown)
+	_point_clouds.clouds_changed.connect(func() -> void:
+		controls.visible = not _point_clouds.clouds().is_empty()
+		_measure_editor.refresh_points())
+
+
+func point_clouds() -> PointCloudField:
+	return _point_clouds
+
+
 ## Real-time output (T-235 A, ADR 0025 §5). [ViewSettle] gets every streaming source of the view: the terrain, the context, the track,
 ## the corridor's surfaces, the placed objects, the structures, the junctions and the swept platform sections, and every source that
 ## enters the scene later (a base map with its source, the corridor of a drawn track or of a junction's leg). The Output mode sits over
@@ -564,6 +589,7 @@ func use_path_camera(camera: Camera3D) -> void:
 			return _path_camera.global_position if is_instance_valid(_path_camera) else view_camera().global_position
 		_terrain.set_camera(camera)
 		_context.set_camera(camera)
+		_point_clouds.set_camera(camera)
 		if camera.get_viewport() == _world:
 			camera.current = true
 		return
@@ -1022,6 +1048,8 @@ func _follow_view_camera() -> void:
 	var camera: Camera3D = _path_camera if is_instance_valid(_path_camera) else stream_camera()
 	_terrain.set_camera(camera)
 	_context.set_camera(camera)
+	if _point_clouds != null:
+		_point_clouds.set_camera(camera)
 
 
 func _on_sun_posed(below_horizon: bool) -> void:
