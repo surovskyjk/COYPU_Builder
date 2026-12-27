@@ -36,10 +36,10 @@ Pokud COYPU trasu optimalizoval (a tím posunul její staničení), Builder sest
 z projektu, jestliže její data projdou sadou kontrol konzistence. Jinak ponechá původní vloženou geometrii,
 jízdu na ni převede zpět a oznámí to varováním.
 
-3D pohled vykresluje každou trasu projektu podle jejího druhu dopravy a přehrávání začíná první jízdou projektu.
-Trasa železnice nebo tramvaje se kreslí jako kolej s kolejnicemi a pražci, v panelu **Vrstvy** (Layers) ve
-skupině **Kolej**. Trolejbusová nebo silniční trasa se kreslí jako silnice, pás vozovky bez kolejnic, ve skupině
-**Silnice**. Jinou jízdu zvolíte ve výběru jízdy na kartě **Časová osa** (Timeline).
+3D pohled vykresluje každou trasu projektu podle jejího druhu dopravy a přehrávání začíná první jízdou
+projektu. Trasa železnice nebo tramvaje se kreslí jako kolej s kolejnicemi a pražci, v panelu **Vrstvy**
+(Layers) ve skupině **Kolej**. Trasa trolejbusu nebo obslužné komunikace se kreslí jako pás vozovky bez
+kolejnic, ve skupině **Komunikace**. Jinou jízdu zvolíte ve výběru jízdy na kartě **Časová osa** (Timeline).
 
 ### Otevření trasy LandXML (`.xml`)
 
@@ -98,7 +98,7 @@ Pravidla, na kterých záleží při přípravě souboru:
   a import to uvede jako varování. Každý prvek se umístí do svého
   vlastního počátečního bodu; kde se konec prvku vypočtený aplikací Builder liší od koncového bodu
   zapsaného v souboru o více než 0,01 m, přidá import varování.
-- **Zakružovací oblouky.** `ParaCurve` i `CircCurve` se vyhodnocují jako symetrická parabola.
+- **Výškové oblouky.** `ParaCurve` i `CircCurve` se vyhodnocují jako symetrická parabola.
 - **Převýšení** se přebírá z atributu `appliedCant` jako absolutní hodnota v milimetrech. Rozchod koleje je
   výchozí 1435 mm a základna převýšení (vzdálenost styčných kružnic, podle které se převýšení převádí na úhel)
   1500 mm, pokud je soubor neuvádí. Úhel příčného sklonu koleje je `asin(cant / cant base)`, tj. arkussinus
@@ -106,9 +106,9 @@ Pravidla, na kterých záleží při přípravě souboru:
 
 ## Souřadnicový systém projektu
 
-Projekt má jeden souřadnicový systém (CRS). Přebírá se z první importované trasy a ukazuje jej stavový
-řádek, například **Systém: EPSG:5514**. Vše, co se importuje později — terén a letecké snímky —, se při
-importu převede do tohoto systému. Výšky se nikdy nepřevádějí; použijí se tak, jak je soubory uvádějí.
+Projekt má jeden souřadnicový systém (CRS). Přebírá se z první importované trasy a ukazuje jej stavový řádek,
+například **Souř. systém: EPSG:5514**. Vše, co se importuje později — terén a letecké snímky —, se při importu
+převede do tohoto systému. Výšky se nikdy nepřevádějí; použijí se tak, jak je soubory uvádějí.
 
 ## Základní bod projektu
 
@@ -182,10 +182,10 @@ Co obsahuje soubor `.coypub`:
   zdroj otevře jako nedostupný a znovu bude k dispozici, až projekt otevřete se službou v dosahu.
 
 Pokud služba mezitím zveřejnila jiné výšky, otevře se online terén, který se musí stáhnout znovu, také jako
-nedostupný: vaše kubatury nebyly spočítány na nových výškách. Důvod je v okně **Zdroje dat**. Chcete-li nové
+nedostupný: vaše kubatury nebyly vypočítány na nových výškách. Důvod je v okně **Zdroje dat**. Chcete-li nové
 výšky použít, importujte terén znovu a pak znovu sestavte koridory ([Terén, který není
-dostupný](22-sections-and-earthworks.md#terén-který-není-dostupný)). Chcete-li projekt s online terénem přenést
-na jiný počítač bez tohoto rizika, stáhněte listy a importujte je ze souborů.
+dostupný](22-sections-and-earthworks.md#terén-který-není-dostupný)). Chcete-li projekt s online terénem
+přenést na jiný počítač bez tohoto rizika, stáhněte listy a importujte je ze souborů.
 
 Pokud otevření projektu vyvolalo varování, stavový řádek uvede *Otevřeno s N varováními – viz Zdroje dat*;
 jejich seznam je v okně **Zdroje dat**.

@@ -191,8 +191,8 @@ zastavení projektu. Předpis je předá v kroku `kinematics.compute`.
 
 ## 13. Výsledky a kontroly
 
-1. Vypočtěte výměry v každé variantě: **Spočítat výměry** ve skupině **Výměry**, ve variantě *Variant B* a pak v
-   *Base*.
+1. Vypočtěte výměry v každé variantě: **Vypočítat výměry** ve skupině **Výměry**, ve variantě *Variant B* a
+   pak v *Base*.
 2. Stiskněte **Spustit kontroly**. Výsledkem jsou čtyři varování, žádná chyba a žádná informace; všechna
    varování se týkají stávající trati: její přímé 16,41 m (PI 2 až 3) a 4,54 m (PI 5 až 6) a oblouk 3,51 m v PI
    5 jsou kratší než 20 m a v PI 5 je překročen nedostatek převýšení, protože krátké přechodnice dovolí jen 5 mm
@@ -204,8 +204,8 @@ můžete vrátit celým postupem zpět.
 ## 14. Exporty
 
 - **IFC ▾ › Exportovat IFC…** na kartě **Model**: varianta *Base*, bez terénu, s ověřením (viz [IFC](26-ifc.md)).
-- **Exportovat sestavu…** ve skupině **Výměry**: CSV a XLSX se souhrnem, výměrami, rozpočtem a neoceněnými kódy,
-  a CSV s porovnáním s variantou *Variant B*.
+- **Exportovat…** v nabídce **▾** skupiny **Výměry**: CSV a XLSX se souhrnem, výměrami, rozpočtem a
+  neoceněnými kódy, a CSV s porovnáním s variantou *Variant B*.
 - **Exportovat…** na kartě **Výkresy**: sada jako PDF, DXF a SVG.
 - **Exportovat BCF…** na kartě **Kontrola**, se zapnutým **Včetně otevřených vad z kontrol** (viz [Připomínky k
   revizi](27-review-topics.md)).

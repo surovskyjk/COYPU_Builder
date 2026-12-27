@@ -13,7 +13,7 @@ Karta **Historie** vypisuje změny projektu, nejstarší nahoře:
 
 | Sloupec | Ukazuje |
 |---|---|
-| **Změna** | Co změna udělala; názvy kroků jsou zatím anglické, například *Edit design: Move VPI* (přesun VPI) nebo *Add a stage* (přidání etapy) |
+| **Změna** | Co změna udělala, například *Upravit návrh: posunout VPI* nebo *Přidat etapu* |
 | **Čas** | Kdy byla provedena, v časovém pásmu vašeho počítače |
 | **Kdo** | Kdo ji provedl, pokud to nebyl uživatel v aplikaci: *Asistent* nebo *Příkazový řádek* |
 

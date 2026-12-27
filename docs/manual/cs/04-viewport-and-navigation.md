@@ -12,7 +12,7 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 | Část | Kde | Co dělá |
 |---|---|---|
 | Pás karet | nahoře | Příkazy na kartách **Domů** (Home), **Návrh** (Construct), **Kontrola** (Review), **Výhybky** (Junctions), **Model**, **Vybavení** (Equip), **Animace** (Animate) a **Výkresy** (Drawings). Každé tlačítko má nápovědu s plným názvem a klávesovou zkratkou. |
-| **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a silnice, výhybky a křížení, stavební objekty, koridor, terén, snímky, další importovaná data a štítky. Pod nimi je posuvník **Neprůhlednost terénu**. |
+| **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a komunikace, výhybky a křížení, stavební objekty, koridor, terén, snímky, další importovaná data a štítky. Pod nimi je posuvník **Neprůhlednost terénu**. |
 | 3D pohled | uprostřed | Trať, vlak a vše kolem nich. |
 | **Inspektor** (Inspector) | vpravo | Vlastnosti toho, co je vybráno v panelu **Vrstvy** nebo v pohledu; když není vybráno nic, vlastnosti projektu. |
 | **Časová osa** (Timeline) / **Podélný profil** (Profile) / **Historie** (History) | pod 3D pohledem | Tři karty: ovládání přehrávání jízdy ([kapitola 5](05-kinematic-playback.md)), podélný profil trasy a terénu ([kapitola 6](06-terrain-and-imagery.md#karta-podélný-profil); jeho úpravy popisuje [kapitola 15](15-profile-and-plan-view.md)) a změny projektu ([kapitola 14](14-history-and-variants.md#karta-historie)). |
@@ -44,7 +44,7 @@ Karta **Domů**:
 | **Soubor** | **Importovat balíček…** | — | [Kapitola 33](33-catalogue-packs.md#import-balíčku) |
 | **Soubor** | **Zabalit projekt…** | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
 | **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
-| **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-references) |
+| **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
 | **Koridor** | **Exportovat obálku…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
 | **Zobrazení** | **Orbit**, **U trati**, **Kabina** | `1`, `2`, `3` | [Tři kamery](#tři-kamery) |
 | **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
@@ -64,17 +64,16 @@ projekt otevírá či ukládá.
 
 Zleva doprava ukazuje:
 
-- Stav backendu: **Backend: ready**, když je připojen. Názvy stavů jsou i v českém rozhraní anglické; další jsou
-  *spawning* (spouští se), *connecting* (připojuje se), *handshaking* (navazuje spojení) a *reconnecting* (znovu
-  se připojuje; oranžově) a *disconnected* (odpojen) nebo *failed* (selhal; červeně); viz [Řešení
+- Stav backendu: **Backend: připraven**, když je připojen. Další stavy jsou *spouští se*, *připojuje se* a
+  *obnovuje spojení* (oranžově) a *odpojen* nebo *selhal* (červeně); viz [Řešení
   problémů](10-troubleshooting.md). Když na údaj najedete ukazatelem myši, zobrazí se verze backendu a číslo
   protokolu.
 - **Projekt:** a název projektu; nápověda ukazuje cestu k souboru nebo *Zatím neuloženo*.
-- **Systém:** a souřadnicový systém projektu, například *EPSG:5514*.
+- **Souř. systém:** a souřadnicový systém projektu, například *EPSG:5514*.
 - **Trasa:** a název a délka trasy (je-li tras více, **Trasy:** a jejich počet a celková délka;
   není-li žádná: **Trasy: žádné**).
-- Když se připojený soubor změnil nebo se nenašel, oznámení o tom, například že se změnil 1 odkaz. Kliknutím
-  zjistíte který ([kapitola 38](38-working-in-a-team.md#co-znamenají-stavy)).
+- Když se připojený soubor změnil nebo ho nelze najít, oznámení o tom. Kliknutím zjistíte, který to je
+  ([kapitola 38](38-working-in-a-team.md#co-znamenají-stavy)).
 - Hlášení: *Uloženo: …*, výsledky importu a chybová hlášení.
 - Vpravo, jakmile se zobrazuje terén nebo snímky, uvedení autorství dat na obrazovce, případně *N zdrojů dat*,
   když zdroje nemají text s uvedením autorství. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno
@@ -184,19 +183,18 @@ způsob obarvení. Poslední část, **Vzhled**, popisuje [kapitola
 28](28-presentation-and-output.md#prezentační-vzhled). Způsoby obarvení režimu **Diagnostika**:
 
 - **Plynulá stupnice** — spojitá barevná stupnice od nejmenší po největší hodnotu na trati. Křivost: červená
-  pro levý oblouk, modrá pro pravý oblouk, bílá pro přímou kolej; legenda uvádí i nejostřejší oblouk
-  (*tightest curve R = … m*, tj. nejostřejší oblouk R = … m). Převýšení: od světlé (bez převýšení) po tmavou
-  (největší převýšení trati). Sklon: zelená pro klesání, hnědá pro stoupání.
-- **Meze** — tři pásma vůči mezím nastaveným v okně **Nastavení**: šedá *within 80 %* (do 80 %),
-  jantarová *80–100 %*, červená *over the limit* (nad mezí). U křivosti je mezí nejmenší poloměr: kolej je
-  červená tam, kde je poloměr menší.
+  pro levý oblouk, modrá pro pravý oblouk, bílá pro přímou kolej; legenda uvádí i nejmenší poloměr (*nejmenší
+  poloměr R = … m*). Převýšení: od světlé (bez převýšení) po tmavou (největší převýšení trati). Sklon: zelená
+  pro klesání, hnědá pro stoupání.
+- **Meze** — tři pásma vůči mezím nastaveným v okně **Nastavení**: šedá *do 80 %*, jantarová *80–100 %*,
+  červená *nad mezí (…)*. U křivosti je mezí nejmenší poloměr: kolej je červená tam, kde je poloměr menší.
 
 ![Diagnostika s volbami Křivost a Plynulá stupnice: kolej v obloucích obarvená červeně a modře a legenda se stupnicí od −0.0033 do +0.0028 1/m](../img/04-diagnostics-curvature.png)
 
 ![Diagnostika s volbami Sklon a Meze: legenda ukazuje tři pásma a mez 12,5 ‰](../img/04-diagnostics-limits.png)
 
-Pokud trať zvolenou veličinu vůbec nemá (například nemá žádné převýšení), legenda uvede *This line has no cant.*
-(tato trať nemá převýšení). Hodnoty pocházejí z dat trasy; klient podle nich jen obarvuje.
+Pokud trať zvolenou veličinu vůbec nemá (například nemá žádné převýšení), legenda uvede *Trasa nemá
+převýšení.* Hodnoty pocházejí z dat trasy; klient podle nich jen obarvuje.
 
 Režim, veličina i způsob obarvení se pamatují pro příští spuštění.
 

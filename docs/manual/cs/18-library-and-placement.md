@@ -34,7 +34,7 @@ knihovna ukáže její název s mezerami.
 - Pole **Hledat v knihovně** ponechá položky, jejichž titulek, název, druh, popis, licence, skupina nebo hledaná
   slova obsahují všechna zadaná slova. Hledá v titulcích obou jazyků, s háčky i bez nich: *návěstidlo* nebo
   *navestidlo*.
-- Dva seznamy filtrují podle **druhu** (**Vybavení**, **Mobiliář**, **Části konstrukcí**, **Vegetace**) a podle
+- Dva seznamy filtrují podle **druhu** (**Vybavení**, **Mobiliář**, **Části stavebních objektů**, **Vegetace**) a podle
   **druhu dopravy** (železnice, tramvaj, trolejbus, obslužná komunikace).
 - Třetí seznam vedle **Oblíbené** filtruje podle **skupiny**: **Kolej**, **Nástupiště**, **Návěstidla**,
   **Návěsti**, **Ulice**, **Vegetace**.

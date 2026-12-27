@@ -39,8 +39,8 @@ Návrh z PI a oblouků ho mít nemůže, proto vás na zlomy Builder upozorní p
 
 - Import vydá jedno varování a vypíše v něm staničení a úhel prvních deseti zlomů a počet dalších. Varování je
   v Inspektoru v řádku **Varování** importované trasy.
-- Příkaz **Spustit kontroly** vypíše každý zlom importované trasy jako varování **Zlomy směru importu** s jeho
-  staničením.
+- Příkaz **Spustit kontroly** vypíše každý zlom importované trasy jako varování **Směrové lomy v importované
+  trase** s jeho staničením.
 - **Odvodit návrh…** trasu se zlomem odmítne a uvede první zlom, jeho staničení a úhel, a jejich počet.
   Větší tolerance nepomůže: opravte soubor v místě zlomu a importujte jej znovu.
 

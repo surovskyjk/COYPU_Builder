@@ -58,13 +58,14 @@ list nepřiblížíte; soubory vždy obsahují každou čáru a každý text.
 
 **Vytvořit sadu…** se ptá na:
 
-- **Sada výkresů**: definici listů, které se mají vytvořit. Builder dodává příklad **Ukázková sada výkresů
-  (vestavěná)**: titulní list, situace podél trasy, situace po etapách výstavby, podélný profil, příčné řezy,
-  detaily u nástupišť a schéma. Druh listu, pro který návrh nic nemá, například etapy, příčné řezy nebo
-  nástupiště, se vynechá. Importované definice jsou označené *importovaná*.
+- **Sada výkresů**: definici listů, které se mají vytvořit. Builder dodává příklad ve dvou jazycích,
+  **Ukázková sada výkresů v češtině (vestavěná)** a **Ukázková sada výkresů v angličtině (vestavěná)**; dialog
+  začíná sadou v jazyce rozhraní. Obsahuje titulní list, situace podél trasy, situace po etapách výstavby,
+  podélný profil, příčné řezy, detaily u nástupišť a schéma. Druh listu, pro který návrh nic nemá, například
+  etapy, příčné řezy nebo nástupiště, se vynechá. Importované definice jsou označené *importovaná*.
 - **Trasa**: návrh aktivní varianty. Importovaná trasa nemá návrh, dokud ho nezačnete (viz
   [Začátek návrhu](13-starting-a-design.md)).
-- **Od** a **Do**: úsek ve staničení, například `13.306` nebo `13306 m` (kapitola 3). Výchozí je celý návrh;
+- **Od** a **Do**: úsek ve staničení, například `13,306` nebo `13306 m` (kapitola 3). Výchozí je celý návrh;
   úsek v něm musí ležet.
 - **Název**: název sady; je-li pole prázdné, použije se název z definice.
 - **Přidat list s přehledem**: vloží za titulní list přehled: seznam listů sady, údaje o projektu a přehlednou
@@ -236,7 +237,7 @@ Výřez s tabulkou vypisuje na list údaje projektu. V jeho možnostech zvolíte
 | **Prvky trasy** | Přímé, přechodnice a oblouky rozsahu se staničením, délkami, poloměry, převýšením a souřadnicemi |
 | **Hlavní body**, **Body nivelety** | Body, kde se prvky stýkají, a body nivelety |
 | **Kolejová spojení**, **Stavební objekty**, **Objekty** | Všechny ve variantě, nebo s volbou **Jen na jedné koleji, v rozsahu** jen ty podél koleje |
-| **Výměry** | Naposledy spočtené výměry, sečtené do zvolené úrovně členění WBS; tabulka sama nic nepočítá |
+| **Výměry** | Naposledy vypočítané výměry, sečtené do zvolené úrovně členění WBS; tabulka sama nic nepočítá |
 | **Dotčené parcely** | Parcely, kterými prochází koridor, s výměrami |
 | **Údaje o projektu**, **Listy sady** | Hodnoty popisového pole a listy sady, jako na listu s přehledem |
 
@@ -257,7 +258,7 @@ hodnoty sady jedním krokem historie a každý list sady se s nimi složí znovu
 
 Vlastní hodnota listu z **Vlastnosti listu…** má přednost před hodnotou sady; list s prázdnou položkou ukáže
 hodnotu sady. Povinná položka, kterou nemá vyplněnou list ani jeho sada, se vypíše v pruhu nálezů, s hlášením
-*has no value on this sheet* (na tomto listu nemá hodnotu); export ji vypíše pro sadu jednou s počtem listů,
+*Pole … popisového pole nemá na tomto listu (…) hodnotu*; export ji vypíše pro sadu jednou s počtem listů,
 kterým chybí.
 
 ## Co list ukazuje

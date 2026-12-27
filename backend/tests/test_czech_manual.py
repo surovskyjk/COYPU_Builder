@@ -19,10 +19,6 @@ PATH_ARROW = re.compile(r"\s*[›▸]\s+")
 # Marks around a name that the manual may leave out or add: a menu's arrow, an ellipsis, a full stop.
 MARKS = " …▾▸:."
 
-# Bold texts that are an English text of the interface and right in the Czech manual all the same, because the
-# Czech interface shows them so. Each has its reason.
-ALLOWED = {"connecting": "a state of the backend: the status bar shows it untranslated"}
-
 
 def prose(markdown: str) -> str:
     return FENCE.sub("", markdown)
@@ -48,7 +44,7 @@ def english_bolds(markdown: str, english: set[str], czech: set[str]) -> list[str
         shown = " ".join(match[1].split())
         for step in PATH_ARROW.split(shown):
             name = step.strip(MARKS)
-            if name in english and name not in czech and name not in ALLOWED:
+            if name in english and name not in czech:
                 found.append(shown)
                 break
     return found
@@ -93,11 +89,6 @@ def test_no_bold_text_is_an_english_name_of_the_interface(chapter: Path) -> None
 @pytest.mark.parametrize("chapter", CHAPTERS, ids=lambda p: p.stem)
 def test_every_link_leads_to_a_page_and_a_heading(chapter: Path) -> None:
     assert dead_links(chapter) == []
-
-
-def test_every_allowed_exception_is_still_used() -> None:
-    bolds = {" ".join(b.split()).strip(MARKS) for p in CHAPTERS for b in BOLD.findall(p.read_text("utf-8"))}
-    assert set(ALLOWED) <= bolds
 
 
 def test_the_check_sees_an_english_name() -> None:
