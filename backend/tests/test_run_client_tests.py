@@ -10,7 +10,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -186,7 +188,7 @@ def test_no_godot_binary_exits_with_the_not_started_code(monkeypatch, capsys):
 
 
 def _fake_suite(calls, code, output=SUMMARY_OUTPUT):
-    def fake(command, env):
+    def fake(command, env, **guards):
         calls.append((list(command), dict(env)))
         return code, output
 
@@ -240,7 +242,7 @@ def test_the_port_wait_and_the_folders_reach_the_suite_environment(monkeypatch, 
 def test_a_godot_that_cannot_start_gives_the_not_started_code(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("GODOT", "fake-godot")
 
-    def refuse(command, env):
+    def refuse(command, env, **guards):
         raise OSError("no such file")
 
     monkeypatch.setattr(runner, "run_suite", refuse)
@@ -306,6 +308,116 @@ def test_the_real_run_suite_hands_the_run_environment_to_its_child(tmp_path):
         assert seen["APPDATA"] == str(root / "appdata")
     else:
         assert seen["XDG_DATA_HOME"] == str(root / "xdg-data")
+
+
+# The hang guards (T-341). The stand-in for Godot colours its lines as gdUnit4 does, starts a "backend" that
+# starts another, and then says nothing, or never stops talking.
+STUB_HANGS = """import os, subprocess, sys, time
+sleeper = "import subprocess, sys, time; "
+sleeper += "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
+sleeper += "print(p.pid, flush=True); time.sleep(120)"
+backend = subprocess.Popen([sys.executable, "-c", sleeper], stdout=subprocess.PIPE, text=True)
+grandchild = int(backend.stdout.readline())
+print("PIDS", os.getpid(), backend.pid, grandchild, flush=True)
+def line(name, state):
+    grey, white, end = "\\x1b[38;2;128;128;128m", "\\x1b[38;2;250;235;215m", "\\x1b[0m"
+    suite = "res://tests/unit/test_alpha.gd"
+    green = "\\x1b[38;2;34;139;34m"
+    print(f"  {white}{suite}{end}{grey} > {end}{white}{name}{end}{green} {state}{end}", flush=True)
+line("test_one", "STARTED")
+line("test_one", "PASSED")
+line("test_two", "STARTED")
+if sys.argv[1] == "orphan":
+    backend.kill()
+    os._exit(0)  # Godot is gone, and the grandchild still holds its output open
+while True:
+    time.sleep(0.05)
+    if sys.argv[1] == "talks":
+        print("still here", flush=True)
+"""
+
+
+def _is_alive(pid: int) -> bool:
+    if sys.platform == "win32":
+        listed = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return f'"{pid}"' in listed.stdout
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False)
+    return state.stdout.strip()[:1] not in ("", "Z")
+
+
+def _hung_run(tmp_path, monkeypatch, capsysbinary, how: str, *limits: str) -> tuple[int, str]:
+    stub = tmp_path / "stub_godot.py"
+    stub.write_bytes(STUB_HANGS.encode("utf-8"))
+    monkeypatch.setenv("GODOT", "fake-godot")
+    monkeypatch.setattr(runner, "gdunit_command", lambda *_: [sys.executable, str(stub), how])
+    bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    try:
+        code = runner.main(["--root", str(tmp_path / "runs"), *limits, "-a", "tests/unit"])
+        assert bystander.poll() is None, "a process of another's was ended"
+    finally:
+        bystander.kill()
+        bystander.wait()
+    out = capsysbinary.readouterr().out.decode("utf-8")
+    pids = [int(word) for word in out.split("PIDS ")[1].splitlines()[0].split()]
+    assert len(pids) == 3
+    until = time.monotonic() + 10.0
+    while any(_is_alive(pid) for pid in pids) and time.monotonic() < until:
+        time.sleep(0.1)
+    assert [pid for pid in pids if _is_alive(pid)] == []
+    assert not any((tmp_path / "runs").iterdir())
+    return code, out
+
+
+@pytest.mark.parametrize("how", ["silent", "orphan"])
+def test_a_silent_run_is_ended_with_its_backends_and_names_its_test(monkeypatch, tmp_path, capsysbinary, how):
+    code, out = _hung_run(tmp_path, monkeypatch, capsysbinary, how, "--silence-limit", "0.1")
+    assert code == runner.EXIT_HUNG != 0
+    assert "HUNG: no output for 0.1 min (--silence-limit)" in out
+    assert "the running test was res://tests/unit/test_alpha.gd > test_two." in out
+    assert "ran no tests" not in out
+
+
+def test_a_run_that_never_ends_is_ended_though_it_talks(monkeypatch, tmp_path, capsysbinary):
+    code, out = _hung_run(tmp_path, monkeypatch, capsysbinary, "talks", "--run-limit", "0.1")
+    assert code == runner.EXIT_HUNG
+    assert "HUNG: the run was not over after 0.1 min (--run-limit)" in out
+    assert "the running test was res://tests/unit/test_alpha.gd > test_two." in out
+
+
+def test_the_guards_are_twenty_and_a_hundred_and_fifty_minutes_by_default(monkeypatch, tmp_path):
+    monkeypatch.setenv("GODOT", "fake-godot")
+    seen: dict = {}
+
+    def fake(command, env, **guards):
+        seen.update(guards, command=command)
+        return 0, SUMMARY_OUTPUT
+
+    monkeypatch.setattr(runner, "run_suite", fake)
+    assert runner.main(["--root", str(tmp_path), "-a", "tests/unit"]) == 0
+    assert seen["silence_s"] == 1200.0
+    assert 8900.0 < seen["limit_s"] <= 9000.0
+    assert not any("limit" in part for part in seen["command"])
+
+
+def test_the_running_test_is_told_from_the_last_one():
+    started = b"\x1b[1m  res://tests/a.gd\x1b[0m > test_x:1 (2, 3) \x1b[32mSTARTED\x1b[0m\n"
+    assert runner.running_test(started) == "the running test was res://tests/a.gd > test_x:1 (2, 3)"
+    ended = started + started.replace(b"STARTED", b"FAILED") + b"Report: res://tests/a.gd\n"
+    assert runner.running_test(ended) == (
+        "no test was running; the last one was res://tests/a.gd > test_x:1 (2, 3) (FAILED)"
+    )
+    assert runner.running_test(b"Godot Engine\n") == "no test had started"
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "inf", "nan"])
+def test_a_limit_that_is_no_limit_is_refused(value):
+    with pytest.raises(SystemExit):
+        runner.main([f"--silence-limit={value}", "-a", "tests/unit"])
 
 
 def test_the_runner_file_is_lf_only():

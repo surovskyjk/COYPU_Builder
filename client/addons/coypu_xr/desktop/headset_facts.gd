@@ -84,6 +84,7 @@ $t = '{out}'
 var command := Callable()
 
 var _pid := 0
+var _ended := false  # the process is known to have ended: its number is not asked about again, since Linux forgets an ended child
 var _out := ""
 var _started_ms := 0
 
@@ -114,6 +115,7 @@ func read() -> void:
 	elif OS.get_name() == "Windows":
 		program = PackedStringArray(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script_for(_out)])
 	if not program.is_empty():
+		_ended = false
 		_pid = OS.create_process(program[0], program.slice(1))
 	_started_ms = Time.get_ticks_msec()
 	if _pid > 0:
@@ -127,7 +129,7 @@ func read() -> void:
 func stop() -> void:
 	set_process(false)
 	if _pid > 0:
-		if OS.is_process_running(_pid):
+		if not _ended and OS.is_process_running(_pid):
 			OS.kill(_pid)
 		_pid = 0
 		DirAccess.remove_absolute(_out)
@@ -135,8 +137,10 @@ func stop() -> void:
 
 func _process(_delta: float) -> void:
 	var there := FileAccess.file_exists(_out)
-	if not there and OS.is_process_running(_pid) and Time.get_ticks_msec() - _started_ms < int(LIMIT_S * 1000.0):
-		return
+	if not there:
+		_ended = not OS.is_process_running(_pid)
+		if not _ended and Time.get_ticks_msec() - _started_ms < int(LIMIT_S * 1000.0):
+			return
 	var raw: Variant = parse_json(FileAccess.get_file_as_string(_out)) if FileAccess.file_exists(_out) else {}
 	stop()
 	_finish(raw if raw is Dictionary else {})
