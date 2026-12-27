@@ -1,0 +1,28 @@
+{
+  "project": "none",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 120,
+  "first_look": true,
+  "imports": [],
+  "shots": [
+    {
+      "name": "start_engineering",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "ui": "visible",
+      "preset": "engineering",
+      "ribbon_tab": "home"
+    },
+    {
+      "name": "start_sandbox",
+      "settle_frames": 40,
+      "camera": "orbit",
+      "ui": "visible",
+      "preset": "sandbox",
+      "ribbon_tab": "home"
+    }
+  ]
+}

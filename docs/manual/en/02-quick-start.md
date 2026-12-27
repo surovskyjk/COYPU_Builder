@@ -16,6 +16,22 @@ The file is a COYPU project. It contains the alignment (made by COYPU Feeder) an
 Before you start, finish the set-up of [chapter 1](01-installation.md) and create a folder for your own
 data outside `<checkout>`, for example `${COYPU_DATA}\Projects`.
 
+## The start card
+
+While no project is open, the 3D view holds the **Start** card:
+
+![The empty window with the Start card in the 3D view: New project, Open, Open the sample and Manual](../img/02-start.png)
+
+- **New project…** starts a project ([chapter 13](13-starting-a-design.md)), and **Open…** opens one you have.
+- **Open the sample** opens the sample run of this chapter in one step, in place of steps 3 to 5 below. It is
+  there only when the application runs from the source code.
+- **Recent projects** lists up to five projects, the newest first. One whose file is gone is marked *(file
+  missing)*; a click takes it off the list.
+- **Manual (F1)** opens this manual. **F1** does so from any window of the application. The status bar says where
+  the manual's file is, in case no program on your computer opens it.
+
+Tab moves between the buttons and Enter presses one. The card goes as soon as a project is open.
+
 ## Open the sample run
 
 1. Start the application with `tools\run_dev.ps1`.

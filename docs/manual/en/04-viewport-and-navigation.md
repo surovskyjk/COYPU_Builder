@@ -193,6 +193,23 @@ cant.* The values come from the alignment data; the client only colours them.
 
 The mode, the quantity and the colouring are remembered for the next start.
 
+## The ground grid and the background
+
+Where no terrain lies under the place you look at, the engineering look draws a level grid to stand on: a line
+every 10 m and a stronger one every 100 m, at the round values of the project's map coordinates. It fades with
+distance, and lines too close to tell apart are left out.
+
+![A track without a terrain on the ground grid, with the kilometre labels above it](../img/04-ground-grid.png)
+
+- The grid lies at the project's height, or a multiple of 5 m above or below it, just under what the camera
+  looks at. It is a help for the eye, not a surface: everything is drawn in front of it, and nothing can be
+  measured on it.
+- **Show ground grid**, the last entry of the view mode menu, switches it off and on. The choice is remembered.
+- A still or a video shows the grid only while it is switched on. The presentation look, VR and the exports never
+  contain it.
+
+The background is a quiet gradient, lighter in the **Engineering** interface style than in **Sandbox**.
+
 ## Names in the 3D view
 
 The 3D view names what is around you, on small cards that stand on their places: the tracks with their kilometres,
