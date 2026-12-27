@@ -96,6 +96,16 @@ func _advance(frames: int) -> void:
 		_rig().advance(_DT)
 
 
+## Goes on until all of the model shows. Without shaders made ahead, as at a cold start, the table takes more than one frame to open.
+func _until_open() -> void:
+	_advance(1)
+	for frame in 300:
+		if not _table().cut().is_opening():
+			break
+		_advance(1)
+	assert_bool(_table().cut().is_opening()).append_failure_message("the table never opened").is_false()
+
+
 ## Whether the table shows `node`: neither hidden as a node beyond the footprint, nor in the renderer by the cut.
 func _shows(node: Node3D) -> bool:
 	return node.visible and not _table().cut().is_off(node.get_child(0))
@@ -107,7 +117,7 @@ func test_the_model_ends_at_the_edge_and_the_switch_acts_at_once() -> void:
 	var off := _box(350.0, 350.0, 10.0)  # inside the footprint of whole tiles, off the table
 	var far := _box(3000.0, 0.0, 10.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
-	_advance(1)
+	_until_open()
 	assert_bool(_table().is_cut()).is_true()
 	assert_float(_table().model_radius()).is_equal_approx(Vector2(1.2, 0.8).length() * 250.0, 1e-6)
 	assert_bool(_shows(on)).is_true()
@@ -136,7 +146,7 @@ func test_a_shorter_drawing_distance_ends_the_model_in_a_circle() -> void:
 	_rig().set_mode(XrRig.Mode.TABLE)
 	_table().set_denominator(_rig(), 5000.0)
 	DrawDistance.use(DrawDistance.TABLE, 20000.0)
-	_advance(1)
+	_until_open()
 	assert_bool(_shows(beyond)).is_true()
 	DrawDistance.use(DrawDistance.TABLE, 1500.0)
 	_advance(1)
