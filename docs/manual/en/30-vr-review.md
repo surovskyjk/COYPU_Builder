@@ -189,7 +189,8 @@ are free; **To the wrist** takes it back. It has five pages:
   map and pull the trigger to go there: on foot you stand beside the track or on the ground, in the cab the train
   moves along its track, and at the table the model does. In the cab, a place off the train's track puts you there on
   foot. The buttons on the map zoom it, turn it with your view, bring it back to you after you dragged it, and choose the
-  figures. While you walk, the figures are those of the nearest place on a track.
+  figures. While you walk, the figures are those of the nearest place on a track. Whose imagery the map shows is written
+  under it.
 - **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
 - **Settings**: the choices of [For everyone](#for-everyone), how far the place you are in is drawn, the closest
   scale and the edge of [the model on the table](#the-model-on-the-table), and the frame time of the last second, for the

@@ -4,6 +4,7 @@ extends VBoxContainer
 ## caption before the value, for the panel in VR. A figure with a long value has a line of its own.
 
 const TILE_GAP_PX := 10
+const CAPTION_SPACING_PX := -10
 ## The caption of the cant deficiency is too long for half a line in Czech.
 const WIDE_TILES: Array[StringName] = [FigureText.DEFICIENCY]
 
@@ -102,9 +103,14 @@ func _cell(parent: Control, id: StringName, one_line: bool) -> void:
 	_captions[id] = _label(cell, _caption_px, _caption_colour)
 	_values[id] = _label(cell, _value_px, _value_colour)
 	if one_line:
-		(_captions[id] as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		(_values[id] as Label).text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		(_values[id] as Label).clip_text = false
+		var caption: Label = _captions[id]
+		# A caption that says which cant was taken needs two lines beside its value.
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		caption.add_theme_constant_override(&"line_spacing", CAPTION_SPACING_PX)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for label: Label in [caption, _values[id]]:
+			label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+			label.clip_text = false
 
 
 ## The texts are translated already, and a stop's name is the project's.

@@ -157,3 +157,27 @@ func test_what_a_frame_of_the_map_costs() -> void:
 		samples.append((Time.get_ticks_usec() - started) / 1000.0)
 		await get_tree().process_frame
 	TimingBudget.assert_within_budget(self, samples, FRAME_MS, "the map and the figures of a frame")
+
+
+## The file of the line has no cant, and its run was made with the one designed for its tier. Until the speeds are computed the deficiency is said
+## to be without cant; the compute brings the designed one to the run that is bound.
+func test_a_compute_gives_the_line_without_cant_its_designed_cant() -> void:
+	if not await _scene():
+		return
+	var playback: PlaybackController = _main.playback()
+	assert_str(playback.run_table().cant_source()).is_equal(RunTable.WITHOUT_CANT)
+	assert_bool(_figures().of_train(playback).without_cant).is_true()
+	var reply := await Backend.request("kinematics.compute", {"alignment_id": playback.alignment_id(), "job_id": Session.new_job_id()})
+	assert_str(reply.type).append_failure_message(str(reply.error)).is_equal("res")
+	assert_bool(await Session.fetch_runs()).is_true()
+	assert_bool(await _until(func() -> bool: return not _figures().of_train(playback).without_cant)).is_true()
+	var most := 0.0
+	var designed := 0.0
+	for step in 200:
+		playback.seek(playback.duration() * step / 200.0)
+		var figures := _figures().of_train(playback)
+		assert_str(figures.cant_tier).is_equal("I150")
+		most = maxf(most, figures.deficiency_mm)
+		designed = maxf(designed, figures.cant_mm)
+	assert_float(designed).is_greater(50.0)
+	assert_float(most).is_between(20.0, 155.0)
