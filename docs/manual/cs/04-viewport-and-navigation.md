@@ -306,12 +306,21 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 
 - Sklon u vlaku je kladný do stoupání ve směru jízdy a vlevo a vpravo je z pohledu strojvedoucího. U místa
   platí obojí ve směru rostoucího staničení.
-- Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a podle vztažné délky převýšení dané koleje.
-  Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete: vyberte jinou jízdu a pak zase tuto.
+- Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a převýšení dané koleje.
+  Přebytek převýšení je tak i nadepsaný. V některých souborech kolej žádné převýšení nemá. Pro takovou kolej Builder použije
+  převýšení navržené pro rychlostní stupeň jízdy, pokud jsou rychlosti [spočítané](05-kinematic-playback.md#pás-rychlosti-v-profilu)
+  a aktuální: převýšení je pak nadepsané **Návrh převýšení** a vedle hodnoty stojí stupeň, u nedostatku je uvedeno
+  **(návrh I150)**. Když takový návrh není, je u nedostatku uvedeno **(bez převýšení)** a hodnota odpovídá jízdě po koleji bez převýšení.
+- Když změníte kolej, platí oblouk, převýšení, sklon, výška a souřadnice hned pro kolej, jaká je teď. Rychlost, zrychlení
+  a zastávky jsou dál z načtené jízdy, proto je v nadpisu **Vlak (zastaralá jízda)**. Po změně oblouků nebo převýšení je u nedostatku
+  převýšení pomlčka, dokud jízdu znovu nenačtete: vyberte jinou jízdu a pak zase tuto, nebo jízdy znovu vypočítejte.
+- Na konci jízdy vlak dál stojí ve své poslední zastávce a karta to uvádí.
 - Dovolená rychlost je ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)), a nikdy není vyšší
   než traťová rychlost návrhu.
 - Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
   dovolenou rychlost.
+- Staničení je vzdálenost podél koleje od její počáteční hodnoty. Kde se kilometráž trati mění skokem, výkresy skok
+  respektují, tento údaj ne.
 
 ## Nastavení
 

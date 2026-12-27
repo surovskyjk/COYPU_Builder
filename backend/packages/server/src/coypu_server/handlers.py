@@ -5972,6 +5972,12 @@ def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerR
     return msgspec.to_builtins(RunListResult(runs=run_summaries(project))), {}
 
 
+CANT_OF_TRACK = "track"
+CANT_OF_DESIGN = "design"
+CANT_NONE = "none"
+"""The cant a run's cant deficiency is worked out with (T-328), `run.get`'s `cant_source`."""
+
+
 def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """An imported or a computed run, baked the same way (T-170 B2)."""
     project = _require_project(session)
@@ -5985,6 +5991,8 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         run = entry.run
         alignment_id = entry.alignment_id
         stale = _run_stale(project, entry)
+        computed = None
+        tier = project.engine_sources.run_identities.get(req.run_id, (None, None))[0]
     else:
         found = computed_runs.computed_run(project, req.run_id)
         if found is None:
@@ -5994,6 +6002,7 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         stale = computed_runs.is_stale(project, computed)
         origin = computed_runs.COMPUTED_ORIGIN
         revision = computed.revision
+        tier = computed.tier(computed.run_ids.index(req.run_id))
 
     table = bake_run_table(run, dt=req.dt)
     blobs: dict[str, np.ndarray] = {
@@ -6011,8 +6020,20 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         track = _alignment_of(project, alignment_id) if alignment_id is not None else None
     except ProtocolError:
         track = None  # the run outlived its alignment
+    cant_source = cant_tier = None
     if track is not None:
-        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed).astype(np.float32)
+        cant = None
+        cant_source = CANT_OF_TRACK
+        if not np.any(track.cant.cant_mm):
+            design = computed_runs.designed_cant(project, alignment_id, tier, computed)
+            cant_source = CANT_NONE
+            if design is not None:
+                cant = np.interp(table.station, design.station_m, np.abs(design.cant_mm))
+                blobs["cant"] = cant.astype(np.float32)
+                cant_source, cant_tier = CANT_OF_DESIGN, design.tier
+        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed, cant).astype(
+            np.float32
+        )
 
     result = RunGetResult(
         run_id=req.run_id,
@@ -6024,6 +6045,8 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         stale=stale,
         origin=origin,
         revision=revision,
+        cant_source=cant_source,
+        cant_tier=cant_tier,
     )
     return msgspec.to_builtins(result), blobs
 

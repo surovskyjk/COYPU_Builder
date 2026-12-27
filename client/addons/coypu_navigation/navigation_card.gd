@@ -43,6 +43,7 @@ var _key := []
 var _fits := true
 var _aside := false
 var _kept := false  # opened again by the user while it was to be aside
+var _shown_figures: FigureSet
 
 
 ## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan.
@@ -221,8 +222,14 @@ func _restyle() -> void:
 	_figures.set_colours(get_theme_color(&"caption", &"DiagnosticsLegend"), get_theme_color(&"ink", &"DiagnosticsLegend"))
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_shown_figures = null
+
+
 func _on_choices() -> void:
 	_figures.set_ids(_navigation.chosen())
+	_shown_figures = null
 	_turn.glyph = MapButton.TURNING if _navigation.is_turning() else MapButton.NORTH
 	_turn.tooltip_text = tr("The map turns with the view. Press to keep north up.") if _navigation.is_turning() \
 		else tr("North is up. Press to turn the map with the view.")
@@ -284,11 +291,13 @@ func _process(_delta: float) -> void:
 		return
 	var figures := _navigation.figures.now()
 	_map.show_place(_navigation.place())
-	_figures.show_figures(figures)
-	_say(_title, FigureText.title(figures), figures.track_name)
+	if figures != _shown_figures:  # LiveFigures makes a new set each time it reads them
+		_shown_figures = figures
+		_figures.show_figures(figures)
+		_say(_title, FigureText.title(figures), FigureText.title_tip(figures))
 	var source := _map.attribution()
-	_say(_source, source, source)
-	if _source.visible == source.is_empty():
+	if source != _source.text:
+		_say(_source, source, source)
 		_source.visible = not source.is_empty()
 		_shell.place_corner_card()
 

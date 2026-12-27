@@ -2844,11 +2844,20 @@ msgstr "Převýšení (mm)"
 msgid "Cant deficiency"
 msgstr "Nedostatek převýšení"
 
+msgid "Cant deficiency (designed, %s)"
+msgstr "Nedostatek převýšení (návrh %s)"
+
+msgid "Cant deficiency (without cant)"
+msgstr "Nedostatek převýšení (bez převýšení)"
+
 msgid "Cant deficiency or excess"
 msgstr "Nedostatek nebo přebytek převýšení"
 
 msgid "Cant excess"
 msgstr "Přebytek převýšení"
+
+msgid "Cant excess (designed, %s)"
+msgstr "Přebytek převýšení (návrh %s)"
 
 msgid "Cant per curve"
 msgstr "Převýšení po obloucích"
@@ -4178,6 +4187,9 @@ msgstr "Návrh %s"
 
 msgid "Design objects"
 msgstr "Objekty návrhu"
+
+msgid "Designed cant"
+msgstr "Návrh převýšení"
 
 msgid "Detach"
 msgstr "Odpojit"
@@ -12756,6 +12768,9 @@ msgstr "Projekt a připojené soubory v jednom souboru, k odeslání nebo archiv
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr "Projekt se po výpočtu této jízdy změnil. Vypočítejte jízdy znovu, aby mu odpovídaly."
 
+msgid "The project changed after this run was made. The curve, the cant, the gradient and the height are those of the track now; the speed, the acceleration and the stops are the run's."
+msgstr "Projekt se po vzniku této jízdy změnil. Oblouk, převýšení, sklon a výška platí pro kolej, jaká je teď; rychlost, zrychlení a zastávky jsou z jízdy."
+
 msgid "The project file grows by about %s. Others see the data without any other file."
 msgstr "Soubor projektu se zvětší asi o %s. Ostatní data uvidí bez dalších souborů."
 
@@ -13301,6 +13316,9 @@ msgstr "Koleje „{main}“ a „{second}“ se poblíž {station} nekříží."
 
 msgid "The train"
 msgstr "Vlak"
+
+msgid "The train (stale run)"
+msgstr "Vlak (zastaralá jízda)"
 
 msgid "The train stands. Press the button %s to start it, and once more to stop it."
 msgstr "Vlak stojí. Tlačítkem %s ho rozjeďte a dalším stisknutím zastavte."

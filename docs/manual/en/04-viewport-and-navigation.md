@@ -307,13 +307,23 @@ those of the nearest place on a track while you look elsewhere. **The train** an
 
 - The train's gradient is positive uphill in the direction it runs, and left and right are the driver's. Those of
   a place are along the increasing chainage.
-- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant
-  base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
-  loaded anew: choose another run and then this one.
+- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant.
+  A cant excess is named so. Some files bring a track without any cant. For such a track Builder takes the cant designed for
+  the run's speed tier, once the speeds are [computed](05-kinematic-playback.md#the-speeds-band-in-the-profile) and while they
+  are up to date: the cant is then called **Designed cant**, with the tier beside it, and the deficiency says
+  **(designed, I150)**. Without such a design it says **(without cant)**, and the value is what the train would feel on
+  a track with no cant.
+- After you change the track, the curve, the cant, the gradient, the height and the coordinates are at once those of the track
+  as it is now. The speed, the acceleration and the stops are still those of the run you loaded, so the title says **The train
+  (stale run)**. After a change of the curves or the cant, the cant deficiency is a dash until the run is loaded anew: choose
+  another run and then this one, or compute the runs again.
+- At the end of its run the train still stands at its last stop, and the card says so.
 - The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
   never above the line speed of the design.
 - A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
   has no permitted one.
+- The chainage is the distance along the track from its start value. Where the kilometrage of a line jumps, the drawings
+  follow the jump and this figure does not.
 
 ## Settings
 
