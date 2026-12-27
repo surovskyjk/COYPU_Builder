@@ -294,7 +294,7 @@ def test_a_geojson_file_is_parsed_once_for_its_inspect_and_its_read(tmp_path, mo
     )
     loads = []
     original = geojson_module._load
-    monkeypatch.setattr(geojson_module, "_load", lambda p: loads.append(1) or original(p))
+    monkeypatch.setattr(geojson_module, "_load", lambda *a: loads.append(1) or original(*a))
     outcome = _import(path)
     assert len(loads) == 1 and sorted(record.key for record in outcome.dataset.objects) == ["a"]
 

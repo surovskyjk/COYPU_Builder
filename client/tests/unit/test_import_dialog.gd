@@ -3060,3 +3060,83 @@ func test_a_drawing_takes_the_projects_crs_and_its_previews_layers() -> void:
 	var settings: Dictionary = (backend.params_of("import.run")[0] as Dictionary)["settings"]
 	assert_str(String(settings["horizontal_crs"])).is_equal("EPSG:5514")
 	assert_array(settings["layers"]).is_equal(["PLAN"])
+
+
+## Waits until the window is fitted, at most `limit` frames.
+func _fitted(dialog: ImportDialog, limit := 30) -> void:
+	await _frames(1)
+	while dialog.is_fitting() and limit > 0:
+		limit -= 1
+		await _frames(1)
+	assert_bool(dialog.is_fitting()).append_failure_message("the window is still being fitted").is_false()
+
+
+## Moves the pointer to the screen point `at`, then presses and releases the left button there, as the OS sends it.
+func _click_at(at: Vector2) -> void:
+	Input.warp_mouse(at)
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+	await _frames(1)
+	for pressed: bool in [true, false]:
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_LEFT
+		button.pressed = pressed
+		button.position = at
+		button.global_position = at
+		Input.parse_input_event(button)
+		await _frames(1)
+
+
+## F449: the list of formats answers while the pointer is on its way to a control (a backend still warming up answers late). The
+## window the user dragged aside keeps its place, so the click opens the list it was aimed at.
+func test_a_late_formats_reply_leaves_the_window_where_the_user_put_it() -> void:
+	get_window().size = Vector2i(1280, 720)
+	var backend := _online_backend()
+	var gate := Tick.new()
+	backend.gates["import.formats"] = gate
+	var dialog := _dialog(backend)
+	dialog.screen_rect = Rect2i(0, 0, 1280, 720)
+	dialog.open([])
+	dialog.set_files(PackedStringArray([_FILE_LAS]))
+	await _fitted(dialog)
+	dialog.position = Vector2i(40, 60)
+	var choice := dialog.import_as_choice()
+	var aim := choice.get_screen_position() + choice.size / 2.0
+	assert_int(dialog.provider_count()).is_equal(0)
+
+	gate.fired.emit()
+	await _fitted(dialog)
+	assert_int(dialog.provider_count()).is_greater(0)
+	assert_vector(dialog.position).is_equal(Vector2i(40, 60))
+	await _click_at(aim)
+	assert_bool(choice.get_popup().visible).append_failure_message("the Import as list did not open").is_true()
+	choice.get_popup().hide()
+
+
+## A fit that keeps the window's size keeps its place; one that changes the size, here for the list of online sources, puts the window
+## back in the middle.
+func test_a_fit_moves_the_window_only_when_its_size_changes() -> void:
+	get_window().size = Vector2i(1280, 720)
+	var backend := _online_backend()
+	var gate := Tick.new()
+	backend.gates["import.formats"] = gate
+	var dialog := _dialog(backend)
+	dialog.screen_rect = Rect2i(0, 0, 1280, 720)
+	dialog.open([])
+	await _fitted(dialog)
+	var small := dialog.size
+	dialog.position = Vector2i(40, 60)
+	# The same files again: the page is refreshed and fitted, and nothing in it changed.
+	dialog.set_files(PackedStringArray())
+	assert_bool(dialog.is_fitting()).is_true()
+	await _fitted(dialog)
+	assert_vector(dialog.size).is_equal(small)
+	assert_vector(dialog.position).is_equal(Vector2i(40, 60))
+
+	dialog.show_online_sources()
+	gate.fired.emit()
+	await _fitted(dialog)
+	assert_int(dialog.size.y).is_greater(small.y)
+	_assert_inside_1280_by_720(dialog, "the online sources")

@@ -223,6 +223,7 @@ var _bbox_edited := false
 var _nodata_suggested: Variant = null
 var _nodata_edited := false
 var _fit_queued := false
+var _fits_running := 0
 ## The scrolling page parts (report, Settings, result), whose heights [method _fit_now] sets from the screen.
 var _scroll_pages: Array[ScrollContainer] = []
 ## The online sources of `import.formats`, and the one chosen ("" when the source is files).
@@ -1896,7 +1897,9 @@ func _rebuild_provider_rows() -> void:
 		_provider_box.add_child(row)
 		_provider_rows[provider_key] = pick
 	_refresh_provider_rows()
-	_fit_later()
+	# The backend's reply may come while the user is on the page. The rows of a list that is not shown change nothing in it.
+	if _provider_scroll.visible:
+		_fit_later()
 
 
 ## The ring drawn for an unchecked radio of an online source (see [constant RADIO_RING_COLOUR]).
@@ -1957,23 +1960,33 @@ func _fit_later() -> void:
 ## the screen. A scrolling page part is as tall as its content, up to the room the screen leaves under the dialog's own
 ## chrome. Wrapped labels take their final height only once their width is set, so the content is measured again in the
 ## next frame while it still changes, at most [constant PAGE_SETTLE_PASSES] times. Growing or shrinking a page moves the
-## window back into the middle, so no button falls off the bottom.
+## window back into the middle, so no button falls off the bottom. A fit that keeps the size keeps the place too, so the
+## window does not leave the pointer, nor the place the user dragged it to.
 func _fit_now() -> void:
 	_fit_queued = false
+	_fits_running += 1
+	var before := Rect2i(position, size)
 	var previous := -1.0
 	for pass_number in PAGE_SETTLE_PASSES:
 		if not visible:
-			return
-		var content := _fit_pass()
+			break
+		var content := _fit_pass(before)
 		if content == previous or pass_number == PAGE_SETTLE_PASSES - 1:
-			return
+			break
 		previous = content
 		await get_tree().process_frame
+	_fits_running -= 1
 
 
-## One pass of the fit. Returns the content height measured for the visible scrolling page part, or -1 when no page part
-## scrolls. The cap is the screen's room under the dialog's chrome, never less than [constant PAGE_MIN_PX].
-func _fit_pass() -> float:
+## Whether the window is still being fitted to its page: until then its controls may move.
+func is_fitting() -> bool:
+	return _fit_queued or _fits_running > 0
+
+
+## One pass of the fit of a window that was at `before`. Returns the content height measured for the visible scrolling page
+## part, or -1 when no page part scrolls. The cap is the screen's room under the dialog's chrome, never less than
+## [constant PAGE_MIN_PX].
+func _fit_pass(before: Rect2i) -> float:
 	var area := _screen_area()
 	var limit := Vector2i(area.size.x, int(floorf(float(area.size.y) * SCREEN_SHARE)))
 	_set_scroll_heights(0)
@@ -1987,6 +2000,9 @@ func _fit_pass() -> float:
 	reset_size()
 	var fitted := Vector2i(mini(size.x, limit.x), mini(size.y, limit.y))
 	size = fitted
+	if fitted == before.size and area.encloses(before):
+		position = before.position
+		return content
 	var origin := area.position + (area.size - fitted) / 2
 	position = Vector2i(maxi(origin.x, area.position.x), maxi(origin.y, area.position.y))
 	return content

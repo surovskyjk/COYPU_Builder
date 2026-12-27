@@ -12,6 +12,7 @@ import struct
 import zlib
 from collections.abc import Sequence
 from dataclasses import replace
+from functools import cache
 from typing import Final
 
 import numpy as np
@@ -44,7 +45,9 @@ CZECH_UPPER: Final = "ĚŠČŘŽÝÁÍÉŮÚĎŤŇÓ"
 PNG_SIGNATURE: Final = b"\x89PNG\r\n\x1a\n"
 
 
+@cache
 def definitions() -> DrawingDefinitions:
+    """The built-in definitions, read once: a sheet needs them twice, and a read takes about a second."""
     return builtin_definitions()
 
 

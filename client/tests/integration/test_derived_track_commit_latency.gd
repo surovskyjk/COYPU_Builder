@@ -22,6 +22,7 @@ const _REFRESH_LIMIT_MS := 10000.0
 ## Criterion 3: the cold and the warm load of the Kralupy track.
 const _COLD_LOAD_LIMIT_MS := 6000.0
 const _WARM_LOAD_LIMIT_MS := 2000.0
+const _WARM_LOADS := 10
 ## Criterion 2: a pick downstream reads the old station plus the change in length to this.
 const _PICK_TOLERANCE_M := 1e-6
 ## A PI move 4 m west (one the design takes, as in T-189's live check), then back, so each commit changes the derived track's length.
@@ -113,31 +114,37 @@ func _require_ready() -> bool:
 
 
 ## Criterion 3: the imported alignment's whole track, built by [TrackCorridor] as the application builds it, cold (nothing baked yet)
-## and warm (the backend's chunks baked, the client's cache emptied).
+## and warm (the backend's chunks baked, the client's cache emptied). The cold load runs while the backend still warms up, as a user's
+## first import does. It is one sample: the backend keeps a baked track by its content, so only the first load in a process is cold.
 func test_the_kralupy_track_loads_cold_within_6_s_and_warm_within_2_s() -> void:
 	if not _require_ready():
 		return
-	var table := await Session.fetch_alignment_table(_alignment_id)
+	var cold := await _load_ms(_alignment_id)
+	var warm: Array[float] = []
+	for attempt in _WARM_LOADS:
+		warm.append(await _load_ms(_alignment_id))
+	print("T-196 load of the Kralupy track (%d chunks): cold %.0f ms, warm %s ms" % [
+		DesignPatch.chunk_count(await Session.fetch_track_mesh_chunks(_alignment_id)), cold, str(warm)])
+	assert_float(cold).append_failure_message("the cold load took %.0f ms" % cold).is_less_equal(TimingBudget.scaled(self, _COLD_LOAD_LIMIT_MS))
+	TimingBudget.assert_within_budget(self, warm, _WARM_LOAD_LIMIT_MS, "a warm load of the Kralupy track")
+
+
+## Coroutine: the time [TrackCorridor] takes to build the whole track of `alignment_id`, with nothing of it in the client's cache.
+func _load_ms(alignment_id: String) -> float:
+	var table := await Session.fetch_alignment_table(alignment_id)
 	assert_object(table).is_not_null()
-	var times: Array[float] = []
-	for attempt in 2:
-		Session._track_mesh_pages.erase(_alignment_id)
-		Session._track_mesh_chunk_lists.erase(_alignment_id)
-		var corridor := TrackCorridor.new()
-		add_child(corridor)
-		var started := Time.get_ticks_usec()
-		await corridor.build(_alignment_id, table)
-		times.append(float(Time.get_ticks_usec() - started) / 1000.0)
-		var listed := await Session.fetch_track_mesh_chunks(_alignment_id)
-		assert_int(corridor.chunk_count()).is_equal(DesignPatch.chunk_count(listed))
-		corridor.queue_free()
-		await get_tree().process_frame
-	print("T-196 load of the Kralupy track (%d chunks): cold %.0f ms, warm %.0f ms" % [
-		DesignPatch.chunk_count(await Session.fetch_track_mesh_chunks(_alignment_id)), times[0], times[1]])
-	assert_float(times[0]).append_failure_message("the cold load took %.0f ms" % times[0]).is_less_equal(
-		TimingBudget.scaled(self, _COLD_LOAD_LIMIT_MS))
-	assert_float(times[1]).append_failure_message("the warm load took %.0f ms" % times[1]).is_less_equal(
-		TimingBudget.scaled(self, _WARM_LOAD_LIMIT_MS))
+	Session._track_mesh_pages.erase(alignment_id)
+	Session._track_mesh_chunk_lists.erase(alignment_id)
+	var corridor := TrackCorridor.new()
+	add_child(corridor)
+	var started := Time.get_ticks_usec()
+	await corridor.build(alignment_id, table)
+	var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
+	var listed := await Session.fetch_track_mesh_chunks(alignment_id)
+	assert_int(corridor.chunk_count()).is_equal(DesignPatch.chunk_count(listed))
+	corridor.queue_free()
+	await get_tree().process_frame
+	return elapsed_ms
 
 
 ## Criteria 1 and 2: ten PI moves of the design, each committed once the design's span and the derived track's span are drawn. At each
