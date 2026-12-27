@@ -30,10 +30,14 @@ class LinkedAt:
 
 
 def _change_sets(conn: sqlite3.Connection, group: str) -> Iterator[tuple[int, dict[str, Any]]]:
-    """The change sets with a key of `group`, by their number. `instr` leaves the others unparsed."""
+    """The change sets with a key of `group`, by their number. `instr` leaves the others unparsed. One that
+    cannot be read is passed over: only its own step is lost, not a save of the project."""
     rows = conn.execute("SELECT seq, change_set FROM history WHERE instr(change_set, ?) > 0", (f'"{group}',))
     for seq, text in rows.fetchall():
-        value = json.loads(text)
+        try:
+            value = json.loads(text)
+        except (TypeError, ValueError, RecursionError):
+            continue
         if isinstance(value, dict) and any(key.startswith(group) for key in value):
             yield seq, value
 

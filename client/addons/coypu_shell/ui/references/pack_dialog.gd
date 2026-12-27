@@ -13,6 +13,7 @@ const SINGLE := "single"
 const FORMS: Array[String] = [ZIP, FOLDER, SINGLE]
 const EXTENSIONS := {ZIP: "zip", SINGLE: "coypub"}
 const JOB := "pack"
+const EXISTS_KEY := "reference.pack_exists"  # the backend's refusal to replace a file unasked
 const WIDTH_PX := 680
 const LEFT_OUT_HEIGHT_PX := 110.0
 
@@ -28,6 +29,8 @@ var _progress: ProgressBar
 var _cancel_job: Button
 var _show: Button
 var _file_dialog: FileDialog
+var _replace: ConfirmationDialog
+var _agreed := ""  # the file the system's own dialog has already asked about
 var _busy := false
 var _written := ""
 
@@ -144,14 +147,16 @@ func open() -> void:
 func prepare() -> void:
 	_show_result({})
 	_say("")
+	_agreed = ""
 	var project := _store.project_path().replace("\\", "/")
 	var folder := project.get_base_dir() if not project.is_empty() else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	var stem := project.get_file().get_basename() if not project.is_empty() else tr("project", "file name")
 	_path.text = path_for(folder.path_join("%s_pack" % stem), form())
 
 
-## Coroutine: checks the target, writes the pack and shows what is in it. Resolves to the store's outcome.
-func run_pack() -> Dictionary:
+## Coroutine: checks the target, writes the pack and shows what is in it. Resolves to the store's outcome. A file that is there already is
+## replaced only with `overwrite`: without it the dialog asks first.
+func run_pack(overwrite := false) -> Dictionary:
 	if _busy:
 		return {"ok": false, "note": ""}
 	_show_result({})
@@ -161,14 +166,28 @@ func run_pack() -> Dictionary:
 	if not refusal.is_empty():
 		return {"ok": false, "note": refusal}
 	_set_busy(true)
-	var done := await _store.pack(path, form())
+	var done := await _store.pack(path, form(), overwrite or path == _agreed)
 	_set_busy(false)
+	if String(done["key"]) == EXISTS_KEY:
+		_ask_replace(path)
+		return done
 	if not bool(done["ok"]):
 		_say(String(done["note"]))
 		return done
+	_agreed = ""  # the next pack to the same file asks again
 	_show_result(done["result"])
 	packed.emit(done["result"], summary_of(done["result"]))
 	return done
+
+
+## The question about a file that is there already.
+func replace_dialog() -> ConfirmationDialog:
+	return _replace
+
+
+func _ask_replace(path: String) -> void:
+	_replace.dialog_text = tr("%s exists. Replace it?") % path.get_file()
+	_replace.popup_centered()
 
 
 func _show_result(result: Dictionary) -> void:
@@ -299,6 +318,12 @@ func _build() -> void:
 	_show.visible = false
 	_show.pressed.connect(func() -> void: ReferencesPanel.show_file(_written))
 	column.add_child(_show)
+	_replace = ConfirmationDialog.new()
+	_replace.name = "Replace"
+	_replace.title = tr("Replace the file?")
+	_replace.ok_button_text = tr("Replace")
+	_replace.confirmed.connect(func() -> void: run_pack(true))
+	add_child(_replace)
 
 
 func _on_browse_pressed() -> void:
@@ -307,7 +332,7 @@ func _on_browse_pressed() -> void:
 		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 		_file_dialog.use_native_dialog = true
 		_file_dialog.title = tr("Where to write the pack")
-		_file_dialog.file_selected.connect(func(path: String) -> void: _path.text = path_for(path, form()))
+		_file_dialog.file_selected.connect(_on_file_picked)
 		_file_dialog.dir_selected.connect(func(path: String) -> void: _path.text = path)
 		add_child(_file_dialog)
 	_file_dialog.clear_filters()
@@ -320,6 +345,11 @@ func _on_browse_pressed() -> void:
 	if DirAccess.dir_exists_absolute(folder):
 		_file_dialog.current_dir = folder
 	_file_dialog.popup_centered_ratio(0.6)
+
+
+func _on_file_picked(path: String) -> void:
+	_path.text = path_for(path, form())
+	_agreed = path if _path.text == path else ""  # another ending is another file, which nobody was asked about
 
 
 static func _wrapped(node_name: String, variation: StringName, width: float, text: String) -> Label:

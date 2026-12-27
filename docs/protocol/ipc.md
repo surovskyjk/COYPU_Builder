@@ -5411,6 +5411,7 @@ Write the project as it is now, with its linked files, to send: a folder or a ZI
 |---|---|---|
 | `path` | `str` | required |
 | `form` | `str` | `'zip'` |
+| `overwrite` | `bool` | `False` |
 | `job_id` | `str | None` | `None` |
 
 **Result**

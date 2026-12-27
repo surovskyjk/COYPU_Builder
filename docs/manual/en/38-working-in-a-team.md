@@ -49,7 +49,7 @@ source. Under it you read where the files of the selected one are, who else sees
 | **File missing** | The file is not where it was. The project shows what it read before, when it kept that. | **Locate…** |
 | **Folder not set** | The link names a folder that this computer has no place for. | **Named folders…** |
 | **Place not known** | The file was linked on another computer, outside every shared place. | **Locate…** |
-| **Not checked yet** | The file was not looked at, or its drive did not answer in time. | **Check now** |
+| **Not checked yet** | The file was not looked at, its drive cannot be reached, or another program is using it. | **Check now** |
 
 When a file changed or is not found, the status bar says so. A click on the words opens the window at that
 source. The app never stops you with a dialog for it.
@@ -59,7 +59,8 @@ source. The app never stops you with a dialog for it.
 **In the project's folder.** The simplest way: put the data in a folder beside the project file and link it
 there. Whoever gets the whole folder sees everything. Save the project first, since a link is counted from its
 folder. The import dialog says so when the project was never saved, and it offers to copy a file from elsewhere
-beside the project.
+beside the project. **Save As…** to another folder does not take the linked files along; the app names those that
+stay behind.
 
 **In a named folder.** Large data often lies on a network drive, which has another letter or path on each
 computer. Give it a name in **Settings**, under **Named folders**, for example `projectdata`, and choose the
@@ -90,7 +91,9 @@ path of a folder on your computer.
 - **A single project file** — everything is embedded in one `.coypub` file, which can be very large.
 
 In the first two the links lead into the pack, and the list `references.json` names every file with its checksum
-and its details. A file that is not found is left out, and the dialog says which one and why.
+and its details. A file that is not found is left out, and the dialog says which one and why. The app asks before it
+replaces a file, and it never replaces a project that somebody has open. A pack keeps the undo history: it holds the
+embedded files of sources you have removed, and the link of a file that was left out, with the names of the folders in it.
 
 ---
 

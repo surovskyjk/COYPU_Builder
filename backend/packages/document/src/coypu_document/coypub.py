@@ -2550,6 +2550,18 @@ def _extract_member(
     return digest, size, matches
 
 
+def body_to_file(conn: sqlite3.Connection, file: StoredFile, target: Path) -> bool:
+    """Writes the bytes the project holds with the recorded content of `file` to the new file `target`. False
+    when it holds none that fit (T-312)."""
+    member = replace(file, linked=False, body=None)
+    try:
+        _extract_member(conn, file.name, "", 0, member, target)
+    except ProjectFileError:
+        target.unlink(missing_ok=True)
+        return False
+    return True
+
+
 def _extract_group(
     conn: sqlite3.Connection,
     name: str,

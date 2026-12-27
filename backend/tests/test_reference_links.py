@@ -321,7 +321,7 @@ async def test_a_schema_2_file_opens_and_saves_as_schema_3_with_nothing_lost(tmp
 # --- this computer's settings and cache ---------------------------------------------------------------------
 
 
-def test_the_settings_survive_damage_and_a_second_writer(tmp_path):
+def test_the_settings_survive_damage(tmp_path):
     first = tmp_path / "x.las"
     link_settings.update(lambda settings: settings.roots.update(survey=tmp_path))
     link_settings.remember({first: link_settings.Seen(1, 2, DIGEST)})
@@ -336,6 +336,56 @@ def test_the_settings_survive_damage_and_a_second_writer(tmp_path):
     assert link_settings.load() == link_settings.LinkSettings()
     path.write_bytes(b"{")
     assert link_settings.load() == link_settings.LinkSettings()
+    link_settings.update(lambda settings: settings.roots.update(survey=tmp_path))
+    assert link_settings.load().roots == {"survey": tmp_path}
+    (aside,) = path.parent.glob("references.damaged-*.json")
+    assert aside.read_bytes() == b"{", "what could not be read is kept for the user"
+
+
+def test_settings_that_cannot_be_opened_are_never_replaced(monkeypatch, tmp_path):
+    link_settings.update(lambda settings: settings.roots.update(survey=tmp_path))
+    kept = link_settings.settings_path().read_bytes()
+    real = Path.read_text
+
+    def held(self, *args, **kwargs):
+        if self.name == link_settings.FILE_NAME:
+            raise PermissionError(13, "in use by another program")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(link_settings, "READ_RETRY_S", 0.1, raising=False)
+    monkeypatch.setattr(link_settings, "_LAST", [])
+    monkeypatch.setattr(Path, "read_text", held)
+    with pytest.raises(PermissionError):
+        link_settings.update(lambda settings: settings.places.update({"a/b": "x"}))
+    link_settings.remember({tmp_path / "z.las": link_settings.Seen(1, 2, DIGEST)})
+    assert link_settings.settings_path().read_bytes() == kept
+    assert not list(kept_beside(link_settings.settings_path()))
+
+
+def kept_beside(path: Path) -> list[Path]:
+    return [other for other in path.parent.iterdir() if other.name.startswith("references") and other != path]
+
+
+WRITER = """
+import sys
+from coypu_document import link_settings
+for number in range(40):
+    link_settings.update(lambda s: s.places.__setitem__(f"{sys.argv[1]}-{number}", "x"))
+"""
+
+
+def test_two_processes_that_write_the_settings_lose_nothing_of_each_other(tmp_path):
+    link_settings.update(lambda settings: settings.roots.update(survey=tmp_path))
+    writers = [
+        subprocess.Popen([sys.executable, "-c", WRITER, name], stderr=subprocess.PIPE) for name in "ab"
+    ]
+    for writer in writers:
+        _out, errors = writer.communicate(timeout=120)
+        assert writer.returncode == 0, errors.decode(errors="replace")[-800:]
+    settings = link_settings.load()
+    assert set(settings.places) == {f"{name}-{number}" for name in "ab" for number in range(40)}
+    assert settings.roots == {"survey": tmp_path}
+    assert not kept_beside(link_settings.settings_path()), "no guard file stays"
 
 
 def test_the_reading_cache_is_bounded_oldest_out_first_and_gives_no_damaged_product(monkeypatch):
@@ -383,6 +433,68 @@ def test_the_size_and_time_spare_the_hash_and_the_content_decides(monkeypatch, t
     assert (look(), len(hashes)) == ("changed", 3)
     las.unlink()
     assert look() == "missing"
+
+
+def _linked_las(tmp_path: Path, root: str = "project") -> StoredFile:
+    las = _las(tmp_path / "ground.las")
+    return StoredFile("ground.las", _sha(las), las.stat().st_size, linked=True, root=root, link="ground.las")
+
+
+def test_a_file_is_missing_only_when_its_folder_is_there(tmp_path):
+    file = _linked_las(tmp_path, "survey")
+
+    def look(folder: Path) -> reference_files.FileState:
+        settings = link_settings.LinkSettings(roots={"survey": folder})
+        return Looker(reference_files.LinkContext("p", tmp_path, settings)).look(file)
+
+    assert look(tmp_path).state == "ok"
+    gone = look(tmp_path / "unplugged")
+    assert (gone.state, gone.reason.key) == ("unchecked", "reference.root_unreachable")
+    (tmp_path / "empty").mkdir()
+    absent = look(tmp_path / "empty")
+    assert (absent.state, absent.reason.key) == ("missing", "reference.file_missing")
+
+
+def test_a_file_another_program_holds_is_not_called_missing(monkeypatch, tmp_path):
+    def held(_path):
+        raise PermissionError(13, "in use by another program")
+
+    file = _linked_las(tmp_path)
+    monkeypatch.setattr(reference_files, "_hashed", held)
+    state = Looker(reference_files.context_of("p", tmp_path / "p.coypub")).look(file)
+    assert (state.state, state.reason.key) == ("unchecked", "reference.unreadable")
+    assert "in use" in state.reason.message and tmp_path.name not in state.reason.message
+
+
+def test_a_hash_that_passes_its_limit_runs_once_and_answers_the_next_look(monkeypatch, tmp_path):
+    file = _linked_las(tmp_path)
+    real = reference_files._hashed
+    go_on = threading.Event()
+    started: list[Path] = []
+
+    def slow(path):
+        started.append(path)
+        go_on.wait(60.0)
+        return real(path)
+
+    monkeypatch.setattr(reference_files, "_hashed", slow)
+    monkeypatch.setattr(reference_files, "HASH_LIMIT_S", 0.2)
+
+    def look(whole: bool = False) -> str:
+        looker = Looker(reference_files.context_of("p", tmp_path / "p.coypub"), whole=whole)
+        state = looker.look(file).state
+        looker.finish()
+        return state
+
+    try:
+        assert [look(), look(), look()] == ["unchecked"] * 3 and len(started) == 1
+        running = reference_files._HASHES[tmp_path / "ground.las"]
+    finally:
+        go_on.set()
+    assert running.done.wait(60.0)
+    monkeypatch.setattr(reference_files, "HASH_LIMIT_S", 60.0)
+    assert (look(), look(), len(started)) == ("ok", "ok", 1)
+    assert look(whole=True) == "ok" and len(started) == 2, "before bytes are dropped it is read now"
 
 
 def test_a_silent_drive_is_asked_once(monkeypatch, tmp_path):

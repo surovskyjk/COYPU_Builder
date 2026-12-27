@@ -198,7 +198,8 @@ uv run coypu-builder-backend references pack $env:COYPU_DATA\smoke.coypub --out 
 ends with exit code 3 when a linked file has changed or is missing. `pack` writes the project with its linked files: a
 `.zip` file, a folder, or one `.coypub` file that holds everything (`--form zip`, `folder` or `single`; without the
 option the name of the output decides). It also ends with exit code 3 when it had to leave a file out, and names it.
-`--json` prints the result as JSON. The project file is opened read-only and does not change.
+A file that exists is replaced only with `--overwrite`. `--json` prints the result as JSON. The project file is opened
+read-only and does not change.
 
 ## ifc validate — check an IFC file
 

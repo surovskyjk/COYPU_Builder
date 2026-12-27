@@ -49,7 +49,7 @@ zdroje v Inspektoru.
 | **File missing** (soubor chybí) | Soubor není na svém místě. Projekt ukazuje, co načetl dříve, pokud si to uchoval. | **Locate…** |
 | **Folder not set** (složka nenastavena) | Odkaz uvádí složku, která v tomto počítači nemá umístění. | **Named folders…** |
 | **Place not known** (umístění neznámé) | Soubor byl připojen v jiném počítači mimo všechna sdílená místa. | **Locate…** |
-| **Not checked yet** (zatím neověřeno) | Soubor nebyl ověřen, nebo jeho disk neodpověděl včas. | **Check now** |
+| **Not checked yet** (zatím neověřeno) | Soubor nebyl ověřen, jeho disk není dostupný, nebo jej používá jiný program. | **Check now** |
 
 Když se soubor změnil nebo se nenašel, oznámí to stavový řádek. Kliknutí na oznámení otevře okno u daného zdroje.
 Aplikace vás kvůli tomu nikdy nezastaví dialogem.
@@ -58,7 +58,8 @@ Aplikace vás kvůli tomu nikdy nezastaví dialogem.
 
 **Do složky projektu.** Nejjednodušší způsob: dejte data do složky vedle souboru projektu a připojte je tam. Kdo
 dostane celou složku, uvidí vše. Projekt nejprve uložte, protože odkaz se počítá od jeho složky. Dialog importu na
-to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor odjinud vedle projektu.
+to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor odjinud vedle projektu. Příkaz **Uložit jako…**
+do jiné složky připojené soubory nepřenese; aplikace vypíše ty, které zůstaly na původním místě.
 
 **Do pojmenované složky.** Velká data často leží na síťovém disku, který má v každém počítači jiné písmeno nebo
 cestu. Dejte mu název v okně **Settings** (nastavení) v části **Named folders** (pojmenované složky), například
@@ -91,7 +92,9 @@ je ve skupině **File** nebo v její nabídce **More** a v okně References. Vá
   velmi velký.
 
 V prvních dvou případech vedou odkazy do balíčku a seznam `references.json` uvádí každý soubor s kontrolním
-součtem a podrobnostmi. Soubor, který se nenašel, se vynechá a dialog uvede, který to je a proč.
+součtem a podrobnostmi. Soubor, který se nenašel, se vynechá a dialog uvede, který to je a proč. Než aplikace přepíše
+existující soubor, zeptá se, a projekt, který má někdo otevřený, nepřepíše nikdy. Balíček si ponechává historii kroků:
+obsahuje vložené soubory zdrojů, které jste odebrali, a u vynechaného souboru i jeho odkaz s názvy složek.
 
 ---
 

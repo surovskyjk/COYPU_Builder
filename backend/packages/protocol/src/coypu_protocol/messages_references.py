@@ -131,6 +131,9 @@ class ProjectPackParams(msgspec.Struct, frozen=True):
     # "single": a file ending in .coypub, with every linked file embedded.
     path: str
     form: str = "zip"  # "folder", "zip" or "single"
+    # A file that exists is replaced only with this, and is refused with `reference.pack_exists` without it.
+    # The project itself and a project that is open elsewhere are never replaced.
+    overwrite: bool = False
     job_id: str | None = None  # names the request for `job.cancel` and `job.progress`
 
 

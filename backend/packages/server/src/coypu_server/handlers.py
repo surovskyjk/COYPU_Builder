@@ -1942,6 +1942,8 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     info = msgspec.to_builtins(_project_info(project, session.epoch))
     # an unavailable source is named; a stale lock taken over for this save is named too
     info["warnings"] = [*info["warnings"], *lock_warnings, *_kept_as_read_warnings(project)]
+    if moved is not None and moved.warnings:
+        reference_saves.say(info, moved)
     return info, {}
 
 

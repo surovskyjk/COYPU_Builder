@@ -23,7 +23,7 @@ import rasterio
 from rasterio.transform import from_origin
 
 from coypu_cli.__main__ import main
-from coypu_document import readings, working_copy
+from coypu_document import coypub, readings, working_copy
 from coypu_io_gis.sources import runner
 from coypu_protocol import paths
 from coypu_server import handlers, reference_files, reference_imports
@@ -235,6 +235,18 @@ async def test_a_copy_beside_the_project_is_made_and_removed_again_when_the_impo
     assert sorted(target.parent.rglob("*")) == held
 
 
+@pytest.mark.parametrize("storage", ["embedded", "linked"])
+async def test_a_source_read_again_keeps_its_storage_whatever_its_size(monkeypatch, tmp_path, storage):
+    las = _las(tmp_path / "data" / "ground.las")
+    wire = await _new()
+    source = await _import(wire, las, storage=storage)
+    limit = 1000 if storage == "embedded" else 10**9  # the size alone would choose the other one
+    monkeypatch.setattr(reference_imports, "LINK_ABOVE_BYTES", limit)
+    _las(las, seed=9)
+    assert await _import(wire, las, reimport_of=source) == source
+    assert (await _reference(wire, source))["storage"] == storage
+
+
 @pytest.mark.parametrize("extra", [{"storage": "cloud"}, {"place": "somewhere"}])
 async def test_an_unknown_storage_or_place_is_refused(tmp_path, extra):
     las = _las(tmp_path / "ground.las")
@@ -367,7 +379,8 @@ async def test_the_undo_of_an_embedded_import_that_is_linked_now_and_its_redo(tm
     assert (await _reference(wire, source))["storage"] == "linked" and await _tiles(wire) == ground
 
 
-async def test_the_bytes_of_a_changed_or_missing_link_are_not_swept(tmp_path):
+@pytest.mark.parametrize("lost", ["changed", "missing"])
+async def test_the_bytes_of_a_changed_or_missing_link_are_not_swept(tmp_path, lost):
     """The project keeps what no link holds any more: a save after the link changed loses nothing."""
     las = _las(tmp_path / "data" / "ground.las")
     wire = await _new()
@@ -376,11 +389,14 @@ async def test_the_bytes_of_a_changed_or_missing_link_are_not_swept(tmp_path):
     await wire.ok("project.save", {"path": str(target)})
     await wire.ok("reference.set_storage", {"source_id": source, "storage": "linked"})
     copied = tmp_path / "p_files" / "ground.las"
-    copied.write_bytes(copied.read_bytes() + b"x")
+    if lost == "changed":
+        copied.write_bytes(copied.read_bytes() + b"x")
+    else:
+        copied.unlink()
     await wire.ok("project.save")
     assert _bodies(target) == {_sha(las): las.read_bytes()}
     wire = await _open(target)
-    assert await _state(wire, source) == "changed"
+    assert await _state(wire, source) == lost
     las.unlink()
     await _step(wire, "undo")
     assert (await _reference(wire, source))["storage"] == "embedded"
@@ -402,6 +418,130 @@ async def test_the_last_copy_goes_only_after_the_whole_linked_file_was_read(tmp_
     assert copied.stat().st_mtime_ns == before.st_mtime_ns
     await wire.ok("project.save")
     assert _bodies(target) == {_sha(las): las.read_bytes()}
+
+
+async def test_a_link_that_goes_away_between_the_check_and_the_rename_keeps_its_bytes(monkeypatch, tmp_path):
+    """The last look is just before the new file takes the project's name."""
+    las = _las(tmp_path / "data" / "ground.las")
+    body = las.read_bytes()
+    wire = await _new()
+    source = await _import(wire, las, storage="embedded")
+    target = tmp_path / "p.coypub"
+    await wire.ok("project.save", {"path": str(target)})
+    las.unlink()
+    await wire.ok("reference.set_storage", {"source_id": source, "storage": "linked"})
+    linked = tmp_path / "p_files" / "ground.las"
+    real = coypub.sync_file
+    writes = []
+
+    def between(path):
+        real(path)
+        if not writes:
+            linked.write_bytes(b"a new survey, half synchronised")
+        writes.append(path)
+
+    monkeypatch.setattr(coypub, "sync_file", between)
+    await wire.ok("project.save")
+    assert len(writes) == 2, "the project is written again, with the bytes"
+    assert _bodies(target) == {hashlib.sha256(body).hexdigest(): body}
+    assert [path.name for path in tmp_path.iterdir() if ".tmp-" in path.name] == []
+    await _step(wire, "undo")
+    assert (await _reference(wire, source))["storage"] == "embedded"
+
+
+async def test_a_link_that_goes_away_right_after_the_rename_keeps_its_bytes_in_the_session(
+    monkeypatch, tmp_path
+):
+    las = _las(tmp_path / "data" / "ground.las")
+    body = las.read_bytes()
+    wire = await _new()
+    source = await _import(wire, las, storage="embedded")
+    target = tmp_path / "p.coypub"
+    await wire.ok("project.save", {"path": str(target)})
+    await wire.ok("reference.set_storage", {"source_id": source, "storage": "linked"})
+    real = coypub.replace_file
+
+    def replaced(temporary, path):
+        real(temporary, path)
+        (tmp_path / "p_files" / "ground.las").unlink()
+
+    monkeypatch.setattr(coypub, "replace_file", replaced)
+    await wire.ok("project.save")
+    monkeypatch.setattr(coypub, "replace_file", real)
+    await wire.ok("reference.set_info", {"source_id": source, "info": {"note": "x"}})
+    await wire.ok("project.save")
+    assert _bodies(target) == {hashlib.sha256(body).hexdigest(): body}, "the next save puts them back"
+
+
+async def test_a_file_that_a_link_writes_is_on_the_disk_before_it_has_its_name(monkeypatch, tmp_path):
+    wire = await _new()
+    source = await _import(wire, _las(tmp_path / "data" / "ground.las"), storage="embedded")
+    await wire.ok("project.save", {"path": str(tmp_path / "p.coypub")})
+    real = coypub.sync_file
+    flushed = []
+
+    def flush(path):
+        flushed.append((path.parent.name, (tmp_path / "p_files" / "ground.las").exists()))
+        real(path)
+
+    monkeypatch.setattr(coypub, "sync_file", flush)
+    await wire.ok("reference.set_storage", {"source_id": source, "storage": "linked"})
+    assert flushed == [("p_files", False)]
+
+
+async def test_the_bytes_the_project_still_holds_serve_embed_and_pack(monkeypatch, tmp_path):
+    """The user's file is gone. The project has its bytes for the undo, so the user can get at them."""
+    las = _las(tmp_path / "data" / "ground.las")
+    body = las.read_bytes()
+    wire = await _new()
+    target = tmp_path / "p.coypub"
+    await wire.ok("project.save", {"path": str(target)})
+    source = await _import(wire, las, storage="linked")
+    ground = await _tiles(wire)
+    await wire.ok("reference.set_storage", {"source_id": source, "storage": "embedded"})
+    await wire.ok("project.save")
+    las.unlink()
+    await _step(wire, "undo")
+    assert await _state(wire, source) == "missing", "the state is not the one from before the embed"
+    await wire.ok("reference.set_info", {"source_id": source, "info": {"note": "x"}})
+    await wire.ok("project.save")
+    assert set(_bodies(target).values()) == {body}
+    for form in ("folder", "single"):
+        out = tmp_path / {"folder": "pack", "single": "pack.coypub"}[form]
+        answer = await wire.ok("project.pack", {"path": str(out), "form": form})
+        assert answer["left_out"] == []
+    assert next((tmp_path / "pack").rglob("*.las")).read_bytes() == body
+    assert set(_bodies(tmp_path / "pack.coypub").values()) == {body}
+
+    computer(monkeypatch, tmp_path, "second")
+    await _end()
+    with closing(sqlite3.connect(target)) as conn:  # without a reading, nothing is shown until the embed
+        conn.execute("DELETE FROM blob")
+        conn.commit()
+    wire = await _open(target)
+    assert not await _available(wire, source)
+    answer = await wire.ok("reference.set_storage", {"source_id": source, "storage": "embedded"})
+    assert answer["state"] == "embedded" and await _available(wire, source)
+    assert await _tiles(wire) == ground
+    await wire.ok("project.save")
+    again = await _open(target)
+    assert await _tiles(again) == ground
+
+
+async def test_one_damaged_history_entry_does_not_block_a_save(tmp_path):
+    target, _las_file, source, ground = await _linked_project(tmp_path)
+    await _end()
+    with closing(sqlite3.connect(target)) as conn:
+        conn.execute("UPDATE history SET change_set = substr(change_set, 1, length(change_set) - 40)")
+        conn.commit()
+    wire = await _open(target)
+    await wire.ok("reference.set_info", {"source_id": source, "info": {"note": "x"}})
+    await wire.ok("project.save")
+    other = tmp_path / "other" / "q.coypub"
+    other.parent.mkdir()
+    await wire.ok("project.save", {"path": str(other)})
+    wire = await _open(other)
+    assert await _state(wire, source) == "ok" and await _tiles(wire) == ground
 
 
 async def test_a_project_shrinks_when_a_source_is_linked(tmp_path):
@@ -757,7 +897,51 @@ async def test_save_as_to_another_folder_renews_the_links_of_the_rows_and_of_the
     assert await _tiles(wire) == ground and las.is_file()
 
 
+async def test_save_as_names_the_linked_files_that_stay_in_the_old_folder(tmp_path):
+    target, _las_file, _source, _ground = await _linked_project(tmp_path)
+    wire = await _open(target)
+    assert (await wire.ok("project.save"))["warnings"] == []
+    beside = await wire.ok("project.save", {"path": str(tmp_path / "q.coypub")})
+    assert beside["warnings"] == []
+    other = tmp_path / "other" / "p.coypub"
+    other.parent.mkdir()
+    answer = await wire.ok("project.save", {"path": str(other)})
+    (text,), (ref,) = answer["warnings"], answer["warning_refs"]
+    assert ref["key"] == "reference.stays_behind" and ref["message"] == text
+    assert "'ground.las'" in text and tmp_path.name not in text
+
+
 # --- locate -------------------------------------------------------------------------------------------------
+
+
+async def test_locate_under_a_root_unknown_here_keeps_the_teams_link(monkeypatch, tmp_path):
+    las = _las(tmp_path / "server" / "terrain" / "ground.las")
+    wire = await _new()
+    await wire.ok("reference.set_root", {"name": "survey", "folder": str(tmp_path / "server")})
+    target = tmp_path / "work" / "p.coypub"
+    target.parent.mkdir()
+    await wire.ok("project.save", {"path": str(target)})
+    source = await _import(wire, las, storage="linked")
+    await wire.ok("project.save")
+    ground = await _tiles(wire)
+    rows = _file_rows(target)
+
+    computer(monkeypatch, tmp_path, "second")
+    wire = await _open(target)
+    asked = {"source_id": source, "folder": str(tmp_path / "server")}
+    answer = await wire.ok("reference.locate", asked)
+    file = answer["files"][0]
+    assert (answer["state"], file["root"], file["path"]) == ("ok", "survey", "terrain/ground.las")
+    assert await _tiles(wire) == ground and not await wire.dirty(), "the project did not change"
+    await wire.ok("reference.set_info", {"source_id": source, "info": {"note": "x"}})
+    await wire.ok("project.save")
+    assert _file_rows(target) == rows
+    wire = await _open(target)
+    assert await _state(wire, source) == "ok", "this computer remembers the place"
+
+    computer(monkeypatch, tmp_path, "first")
+    wire = await _open(target)
+    assert await _state(wire, source) == "ok"
 
 
 async def test_locate_takes_a_file_by_its_content_only(monkeypatch, tmp_path):
@@ -879,6 +1063,90 @@ async def test_a_pack_names_what_it_leaves_out_and_holds_no_path_of_this_compute
     await wire.refused("project.pack", {"path": str(tmp_path / "p.zip"), "form": "tar"})
 
 
+@pytest.mark.parametrize("form", ["folder", "zip", "single"])
+async def test_a_whole_pack_names_no_folder_its_files_came_from(tmp_path, form):
+    """In the rows, in the undo history and in the list, for files from outside the project's folder."""
+    wire = await _new()
+    project = tmp_path / "work" / "p.coypub"
+    project.parent.mkdir()
+    await wire.ok("project.save", {"path": str(project)})
+    source = await _import(wire, _las(tmp_path / "private place" / "ground.las"), storage="linked")
+    await wire.ok("source.update", {"source_id": source, "name": "Ground"})
+    assert _file_rows_of(wire) == "../private place/ground.las"
+    target = tmp_path / {"folder": "pack", "zip": "pack.zip", "single": "pack.coypub"}[form]
+    answer = await wire.ok("project.pack", {"path": str(target), "form": form})
+    assert answer["left_out"] == []
+    if form == "zip":
+        shutil.unpack_archive(target, tmp_path / "unpacked")
+        target = tmp_path / "unpacked"
+    files = [target] if form == "single" else [path for path in target.rglob("*") if path.is_file()]
+    assert files
+    for path in files:
+        data = path.read_bytes()
+        for text in ("private place", "computer-first", tmp_path.name, Path.home().name):
+            assert text.encode() not in data and text.encode("utf-16-le") not in data, (path.name, text)
+
+
+def _file_rows_of(wire: Wire) -> str | None:
+    (entry,) = wire.project.sources.values()
+    return entry.files[0].link
+
+
+@pytest.mark.parametrize("form", ["zip", "single"])
+async def test_a_pack_replaces_a_file_only_when_asked_to(tmp_path, form):
+    wire, _ids, _ground = await _packable(tmp_path)
+    target = tmp_path / {"zip": "mine.zip", "single": "mine.coypub"}[form]
+    target.write_bytes(b"my own work")
+    asked = {"path": str(target), "form": form}
+    reply, _blobs, _events = await wire.call("project.pack", asked)
+    assert (reply.type, reply.error.key) == ("err", "reference.pack_exists")
+    assert target.read_bytes() == b"my own work"
+    before = {path.name for path in tmp_path.iterdir()}
+    await wire.ok("project.pack", {**asked, "overwrite": True})
+    assert target.read_bytes()[:2] == {"zip": b"PK", "single": b"SQ"}[form]
+    assert {path.name for path in tmp_path.iterdir()} == before, "nothing half made and no lock stays"
+
+
+async def test_a_failed_pack_leaves_the_file_that_was_there(monkeypatch, tmp_path):
+    wire, _ids, _ground = await _packable(tmp_path)
+    target = tmp_path / "mine.coypub"
+    target.write_bytes(b"my own work")
+    before = {path.name for path in tmp_path.iterdir()}
+    real = coypub.sync_file
+
+    def fails(path):
+        if path.parent == tmp_path:
+            raise OSError(28, "No space left on device")
+        real(path)
+
+    monkeypatch.setattr(coypub, "sync_file", fails)
+    await wire.refused("project.pack", {"path": str(target), "form": "single", "overwrite": True})
+    assert target.read_bytes() == b"my own work"
+    assert {path.name for path in tmp_path.iterdir()} == before
+
+
+async def test_a_pack_never_replaces_the_project_itself_or_one_that_is_open(tmp_path):
+    other = tmp_path / "work" / "colleague.coypub"
+    other.parent.mkdir()
+    colleague = await _new()
+    await colleague.ok("project.save", {"path": str(other)})
+    wire = await _new()
+    own = tmp_path / "work" / "p.coypub"
+    await wire.ok("project.save", {"path": str(own)})
+    held = {path: path.read_bytes() for path in (own, other)}
+    spelled = f"{tmp_path / 'work'}{os.sep}..{os.sep}work{os.sep}p.coypub"
+    for path in (str(other), str(own), spelled):
+        asked = {"path": path, "form": "single", "overwrite": True}
+        message = await wire.refused("project.pack", asked)
+        assert "itself" in message or "open for editing" in message
+    assert {path: path.read_bytes() for path in held} == held
+    await colleague.ok("project.save")
+    await _end()
+    wire = await _new()
+    await wire.ok("project.pack", {"path": str(other), "form": "single", "overwrite": True})
+    assert not other.with_name(f"{other.name}.lock").exists()
+
+
 async def test_the_list_of_a_pack_validates_against_its_documented_schema(tmp_path):
     jsonschema = pytest.importorskip("jsonschema")
     wire, _ids, _ground = await _packable(tmp_path)
@@ -970,6 +1238,11 @@ async def test_the_command_line_lists_checks_and_packs(capsys, tmp_path):
         run, "pack", str(target), "--out", str(pack), "--form", "single"
     )
     assert code == 2
+    pack.write_bytes(b"my own work")
+    code, _out, err = await asyncio.to_thread(run, "pack", str(target), "--out", str(pack))
+    assert code == 2 and "exists" in err and pack.read_bytes() == b"my own work"
+    code, _out, _err = await asyncio.to_thread(run, "pack", str(target), "--out", str(pack), "--overwrite")
+    assert code == 3 and pack.read_bytes()[:2] == b"PK"
     assert target.read_bytes() == saved
 
 
