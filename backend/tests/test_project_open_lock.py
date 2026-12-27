@@ -81,9 +81,9 @@ async def test_the_lock_is_taken_before_the_file_is_read(server_url, tmp_path, m
     seen: list[bool] = []
     real_open = handlers._open_blocking
 
-    def watching(path, store, links_from):
+    def watching(path, *others):
         seen.append(project_lock.lock_path(path).exists())  # the record is taken before the read
-        return real_open(path, store, links_from)
+        return real_open(path, *others)
 
     monkeypatch.setattr(handlers, "_open_blocking", watching)
     async with _session(server_url) as client:
@@ -95,7 +95,7 @@ async def test_the_lock_is_taken_before_the_file_is_read(server_url, tmp_path, m
 async def test_a_failed_read_releases_the_lock_the_open_took(server_url, tmp_path, monkeypatch):
     target = _doc_file(tmp_path, "failed.coypub")
 
-    def refused(path, store, links_from):
+    def refused(path, *_others):
         raise coypub.ProjectFileError("this file cannot be read")
 
     monkeypatch.setattr(handlers, "_open_blocking", refused)
