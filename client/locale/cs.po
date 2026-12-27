@@ -4771,7 +4771,7 @@ msgid "Export drawings…"
 msgstr "Exportovat výkresy…"
 
 msgid "Export envelope…"
-msgstr "Exportovat obálku…"
+msgstr "Export obálky…"
 
 msgid "Export glTF"
 msgstr "Exportovat glTF"

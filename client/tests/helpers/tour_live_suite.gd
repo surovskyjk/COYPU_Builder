@@ -155,6 +155,7 @@ func type_text(text: String) -> void:
 
 
 func press(control: Control) -> void:
+	await _until_still(control)
 	assert_bool(control != null and control.is_visible_in_tree()).append_failure_message("%s is not shown" % control).is_true()
 	if control == null or not control.is_visible_in_tree():
 		return
@@ -162,6 +163,22 @@ func press(control: Control) -> void:
 		await click_at(control.get_global_rect().get_center())
 	else:
 		await _click_dialog(control.get_screen_position() + control.size * 0.5)
+
+
+## The card takes its new place in the frame after a step begins, so a click aimed before that would land where the button was. Waits until `control`
+## keeps its place for three frames, as a user does; one that never rests is clicked where it is.
+func _until_still(control: Control) -> void:
+	var still := 0
+	var at := Rect2()
+	for _i in 120:
+		if control == null or not is_instance_valid(control) or not control.is_visible_in_tree():
+			return
+		var now := control.get_global_rect()
+		still = still + 1 if now == at else 0
+		at = now
+		if still >= 3:
+			return
+		await get_tree().process_frame
 
 
 ## A dialog is a window of its own, so its clicks go the way the system delivers them: at the screen point, where the pointer is warped.

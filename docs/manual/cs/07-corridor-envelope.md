@@ -13,7 +13,7 @@ kterých se koridor dotýká, abyste je mohli importovat jako soubory.
 ## Export obálky z okna aplikace
 
 1. Otevřete projekt s trasou.
-2. Klikněte na **Exportovat obálku…** ve skupině **Koridor** nebo stiskněte `Ctrl+E`.
+2. Klikněte na **Export obálky…** ve skupině **Koridor** nebo stiskněte `Ctrl+E`.
 3. Vyplňte okno **Exportovat obálku koridoru**.
 4. Klikněte na **Exportovat**.
 5. Pokud soubor existuje, okno se zeptá *Tyto soubory už existují: … Nahradit je?* Klikněte na **Nahradit**,
