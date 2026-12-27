@@ -32,7 +32,7 @@ from coypu_protocol import messages
 from coypu_protocol import messages_drainage as wire
 from coypu_protocol.spec import ErrorCode, MessageRef
 from coypu_server import handlers
-from coypu_server.drainage_commands import checked_link, checked_node
+from coypu_server.drainage_commands import checked_link, checked_node, refuse_long
 from coypu_server.drainage_scene import (
     CorridorRead,
     DrainageNetwork,
@@ -230,9 +230,33 @@ def list_work(
     return msgspec.to_builtins(result), {}
 
 
+def _bare_list(
+    parts: tuple[wire.DrainagePartDTO, ...], reads: dict[str, CorridorRead], revision: int
+) -> HandlerResult:
+    """The list of a variant without drainage."""
+    result = wire.DrainageListResult(
+        revision=revision,
+        parts=parts,
+        nodes=(),
+        links=(),
+        systems=(),
+        ditch_ends=_ditch_ends(reads),
+        issues=(),
+        not_checked=(),
+    )
+    return msgspec.to_builtins(result), {}
+
+
 async def handle_drainage_list(session: Session, params: dict[str, Any] | None) -> HandlerResult:
+    """The app asks for it after every change, so a variant without drainage is answered before any corridor,
+    structure or ground is read; the ends of the ditches are read then only where they are asked for."""
     project = handlers._require_project(session)
-    handlers._convert(params, wire.DrainageListParams)
+    req = handlers._convert(params, wire.DrainageListParams)
+    if not has_drainage(project):
+        parts = _part_dtos(project)
+        if not req.ditch_ends:
+            return _bare_list(parts, {}, project.revision)
+        return await handlers._offload(session, _bare_list, parts, corridor_reads(project), project.revision)
     heights = await handlers._structure_heights(session, project)
     network = network_of(project, heights, checked=True)
     held = (_facts(project), _part_dtos(project), corridor_reads(project), project.revision)
@@ -325,6 +349,12 @@ def _previewed(
     links = {}
     for index, raw in enumerate(req.links):
         links[raw.id or f"link {index}"] = checked_link(project, raw, raw.name, held | nodes)[0]
+    placed = held | nodes
+    for row, record in links_of(project):
+        link = record.link
+        moved = link.from_id in nodes or link.to_id in nodes
+        if moved and row.id not in links and link.from_id in placed and link.to_id in placed:
+            refuse_long(project, link, placed[link.from_id], placed[link.to_id])
     return narrowed(network_of(project, heights, nodes=nodes, links=links), nodes, links)
 
 

@@ -42,8 +42,8 @@ class DrainageLevelDTO(msgspec.Struct, frozen=True):
 
 class DrainageNodeSpecDTO(msgspec.Struct, frozen=True):
     """A node: at the station `s` and the offset `y` of the design `alignment_id`, or without one at the plan
-    point (`e`, `n`). `id` names it for the links of the same request: any text for a new node. In
-    `drainage.set_node` it is not read."""
+    point (`e`, `n`), which it then needs. `id` names it for the links of the same request: any text for a new
+    node. In `drainage.set_node` it is not read."""
 
     kind: str  # manhole, inlet, soakaway, outfall or joint
     id: str = ""
@@ -53,8 +53,8 @@ class DrainageNodeSpecDTO(msgspec.Struct, frozen=True):
     alignment_id: str = ""
     s: float = 0.0
     y: float = 0.0
-    e: float = 0.0
-    n: float = 0.0
+    e: float | None = None
+    n: float | None = None
     invert: DrainageLevelDTO = DrainageLevelDTO("absolute")
     top: DrainageLevelDTO = DrainageLevelDTO("surface")
     receives: str = ""  # an outfall: what it runs into, free text
@@ -62,8 +62,8 @@ class DrainageNodeSpecDTO(msgspec.Struct, frozen=True):
 
 class DrainageLinkSpecDTO(msgspec.Struct, frozen=True):
     """A link, in the direction of flow from `from_id` to `to_id`: nodes of the variant or of the same
-    request. `course` is `straight` or `along` (beside the design both nodes stand on); empty for the kind's
-    own."""
+    request. One with a line of its own is at most 10 km long. `course` is `straight` or `along` (beside the
+    design both nodes stand on); empty for the kind's own."""
 
     kind: str  # section_ditch, ditch, channel, drain, pipe or culvert
     from_id: str
@@ -103,13 +103,32 @@ class DrainageSetLinkParams(msgspec.Struct, frozen=True):
     link: DrainageLinkSpecDTO
 
 
+class DrainagePlacedDTO(msgspec.Struct, frozen=True):
+    """Where `drainage.insert_node` put its node, as the history keeps it: its place and its invert, and how
+    many of the link's own points lie before and after it."""
+
+    invert: DrainageLevelDTO
+    alignment_id: str = ""
+    s: float = 0.0
+    y: float = 0.0
+    e: float | None = None
+    n: float | None = None
+    points_before: int = 0
+    points_after: int = 0
+
+
 class DrainageInsertNodeParams(msgspec.Struct, frozen=True):
-    """Split a link `at_m` metres of plan length from its upstream end. Of `node`, the place and the invert
-    are not read: they are the link's own there."""
+    """Split a link at its point nearest to the plan point (`e`, `n`), half a metre from its ends at least, or
+    `at_m` metres of plan length from its upstream end. Of `node`, the place and the invert are not read: they
+    are the link's own there, and the invert is a level of the kind both nodes beside it have. `placed` is
+    what the command writes into the history: given, the link is split there and no corridor is read."""
 
     link_id: str
-    at_m: float
     node: DrainageNodeSpecDTO
+    at_m: float | None = None
+    e: float | None = None
+    n: float | None = None
+    placed: DrainagePlacedDTO | None = None
 
 
 class DrainageInsertNodeResult(msgspec.Struct, frozen=True):
@@ -120,11 +139,25 @@ class DrainageInsertNodeResult(msgspec.Struct, frozen=True):
     revision: int
 
 
+class DrainageFoundDitchDTO(msgspec.Struct, frozen=True):
+    """A stretch of a section's ditch in the direction of flow: the station and the offset of both ends."""
+
+    side: str
+    s_from: float
+    y_from: float
+    s_to: float
+    y_to: float
+
+
 class DrainageFromSectionsParams(msgspec.Struct, frozen=True):
+    """`ditches` is what the command writes into the history, the stretches it found: given, they are taken
+    as they are, no corridor is read, and `side`, `s_from` and `s_to` are not used."""
+
     alignment_id: str
     side: str = ""  # L, R, or empty for both
     s_from: float | None = None
     s_to: float | None = None
+    ditches: tuple[DrainageFoundDitchDTO, ...] | None = None
 
 
 class DrainageDeleteParams(msgspec.Struct, frozen=True):
@@ -145,8 +178,20 @@ class DrainageIdsResult(msgspec.Struct, frozen=True):
     revision: int
 
 
+class DrainageDeleteResult(msgspec.Struct, frozen=True):
+    """`ids` are the rows that are gone. `straightened` are the joined links that no longer pass through the
+    place of the node that went: a pipe has no corner between two nodes."""
+
+    ids: tuple[str, ...]
+    revision: int
+    straightened: tuple[str, ...] = ()
+
+
 class DrainageListParams(msgspec.Struct, frozen=True):
-    pass
+    """`ditch_ends` asks for the ends of the corridors' ditches also in a variant without drainage, which the
+    drawing tool needs for the first path. Without it such a variant is answered at once."""
+
+    ditch_ends: bool = False
 
 
 class DrainagePartDTO(msgspec.Struct, frozen=True):
@@ -356,7 +401,7 @@ DRAINAGE_METHODS: tuple[MethodSpec, ...] = (
         stability=Stability.EXPERIMENTAL,
         mutates=True,
         params=DrainageDeleteParams,
-        result=DrainageIdsResult,
+        result=DrainageDeleteResult,
         errors=_WRITE_ERRORS,
     ),
     MethodSpec(

@@ -3799,8 +3799,11 @@ Split a link by a new node on it, at the link's own place and level there, so th
 | Field | Type | Default |
 |---|---|---|
 | `link_id` | `str` | required |
-| `at_m` | `float` | required |
 | `node` | `DrainageNodeSpecDTO` | required |
+| `at_m` | `float | None` | `None` |
+| `e` | `float | None` | `None` |
+| `n` | `float | None` | `None` |
+| `placed` | `DrainagePlacedDTO | None` | `None` |
 
 **Result**
 
@@ -3826,6 +3829,7 @@ Take the ditches a design's current corridor has into the network: a link for ea
 | `side` | `str` | `''` |
 | `s_from` | `float | None` | `None` |
 | `s_to` | `float | None` | `None` |
+| `ditches` | `tuple[DrainageFoundDitchDTO, ...] | None` | `None` |
 
 **Result**
 
@@ -3855,6 +3859,7 @@ Delete nodes and links. A node that links use is refused, unless they are delete
 |---|---|---|
 | `ids` | `tuple[str, ...]` | required |
 | `revision` | `int` | required |
+| `straightened` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3866,7 +3871,9 @@ The active variant's drainage: nodes with their levels, links with length, gradi
 
 **Params**
 
-No fields.
+| Field | Type | Default |
+|---|---|---|
+| `ditch_ends` | `bool` | `False` |
 
 **Result**
 

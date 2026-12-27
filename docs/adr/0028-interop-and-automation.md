@@ -95,7 +95,8 @@ What exists:
 - **The history as a recipe.** `history.export_recipe {path}` writes the applied history (up to the cursor) as a
   recipe: each entry a step, ids created by earlier entries replaced by symbols, and every embedded source file
   and imported definition written beside it, so the recipe is self-contained. An untracked entry refuses the
-  export with its key.
+  export with its key. A command that reads a result no step makes, such as a built corridor, keeps what it read
+  in the params of its own entry and takes it from there when they are given (T-330).
 - **The canonical dump.** `coypu_document.canonical.dump(project) -> bytes` writes every table as sorted JSON
   lines, leaving out the history and the volatile fields: times, the lock, and the history's origin. Two dumps
   are compared byte for byte.

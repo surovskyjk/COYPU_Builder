@@ -4113,6 +4113,9 @@ msgstr "Smazat výřez…"
 msgid "Delete?"
 msgstr "Smazat?"
 
+msgid "Deleted. %s runs directly between its ends now and no longer passes this point. Undo brings it back."
+msgstr "Smazáno. %s teď vede mezi svými konci přímo a tímto bodem už neprochází. Příkaz Zpět to vrátí."
+
 msgid "Deleted. Undo brings it back."
 msgstr "Smazáno. Příkaz Zpět to vrátí."
 
@@ -16047,6 +16050,10 @@ msgstr "%s  %s – %s"
 msgctxt "a short head of a table's column"
 msgid "Depth [m]"
 msgstr "Hl. [m]"
+
+msgctxt "a short head of a table's column"
+msgid "Fall [‰]"
+msgstr "‰"
 
 msgctxt "a station range"
 msgid "From"
