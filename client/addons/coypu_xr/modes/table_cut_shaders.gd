@@ -77,6 +77,20 @@ static func place(middle: Vector3, way: Vector2, half: Vector2, radius_m: float)
 		RenderingServer.global_shader_parameter_set(SIZE_PARAM, sides)
 
 
+## Makes the shader that a twin of `source` needs, unless there is one, and lets the renderer's threads compile it. Returns whether it made
+## one. A material that first draws with it a few frames later waits for nothing.
+static func prepare(source: Material) -> bool:
+	if source is BaseMaterial3D:
+		var before := _standard.size()
+		_standard_shader(source).get_rid()
+		return _standard.size() > before
+	var own := (source as ShaderMaterial).shader if source is ShaderMaterial else null
+	if own == null or _variants.has(own.get_instance_id()) or own.get_mode() != Shader.MODE_SPATIAL:
+		return false
+	variant_of(own).get_rid()
+	return true
+
+
 ## The variant of `shader` with the cut, made once and kept; it follows a change of the shader's code.
 static func variant_of(shader: Shader) -> Shader:
 	var id := shader.get_instance_id()
@@ -185,16 +199,20 @@ static func _names_of(shader: Shader) -> Array:
 
 ## A material that draws as `source` does, with the cut. [method copy_values] takes its values over again.
 static func standard(source: BaseMaterial3D) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = _standard_shader(source)
+	copy_values(source, made)
+	return made
+
+
+static func _standard_shader(source: BaseMaterial3D) -> Shader:
 	register()
 	var code := standard_code(source)
 	if not _standard.has(code):
 		var shader := Shader.new()
 		shader.code = with_cut(code)
 		_standard[code] = shader
-	var made := ShaderMaterial.new()
-	made.shader = _standard[code]
-	copy_values(source, made)
-	return made
+	return _standard[code]
 
 
 ## The shader of a standard material with the properties `source` uses, without the cut.

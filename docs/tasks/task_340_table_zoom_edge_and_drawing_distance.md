@@ -153,6 +153,11 @@ Repairs of 2026-12-27, after the review.
   than 128 parts that show, 128 a frame are watched for another mesh or material; all are after a change of the look or the layers. Measured on
   the PC with 1 500 parts, the model moving, other work running: median 0.9 to 1.3 ms at 1:500 and 0.9 to 1.4 ms at 1:5 000, where all show; before
   3.0 and 9.4 ms. The test had not moved the model.
+- **Opening the table** cost one frame of 1.0 s in scenario 1, and 0.14 s without the cut. Most of it was the renderer compiling: 18 shaders
+  with the cut, and the shader of the table's box, which had cost those 0.14 s too. Now both are made ahead while VR is in another mode, a shader
+  every tenth frame at most (`XrTableCutWarmup`, about 0.06 ms in a frame); nothing is made while VR is off. The rest is spread: up to 9 ms a
+  frame, under the black of the walk's jump, and the model shows whole after about 20 frames. A small scene opens at once, without the black.
+  Opened in the first seconds of VR, before the shaders are ready, the black lasts longer.
 - **The limits of the parts** count from the place the 3D view looks at, up to each part's own limit: at Near and Medium the track stays as far
   out as at Far, which is 3 km from the eye, as before this task. The way to that place counts in steps of a quarter.
 - **What is loaded stays** at the table within the user's distance, or 0.6 m of the room beyond the edge where that is more; nearer, the caches'
