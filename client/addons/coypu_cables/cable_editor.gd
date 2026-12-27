@@ -350,6 +350,26 @@ func select_cable(id: String) -> void:
 	Session.selection().select(SelectionState.KIND_CABLE, id)
 
 
+## The cable or the route that `ids`, the objects of an issue, name: the last of them that is in the project, or "".
+func element_in(ids: Array) -> String:
+	for index in range(ids.size() - 1, -1, -1):
+		for kind: String in ["cables", "routes"]:
+			for row: Dictionary in _listed.get(kind, []):
+				if String(row["id"]) == String(ids[index]):
+					return String(ids[index])
+	return ""
+
+
+## Where the route `id`, or that of the cable `id`, is drawn: `{at, size_m}`, or empty when nothing of it is.
+func place_of(id: String) -> Dictionary:
+	var route_id := id
+	for row: Dictionary in _listed.get("cables", []):
+		if String(row["id"]) == id:
+			route_id = String(row["cable"]["route_id"])
+	var box := _meshes.bounds_of(route_id)
+	return {"at": Origin.render_to_base(box.get_center()), "size_m": box.get_longest_axis_size()} if box.has_surface() else {}
+
+
 ## Coroutine. Deletes a route with its cables, or a cable.
 func delete_cable(id: String) -> void:
 	var envelope: IpcEnvelope = await _send("cable.delete", {"ids": [id]})
@@ -414,6 +434,13 @@ func _show_underground() -> void:
 		if String(layer.get("layer_id", "")) == CableMeshes.LAYER_ID:
 			on = bool(layer.get("visible", false))
 	_meshes.set_underground(on or Session.view().mode() == ViewState.XRAY)
+
+
+## Whether the view is taken inside the train. The meshes and the tool's line, drawn without a depth test, are left out there; the layer
+## keeps its state.
+func set_inside_train(inside: bool) -> void:
+	_meshes.set_inside_train(inside)
+	_tool.visible = _tool.is_active() and not inside
 
 
 func _on_project_changed(_info: Variant = null) -> void:

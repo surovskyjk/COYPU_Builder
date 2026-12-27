@@ -679,6 +679,15 @@ static func issue_objects(item: Dictionary) -> Array[String]:
 	return out
 
 
+## The name of the element of the drainage or of the cable an issue is about, as its arguments give it; "" for any other issue.
+static func element_name(item: Dictionary) -> String:
+	var args: Dictionary = item.get("args", {}) if item.get("args") is Dictionary else {}
+	var check := String(item.get("check", ""))
+	if DrainageChecks.is_drainage(check):
+		return String(args.get("name", ""))
+	return String(args.get("cable", args.get("route", ""))) if CableChecks.is_cable(check) else ""
+
+
 ## The sentence of an issue, from its key and its arguments (ADR 0019): the client's own translatable template of each check key,
 ## filled through Fmt. A key the client does not know shows the backend's English. No English is ever parsed.
 static func sentence(item: Dictionary) -> String:

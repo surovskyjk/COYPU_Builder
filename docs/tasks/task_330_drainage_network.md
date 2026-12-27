@@ -141,5 +141,11 @@ What a review of the merged change found, and how it is now.
    the cable route, Add label, and a drawing's Make a design from a line and Move by points).
 10. **The numbers of the card and the Inspector** follow the language (`NumberField.in_language`, set by `CableForm.number`, so the cables' too). A comma and a
     point can both be typed.
+11. **Inside the train nothing buried is drawn**, on the desktop and in VR, also for the cables (`BuriedWiring`, `set_inside_train`): it has no depth
+    test, so it lay over the desk and the walls. The layer keeps its state, and the view in front of the train keeps the pipes.
+12. **Go to on an issue** of the drainage selects and frames its node or link, on a track or off it; one of a cable selects the cable or its route. The
+    issue's second line begins with the element's name.
+13. **The app and the check report name the drainage's checks alike**, in both languages (`test_check_names.py`).
+14. **The table scrolls once** to the row chosen last when the choice changes several times in one frame.
 
 The IFC export did name the drainage it leaves out, as `ifc.unmapped`; a test holds it to that.

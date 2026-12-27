@@ -403,6 +403,71 @@ func test_a_ray_picks_one_element_of_a_group_and_the_selection_is_marked() -> vo
 	assert_dict(editor.meshes().pick_ray(Vector3(300.2, 10.0, 0.2), down)).is_empty()
 
 
+## Inside the train nothing without a depth test is drawn, whatever asks for it, and it is as it was after it; the layer is left alone.
+func test_inside_the_train_nothing_buried_is_drawn_and_the_layer_keeps_its_state() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	var meshes := editor.meshes()
+	editor.select_element("k-1")
+	var overlays := func() -> Array:
+		return meshes.find_children("*", "MeshInstance3D", true, false).filter(func(node: MeshInstance3D) -> bool:
+			return (node.material_override as StandardMaterial3D).no_depth_test and node.is_visible_in_tree())
+	Session.layers().set_visible(DrainageMeshes.LAYER_ID, true)
+	var drawn: int = overlays.call().size()
+	assert_int(drawn).is_greater(2)
+	editor.set_inside_train(true)
+	assert_array(overlays.call()).is_empty()
+	assert_bool((meshes.get_node("Above") as Node3D).is_visible_in_tree()).is_true()
+	Session.view().set_mode(ViewState.XRAY)
+	await editor.refresh()
+	assert_array(overlays.call()).override_failure_message("a refresh or X-ray brought it back").is_empty()
+	Session.view().set_mode(ViewState.REALISTIC)
+	assert_bool(_layer_on()).is_true()
+	editor.set_inside_train(false)
+	assert_int(overlays.call().size()).is_equal(drawn)
+	editor.set_inside_train(true)
+	Session.layers().set_visible(DrainageMeshes.LAYER_ID, false)
+	editor.set_inside_train(false)
+	assert_bool(meshes.underground_shown()).override_failure_message("switched off meanwhile").is_false()
+	await editor.start_drawing()
+	assert_bool(editor.tool().visible).is_true()
+	editor.set_inside_train(true)
+	assert_bool(editor.tool().visible).is_false()
+	editor.set_inside_train(false)
+	assert_bool(editor.tool().visible).is_true()
+	editor.tool().cancel()
+	editor.set_inside_train(false)
+	assert_bool(editor.tool().visible).is_false()
+
+
+static func _layer_on() -> bool:
+	return Session.layers().layers().any(func(layer: Dictionary) -> bool: return layer["layer_id"] == DrainageMeshes.LAYER_ID and bool(layer["visible"]))
+
+
+## An issue names a design, a link or a node: the element is the last of them the network has. A node without a place is looked for where
+## its links go on.
+func test_the_element_of_an_issue_and_its_place() -> void:
+	var editor := _editor()
+	var list := _list()
+	list["nodes"].append(_node("n-4", "MH4", "manhole", 0.0, null).merged({"e": null, "n": null, "reason": "lost_track"}, true))
+	list["nodes"].append(_node("n-5", "MH5", "manhole", 0.0, null).merged({"e": null, "n": null, "reason": "lost_track"}, true))
+	list["links"].append(_link("k-4", "P4", "n-2", "n-4", null))
+	editor.set_request_override(func(method: String, params: Dictionary) -> IpcEnvelope:
+		return ChecksFakes.envelope("res", list) if method == "drainage.list" else _request(method, params))
+	await editor.refresh()
+	assert_str(editor.element_in([DESIGN, "k-2"])).is_equal("k-2")
+	assert_str(editor.element_in(["n-4"])).is_equal("n-4")
+	assert_str(editor.element_in([DESIGN, "gone"])).is_empty()
+	var link := editor.place_of("k-1")
+	assert_float(float(link["size_m"])).is_equal_approx(50.0, 0.01)
+	var middle := Origin.to_base64(125.0, 3.5, 199.5)
+	assert_float(Origin.length64(Origin.diff64(link["at"], middle))).is_less(0.01)
+	var second := Origin.to_base64(150.0, 3.5, 199.5)
+	for id: String in ["n-2", "n-4", "k-4"]:
+		assert_float(Origin.length64(Origin.diff64(editor.place_of(id)["at"], second))).override_failure_message(id).is_less(0.01)
+	assert_dict(editor.place_of("n-5")).is_empty()
+
+
 func test_the_network_is_drawn_as_far_as_the_drawing_distance_lets_it() -> void:
 	DrawDistance.reset()
 	var editor := _editor()
@@ -716,6 +781,57 @@ func test_the_panel_scrolls_to_the_row_that_is_chosen_and_under_the_wheel() -> v
 	wheel.global_position = wheel.position
 	get_viewport().push_input(wheel)
 	assert_int(scroll.scroll_vertical).is_less(there)
+
+
+## A choice that goes to another row and back within one frame scrolls once, to the row chosen last.
+func test_three_choices_in_one_frame_scroll_once_to_the_last() -> void:
+	_many = true
+	var editor := await _docked_table(&"engineering")
+	var scroll := editor._table_dock.scroll()
+	var table := editor.table()
+	for id: String in ["m-11", "k-1", "m-11"]:
+		table.select(id)
+	assert_int(_waiting(table)).is_equal(1)
+	for index in 3:
+		await get_tree().process_frame
+	assert_int(_waiting(table)).is_equal(0)
+	var tree := table.find_child("Nodes", true, false) as Tree
+	var row := tree.get_item_area_rect(table.item_of("m-11"))
+	assert_float(tree.global_position.y + row.position.y - scroll.global_position.y).is_between(0.0, scroll.size.y - row.size.y)
+
+
+## A table that leaves the tree, or is freed, before the frame ends neither scrolls nor fails, and scrolls again once it is back.
+func test_a_table_that_leaves_the_tree_before_it_scrolls_is_safe() -> void:
+	_many = true
+	var scroll: ScrollContainer = auto_free(ScrollContainer.new())
+	scroll.size = Vector2(900.0, 200.0)
+	add_child(scroll)
+	var table := DrainageTable.new()
+	scroll.add_child(table)
+	table.show_list(_list())
+	for index in 3:
+		await get_tree().process_frame
+	table.select("m-11")
+	remove_child(scroll)
+	for index in 2:
+		await get_tree().process_frame
+	assert_int(_waiting(table)).is_equal(0)
+	assert_int(scroll.scroll_vertical).is_equal(0)
+	add_child(scroll)
+	for index in 2:
+		await get_tree().process_frame
+	table.select("m-10")
+	for index in 2:
+		await get_tree().process_frame
+	assert_int(scroll.scroll_vertical).is_greater(0)
+	table.select("k-1")
+	table.free()
+	await get_tree().process_frame
+
+
+## How many scrolls of `table` wait for the next frame.
+func _waiting(table: DrainageTable) -> int:
+	return get_tree().process_frame.get_connections().filter(func(link: Dictionary) -> bool: return (link["callable"] as Callable).get_object() == table).size()
 
 
 ## 200 links and their nodes are listed again after every change, all their rows laid out.
