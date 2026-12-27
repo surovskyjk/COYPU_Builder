@@ -160,6 +160,9 @@ Decision 4 is replaced by §3 here.
     pass too; what lies wholly outside is hidden, and the pointer's ray counts only over the table. A new spatial
     shader needs nothing for it: its variant is made from its code. A pattern that takes its size from the world
     includes `drawn_place.gdshaderinc`, so that it is scaled down with the model.
+  - Opening the table takes the scene up for the cut over some frames, under the black of the walk's jump, and the model
+    then shows whole. What the renderer must compile for it is prepared a little a frame while VR is in another mode, and
+    never while VR is off.
   - The cut sides of the ground are read from the tiles and meshes that are drawn, on a worker thread. They are a
     display, as the pointing collision is: nothing of them goes back to the backend.
 - **Measuring**: two points picked by the ray. The panel shows the distance and its horizontal and vertical

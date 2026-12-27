@@ -224,12 +224,73 @@ func test_the_panel_changes_the_distance_the_scale_and_the_edge() -> void:
 	assert_int(_settings.draw_distance_m(DrawDistance.WALK)).is_equal(DrawDistance.NEAR_M)
 
 
+## Opening the table on a long line never stops the picture: no frame of it takes long, the view is covered until the model shows whole, and
+## then it clears.
+func test_no_frame_of_the_opening_is_long() -> void:
+	for index in 3000:
+		_box(-600.0 + 40.0 * (index % 30), -1800.0 + 36.0 * floorf(index / 30.0), 8.0)
+	var many := Node3D.new()  # an object of many drawn nodes
+	_world.add_child(many)
+	Origin.place(many, PackedFloat64Array(_FOCUS))
+	for index in 1200:
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = BoxMesh.new()
+		drawn.position = Vector3(0.05 * index, 0.0, 0.0)
+		many.add_child(drawn)
+	var start := Time.get_ticks_usec()
+	_rig().set_mode(XrRig.Mode.TABLE)
+	var samples: Array[float] = [(Time.get_ticks_usec() - start) / 1000.0]
+	assert_bool(_table().cut().is_opening()).is_true()
+	while _table().cut().is_opening() and samples.size() < 1000:
+		assert_float(_rig().fade()).append_failure_message("the model is not seen uncut").is_equal(1.0)
+		start = Time.get_ticks_usec()
+		_advance(1)
+		samples.append((Time.get_ticks_usec() - start) / 1000.0)
+	_advance(20)
+	assert_float(_rig().fade()).is_equal(0.0)
+	var longest: float = samples.max()
+	print("opening of 4200 drawn nodes: %d frames, the first %.1f ms, the longest %.1f ms" % [samples.size(), samples[0], longest])
+	assert_float(longest).is_less(TimingBudget.scaled(self, 40.0))
+	assert_int(_table().hidden_count()).is_greater(1000)
+
+
+## The table's box is there, hidden, before the table is opened, so that the renderer has compiled for it.
+func test_the_box_is_made_ahead_and_hidden() -> void:
+	assert_object(_table().table_node()).is_null()
+	_advance(1)
+	assert_object(_table().table_node()).is_not_null()
+	assert_bool(_table().table_node().visible).is_false()
+	_rig().set_mode(XrRig.Mode.TABLE)
+	assert_bool(_table().table_node().visible).is_true()
+
+
+## Leaving while the table opens, or switching the edge off, leaves nothing black.
+func test_leaving_while_the_table_opens_clears_the_view() -> void:
+	for index in 1500:
+		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(1.0)
+	_rig().set_mode(XrRig.Mode.NONE)
+	assert_float(_rig().fade()).is_equal(0.0)
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(1.0)
+	_settings.set_xr_flag(&"table_edge", false)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(0.0)
+
+
 ## The main thread's part of the cut stays small with as many parts as a long line has, while the model moves.
 func test_the_cut_of_many_parts_is_cheap() -> void:
 	for index in 1500:
 		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
-	_advance(2)
+	for frame in 1000:
+		if not _table().cut().is_opening():
+			break
+		_advance(1)
+	assert_bool(_table().cut().is_opening()).is_false()
 	_time_the_cut("at 1 : 500, where many cross the edge", 10)
 	_table().set_denominator(_rig(), 5000.0)
 	_advance(2)
