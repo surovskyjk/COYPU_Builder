@@ -30,6 +30,7 @@ func run(block: Dictionary) -> void:
 	var map := _wiring.card().map()
 	map.set_width_m(float(block["width_m"]))
 	for preset: StringName in [&"engineering", &"sandbox"]:
+		cameras.set_mode(CameraManager.Mode.ORBIT)  # the cab is entered in the style, as its first look depends on the panels
 		_shell.apply_preset(preset)
 		_wiring.navigation().set_turning(preset == &"sandbox")
 		cameras.set_mode(CameraManager.Mode.CAB)
@@ -38,7 +39,9 @@ func run(block: Dictionary) -> void:
 		await _shot("navigation_cab_open_%s" % preset)
 		_check_figures("navigation_cab_open_%s" % preset, true)
 		_wiring.card().close()
+	cameras.set_mode(CameraManager.Mode.ORBIT)
 	_shell.apply_preset(&"engineering")
+	cameras.set_mode(CameraManager.Mode.CAB)
 	await _shot_stale()
 	_wiring.navigation().set_turning(false)
 	map.set_width_m(4000.0)
@@ -112,7 +115,7 @@ func _run_vr(block: Dictionary) -> void:
 
 ## The desk while its run is older than the project.
 func _shot_stale() -> void:
-	var summary := DrivenLine.summary_of(_main.playback().run_id())
+	var summary := DrivenLine.summary_of(_main.playback().run_table().run_id())
 	var before: Variant = summary.get("stale", false)
 	summary["stale"] = true
 	await _shot("navigation_cab_stale")
