@@ -151,7 +151,7 @@ func test_the_test_button() -> void:
 	var pid := _helper.probe().pid()
 	assert_bool(OS.is_process_running(pid)).is_true()
 	_helper.dialog().hide()
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(preload("res://tests/unit/test_headset_probe.gd")._is_gone(pid)).is_true()
 
 
 ## Each answer reads the PC again, since the test may have started the runtime. Check again drops an answer that has aged.

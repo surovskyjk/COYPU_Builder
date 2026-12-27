@@ -24,6 +24,10 @@ the root after the run. `--order default|reverse|shuffle` sets the order of the 
 is not given). The suites are listed by their `test_*.gd` files, sorted by path, before the order is applied.
 `--fail-fast` restores gdUnit4's default of ending a suite file at its first failed case: by default every
 case of a file runs and is reported (`-c`), so one failure does not hide the others (F111).
+`--silence-limit MINUTES` and `--run-limit MINUTES` set the two hang guards (T-341): no output for
+`SILENCE_LIMIT_MIN` minutes, or a run of `RUN_LIMIT_MIN` minutes in all. The longest quiet test takes about a
+minute, and a whole run about half an hour. When a guard strikes, the runner ends Godot and every process this
+run started, says which guard it was and which test was running, and exits with `EXIT_HUNG`.
 Every other argument goes to gdUnit4's command line; `--ignoreHeadlessMode` is added for you. A leading
 `--` is dropped, so `-- -a tests` works too.
 The Godot binary is `$GODOT`, else `tools/godot/Godot_v4.7.2-stable_win64_console.exe`, else `godot` on PATH.
@@ -41,19 +45,22 @@ select that suite builds nothing. A failure is reported as the smoke builds' is.
 The exit code is gdUnit4's. The output is streamed as it arrives, and gdUnit4's Overall Summary is printed
 again at the end, with the wall time and the root. Exit code 2 means the suite could not be started, or that
 gdUnit4 ran no tests (no Overall Summary, or 0 test cases): the runner then fails rather than pass an empty
-run.
+run. Exit code 124 (`EXIT_HUNG`) means a hang guard ended the run.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import queue
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -76,8 +83,13 @@ PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "http
 NO_PROXY_VARIABLES = ("NO_PROXY", "no_proxy")
 LOOPBACK_HOSTS = "localhost,127.0.0.1,::1"
 EXIT_NOT_STARTED = 2
+EXIT_HUNG = 124  # as `timeout` gives it; none of gdUnit4's own codes
+SILENCE_LIMIT_MIN = 20.0
+RUN_LIMIT_MIN = 150.0
+KILL_WAIT_S = 20.0
 SUMMARY_HEADER = "Overall Summary:"
 ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+TEST_LINE = re.compile(r"(res://\S+\.gd) > (.+?) ([A-Z]{4,})\b")
 BACKEND = REPO_ROOT / "backend"
 SMOKE_RECIPE = BACKEND / "tests" / "fixtures" / "recipes" / "kralupy_smoke" / "recipe.yaml"
 SMOKE_SUITE = "tests/integration/test_vr_markup_bcf.gd"
@@ -311,8 +323,115 @@ def remove_root(root: Path) -> bool:
     return False
 
 
-def run_suite(command: Sequence[str], env: Mapping[str, str]) -> tuple[int, bytes]:
-    """Runs the command with stdin closed, streams its output, and returns (exit code, all output)."""
+class SuiteHung(Exception):
+    """A hang guard ended the run: the one for the whole run, or else the one for silence. `output` is what
+    had been written until then."""
+
+    def __init__(self, whole_run: bool, output: bytes) -> None:
+        super().__init__()
+        self.whole_run = whole_run
+        self.output = output
+
+
+class _WindowsJob:
+    """A Windows job object. It holds a process and everything that process starts from then on, so a backend
+    whose starter has ended is found too. It is made before the process, which it takes in at once."""
+
+    def __init__(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+
+        api = ctypes.WinDLL("kernel32", use_last_error=True)
+        api.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+        api.CreateJobObjectW.restype = wintypes.HANDLE
+        api.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        api.OpenProcess.restype = wintypes.HANDLE
+        api.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        api.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        api.CloseHandle.argtypes = [wintypes.HANDLE]
+        self._api = api
+        self._job = api.CreateJobObjectW(None, None)
+
+    def hold(self, pid: int) -> None:
+        set_quota_and_terminate = 0x0100 | 0x0001
+        process = self._api.OpenProcess(set_quota_and_terminate, False, pid)
+        if process:
+            self._api.AssignProcessToJobObject(self._job, process)
+            self._api.CloseHandle(process)
+
+    def terminate(self) -> None:
+        self._api.TerminateJobObject(self._job, EXIT_HUNG)
+
+    def close(self) -> None:
+        if self._job:
+            self._api.CloseHandle(self._job)
+            self._job = None
+
+
+def _posix_run_pids(root_pid: int | None, home: str) -> set[int]:
+    """The processes of this run: those that descend from `root_pid` (None once it has ended, since its number
+    may be another's by then), and those whose environment names this run's own `COYPU_BUILDER_HOME`, which
+    finds a backend whose starter has already ended (Linux)."""
+    listed = subprocess.run(
+        ["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, timeout=KILL_WAIT_S, check=False
+    )
+    children: dict[int, list[int]] = {}
+    for line in listed.stdout.splitlines():
+        pid, parent = (int(word) for word in line.split())
+        children.setdefault(parent, []).append(pid)
+    found: set[int] = set()
+    waiting = [] if root_pid is None else [root_pid]
+    while waiting:
+        pid = waiting.pop()
+        found.add(pid)
+        waiting += children.get(pid, [])
+    mark = f"{HOME_VARIABLE}={home}".encode()
+    for entry in Path("/proc").glob("[0-9]*/environ") if home else ():
+        try:
+            if mark in entry.read_bytes().split(b"\0"):
+                found.add(int(entry.parent.name))
+        except OSError:  # ended meanwhile, or another user's
+            continue
+    return found - {os.getpid()}
+
+
+def _end_run(proc: subprocess.Popen[bytes], job: _WindowsJob | None, home: str) -> None:
+    """Ends Godot and every process this run started, and nothing else."""
+    if sys.platform == "win32":
+        if proc.poll() is None:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                timeout=KILL_WAIT_S,
+                check=False,
+            )
+        if job is not None:
+            job.terminate()
+    else:
+        for _ in range(3):  # a process may start another between the listing and its end
+            alive = _posix_run_pids(proc.pid if proc.poll() is None else None, home)
+            if not alive:
+                break
+            for pid in alive:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            time.sleep(0.2)
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait(KILL_WAIT_S)
+
+
+def run_suite(
+    command: Sequence[str],
+    env: Mapping[str, str],
+    silence_s: float = SILENCE_LIMIT_MIN * 60.0,
+    limit_s: float = RUN_LIMIT_MIN * 60.0,
+) -> tuple[int, bytes]:
+    """Runs the command with stdin closed, streams its output, and returns (exit code, all output). Raises
+    `SuiteHung`, with the run's processes ended, after `silence_s` without output or `limit_s` in all."""
+    job = _WindowsJob() if sys.platform == "win32" else None
     proc = subprocess.Popen(
         list(command),
         cwd=str(REPO_ROOT),
@@ -321,18 +440,53 @@ def run_suite(command: Sequence[str], env: Mapping[str, str]) -> tuple[int, byte
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    chunks: list[bytes] = []
-    try:
+    if job is not None:
+        job.hold(proc.pid)
+    arrived: queue.SimpleQueue[bytes] = queue.SimpleQueue()
+
+    def read() -> None:
         assert proc.stdout is not None
-        for raw in proc.stdout:
-            chunks.append(raw)
-            sys.stdout.buffer.write(raw)
-            sys.stdout.buffer.flush()
-        return proc.wait(), b"".join(chunks)
+        while chunk := proc.stdout.read1(65536):
+            arrived.put(chunk)
+        arrived.put(b"")
+
+    chunks: list[bytes] = []
+    started = last = time.monotonic()
+
+    def left() -> float:
+        return min(last + silence_s, started + limit_s) - time.monotonic()
+
+    try:
+        threading.Thread(target=read, daemon=True).start()
+        try:
+            while chunk := arrived.get(timeout=max(left(), 0.0)):
+                last = time.monotonic()
+                chunks.append(chunk)
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            return proc.wait(max(left(), 0.0)), b"".join(chunks)
+        except (queue.Empty, subprocess.TimeoutExpired):
+            _end_run(proc, job, env.get(HOME_VARIABLE, ""))
+            raise SuiteHung(started + limit_s <= last + silence_s, b"".join(chunks)) from None
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
+        if job is not None:
+            job.close()
+
+
+def running_test(output: bytes) -> str:
+    """The test that had started and not ended when `output` stopped, in words."""
+    last = None
+    for raw in output.splitlines():
+        last = TEST_LINE.search(_plain(raw)) or last
+    if last is None:
+        return "no test had started"
+    suite, name, state = last.groups()
+    if state == "STARTED":
+        return f"the running test was {suite} > {name}"
+    return f"no test was running; the last one was {suite} > {name} ({state})"
 
 
 def _plain(raw: bytes) -> str:
@@ -362,6 +516,13 @@ def say(text: str) -> None:
     print(text.encode(encoding, errors="replace").decode(encoding, errors="replace"), flush=True)
 
 
+def _minutes(text: str) -> float:
+    value = float(text)
+    if not 0.0 < value < float("inf"):
+        raise argparse.ArgumentTypeError("a limit is a positive number of minutes")
+    return value
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run the client gdUnit4 suites in an isolated per-run root.", allow_abbrev=False
@@ -374,6 +535,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=None, help="the seed of --order shuffle")
     parser.add_argument(
         "--fail-fast", action="store_true", help="end a suite file at its first failed case, as gdUnit4 does"
+    )
+    parser.add_argument(
+        "--silence-limit",
+        type=_minutes,
+        default=SILENCE_LIMIT_MIN,
+        metavar="MINUTES",
+        help="end the run after this long without output (default: %(default)g)",
+    )
+    parser.add_argument(
+        "--run-limit",
+        type=_minutes,
+        default=RUN_LIMIT_MIN,
+        metavar="MINUTES",
+        help="end the run after this long in all (default: %(default)g)",
     )
     options, gdunit_args = parser.parse_known_args(argv)
     if gdunit_args[:1] == ["--"]:
@@ -420,8 +595,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 env[SCENARIO_1_VARIABLE] = str(folder)
                 say(f"run_client_tests: {SCENARIO_1_VARIABLE}={folder} ({time.monotonic() - built:.1f} s)")
-        code, output = run_suite(gdunit_command(godot, gdunit_args, root / "reports"), env)
+        code, output = run_suite(
+            gdunit_command(godot, gdunit_args, root / "reports"),
+            env,
+            silence_s=options.silence_limit * 60.0,
+            limit_s=options.run_limit * 60.0 - (time.monotonic() - started),
+        )
         ran = True
+    except SuiteHung as hung:
+        code, output = EXIT_HUNG, hung.output
+        guard = (
+            f"the run was not over after {options.run_limit:g} min (--run-limit)"
+            if hung.whole_run
+            else f"no output for {options.silence_limit:g} min (--silence-limit)"
+        )
+        say(f"\nrun_client_tests: HUNG: {guard}; {running_test(output)}. Godot and its backends were ended.")
     except OSError as exc:
         say(f"run_client_tests: could not start Godot: {exc}")
     finally:
