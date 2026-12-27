@@ -62,7 +62,7 @@
             "enum": ["ditch", "channel", "pipe", "drain", "manhole", "inlet", "soakaway", "outfall"]
           },
           "name": {"type": "string", "minLength": 1},
-          "material": {"type": "string"},
+          "material": {"type": "string", "minLength": 1},
           "parameters": {"$ref": "#/$defs/parameters"}
         }
       }
@@ -74,8 +74,11 @@
         "type": "object",
         "required": ["token", "outlet_id", "node_ids", "link_ids"],
         "properties": {
-          "token": {"$ref": "#/$defs/sha256"},
-          "outlet_id": {"$ref": "#/$defs/uuid"},
+          "token": {"$ref": "#/$defs/token"},
+          "outlet_id": {
+            "description": "The system's name: the first by text of its outlets, which can be several.",
+            "$ref": "#/$defs/uuid"
+          },
           "node_ids": {
             "type": "array",
             "minItems": 2,
@@ -142,7 +145,11 @@
           "length_m": {"type": "number", "exclusiveMinimum": 0},
           "invert_from": {"type": "number"},
           "invert_to": {"type": "number"},
-          "material": {"type": "string", "minLength": 1},
+          "material": {
+            "description": "The name to look up in the case's roughness, never empty.",
+            "type": "string",
+            "minLength": 1
+          },
           "profile": {"$ref": "#/$defs/profile"},
           "inflow_per_m": {"type": "boolean"}
         }
@@ -191,6 +198,11 @@
     "link_id": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"$ref": "#/$defs/piece_id"}]},
     "node_id": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"$ref": "#/$defs/cut_id"}]},
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "token": {
+      "description": "Opaque to a calculation: copy it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(-[0-9a-f]{64}){3}$"
+    },
     "parameters": {"type": "object", "additionalProperties": {"type": "number"}},
     "profile": {
       "oneOf": [

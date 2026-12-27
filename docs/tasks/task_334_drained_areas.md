@@ -42,11 +42,11 @@ the client's *Drained areas* layer, dialog and table; `drainage.md`, `sections.m
 
    `path_m` and `drop_m` are the longest way of the water to the receiver and its fall. An area whose cells touch the box's or the terrain's edge has `cut_off`.
    `drainage.areas_scene` gives the coloured drape by tiles. After an edit the held result is shown as out of date until it is run again.
-6. **The case** `coypu/drainage_case/1`, embedded under the kind `drainage_case`, active by the setting `drainage.case` (kind `sha256`). Its whole schema is defined here; Builder reads only `runoff`:
+6. **The case** `coypu/drainage_case/1`, embedded under the kind `drainage_case`, active by the setting `drainage.case` (kind `sha256`). Its shape is `shared/exchange/drainage/case_1.schema.json`, which COYPU Designer reads too (T-336), and the loader's schema agrees with it; a file the user writes may be refused for an unknown key as well. An empty `rainfall` means that none has been entered. Builder reads only `runoff`:
 
        schema, name, title, method: str, settings: {name: number|text}, return_period_years,
        rainfall: [{duration_min, intensity_l_s_ha}]   # durations rising
-       runoff: {class: 0..1}, roughness: {material: n in s/m^(1/3)}, entry_time_min, drain_inflow_l_s_m, sources
+       runoff: {class: 0..1}, roughness: {material, or a link's kind where it has none: n in s/m^(1/3)}, entry_time_min, drain_inflow_l_s_m, sources
 
    **Where to find rainfall values.** `coypu/rainfall_sources/1`, one catalogue file: `{title, publisher, area, gives, url, note, checked}` for each source, texts in English and Czech. The dialog lists those of the
    project's country first, then the rest. A click opens the page in the system's browser (https addresses of the shipped file only); *Use as the source* writes title, address and date into the case's `sources`. Nothing is fetched and
@@ -68,7 +68,7 @@ the client's *Drained areas* layer, dialog and table; `drainage.md`, `sections.m
 
 - The parts and the rest add up to the box within 1e-6 of it. Surface models are never used as ground.
 - `kernel` and `design` take scipy, which they may use already; no new dependency.
-- Nothing computed is stored in the project. Runs with the same input are identical to the bit.
+- Nothing computed is stored in the project, so after it is opened there are no areas until they are run. Runs with the same input are identical to the bit, after a save and a reopen too: T-336 tells by this whether a result still fits.
 
 ## Acceptance criteria
 

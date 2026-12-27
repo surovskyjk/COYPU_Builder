@@ -157,13 +157,15 @@ holds no code yet, and a designer sizes pipes while drawing them. So:
   messages; and proposals of another part.
 
 **The fingerprint** says whether a result is still true.
-- Builder writes one token for each system: the SHA-256 of that system's part of the request, the case and the
-  limits, with lengths rounded to 1 mm and areas to 0.01 m² first, so the last bit of a float changes nothing.
+- Builder writes one token for each system: a SHA-256 each of the case, the limits, that system's nodes and links, and
+  its areas, with lengths rounded to 1 mm and areas to 0.01 m² first, so the last bit of a float changes nothing.
 - Designer copies the token into the result and never computes one, so two languages need not agree on a hash.
 - The token covers a whole system, not one pipe. A change downstream can raise the water upstream, so a finer token
   would call a wrong value current.
 - A result whose token differs from the present one is shown as out of date, with its numbers marked, in every view,
   sheet and report. It is never used by a check.
+- Corridors and areas are not saved, so after a project is opened the state is not known until they are computed. It is
+  then shown so, and no check uses the result.
 
 **The result is stored** as an entity of the variant, by an undoable command, because Builder cannot make it again.
 It is data from outside: its size, ids and numbers are checked before anything is written. **A proposal changes
@@ -180,7 +182,7 @@ A result alone does not say which file it was calculated in, nor whether that fi
 
   | Question | Compared | Answers |
   |---|---|---|
-  | Does the result still fit the design? | the system's token | current, out of date, none |
+  | Does the result still fit the design? | the system's token | current, out of date, not known, none |
   | Is it the calculation's last word? | the file's hash in the result with the file now | same, changed since, missing, not checked |
 
 - **The other direction**: the request carries the ids of the project and the variant, and Designer keeps them with
