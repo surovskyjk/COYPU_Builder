@@ -52,5 +52,5 @@ A name that DXF does not allow, two colours for one name, and a colour that is n
 ## 5. The reply
 
 `written` counts the entities of each layer. `left_out` names what is not in the file and why, each with a
-message key: nothing is dropped in silence. The export is a job, a cancel leaves no file, and it changes nothing
+message key and up to 100 of the entities as `objects` (T-291): nothing is dropped in silence. The export is a job, a cancel leaves no file, and it changes nothing
 in the document.

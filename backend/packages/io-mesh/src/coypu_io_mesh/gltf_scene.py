@@ -44,6 +44,7 @@ JSON_CHUNK: Final = 0x4E4F534A
 BIN_CHUNK: Final = 0x004E4942
 LIGHTS_EXTENSION: Final = "KHR_lights_punctual"
 TRANSFORM_EXTENSION: Final = "KHR_texture_transform"
+EMISSIVE_EXTENSION: Final = "KHR_materials_emissive_strength"
 IDENTITY_ROTATION: Final = (0.0, 0.0, 0.0, 1.0)
 FLOAT: Final = 5126
 UNSIGNED_SHORT: Final = 5123
@@ -64,8 +65,8 @@ class SceneImage:
 
 @dataclass(frozen=True, eq=False)
 class SceneMaterial:
-    """A metallic-roughness material by its name (ADR 0025 §6). The values come from "
-    "`shared/materials.json`."""
+    """A metallic-roughness material by its name (ADR 0025 §6). Its colours are linear RGB, as glTF's factors
+    are; `read_materials` turns the sRGB values of `shared/materials.json` (F422)."""
 
     name: str
     base_colour: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
@@ -73,6 +74,8 @@ class SceneMaterial:
     roughness: float = 1.0
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """The light it gives, linear RGB from 0 to 1: a lamp's colour (T-273)."""
+    emissive_strength: float = 1.0
+    """What `emissive` is multiplied by: above 1 it is written as `KHR_materials_emissive_strength` (F402)."""
     images: Mapping[str, SceneImage] = field(default_factory=dict)
     """By role, `colour`, `normal` and `roughness` (T-278). A roughness image is written only for a material
     whose metallic value is 0: glTF reads the metal from the same image's blue."""
@@ -389,6 +392,8 @@ class _Writer:
         used = [LIGHTS_EXTENSION] if self.lights else []
         if any(material.images and material.image_size != 1.0 for material in self.export.materials):
             used.append(TRANSFORM_EXTENSION)
+        if any(EMISSIVE_EXTENSION in entry.get("extensions", {}) for entry in materials):
+            used.append(EMISSIVE_EXTENSION)
         if used:
             doc["extensionsUsed"] = used
         if self.lights:
@@ -437,6 +442,10 @@ def _material(material: SceneMaterial) -> dict[str, Any]:
     }
     if any(value > 0.0 for value in material.emissive):
         entry["emissiveFactor"] = [float(v) for v in material.emissive]
+        if material.emissive_strength > 1.0:
+            entry["extensions"] = {
+                EMISSIVE_EXTENSION: {"emissiveStrength": float(material.emissive_strength)}
+            }
     if material.base_colour[3] < 1.0:
         entry["alphaMode"] = "BLEND"
     return entry
@@ -510,15 +519,33 @@ def write_glb(
     return stats
 
 
+def linear(value: float) -> float:
+    """An sRGB value from 0 to 1 as glTF's linear one."""
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def linear_rgba(rgba: Sequence[float]) -> tuple[float, float, float, float]:
+    """An sRGB colour with its opacity, which is not a colour and stays, as glTF's `baseColorFactor`."""
+    red, green, blue, opacity = (float(value) for value in rgba)
+    return (linear(red), linear(green), linear(blue), opacity)
+
+
 def read_materials(table: Sequence[Mapping[str, Any]]) -> tuple[SceneMaterial, ...]:
-    """The materials of a parsed `shared/materials.json` `materials` list, in its order."""
-    return tuple(
-        SceneMaterial(
-            name=str(entry["name"]),
-            base_colour=tuple(float(v) for v in entry["base_colour"]),  # type: ignore[arg-type]
-            metallic=float(entry["metallic"]),
-            roughness=float(entry["roughness"]),
-            emissive=tuple(float(v) for v in entry.get("emissive", (0.0, 0.0, 0.0))),  # type: ignore[arg-type]
+    """The materials of a parsed `shared/materials.json` `materials` list, in its order, in linear RGB. The
+    table's colours are the client's, in sRGB. Its `emissive` is the colour times the client's emission energy
+    up to 1, so the energy is their ratio, which the client multiplies the linear colour by."""
+    made = []
+    for entry in table:
+        base = linear_rgba(entry["base_colour"])
+        energy = max(entry.get("emissive", (0.0,))) / max(*entry["base_colour"][:3], 1e-9)
+        made.append(
+            SceneMaterial(
+                name=str(entry["name"]),
+                base_colour=base,
+                metallic=float(entry["metallic"]),
+                roughness=float(entry["roughness"]),
+                emissive=(base[0] * energy, base[1] * energy, base[2] * energy),
+                emissive_strength=float(entry.get("emissive_strength", 1.0)),
+            )
         )
-        for entry in table
-    )
+    return tuple(made)

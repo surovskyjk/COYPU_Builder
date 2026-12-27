@@ -268,7 +268,7 @@ def _piece_products(
             PredefinedType=predefined,
         )
         if kind in VOIDING_KINDS:
-            _void(skeleton, ground, body)
+            void(skeleton, ground, body)
         made.append(body)
     if sleepers and piece.sleepers:
         items = mapped_boxes(file, context, piece.sleepers, start_model + base, maps)
@@ -316,7 +316,7 @@ class Ground:
         return self._host
 
 
-def _void(skeleton: spatial.Skeleton, ground: Ground | None, body: Any) -> None:
+def void(skeleton: spatial.Skeleton, ground: Ground | None, body: Any) -> None:
     """The relation by which `body` removes material from the existing ground."""
     if ground is None:
         raise refuse("ifc.no_ground_host", product=body.GlobalId)

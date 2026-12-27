@@ -25,8 +25,7 @@ import os
 import tempfile
 import time
 import uuid
-from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -66,6 +65,8 @@ STRUCTURE_KIND: Final = "structure"
 BODY_KINDS: Final = frozenset({STRUCTURE_KIND, *elements_structures.CABLE_KINDS})
 DRAWING_KINDS: Final = frozenset({"sheet", "sheet_set"})
 """The drawing entities: no IFC class, left out with a note (T-265)."""
+MAX_IDS: Final = 100
+"""How many entities a warning names (T-291)."""
 
 
 @dataclass(frozen=True)
@@ -101,15 +102,18 @@ class ExportOptions:
 class KindCount:
     kind: str
     count: int
+    ids: tuple[str, ...] = ()  # the first `MAX_IDS` of the entities (T-291)
 
 
 @dataclass(frozen=True)
 class Keyed:
-    """A warning of the export: its key, its named values and its English sentence (ADR 0019)."""
+    """A warning of the export: its key, its named values and its English sentence (ADR 0019), and the first
+    `MAX_IDS` of the entities it is about (T-291)."""
 
     key: str
     args: dict[str, Any]
     message: str
+    ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -126,10 +130,18 @@ class ExportSummary:
 
 @dataclass
 class _Tally:
-    unmapped: Counter = field(default_factory=Counter)
-    deferred: Counter = field(default_factory=Counter)
+    unmapped: dict[str, list[str]] = field(default_factory=dict)  # the ids of the entities, by kind
+    deferred: dict[str, list[str]] = field(default_factory=dict)
     drawings: int = 0
     merged: int = 0
+
+
+def _miss(missed: dict[str, list[str]], entity: EntityInfo) -> None:
+    missed.setdefault(entity.kind, []).append(entity.id)
+
+
+def _kinds(missed: dict[str, list[str]]) -> tuple[KindCount, ...]:
+    return tuple(KindCount(kind, len(ids), tuple(ids[:MAX_IDS])) for kind, ids in sorted(missed.items()))
 
 
 def _ifcopenshell() -> Any:
@@ -205,7 +217,7 @@ def export(
             entity.kind, _design_role(entity), entity.item_ifc, entity.override
         )
         if resolved is None:
-            tally.unmapped[entity.kind] += 1
+            _miss(tally.unmapped, entity)
             continue
         ifc_class, predefined, _source = resolved
         design = replace(entity, reference_track=_reference_gid(entity.reference_track))
@@ -230,7 +242,7 @@ def export(
             clock.add(stages.entities_stage(design.id, kind), spent)
     meshes = view.item_meshes() if hasattr(view, "item_meshes") else {}
     objects = elements_objects.ObjectWriter(skeleton, writer, base, meshes, curves, variant.name, revision)
-    structures = elements_structures.StructureWriter(skeleton, writer, base, variant.name, revision)
+    structures = elements_structures.StructureWriter(skeleton, writer, base, variant.name, revision, ground)
     for entity in entities:
         if entity.kind in (DESIGN_KIND, GENERATOR_KIND):
             continue
@@ -243,7 +255,7 @@ def export(
             continue
         resolved = mapping.effective_class(entity.kind, entity.role, entity.item_ifc, entity.override)
         if resolved is None:
-            tally.unmapped[entity.kind] += 1
+            _miss(tally.unmapped, entity)
         elif entity.kind == JUNCTION_KIND and entity.junction_part is not None:
             written, _object = mapping.written_type(resolved[0], resolved[1])
             with clock.stage(stages.JUNCTIONS):
@@ -256,11 +268,11 @@ def export(
                 bodies = entity.structure_bodies()
                 product = structures.write(entity, bodies, (resolved[0], resolved[1]))
             if product is None:
-                tally.deferred[entity.kind] += 1
+                _miss(tally.deferred, entity)
             else:
                 products[str(uuid.UUID(entity.id))] = product
         else:
-            tally.deferred[entity.kind] += 1
+            _miss(tally.deferred, entity)
     extra: list[Keyed] = []
     if hasattr(view, "quantities"):
         token.check()
@@ -292,8 +304,8 @@ def export(
         path=str(path),
         bytes=written,
         products=products,
-        unmapped=tuple(KindCount(kind, count) for kind, count in sorted(tally.unmapped.items())),
-        deferred=tuple(KindCount(kind, count) for kind, count in sorted(tally.deferred.items())),
+        unmapped=_kinds(tally.unmapped),
+        deferred=_kinds(tally.deferred),
         warnings=summary_warnings,
         cursor_revision=revision,
         notes=_notes(tally),
@@ -328,14 +340,14 @@ def _write_object(
 ) -> None:
     resolved = mapping.object_class(entity.role, entity.item_ifc, entity.override)
     if resolved is None:
-        tally.unmapped[entity.kind] += 1
+        _miss(tally.unmapped, entity)
         return
     if not schema_table.is_product_class(resolved[0]):
         raise refuse("ifc.not_product", ifc_class=resolved[0])
     with clock.stage(stages.OBJECTS):
         product = objects.write(entity, resolved[0], resolved[1])
     if product is None:
-        tally.deferred[entity.kind] += 1
+        _miss(tally.deferred, entity)
     else:
         products[str(uuid.UUID(entity.id))] = product
 
@@ -368,9 +380,9 @@ def _part_gid(skeleton: spatial.Skeleton, entity: EntityInfo) -> str:
 def _warnings(tally: _Tally) -> tuple[Keyed, ...]:
     found: list[Keyed] = []
     for key, counts in (("ifc.unmapped", tally.unmapped), ("ifc.deferred", tally.deferred)):
-        for kind, count in sorted(counts.items()):
-            args = {"count": count, "kind": kind}
-            found.append(Keyed(key, args, MESSAGES[key].format(**args)))
+        for missed in _kinds(counts):
+            args = {"count": missed.count, "kind": missed.kind}
+            found.append(Keyed(key, args, MESSAGES[key].format(**args), missed.ids))
     return tuple(found)
 
 
@@ -385,7 +397,13 @@ def _notes(tally: _Tally) -> tuple[Keyed, ...]:
 
 def _keyed_json(items: Iterable[Keyed]) -> list[dict[str, Any]]:
     return [
-        {"key": w.key, "args": {k: _plain(v) for k, v in w.args.items()}, "message": w.message} for w in items
+        {
+            "key": w.key,
+            "args": {k: _plain(v) for k, v in w.args.items()},
+            "message": w.message,
+            "ids": list(w.ids),
+        }
+        for w in items
     ]
 
 
@@ -450,13 +468,22 @@ def export_job(snapshot: str, path: str, temporary: str, options: ExportOptions)
         "path": summary.path,
         "bytes": summary.bytes,
         "products": summary.products,
-        "unmapped": [[k.kind, k.count] for k in summary.unmapped],
-        "deferred": [[k.kind, k.count] for k in summary.deferred],
+        "unmapped": [[k.kind, k.count, list(k.ids)] for k in summary.unmapped],
+        "deferred": [[k.kind, k.count, list(k.ids)] for k in summary.deferred],
         "warnings": _keyed_json(summary.warnings),
         "notes": _keyed_json(summary.notes),
         "cursor_revision": summary.cursor_revision,
     }
     return json.dumps({"summary": report}, allow_nan=False)
+
+
+def _kind_count(kind: object, count: Any, ids: Sequence[object] = ()) -> KindCount:
+    return KindCount(str(kind), int(count), tuple(str(item) for item in ids))
+
+
+def _keyed(data: Mapping[str, Any]) -> Keyed:
+    ids = tuple(str(item) for item in data.get("ids", ()))
+    return Keyed(str(data["key"]), dict(data["args"]), str(data["message"]), ids)
 
 
 def decode_report(text: object) -> ExportSummary:
@@ -477,12 +504,10 @@ def decode_report(text: object) -> ExportSummary:
     if not isinstance(report, dict):
         raise refuse("ifc.report_malformed")
     try:
-        pairs = [KindCount(str(k), int(c)) for k, c in report["unmapped"]]
-        deferred = [KindCount(str(k), int(c)) for k, c in report["deferred"]]
-        warnings = tuple(Keyed(str(w["key"]), dict(w["args"]), str(w["message"])) for w in report["warnings"])
-        notes = tuple(
-            Keyed(str(w["key"]), dict(w["args"]), str(w["message"])) for w in report.get("notes", ())
-        )
+        pairs = [_kind_count(*item) for item in report["unmapped"]]
+        deferred = [_kind_count(*item) for item in report["deferred"]]
+        warnings = tuple(_keyed(w) for w in report["warnings"])
+        notes = tuple(_keyed(w) for w in report.get("notes", ()))
         return ExportSummary(
             path=str(report["path"]),
             bytes=int(report["bytes"]),

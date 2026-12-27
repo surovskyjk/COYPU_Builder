@@ -1,7 +1,7 @@
 class_name DrawingExportDialog
 extends ConfirmationDialog
 ## "Export…" of the Drawings tab (T-221 A, contract 6): writes the selected sheets, or the whole set, as PDF, DXF, SVG and PNG files with
-## `drawing.export`, one job per format in turn, and lists the files written.
+## `drawing.export`, one job per format in turn, and lists the files written and the issues of the sheets in them ([ExportIssues], T-291).
 ##
 ## Rules this dialog enforces, as the IFC export does (T-227):
 ## - The path is checked before anything is sent: absolute, and neither `res://` nor `user://` ([method build_params]). Each format writes
@@ -13,6 +13,8 @@ extends ConfirmationDialog
 
 ## The exports have finished. `files` lists every file written, `summary` is the status-bar line.
 signal exported(files: PackedStringArray, summary: String)
+## A sheet was chosen in the list of the issues.
+signal sheet_chosen(sheet_id: String)
 
 const FORMATS: Array[String] = ["pdf", "dxf", "svg", "png"]
 ## The formats that write one file per sheet, and the resolutions of a PNG in dots per inch.
@@ -36,6 +38,8 @@ var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelop
 var job_ids: Callable = func() -> String: return Backend.new_job_id()
 ## `func(folder: String) -> void`: opens a folder in the system's file manager. Tests replace it, so no test opens one.
 var folder_opener: Callable = func(folder: String) -> void: OS.shell_open(folder)
+## The names of the sheets by id, for the list of the issues.
+var sheet_names := {}
 
 var _selection := PackedStringArray()
 var _set_id := ""
@@ -52,6 +56,7 @@ var _progress: Label
 var _cancel_job: Button
 var _files: ItemList
 var _open_folder: Button
+var _issues: ExportIssues
 var _file_dialog: FileDialog
 var _busy := false
 var _cancelled := false
@@ -181,6 +186,10 @@ func files_list() -> ItemList:
 	return _files
 
 
+func issues_list() -> ExportIssues:
+	return _issues
+
+
 func open_folder_button() -> Button:
 	return _open_folder
 
@@ -207,6 +216,7 @@ func prepare(selection: PackedStringArray, set_id: String, set_name: String) -> 
 	_set_name = set_name
 	_show_error("")
 	_show_files(PackedStringArray())
+	_issues.show_issues([])
 	_scope.clear()
 	_scope.add_item(tr_n("The selected sheet (%s)", "The selected sheets (%s)", selection.size()) % Fmt.count(selection.size(), true))
 	_scope.set_item_metadata(0, SCOPE_SELECTION)
@@ -250,6 +260,8 @@ func run_export() -> Dictionary:
 	_written = PackedStringArray()
 	_cancelled = false
 	_show_files(_written)
+	_issues.show_issues([])
+	var found: Array = []
 	for params: Dictionary in built["jobs"]:
 		_set_busy(true, String(params["format"]))
 		var reply := await _job("drawing.export", params)
@@ -259,6 +271,8 @@ func run_export() -> Dictionary:
 			return _refused(reply)
 		for file: Variant in reply.result.get("files", []):
 			_written.append(String(file))
+		found.append_array(reply.result.get("issues", []))
+		_issues.show_issues(ExportIssues.of_drawings(found, sheet_names))
 		if _cancelled:
 			break
 	_show_files(_written)
@@ -468,6 +482,9 @@ func _build() -> void:
 	_open_folder.visible = false
 	_open_folder.pressed.connect(open_folder)
 	column.add_child(_open_folder)
+	_issues = ExportIssues.new()
+	_issues.entity_chosen.connect(func(_kind: String, id: String) -> void: sheet_chosen.emit(id))
+	column.add_child(_issues)
 
 	_file_dialog = FileDialog.new()
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM

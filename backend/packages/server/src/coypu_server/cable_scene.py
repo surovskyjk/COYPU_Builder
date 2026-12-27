@@ -160,6 +160,18 @@ class EndObject:
     alignment_id: str = ""
     station: float | None = None
     founded: bool = False
+    title: str = ""  # the name as a drawing prints it (T-291)
+
+
+def _title(name: str, definition: DefinitionRecord | None) -> str:
+    """An object's name on a drawing: the name of its library item, which a name starts with until the user
+    gives another, in words ("street_lamp 3" is "Street lamp 3"); any other name as it is."""
+    item = "" if definition is None else definition.name
+    rest = name[len(item) :]
+    if not item or not name.startswith(item) or (rest and not rest.startswith(" ")):
+        return name
+    words = item.replace("_", " ").strip()
+    return words[:1].upper() + words[1:] + rest
 
 
 def _classes(library: Library, flat: Any) -> frozenset[str]:
@@ -194,6 +206,7 @@ def end_objects(project: ProjectState, variant_id: str | None = None) -> dict[st
             alignment_id="" if anchor is None else anchor.alignment_id,
             station=None if anchor is None else float(anchor.s),
             founded=bool(classes & FOUNDATION_CLASSES),
+            title=_title(record.name, library.record(record.ref)),
         )
     return out
 

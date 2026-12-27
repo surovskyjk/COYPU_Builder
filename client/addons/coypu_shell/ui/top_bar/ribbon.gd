@@ -143,6 +143,7 @@ const CMD_SNAP_ATTACH := &"model.snap_attach"
 const CMD_IFC_MENU := &"ifc.menu"
 ## The IFC menu's entries. They are not ribbon buttons: [UiShell]'s IFC menu routes them as commands.
 const CMD_IFC_EXPORT := &"ifc.export"
+const CMD_GLTF_EXPORT := &"gltf.export"
 const CMD_IFC_IMPORT_ALIGNMENTS := &"ifc.import_alignments"
 ## The Drawings group's commands (T-221 A). [SheetsEditor] routes them; Sheets is a check button that shows or hides the Sheets page.
 const CMD_SHEETS := &"sheets.page"
@@ -386,7 +387,7 @@ static func default_commands() -> Array[Dictionary]:
 		{
 			"id": CMD_IFC_MENU, "group": IFC_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("IFC"),
 			"full": TranslationServer.translate("IFC 4.3 ▸"), "short": TranslationServer.translate("IFC"), "icon": "ifc_export", "opens_menu": true,
-			"tip": TranslationServer.translate("Export the project as an IFC 4.3 file, or import the alignments of one."),
+			"tip": TranslationServer.translate("Export the project as an IFC 4.3 or a glTF file, or import the alignments of an IFC file."),
 		},
 		{
 			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Import family…"),

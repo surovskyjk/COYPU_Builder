@@ -48,6 +48,7 @@ func setup(_main: Node, _world: SubViewport, shell: UiShell) -> void:
 	_generate.setup(_session)
 	_generate.generated.connect(_on_generated)
 	_export.exported.connect(func(_files: PackedStringArray, summary: String) -> void: EventBus.status_message.emit(summary))
+	_export.sheet_chosen.connect(show_sheet)
 	_import.imported.connect(func(_result: Dictionary, summary: String) -> void: EventBus.status_message.emit(summary))
 	# A design made while the Generate set dialog is open is offered at once.
 	EventBus.alignments_changed.connect(_on_alignments_changed)
@@ -136,11 +137,22 @@ func on_command(id: StringName) -> void:
 			_page.open_new_sheet("")
 		Ribbon.CMD_SHEETS_EXPORT:
 			var set_id := _page.sheet_list().current_set()
+			_export.sheet_names = _sheet_names()
 			_export.open(_page.sheet_list().selected_sheet_ids(), set_id, String(_session.sheet_set(set_id).get("name", "")))
 		Ribbon.CMD_SHEETS_IMPORT_TEMPLATE:
 			_import.open()
 		Ribbon.CMD_MODEL_DXF:
 			_model_dxf.open(Session.alignments())
+
+
+## Every sheet's label in the list by its id, as the export's issues name it (T-291).
+func _sheet_names() -> Dictionary:
+	var names := {}
+	for entry: Dictionary in _session.sets():
+		for summary: Variant in entry.get("sheets", []):
+			if summary is Dictionary:
+				names[String((summary as Dictionary).get("id", ""))] = SheetList.sheet_label(summary)
+	return names
 
 
 ## Coroutine (T-282). Shows the wiring scheme's sheet: the first sheet with such a viewport, or a new one that holds nothing else, in the

@@ -9,6 +9,8 @@ The export adds no geometry of its own. Each layer's meshes come from the builde
 - objects: each placed object's item mesh (`object.mesh`) at its float64 pose (`object.instances`), so objects
   that share an item and its parameters share one mesh.
 
+What is left out is counted by reason and listed as issues with the entities (`export_issues`, T-291).
+
 Entities carry their identity in `extras`: the entity id, the IFC GlobalId (T-222's function; an object's is
 its `guid`'s, as the IFC export writes it, T-224 B), the kind, status, stage, WBS code and lineage. Layers
 outside `LAYERS` (context, corridors, structures, systems) are not written.
@@ -29,7 +31,7 @@ from typing import Any, Final
 import numpy as np
 
 from coypu_design.placement.item import Item
-from coypu_document import placement_rows
+from coypu_document import cable_rows, label_rows, placement_rows
 from coypu_document.design_tables import DesignRow
 from coypu_io_ifc.guid import global_id
 from coypu_io_mesh import gltf_scene as gltf
@@ -40,6 +42,8 @@ from coypu_kernel.crs import BasePoint, points_to_godot, quaternion_from_matrix
 from coypu_kernel.lrs import frames
 from coypu_server import gltf_textures, junction_core, junction_views, model_import, track_detail
 from coypu_server.design_cache import evaluation_of
+from coypu_server.errors import ProtocolError
+from coypu_server.export_issues import IssueLog
 from coypu_server.placement_scene import (
     GODOT_AXES,
     Library,
@@ -67,6 +71,9 @@ JUNCTION_KIND: Final = "junction"
 TRACK_CHUNK_M: Final = 250.0
 TRACK_SPACING_M: Final = 1.0
 EXTENT_MARGIN_M: Final = 200.0
+STRETCH_STEP_M: Final = 25.0
+"""The spacing of the points a stretch's box is taken from; between two the box is short by at most
+`step² / 8R`, 0.8 m on a curve of 100 m, which the margin holds."""
 TRACK_MATERIALS: Final = {
     "rail_left": "TrackMaterial_Rail_Placeholder",
     "rail_right": "TrackMaterial_Rail_Placeholder",
@@ -128,12 +135,24 @@ class Plan:
 
 @dataclass
 class Counts:
-    """What the collection left out, by reason."""
+    """What the collection left out, by reason, and as the issues a user reads (T-291)."""
 
     skipped: dict[str, int] = field(default_factory=dict)
+    issues: IssueLog = field(default_factory=IssueLog)
 
     def skip(self, reason: str, count: int = 1) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + count
+
+    def outside(self, reason: str, entity: str | None) -> None:
+        """A part of `entity`, or a tile that has no entity, lies outside the extent."""
+        self.skip(reason)
+        self.issues.add("gltf.outside_extent", entity)
+
+    def refused(self, item: WireReply, project: ProjectState) -> None:
+        """The answer of a wire builder that refused."""
+        self.skip(item.refused)
+        if item.error is not None:
+            self.issues.refused(item.error, item.entity if item.entity in project.design else None)
 
 
 class Materials:
@@ -323,11 +342,13 @@ def _track_nodes(
         entry = project.design_entry(row.id)
         if entry is None:
             counts.skip("track_without_design")
+            counts.issues.add("dxf_model.design_infeasible", row.id)
             continue
         try:
             alignment = evaluation_of(project.evaluations, row.id, entry.design).alignment
         except Exception:  # an infeasible design is not drawn, and the wire does not draw it either
             counts.skip("track_infeasible")
+            counts.issues.add("dxf_model.design_infeasible", row.id)
             continue
         excluded = merge_ranges(
             junction_core.excluded_on(project, row.id), alignment.station_start, alignment.station_end
@@ -343,7 +364,7 @@ def _track_nodes(
         for chunk_index in range(layout.chunk_count):
             origin_project = layout.tile_origins[chunk_index]
             if not plan.box.holds(float(origin_project[0]), float(origin_project[1])):
-                counts.skip("track_chunk_outside_extent")
+                counts.outside("track_chunk_outside_extent", row.id)
                 continue
             vertices, normals, uvs, triangles, material = _track_surfaces(
                 bake_track_chunks(layout, [chunk_index]), materials
@@ -417,7 +438,12 @@ def _junction_nodes(
         key=lambda row: row.id,
     )
     for row in rows:
-        result, blobs = junction_views.mesh_work(project, row.id)
+        try:
+            result, blobs = junction_views.mesh_work(project, row.id)
+        except ProtocolError as exc:  # it does not solve: the rest of the scene is written
+            counts.skip(f"junction_refused:{exc.key}")
+            counts.issues.refused(exc, row.id)
+            continue
         names = tuple(result["materials"])
         table = np.asarray(
             [
@@ -432,7 +458,7 @@ def _junction_nodes(
             origin = np.asarray(chunk["tile_origin"], dtype=np.float64)
             east, north = origin[0] + base.easting, base.northing - origin[2]
             if not plan.box.holds(float(east), float(north)):
-                counts.skip("junction_outside_extent")
+                counts.outside("junction_outside_extent", row.id)
                 continue
             children.append(
                 gltf.SceneNode(
@@ -476,9 +502,7 @@ def _item_mesh(
     for name in arrays.materials:
         fallback = None
         if name in arrays.colors:
-            fallback = gltf.SceneMaterial(
-                name, tuple(float(v) for v in arrays.colors[name]), 0.0, OBJECT_ROUGHNESS
-            )
+            fallback = gltf.SceneMaterial(name, gltf.linear_rgba(arrays.colors[name]), 0.0, OBJECT_ROUGHNESS)
         slots.append(materials.of_object(name, own, fallback))
     table = np.asarray(slots, dtype=np.int64)
     mesh = gltf.SceneMesh(
@@ -504,13 +528,14 @@ def _object_nodes(
     rows = objects_of(project, plan.variant_id)
     by_id = {row.id: (row, record) for row, record in rows}
     posed = scene(project, rows)
-    for _ in posed.skipped:
+    for object_id in posed.skipped:
         counts.skip("object_without_track")
+        counts.issues.add("dxf_model.object_without_track", object_id)
     meshes: dict[str, gltf.SceneMesh] = {}
     nodes = []
     for object_id, flat, world in zip(posed.ids, posed.flats, posed.worlds, strict=True):
         if not plan.box.holds(float(world[0, 3]), float(world[1, 3])):
-            counts.skip("object_outside_extent")
+            counts.outside("object_outside_extent", object_id)
             continue
         row, record = by_id[object_id]
         matrices = instance_matrices(flat, world)
@@ -530,6 +555,7 @@ def _object_nodes(
                 )
                 if mesh is None:
                     counts.skip("object_without_item")
+                    counts.issues.add("gltf.object_without_item", object_id)
                     continue
                 meshes[mesh_id] = mesh
             parts.append((meshes[mesh_id], matrix))
@@ -597,13 +623,14 @@ passed in."""
 @dataclass(frozen=True)
 class WireReply:
     """One answer of a wire builder that a layer is built from. `refused` names the reason the wire did not
-    draw it (counted in the skipped reasons, never dropped silently); a refused answer has no reply or
-    blobs."""
+    draw it (counted in the skipped reasons, never dropped silently) and `error` its refusal; a refused
+    answer has no reply or blobs."""
 
     entity: str
     reply: Mapping[str, Any] = field(default_factory=dict)
     blobs: Mapping[str, np.ndarray] = field(default_factory=dict)
     refused: str = ""
+    error: ProtocolError | None = None
 
 
 def design_ids(project: ProjectState, variant_id: str) -> list[str]:
@@ -665,14 +692,14 @@ def _corridor_nodes(
             if item.entity != row.id:
                 continue
             if item.refused:
-                counts.skip(item.refused)
+                counts.refused(item, project)
                 continue
             code = str(item.reply["code"])
             for chunk in item.reply["chunks"]:
                 index = int(chunk["chunk_index"])
                 origin = tuple(float(v) for v in chunk["tile_origin"])
                 if not _holds_godot(plan.box, base, origin):
-                    counts.skip("corridor_chunk_outside_extent")
+                    counts.outside("corridor_chunk_outside_extent", row.id)
                     continue
                 indices = item.blobs[f"indices_{index}"]
                 if len(indices) == 0:
@@ -706,6 +733,7 @@ def _corridor_nodes(
 
 
 def _context_nodes(
+    project: ProjectState,
     plan: Plan,
     base: BasePoint,
     wire: Sequence[WireReply],
@@ -715,12 +743,12 @@ def _context_nodes(
     nodes = []
     for item in sorted(wire, key=lambda reply: reply.entity):
         if item.refused:
-            counts.skip(item.refused)
+            counts.refused(item, project)
             continue
         reply = item.reply
         origin = tuple(float(v) for v in reply["origin"])
         if not _holds_godot(plan.box, base, origin):
-            counts.skip("context_tile_outside_extent")
+            counts.outside("context_tile_outside_extent", None)
             continue
         kind, tx, ty = str(reply["kind"]), int(reply["tx"]), int(reply["ty"])
         children = []
@@ -752,6 +780,7 @@ def _context_nodes(
             )
         for instances in reply["instances"]:
             counts.skip("instances_need_client_models", int(instances["count"]))
+            counts.issues.add("gltf.vegetation", count=int(instances["count"]))
         if children:
             nodes.append(
                 gltf.SceneNode(
@@ -775,15 +804,16 @@ def _structure_nodes(
     nodes = []
     for item in sorted(wire, key=lambda reply: reply.entity):
         if item.refused:
-            counts.skip(item.refused)
+            counts.refused(item, project)
             continue
         info = item.reply.get("mesh")
         if info is None:
             counts.skip("structure_not_shown")
+            counts.issues.add("gltf.structure_not_shown", item.entity)
             continue
         origin = tuple(float(v) for v in info["origin"])
         if not _holds_godot(plan.box, base, origin):
-            counts.skip("structure_outside_extent")
+            counts.outside("structure_outside_extent", item.entity)
             continue
         indices = item.blobs["indices"]
         if len(indices) == 0:
@@ -809,6 +839,14 @@ def _structure_nodes(
     return tuple(nodes)
 
 
+def _own_materials(project: ProjectState, object_id: str) -> dict[str, str]:
+    """The materials an object has of its own (T-278); none for an id that is not an object's."""
+    row = project.design.get(object_id)
+    if row is None or row.kind != placement_rows.OBJECT_KIND:
+        return {}
+    return dict(placement_rows.object_of(row.data).materials)
+
+
 def _system_nodes(
     project: ProjectState,
     plan: Plan,
@@ -821,22 +859,23 @@ def _system_nodes(
     nodes = []
     for item in sorted(wire, key=lambda reply: reply.entity):
         if item.refused:
-            counts.skip(item.refused)
+            counts.refused(item, project)
             continue
         names = [str(name) for name in item.reply["materials"]]
-        slots = np.asarray([table.index(f"ObjectMaterial_{name}") for name in names], dtype=np.int64)
         children = []
         for chunk in item.reply["chunks"]:
             index = int(chunk["chunk_index"])
             origin = tuple(float(v) for v in chunk["tile_origin"])
             if not _holds_godot(plan.box, base, origin):
-                counts.skip("system_chunk_outside_extent")
+                counts.outside("system_chunk_outside_extent", item.entity)
                 continue
             indices = item.blobs[f"indices_{index}"]
             if len(indices) == 0:
                 counts.skip("system_chunk_empty")
                 continue
             remap = np.asarray(item.blobs[f"material_{index}"], dtype=np.int64)
+            own = _own_materials(project, str(chunk["object_id"]))  # F423
+            slots = np.asarray([table.of_object(name, own, None) for name in names], dtype=np.int64)
             material = (
                 slots[remap]
                 if len(slots)
@@ -872,6 +911,24 @@ def _system_nodes(
     return tuple(nodes)
 
 
+def _note_not_written(project: ProjectState, plan: Plan, tiles: Sequence[Any], counts: Counts) -> None:
+    """The issues of what no layer of the file holds: the cables, the place labels, a corridor that is not
+    built, and a terrain asked for in a project that has none."""
+    for row_id, row in sorted(project.design.items()):
+        if row.variant_id != plan.variant_id:
+            continue
+        if row.kind in cable_rows.CABLE_KINDS:
+            counts.issues.add("gltf.cables", row_id)
+        elif row.kind == label_rows.KIND:
+            counts.issues.add("gltf.labels", row_id)
+        elif row.kind == ALIGNMENT_DESIGN_KIND and "corridors" in plan.layers:
+            entry = project.design_entry(row_id)
+            if entry is not None and entry.section_regions and project.corridors.get(row_id) is None:
+                counts.issues.add("gltf.corridor_not_built", row_id)
+    if "terrain" in plan.layers and not tiles:
+        counts.issues.add("gltf.no_terrain")
+
+
 def collect(
     project: ProjectState,
     plan: Plan,
@@ -888,10 +945,11 @@ def collect(
     base = project.base_point or BasePoint(0.0, 0.0, 0.0)
     table = Materials(materials, gltf_textures.StandIns(project, materials))
     counts = Counts()
+    _note_not_written(project, plan, terrain_tiles, counts)
     answers: Mapping[str, Sequence[WireReply]] = {} if wire is None else wire
     builders = {
         "terrain": lambda: _terrain_nodes(terrain_tiles, base, table),
-        "context": lambda: _context_nodes(plan, base, answers.get("context", ()), table, counts),
+        "context": lambda: _context_nodes(project, plan, base, answers.get("context", ()), table, counts),
         "tracks": lambda: _track_nodes(project, plan, base, table, counts),
         "corridors": lambda: _corridor_nodes(
             project, plan, base, answers.get("corridors", ()), table, counts
@@ -963,6 +1021,29 @@ def default_box(project: ProjectState, variant_id: str) -> Box | None:
         max(item[2] for item in found) + EXTENT_MARGIN_M,
         max(item[3] for item in found) + EXTENT_MARGIN_M,
     )
+
+
+def stretch_box(
+    project: ProjectState, variant_id: str, design_id: str, stations: tuple[float | None, float | None]
+) -> tuple[float, float, float, float] | None:
+    """The bounding box of an alignment between two stations, None for its ends; None when the variant has no
+    such alignment, it cannot be evaluated, or no length of it lies between them."""
+    row = project.design.get(design_id)
+    entry = None if row is None or row.variant_id != variant_id else project.design_entry(design_id)
+    if entry is None:
+        return None
+    try:
+        alignment = evaluation_of(project.evaluations, design_id, entry.design).alignment
+    except Exception:  # an infeasible design has no place
+        return None
+    low = alignment.station_start if stations[0] is None else max(stations[0], alignment.station_start)
+    high = alignment.station_end if stations[1] is None else min(stations[1], alignment.station_end)
+    if not low < high:
+        return None
+    count = max(64, int((high - low) / STRETCH_STEP_M) + 2)
+    origins = frames(alignment, np.linspace(low, high, count)).origin
+    east, north = origins[:, 0], origins[:, 1]
+    return (float(east.min()), float(north.min()), float(east.max()), float(north.max()))
 
 
 def terrain_keys(keys: Sequence[tuple[int, int]], level: int, extent: Any) -> list[tuple[int, int]]:

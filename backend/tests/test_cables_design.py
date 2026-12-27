@@ -18,7 +18,7 @@ from coypu_design.cables.checks import (
     check,
 )
 from coypu_design.cables.measures import measures_of
-from coypu_design.cables.mesh import cable_line, cable_tube, route_meshes
+from coypu_design.cables.mesh import cable_line, cable_tube, route_meshes, sweep
 from coypu_design.cables.path import ALONG, CROSS, POINTS, Piece, lay_out
 from coypu_design.cables.route_type import load_route_type
 from coypu_design.cables.section import CABLE_RADIUS_M, Laid, cuts_of, parts_of, places, side_by_side
@@ -245,3 +245,18 @@ def test_a_type_is_refused_with_its_key():
     with pytest.raises(MessageError) as caught:
         load_route_type(text, source="x")
     assert caught.value.key == "cable.parameter_missing"
+
+
+def test_a_capped_sweep_is_closed_and_wound_outwards():
+    """T-291: the trench an export writes bounds its volume; the app's own sweep keeps its open ends."""
+    line = np.array([[0.0, 0.0, 200.0], [10.0, 0.0, 200.0], [10.0, 20.0, 201.0]])
+    box = [(-0.2, -0.8), (0.2, -0.8), (0.2, 0.0), (-0.2, 0.0)][::-1]
+    for capped, faces in ((False, 4 * 2 * 2), (True, 4 * 2 * 2 + 2 * 2)):
+        mesh = sweep(line, box, capped=capped)
+        triangles = mesh.indices.reshape(-1, 3)
+        assert len(triangles) == faces and len(mesh.normals) == len(mesh.vertices)
+        a, b, c = (mesh.vertices[triangles[:, k]] for k in range(3))
+        out = np.cross(b - a, c - a)
+        assert np.all(np.einsum("ij,ij->i", out, mesh.normals[triangles[:, 0]]) > 0.0)
+        # the area vectors of a closed surface sum to zero
+        assert bool(np.abs(out.sum(axis=0)).max() < 1e-9) is capped

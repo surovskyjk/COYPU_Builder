@@ -211,6 +211,33 @@ func test_a_refusal_is_shown_in_the_dialog_and_the_formats_left_are_not_started(
 	assert_int(_exports().size()).is_equal(1)
 
 
+## T-291 (F315): the issues of the sheets are listed after the export, one row a sentence with its sheets, a sheet written in two formats
+## once; choosing a sheet's row names the sheet.
+func test_the_issues_of_the_sheets_are_listed_and_a_click_names_the_sheet() -> void:
+	var dialog := _dialog()
+	dialog.sheet_names = {"s-1": "1 · Plan", "s-2": "2 · Profile"}
+	dialog.format_check("dxf").button_pressed = true
+	var issue := {"key": "drawing.no_such_key", "message": "a table does not fit", "args": {}}
+	var other := {"key": "drawing.no_such_key_2", "message": "a scale does not fit", "args": {}, "sheet_id": "s-2"}
+	var issues := [issue.merged({"sheet_id": "s-1"}), issue.merged({"sheet_id": "s-2"}), other]
+	for format: String in ["pdf", "dxf"]:
+		_replies[format] = _envelope("res", {"files": [_ABSOLUTE], "sheets": 2, "unplaced": 0, "issues": issues})
+	var chosen: Array[String] = []
+	dialog.sheet_chosen.connect(func(sheet_id: String) -> void: chosen.append(sheet_id))
+	await dialog.run_export()
+	assert_int(_exports().size()).is_equal(2)
+	var rows := dialog.issues_list().get_root().get_children()
+	assert_int(rows.size()).is_equal(2)
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_MESSAGE)).is_equal("a table does not fit")
+	assert_str(rows[0].get_text(ExportIssues.COLUMN_COUNT)).is_equal(Fmt.count(2, true))
+	assert_int(rows[0].get_child_count()).is_equal(2)
+	assert_str(rows[1].get_text(ExportIssues.COLUMN_ENTITY)).is_equal("2 · Profile")
+	rows[0].get_child(0).select(ExportIssues.COLUMN_MESSAGE)
+	assert_array(chosen).is_equal(["s-1"] as Array[String])
+	dialog.prepare(PackedStringArray(["s-1"]), "set-1", "Kralupy")
+	assert_bool(dialog.issues_list().visible).is_false()
+
+
 func test_open_folder_goes_through_the_seam_with_the_files_folder() -> void:
 	var dialog := _dialog()
 	await dialog.run_export()

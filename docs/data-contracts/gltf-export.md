@@ -15,7 +15,7 @@ the bound.
 |---|---|
 | `path` | Absolute path, outside the repository, ending in `.glb` (ADR 0010). An existing file is replaced only with `overwrite`. |
 | `variant` | The variant to export; absent is the preferred one. |
-| `extent` | `box` (min E, min N, max E, max N) or `polygon` (E, N pairs; needs the `gis` extra). Absent: the variant's alignments' bounding box plus 200 m. |
+| `extent` | `box` (min E, min N, max E, max N), `polygon` (E, N pairs; needs the `gis` extra) or `along` (`alignment_id`, `station_from` and `station_to` in metres or null for the alignment's ends, `margin_m` from 0 to 5000): the bounding box of that stretch, widened by the margin. Exactly one of them. Absent: the variant's alignments' bounding box plus 200 m. |
 | `layers` | Layer ids to write: `terrain`, `context`, `tracks`, `corridors`, `junctions`, `objects`, `structures`, `systems`. Absent: every layer except `terrain`, which is opt-in. An unknown id is refused with `gltf.unsupported_layer`. |
 | `terrain` | Write the terrain tiles that touch the extent, at the finest baked level, cut to the extent by whole tiles. |
 | `cameras` | Optional `{name, position, rotation, yfov_deg, near, far}` in the client's axes, float64 relative to the base point; `rotation` is a quaternion `x, y, z, w`. |
@@ -93,10 +93,17 @@ has the wire's own geometry and its own winding:
 A layer whose producer refuses a request is not written for that entity, and the refusal is counted in `skipped` as
 `{layer}_refused:{key}`, with the wire's key. Nothing is dropped quietly.
 
+`issues` (T-291) says the same in sentences for a person: each is `{key, message, args, count, objects}`, with the first
+100 entities it holds for as `{kind, id, name}`. An entity counts once, however many of its chunks are left out. What no
+glTF file holds is an issue too when the variant has it: cables and their routes, place labels, trees and shrubs. Empty
+chunks and unknown context materials are in `skipped` only.
+
 ## Materials
 
 Each material is a glTF metallic-roughness material named by its name in `shared/materials.json` (ADR 0025 §6), with its
-base colour, metallic and roughness from that table. The table is the single source: the client's own values in
+base colour, metallic and roughness from that table. The table's colours are sRGB, as the client draws them, and a glTF
+factor is linear, so each colour is converted (T-291); so are the colours an imported model brings. A lamp's
+`emissiveFactor` is its linear colour, and its `emissive_strength` goes to `KHR_materials_emissive_strength`. The table is the single source: the client's own values in
 `client/addons/coypu_viewport/scene/track/track_materials.gd`, `client/addons/coypu_viewport/scene/terrain/terrain_material.gd`
 and `client/addons/coypu_library/object_meshes.gd` are checked against it by `backend/tests/test_gltf_scene_export.py`.
 A corridor surface uses `CorridorMaterial_<code>_Current`, the client's colour for its point code (`_COLOURS` in
@@ -104,7 +111,7 @@ A corridor surface uses `CorridorMaterial_<code>_Current`, the client's colour f
 surface uses the material named by its key (`building_wall`, `building_roof`, `canopy`, `canopy_edge`, `water`,
 `watercourse`), the client's colour from `context_materials.gd` and `water_material.gd`. The water entries carry the
 base colour only: the shader's look is T-234's. A swept system uses `ObjectMaterial_<name>` for its named material
-slots, falling back to the default. `backend/tests/test_gltf_scene_export.py` checks the
+slots, falling back to the default; an object's own material replaces it as on any object (T-291). `backend/tests/test_gltf_scene_export.py` checks the
 corridor and context entries against those constants and fails when a material of the file is not in the table.
 
 The project's own materials (T-278, [materials](materials.md)) replace the entries of the names they stand in for, and
@@ -149,6 +156,6 @@ for the writer). The keys a caller meets are `gltf.path_suffix`, `gltf.overwrite
 
 ## Not in this version
 
-The presentation look's procedural materials; an object's own material on a swept system; animation of runs and camera paths; Draco or meshopt
+The presentation look's procedural materials; animation of runs and camera paths; Draco or meshopt
 compression; USD and FBX; import of a glTF scene (T-192 imports glTF objects); the vegetation instance sets (see the
 layers above).

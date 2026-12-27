@@ -130,7 +130,7 @@ func test_export_validate_override_and_undo_the_override() -> void:
 	assert_array(validation["findings"]).append_failure_message(str(validation["findings"]).left(2000)).is_empty()
 	var dialog := shell.ifc_export_dialog()
 	assert_str(dialog.result_text()).contains(Fmt.count(int(result["products"]), true))
-	assert_str(dialog.unmapped_label().text).is_equal(TranslationServer.translate("Every kind is mapped."))
+	assert_bool(dialog.unmapped_label().visible).is_true()
 	dialog.hide()
 
 	# The Inspector's IFC section of the mast: the class of its item, then an override from the section, then the undo.
