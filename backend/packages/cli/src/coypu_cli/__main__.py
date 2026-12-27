@@ -147,6 +147,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_report_parser(sub)
 
+    from coypu_cli.check import add_check_parser
+
+    add_check_parser(sub)
+
     from coypu_cli.ifc import add_ifc_parser
 
     add_ifc_parser(sub)
@@ -332,6 +336,10 @@ def main(argv: list[str] | None = None) -> int:
         from coypu_cli.report import run_report
 
         return run_report(args)
+    if args.command == "check":
+        from coypu_cli.check import run_check
+
+        return run_check(args)
     if args.command == "ifc":
         from coypu_cli.ifc import run_ifc
 

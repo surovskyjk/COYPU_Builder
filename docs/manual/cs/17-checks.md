@@ -57,6 +57,33 @@ Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní po
 
 Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky.
 
+## Protokol o kontrolách
+
+Seznam ukazuje, co je špatně. Karta **Report** (protokol) nad ním ukazuje každé pravidlo aktivních balíčků, takže
+vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
+
+![Protokol o kontrolách pod Inspectorem s vybraným pravidlem](../img/17-check-report.png)
+
+- Souhrn nahoře počítá pravidla, která vyhověla (**Passed**), pravidla s vadami (**With issues**) a pravidla
+  nezkontrolovaná (**Not checked**).
+- Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet vad. Kontrola s více pravidly,
+  například po rychlostech, je nadpisem nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh vadu
+  a pomlčka nezkontrolované pravidlo.
+- Dva rozbalovací seznamy ukážou jen jeden výsledek nebo jeden balíček pravidel. Kliknutí na záhlaví sloupce podle
+  něj seřadí, druhé kliknutí pořadí obrátí a třetí vrátí původní.
+- Kliknutí na pravidlo (nebo **Enter**) přejde na místo jeho nejhorší hodnoty. Text dole uvádí výsledek, místo,
+  parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typical value** (typická hodnota).
+  U nezkontrolovaného pravidla říká proč: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
+  rychlost ani kategorii, nebo v projektu není co kontrolovat.
+- **Older than the design** (starší než návrh) znamená, že se návrh po kontrolách změnil. Tlačítko **Run checks**
+  vedle je spustí.
+- **Export report…** (export protokolu) zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
+  každou skupinu kontrol, nebo PDF na stránkách A4. Oba uvádějí projekt, balíčky s jejich otisky a datum,
+  ke kterému pravidla platí, a vlastníka a jména osob berou z popisového pole první sady výkresů.
+  **Cancel export** zápis zastaví a žádný soubor nezůstane.
+
+Stejný protokol dá i [příkazový řádek](08-command-line-tools.md#check--kontrola-projektu-podle-balíčků-pravidel).
+
 ## Kontroly v pohledu a v pásech
 
 - Ve 3D pohledu i v půdorysném pohledu je vada se staničením barevný pás podél návrhu přes tato staničení,

@@ -75,9 +75,12 @@ def _radius_issue(
     kappa = np.abs(horizontal.curvature(stations))
     radius = np.where(kappa > STRAIGHT, 1.0 / np.maximum(kappa, STRAIGHT), np.inf)
     sharp = np.flatnonzero(radius < limit - LENGTH_TOLERANCE_M)
+    worst = int(np.argmin(radius))
+    rule = ctx.rule(limit_name, mode, speed)
+    at = float(stations[worst])
+    ctx.measured(check, rule, radius[worst], limit, least=True, unit="m", design=design_id, s_from=at)
     if sharp.size == 0:
         return
-    worst = int(np.argmin(radius))
     yield Issue.make(
         check,
         ALIGNMENT,
@@ -92,7 +95,7 @@ def _radius_issue(
             "at": float(stations[worst]),
             **({"object": objects[0]} if objects else {}),
         },
-        rule=ctx.rule(limit_name, mode, speed),
+        rule=rule,
     )
 
 
@@ -112,9 +115,12 @@ def _grade_issue(
     stations = _samples(breaks, *clipped)
     grade = np.abs(vertical.gradient(stations)) * 1000.0
     steep = np.flatnonzero(grade > limit + GRADE_TOLERANCE)
+    worst = int(np.argmax(grade))
+    rule = ctx.rule(check, mode, speed)
+    at = float(stations[worst])
+    ctx.measured(check, rule, grade[worst], limit, least=False, unit="‰", design=design_id, s_from=at)
     if steep.size == 0:
         return
-    worst = int(np.argmax(grade))
     yield Issue.make(
         check,
         ALIGNMENT,
@@ -129,7 +135,7 @@ def _grade_issue(
             "at": float(stations[worst]),
             **({"object": objects[0]} if objects else {}),
         },
-        rule=ctx.rule(check, mode, speed),
+        rule=rule,
     )
 
 
@@ -167,7 +173,13 @@ def _station_spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
         pair.measure_all()
         samples = pair.samples
         inside = _within(samples.stations, ranges) | _within(samples.feet, theirs)
-        below = inside & samples.counted & (samples.spacing < limit - LENGTH_TOLERANCE_M) & pair.compared()
+        inside &= samples.counted & pair.compared()
+        rule = ctx.rule(STATION_SPACING, mode, speed)
+        if inside.any():
+            near = int(np.argmin(np.where(inside, samples.spacing, np.inf)))
+            place = {"design": design_id, "s_from": samples.stations[near]}
+            ctx.measured(STATION_SPACING, rule, samples.spacing[near], limit, least=True, unit="m", **place)
+        below = inside & (samples.spacing < limit - LENGTH_TOLERANCE_M)
         for first, last in runs(below):
             worst = first + int(np.argmin(samples.spacing[first : last + 1]))
             yield Issue.make(
@@ -180,7 +192,7 @@ def _station_spacing(ctx: Context, design_id: str) -> Iterator[Issue]:
                 limit=limit,
                 unit="m",
                 args={"design": design_id, "other": other, "at": float(samples.stations[worst])},
-                rule=ctx.rule(STATION_SPACING, mode, speed),
+                rule=rule,
             )
 
 

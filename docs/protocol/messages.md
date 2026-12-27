@@ -737,6 +737,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `camera_path.unknown` | `id` | `no camera path has the id {id}` |
 | `camera_path.unknown_alignment` | `id` | `the camera path names the alignment {id}, which the variant does not hold` |
 | `camera_path.unknown_run` | `id` | `the camera path names the run {id}, which the project does not hold` |
+| `check_report.bad_format` | `format` | `the check report is written as xlsx or pdf, got '{format}'` |
+| `check_report.no_run` | — | `the checks were not run yet; run checks.run first` |
+| `check_report.stale` | — | `the project was changed after these checks ran; the report says so on its first page` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |

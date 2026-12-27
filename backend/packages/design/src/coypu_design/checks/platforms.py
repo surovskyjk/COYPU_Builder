@@ -189,6 +189,12 @@ def _held(
     limit = ctx.given(limit_name, mode, speed)
     if limit is None:
         return
+    rule = ctx.rule(limit_name, mode, speed)
+    known = np.flatnonzero(where & np.isfinite(values))
+    if known.size:
+        near = known[int(np.argmin(values[known]) if least else np.argmax(values[known]))]
+        place = {"design": design_id, "s_from": item.stations[near]}
+        ctx.measured(check, rule, values[near], limit, least=least, unit="m", **place)
     with np.errstate(invalid="ignore"):
         beyond = where & ((values < limit - TOLERANCE_M) if least else (values > limit + TOLERANCE_M))
     for first, last in runs(beyond):
@@ -209,7 +215,7 @@ def _held(
                 "bound": bound,
                 **({"object": item.objects[0]} if item.objects else {}),
             },
-            rule=ctx.rule(limit_name, mode, speed),
+            rule=rule,
         )
 
 

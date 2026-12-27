@@ -31,6 +31,8 @@ import ezdxf
 import numpy as np
 import pytest
 
+from coypu_design.checks.outcomes import rules_of
+from coypu_design.checks.registry import checks
 from coypu_document.canonical import dump
 from coypu_io_drawings.dxf import VIEWPORT_LAYER
 from coypu_io_gis import cuzk_atom
@@ -43,6 +45,7 @@ from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol.codec import decode_frame, unpack_blob
 from coypu_protocol.messages import Envelope
 from coypu_server import app
+from coypu_server.check_view import pack_by_hash
 from coypu_server.drawing_context import sheet_of_row
 from coypu_server.handlers import _alignment_of
 from coypu_server.inproc import ORIGIN, InProcessSession
@@ -537,6 +540,36 @@ def test_the_checks_warnings_are_those_the_readme_lists(opened):
 def _pairs(opened: Opened, issues: list[dict[str, Any]]) -> set[frozenset[str]]:
     names = {design: name for name, design in opened.designs.items()}
     return {frozenset(names.get(item, item) for item in issue["objects"]) for issue in issues}
+
+
+def test_the_check_report_counts_the_issues_and_has_every_active_rule_once(opened):
+    """T-293 criterion 1: the rows' issues are the issue list's, by check and by rule; no rule is there twice;
+    a value that is typical is marked, by the pack's own word."""
+    report = opened.call("checks.report")
+    issues = _issues(opened)
+    assert report["stale"] is False and report["issue_count"] == len(issues)
+    counted: Counter[tuple[str, str]] = Counter()
+    for row in report["rows"]:
+        counted[(row["check"], row["rule"])] += row["issues"]
+    assert +counted == Counter((issue["check"], issue["rule"]) for issue in issues)
+    keys = [(row["check"], row["mode"], row["rule"] or row["limit_name"]) for row in report["rows"]]
+    assert len(set(keys)) == len(keys)
+    packs = {pack["mode"]: pack["hash"] for pack in report["packs"]}
+    assert {row["mode"] for row in report["rows"]} - {""} <= set(packs)
+    compared = {name for check in checks() for name in rules_of(check)}
+    compared -= {"clearance.min"}  # the limit of the outline's row, `gauges.<name>`
+    for mode, digest in packs.items():
+        pack = pack_by_hash(opened.session.project, digest)
+        assert pack is not None
+        shown = {row["rule"] for row in report["rows"] if row["mode"] == mode}
+        if shown:
+            assert {pack.replaced.get(name, name) for name in pack.common if name in compared} <= shown
+        for row in report["rows"]:
+            if row["mode"] == mode and row["rule"]:
+                source = pack.source_of(row["rule"])
+                assert row["typical"] is (source is not None and source.typical), row["rule"]
+    results = Counter(row["result"] for row in report["rows"])
+    print(f"check report: {dict(results)}, {report['issue_count']} issues")
 
 
 def test_the_final_checks_have_zero_errors(opened):
