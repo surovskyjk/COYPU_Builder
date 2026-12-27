@@ -4,6 +4,7 @@ extends RefCounted
 ## styles, with the figures of the train and of a place, turned with the view, and hidden, in the cab folded, opened and with an old run; and in VR, through [MockXRInterface].
 
 const CHECK := "navigation"
+const MAP_WAIT_MS := 8000
 
 var _driver: CaptureDriver
 var _main: Node
@@ -126,7 +127,19 @@ func _shot(shot: String) -> void:
 	await _driver._frames(10)
 	await _driver._wait_settled(shot)
 	await _driver._frames(20)
+	await _wait_for_the_map(shot)
 	await _driver._shot_png(shot, CHECK)
+
+
+## The map's own aerial photo comes a moment after the map has moved.
+func _wait_for_the_map(shot: String) -> void:
+	var map := _wiring.card().map()
+	var until := Time.get_ticks_msec() + MAP_WAIT_MS
+	while _wiring.card().is_open() and not map.is_ground_whole() and Time.get_ticks_msec() < until:
+		await _driver.get_tree().process_frame
+	if _wiring.card().is_open():
+		await _driver._frames(3)
+		_driver._record_check(CHECK, shot, map.is_ground_whole(), {"aerial photo of the map": map.is_ground_whole()})
 
 
 ## The card is open and in the view, and its figures are those of the train or of a place.

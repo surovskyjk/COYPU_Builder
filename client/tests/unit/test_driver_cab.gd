@@ -456,7 +456,6 @@ func test_the_blind_and_the_cab_light_are_seen() -> void:
 	assert_float(inside.get_instance_shader_parameter(&"cab_light")).is_equal(1.0)
 
 
-## A key's name stays over the key while the train runs on under a pointer that rests.
 ## What the desk and the walls take up of the view, in every cab: the display, the keys and the wall behind the driver, but not the track ahead.
 func test_the_desk_and_the_walls_are_known_in_the_view() -> void:
 	for file in _files():
@@ -494,6 +493,7 @@ func test_the_desk_and_the_walls_are_known_in_the_view() -> void:
 	assert_float(_ride.desk_top(0.0, 1.0)).is_equal(INF)
 
 
+## A key's name stays over the key while the train runs on under a pointer that rests.
 func test_the_name_rides_with_the_key() -> void:
 	var lead := _enter_cab()
 	_mouse_at(CabSwitches.WIPERS, false)

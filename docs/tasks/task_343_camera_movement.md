@@ -53,3 +53,4 @@ that it is tested without a scene. `OrbitCamera` keeps its public methods and th
 ## Limits
 
 No new dependency. The VR modes, the cab, the view in front of the train and the wayside camera stay as they are.
+One thing of the cab may be done with it: finding F605, the 2 to 4 ms a frame that looking round there costs (`CabRide.view_cover`).

@@ -21640,7 +21640,7 @@ msgctxt "none of the list"
 msgid "None"
 msgstr ""
 
-#: client/addons/coypu_navigation/map_glyph.gd:77 client/addons/coypu_navigation/nav_map.gd:456
+#: client/addons/coypu_navigation/map_glyph.gd:77 client/addons/coypu_navigation/nav_map.gd:461
 msgctxt "north on the map"
 msgid "N"
 msgstr ""

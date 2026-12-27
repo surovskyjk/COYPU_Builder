@@ -170,6 +170,11 @@ func attribution() -> String:
 	return _credit
 
 
+## Whether every tile of imagery the map shows has come: the captures wait for it.
+func is_ground_whole() -> bool:
+	return _tiles.all(func(key: Vector3i) -> bool: return _imagery.texture(key) != null)
+
+
 ## How often the ground was drawn: the tests count it.
 func ground_draws() -> int:
 	return _ground_draws
