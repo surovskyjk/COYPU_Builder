@@ -59,6 +59,8 @@ REASON_NO_MEASURE: Final = "no_measure"
 """A kind that declares no measure: the entity is not measured at all."""
 REASON_NO_GROUND: Final = "no_ground"
 """A pier of a bridge with no ground under it: its height is not known, so it is listed and not measured."""
+REASON_NO_TERRAIN: Final = "no_terrain"
+"""A design's earthworks while a terrain of the project is not available (T-302)."""
 
 
 @dataclass(frozen=True)

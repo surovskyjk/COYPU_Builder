@@ -91,7 +91,9 @@ class QuantityNotMeasuredDTO(msgspec.Struct, frozen=True):
     key: str  # the entity's id, or the part's key (a pier: `<structure id>/pier/<index>`)
     entity_id: str
     kind: str  # the entity's kind
-    reason: str  # `no_measure` (the kind declares no measure) or `no_ground` (a pier with no ground under it)
+    # `no_measure` (the kind declares no measure), `no_ground` (a pier with no ground under it) or, T-302,
+    # `no_terrain` (the earthworks of a design while a terrain of the project is not available)
+    reason: str
 
 
 class QuantitiesGetResult(msgspec.Struct, frozen=True):

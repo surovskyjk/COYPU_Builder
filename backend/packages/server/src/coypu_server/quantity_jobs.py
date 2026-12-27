@@ -13,6 +13,7 @@ with the amounts of the active price list when asked. None of the methods change
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import msgspec
@@ -21,12 +22,13 @@ from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities import engine
 from coypu_design.quantities.compare import AmountRow, CompareSum, compare
 from coypu_design.quantities.group import group
-from coypu_design.quantities.records import NotMeasured, Quantity, QuantityResult
+from coypu_design.quantities.records import REASON_NO_TERRAIN, NotMeasured, Quantity, QuantityResult
 from coypu_design.quantities.split import split
 from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol import messages_quantities as wire
 from coypu_protocol.messages import ErrorCode
 from coypu_server import cost_views, handlers, quantity_view, wbs_views
+from coypu_server import sections as corridor_sections
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import refusal
 from coypu_server.session import ProjectState, Session, check_job, report_progress
@@ -89,12 +91,19 @@ async def handle_quantities_compute(session: Session, params: dict[str, Any] | N
     if held is not None:
         return _compute_reply(held, cached=True), {}
     heights = await handlers._structure_heights(session, project)
+    left_out = _without_terrain(project)
+    if left_out:  # T-302: nothing is measured down to a ground the project was not made with
+        heights = None
     key = _cache_key(project)
     held = project.quantity_results.get(key)  # a command may have run while the terrain was built
     if held is not None:
         return _compute_reply(held, cached=True), {}
     view = quantity_view.snapshot(project, heights)
     result = await handlers._offload(session, _run, view, variant)
+    if left_out:
+        result = replace(
+            result, not_measured=tuple(sorted((*result.not_measured, *left_out), key=lambda item: item.key))
+        )
     check_job()
     if session.project is project:
         _hold(project, key, result)
@@ -102,6 +111,20 @@ async def handle_quantities_compute(session: Session, params: dict[str, Any] | N
             variant_id=result.variant_id, history_position=result.history_position
         )
     return _compute_reply(result, cached=False), {}
+
+
+def _without_terrain(project: ProjectState) -> tuple[NotMeasured, ...]:
+    """The active variant's designs with sections, whose earthworks are not measured while a terrain of the
+    project is not available (T-302)."""
+    if corridor_sections.ground_note(project) is None:
+        return ()
+    variant = project.active_variant_id()
+    found = (corridor_sections.entry_in(project, row.id, variant) for row in project.design.values())
+    return tuple(
+        NotMeasured(f"{entry.row.id}/earthworks", entry.row.id, entry.row.kind, REASON_NO_TERRAIN)
+        for entry in found
+        if entry is not None and entry.section_regions
+    )
 
 
 def _key(text: str) -> Any:

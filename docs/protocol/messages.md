@@ -744,6 +744,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `check_report.no_run` | — | `the checks were not run yet; run checks.run first` |
 | `check_report.stale` | — | `the project was changed after these checks ran; the report says so on its first page` |
 | `context.mesh_part` | `name`, `parts`, `part` | `{name} is answered in {parts} part(s), so it has no part {part}` |
+| `corridor.terrain_not_available` | `name` | `the terrain '{name}' is not available, so no volume is computed: re-import it, or hide it to use the other terrain, then build the corridor again` |
 | `coypu.runs_not_saved` | `vehicles` | `the archive saved no run for {vehicles}, so they come without runs; compute them with Compute runs` |
 | `coypu.scenarios.unknown_alignment` | `alignment_id` | `unknown alignment_id '{alignment_id}'` |
 | `crs.not_metres` | `name`, `crs` | `'{name}' ({crs}) does not give metres on a plane, and a project is measured in them: choose a projected system in metres, for example the national one or the UTM zone of the place` |

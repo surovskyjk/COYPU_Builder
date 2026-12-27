@@ -275,3 +275,12 @@ func test_a_row_collapses_when_the_strip_moves_to_another_design() -> void:
 	strip.set_bands(GoldenLoader.load_golden("bands")["kralupy"])
 	assert_bool(band.has_data()).is_false()
 	assert_float(strip.band_height(VolumesBand.ROW_KEY)).is_equal(ceilf(strip.line_height() + 2.0 * BandsStrip.BAND_PAD_PX))
+
+
+## T-302: while a terrain of the project is not available the row names it, and shows no totals.
+func test_a_terrain_that_is_not_available_stands_in_place_of_the_totals() -> void:
+	var result := volumes(true)
+	result["stale_reason"] = {"key": "corridor.terrain_not_available", "message": "", "args": {"name": "ground"}}
+	var groups := VolumesBand.text_groups(result, 400.0)
+	assert_array(Array(groups[0] as PackedStringArray)).is_equal(["No volumes", "the terrain 'ground' is not available"])
+	assert_array(Array(groups[1] as PackedStringArray)).is_equal(["Revision 7 (stale)"])

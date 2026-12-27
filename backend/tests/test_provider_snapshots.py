@@ -405,9 +405,7 @@ async def test_a_dmr_source_opens_from_the_cache_when_the_service_cannot_be_reac
         await client.ok("n", "project.new", {})
         offline(_unreachable())
         opened = await client.ok("o", "project.open", {"path": str(target)})
-        assert opened["warnings"] == [
-            f"'{imported['name']}' opened from the cache; the service could not be reached."
-        ]
+        assert opened["warnings"] == []  # T-302: the very sheets the import read, so there is nothing to say
         (summary,) = (await client.ok("l", "source.list"))["sources"]
         assert summary["available"] is True
         after = await client.ok("g1", "source.get", {"source_id": imported["source_id"]})
@@ -523,6 +521,9 @@ async def test_a_client_error_from_the_service_is_not_a_cache_fallback(
         imported = await client.ok("i", "import.run", PROVIDER_PARAMS)
         await client.ok("s", "project.save", {"path": str(target)})
         await client.ok("n", "project.new", {})
+        # T-302: the service is asked only when the cache lacks a sheet; the 404 is then the reason
+        sheet = next(name for name in sorted(_cache("cuzk-dmr5g").entries()) if name.endswith(".zip"))
+        _cache("cuzk-dmr5g").path(sheet).unlink()
         monkeypatch.setattr(cuzk_atom, "load_sheet_index", refuse)
         opened = await client.ok("o", "project.open", {"path": str(target)})
         assert len(opened["warnings"]) == 1
