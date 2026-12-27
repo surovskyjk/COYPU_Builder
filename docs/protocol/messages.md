@@ -992,6 +992,8 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `sheet_set.title_block_date` | `value` | `the date of issue '{value}' is not an ISO date (YYYY-MM-DD)` |
 | `source.opacity_not_imagery` | `name` | `'{name}' is not an imagery source, so it has no opacity` |
 | `source.opacity_range` | `opacity` | `opacity must be a number from 0 to 1, got {opacity}` |
+| `trainset.unknown` | `id` | `the project holds no trainset with the id {id}` |
+| `trainset.unknown_livery` | `livery`, `known` | `there is no livery named {livery}; the liveries are {known}` |
 | `wbs.apply_one_of` | — | `give exactly one of the template's text, its hash and a built-in template's name` |
 | `wbs.bad_code` | — | `a code is 1 to 32 characters: a letter or a digit, then letters, digits, '.', '_' or '-'` |
 | `wbs.bad_name` | — | `a name is 1 to 200 characters` |

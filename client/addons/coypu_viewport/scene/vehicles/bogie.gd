@@ -34,6 +34,7 @@ func build(spec: Dictionary) -> void:
 
 	_frame.mesh = CarMeshBuilder.bogie_frame_mesh(spec)
 	_frame.set_surface_override_material(0, CarMeshBuilder.bogie_material())
+	_frame.visible = false
 	_frame.position = Vector3(0.0, CarMeshBuilder.bogie_frame_offset_m(spec), 0.0)
 	_gear.mesh = VehicleRunningGear.bogie(spec, look)
 	_plain_wheels.mesh = VehicleRunningGear.plain_wheels(spec, look)
@@ -55,10 +56,8 @@ func set_levels(near: bool) -> void:
 	_wheelsets[1].visible = near and not _single
 	for node: MeshInstance3D in [_gear, _wheelsets[0], _wheelsets[1]]:
 		node.visibility_range_end = VehicleModel.MID_FROM_M
-	_frame.visible = _gear.mesh != null
-	for node: MeshInstance3D in [_frame, _plain_wheels]:
-		node.visibility_range_begin = VehicleModel.MID_FROM_M if near else 0.0
-		node.visibility_range_end = VehicleModel.FAR_FROM_M
+	_plain_wheels.visibility_range_begin = VehicleModel.MID_FROM_M if near else 0.0
+	_plain_wheels.visibility_range_end = VehicleModel.FAR_FROM_M
 
 
 ## Turns the wheels to where they stand after `distance_m` along the track, in the track's own direction (a bogie looks along the rising

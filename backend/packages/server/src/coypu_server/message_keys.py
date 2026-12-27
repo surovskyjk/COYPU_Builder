@@ -310,6 +310,9 @@ MESSAGES: Final[dict[str, str]] = {
     "run_plan.unusable_run": (
         "the run {id} names no trainset, or no alignment of the active variant, so it cannot be a service"
     ),
+    # T-310: the liveries
+    "trainset.unknown": "the project holds no trainset with the id {id}",
+    "trainset.unknown_livery": "there is no livery named {livery}; the liveries are {known}",
     # T-275: the place labels; the spec's own refusals are the design package's
     "place_label.unknown": "no place label has the id {id}",
     "place_label.unknown_design": "the label names the design {id}, which the variant does not hold",

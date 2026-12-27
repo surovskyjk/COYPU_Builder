@@ -31,14 +31,26 @@ s jízdními daty, která pro ně COYPU uložil, takže vykreslení jeho jízdy 
 
 ### Jak vozidla vypadají
 
-Každé vozidlo je model, který Builder vytvoří z jeho rozměrů a barvy: tvarovaná skříň s okny, dveřmi
-a stanovištěm řidiče, podvozky, kola, která se otáčejí podle ujeté dráhy, spřáhla nebo přechodové měchy
-a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového drátu (5,5 m). Bílá světla vpředu
-a červená vzadu ukazují, kterým směrem vlak jede. Modely představují obecné druhy vozidel, ne kopie skutečných.
-Délka, šířka a výška pocházejí z katalogu, takže skříň nikdy nezabere více místa, než jí katalog dává. Dále než
-asi 80 m od kamery se vlak kreslí méně podrobně a vzhled pro VR používá tento jednodušší model od začátku.
+Každé vozidlo je model, který Builder vytvoří z jeho rozměrů a barvy: tvarovaná skříň s dveřmi a stanovištěm
+řidiče, podvozky, kola, která se otáčejí podle ujeté dráhy, spřáhla nebo přechodové měchy, které se v oblouku
+ohýbají, a u elektrického vozidla sběrač zvednutý těsně pod obvyklou výšku trolejového drátu (5,5 m). Okny je vidět
+dovnitř na sedadla, madla a pult řidiče. Panel nad čelním sklem a vedle dveří ukazuje poslední zastavení jízdy,
+nebo název vozidla, když jízda žádné zastavení nemá.
 
-![Nízkopodlažní tramvaj, pohled šikmo zepředu: žlutá tříčlánková skříň s tmavými okny, světlými dveřmi, bílými světly a zvednutým sběračem](../img/05-vehicles.png)
+Bílá světla vpředu a červená vzadu ukazují, kterým směrem vlak jede. Když je slunce nízko nebo pod obzorem,
+rozsvítí se světla uvnitř a čelní světla osvětlí trať. Čas slunce nastavíte v okně Settings
+(nastavení, [kapitola 28](28-presentation-and-output.md#slunce)).
+
+Modely představují obecné druhy vozidel, ne kopie skutečných, a čísla na nich jsou vymyšlená. Délka, šířka a výška
+pocházejí z katalogu, takže skříň nikdy nezabere více místa, než jí katalog dává. Do 30 m od kamery se vlak kreslí
+se všemi podrobnostmi, do 150 m jednodušeji a dál jen jako prostý tvar. Vzhled pro VR začíná druhým stupněm.
+
+**Livery** (nátěr) ve skupině **Runs** (jízdy) na kartě **Animate** (animace) natře zobrazený vlak jedním ze šesti
+vzorů: **Band** (pás), **Sweep** (šikmá čela), **Halves** (dvě půlky), **Ribbon** (stuha), **Lined** (linky) nebo
+**Slats** (lamely). Vzor si ponechá barvu vozidla a **Usual for the vehicle** (obvyklý pro vozidlo) vrátí ten, který
+zvolil Builder. Volba se uloží s vozidlem do projektu a příkaz **Undo** (zpět) ji vezme zpátky.
+
+![Čtyři vozidla, pohled šikmo zepředu: elektrická jednotka, lokomotiva s vozy, nízkopodlažní tramvaj a večer rozsvícený motorový vůz](../img/05-vehicles.png)
 
 Otevře se i projekt COYPU uložený bez jízd: přijde jeho trasa, zastavení, nastavení i vozidla a stavový
 řádek uvede *the archive saved no run for …, so they come without runs; compute them with Compute runs*

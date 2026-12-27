@@ -475,6 +475,7 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "camera_path.delete",
         "run_plan.set",  # T-295: the service plans' commands
         "run_plan.remove",
+        "trainset.set_livery",  # T-310
         "label.add",  # T-275: the place labels' commands
         "label.set",
         "label.delete",

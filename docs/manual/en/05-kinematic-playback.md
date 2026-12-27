@@ -31,15 +31,27 @@ data COYPU stored for it, so the drawing does not change its runs (see also
 
 ### How the vehicles look
 
-Each vehicle is a model that Builder makes from its dimensions and its colour: a shaped body with windows, doors
-and a cab, bogies, wheels that turn with the distance run, couplers or gangways and, on an electric vehicle, a
-pantograph raised to just under the usual height of the contact wire (5.5 m). The white lamps at the front of the
-train and the red ones at its back show which way it goes. The models are generic kinds of vehicles, not copies of
-real ones, and the length, width and height come from the catalogue, so a body never takes more room than the
-catalogue gives it. Farther than about 80 m from the camera a train is drawn with less detail, and the VR look uses
-that simpler model from the start.
+Each vehicle is a model that Builder makes from its dimensions and its colour: a shaped body with doors and a cab,
+bogies, wheels that turn with the distance run, couplers or gangways that bend in a curve and, on an electric
+vehicle, a pantograph raised to just under the usual height of the contact wire (5.5 m). You can look through the
+windows at the seats, the handrails and the driver's desk. The display over the windscreen and beside the doors
+shows the last stop of the run, or the name of the vehicle when the run has no stops.
 
-![A low-floor tram, seen from the front at an angle: a yellow body in three sections with dark windows, light doors, white head lamps and a raised pantograph](../img/05-vehicles.png)
+The white lamps at the front of the train and the red ones at its back show which way it goes. When the sun is low
+or down, the lights inside go on and the head lamps light the track. You choose the time of the sun
+in the Settings window ([chapter 28](28-presentation-and-output.md#the-sun)).
+
+The models are generic kinds of vehicles, not copies of real ones, and the numbers on them are made up. The length,
+width and height come from the catalogue, so a body never takes more room than the catalogue gives it. A train is
+drawn in full detail within 30 m of the camera, more simply within 150 m and as a plain shape beyond. The VR look
+starts with the second step.
+
+**Livery**, in the **Runs** group of the **Animate** tab, paints the train you see in one of six patterns: **Band**,
+**Sweep**, **Halves**, **Ribbon**, **Lined** or **Slats**. The pattern keeps the vehicle's own colour, and **Usual for
+the vehicle** brings back the one Builder chose. The choice is saved with the vehicle in the project, and **Undo**
+takes it back.
+
+![Four vehicles, seen from the front at an angle: an electric unit, a locomotive with coaches, a low-floor tram, and a railcar in the evening with its lights on](../img/05-vehicles.png)
 
 A COYPU project saved without its runs opens too: its alignment, its stops, its settings and its vehicles
 come in, and the status bar says *the archive saved no run for …, so they come without runs; compute them
