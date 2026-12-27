@@ -1,8 +1,8 @@
-# T-345: Detailed surfaces for advanced graphics
+# T-349: Detailed surfaces for advanced graphics
 
 **Milestone:** M12
 **Decisions this implements:** [ADR 0025](../adr/0025-rendering-and-output.md) §3.
-**Preconditions:** T-342 is in `master`. It may run beside T-344; both read T-342's levels.
+**Preconditions:** T-346 is in `master`. It may run beside T-348; both read T-346's levels.
 
 ## Context
 
@@ -10,7 +10,7 @@ Close to the track the materials look flat: ballast, sleepers, concrete, grass a
 
 ## Contract
 
-- A switch `surfaces` joins T-342's list: `standard` at `STANDARD`, `detailed` at `HIGH`, `finest` at `FULL`.
+- A switch `surfaces` joins T-346's list: `standard` at `STANDARD`, `detailed` at `HIGH`, `finest` at `FULL`.
 - `detailed`: normal and roughness detail in two sizes for ballast, concrete, wood, steel, asphalt, paving, grass and soil, mixed with distance and
   slope so that no repeating pattern shows; worn rail heads, rust on the rail's sides, stains under the fastenings.
 - `finest`: also height mapping (parallax with occlusion) for ballast, paving and soil within 25 m of the camera, single stones on the shoulder
@@ -23,7 +23,7 @@ Close to the track the materials look flat: ballast, sleepers, concrete, grass a
 
 1. Tests: the switch, values outside the realistic look unchanged, picking and measuring give the same points at every level.
 2. Pictures at eye height, at 1 m and at 100 m of ballasted track, slab track, a platform and a road, for the three values.
-3. The cost of each part, measured as T-342 says, and the video memory used.
+3. The cost of each part, measured as T-346 says, and the video memory used.
 4. The manual, both languages. All gates and the client's unit tests pass.
 
 ## Limits

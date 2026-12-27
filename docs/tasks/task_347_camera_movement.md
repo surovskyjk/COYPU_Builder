@@ -1,4 +1,4 @@
-# T-343: Moving the view on the PC
+# T-347: Moving the view on the PC
 
 **Milestone:** M12, the desktop's 3D view
 **Decisions this implements:** [ADR 0026](../adr/0026-xr-and-precision.md) §2 (float64 anchors); no decision changes.

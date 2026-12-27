@@ -1,8 +1,8 @@
-# T-342: Advanced graphics, as a switch
+# T-346: Advanced graphics, as a switch
 
 **Milestone:** M12 (output), for the 3D view of the PC app
 **Decisions this implements:** [ADR 0025](../adr/0025-rendering-and-output.md) §3 (the looks). Its text gets a short addition.
-**Order:** first of three. T-344 (weather) and T-345 (surfaces) build on this contract.
+**Order:** first of three. T-348 (weather) and T-349 (surfaces) build on this contract.
 **Language of the work:** British English. Every new text in the interface has its Czech in `client/locale/cs.po`.
 
 ## Context

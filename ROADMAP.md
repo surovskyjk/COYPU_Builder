@@ -731,10 +731,10 @@ on master since 2026-12-15.
 | T-339 | Drainage calculations linked to the project (backend, client) — [task_339](docs/tasks/task_339_drainage_calculation_links.md) | `ready` | T-312, T-336 |
 | T-340 | The table's scale and edge, and the drawing distance (client) — [task_340](docs/tasks/task_340_table_zoom_edge_and_drawing_distance.md) | `done` | T-313 |
 | T-341 | The client tests that froze on four processors, and hang guards for the test runner (client, tools) — [task_341](docs/tasks/task_341_worker_freeze.md) | `done` | — |
-| T-342 | Advanced graphics as a choice, beside the engineering view (client) — [task_342](docs/tasks/task_342_advanced_graphics.md) | `ready` | T-234, T-318 |
-| T-343 | Moving the camera with the mouse, the keys and a touchpad (client) — [task_343](docs/tasks/task_343_camera_movement.md) | `ready` | T-340 |
-| T-344 | Weather, seasons and wet ground (client) — [task_344](docs/tasks/task_344_weather.md) | `ready` | T-342 |
-| T-345 | Detailed surfaces for advanced graphics (client) — [task_345](docs/tasks/task_345_detailed_surfaces.md) | `ready` | T-342 |
+| T-346 | Advanced graphics as a choice, beside the engineering view (client) — [task_346](docs/tasks/task_346_advanced_graphics.md) | `ready` | T-234, T-318 |
+| T-347 | Moving the camera with the mouse, the keys and a touchpad (client) — [task_347](docs/tasks/task_347_camera_movement.md) | `ready` | T-340 |
+| T-348 | Weather, seasons and wet ground (client) — [task_348](docs/tasks/task_348_weather.md) | `ready` | T-346 |
+| T-349 | Detailed surfaces for advanced graphics (client) — [task_349](docs/tasks/task_349_detailed_surfaces.md) | `ready` | T-346 |
 
 **Why T-244 exists.** Scenario 1 doubles only a few kilometres of the line, but a derived track runs the
 reference's whole length. T-244 adds an optional station extent whose ends lie on straights, so that the
@@ -784,7 +784,7 @@ second track stays live. It amends ADR 0015 §8.
 | B4 | The other COYPU programs, through COYPU Launcher | Opening a project from the launcher, handing a line to COYPU and a run back, one place for versions and updates. The launcher is developed on its own, so the contract between the programs comes first |
 | B5 | Projects as references | One project shown in another, for teams (follows ADR 0032) |
 | B6 | Fill by its real state | Factors for loosened and compacted material, haul distances and a mass-haul plan by material, on the volumes of T-322 |
-| B7 | Advanced graphics | As real a picture as the engine gives: ambient occlusion, reflections, weather, detailed surfaces and colour filters, switched on by the user. The engineering view stays as it is: plain, clear, with measures and scales. Specified as T-342, T-344 and T-345; T-343 improves panning and tilting in the PC app |
+| B7 | Advanced graphics | As real a picture as the engine gives: ambient occlusion, reflections, weather, detailed surfaces and colour filters, switched on by the user. The engineering view stays as it is: plain, clear, with measures and scales. Specified as T-346, T-348 and T-349; T-347 improves panning and tilting in the PC app |
 
 ---
 
@@ -807,7 +807,7 @@ second track stays live. It amends ADR 0015 §8.
 | F602 | In Czech, the number fields that show an exact value write a decimal point beside fields with a decimal comma: the material, the placement card, the structure's parameters, the section's regions, the timetable and several export and import dialogs | T-330, 2026-12-27 | **Open, low.** The drainage's and the cables' fields follow the language since T-330 (`NumberField.in_language`). Before the switch is turned on for the others, look at which of them read the field's text back |
 | F603 | In VR, pointing, measuring and marking go through the drainage and the cables to what lies behind them | Review of the joined tree, 2026-12-27 | **Open, low.** The pointer's sources (`MainScene`) know neither; the desktop's pick does |
 | F604 | A check's sentence that names an object by its name cuts the name to 8 characters (*too close to the foundation of {object}*) | T-330, 2026-12-27 | **Open, low.** The backend sends a name where the client expects an id |
-| F605 | While the user looks round in the desktop's cab, finding what the desk and the walls cover takes 2 to 4 ms of each frame | Measured on the joined tree, 2026-12-27 | **Open, low.** Nothing while the view rests. The driver's eye keeps its place in the car, so the directions could be looked up once for each cab (with T-343) |
+| F605 | While the user looks round in the desktop's cab, finding what the desk and the walls cover takes 2 to 4 ms of each frame | Measured on the joined tree, 2026-12-27 | **Open, low.** Nothing while the view rests. The driver's eye keeps its place in the car, so the directions could be looked up once for each cab (with T-347) |
 | F606 | On a very slow computer `test_a_project_opened_while_the_practice_project_is_made_is_left_alone` can miss the short moment it waits for: the drawing tool active while the practice project is being made | Seen once in one run on a single processor thread, 2026-12-27 | **Open, low.** The test should hold the making at that point instead of looking for it |
 | F600 | Every chainage the app writes on screen is the distance along the track; where the kilometrage of a line jumps, only the drawings follow the jump (ADR 0015 §5) | Review of T-328, 2026-12-27 | **Open, medium.** Hand the breaks to the client beside each track's table, and write every chainage by one function |
 | F594 | While the table was cut at its edge, the cut reached meshes and materials that other views share, so a library thumbnail made meanwhile could be saved clipped or blank | Review of T-340, 2026-12-26 and 2026-12-27 | **Done** (T-340, 2026-12-27) |

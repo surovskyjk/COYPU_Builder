@@ -1,8 +1,8 @@
-# T-344: Weather in the realistic look
+# T-348: Weather in the realistic look
 
 **Milestone:** M12
 **Decisions this implements:** [ADR 0025](../adr/0025-rendering-and-output.md) §3.
-**Preconditions:** T-342 is in `master`; this task uses its levels, its guard and its rule that the engineering look stays as it is.
+**Preconditions:** T-346 is in `master`; this task uses its levels, its guard and its rule that the engineering look stays as it is.
 
 ## Context
 
@@ -23,10 +23,10 @@ With advanced graphics on, the user wants to see the design in rain, snow and fo
 
 ## Acceptance criteria
 
-1. Tests: the states, the crossing over, clear weather gives exactly T-342's picture values, no effect outside the realistic look, nothing left
+1. Tests: the states, the crossing over, clear weather gives exactly T-346's picture values, no effect outside the realistic look, nothing left
    behind after a change of project.
 2. Pictures of one scene with a station, a bridge and catenary in each weather, by day and in the evening, and from the cab.
-3. The cost of each weather beside `clear`, measured as T-342 says.
+3. The cost of each weather beside `clear`, measured as T-346 says.
 4. The manual, both languages. All gates and the client's unit tests pass.
 
 ## Limits

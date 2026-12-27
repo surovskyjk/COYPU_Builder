@@ -137,6 +137,15 @@ func test_the_arguments_of_the_start_that_takes_over() -> void:
 	assert_bool(XrSession.vr_mode_requested(args)).is_false()
 
 
+## `--read-only` belongs to the project the app was started with, so an editable one opened since comes back editable.
+func test_read_only_goes_along_only_with_a_read_only_project() -> void:
+	var args := PackedStringArray(["--read-only", "--profile-idealised"])
+	assert_array(XrRestart.args_for_open_project(args, false)).is_equal(PackedStringArray(["--profile-idealised"]))
+	assert_array(XrRestart.args_for_open_project(args, true)).is_equal(args)
+	assert_array(XrRestart.args_for_open_project(PackedStringArray(["--profile-idealised"]), true)).is_equal(
+			PackedStringArray(["--profile-idealised"]))
+
+
 ## The view goes through the file once, to the last digit, and an old one is not used.
 func test_the_view_comes_back_once() -> void:
 	var view := {"eye": [2400.123456789, 12.0, -3100.5], "time": 900.25}
