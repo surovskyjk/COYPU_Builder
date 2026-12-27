@@ -11424,8 +11424,20 @@ msgstr "Software pro VR běží, ale Builderu neodpověděl. Zavřete ho, znovu 
 msgid "The VR software of this PC did not start. Do step 1 first."
 msgstr "Software pro VR se nespustil. Nejdřív udělejte krok 1."
 
+msgid "The VR software was closed, so Builder started again on the desktop."
+msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The new project had no changes yet, so it was not kept."
+msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače. Nový projekt ještě neobsahoval žádné změny, proto se nezachoval."
+
 msgid "The VR software was closed, so Builder started again on the desktop. The project is as it was."
 msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače. Projekt je takový, jaký byl."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be kept."
+msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače. Neuložené změny se nepodařilo zachovat."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be opened now. They are offered at the next start."
+msgstr "Software brýlí byl zavřen, proto se Builder znovu spustil na ploše počítače. Neuložené změny teď nelze otevřít. Builder je nabídne při příštím spuštění."
 
 msgid "The VR software was closed. Builder continues on the desktop with this project."
 msgstr "Software brýlí byl zavřen. Builder pokračuje s tímto projektem na ploše počítače."
@@ -11540,6 +11552,9 @@ msgstr "Backend se restartoval, proto se projekt zavřel."
 
 msgid "The backend restarted, so the project was closed. Changes since the last save are lost."
 msgstr "Backend se restartoval, proto se projekt zavřel. Změny od posledního uložení jsou ztracené."
+
+msgid "The backend restarted, so the project was closed. The unsaved changes could not be kept now. They are offered at the next start."
+msgstr "Backend se restartoval, proto se projekt zavřel. Neuložené změny se teď nepodařilo zachovat. Builder je nabídne při příštím spuštění."
 
 msgid "The backend stayed busy — try again in a moment."
 msgstr "Backend je stále zaneprázdněn – zkuste to za chvíli znovu."
@@ -12855,11 +12870,11 @@ msgstr "Projekt se otevírá na preferované variantě."
 msgid "The project still shows what it read before."
 msgstr "Projekt stále ukazuje, co načetl dříve."
 
+msgid "The project's file cannot be found where it was. The kept version opens without a file."
+msgstr "Soubor projektu nelze na původním místě najít. Zachovaná verze se otevře bez souboru."
+
 msgid "The project's file has been saved since. The kept version opens without a file, so saving it does not replace the newer one."
 msgstr "Soubor projektu byl mezitím uložen. Zachovaná verze se otevře bez souboru, takže její uložení novější soubor nepřepíše."
-
-msgid "The project's file is no longer where it was. The kept version opens without a file."
-msgstr "Soubor projektu už není na svém místě. Zachovaná verze se otevře bez souboru."
 
 msgid "The project's lists"
 msgstr "Ceníky projektu"

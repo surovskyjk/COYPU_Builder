@@ -49,7 +49,7 @@ static func text_of(copy: Dictionary) -> String:
 		"changed":
 			text += "\n\n" + TranslationServer.translate("The project's file has been saved since. The kept version opens without a file, so saving it does not replace the newer one.")
 		"missing":
-			text += "\n\n" + TranslationServer.translate("The project's file is no longer where it was. The kept version opens without a file.")
+			text += "\n\n" + TranslationServer.translate("The project's file cannot be found where it was. The kept version opens without a file.")
 	return text
 
 

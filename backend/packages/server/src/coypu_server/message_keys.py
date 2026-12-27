@@ -639,7 +639,7 @@ MESSAGES: Final[dict[str, str]] = {
         "Save it under another name to keep both."
     ),
     "recovery.file_missing": (
-        "'{name}' was opened with its kept changes, but its file is no longer where it was. "
+        "'{name}' was opened with its kept changes, but its file cannot be found where it was. "
         "Save it to choose a place."
     ),
     "recovery.file_locked": (
