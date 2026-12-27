@@ -31,7 +31,13 @@ each station, T-317), and at each station its spacing parameter takes the bound
 track's real offset, `|offset|` where the section line meets that track, rounded to 1e-6 m: the template is
 resolved again for each distinct value, so a parallel track's sections share one. Each section records the
 spacing the region declares and the real offset (`CrossSection.other_track`), which the double-track check
-compares. Where the line misses the track the declared value stands.
+compares.
+
+**The other track missing (T-317).** Where the section line misses the other track (a passing loop, a second
+track that ends), the alignment runs alone: the spacing is 0 and the other track's components follow the
+alignment itself, so the outer halves of the two tracks stand back to back as one track's section
+(`_alone`). Every point keeps its code and key, so the areas and the surfaces run through. The section keeps
+flag 16. It lies to the side the track has where it is there (`CorridorDesign.other_sides`).
 
 **The path beside a canted bed (T-317).** The cant carries the outer toe of the ballast outward along the
 formation. A point with `moves_with` moves by as much (`_shift`), so the formation's edge, the layers under
@@ -87,7 +93,8 @@ from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.lrs import frames, project_xy
 
 FLAG_TARGET_MISSING: Final = 16
-"""A target the section line does not cross at this station: its components are left out."""
+"""A target the section line does not cross at this station: its components are left out, but those of a
+double-track section's other track, which then make the other half of the one track (T-317)."""
 FLAG_POINT_TARGET_MISSING: Final = 64
 """A point's target line (T-260) the section line does not meet at this station, or a level target with no
 level there: the point keeps its own offsets."""
@@ -237,6 +244,18 @@ class CorridorDesign:
     def prepared(self) -> tuple[_Prepared, ...]:
         return prepare(self)
 
+    @cached_property
+    def other_sides(self) -> Mapping[str, tuple[np.ndarray, np.ndarray]]:
+        """Per alignment that is the other track of a section with the side `either`: stations, and on which
+        side it lies there (+1 left, -1 right). A section that misses the track takes the nearest (T-317)."""
+        found: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for region in self.regions:
+            track = region.section.other_track
+            bound = None if track is None else region.binding(track.target)
+            if track is not None and track.side == EITHER and bound in self.targets and bound not in found:
+                found[bound] = _sides_of(self.alignment, self.targets[bound])
+        return found
+
 
 @dataclass(frozen=True)
 class _Prepared:
@@ -245,6 +264,7 @@ class _Prepared:
     previous: SectionValues | None
     before: SectionRegion | None = None  # the region a transition blends from
     reads_station: bool = False  # T-262: its sections, or those it blends from, read the station variables
+    stands_alone: bool = False  # T-317: its section resolves with a spacing of 0, so one track is laid of it
 
 
 @dataclass(frozen=True, eq=False)
@@ -351,9 +371,22 @@ def prepare(design: CorridorDesign) -> tuple[_Prepared, ...]:
             blended_from is not None
             and bool(station_names_of(blended_from.section, dict(blended_from.parameter_overrides)))
         )
-        prepared.append(_Prepared(region, values, before, blended_from, reads))
+        prepared.append(_Prepared(region, values, before, blended_from, reads, _stands_alone(region)))
         previous = region
     return tuple(prepared)
+
+
+def _stands_alone(region: SectionRegion) -> bool:
+    """Whether a double-track region's section can be laid for one track, at a spacing of 0 (T-317). One that
+    divides by its spacing cannot: it leaves the missing track's components out."""
+    track = region.section.other_track
+    if track is None:
+        return False
+    try:
+        resolve(region.section, {**dict(region.parameter_overrides), track.spacing: "0 m"})
+    except SectionError:
+        return False
+    return True
 
 
 def region_at(design: CorridorDesign, station: float) -> int:
@@ -438,10 +471,14 @@ def _spaced(
         return values
     previous = prepared.previous
     before = prepared.before
-    if station is not None and before is not None:
+    if before is not None:
         overrides_before = dict(before.parameter_overrides)
-        if station_names_of(before.section, overrides_before):
-            previous = resolve(before.section, overrides_before, station)
+        reads = station is not None and bool(station_names_of(before.section, overrides_before))
+        other = before.section.other_track
+        if real is not None and other is not None:
+            overrides_before[other.spacing] = f"{real:.9f} m"
+        if reads or (real is not None and other is not None):
+            previous = resolve(before.section, overrides_before, station if reads else None)
     return blend(previous, values, t)
 
 
@@ -505,12 +542,14 @@ class _Instance:
     aims: tuple[_Aim, ...] = ()
     # T-262: per aim, the section's names of its offset and level targets
     aim_names: tuple[tuple[str | None, str | None], ...] = ()
-    # T-303: the points that end on a link: (point, the template's points at the link's ends)
-    ends: tuple[tuple[int, int, int], ...] = ()
+    # T-303: the points that end on a link: (point, the template's points at the link's ends, and whether the
+    # point stops at the nearer end)
+    ends: tuple[tuple[int, int, int, bool], ...] = ()
     # T-317: the points that move out with another: (point, that one's component, its index there)
     moves: tuple[tuple[int, str, int], ...] = ()
     # T-317: the points that lie on an earlier one: (point, the template's point it lies on)
     meets: tuple[tuple[int, int], ...] = ()
+    hidden: tuple[int, ...] = ()  # T-317: the links that are not laid (`ComponentValues.hidden`)
 
 
 @dataclass(frozen=True)
@@ -580,6 +619,7 @@ def _template(
                     ends=_ends(instances, component, side),
                     moves=_moves(section, component),
                     meets=_meets(instances, component),
+                    hidden=numbers.hidden,
                 )
             )
             owner_frames.extend([frame] * len(component.points))
@@ -642,15 +682,54 @@ COINCIDENT_M = 1e-3
 """Two tracks closer than this lie in one place, so neither is beside the other."""
 
 
+_SIDE_SAMPLES: Final = 65
+
+
+def _sides_of(alignment: Alignment, target: Alignment) -> tuple[np.ndarray, np.ndarray]:
+    """The stations of `alignment` beside points along `target`, in order, and the side it lies on at each."""
+    first, last = target.horizontal.stations[0], target.horizontal.station_end
+    at, offset = project_xy(alignment, target.horizontal.point(np.linspace(first, last, _SIDE_SAMPLES)))
+    beside = (
+        (at > alignment.station_start + STATION_TOL_M)
+        & (at < alignment.station_end - STATION_TOL_M)
+        & (np.abs(offset) > COINCIDENT_M)
+    )
+    order = np.argsort(at[beside], kind="stable")
+    return at[beside][order], np.sign(offset[beside][order])
+
+
+def _side_beside(design: CorridorDesign, bound: str, stations: np.ndarray) -> np.ndarray:
+    """The side of the other track `bound` nearest to each station, +1 where it lies beside nowhere."""
+    at, side = design.other_sides[bound]
+    if not len(at):
+        return np.ones(len(stations))
+    after = np.clip(np.searchsorted(at, stations), 0, len(at) - 1)
+    before = np.maximum(after - 1, 0)
+    return np.where(np.abs(at[before] - stations) <= np.abs(at[after] - stations), side[before], side[after])
+
+
 def _mirror_at(section: Section, fr: _Frames, bound: str | None, row: int) -> int:
     """How the section is placed at a row (see `_mirrors`): with the side `either`, by the side its bound
-    track lies on, and as written where the section line misses it. A track that coincides with this one lies
-    on no side: its offset is rounding error, whose sign changed from section to section, and a body lofted
-    between them turned inside out."""
+    track lies on, and where the section line misses it by the side it has beyond (`other_sides`). A track
+    that coincides with this one lies on no side: its offset is rounding error, whose sign changed from
+    section to section, and a body lofted between them turned inside out."""
     mirrors = _mirrors(section)
     if len(mirrors) == 1 or bound is None:
         return mirrors[0]
-    return -1 if float(fr.targets[bound][row, 0]) < -COINCIDENT_M else 1
+    offset = float(fr.targets[bound][row, 0])
+    if not math.isfinite(offset):
+        return -1 if fr.sides[bound][row] < 0.0 else 1
+    return -1 if offset < -COINCIDENT_M else 1
+
+
+def _alone(
+    targets: Mapping[str, np.ndarray], main: np.ndarray, bound: str, rows: np.ndarray
+) -> Mapping[str, np.ndarray]:
+    """`targets` with the frame of `bound` replaced by the alignment's own at `rows`, where the section line
+    misses that track (the module docstring, T-317)."""
+    frame = targets[bound].copy()
+    frame[rows, :4] = main[rows]
+    return {**targets, bound: frame}
 
 
 def line_keys(design: CorridorDesign) -> tuple[tuple[str, int], ...]:
@@ -682,14 +761,14 @@ def role_targets(design: CorridorDesign) -> list[str]:
 
 def _ends(
     instances: Sequence[_Instance], component: ComponentDef, side: int
-) -> tuple[tuple[int, int, int], ...]:
+) -> tuple[tuple[int, int, int, bool], ...]:
     """The points of one instance that end on a link of an earlier one on the same side (T-303)."""
     found = []
     for j, point in enumerate(component.points):
         if point.extend_to is not None:
             name, link = point.extend_to.component, point.extend_to.link
             held = next(item for item in instances if item.component == name and item.side == side)
-            found.append((j, *held.links[link][:2]))
+            found.append((j, *held.links[link][:2], point.extend_to.within))
     return tuple(found)
 
 
@@ -742,6 +821,8 @@ class _Frames:
         default_factory=dict
     )  # (key, side) -> (n, 2) offset, level
     station: np.ndarray | None = None  # T-262: (n, 3) the station variables, where a region reads them
+    # T-317: other track -> (n,) the side it has beyond a station that misses it, 0 where it is there
+    sides: Mapping[str, np.ndarray] = field(default_factory=dict)
 
 
 def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[str]) -> _Frames:
@@ -775,7 +856,12 @@ def _frames(design: CorridorDesign, stations: np.ndarray, target_ids: Iterable[s
     station = None
     if any(_reads_station(p) for p in design.prepared):
         station = _station_columns(fr.roll, fr.cant_mm, fr.curvature)
-    return _Frames(centre, across, main, targets, lines, station)
+    sides = {
+        bound: np.where(np.isfinite(targets[bound][:, 0]), 0.0, _side_beside(design, bound, stations))
+        for bound in design.other_sides
+        if bound in targets
+    }
+    return _Frames(centre, across, main, targets, lines, station, sides)
 
 
 def target_crossing(
@@ -863,9 +949,9 @@ def _place(
         if instance.aims:
             missing = _aim(instance, ax, ah, roll, px, py, lines or {}, rows, missing_names, ok)
             aim_missing |= ok & missing
-        for j, a, b in instance.ends:
+        for j, a, b, within in instance.ends:
             base = (ax, ah) if j == 0 else (px[:, j - 1], py[:, j - 1])
-            _end(j, base, positions[:, a], positions[:, b], px, py)
+            _end(j, base, positions[:, a], positions[:, b], px, py, within)
             leader = (instance.component, instance.side, j)
             if leader in led:
                 shifts[leader] = _shift(instance, j, frame, (positions[:, a], positions[:, b]), px, py)
@@ -914,10 +1000,12 @@ def _end(
     b: np.ndarray,
     px: np.ndarray,
     py: np.ndarray,
+    within: bool = False,
 ) -> None:
     """Moves point `j` along its line from `base` to where it meets the line through `a` and `b`, in place in
     `px` and `py` (T-303). The link counts as endless, so a slope steeper than the link always ends on it.
-    Where the two lines do not meet ahead of `base`, or the link is missing, the point keeps its place."""
+    Where the two lines do not meet ahead of `base`, or the link is missing, the point keeps its place.
+    `within` holds the point between `a` and `b`: past an end it is that end (T-317)."""
     dx, dy = px[:, j] - base[0], py[:, j] - base[1]
     ex, ey = b[:, 0] - a[:, 0], b[:, 1] - a[:, 1]
     cross = dx * ey - dy * ex
@@ -926,6 +1014,11 @@ def _end(
         met = np.isfinite(t) & (t > 0.0)
         px[:, j] = np.where(met, base[0] + t * dx, px[:, j])
         py[:, j] = np.where(met, base[1] + t * dy, py[:, j])
+    if within:
+        size = ex * ex + ey * ey
+        along = (px[:, j] - a[:, 0]) * ex + (py[:, j] - a[:, 1]) * ey
+        u = np.clip(np.divide(along, size, out=np.zeros_like(size), where=size > 0.0), 0.0, 1.0)
+        px[:, j], py[:, j] = a[:, 0] + u * ex, a[:, 1] + u * ey
 
 
 def _aim(
@@ -1647,7 +1740,9 @@ def _skeleton(template: _Template, missing: frozenset[int]) -> _Skeleton:
     for index, instance in enumerate(template.instances):
         if index in missing:
             continue
-        for a, b, code, key in instance.links:
+        for number, (a, b, code, key) in enumerate(instance.links):
+            if number in instance.hidden:
+                continue
             ends = []
             for end in (a, b):
                 if end >= 0:
@@ -1718,7 +1813,7 @@ def evaluate_sections(
     prepared = design.prepared
     total = len(work.stations)
     out: list[CrossSection] = []
-    TemplateKey = tuple[int, float, float | None, StationValues | None, int]
+    TemplateKey = tuple[int, float, float | None, StationValues | None, int, bool]
     templates: dict[TemplateKey, _Template] = {}
     spacings = _spacing_targets(prepared)
     skeletons: dict[tuple[int, bytes], _Skeleton] = {}
@@ -1737,12 +1832,17 @@ def evaluate_sections(
             region = int(work.regions[lo + k])
             bound = spacings.get(region)
             real = _real_spacing(fr, bound, k)
+            alone = bound is not None and real is None and prepared[region].stands_alone
+            real = 0.0 if alone else real
             mirror = _mirror_at(prepared[region].region.section, fr, bound, k)
             station = _station_key(fr, prepared, region, k)
-            key = (region, float(work.transitions[lo + k]), real, station, mirror)
+            key = (region, float(work.transitions[lo + k]), real, station, mirror, alone)
             by_template.setdefault(key, []).append(k)
         groups: list[_Group] = []
         for key, members in by_template.items():
+            rows = np.asarray(members, dtype=np.int64)
+            alone = key[5]
+            placed = _alone(fr.targets, fr.main, spacings[key[0]], rows) if alone else fr.targets
             template = templates.get(key)
             if template is None:
                 p = prepared[key[0]]
@@ -1754,9 +1854,8 @@ def evaluate_sections(
                 template = templates[key] = _template(
                     p.region, _spaced(p, key[1], key[2], key[3]), context, _declared(p), key[4]
                 )
-            rows = np.asarray(members, dtype=np.int64)
             names: dict[str, np.ndarray] = {}
-            positions, missing, aim_missing = _place(template, fr.main, fr.targets, rows, fr.lines, names)
+            positions, missing, aim_missing = _place(template, fr.main, placed, rows, fr.lines, names)
             patterns, inverse = np.unique(missing, axis=0, return_inverse=True)
             for p_index, pattern in enumerate(patterns):
                 sel = np.nonzero(inverse.reshape(-1) == p_index)[0]
@@ -1770,7 +1869,8 @@ def evaluate_sections(
                 points = positions[sel][:, skeleton.order]
                 if skeleton.axes:
                     axis = np.stack(
-                        [_axis_points(f, plane, fr, group_rows) for f, plane in skeleton.axes], axis=1
+                        [_axis_points(f, plane, fr.main, placed, group_rows) for f, plane in skeleton.axes],
+                        axis=1,
                     )
                     points = np.concatenate([points, axis], axis=1)
                 states = tuple(structure_state(design.structures, float(stations[k])) for k in group_rows)
@@ -1779,7 +1879,7 @@ def evaluate_sections(
                     skeleton,
                     group_rows,
                     points,
-                    bool(pattern.any()),
+                    alone or bool(pattern.any()),
                     states,
                     aim_missing[sel],
                     {name: rows_missing[sel] for name, rows_missing in names.items()},
@@ -1823,6 +1923,7 @@ def frame_fingerprint(fr: _Frames, target_ids: Sequence[str]) -> np.ndarray:
     parts.extend(fr.lines[key] for key in sorted(fr.lines))
     if fr.station is not None:  # T-262: last, and only for a design whose sections read them
         parts.append(fr.station)
+    parts.extend(fr.sides[bound][:, None] for bound in sorted(fr.sides))
     return np.concatenate(parts, axis=1)
 
 
@@ -1832,8 +1933,10 @@ def frames_at(design: CorridorDesign, stations: np.ndarray) -> np.ndarray:
     return frame_fingerprint(_frames(design, np.asarray(stations, dtype=np.float64), target_ids), target_ids)
 
 
-def _axis_points(frame_id: str | None, plane: str, fr: _Frames, rows: np.ndarray) -> np.ndarray:
-    frame = fr.main[rows] if frame_id is None else fr.targets[frame_id][rows]
+def _axis_points(
+    frame_id: str | None, plane: str, main: np.ndarray, targets: Mapping[str, np.ndarray], rows: np.ndarray
+) -> np.ndarray:
+    frame = main[rows] if frame_id is None else targets[frame_id][rows]
     return np.column_stack([frame[:, 0], frame[:, 1] if plane == "track" else frame[:, 2]])
 
 

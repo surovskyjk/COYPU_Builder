@@ -411,6 +411,20 @@ static func footer_text(not_measured: Array) -> String:
 	return "\n".join(lines)
 
 
+## What to know of the corridors measured (T-317), a line each after its design's name: where a second track is missing or lies elsewhere
+## than its section declares.
+static func notes_text(notes: Array) -> String:
+	var names := {}
+	for entry: Dictionary in Session.alignments():
+		names[String(entry.get("alignment_id", ""))] = String(entry.get("name", ""))
+	var lines := PackedStringArray()
+	for note: Variant in notes:
+		if note is Dictionary:
+			var design := String((note as Dictionary).get("entity_id", ""))
+			lines.append(TranslationServer.translate("%s: %s") % [String(names.get(design, design)), Messages.ref_text(note as Dictionary)])
+	return "\n".join(lines)
+
+
 ## The footer's sentence for `count` designs whose layers and earthworks are not measured for `reason`, with what to do.
 static func corridor_missing_text(reason: String, count: int) -> String:
 	var text := ""
@@ -481,8 +495,8 @@ func _fill_table() -> void:
 		_table.set_column_title(column, titles[column])
 		_shape_column(_table, column)
 	var not_measured: Array = _session.result().get("not_measured", [])
-	_footer.visible = not not_measured.is_empty() and empty.is_empty()
-	_footer.text = footer_text(not_measured)
+	_footer.text = "\n".join(PackedStringArray([footer_text(not_measured), notes_text(_session.result().get("notes", []))])).strip_edges()
+	_footer.visible = not _footer.text.is_empty() and empty.is_empty()
 	if not empty.is_empty():
 		return
 	var root := _table.create_item()

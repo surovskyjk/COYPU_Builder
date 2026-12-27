@@ -167,14 +167,15 @@ A section can name its other track:
 ```yaml
 other_track:
   target: other_track    # the role a component follows
-  side: right            # where the other track lies: left or right
+  side: right            # where the other track lies: left, right or either
   spacing: track_spacing # the length parameter that is the spacing
 ```
 
 - **Side.** On the right, the section is mirrored: every component's left and right swap. One file serves either
-  side.
+  side. With `either`, the section is written for the left and takes the side of the bound track itself.
 - **Spacing.** At each station, the section takes `track_spacing` from the bound track's real offset. Every
   parameter that depends on it, such as the bed between the tracks, follows the real track.
+- **Where it is missing.** Where the second track begins or ends inside the region, one track is laid on the rest.
 - **The check.** The declared spacing, the parameter's value or a region's override, becomes a check: where the
   real offset differs from it by more than 5 mm, **Double-track spacing** (`earthworks.double_track`) gives a
   warning with the station range.

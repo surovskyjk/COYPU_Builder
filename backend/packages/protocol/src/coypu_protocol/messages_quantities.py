@@ -98,6 +98,16 @@ class QuantityNotMeasuredDTO(msgspec.Struct, frozen=True):
     reason: str
 
 
+class QuantityNoteDTO(msgspec.Struct, frozen=True):
+    """What to know of a design's corridor before using its quantities (T-317): its second track is missing
+    or lies elsewhere than its section declares. `message` is the English of `key`."""
+
+    entity_id: str  # the design
+    key: str
+    message: str
+    args: dict[str, str | float] = {}
+
+
 class QuantitiesGetResult(msgspec.Struct, frozen=True):
     variant_id: str
     history_position: int | None  # the position of the result answered; null when no run has finished
@@ -108,6 +118,7 @@ class QuantitiesGetResult(msgspec.Struct, frozen=True):
     count: int
     not_measured: tuple[QuantityNotMeasuredDTO, ...] = ()
     records: tuple[QuantityRecordDTO, ...] = ()
+    notes: tuple[QuantityNoteDTO, ...] = ()  # of the active variant's current corridors (T-317)
 
 
 class QuantitiesCompareParams(msgspec.Struct, frozen=True):

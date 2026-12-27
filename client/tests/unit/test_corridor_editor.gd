@@ -12,6 +12,7 @@ var _calls: Array = []
 var _stale := false
 var _reason: Variant = null
 var _changed: Variant = null
+var _notes: Array = []
 var _cancel_next := false
 var _gate_open := true
 
@@ -26,6 +27,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	_notes = []
 	for code: String in CODES:
 		Session.layers().undefine(CorridorSurfaces.layer_of(code))
 	Session.layers().undefine(CorridorSurfaces.LAYER_ID)
@@ -42,7 +44,7 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			_stale = false
 			return ChecksFakes.envelope("res", {"design_id": DESIGN, "revision": 4, "section_count": 1001, "recomputed": 40,
 				"station_start": 0.0, "station_end": 1000.0, "spacing_m": 1.0, "codes": CODES, "chunk_count": 4,
-				"changed_chunks": _changed, "volumes": {}, "terrain_revision": 1})
+				"changed_chunks": _changed, "notes": _notes, "volumes": {}, "terrain_revision": 1})
 		"corridor.surface_mesh":
 			var reply := ChecksFakes.envelope("res", {})
 			var indices: Array = [params["chunk_index"]] if params.has("chunk_index") else [0, 1, 2, 3]
@@ -105,6 +107,21 @@ func test_build_is_a_job_and_shows_its_surfaces_and_volumes() -> void:
 	assert_int(editor.surfaces().chunk_indices("top").size()).is_equal(4)
 	assert_dict(editor.band().volumes()).is_equal(editor.volumes())
 	assert_bool(editor.is_stale()).is_false()
+
+
+## T-317: a build's notes stand in the status bar after its own line; without notes the line stands alone.
+func test_the_notes_of_a_build_are_in_its_message() -> void:
+	var said: Array[String] = []
+	var hear := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(hear)
+	var editor := _editor()
+	await editor.build(DESIGN)
+	assert_str(said[-1]).is_equal(CorridorEditor.built_text(1001, 40, 8))
+	_notes = [{"key": "", "args": {}, "message": "the second track is missing"}, {"key": "", "args": {}, "message": "and elsewhere"}]
+	await editor.build(DESIGN)
+	EventBus.status_message.disconnect(hear)
+	assert_str(said[-1]).starts_with("Corridor built")
+	assert_str(said[-1]).ends_with(" the second track is missing and elsewhere")
 
 
 ## Amendment 2 and contract 2: after a `document.changed` the backend's stale flag is read; a stale corridor is subdued, and the band says

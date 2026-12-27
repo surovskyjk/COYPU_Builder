@@ -449,7 +449,10 @@ def test_the_second_track_sits_at_the_derived_tracks_actual_offset(widened_pair)
 def test_a_target_the_section_line_misses_is_left_out_and_flagged():
     alignment = straight(1000.0)
     short = straight(300.0, station_start=0.0)
-    double = builtin("heavy_rail_ballasted_double")
+    listed = builtin("heavy_rail_ballasted_double").text
+    block = "other_track:\n  target: other_track\n  side: either\n  spacing: track_spacing\n"
+    assert listed.count(block) == 1
+    double = load(listed.replace(block, ""))
     region = whole(alignment, double, bindings={"other_track": "short"})
     design = CorridorDesign(alignment, (region,), targets={"short": short})
     x = section_at(design, 800.0)

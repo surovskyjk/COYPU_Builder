@@ -116,10 +116,12 @@ class LevelTargetDef:
 
 @dataclass(frozen=True)
 class ExtendDef:
-    """The link a point's own line ends on (T-303): link `link` of an earlier component, on the same side."""
+    """The link a point's own line ends on (T-303): link `link` of an earlier component, on the same side.
+    The link counts as endless, or, with `within`, the point stops at its nearer end (T-317)."""
 
     component: str
     link: int
+    within: bool = False
 
 
 @dataclass(frozen=True)
@@ -161,11 +163,13 @@ class PointDef:
 
 @dataclass(frozen=True)
 class LinkDef:
-    """A link between two points of one component; an end of -1 is the component's attach point."""
+    """A link between two points of one component; an end of -1 is the component's attach point. A link with
+    `when` is laid only where that number is not 0 (T-317)."""
 
     start: int
     end: int
     code: str
+    when: Expr | None = None
 
 
 @dataclass(frozen=True)
@@ -267,7 +271,9 @@ class OtherTrackDef:
     them, each `left` component placed on the right and each `right` one on the left (`both` stays). At each
     station the spacing parameter takes the bound track's real offset, `|offset|` where the section line meets
     it, so a component written with it follows the real spacing; the value the file or a region gives it is
-    then only checked against the real one (`earthworks.double_track`)."""
+    then only checked against the real one (`earthworks.double_track`). Where the section line misses the
+    track the spacing is 0 and its components follow the alignment itself: the outer half of either track,
+    back to back, is the section of one track (T-317)."""
 
     target: str
     side: str
@@ -415,6 +421,7 @@ class ComponentValues:
     dy: tuple[float, ...]
     dx_min: tuple[float, ...] = ()
     dx_max: tuple[float, ...] = ()
+    hidden: tuple[int, ...] = ()  # T-317: the links whose `when` is 0
 
 
 @dataclass(frozen=True)
@@ -701,7 +708,12 @@ class _Compiler:
                     raise self.fail(
                         (*path, "links", j), f"link {j} of '{item['id']}' joins a point to itself"
                     )
-                links.append(LinkDef(ends[0], ends[1], link["code"]))
+                when = None
+                if "when" in link:
+                    when_path = (*path, "links", j, "when")
+                    when = self.expr(link["when"], when_path)
+                    self.quantity(when, scope, when_path, DIMENSIONLESS)
+                links.append(LinkDef(ends[0], ends[1], link["code"], when))
             component = ComponentDef(
                 id=item["id"],
                 side=item["side"],
@@ -758,7 +770,7 @@ class _Compiler:
                 f"a point of '{component['id']}' ends on link {link} of '{name}', which has no such link "
                 "between two of its points",
             )
-        return ExtendDef(name, link)
+        return ExtendDef(name, link, bool(raw.get("within", False)))
 
     def meeting(
         self,
@@ -1194,8 +1206,15 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
             _value(section, p.dy, scope, f"dy of point {j} of '{component.id}'", LENGTH)
             for j, p in enumerate(component.points)
         )
+        hidden = tuple(
+            j
+            for j, link in enumerate(component.links)
+            if link.when is not None
+            and _value(section, link.when, scope, f"when of link {j} of '{component.id}'", DIMENSIONLESS)
+            == 0.0
+        )
         if not any(p.target_offset is not None for p in component.points):
-            components.append(ComponentValues(dx, dy))
+            components.append(ComponentValues(dx, dy, hidden=hidden))
             continue
         bounds: list[tuple[float, float]] = []
         for j, p in enumerate(component.points):
@@ -1218,7 +1237,8 @@ def _numbers(section: Section, scope: Mapping[str, Quantity]) -> SectionValues:
                     )
                 )
             bounds.append((low, high))
-        components.append(ComponentValues(dx, dy, tuple(b[0] for b in bounds), tuple(b[1] for b in bounds)))
+        low_bounds, high_bounds = zip(*bounds, strict=True)
+        components.append(ComponentValues(dx, dy, low_bounds, high_bounds, hidden))
     daylight = None
     rule = section.daylight
     if rule is not None:
@@ -1419,6 +1439,7 @@ def blend(previous: SectionValues, values: SectionValues, t: float) -> SectionVa
             tuple(mix(a, b) for a, b in zip(ca.dy, cb.dy, strict=True)),
             tuple(bound(a, b) for a, b in zip(ca.dx_min, cb.dx_min, strict=True)),
             tuple(bound(a, b) for a, b in zip(ca.dx_max, cb.dx_max, strict=True)),
+            cb.hidden,
         )
         for ca, cb in zip(previous.components, values.components, strict=True)
     )

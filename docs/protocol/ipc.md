@@ -3126,6 +3126,7 @@ The grouping of the newest quantity result of `variant` (null: the active varian
 | `count` | `int` | required |
 | `not_measured` | `tuple[QuantityNotMeasuredDTO, ...]` | `()` |
 | `records` | `tuple[QuantityRecordDTO, ...]` | `()` |
+| `notes` | `tuple[QuantityNoteDTO, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
@@ -6485,6 +6486,7 @@ Set a design's section regions, replacing its own: each names a section by the S
 | `design_id` | `str` | required |
 | `revision` | `int` | required |
 | `regions` | `tuple[SectionRegionDTO, ...]` | required |
+| `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
 

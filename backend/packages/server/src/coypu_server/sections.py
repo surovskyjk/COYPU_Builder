@@ -32,7 +32,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import msgspec
 import numpy as np
@@ -56,6 +56,13 @@ from coypu_design.sections.evaluate import (
     check_regions,
 )
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
+from coypu_design.sections.second_track import (
+    MISSING,
+    SPACING,
+    SecondTrackFact,
+    assigned_facts,
+    facts_of,
+)
 from coypu_design.sections.sweep import Corridor, swept_areas
 from coypu_design.sections.targets import AlignmentLine, PolylineLine, corridor_heights
 from coypu_design.sections.volumes import Volumes, binned_volumes
@@ -431,6 +438,7 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
         check_surface(project, req.design_id, record.daylight_surface)
     sections = {record.section: section_by_ref(project, record.section) for record in records}
     regions = tuple(_region(project, r, sections[r.section]) for r in records)
+    notes: tuple[wire.CorridorNoteDTO, ...] = ()
     if regions:
         design = CorridorDesign(
             design_alignment(project, entry),
@@ -442,8 +450,12 @@ def _section_assign(session: Session, project: ProjectState, req: wire.SectionAs
             check_regions(design)
         except SectionError as exc:
             raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from None
+        notes = second_track_notes(assigned_facts(design))
     reply = wire.SectionAssignResult(
-        design_id=req.design_id, revision=project.revision, regions=tuple(region_dto(r) for r in records)
+        design_id=req.design_id,
+        revision=project.revision,
+        regions=tuple(region_dto(r) for r in records),
+        notes=notes,
     )
     if records == entry.section_regions:
         return msgspec.to_builtins(reply), frozenset()
@@ -681,6 +693,11 @@ class CorridorBuild:
     request: tuple[float | None, float | None, float]
     spans: list[SpanChange] = field(default_factory=list)
 
+    @functools.cached_property
+    def second_tracks(self) -> tuple[SecondTrackFact, ...]:
+        """What is to be said of its other tracks (T-317), read once: a build's sections do not change."""
+        return facts_of(self.corridor.sections)
+
 
 def inputs_of(project: ProjectState, entry: DesignEntry, terrain_revision: int) -> tuple:
     """What a corridor depends on: the design's content key, its regions, each bound alignment (a design by
@@ -908,7 +925,41 @@ def section_notes(
         notes.append(_note("section.no_surface_data", {"surface": name}))
     if section.flags & FLAG_POINT_TARGET_MISSING:
         notes.append(_note("section.target_missing", {}, section.station, section.station))
+    return (*notes, *second_track_notes(facts_of([section])))
+
+
+SECOND_TRACK_KEYS: Final = {
+    (SPACING, True): "section.spacing_differs",
+    (SPACING, False): "section.spacing_not_followed",
+    (MISSING, True): "section.second_track_missing",
+    (MISSING, False): "section.second_track_left_out",
+}
+
+
+def second_track_notes(facts: Iterable[SecondTrackFact]) -> tuple[wire.CorridorNoteDTO, ...]:
+    """One sentence for each stretch where a double-track region's other track is not where its section
+    declares it, or is missing (T-317), with the region's number from 1."""
+    notes = []
+    for fact in facts:
+        args: dict[str, str | float] = {"region": fact.region + 1}
+        if fact.declared is not None and fact.real is not None:
+            args |= {"declared": float(fact.declared), "real": float(fact.real)}
+        notes.append(_note(SECOND_TRACK_KEYS[(fact.kind, fact.follows)], args, fact.s_from, fact.s_to))
     return tuple(notes)
+
+
+def second_tracks(project: ProjectState) -> tuple[tuple[str, wire.CorridorNoteDTO], ...]:
+    """The same for every current corridor of the active variant, each with its design's id: what stands
+    beside the quantities measured from them."""
+    variant = project.active_variant_id()
+    found = []
+    for row in project.design.values():
+        entry = entry_in(project, row.id, variant)
+        build = project.corridors.get(row.id)
+        if entry is None or not entry.section_regions or build is None or corridor_reason(project, entry):
+            continue
+        found.extend((row.id, note) for note in second_track_notes(build.second_tracks))
+    return tuple(found)
 
 
 def _note(
@@ -947,9 +998,14 @@ def target_missing_notes(corridor: Corridor) -> tuple[wire.CorridorNoteDTO, ...]
 
 
 def build_notes(project: ProjectState, corridor: Corridor) -> tuple[wire.CorridorNoteDTO, ...]:
-    """The notes of a finished build: why it has no earthworks, if so (T-302), then its missing targets."""
+    """The notes of a finished build: why it has no earthworks, if so (T-302), then its missing targets, and
+    where a second track is missing or lies elsewhere than declared (T-317)."""
     missing = ground_note(project)
-    return (*(() if missing is None else (missing,)), *target_missing_notes(corridor))
+    return (
+        *(() if missing is None else (missing,)),
+        *target_missing_notes(corridor),
+        *second_track_notes(facts_of(corridor.sections)),
+    )
 
 
 def profile_areas(corridor: Corridor) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
