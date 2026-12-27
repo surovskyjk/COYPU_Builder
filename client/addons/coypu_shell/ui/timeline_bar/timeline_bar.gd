@@ -17,6 +17,8 @@ extends VBoxContainer
 signal run_chosen(run_id: String)
 ## The switch of the level crossings changed (T-280): on, they close for the train while a run plays.
 signal crossings_toggled(on: bool)
+## The user picked a service plan on the picker (T-295), listed under the runs.
+signal plan_chosen(plan_id: String)
 
 ## The `origin` of a run the shared engines computed (T-170 B2), as `run.list` reports it.
 const COMPUTED_ORIGIN := "computed"
@@ -57,7 +59,10 @@ var _loop: Button
 var _crossings: Button
 var _picker: OptionButton
 var _picker_run_ids := PackedStringArray()  # the run of each picker item, in item order; "" for a vehicle's heading (T-255)
-var _listed_runs := 0  # the runs the picker lists, headings left out (T-255)
+var _picker_plan_ids := PackedStringArray()  # the plan of each picker item, "" for a run or a heading (T-295)
+var _plans: Array[Dictionary] = []  # the project's service plans, each {id, name} (T-295)
+var _shown_plan := ""  # the plan that plays, or ""
+var _listed_runs := 0  # the runs and plans the picker lists, headings left out (T-255, T-295)
 var _filter: Dictionary = {}  # the picker's filter (T-255): trainset_id, tier, direction
 var _filter_button: MenuButton
 var _filter_items: Array[Dictionary] = []  # per filter menu item: its field and value; {} for a heading
@@ -277,6 +282,7 @@ func refresh_picker() -> void:
 		return
 	_picker.clear()
 	_picker_run_ids = PackedStringArray()
+	_picker_plan_ids = PackedStringArray()
 	_listed_runs = 0
 	var bound := _controller.run_table().run_id() if _has_run else ""
 	var selected := -1
@@ -327,6 +333,20 @@ func refresh_picker() -> void:
 				selected = item
 				selected_text = tr("%s · %s") % [heading, label] if grouped else label
 				bound_stale = bool(summary.get("stale", false))
+	_picker_plan_ids.resize(_picker_run_ids.size())
+	if _has_run and not _plans.is_empty():
+		_picker.add_separator(tr("Several trains"))
+		_picker_run_ids.append("")
+		_picker_plan_ids.append("")
+		for plan: Dictionary in _plans:
+			if String(plan["id"]) == _shown_plan:
+				selected = _picker.item_count
+				selected_text = String(plan["name"])
+				bound_stale = false
+			_picker.add_item(String(plan["name"]))
+			_picker_run_ids.append("")
+			_picker_plan_ids.append(String(plan["id"]))
+			_listed_runs += 1
 	_picker.select(selected)
 	if selected >= 0:
 		_picker.text = selected_text
@@ -334,6 +354,18 @@ func refresh_picker() -> void:
 	# A stale bound run is shown subdued until a new compute finishes (T-170 B2, contract 6).
 	_picker.self_modulate = STALE_MODULATE if bound_stale else Color.WHITE
 	_style_picker()
+
+
+## Lists the service plans under the runs (T-295): each `{id, name}`, and the one that plays, or "" while a run does.
+func set_plans(plans: Array[Dictionary], shown: String) -> void:
+	_plans = plans
+	_shown_plan = shown
+	refresh_picker()
+
+
+## The picker item of the plan `plan_id`, or -1.
+func picker_item_of_plan(plan_id: String) -> int:
+	return _picker_plan_ids.find(plan_id) if not plan_id.is_empty() else -1
 
 
 ## The picker's item for the run at `index`: its name, else its trainset's name, else "Run n", then its identity, or its identity alone
@@ -670,6 +702,9 @@ func _on_trainset_ready(_trainset_id: String) -> void:
 
 
 func _on_picker_selected(index: int) -> void:
+	if index >= 0 and index < _picker_plan_ids.size() and not _picker_plan_ids[index].is_empty():
+		plan_chosen.emit(_picker_plan_ids[index])
+		return
 	if index >= 0 and index < _picker_run_ids.size() and not _picker_run_ids[index].is_empty():
 		run_chosen.emit(_picker_run_ids[index])
 

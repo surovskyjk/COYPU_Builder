@@ -187,8 +187,11 @@ func create_following_run() -> String:
 	if playback == null or not playback.is_bound() or playback.run_table() == null:
 		_status.text = tr("Choose a run to follow first.")
 		return ""
-	var t_from := playback.time()
-	var t_to := minf(t_from + FOLLOW_SPAN_S, playback.duration())
+	# In a service plan the clock is the plan's (T-295), and the path keeps the run's own time.
+	var run := playback.run_table()
+	var length := run.end_s() - run.start_s()
+	var t_from := clampf(playback.time() - run.start_s(), 0.0, length)
+	var t_to := minf(t_from + FOLLOW_SPAN_S, length)
 	if t_to - t_from < 1.0:
 		t_from = maxf(0.0, t_to - FOLLOW_SPAN_S)
 	var spec := {
