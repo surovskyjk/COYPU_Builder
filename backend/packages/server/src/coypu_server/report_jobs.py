@@ -172,6 +172,7 @@ async def handle_report_export(session: Session, params: dict[str, Any] | None) 
         pricelist=pricelist,
         compare_name="" if other is None else variant_name(project, other.variant_id),
         compare_stale=other_stale,
+        unmeasured=quantity_jobs.unmeasured_corridors(project, result),
     )
 
     held_sources = parcel_checks.parcel_sources(project) if "parcels" in sections else []

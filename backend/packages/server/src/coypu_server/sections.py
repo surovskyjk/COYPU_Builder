@@ -38,6 +38,11 @@ import msgspec
 import numpy as np
 
 from coypu_design.earthworks import FLAG_NO_GROUND, FLAG_OPEN_SIDE, FLAG_PARTIAL
+from coypu_design.quantities.records import (
+    REASON_CORRIDOR_MISSING,
+    REASON_CORRIDOR_STALE,
+    REASON_NO_TERRAIN,
+)
 from coypu_design.sections import edit as section_edit
 from coypu_design.sections.drivers import link_parameters
 from coypu_design.sections.evaluate import (
@@ -59,7 +64,7 @@ from coypu_document.definitions import YAML_MEDIA_TYPE, DefinitionRecord
 from coypu_document.design_codec import RegionRecord
 from coypu_document.recorder import DEFINITION, ENTITY
 from coypu_kernel.geometry.alignment import Alignment
-from coypu_kernel.messages import keyed, render
+from coypu_kernel.messages import MessageError, keyed, render
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_model.basemap import BaseMapPolyline
 from coypu_model.context import ContextFeature, GeometryType
@@ -756,12 +761,42 @@ def ground_note(project: ProjectState) -> wire.CorridorNoteDTO | None:
     return None
 
 
+def known_ground(project: ProjectState, stack: TerrainStack | None) -> Heights | None:
+    """The bare ground things are measured on, the one answer to "is the ground known here" (T-317): the
+    corridors, the quantities, the structures, the placed objects and the cables all take it from here. None
+    without terrain and while a terrain of the project is not available (`ground_note`): the terrain left
+    would give heights the project was not made with."""
+    if stack is None or not getattr(stack, "surfaces", True) or ground_note(project) is not None:
+        return None
+    return lambda e, n: stack.heights_and_source(e, n, bare_ground=True)
+
+
+def ground_unknown(project: ProjectState) -> MessageError | None:
+    """Why an object or a structure takes no height from the ground while a terrain of the project is not
+    available (T-317), or None."""
+    if ground_note(project) is None:
+        return None
+    return keyed(MESSAGES, "ground.terrain_not_available")
+
+
 def is_stale(project: ProjectState, entry: DesignEntry, build: CorridorBuild) -> bool:
     """Whether the corridor no longer matches the document, or the project's terrain is not all there
     (`ground_note`): then no build is current, so the quantities, the checks and the exports take none."""
     if ground_note(project) is not None:
         return True
     return inputs_of(project, entry, project.terrain_cache().revision) != build.inputs
+
+
+def corridor_reason(project: ProjectState, entry: DesignEntry) -> str:
+    """Why a design has no current corridor (T-317), the one answer the quantities and the checks give:
+    `no_terrain` (a terrain of the project is not available, so a build would not help), `corridor_not_built`,
+    `corridor_stale` (the design, its section or the terrain changed since), or "" when it has one."""
+    if ground_note(project) is not None:
+        return REASON_NO_TERRAIN
+    build = project.corridors.get(entry.row.id)
+    if build is None:
+        return REASON_CORRIDOR_MISSING
+    return REASON_CORRIDOR_STALE if is_stale(project, entry, build) else ""
 
 
 def volumes_dto(volumes: Volumes) -> wire.CorridorVolumesDTO:

@@ -59,8 +59,9 @@ The list opens under the Inspector, which gives it the lower part of its column,
   stations: the 3D view flies to them, and the plan view centres on them.
 - **Accept…** asks for a note and marks the issue accepted. An accepted issue turns grey, moves to the end and
   is not counted as open. **Reopen…** takes the acceptance back. Both can be undone.
-- **Not checked** at the bottom lists each check that did not run because the pack sets no limit for it. Such a
-  check did not pass: it was not made.
+- **Not checked** at the bottom lists each check that did not run, because the pack sets no limit for it or
+  because it reads a corridor: the design's corridor is not built, is out of date, or cannot be built while a
+  terrain of the project is not available. Such a check did not pass: it was not made.
 
 With no pack active, the list says so and offers the four example packs. A mode that your designs use and no
 active pack serves is named at the top of the list, **Not checked: no active rule pack for Tram** for example,
@@ -117,6 +118,18 @@ the free space beside the track, when the pack sets their limits.
 - **Object clashes** finds two objects that overlap by more than the pack's clash tolerance. Objects of one
   generator never clash with each other, and neither do two objects attached to each other (a mast and its
   foundation) or two bays of a railing that share a post. A platform, a bridge deck and a tunnel lining count as their shape swept along the track.
+
+## Cables
+
+**Run checks** also checks the cable routes of the project, and the report has them under **Cables**: the cover
+over the cables, the distance of power cables from signalling and telecom cables, of buried cables from a track's
+axis and from foundations, a cable without an object at an end, a piece that lost its track, and a buried piece
+through a bridge or a tunnel. Of several active packs the strictest limit is taken, and the report names its pack
+and its source. A pack without a limit for cables leaves its row **not checked**; the Czech packs give none, so
+write your operator's limits into a pack of your own. An issue stands at its place on the nearest design. The
+live checks while you edit leave the cables out: the next full run has them.
+
+## The live checks of objects
 
 Placing, moving, changing or deleting an object, running a generator and placing or changing a structure each
 come back with the live checks of the stations the objects stand on, before and after the change.

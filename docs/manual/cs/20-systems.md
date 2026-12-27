@@ -166,6 +166,17 @@ výšce **Contact wire height**. Horní plocha základu leží o **Ground below 
 zpočátku 0,6 m (u tramvaje 0,2 m). Pravidlo terén nečte: stojí-li stožáry u paty náspu, zadejte jeho výšku a
 stožáry se o ni prodlouží.
 
+### Vedle nástupiště
+
+Návěstidla, rychlostníky a sklonovníky, předvěstní značky a sloupky nikdy nestojí uvnitř nástupiště ani na jeho
+výstražném pruhu:
+
+- vedle nástupiště užšího než 6 m stojí za jeho zadní hranou;
+- vedle širšího stojí za bližším koncem nástupiště;
+- kilometrovníky a hektometrovníky stojí vždy za ním, protože ukazují právě své staničení.
+
+Inspektor vypíše každý objekt, který se posunul, i s důvodem.
+
 ## Jak se kreslí
 
 Stožáry, sloupy, závory a vozovky přejezdů se kreslí jako objekty knihovny (viz
@@ -182,6 +193,11 @@ Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objekt
 - **příznak**, když pravidlo nemůže proběhnout tak, jak je, slovy: například balíček pravidel bez meze, kterou
   pravidlo čte („The active rule pack of Heavy rail lacks the limit “Stagger” …“). Příznak zmizí, jakmile
   pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
+- **Out of date** (zastaralé) a co se od posledního spuštění pravidla změnilo: kolej vedle, nástupiště nebo
+  stavební objekt. Objekty zůstanou, kde jsou, dokud pravidlo neproběhne znovu. **Run outdated rules again**
+  spustí všechna taková pravidla projektu jedním krokem; totéž dělá tlačítko **Rerun** ve skupině **Systems**. Je
+  tam jen tehdy, když je některé pravidlo zastaralé, a jeho popisek pravidla jmenuje. Ručně posunutý objekt zůstane
+  na svém místě;
 - **vstupy** (úseky, strana a u přejezdu silnice) a **parametry** pravidla. Změňte hodnotu a stiskněte Enter:
   pravidlo proběhne znovu a jeho objekty se posunou jedním krokem. Hodnota, kterou pravidlo odmítne, se
   vrátí a důvod stojí u pole;

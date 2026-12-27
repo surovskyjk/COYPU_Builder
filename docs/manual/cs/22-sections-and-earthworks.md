@@ -82,8 +82,12 @@ Zadejte název v parametrech nebo jako vlastní hodnotu úseku, například `tim
 
 Štěrkové lože je tak široké, jak říká řez: o `ballast_shoulder` za konce pražců, nebo `ballast_crown` od osy koleje.
 V oblouku s převýšením se lože naklání s kolejí a jeho svahy sahají až na pláň, která se nenaklání: vnější svah
-je delší než vnitřní. Kolej v ulici se žlábkovými kolejnicemi a bez pražců lože nemá. Druhá kolej dvoukolejného řezu přebírá jeho pražce,
-upevnění a kolejnice, pokud tam nemá vlastní řez.
+je delší než vnitřní. Pláň se s ním rozšiřuje. Stezka vedle koleje si i na vnější straně drží šířku, kterou má v
+přímé, a hrana pláně, příkop i kabelový žlab se posouvají ven s patou lože, u jednokolejného řezu železnice o 0,8 m
+při převýšení 150 mm; sklony svahů i příčný sklon zůstávají. Kubatury tomu odpovídají. Vnitřní strana, kde se pata
+posouvá dovnitř, zůstává. Kolej v ulici se žlábkovými kolejnicemi a bez pražců lože nemá. Druhá kolej dvoukolejného řezu přebírá jeho pražce,
+upevnění a kolejnice, pokud tam nemá vlastní řez. Lože obou kolejí dvoukolejného řezu se potkávají v polovině mezi
+kolejemi, takže se žádný štěrk nepočítá dvakrát.
 
 Upevnění je vidět asi do 60 m od kamery. Temeno kolejnice zůstává v úrovni koleje a rozchod se nemění, ať zvolíte
 cokoli. Návrh bez řezu i importovaná kolej mají betonové pražce. Export IFC dává pražcům a kolejnicím typ i rozměry a
@@ -135,7 +139,8 @@ Ve výchozím stavu je vypnuto.
 Projekt se může otevřít bez některého ze svých terénů: jeho služba není dosažitelná, nebo teď dává jiné výšky
 než ty, se kterými projekt vznikl. Builder pak žádné kubatury nepočítá, protože zbylý terén není ten, na kterém
 jste navrhovali. Koridor zůstane zastaralý, řádek **Volumes** uvede *No volumes* (žádné kubatury)
-a který terén není dostupný, a panel **Quantities** řekne, které zemní práce nejsou změřeny. Nové
+a který terén není dostupný, a panel **Quantities** řekne, které návrhy nejsou změřeny. Ani stavební objekty,
+umístěné objekty a kabely neberou výšky ze zbylého terénu a řeknou to. Nové
 sestavení to nezmění. Udělejte jedno z následujícího a pak koridor sestavte znovu:
 
 - importujte terén znovu (kapitola 6); převezmou se výšky, které služba dává teď, takže se kubatury mohou změnit;

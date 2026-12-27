@@ -268,6 +268,10 @@ static func reason_text(reason: String, missing := "") -> String:
 			return TranslationServer.translate("the pack has no limit %s") % missing if not missing.is_empty() else TranslationServer.translate("the pack sets no limit")
 		"corridor_not_built":
 			return TranslationServer.translate("the corridor is not built")
+		"corridor_stale":
+			return TranslationServer.translate("the corridor is out of date")
+		"no_terrain":
+			return TranslationServer.translate("a terrain of the project is not available")
 		"junction_geometry":
 			return TranslationServer.translate("set by the junction's own geometry")
 		"other_speed":

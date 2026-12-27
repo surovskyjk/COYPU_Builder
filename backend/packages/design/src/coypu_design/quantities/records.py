@@ -69,7 +69,12 @@ REASON_NO_MEASURE: Final = "no_measure"
 REASON_NO_GROUND: Final = "no_ground"
 """A pier of a bridge with no ground under it: its height is not known, so it is listed and not measured."""
 REASON_NO_TERRAIN: Final = "no_terrain"
-"""A design's earthworks while a terrain of the project is not available (T-302)."""
+"""A design's corridor while a terrain of the project is not available (T-302): no earthworks, no layers."""
+REASON_CORRIDOR_MISSING: Final = "corridor_not_built"
+"""A design with a section and no corridor built: its layers and earthworks are not measured (T-317)."""
+REASON_CORRIDOR_STALE: Final = "corridor_stale"
+"""A design changed since its corridor was built, so that corridor is not measured (T-317)."""
+CORRIDOR_REASONS: Final = (REASON_NO_TERRAIN, REASON_CORRIDOR_MISSING, REASON_CORRIDOR_STALE)
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,8 @@ extends HBoxContainer
 ## behaviour: choosing a kind emits [signal kind_chosen].
 
 signal kind_chosen(kind: String)
+## "Rerun" was pressed (T-317): the editor sends one `generator.rerun_outdated`.
+signal rerun_requested()
 
 const ICON_DIR := "res://addons/coypu_systems/assets/icons/"
 const ICON_PX := 18
@@ -24,6 +26,7 @@ var _menu := MenuButton.new()
 var _enabled := {}  # kind -> bool
 var _reasons := {}  # kind -> String, "" when enabled
 var _compact := false
+var _rerun := Button.new()  # shown only while a rule is out of date (T-317)
 
 
 func _init() -> void:
@@ -67,6 +70,12 @@ func _init() -> void:
 	_menu.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_menu.get_popup().id_pressed.connect(_on_menu_pressed)
 	add_child(_menu)
+	_rerun.name = "RerunOutdated"
+	_rerun.theme_type_variation = &"RibbonButton"
+	_rerun.focus_mode = Control.FOCUS_NONE
+	_rerun.visible = false
+	_rerun.pressed.connect(func() -> void: rerun_requested.emit())
+	add_child(_rerun)
 	_apply()
 
 
@@ -93,6 +102,22 @@ func set_rules(rules: Array) -> void:
 		_enabled[kind] = available
 		_reasons[kind] = "" if available else SystemsText.unavailable_reason(kind, has_rules)
 	_apply()
+
+
+## Shows how many of `generators` (`object.list`) are out of date, with each one's reason in the tooltip; none hides the button.
+func set_outdated(generators: Array) -> void:
+	var lines := PackedStringArray()
+	for generator: Dictionary in generators:
+		var reasons: Array = generator.get("outdated", [])
+		if not reasons.is_empty():
+			lines.append("%s: %s" % [String(generator.get("name", "")), SystemsText.outdated_sentence(reasons)])
+	_rerun.visible = not lines.is_empty()
+	_rerun.text = tr("Rerun (%d)") % lines.size()
+	_rerun.tooltip_text = tr("Run the outdated rules again, in one undo step.") + "\n" + "\n".join(lines)
+
+
+func rerun_button() -> Button:
+	return _rerun
 
 
 ## Compact: the one Systems menu button; otherwise a labelled button per kind.

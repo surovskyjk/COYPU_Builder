@@ -554,19 +554,31 @@ BESIDE_KINDS: Final = (*free_space.WAYSIDE, layout.CATENARY, layout.PLATFORM_FUR
 
 def beside_of(project: ProjectState, rule: Layout, spec: RuleSpec, pack: RulePack | None) -> Beside | None:
     """What the active pack asks of the rule's objects beside a track (T-304), at the pack's top speed band;
-    None when it gives neither a free space nor a safe strip, but for the platforms a support stands behind in
-    every pack. The station ranges and the tracks are those of the mode in the variant of the rule's
-    designs."""
-    if pack is None or rule.kind not in BESIDE_KINDS:
+    None when it gives neither a free space nor a safe strip and no platform lies near, which an object keeps
+    off with every pack and with none (T-317). The station ranges and the tracks are those of the mode in the
+    variant of the rule's designs; the platforms of a support those of its own designs, and of any other
+    object those of every track of the variant."""
+    if rule.kind not in BESIDE_KINDS:
         return None
+    variant = next((project.design_entry(design).variant_id for design in spec.designs()), None)
+    platforms: tuple[PlatformSpan, ...] = ()
+    if rule.kind == layout.CATENARY:
+        platforms = platform_spans(project, spec.designs())
+    elif rule.kind in free_space.WAYSIDE:
+        platforms = platform_spans(
+            project,
+            [key for key, entry in project.alignment_designs().items() if entry.variant_id == variant],
+        )
+    held = {item.design: alignment_of(project, item.design) for item in platforms}
+    alone = Beside(platforms=platforms, tracks={k: v for k, v in held.items() if v is not None})
+    if pack is None:
+        return alone if platforms else None
     speed = pack.top_speed_kmh
     half, station, height, low, strip = (
         pack.limit(name, rule.mode, speed) for name in (HALF_WIDTH, STATION_WIDTH, HEIGHT, LOW, SAFE_STRIP)
     )
-    platforms = platform_spans(project, spec.designs()) if rule.kind == layout.CATENARY else ()
     if half is None and strip is None:
-        return Beside(platforms=platforms) if platforms else None
-    variant = next((project.design_entry(design).variant_id for design in spec.designs()), None)
+        return alone if platforms else None
     entries = {
         design_id: entry
         for design_id, entry in project.alignment_designs().items()
@@ -731,6 +743,12 @@ class Counts:
     deleted: int = 0
 
 
+def _stamped(project: ProjectState, record: GeneratorRecord) -> GeneratorRecord:
+    from coypu_server import rule_surroundings  # it reads this module
+
+    return rule_surroundings.stamped(project, record)
+
+
 def regenerate(
     project: ProjectState,
     generator: DesignRow,
@@ -744,6 +762,7 @@ def regenerate(
     (its id, GUID and overrides), a slot that is gone loses its object, a new slot gets a new one, and a
     suppressed slot makes none. Each object takes its role's definition and the run's placement and
     parameters, except a placement or parameters the user overrode."""
+    record = _stamped(project, record)
     keys = placement._put(project, generator, placement_rows.generator_text(record), edited=edited_generator)
     suppressed = set(record.suppressed)
     previous = {rec.slot: (row, rec) for row, rec in placement.outputs_of(project, generator.id) if rec.slot}
@@ -1110,7 +1129,8 @@ def rerun(
         return placement._put(project, row, placement_rows.generator_text(flagged))
     clean = replace(record, flags=_clear_rule_flags(record.flags))
     if only_changed and clean.flags == record.flags and _placed_already(project, row, run):
-        return set()
+        seen = placement_rows.generator_text(_stamped(project, record))
+        return placement._put(project, row, seen, edited=False)
     keys, _counts = regenerate(project, row, clean, run, prepared.roles)
     return keys
 

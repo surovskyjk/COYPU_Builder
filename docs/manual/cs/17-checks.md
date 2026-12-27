@@ -58,8 +58,9 @@ Seznam se v obou stylech otevře pod Inspectorem, který mu přenechá dolní č
   3D pohled k nim přeletí, půdorysný pohled je vystředí.
 - **Accept…** (přijmout) požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
   a nepočítá se mezi otevřené. **Reopen…** přijetí zruší. Obojí lze vrátit.
-- **Not checked** (nezkontrolováno) dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
-  Taková kontrola neprošla: neprovedla se.
+- **Not checked** (nezkontrolováno) dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez,
+  nebo protože čtou koridor: koridor návrhu není sestaven, je zastaralý, nebo se nedá sestavit, dokud některý
+  terén projektu není k dispozici. Taková kontrola neprošla: neprovedla se.
 
 Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Režim, který vaše návrhy
 používají a žádný aktivní balíček nepokrývá, je uveden nahoře v seznamu, například **Not checked: no active rule
@@ -119,6 +120,18 @@ prostor vedle koleje, pokud pro ně balíček stanoví meze.
 - **Object clashes** (kolize objektů) najde dva objekty, které se překrývají víc, než dovoluje tolerance kolizí
   z balíčku. Objekty jednoho generátoru spolu nikdy nekolidují, a stejně tak dva objekty připojené k sobě
   (stožár a jeho základ) ani dvě pole zábradlí se společným sloupkem. Nástupiště, mostovka a ostění tunelu se počítají jako svůj tvar tažený podél koleje.
+
+## Kabely
+
+**Run checks** kontroluje také kabelové trasy projektu a protokol je má v oddílu **Cables**: krytí kabelů,
+vzdálenost silových kabelů od zabezpečovacích a sdělovacích, vzdálenost kabelů v zemi od osy koleje a od základů,
+kabel bez objektu na konci, úsek, který ztratil svou kolej, a úsek v zemi skrz most nebo tunel. Je-li aktivních
+balíčků víc, platí nejpřísnější mez a protokol uvede její balíček a zdroj. Chybí-li v balíčku mez pro kabely,
+zůstane její řádek **not checked** (nezkontrolováno); české balíčky ji nedávají, proto si meze svého správce
+zapište do vlastního balíčku. Vada stojí na svém místě u nejbližšího návrhu. Průběžné kontroly při úpravách
+kabely vynechávají: má je až další úplné spuštění.
+
+## Průběžné kontroly objektů
 
 Umístění, posunutí, změna nebo smazání objektu, běh generátoru a umístění nebo změna stavby se každé vracejí
 s průběžnými kontrolami staničení, na kterých objekty stojí, před změnou i po ní.

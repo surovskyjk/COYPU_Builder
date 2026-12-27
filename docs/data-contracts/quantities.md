@@ -31,7 +31,11 @@ station), `not_measured`, `wbs_template_hash` and `section_hashes`:
   `reason`. An entity that declares no measure has its id as its key and the reason `no_measure`. Objects and
   generators are not listed, and neither is a design that is a track. A generated design (a junction's leg) is
   listed: its junction carries the measures. A bridge pier with no ground under it is listed with the key
-  `<structure id>/pier/<index>`, its structure's id, the kind `structure` and the reason `no_ground`;
+  `<structure id>/pier/<index>`, its structure's id, the kind `structure` and the reason `no_ground`. A design with
+  a section and no current corridor is listed (T-317): the key `<design id>/corridor` with the reason
+  `corridor_not_built` or `corridor_stale`, or `<design id>/earthworks` with `no_terrain` while a terrain of the
+  project is not available. A result held for the same history position is measured again, or marked stale, once such
+  a corridor is built;
 - `section_hashes` are the SHA-256 of the sections the corridors read, sorted;
 - `wbs_template_hash` is the hash of the active WBS template, or `None`.
 

@@ -100,7 +100,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `quantities.unknown_key` | `name` | `'{name}' is not a grouping key` |
 | `quantities.unknown_measure` | `name` | `'{name}' is not a measure family of the quantity engine` |
 | `quantities.variant_not_active` | `variant` | `quantities are computed for the active variant, not '{variant}'; activate it first` |
+| `rule.behind_platform` | `design`, `station` | `a platform lies along '{design}' at {station:.3f} m, so the object stands behind its rear edge` |
 | `rule.other_side` | `design`, `station` | `the rule's side of '{design}' lies too close to the next track at {station:.3f} m, so the object stands on the other side` |
+| `rule.platform_end` | `design`, `station` | `a platform lies along '{design}' at the object's own place, so it stands beyond the platform's nearer end, at {station:.3f} m` |
 | `rule.sign_no_name` | `design`, `station` | `the platform on '{design}' at {station:.3f} m has no name to write on its boards` |
 | `rule.sign_no_speed` | `design` | `the design '{design}' has no line speed, and the active rule pack has no speed band to take one from` |
 | `rule.sign_outside` | `station`, `design`, `start`, `end` | `the sign would stand at {station:.3f} m, off its track '{design}', which runs from {start:.3f} m to {end:.3f} m` |
@@ -851,6 +853,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.unknown_variant` | `id` | `no variant has the id {id}` |
 | `gltf.unsupported_layer` | `layer` | `{layer} is not a layer the glTF export writes; use terrain, context, tracks, corridors, junctions, objects, structures or systems` |
 | `gltf.vegetation` | — | `trees and shrubs are not written: the app draws them with models of its own` |
+| `ground.terrain_not_available` | — | `a terrain of the project is not available, so no height is taken from the ground: re-import it, or hide it to use the other terrain` |
 | `import.ifc_alignments_only` | `name`, `count` | `{name} holds {count} IFC alignment(s) and no product, so it is not a model: use Import IFC alignments… to import them` |
 | `import.other_crs` | `declared`, `used` | `the file names {declared}, but its coordinates were read as {used}, the project's: if the track lies in the wrong place, start a new project from this file` |
 | `junction.mode_mismatch` | `design`, `design_mode`, `family`, `family_mode` | `the design '{design}' is in mode '{design_mode}', but the junction family '{family}' takes designs in mode '{family_mode}'` |

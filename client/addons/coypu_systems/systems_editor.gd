@@ -82,6 +82,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 	_dialog.updated.connect(_on_created)
 	_dialog.canceled.connect(_end_dialog)
 	_group.kind_chosen.connect(open_dialog)
+	_group.rerun_requested.connect(rerun_outdated)
 	if _shell == null:
 		# No ribbon to join: the group waits, hidden, under the editor.
 		_group.visible = false
@@ -427,7 +428,20 @@ func _on_project_changed(_info: Variant = null) -> void:
 		await refresh_rules()
 
 
+## Coroutine. Runs every rule that is out of date again, one undo step (T-317); the status bar says what ran and what was refused.
+func rerun_outdated() -> void:
+	var envelope: IpcEnvelope = await _request.call("generator.rerun_outdated", {})
+	if envelope == null:
+		return
+	if envelope.type == "res":
+		EventBus.status_message.emit(SystemsText.rerun_summary(envelope.result.get("ran", [])))
+	else:
+		EventBus.status_message.emit(SystemsText.refusal(envelope.error))
+
+
 func _on_layer_patched(_changed: int) -> void:
+	var layer := _library.layer()
+	_group.set_outdated(layer.generator_ids().map(layer.generator))
 	if _section == null or not is_instance_valid(_section):
 		return
 	var generator := _library.layer().generator(_section.generator_id())
@@ -479,6 +493,7 @@ func show_section(parent: Node, generator: Dictionary) -> RuleInspectorSection:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	_section.go_requested.connect(func(design_id: String, s: float) -> void: go_requested.emit(design_id, s))
 	_section.edit_requested.connect(open_generator_dialog)
+	_section.rerun_requested.connect(rerun_outdated)
 	parent.add_child(_section)
 	_section.show_generator(generator, rule_of(SystemsText.rule_sha(generator)), designs())
 	_section.refresh_status()

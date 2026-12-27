@@ -27,25 +27,32 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
 from importlib.resources.abc import Traversable
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import msgspec
 
 from coypu_design.alignment.alignment_design import AlignmentDesign, Evaluation, Infeasible
+from coypu_design.cables.checks import CableView
 from coypu_design.checks import CheckObject, CheckResult, Issue, JunctionExtent
 from coypu_design.checks import run as run_checks
+from coypu_design.checks.cables import FAMILY as CABLE_FAMILY
 from coypu_design.checks.objects import CrossingRecord, WidthSpan, prefetch
+from coypu_design.message_keys import MESSAGES as DESIGN_MESSAGES
 from coypu_design.rules import CATALOGUE, RulePack, load_pack, pack_hash
 from coypu_design.sections.sweep import Corridor
 from coypu_document import coypub, definitions, migrations
 from coypu_document import settings as project_settings
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.geometry.alignment import Alignment
+from coypu_kernel.messages import render
 from coypu_params import DefinitionError
 from coypu_protocol import messages as wire
 from coypu_server import check_objects, crossing_records, junction_core
 from coypu_server.design_cache import evaluation_of
 from coypu_server.session import DesignEntry, ProjectState
+
+if TYPE_CHECKING:
+    from coypu_server.cable_scene import CableNetwork
 
 LOG = logging.getLogger(__name__)
 RULES_PACKAGE: Final = "coypu_design.rules"
@@ -202,11 +209,13 @@ class SessionView:
     _evaluations: dict[str, Evaluation | None] = field(default_factory=dict)
     snapshot: tuple[CheckObject, ...] | None = None
     corridor_snapshot: dict[str, Corridor | None] | None = None
+    corridor_reasons: dict[str, str] | None = None  # why a design has no current corridor (T-317)
     junction_extents: tuple[JunctionExtent, ...] = ()
     imports: Mapping[str, Alignment] = field(default_factory=dict)  # the imported alignments, by id (T-256)
     kink_deg: float | None = None  # the project's kink threshold; None for the default (T-256)
     crossing_records: tuple[CrossingRecord, ...] = ()  # the level crossings placed by rule (T-285)
     widths: Mapping[str, tuple[WidthSpan, ...]] = field(default_factory=dict)  # the roads' widths (T-285)
+    cable_network: CableNetwork | None = None  # the cables a full run checks (T-317)
 
     def design_ids(self) -> Sequence[str]:
         return list(self.entries)
@@ -271,6 +280,17 @@ class SessionView:
             return self.corridor_snapshot.get(design_id)
         return current_corridor(self.project, design_id)
 
+    def corridor_reason(self, design_id: str) -> str:
+        """Why the design has no current corridor (T-317), taken with the view as `corridor` is."""
+        if self.corridor_reasons is not None:
+            return self.corridor_reasons.get(design_id, "")
+        entry = self.entries.get(design_id)
+        return "" if entry is None else corridor_reason(self.project, entry)
+
+    def cables(self) -> CableView | None:
+        """The cables of the variant as the checks read them, laid out here (T-317); None in a live run."""
+        return None if self.cable_network is None else self.cable_network.view()
+
     def junctions(self) -> Sequence[JunctionExtent]:
         """The junctions' extents on their tracks, taken with the view (T-203 Part B)."""
         return self.junction_extents
@@ -312,6 +332,12 @@ def current_corridor(project: ProjectState, design_id: str) -> Corridor | None:
 
     build = corridor_sections.current(project, design_id)
     return None if build is None else build.corridor
+
+
+def corridor_reason(project: ProjectState, entry: DesignEntry) -> str:
+    from coypu_server import sections as corridor_sections  # noqa: PLC0415  (a cycle through `commands`)
+
+    return corridor_sections.corridor_reason(project, entry)
 
 
 def corridor_signature(project: ProjectState) -> tuple[tuple[str, object], ...]:
@@ -364,6 +390,7 @@ def session_view(project: ProjectState, *, detached: bool = False) -> SessionVie
         view.snapshot = check_objects.detached(check_objects.objects(project, view), view)
         view.widths = crossing_records.road_widths(project, tuple(entries))
         view.corridor_snapshot = {design_id: current_corridor(project, design_id) for design_id in entries}
+        view.corridor_reasons = {key: corridor_reason(project, entry) for key, entry in entries.items()}
     return view
 
 
@@ -492,6 +519,9 @@ UNWIDENED: Final = "; the pack gives no gauge widening, so the outline is not wi
 
 def message_of(issue: Issue) -> str:
     """The English sentence of an issue."""
+    if issue.family == CABLE_FAMILY:
+        values = {**issue.args, "value": issue.value, "limit": issue.limit}
+        return render(DESIGN_MESSAGES, issue.check, values)
     template = _MESSAGES.get(issue.check)
     limited = issue.limit is not None or (template is not None and "{limit" not in template)
     if template is not None and issue.value is not None and limited:
