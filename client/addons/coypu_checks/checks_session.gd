@@ -604,8 +604,9 @@ static func issue_before(a: Dictionary, b: Dictionary, names: Dictionary) -> boo
 		return rank_a < rank_b
 	var name_a := String(names.get(issue_design(a), issue_design(a)))
 	var name_b := String(names.get(issue_design(b), issue_design(b)))
-	if name_a != name_b:
-		return name_a.naturalnocasecmp_to(name_b) < 0
+	var by_name := name_a.naturalnocasecmp_to(name_b)
+	if by_name != 0:
+		return by_name < 0
 	var station_a: float = float(a["s_from"]) if a.get("s_from") != null else INF
 	var station_b: float = float(b["s_from"]) if b.get("s_from") != null else INF
 	if station_a != station_b:

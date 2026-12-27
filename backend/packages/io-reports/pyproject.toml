@@ -3,7 +3,7 @@ name = "coypu-io-reports"
 version = "0.1.0"
 description = "The quantity and cost reports (ADR 0027 §8): the section model, the CSV writer and the XLSX writer, with keyed labels in English and Czech. Not pure."
 requires-python = ">=3.13,<3.14"
-dependencies = ["coypu-design"]
+dependencies = ["coypu-design", "coypu-kernel"]
 
 [project.optional-dependencies]
 xlsx = ["openpyxl>=3.1"]

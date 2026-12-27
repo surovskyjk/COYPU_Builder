@@ -4,8 +4,8 @@ extends VBoxContainer
 ## Both are read with `design.get` and set together with `design.set_track_use`, one history entry. Without a category the general
 ## limits apply; without station ranges no part of the design is held to the station limits.
 ##
-## The ranges are typed as station pairs in metres, separated by semicolons: `1200-1850; 2400-2600`. An empty field means none. The
-## field commits on Enter or when the focus leaves it; a text that is not such a list is refused beside it with the stored ranges put
+## The ranges are typed as station pairs, separated by semicolons: `1.200-1.850; 2400-2600`, each station in any form of
+## [method Fmt.parse_station], and shown in kilometres. An empty field means none. The field commits on Enter or when the focus leaves it; a text that is not such a list is refused beside it with the stored ranges put
 ## back. The backend holds the ranges to the design and joins those that meet, and the field shows what it stored.
 
 ## An edit of the ranges ended: the Inspector runs a rebuild that waited for it.
@@ -39,11 +39,11 @@ func _init() -> void:
 		_category.add_item(category_title(category))
 	_category.item_selected.connect(_on_category_selected)
 	add_child(_category)
-	add_child(_caption(tr("In a station (from–to in m)")))
+	add_child(_caption(tr("In a station (from–to in km)")))
 	_stations = LineEdit.new()
 	_stations.name = "Stations"
 	_stations.placeholder_text = tr("None")
-	_stations.tooltip_text = tr("The ranges of the design that lie in a station, such as 1200-1850; 2400-2600. The checks hold them to the rule pack's station limits.")
+	_stations.tooltip_text = tr("The ranges of the design that lie in a station, such as 1.200-1.850; 2.400-2.600. The checks hold them to the rule pack's station limits.")
 	_stations.text_submitted.connect(func(_text: String) -> void: _commit_stations())
 	_stations.focus_exited.connect(_commit_stations)
 	add_child(_stations)
@@ -88,16 +88,21 @@ func show_design(design_id: String, design: Dictionary) -> void:
 	_take(design)
 
 
-## The ranges as the field shows them: `1200-1850; 2400-2600`.
+## The ranges as the field shows them, in kilometres: `1.200-1.850; 2.400-2.600`.
 static func ranges_text(ranges: Array) -> String:
 	var parts := PackedStringArray()
 	for pair: Array in ranges:
-		parts.append("%s-%s" % [_metres(float(pair[0])), _metres(float(pair[1]))])
+		parts.append("%s-%s" % [_station_text(float(pair[0])), _station_text(float(pair[1]))])
 	return "; ".join(parts)
 
 
 ## The ranges a text names, as `[[from, to], ...]`, or null when it is no such list. A hyphen or a dash parts the two stations.
-static func parse_ranges(text: String) -> Variant:
+## The field shows whole metres, so a station still as shown keeps its exact value of `stored`.
+static func parse_ranges(text: String, stored: Array = []) -> Variant:
+	var exact := {}
+	for pair: Array in stored:
+		for station: Variant in pair:
+			exact[_station_text(float(station))] = float(station)
 	var out: Array = []
 	for part: String in text.replace("–", "-").split(";", false):
 		if part.strip_edges().is_empty():
@@ -107,18 +112,20 @@ static func parse_ranges(text: String) -> Variant:
 			return null
 		var pair: Array = []
 		for end: String in ends:
-			var number := end.strip_edges().replace(",", ".")
-			if not number.is_valid_float():
+			var station: float = exact.get(end.strip_edges(), Fmt.parse_station(end))
+			if not is_finite(station):
 				return null
-			pair.append(number.to_float())
+			pair.append(station)
 		if float(pair[0]) >= float(pair[1]):
 			return null
 		out.append(pair)
 	return out
 
 
-static func _metres(value: float) -> String:
-	return Fmt.number(value, 0 if is_equal_approx(value, roundf(value)) else 3)
+## Kilometres without their unit; from 1000 km on, where a bare number would read as metres, with it.
+static func _station_text(value: float) -> String:
+	var shown := Fmt.station(value)
+	return shown.trim_prefix("km ") if absf(value) < 999999.5 else shown
 
 
 func _take(result: Dictionary) -> void:
@@ -142,10 +149,10 @@ func _commit_stations() -> void:
 	edit_finished.emit()
 	if not visible or _design_id.is_empty() or _stations.text == ranges_text(_ranges_value):
 		return
-	var ranges: Variant = parse_ranges(_stations.text)
+	var ranges: Variant = parse_ranges(_stations.text, _ranges_value)
 	if ranges == null:
 		_put_stored()
-		_show_error(tr("Type each range as two stations in metres, the lower first, such as 1200-1850; 2400-2600."))
+		_show_error(tr("Type each range as two stations, the lower first, such as 1.200-1.850; 2.400-2.600."))
 		return
 	_send(_category_value, ranges)
 

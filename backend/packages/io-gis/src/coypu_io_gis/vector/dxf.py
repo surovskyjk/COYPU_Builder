@@ -31,7 +31,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.message_keys import MESSAGES
 from coypu_io_gis.sources.registry import (
     CrsTransform,
@@ -94,10 +94,7 @@ def ezdxf_module() -> Any:
     try:
         return import_module("ezdxf")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'ezdxf' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("ezdxf") from exc
 
 
 def is_dxf_head(head: bytes) -> bool:

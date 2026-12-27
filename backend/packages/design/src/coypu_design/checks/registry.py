@@ -588,8 +588,17 @@ def _unique(issues: list[Issue]) -> list[Issue]:
 
 
 def _order(issue: Issue) -> tuple:
+    """The list's order. Issues that start at one station may share even their id until `_unique`, so the last
+    keys are their own values: the order never depends on how a check found them (T-305)."""
     s = -math.inf if issue.s_from is None else issue.s_from
-    return (str(issue.args.get(DESIGN_ARG, "")), s, issue.check, issue.s_to or 0.0, issue.id)
+    design = str(issue.args.get(DESIGN_ARG, ""))
+    return (design, s, issue.check, issue.s_to or 0.0, issue.id, *_last_keys(issue))
+
+
+def _last_keys(issue: Issue) -> tuple:
+    value = -math.inf if issue.value is None else issue.value
+    limit = -math.inf if issue.limit is None else issue.limit
+    return (issue.key, issue.rule, value, limit, repr(sorted(issue.args.items())))
 
 
 def _merged_missing(missing: set[NotChecked]) -> tuple[NotChecked, ...]:

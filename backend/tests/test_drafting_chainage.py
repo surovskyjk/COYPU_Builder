@@ -26,11 +26,13 @@ from annotation_support import (
 from coypu_design.alignment.alignment_design import ChainageBreak
 from coypu_design.alignment.chainage import displayed_station
 from coypu_design.sections.sweep import displayed_grid
-from coypu_drafting.annotate.chainage import chainage_annotation, chainage_stations
+from coypu_drafting.annotate.chainage import FAR_MM, chainage_annotation, chainage_stations
+from coypu_drafting.annotate.labels import place_labels
 from coypu_drafting.formats import format_chainage
 from coypu_drafting.model import Path
 from coypu_drafting.transform import ViewTransform
 from coypu_drafting.views.plan import plan_frame
+from drafting_support import metrics
 
 BREAK = ChainageBreak(station=13020.0, back=13020.0, ahead=13040.0)
 S_FROM, S_TO = 12950.0, 13250.0
@@ -138,3 +140,35 @@ def test_a_world_box_viewport_has_no_chainage():
     assert not [
         item for item in composed.paper_items if (getattr(item, "key", None) or "").startswith("chainage:")
     ]
+
+
+def test_a_chainage_label_with_no_room_beside_its_tick_stands_farther_out_with_a_leader(scene):
+    """T-305: with both near places taken the label moves out along its tick, and a leader joins the two."""
+    _alignment, _view, _viewport, transform, annotation = scene
+    request = min(annotation.label_requests, key=lambda item: math.dist(item.anchor, (280.0, 310.0)))
+    assert [candidate.leader for candidate in request.candidates] == [False, False, True, True]
+    tick = next(item for item in annotation.paper_items if item.key == request.key).points
+    along = (tick[1] - tick[0]) / np.hypot(*(tick[1] - tick[0]))
+    frames = {"v1": transform.frame}
+
+    def placed(obstacles):
+        return place_labels(
+            [request], obstacles, frames, metrics(), neutral_style(), protected={"v1": [tick]}
+        )
+
+    free = placed([])
+    assert len(free.texts) == 1 and free.leaders == ()
+    across = np.array([-along[1], along[0]])
+    left, right = np.array(request.anchor), 2.0 * tick.mean(axis=0) - np.array(request.anchor)
+    # a line across the axis' normal, 2 mm beyond each end of the tick, on both near places
+    walls = [
+        end + way * 2.0 * along + np.outer((-3.0, -1.0), across) for end, way in ((left, 1), (right, -1))
+    ]
+    walls += [w + np.outer((1.0, 1.0), 4.0 * across) for w in walls]
+    moved = placed(walls)
+    assert len(moved.texts) == 1 and moved.unplaced == ()
+    assert len(moved.leaders) == 1 and moved.leaders[0][2] == request.key
+    start, corner, _key = moved.leaders[0]
+    assert min(math.dist(start, left), math.dist(start, right)) <= 1e-6
+    assert math.dist(corner, start) > FAR_MM - 1.0
+    assert math.dist(moved.texts[0].anchor, free.texts[0].anchor) > 5.0

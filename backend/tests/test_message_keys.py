@@ -335,7 +335,7 @@ def _inline_sites(source: str, functions: tuple[str, ...] | None) -> list[tuple[
 def test_render_fills_named_arguments_and_keeps_the_english() -> None:
     assert render(GIS_MESSAGES, "envelope.cap", {"cap": "x"}) == "cap must be 'round' or 'flat', got 'x'"
     assert render(GIS_MESSAGES, "envelope.buffer_range", {"max_m": 5000.0, "buffer_m": -2.5}) == (
-        "buffer_m must be > 0 and at most 5000 m, got -2.5"
+        "the buffer must be above 0 m and at most 5000 m, got -2.5"
     )
     with pytest.raises(KeyError):
         render(GIS_MESSAGES, "envelope.cap", {})
@@ -374,7 +374,7 @@ def test_buffer_refusal_is_keyed_with_raw_values() -> None:
         envelope.EnvelopeOptions(buffer_m=-1.0)
     assert raised.value.key == "envelope.buffer_range"
     assert raised.value.message_args == {"max_m": envelope.MAX_BUFFER_M, "buffer_m": -1.0}
-    assert raised.value.message == "buffer_m must be > 0 and at most 5000 m, got -1.0"
+    assert raised.value.message == "the buffer must be above 0 m and at most 5000 m, got -1.0"
 
 
 def test_overwrite_refusal_names_its_files(tmp_path: Path) -> None:

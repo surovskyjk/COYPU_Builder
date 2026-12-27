@@ -75,7 +75,7 @@ of date is said above the table; compute that variant again.
 With **Station range** among the keys, the quantities can be cut at stations of one track:
 
 - **Ranges on** chooses the track.
-- Type a station in metres and press **Add**, or press **At cursor** to add the station the cursor last pointed
+- Type a station and press **Add**, or press **At cursor** to add the station the cursor last pointed
   at on that track in the profile or the view.
 - Each breakpoint is a chip with its station in km; press it to remove it.
 

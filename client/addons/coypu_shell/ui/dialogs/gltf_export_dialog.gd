@@ -20,7 +20,6 @@ const LAYERS := {
 const LAYER_COLUMNS := 4
 const MARGIN_MAX_M := 5000.0
 const MARGIN_DEFAULT_M := 200.0
-const STATION_DECIMALS := 3
 const WIDTH_PX := 720
 const ISSUES_HEIGHT_PX := 200.0
 
@@ -113,7 +112,7 @@ static func build_params(form: Dictionary) -> Dictionary:
 	var from := float(form.get("station_from", NAN))
 	var to := float(form.get("station_to", NAN))
 	if is_nan(from) or is_nan(to):
-		return {"ok": false, "error": TranslationServer.translate("Give the range as two stations in metres.")}
+		return {"ok": false, "error": TranslationServer.translate("Give the range as two stations, such as 13.306 and 13.850.")}
 	if from >= to:
 		return {"ok": false, "error": TranslationServer.translate("The range must start before it ends.")}
 	var margin := float(form.get("margin_m", MARGIN_DEFAULT_M))
@@ -417,11 +416,13 @@ func _build() -> void:
 	_stretch = HBoxContainer.new()
 	_stretch.name = "Stretch"
 	_stretch.add_theme_constant_override(&"separation", 8)
-	_from = _number_field(STATION_DECIMALS)
-	_to = _number_field(STATION_DECIMALS)
+	_from = StationField.new()
+	_to = StationField.new()
+	for field: NumberField in [_from, _to]:
+		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_margin = _number_field(0)
 	_margin.set_value(MARGIN_DEFAULT_M)
-	for part: Variant in [tr("Stations from"), _from, tr("to", "station range"), _to, tr("m, widened by"), _margin, tr("m")]:
+	for part: Variant in [tr("Stations from"), _from, tr("to", "station range"), _to, tr("widened by"), _margin, tr("m")]:
 		if part is Control:
 			_stretch.add_child(part)
 		else:

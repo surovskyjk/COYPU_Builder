@@ -3,6 +3,7 @@ the sheet with undo, drawn in every export, and a callout to a deleted sheet is 
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterator
 from dataclasses import replace
@@ -181,6 +182,41 @@ def test_the_labels_of_a_plan_avoid_a_cloud_a_callout_and_a_note():
     )
     assert check_placement(unmarked, neutral_style()) == len(placed_labels(before))
     assert compose(view, replace(plain, marks=marks)).digest == marked.digest
+
+
+def _line_through_text(composed) -> set[tuple[str, str]]:
+    """The pairs (mark of a text, mark of a line across it), of two different marks."""
+    texts = [t for t in composed.paper_items if isinstance(t, Text) and (t.key or "").startswith("mark:")]
+    lines = [p for p in composed.paper_items if isinstance(p, Path) and (p.key or "").startswith("mark:")]
+    return {
+        (text.key.split(":")[1], line.key.split(":")[1])
+        for text in texts
+        for line in lines
+        if not line.closed and text.key.split(":")[1] != line.key.split(":")[1]
+        for index in range(len(line.points) - 1)
+        if sat_overlap(np.array(text_box(text, metrics())), line.points[index : index + 2])
+    }
+
+
+def test_a_marks_text_avoids_the_lines_of_the_other_marks():
+    """T-305: a note put on a cloud's edge and one put on a callout's leader are drawn beside it."""
+    cloud = Mark("m1", "cloud", (240.0, 160.0), rect=(100.0, 100.0, 120.0, 60.0), text="A")
+    callout = Mark("m2", "callout", (400.0, 300.0), rect=(300.0, 200.0, 40.0, 20.0), text="1")
+    on_edge = Mark("m3", "note", (150.0, 101.0), point=(150.0, 60.0), text="Check")
+    leader = next(p for p in of_mark(drawn(callout), "m2", Path) if p.key == "mark:m2:leader").points
+    middle = tuple(float(v) for v in (leader[1] + leader[2]) / 2.0)
+    on_leader = Mark("m4", "note", (middle[0] - 5.0, middle[1]), point=(420.0, 180.0), text="Drain")
+    composed = drawn(cloud, callout, on_edge, on_leader)
+    assert _line_through_text(composed) == set()
+    for mark in (on_edge, on_leader):
+        alone = of_mark(drawn(mark), mark.id, Text)[0]
+        beside = of_mark(composed, mark.id, Text)[0]
+        assert alone.anchor == mark.at  # by itself it stands where it was put
+        assert 0.0 < math.dist(beside.anchor, mark.at) <= 16.0 * math.sqrt(2.0) + 1e-9
+        tip = next(p for p in of_mark(composed, mark.id, Path) if p.key == f"mark:{mark.id}:leader")
+        assert tuple(tip.points[-1]) == mark.point  # its leader still ends at its point
+    inside = Mark("m5", "note", (140.0, 130.0), point=(150.0, 120.0), text="In")
+    assert of_mark(drawn(cloud, inside), "m5", Text)[0].anchor == inside.at
 
 
 def test_a_sheet_without_marks_keeps_the_text_it_had():

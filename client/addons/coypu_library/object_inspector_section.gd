@@ -165,7 +165,7 @@ func _build() -> void:
 	var placement: Dictionary = _object.get("placement", {})
 	if String(placement.get("kind", "")) == "lrs":
 		_caption(tr("Placement on the track"))
-		_number(tr("Station [m]"), "placement.s", float(placement.get("s", 0.0)), 3)
+		_station(tr("Station"), "placement.s", float(placement.get("s", 0.0)))
 		_number(tr("Offset [m]"), "placement.y", float(placement.get("y", 0.0)), 3)
 		_number(tr("Height [m]"), "placement.z", float(placement.get("z", 0.0)), 3)
 		_number(tr("Turn [°]"), "placement.heading_offset", rad_to_deg(float(placement.get("heading_offset", 0.0))))
@@ -197,8 +197,8 @@ func _build() -> void:
 		var spec: Dictionary = _generator.get("spec", {})
 		_caption(tr("Generator: %s") % String(_generator.get("name", "")))
 		if spec_kind == "array":
-			_number(tr("From station [m]"), "generator.s_from", float(spec.get("s_from", 0.0)), 3)
-			_number(tr("To station [m]"), "generator.s_to", float(spec.get("s_to", 0.0)), 3)
+			_station(tr("From station"), "generator.s_from", float(spec.get("s_from", 0.0)))
+			_station(tr("To station"), "generator.s_to", float(spec.get("s_to", 0.0)))
 			_number(tr("Side (1 left, -1 right)"), "generator.side", float(spec.get("side", 1)))
 			_number(tr("Offset [m]"), "generator.offset_y", float(spec.get("offset_y", 0.0)), 3)
 			_text(tr("Spacing [m]"), "generator.spacing", _spacing_text(spec.get("spacing", 0.0)))
@@ -298,6 +298,14 @@ func _caption(text: String) -> void:
 func _number(caption: String, key: String, value: float, decimals := -1) -> void:
 	var field := NumberField.new()
 	field.display_decimals = decimals
+	_number_row(caption, key, value, field)
+
+
+func _station(caption: String, key: String, value: float) -> void:
+	_number_row(caption, key, value, StationField.new())
+
+
+func _number_row(caption: String, key: String, value: float, field: NumberField) -> void:
 	field.set_value(value)
 	_add_row(caption, key, field)
 	field.text_submitted.connect(func(_text: String) -> void:

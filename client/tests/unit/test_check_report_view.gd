@@ -143,7 +143,7 @@ func test_the_totals_and_the_rows_are_the_reports_grouped_by_check() -> void:
 	var groups := _items(view.tree().get_root())
 	var bands := _items(groups[0])
 	assert_array(bands.map(func(item: TreeItem) -> String: return item.get_text(0))) \
-		.is_equal(["radius.min (up to 80 km/h)", "radius.min (up to 160 km/h)"])
+		.is_equal(["Minimum radius (up to 80 km/h)", "Minimum radius (up to 160 km/h)"])
 	assert_str(bands[1].get_text(CheckReportView.COLUMN_LIMIT)).is_equal("300 m")
 	assert_str(bands[1].get_text(CheckReportView.COLUMN_VALUE)).is_equal("512.0 m")
 	assert_int(groups[1].get_child_count()).is_equal(0)
@@ -221,7 +221,7 @@ func test_the_text_under_the_table_gives_the_result_the_place_and_the_source() -
 	_items(view.tree().get_root())[1].select(0)
 	await get_tree().process_frame
 	var text := view.detail_text()
-	for part: String in ["With issues", "Alpha", Fmt.station(900.0), "Pack A", "gradient.max", "Handbook 1", "typical value"]:
+	for part: String in ["With issues", "Alpha", Fmt.station(900.0), "Pack A", "Maximum grade", "Handbook 1", "typical value"]:
 		assert_str(text).contains(part)
 
 
@@ -233,6 +233,10 @@ func test_the_text_says_what_was_left_out_and_why_a_rule_was_not_checked() -> vo
 
 func test_a_slope_is_written_as_one_to_n() -> void:
 	var row := _row("earthworks.cut_slope", "passed", {"limit_name": "cut_slope.max", "limit": 0.8, "unit": ""})
+	assert_str(CheckReportView.parameter_text(row)).is_equal("Maximum cut slope")
+	assert_str(CheckReportView.parameter_text(_row("radius.at_platform.min", "passed"))).is_equal("Radius along a platform")
+	assert_str(CheckReportView.parameter_text(_row("radius.at_platform.min", "passed", {"limit_name": "radius.at_short_platform.min"}))) \
+		.is_equal("Minimum radius along a short platform")
 	assert_str(CheckReportView.quantity_text(row, 0.8)).is_equal("1:%s" % Fmt.number(1.25, 2))
 
 

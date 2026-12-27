@@ -23,8 +23,6 @@ const BUFFER_MIN_M := 1.0
 const BUFFER_MAX_M := 5000.0
 const BUFFER_DEFAULT_M := 250.0
 ## Millimetre steps: a coarser step would round an alignment's end (18184.9717 m) past it, and the backend refuses a
-## range beyond the alignment (1e-6 m of tolerance).
-const STATION_STEP_M := 0.001
 const SHAPEFILE_PARTS: Array[String] = ["shp", "shx", "dbf", "prj", "cpg"]
 
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it to talk to a
@@ -42,8 +40,8 @@ var _alignment_row: Array[Control] = []
 var _buffer: SpinBox
 var _format: OptionButton
 var _station_check: CheckBox
-var _station_from: SpinBox
-var _station_to: SpinBox
+var _station_from: StationField
+var _station_to: StationField
 var _station_row: Control
 var _epsg: LineEdit
 var _path: LineEdit
@@ -95,7 +93,9 @@ static func build_params(form: Dictionary) -> Dictionary:
 			return {"ok": false, "error": TranslationServer.translate("Choose a single alignment to limit the station range.")}
 		var from_s := float(form.get("station_from", 0.0))
 		var to_s := float(form.get("station_to", 0.0))
-		if not (from_s < to_s):
+		if not (is_finite(from_s) and is_finite(to_s)):
+			return {"ok": false, "error": TranslationServer.translate("Type both stations, inside the alignment.")}
+		if from_s >= to_s:
 			return {"ok": false, "error": TranslationServer.translate("The From station must be smaller than the To station.")}
 		params["station_from"] = from_s
 		params["station_to"] = to_s
@@ -180,7 +180,7 @@ static func plain_error(code: String, key: String) -> String:
 			return TranslationServer.translate("That alignment is no longer in the project. Close this window, reopen it and choose again.")
 		"E_INTERNAL":
 			if key == GIS_MISSING_KEY:
-				return TranslationServer.translate("The backend is missing its GIS add-on. Run \"uv sync --extra gis\" in the backend folder, restart, then try again.")
+				return TranslationServer.translate("The backend is missing its GIS add-on. Run \"uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx\" in the backend folder, restart, then try again.")
 			return TranslationServer.translate("The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log.")
 		"E_BAD_PARAMS":
 			if key == PATH_OUTSIDE_KEY:
@@ -246,11 +246,11 @@ func station_check() -> CheckBox:
 	return _station_check
 
 
-func station_from_field() -> SpinBox:
+func station_from_field() -> StationField:
 	return _station_from
 
 
-func station_to_field() -> SpinBox:
+func station_to_field() -> StationField:
 	return _station_to
 
 
@@ -293,8 +293,8 @@ func collect_form() -> Dictionary:
 		"buffer_m": _buffer.value,
 		"format": _selected_format(),
 		"station_enabled": _station_check.button_pressed and _station_check.visible,
-		"station_from": _station_from.value,
-		"station_to": _station_to.value,
+		"station_from": _station_from.value() if _station_from.is_valid() else NAN,
+		"station_to": _station_to.value() if _station_to.is_valid() else NAN,
 		"epsg_text": _epsg.text,
 		"alignment_id": _selected_alignment_id(),
 		"overwrite": false,
@@ -470,12 +470,8 @@ func _build() -> void:
 	add_child(_overwrite_dialog)
 
 
-func _make_station_box() -> SpinBox:
-	var box := SpinBox.new()
-	box.min_value = -1.0e7
-	box.max_value = 1.0e7
-	box.step = STATION_STEP_M
-	box.suffix = "m"
+func _make_station_box() -> StationField:
+	var box := StationField.new()
 	box.custom_minimum_size = Vector2(150, 0)
 	return box
 
@@ -522,19 +518,16 @@ func _refresh_station_defaults() -> void:
 		if String(entry.get("alignment_id", "")) == chosen:
 			var start_m := float(entry.get("station_start", 0.0))
 			var end_m := float(entry.get("station_end", 0.0))
-			# The exact range first: Range rounds a value to the step grid and then clamps to max, so the
-			# alignment's own end survives as the "To" default even though it is not a multiple of the step.
-			for box in [_station_from, _station_to]:
-				box.min_value = start_m
-				box.max_value = end_m
-			_station_from.value = start_m
-			_station_to.value = end_m
+			for box: StationField in [_station_from, _station_to]:
+				box.minimum = start_m
+				box.maximum = end_m
+			_station_from.set_value(start_m)
+			_station_to.set_value(end_m)
 			return
-	for box in [_station_from, _station_to]:
-		box.min_value = -1.0e7
-		box.max_value = 1.0e7
-	_station_from.value = 0.0
-	_station_to.value = 0.0
+	for box: StationField in [_station_from, _station_to]:
+		box.minimum = -INF
+		box.maximum = INF
+		box.set_value(0.0)
 
 
 func _refresh_enabled() -> void:

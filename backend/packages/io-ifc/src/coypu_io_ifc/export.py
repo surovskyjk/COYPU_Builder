@@ -381,7 +381,7 @@ def _warnings(tally: _Tally) -> tuple[Keyed, ...]:
     found: list[Keyed] = []
     for key, counts in (("ifc.unmapped", tally.unmapped), ("ifc.deferred", tally.deferred)):
         for missed in _kinds(counts):
-            args = {"count": missed.count, "kind": missed.kind}
+            args = {"count": missed.count, "kind": missed.kind.replace("_", " ")}
             found.append(Keyed(key, args, MESSAGES[key].format(**args), missed.ids))
     return tuple(found)
 

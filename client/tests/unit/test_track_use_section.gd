@@ -66,7 +66,7 @@ func test_the_section_shows_the_stored_values() -> void:
 	var section := await _section()
 	assert_bool(section.visible).is_true()
 	assert_str(section.category_picker().get_item_text(section.category_picker().selected)).is_equal("Siding")
-	assert_str(section.stations_field().text).is_equal("1200-1850.500; 2400-2600")
+	assert_str(section.stations_field().text).is_equal("1.200-1.851; 2.400-2.600")
 
 
 func test_a_chosen_category_and_typed_ranges_are_one_command_each_with_both_values() -> void:
@@ -74,7 +74,7 @@ func test_a_chosen_category_and_typed_ranges_are_one_command_each_with_both_valu
 	section.category_picker().select(1)
 	section.category_picker().item_selected.emit(1)
 	await get_tree().process_frame
-	await _type(section, "100 – 200; 300-400,5")
+	await _type(section, "100 – 200 m; 0,300-km 0.4005")
 	assert_array(_requests).is_equal([
 		{"design_id": _DESIGN_ID, "category": "main", "station_ranges": []},
 		{"design_id": _DESIGN_ID, "category": "main", "station_ranges": [[100.0, 200.0], [300.0, 400.5]]},
@@ -85,13 +85,22 @@ func test_a_chosen_category_and_typed_ranges_are_one_command_each_with_both_valu
 	assert_dict(_requests[-1]).is_equal({"design_id": _DESIGN_ID, "category": "main", "station_ranges": []})
 
 
+func test_an_edit_of_one_range_keeps_the_exact_stations_of_the_others() -> void:
+	_ranges = [[1200.25, 1850.5], [2400.0, 2600.0]]
+	var section := await _section()
+	await _type(section, "1.200-1.851; 2.400-2 700 m")
+	assert_array(_requests).is_equal([
+		{"design_id": _DESIGN_ID, "category": null, "station_ranges": [[1200.25, 1850.5], [2400.0, 2700.0]]},
+	])
+
+
 func test_a_text_that_is_no_list_of_ranges_is_refused_beside_the_field() -> void:
 	_ranges = [[10.0, 20.0]]
 	var section := await _section()
 	for typed: String in ["200-100", "abc", "100", "1-2-3", "100-"]:
 		await _type(section, typed)
 		assert_bool(section.error_label().visible).append_failure_message(typed).is_true()
-		assert_str(section.stations_field().text).is_equal("10-20")
+		assert_str(section.stations_field().text).is_equal("0.010-0.020")
 	assert_array(_requests).is_empty()
 
 

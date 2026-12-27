@@ -147,6 +147,11 @@ Základní bod zobrazíte tak, že v panelu **Layers** kliknete na nadpis někte
 | **Warnings** (varování) | Co import u této trasy zaznamenal, pokud vůbec něco. |
 | **Details ▸** (podrobnosti) | Otevře další řádky: interní identifikátor trasy a její přesné počáteční a koncové staničení. |
 
+**Zápis staničení.** Každé pole pro staničení je ukazuje v kilometrech, `km 13.306`, a všechny tyto zápisy čte jako
+stejné místo: `13.306`, `km 13.306`, `13306` a `13 306 m`. Celé číslo jsou metry, číslo s desetinnými místy
+kilometry; je-li uvedena jednotka, rozhoduje ona. Pole ukazuje celé metry a drží přesnou hodnotu, kterou uvádí jeho
+nápověda.
+
 Přejmenování trasy nebo změna zaškrtávacího políčka mění projekt, který se tím stane neuloženým.
 
 ## Ukládání a otevírání projektů

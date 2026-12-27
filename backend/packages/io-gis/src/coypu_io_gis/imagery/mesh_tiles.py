@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_mesh.terrain_tiles import check_level, tile_bounds, tile_edge
 from coypu_kernel.imagery import ImageryLayer, blend_overlays, compose_coverage, mix
 from coypu_kernel.relief import relief
@@ -112,10 +112,7 @@ def encode_jpeg(rgb: np.ndarray, quality: int = JPEG_QUALITY) -> bytes:
     try:
         from PIL import Image
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'pillow' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("pillow") from exc
     buffer = io.BytesIO()
     Image.fromarray(np.ascontiguousarray(rgb, dtype=np.uint8)).save(buffer, format="JPEG", quality=quality)
     return buffer.getvalue()

@@ -35,7 +35,7 @@ MESSAGES: Final[dict[str, str]] = {
     "reading.products_columns": "the product's columns do not have one entry per payload",
     "reading.products_family": "a payload of the product is not drawn with the family its class takes",
     "context.models_not_draped": (
-        "a model's products are not draped outlines: context.tile serves buildings, vegetation and water, "
-        "and context.mesh serves models"
+        "a model's products are not draped outlines: they are read as meshes, and only buildings, "
+        "vegetation and water are read as tiles"
     ),
 }

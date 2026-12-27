@@ -315,7 +315,7 @@ static func applies_text(row: Dictionary) -> String:
 ## The parameter of the pack: the limit's name, or the outline of the gauge check.
 static func parameter_text(row: Dictionary) -> String:
 	var rule := String(row.get("rule", ""))
-	return rule if rule.begins_with(GAUGES_PREFIX) else String(row.get("limit_name", ""))
+	return rule if rule.begins_with(GAUGES_PREFIX) else LimitNames.title(String(row.get("limit_name", "")))
 
 
 static func source_text(row: Dictionary) -> String:

@@ -24,7 +24,7 @@ from typing import Any
 
 import numpy as np
 
-from coypu_io_gis.envelope import GisExtraMissing
+from coypu_io_gis.envelope import gis_extra_missing
 from coypu_io_gis.imagery.mesh_tiles import IMAGE_SIZE
 from coypu_io_gis.sources.registry import CrsTransform, ImportedObject, InspectReport
 from coypu_io_gis.sources.runner import (
@@ -58,10 +58,7 @@ def _rasterio() -> Any:
     try:
         return import_module("rasterio")
     except ImportError as exc:
-        raise GisExtraMissing(
-            "the 'rasterio' package is not installed; install the optional GIS dependencies with "
-            "`uv sync --extra gis`"
-        ) from exc
+        raise gis_extra_missing("rasterio") from exc
 
 
 WORLD_FILE_MAX_BYTES = 4096  # a world file is six numbers

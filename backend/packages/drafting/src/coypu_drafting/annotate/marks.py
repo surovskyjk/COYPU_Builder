@@ -12,6 +12,10 @@ by a sheet annotator over the viewports, in paper millimetres.
   stands with a question mark, so that the drawing shows the gap.
 - **A note** is its text, one line for each of its lines, with a leader and an arrow head at its point.
 
+A callout's or a note's text that would lie across a line of another mark is drawn beside its place instead,
+at the nearest free of `SHIFTS_MM` in eight directions, with its leader (T-305). The mark keeps its own point,
+so it returns when the other mark moves away; with no free place it is drawn where it was put.
+
 The items of mark `m` are keyed `mark:<m>:<part>`, by which the client selects and moves it. The marks lie on
 the paper and not in a viewport, so a viewport that is moved or rescaled leaves them where they are.
 
@@ -22,15 +26,18 @@ obstacles, and their lines (`mark_lines`) where there is room. A label may lie i
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 from typing import Final
 
 import numpy as np
 
+from coypu_drafting.annotate.candidates import DIRECTIONS
 from coypu_drafting.annotate.common import layer_or_annotation
+from coypu_drafting.annotate.labels import Shape, segments_of, shapes_overlap
 from coypu_drafting.formats import style_label
 from coypu_drafting.model import DrawingIssue, Fill, Mark, Path, Text
-from coypu_drafting.text import text_width
+from coypu_drafting.text import text_box, text_width
 from coypu_drafting.view import PaperItem, SheetContext, register_sheet_annotator
 
 LAYER: Final = "annotation"
@@ -49,8 +56,11 @@ ARROW_MM: Final = 2.5
 ARROW_HALF_MM: Final = 0.5
 LANDING_GAP_MM: Final = 1.0
 LINE_FACTOR: Final = 1.6
+SHIFTS_MM: Final = (4.0, 8.0, 12.0, 16.0)
 UNKNOWN: Final = "?"
 KEY_PREFIX: Final = "mark:"
+OUTLINE_SUFFIXES: Final = (":outline", ":triangle")
+LEADER_SUFFIXES: Final = (":leader",)
 
 
 def _arc(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -253,11 +263,60 @@ def mark_annotation(ctx: SheetContext) -> tuple[list[PaperItem], list[DrawingIss
     """The marks of the sheet in their order (module docstring)."""
     if not ctx.sheet.marks:
         return [], []
+    as_put = [_drawn(ctx, mark) for mark in ctx.sheet.marks]
+    outlines = [_segments(drawer.items, OUTLINE_SUFFIXES) for drawer in as_put]
+    items: list[PaperItem] = []
+    issues: list[DrawingIssue] = []
+    for index, mark in enumerate(ctx.sheet.marks):
+        others = [line for k, lines in enumerate(outlines) if k != index for line in lines]
+        others += _segments(items, LEADER_SUFFIXES)
+        drawer = as_put[index]
+        if mark.kind != "cloud" and not _clear(ctx, drawer.items, others, items):
+            moved = (_drawn(ctx, replace(mark, at=at)) for at in _places(ctx, mark))
+            drawer = next((trial for trial in moved if _clear(ctx, trial.items, others, items)), drawer)
+        items += drawer.items
+        issues += drawer.issues
+    return items, issues
+
+
+def _drawn(ctx: SheetContext, mark: Mark) -> _Marks:
     drawer = _Marks(ctx)
-    drawers = {"cloud": drawer.cloud, "callout": drawer.callout, "note": drawer.note}
-    for mark in ctx.sheet.marks:
-        drawers[mark.kind](mark)
-    return drawer.items, drawer.issues
+    {"cloud": drawer.cloud, "callout": drawer.callout, "note": drawer.note}[mark.kind](mark)
+    return drawer
+
+
+def _places(ctx: SheetContext, mark: Mark) -> Iterator[tuple[float, float]]:
+    """The places beside a mark's own, nearest first, that lie on the paper."""
+    x, y = mark.at
+    for distance in SHIFTS_MM:
+        for _name, (dx, dy), _justify in DIRECTIONS:
+            at = (x + distance * dx, y + distance * dy)
+            if 0.0 <= at[0] <= ctx.template.paper.width_mm and 0.0 <= at[1] <= ctx.template.paper.height_mm:
+                yield at
+
+
+def _segments(items: Iterable[PaperItem], suffixes: tuple[str, ...]) -> list[Shape]:
+    return [
+        segment
+        for item in items
+        if isinstance(item, Path) and (item.key or "").endswith(suffixes)
+        for segment in segments_of(item.points, item.closed)
+    ]
+
+
+def _boxes(ctx: SheetContext, items: Iterable[PaperItem]) -> list[Shape]:
+    return [Shape(text_box(item, ctx.metrics)) for item in items if isinstance(item, Text)]
+
+
+def _clear(
+    ctx: SheetContext, own: Sequence[PaperItem], others: Sequence[Shape], drawn: Sequence[PaperItem]
+) -> bool:
+    """Whether a mark's texts cross no line of another mark, and its leader no text drawn before it."""
+    boxes, leader = _boxes(ctx, own), _segments(own, LEADER_SUFFIXES)
+    return not (
+        any(shapes_overlap(box, line) for box in boxes for line in others)
+        or any(shapes_overlap(box, line) for box in _boxes(ctx, drawn) for line in leader)
+    )
 
 
 def mark_lines(items: Iterable[PaperItem]) -> list[np.ndarray]:

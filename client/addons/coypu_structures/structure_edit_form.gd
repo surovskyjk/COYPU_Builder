@@ -110,17 +110,13 @@ func _station_row(key: String, caption: String, tip: String) -> NumberField:
 	label.text = caption
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
-	var field := NumberField.new()
+	var field := StationField.new()
 	field.name = "Station"
 	field.custom_minimum_size = Vector2(FIELD_W, 0.0)
 	field.tooltip_text = tip
 	field.value_edited.connect(func(_value: float) -> void: _emit_edited())
 	field.text_submitted.connect(func(_text: String) -> void: field.set_value(StructureTool.snap(field.value())))
 	row.add_child(field)
-	var unit := Label.new()
-	unit.text = tr("m")
-	unit.custom_minimum_size = Vector2(16.0, 0.0)
-	row.add_child(unit)
 	add_child(row)
 	return field
 

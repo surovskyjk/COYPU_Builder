@@ -403,7 +403,7 @@ def _try(
     if not scene.box_free(box, request.viewport_id, marks):
         return None
     corner: Point | None = None
-    if request.leader:
+    if request.leader or candidate.leader:
         start = _leader_start(request, candidate)
         nearest = _nearest_corner(points, start)
         if math.hypot(nearest[0] - start[0], nearest[1] - start[1]) > LEADER_MIN_MM:

@@ -144,7 +144,8 @@ def test_the_box_with_a_data_uri_buffer_matches_its_construction():
     mesh = gltf.read_gltf(MODELS / "box.gltf")
     assert_same_triangles(mesh.corners(), cube_reference())
     assert [m.name for m in mesh.materials] == ["paint"]
-    np.testing.assert_allclose(mesh.materials[0].rgba, (0.8, 0.2, 0.1, 1.0), atol=TOLERANCE)
+    # the file's linear (0.8, 0.2, 0.1) as sRGB, which the app shows a colour in (T-305)
+    np.testing.assert_allclose(mesh.materials[0].rgba, (0.90633, 0.48453, 0.34919, 1.0), atol=1e-5)
     assert set(mesh.material_index.tolist()) == {0}
 
 
@@ -281,11 +282,18 @@ def test_the_material_name_colour_and_texture_name_are_read():
     )
     doc["meshes"][0]["primitives"][0]["material"] = 0
     mesh = read(doc)
-    assert (mesh.materials[0].name, mesh.materials[0].rgba, mesh.materials[0].texture) == (
-        "painted",
-        (0.5, 0.25, 1.0, 0.75),
-        "rust.png",
-    )
+    assert (mesh.materials[0].name, mesh.materials[0].texture) == ("painted", "rust.png")
+    # linear 0.5 and 0.25 are sRGB 188 and 137 of 255; the opacity is no colour and stays
+    np.testing.assert_allclose(mesh.materials[0].rgba, (0.73536, 0.53710, 1.0, 0.75), atol=1e-5)
+
+
+def test_the_colour_of_a_gltf_model_comes_back_as_the_export_wrote_it():
+    """T-305: the export writes a shown colour as linear, and the import reads the same shown colour back."""
+    from coypu_io_mesh.gltf_scene import linear_rgba
+
+    shown = (0.02, 0.4, 0.93, 0.5)
+    red, green, blue, opacity = linear_rgba(shown)
+    np.testing.assert_allclose((gltf.srgb(red), gltf.srgb(green), gltf.srgb(blue), opacity), shown, atol=1e-6)
 
 
 # --- criterion 4: hostile input -----------------------------------------------------------------------------
