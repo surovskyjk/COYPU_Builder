@@ -207,7 +207,7 @@ static func project(cam: Camera3D, world: Vector3) -> Variant:
 
 
 ## The stations the line is drawn through: the frame table's rows, every `stride`-th, the last always kept.
-static func line_stations(stations: PackedFloat32Array, max_points: int) -> PackedFloat64Array:
+static func line_stations(stations: PackedFloat64Array, max_points: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	var count := stations.size()
 	if count == 0:

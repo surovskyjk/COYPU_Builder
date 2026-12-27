@@ -22,6 +22,37 @@ MESSAGES: Final[dict[str, str]] = {
     "check_report.stale": (
         "the project was changed after these checks ran; the report says so on its first page"
     ),
+    # the map's scale, the setting-out table and the height systems (T-309)
+    "map_scale.no_projection": (
+        "the project's coordinates are not on a map projection, so a length on the ground and on the map "
+        "cannot be compared"
+    ),
+    "map_scale.no_place": "the project has no track and no base point yet; give a point",
+    "setting_out.unknown_design": "there is no track '{id}' in the active variant",
+    "setting_out.bad_points": "the points are main, interval or both, got '{points}'",
+    "setting_out.bad_line": "a line is axis, left_rail or right_rail, got '{line}'",
+    "setting_out.no_line": "choose a line: the axis, a rail or an offset",
+    "setting_out.bad_offsets": "at most {count} offsets, each within {limit:g} m of the axis",
+    "setting_out.bad_interval": "the interval lies between {low:g} and {high:g} m",
+    "setting_out.too_many": "the table would hold more than {limit} points; choose a longer interval",
+    "setting_out.bad_format": "the setting-out table is written as csv, xlsx or pdf, got '{format}'",
+    "setting_out.bad_order": "the order of the coordinates is EN or YX, got '{order}'",
+    "setting_out.bad_decimals": "the coordinates have 0 to {limit} decimals",
+    "setting_out.no_height_system": (
+        "the project names no height system, so the file says its heights are not named"
+    ),
+    "import.heights_unknown": (
+        "'{name}' does not say which height system its heights are in; they are read as {project}. Ask who "
+        "made the data"
+    ),
+    "import.heights_differ": (
+        "the heights of '{name}' are {system} and the project's are {project}; they are read as they are, "
+        "with no correction"
+    ),
+    "import.heights_differ_by": (
+        "the heights of '{name}' are {system} and the project's are {project}: usually {low:+.2f} to "
+        "{high:+.2f} m apart. They are read as they are, with no correction"
+    ),
     # a section region's targets and daylight surface (T-260)
     "section.daylight_surface": (
         "'{surface}' is not a surface a region can daylight to: name 'stack', a terrain source or another "

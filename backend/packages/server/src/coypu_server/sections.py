@@ -51,7 +51,7 @@ from coypu_design.sections.evaluate import (
     check_regions,
 )
 from coypu_design.sections.schema import LOAD_ERRORS, SCHEMA_FILE, Section, SectionError, SectionLoader
-from coypu_design.sections.sweep import Corridor
+from coypu_design.sections.sweep import Corridor, swept_areas
 from coypu_design.sections.targets import AlignmentLine, PolylineLine, corridor_heights
 from coypu_design.sections.volumes import Volumes, binned_volumes
 from coypu_document.coypub import MAX_DEFINITION_BYTES, SECTION_DEFINITION_KIND
@@ -790,8 +790,8 @@ def bins_dto(corridor: Corridor, bin_m: float) -> tuple[wire.VolumeBinDTO, ...]:
     bins = binned_volumes(
         corridor.stations,
         corridor.regions,
-        np.array([s.cut_area for s in sections], dtype=np.float64),
-        np.array([s.fill_area for s in sections], dtype=np.float64),
+        swept_areas(sections, "cut_area"),
+        swept_areas(sections, "fill_area"),
         np.array([s.flags for s in sections], dtype=np.int64),
         bin_m,
     )

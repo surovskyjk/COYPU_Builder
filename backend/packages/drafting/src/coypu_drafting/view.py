@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 import numpy as np
 
@@ -405,10 +405,17 @@ class SchematicPlatform:
     side: str
 
 
+HEIGHT_SYSTEM_FIELD: Final = "project.height_system"
+"""The field of `DrawingView.project_fields` that names the system of the project's heights (T-309): a datum
+is labelled with it."""
+
+
 class DrawingView(Protocol):
     """What a composition reads from the document. Each view task adds the members it reads."""
 
-    def project_fields(self) -> Mapping[str, str]: ...
+    def project_fields(self) -> Mapping[str, str]:
+        """The project's values by field name; `HEIGHT_SYSTEM_FIELD` is there when the project names one."""
+        ...
 
     def variant_fields(self, variant_id: str) -> Mapping[str, str]: ...
 

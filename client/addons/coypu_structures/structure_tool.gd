@@ -246,7 +246,7 @@ func cancel() -> void:
 ## The station on the track nearest the ray from `origin` along the unit `direction`, by the angle seen from `origin`, and that
 ## angle's tangent: `Vector2(station, tangent)`, or `Vector2(NAN, INF)` when no row lies in front of the ray. The nearest row is
 ## refined along the segment to the neighbour on the side the ray passes.
-static func nearest_on_track(stations: PackedFloat32Array, positions: PackedVector3Array, origin: Vector3, direction: Vector3) -> Vector2:
+static func nearest_on_track(stations: PackedFloat64Array, positions: PackedVector3Array, origin: Vector3, direction: Vector3) -> Vector2:
 	var best := -1
 	var best_tan := INF
 	for i in positions.size():
@@ -299,7 +299,7 @@ static func snap(station: float) -> float:
 ## The side of the track the ray from `origin` along the unit `direction` passes at `station` (T-257): 1 when it passes left of the
 ## track's direction there, -1 right, 0 when it passes over the axis. The track is its rows `stations` and `positions` (Godot axes: the
 ## left of a direction `t` is up × `t`).
-static func side_of(stations: PackedFloat32Array, positions: PackedVector3Array, station: float, origin: Vector3, direction: Vector3) -> float:
+static func side_of(stations: PackedFloat64Array, positions: PackedVector3Array, station: float, origin: Vector3, direction: Vector3) -> float:
 	if positions.size() < 2 or is_nan(station):
 		return 0.0
 	var i := clampi(stations.bsearch(station), 1, positions.size() - 1)
@@ -336,7 +336,17 @@ func pick_at(screen: Vector2) -> Vector2:
 
 ## The whole-metre station under the screen point `screen`, or NAN when the pointer is not over the track.
 func station_at(screen: Vector2) -> float:
-	return pick_at(screen).x
+	return _on_table(pick_at(screen).x)
+
+
+## A picked station in 64 bits: a `Vector2` rounds the track's own end by up to 16 mm, which the backend refuses as beyond it (F464).
+func _on_table(picked: float) -> float:
+	if is_nan(picked) or _table == null:
+		return picked
+	for end: float in [_table.station_start(), _table.station_end()]:
+		if absf(picked - end) < 0.04:
+			return end
+	return picked
 
 
 ## The pointer is over the track at `station`: between the clicks, the ghost follows it.
@@ -475,7 +485,7 @@ func _input(event: InputEvent) -> void:
 	if is_nan(picked.x):
 		return
 	get_viewport().set_input_as_handled()
-	click_station(picked.x, picked.y)
+	click_station(_on_table(picked.x), picked.y)
 
 
 func _process(_delta: float) -> void:

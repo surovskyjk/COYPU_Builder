@@ -324,6 +324,10 @@ The kernel stores the magnitude only; the side is the sign of the curvature of g
 | linear ramp | `LINEARTRANSITION` | the same rule at the start and at the end of the interval | `IfcClothoid`, ClothoidConstant = L^1.5 · \|f\|^(-1/2) · sign(f), f = end mean - start mean (`_map_linear_transition`) |
 | Bloss ramp | `BLOSSCURVE` | the same rule at the start and at the end of the interval | `IfcThirdOrderPolynomialSpiral` with A0, A2, A3 as for the horizontal Bloss, from a0 = start mean, a2 = 3f, a3 = -2f (`_map_bloss_curve`) |
 
+The axis of a cant segment is the direction of the rail heads: `(0, y, sqrt(1 - y²))` with `y = (right - left) /
+RailHeadDistance`, since `RailHeadDistance` is measured along the slope (T-309). It leans to the left in a left-hand
+curve and to the right in a right-hand one.
+
 The mean of the two rails is the reference of a cant segment. A degenerate interval (a cant step at one station) is written
 with its length as it is.
 

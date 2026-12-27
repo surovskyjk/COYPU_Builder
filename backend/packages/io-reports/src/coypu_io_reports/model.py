@@ -38,9 +38,11 @@ MONEY: Final = "money"
 PRICE: Final = "price"
 PERCENT: Final = "percent"
 VALUE: Final = "value"
+FIXED: Final = "fixed"
 """The column kinds. A writer takes its width and number format from the kind; `VALUE` holds a caption's
-value of any type, and a writer formats each of its cells by the cell's type."""
-KINDS: Final = (TEXT, INTEGER, QUANTITY, MONEY, PRICE, PERCENT, VALUE)
+value of any type, and a writer formats each of its cells by the cell's type. `FIXED` is a number with the
+column's decimals and no grouping, as a coordinate is written (T-309)."""
+KINDS: Final = (TEXT, INTEGER, QUANTITY, MONEY, PRICE, PERCENT, VALUE, FIXED)
 
 SI_UNITS: Final[Mapping[str, str]] = {
     "length": "m",

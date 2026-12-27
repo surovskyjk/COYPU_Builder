@@ -108,6 +108,7 @@ their codes. The format is decided here, before P2.M3.
      the track mesh.
    - **`top` is finished ground (I6).** It becomes an analysis surface beside the terrain.
    - **Volumes** are cut and fill by average end area between consecutive sections, per region and in total.
+     In a curve an area counts along the path of its centroid (T-309).
      The prismoidal correction and a TIN-to-TIN check are later refinements. They are reported, and they do
      not replace average end area in the MVP.
    - **The sweep is a background job** (ADR 0013 §8), stamped with the revision. An edit rebuilds only the

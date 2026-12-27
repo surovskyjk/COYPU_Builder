@@ -527,7 +527,8 @@ async def test_p2_6_builder_reads_the_export_to_the_design(phase2: Phase2):
     read = read_landxml(path)
     assert len(read) == 1
     conversion = to_alignment(read[0], ProjectCRS(steps.CRS))
-    assert conversion.report.warnings == []
+    # The line's own overlapping vertical curves are named (T-309), and nothing else.
+    assert all("vertical curves shortened" in line for line in conversion.report.warnings)
     summary = next(
         a for a in (await wire.ok("project.get"))["alignments"] if a["alignment_id"] == phase2.design_id
     )

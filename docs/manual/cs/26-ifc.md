@@ -11,11 +11,12 @@ kontext.
 ## Skupina IFC
 
 Karta pásu karet **Model** má za skupinou **Snap** (přichycení) skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se třemi příkazy (příručka zatím popisuje anglické rozhraní, proto jsou popisky anglické):
+otevře nabídku se čtyřmi příkazy (příručka zatím popisuje anglické rozhraní, proto jsou popisky anglické):
 
 - **Export IFC…** (exportovat IFC) otevře dialog exportu.
 - **Export glTF…** (exportovat glTF) zapíše 3D model pro prohlížeč nebo jiný 3D program (viz
   [Export glTF](#export-gltf)).
+- **Setting-out table…** (vytyčovací tabulka) zapíše body koleje pro geodeta (viz [Jak je to přesné?](38-accuracy.md)).
 - **Import IFC alignments…** (importovat osy IFC) načte do projektu osy ze souboru IFC 4.3.
 
 ## Export

@@ -176,6 +176,14 @@ def test_a_vpi_label_stands_upright_above_the_design_line_on_a_vertical_leader(e
     assert abs(leader.points[0, 0] - leader.points[-1, 0]) <= 1e-9
 
 
+def test_the_datum_names_the_projects_height_system(evaluation, monkeypatch):
+    fields = {"project.name": "Synthetic project", "project.height_system": "Bpv"}
+    monkeypatch.setattr(ProfileView, "project_fields", lambda _self: fields)
+    composed = compose_one(ProfileView(evaluation), profile_vp(options={"datum_m": 190}))
+    assert label_text(composed, "datum:p1") == _label("label.datum", {"datum": 190.0})
+    assert label_text(composed, "height_system:p1") == "Bpv"
+
+
 def test_every_vpi_in_range_has_a_marker_at_its_station_and_height(evaluation):
     composed = compose_one(ProfileView(evaluation), profile_vp(options={"datum_m": 190}))
     transform = transform_of(composed)

@@ -123,6 +123,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     povrch nebo objekt, ukázkové materiály
 37. [Kabely a jejich zapojení](37-cables.md) — trasa ve výkopu, ve žlabu, v chráničkách nebo na sloupech,
     rozvaděče a šachty, připojení objektů k rozvaděči, tabulka a kontroly, schéma zapojení na listu
+38. [Jak je to přesné?](38-accuracy.md) — k čemu čísla stačí, délky v mapě a ve skutečnosti, výškové systémy,
+    vytyčovací tabulka
 
 ---
 

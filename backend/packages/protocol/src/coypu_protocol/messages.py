@@ -14,6 +14,7 @@ import msgspec
 
 from coypu_model.context_models import MAX_DRAWN_TRIANGLES  # T-246: a product too large to draw
 from coypu_model.vegetation import MAX_TREES_PER_TILE, NEAR_BAND_M, TREE_SPACING_M
+from coypu_protocol.messages_accuracy import ACCURACY_METHODS
 from coypu_protocol.messages_cable import CABLE_METHODS  # T-282: the cable routes and the cables
 from coypu_protocol.messages_camera_path import CAMERA_PATH_METHODS  # T-235 B: the camera paths
 from coypu_protocol.messages_check_report import CHECK_REPORT_METHODS  # T-293: the check report
@@ -771,6 +772,8 @@ class SourceDatasetDTO(msgspec.Struct, frozen=True):
     warnings: tuple[str, ...] = ()
     warning_refs: tuple[MessageRef, ...] = ()  # parallel to `warnings` (ADR 0019)
     resolution_m: float | None = None  # terrain: the declared resolution that orders the sources
+    height_system: str | None = None  # of the source's heights (T-309); null when it names none
+    height_warning: MessageRef | None = None  # set when that is not the project's system, or is not known
 
 
 class PluginInfoDTO(msgspec.Struct, frozen=True):
@@ -3741,6 +3744,9 @@ class MeasurePointsResult(msgspec.Struct, frozen=True):
     horizontal_length: float = 0.0
     area: float | None = None  # horizontal [m²], of a closed polygon of 3 points or more
     closed: bool = False
+    # `horizontal_length` on the ground, by the map's scale in the middle of the points (T-309): the other
+    # lengths are map lengths. Null when the project's CRS is no projection
+    ground_length: float | None = None
 
 
 READ_ONLY_EXEMPT = frozenset({"session.hello", "project.new", "project.open"})
@@ -4571,6 +4577,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     MATERIAL_METHODS,
     # T-293: the check report, a read and the job that writes it
     CHECK_REPORT_METHODS,
+    # T-309: the map's scale and the setting-out table, two reads and a job
+    ACCURACY_METHODS,
 )
 """The feature modules' method tuples (T-208, Part D). Each `messages_<feature>.py` exposes its tuple; add it
 here and its methods join the table at the slot in `_METHODS_AS_DECLARED`. See docs/tasks/README.md, "Adding
@@ -5046,6 +5054,12 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
         result=AlignmentFrameTableResult,
         blobs=(
             BlobSpec("station", "<f4", "(n,)", "Absolute station along the alignment [m]."),
+            BlobSpec(
+                "station_rest",
+                "<f4",
+                "(n,)",
+                "What the 32 bits of `station` leave out [m]: their sum in 64 bits is the station.",
+            ),
             BlobSpec(
                 "position",
                 "<f4",

@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from coypu_design.earthworks import FLAG_STRUCTURE
+from coypu_design.sections.sweep import swept_areas
 from coypu_design.sections.volumes import average_end_area
 from coypu_document import structure_rows
 from coypu_document.structure_rows import StructureRecord
@@ -49,8 +50,8 @@ def inside_volume(corridor, lo: float, hi: float) -> float:
     keep = (s >= lo) & (s <= hi)
     sections = [x for x, k in zip(corridor.sections, keep, strict=True) if k]
     valid = np.array([(x.flags & 1) == 0 for x in sections])
-    cut = np.array([x.cut_area for x in sections])
-    fill = np.array([x.fill_area for x in sections])
+    cut = swept_areas(sections, "cut_area")
+    fill = swept_areas(sections, "fill_area")
     return average_end_area(s[keep], cut, valid) + average_end_area(s[keep], fill, valid)
 
 

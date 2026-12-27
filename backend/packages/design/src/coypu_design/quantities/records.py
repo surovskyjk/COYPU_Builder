@@ -35,7 +35,7 @@ class Pairs:
     the wire."""
 
     stations: np.ndarray  # (n,) float64
-    areas: np.ndarray  # (n,) float64
+    areas: np.ndarray  # (n,) float64, or (n, 2) as `earthworks.swept` gives them
     used: np.ndarray  # (n - 1,) bool: the pairs the volume sums
 
 
