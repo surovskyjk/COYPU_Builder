@@ -389,7 +389,15 @@ async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(
         while discovery.pid_alive(backend) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
         assert not discovery.pid_alive(backend), "the backend outlived its app"
-        recovery.rescue_dead()
+        # Windows calls a killed process ended a moment before it lets go of its locks, and until then the
+        # store is passed over. The app asks again at every `recovery.list`, and so does this.
+        while time.monotonic() < deadline + 8.0:
+            recovery.rescue_dead()
+            left = [root for root in store.stores_root().iterdir() if recovery.has_note(root)]
+            if not left:
+                break
+            await asyncio.sleep(0.05)
+        assert left == [], "the store of the killed backend was never let go"
         if saved:
             assert recovery.copies() == []
             return
