@@ -615,7 +615,7 @@ dist = "coypu-protocol"
 tier = 2
 pure = false
 description = "The msgspec wire messages, the IPC codec and endpoint discovery."
-deps = ["coypu-model"]
+deps = ["coypu-kernel", "coypu-model"]
 third = ["msgspec>=0.19", "numpy>=2.2"]
 
 [packages.document]

@@ -162,6 +162,9 @@ msgstr "%s (preferovaná)"
 msgid "%s (provisional)"
 msgstr "%s (předběžně)"
 
+msgid "%s (read-only)"
+msgstr "%s (jen pro čtení)"
+
 msgid "%s (recommended for this size)"
 msgstr "%s (doporučeno pro tuto velikost)"
 

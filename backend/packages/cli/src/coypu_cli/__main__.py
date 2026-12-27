@@ -16,8 +16,9 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from coypu_kernel import __version__, ids
+from coypu_kernel import ids
 from coypu_protocol import PROTOCOL_VERSION
+from coypu_protocol.build_version import build_version
 
 ID_SEED_VARIABLE = "COYPU_BUILDER_ID_SEED"  # a test's seed of the served backend's ids (ADR 0028 §3)
 SHUTDOWN_DEADLINE_S = 15.0  # the shutdown after stop has this long; then the backend ends itself (T-158)
@@ -92,11 +93,17 @@ def _pid_argument(text: str) -> int:
     return value
 
 
+class _VersionAction(argparse.Action):
+    """`--version` (T-343). argparse's own takes the text ready made, and every command would then ask git."""
+
+    def __call__(self, parser: argparse.ArgumentParser, *_args: object) -> None:
+        print(f"{parser.prog} {build_version()} (protocol {PROTOCOL_VERSION})")
+        parser.exit()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="coypu-builder-backend")
-    parser.add_argument(
-        "--version", action="version", version=f"%(prog)s {__version__} (protocol {PROTOCOL_VERSION})"
-    )
+    parser.add_argument("--version", action=_VersionAction, nargs=0, help="print the version and exit")
     sub = parser.add_subparsers(dest="command", required=True)
 
     inspect = sub.add_parser("inspect", help="parse a LandXML file and print an alignment summary")
@@ -250,7 +257,7 @@ async def _serve(port: int, parent_pid: int | None = None, deadline: ShutdownDea
             port=bound_port,
             pid=pid,
             protocol=str(PROTOCOL_VERSION),
-            backend_version=__version__,
+            backend_version=build_version(),
             token=token,
             started_at=datetime.now(UTC).isoformat(),
         )
