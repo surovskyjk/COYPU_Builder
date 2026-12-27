@@ -284,6 +284,8 @@ Všechny tři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#t
 - **U trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
 - **Kabina** ukazuje trať před vlakem z čelního vozidla.
 
+[Mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) v rohu pohledu ukazují, kde vlak je a jaká je tam kolej.
+
 ## Sledování jízdy na kartě Podélný profil
 
 Karta **Podélný profil** vedle karty **Časová osa** ukazuje terén a výšku temene kolejnice v okolí vlaku s

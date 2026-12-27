@@ -237,6 +237,47 @@ Select a label to change it in the **Inspector**: its text and second line, its 
 it still shows), its height above the place and its colour. **Delete label** removes it. Every change can be undone.
 A label whose design was deleted is not in the view: the Layers panel lists it under **Labels**, with a warning mark.
 
+## The map and the live figures
+
+A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
+where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
+view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
+figures, because fewer of them need less room. While you draw, place or measure something in the view, the card folds to its
+button and leaves you the whole view; it comes back when the tool ends.
+
+![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
+
+On the map are the tracks and roads, the stops of the run, the bridges and other structures, the train in orange,
+and you in blue with an arrow and a cone in the direction you look. A blue arrow at the map's edge says that your eye is
+outside it, that way. The red tip points north, and the bar at the bottom is the scale. Where the project has
+imagery, it lies under the lines, and whose it is stands at the foot of the card.
+
+| Action | How |
+|---|---|
+| Move the view to a place | click it; near a track you go to the track, and in the cab the train goes there |
+| Zoom in and out | the wheel, or **+** and **−** |
+| Look around on the map | drag it; the button with the ring brings it back to you |
+| Turn the map with the view, or keep north up | the button with the **N** |
+| See the name and the chainage of a stop or a track | rest the pointer on it |
+| Use the map from the keyboard | **F6** to the card and **Tab** to the map: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
+
+The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
+excess, and the next stop with its distance and time. The button with the list chooses which ones show, and adds the
+acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
+
+The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
+those of the nearest place on a track while you look elsewhere. **The train** and **My place** keep to one of them.
+
+- The train's gradient is positive uphill in the direction it runs, and left and right are the driver's. Those of
+  a place are along the increasing chainage.
+- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant
+  base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
+  loaded anew: choose another run and then this one.
+- The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
+  never above the line speed of the design.
+- A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
+  has no permitted one.
+
 ## Settings
 
 Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once, the language

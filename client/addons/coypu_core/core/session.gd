@@ -1085,12 +1085,16 @@ func _on_base_point_changed(_easting: float, _northing: float, _height: float) -
 	_track_mesh_chunk_lists.clear()
 
 
-## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), and its ground
+## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), the tables of the runs on
+## it, whose cant deficiency is that of its curves and cant (T-328), and its ground
 ## profiles (T-175: a VPI edit changes a design's rail heights without changing its summary, so nothing else would drop them).
 func _drop_entity_caches(entity_id: String) -> void:
 	if _alignment_tables.erase(entity_id) or not _table_requests.is_empty():
 		_table_changes[entity_id] = int(_table_changes.get(entity_id, 0)) + 1
 	_run_tables.erase(entity_id)
+	for summary in _runs:
+		if summary.get("alignment_id") == entity_id:
+			_run_tables.erase(summary.get("run_id"))
 	_trainsets.erase(entity_id)
 	_track_mesh_pages.erase(entity_id)
 	_track_mesh_chunk_lists.erase(entity_id)

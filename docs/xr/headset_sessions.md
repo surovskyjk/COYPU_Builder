@@ -190,6 +190,12 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
   - [ ] a walk to a junction, and to the bridge;
   - [ ] the table-top over the stretch;
   - [ ] two measurements, one along the track and one across it, read on the panel.
+- [ ] The panel's **Map** page (T-328), on the wrist and placed in the room:
+  - [ ] the names and the figures can be read without leaning in, and the arrow points where you look;
+  - [ ] a pull of the trigger on the map takes you there on foot, sends the train there in the cab, and moves the model at the
+        table; a hand that shakes a little still presses and does not drag;
+  - [ ] a jump to a far place: is the step onto its ground, when it has loaded, comfortable?
+  - [ ] the overlay's frame time with the page open against another page.
 - [ ] One markup on a mast: its category and text chosen on the panel, then exported to BCF on the desktop.
 - [ ] The BCF imported in a fresh project: the topic opens on that mast.
 - [ ] One shorter route run with the PC VR platform's runtime active (the user switches it): its numbers are
