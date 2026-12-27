@@ -70,6 +70,19 @@ func test_measure_started_beside_library_placement_leaves_exactly_one_active() -
 	assert_int(_active_count(measure, library)).is_equal(1)
 
 
+## The gizmo's drag needs no tool of the library's, and ends like the rest: the table of VR (T-325) lets nobody finish it.
+func test_a_gizmo_drag_ends_when_another_tool_starts() -> void:
+	var world: SubViewport = auto_free(SubViewport.new())
+	add_child(world)
+	var gizmo := _library(world).gizmo()
+	var ended: Array = []
+	gizmo.drag_ended.connect(func(handle: StringName, envelope: IpcEnvelope) -> void: ended.append([handle, envelope]))
+	gizmo.set("_dragging", ObjectGizmo.MOVE)
+	EventBus.tool_started.emit(self)
+	assert_bool(gizmo.is_dragging()).is_false()
+	assert_array(ended).is_equal([[ObjectGizmo.MOVE, null]])
+
+
 func test_library_placement_started_beside_measure_leaves_exactly_one_active() -> void:
 	var world: SubViewport = auto_free(SubViewport.new())
 	add_child(world)

@@ -553,6 +553,20 @@ func test_esc_during_a_drag_cancels_it_and_sends_no_design_edit() -> void:
 	assert_int(_edit_count() - edits_before).append_failure_message("Esc sent a design.edit").is_equal(0)
 
 
+## The model comes on VR's table while a handle is held (T-325): the drag ends as with Esc, and the release that follows writes nothing.
+func test_vrs_table_ends_a_drag_in_progress_and_sends_no_design_edit() -> void:
+	var editor := await _entered_editor()
+	var edits_before := _edit_count()
+	editor.tool().begin(_DESIGN, 1, 50.0, 0.0, true)
+	editor.tool().set_pointer(Vector2(3.0, 0.0), Vector2.ZERO)
+	EventBus.tool_started.emit(auto_free(XrTableGuard.new()))
+	assert_bool(editor.tool().is_active()).is_false()
+	await editor._on_released(Vector2.ZERO)
+	await get_tree().process_frame
+	assert_bool(editor.is_active()).is_true()
+	assert_int(_edit_count() - edits_before).is_equal(0)
+
+
 func test_a_refused_preview_redraws_the_ghost_in_the_warning_colour_and_the_card_shows_its_sentence() -> void:
 	var editor := await _entered_editor()
 	editor.tool().begin(_DESIGN, 1, 50.0, 0.0, true)

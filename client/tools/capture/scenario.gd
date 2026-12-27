@@ -2094,9 +2094,11 @@ func _read_timetable(raw: Dictionary) -> void:
 	timetable = raw
 
 
-## T-313: `vr_first_use` pictures VR through the scripted headset: the cab at the run's `time_s`, the walk and the table at `station_m`.
+## T-313: `vr_first_use` pictures VR through the scripted headset: the cab at the run's `time_s`, the walk and the table at `station_m`. With
+## `tour` true (T-325) a scripted user takes the tour from there instead.
 func _read_vr_first_use(raw: Dictionary) -> void:
-	_reject_unknown_keys("vr_first_use", raw, ["time_s", "station_m"] as Array[String])
+	_reject_unknown_keys("vr_first_use", raw, ["time_s", "station_m", "tour"] as Array[String])
+	vr_first_use["tour"] = raw.get("tour", false) == true
 	for key: String in ["time_s", "station_m"]:
 		var value: Variant = _number("vr_first_use: %s" % key, raw.get(key))
 		vr_first_use[key] = value if value != null else 0.0

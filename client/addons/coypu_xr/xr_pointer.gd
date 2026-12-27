@@ -3,7 +3,7 @@ extends Node3D
 ## The pointing hand's ray (T-238, contract 2): what it points at, a thin beam drawn to it and a dot where it ends (T-313).
 ##
 ## Each frame ([method update]) the ray leaves the hand's `aim` pose along its −Z. The wrist panel comes first: a ray that meets the
-## shown panel drives it ([method XrWristPanel.point]) and stops there. Otherwise the scene is asked through the pick dispatcher the scene
+## shown panel drives it ([method XrPointedSurface.point]) and stops there. Otherwise the scene is asked through the pick dispatcher the scene
 ## injects ([method set_pick_ray], `main.pick_ray`), which casts against the pointing collision for the distance and resolves the entity
 ## the desktop would pick at that point. Without a dispatcher the pointing collision alone answers.
 ##
@@ -31,7 +31,7 @@ var _pick_ray := Callable()
 var _takes_reach := false
 var _collision: XrPointingCollision
 var _hit := {}
-var _on_panel := false
+var _surface: XrPointedSurface  # the panel or the card the ray is on, or null
 var _line := MeshInstance3D.new()
 var _mesh := ImmediateMesh.new()
 var _dot := MeshInstance3D.new()
@@ -85,18 +85,22 @@ func hit() -> Dictionary:
 	return _hit.duplicate()
 
 
-## Whether the last frame's ray met the panel.
+## Whether the last frame's ray met the panel, or the tour's card (T-325): a trigger pulled there means nothing in the scene.
 func on_panel() -> bool:
-	return _on_panel
+	return _surface != null
+
+
+func is_on(surface: XrPointedSurface) -> bool:
+	return _surface == surface
 
 
 ## One frame: the ray from `aim` (the right hand's aim pose in the tracking space), the panel first, then the scene. `to_world` takes the
 ## tracking space to render space relative to the world node (the rig's transform there); `reach_m` is how far the ray reaches there.
-func update(aim: Transform3D, to_world: Transform3D, panel: XrWristPanel, trigger: bool, reach_m: float = MAX_M) -> void:
+func update(aim: Transform3D, to_world: Transform3D, panel: XrPointedSurface, trigger: bool, reach_m: float = MAX_M) -> void:
 	transform = aim
 	var direction := -aim.basis.z.normalized()
-	_on_panel = panel != null and panel.point(aim.origin, direction, trigger)
-	if _on_panel:
+	_surface = panel if panel != null and panel.point(aim.origin, direction, trigger) else null
+	if _surface != null:
 		_hit = {}
 		_draw(panel.hit_distance(aim.origin, direction), true, trigger)
 		return

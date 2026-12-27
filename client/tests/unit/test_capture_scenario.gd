@@ -391,6 +391,19 @@ func test_luma_stats_of_flat_and_split_images() -> void:
 	assert_str(Scenario.frame_problem(split_stats.x, split_stats.y, 0.5)).is_empty()
 
 
+## T-325: a black picture does not pass for one that shows something, whatever little lies at its edge.
+func test_the_lit_share_tells_a_black_picture() -> void:
+	var black := _filled(200, 100, Color.BLACK)
+	assert_float(CaptureDriver.lit_share(black)).is_equal(0.0)
+	black.fill_rect(Rect2i(0, 0, 200, 10), Color.WHITE)
+	assert_float(CaptureDriver.lit_share(black)).is_less(CaptureDriver.LIT_SHARE)
+	assert_float(CaptureDriver.lit_share(null)).is_equal(0.0)
+	assert_float(CaptureDriver.lit_share(_filled(200, 100, Color(0.1, 0.12, 0.1)))).is_equal(1.0)
+	var half := _filled(200, 100, Color.BLACK)
+	half.fill_rect(Rect2i(0, 0, 100, 100), Color.DARK_GREEN)
+	assert_float(CaptureDriver.lit_share(half)).is_equal_approx(0.5, 0.02)
+
+
 func test_luma_stats_of_an_empty_image_is_zero_not_nan() -> void:
 	var stats := CaptureDriver.luma_stats(Image.new())
 	_assert_finite(stats.x)

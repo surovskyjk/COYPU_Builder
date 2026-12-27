@@ -7,7 +7,7 @@ extends RefCounted
 ## The rig calls [method update] once a frame. What a step waits for is what the user does, read from the rig itself (a teleport landed, the
 ## view turned, the panel closed and opened), never which button was pressed.
 
-enum State { OFF, WELCOME, STEPS }
+enum State { OFF, WELCOME, STEPS, CHAPTERS }
 enum Step { PRESS, MOVE, TURN, PANEL, TABLE }
 
 const STEP_COUNT := 5
@@ -23,6 +23,7 @@ var _done_left := 0.0
 var _tried := false
 var _closed_once := false
 var _from := {}
+var _from_welcome := false  # the chapters were opened there, and go back there
 
 
 func state() -> State:
@@ -58,8 +59,31 @@ func welcome(rig: XrRig) -> void:
 	rig.panel().place_in_room(rig.camera().transform, XrWristPanel.WELCOME_M)
 
 
+## The list of the tour's chapters (T-325): in the welcome's place, or on the panel wherever it is.
+## `trouble` is why the tour's markup could not be deleted, or "".
+func chapters(rig: XrRig, trouble := "") -> void:
+	if _state != State.CHAPTERS:
+		_from_welcome = _state == State.WELCOME
+	_state = State.CHAPTERS
+	var tour := rig.tour()
+	var rows: Array[Dictionary] = []
+	for chapter: XrTourChapters.Chapter in XrTourChapters.STEPS:
+		rows.append({"title": XrTourChapters.title_of(chapter), "missing": tour.missing(rig, chapter), "taken": tour.is_taken(chapter)})
+	rig.panel().ui().guide_pages().show_chapters(rows, tour.steps().remarks().size(), trouble)
+
+
+## Back from the chapters: to the welcome, or to the panel they were opened on.
+func leave_chapters(rig: XrRig) -> void:
+	if _from_welcome:
+		welcome(rig)
+	else:
+		_state = State.OFF
+		rig.panel().ui().guide_pages().close()
+
+
 ## Show me how, from its first step.
 func start(rig: XrRig) -> void:
+	rig.tour().end(rig)
 	_state = State.STEPS
 	rig.set_guide_offered()
 	_begin(rig, Step.PRESS)

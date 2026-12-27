@@ -318,6 +318,9 @@ static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewpor
 	viewport.msaa_3d = msaa_of(int(table["msaa"]))
 	viewport.use_taa = bool(table["taa"])
 	viewport.vrs_mode = Viewport.VRS_XR if bool(table["vrs_xr"]) else Viewport.VRS_DISABLED
+	# T-325: every frame, not once. The engine copies the interface's rates once and then takes no more, so a second entry, a new render
+	# scale or new samples, each of which makes the target anew, would draw with a rate image nobody filled: a black picture.
+	viewport.vrs_update_mode = Viewport.VRS_UPDATE_ALWAYS
 	viewport.scaling_3d_scale = float(table["render_scale"])
 	var quality := _project_soft_shadow_quality() if bool(table["soft_shadows"]) else RenderingServer.SHADOW_QUALITY_HARD
 	_set_directional_shadow(int(table["shadow_size"]), quality)
@@ -326,7 +329,8 @@ static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewpor
 ## The values only the VR look sets, as they are now: the desktop looks leave them to the user's settings and the project.
 static func _vr_owned(environment: Environment, viewport: SubViewport) -> Dictionary:
 	return {
-		"msaa": viewport.msaa_3d, "taa": viewport.use_taa, "vrs_mode": viewport.vrs_mode, "render_scale": viewport.scaling_3d_scale,
+		"msaa": viewport.msaa_3d, "taa": viewport.use_taa, "vrs_mode": viewport.vrs_mode, "vrs_update_mode": viewport.vrs_update_mode,
+		"render_scale": viewport.scaling_3d_scale,
 		"glow": environment.glow_enabled, "volumetric_fog": environment.volumetric_fog_enabled, "shadow_size": shadow_size(),
 		"soft_shadow_quality": soft_shadow_quality(),
 	}
@@ -338,6 +342,7 @@ static func _restore_vr_owned(environment: Environment, viewport: SubViewport) -
 	viewport.msaa_3d = _before_vr["msaa"]
 	viewport.use_taa = _before_vr["taa"]
 	viewport.vrs_mode = _before_vr["vrs_mode"]
+	viewport.vrs_update_mode = _before_vr["vrs_update_mode"]
 	viewport.scaling_3d_scale = _before_vr["render_scale"]
 	environment.glow_enabled = _before_vr["glow"]
 	environment.volumetric_fog_enabled = _before_vr["volumetric_fog"]
@@ -634,6 +639,7 @@ static func snapshot(env: WorldEnvironment, sun: DirectionalLight3D, viewport: S
 		"msaa": viewport.msaa_3d,
 		"taa": viewport.use_taa,
 		"vrs_mode": viewport.vrs_mode,
+		"vrs_update_mode": viewport.vrs_update_mode,
 		"render_scale": viewport.scaling_3d_scale,
 		"shadow_size": shadow_size(),
 		"soft_shadow_quality": soft_shadow_quality(),
@@ -657,6 +663,6 @@ static func owned_keys() -> PackedStringArray:
 		"ambient_light_energy", "tonemap_mode", "tonemap_exposure", "ssao_enabled", "ssil_enabled", "ssr_enabled",
 		"ssr_max_steps", "sun_shadow_enabled", "sun_shadow_mode", "sun_blend_splits", "sun_angular_distance",
 		"atlas_size", "ground", "lod_scale", "shadow_max_distance", "shadow_split_1", "shadow_split_2", "shadow_split_3",
-		"sky_ground_colour", "glow", "volumetric_fog", "msaa", "taa", "vrs_mode", "render_scale", "shadow_size", "soft_shadow_quality",
-		"terrain_lod_scale", "context_lod_scale", "vegetation_far_m",
+		"sky_ground_colour", "glow", "volumetric_fog", "msaa", "taa", "vrs_mode", "vrs_update_mode",
+		"render_scale", "shadow_size", "soft_shadow_quality", "terrain_lod_scale", "context_lod_scale", "vegetation_far_m",
 	])

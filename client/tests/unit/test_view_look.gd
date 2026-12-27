@@ -486,9 +486,27 @@ func test_switching_to_vr_and_back_restores_every_owned_property() -> void:
 		assert_bool(shown["taa"]).is_false()
 		assert_bool(shown["glow"]).is_false()
 		assert_that(shown["vrs_mode"]).is_equal(Viewport.VRS_XR)
+		assert_that(shown["vrs_update_mode"]).is_equal(Viewport.VRS_UPDATE_ALWAYS)
 		assert_int(int(shown["shadow_size"])).is_equal(2048)
 	var reset := _scene()
 	ViewLook.apply(ViewState.ENGINEERING, reset[0], reset[1], reset[2])
+
+
+## T-325: the headset's shading rates are taken anew in every frame, at the second entry as at the first, and whatever switched the shading
+## off and on between. Taken once, as the engine's own default does, every entry but the first is black.
+func test_every_entry_takes_the_headsets_shading_rates_anew() -> void:
+	var parts := _scene()
+	var viewport: SubViewport = parts[2]
+	for entry in 3:
+		ViewLook.apply(ViewState.VR, parts[0], parts[1], parts[2])
+		assert_that(viewport.vrs_mode).is_equal(Viewport.VRS_XR)
+		assert_that(viewport.vrs_update_mode).override_failure_message("entry %d" % (entry + 1)).is_equal(Viewport.VRS_UPDATE_ALWAYS)
+		viewport.vrs_update_mode = Viewport.VRS_UPDATE_DISABLED
+		ViewLook.apply(ViewState.VR, parts[0], parts[1], parts[2])
+		assert_that(viewport.vrs_update_mode).is_equal(Viewport.VRS_UPDATE_ALWAYS)
+		ViewLook.apply(ViewState.ENGINEERING, parts[0], parts[1], parts[2])
+		assert_that(viewport.vrs_mode).is_equal(Viewport.VRS_DISABLED)
+		assert_that(viewport.vrs_update_mode).is_equal(Viewport.VRS_UPDATE_ONCE)
 
 
 func test_the_desktop_looks_leave_the_vr_only_values_alone() -> void:

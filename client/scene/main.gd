@@ -494,7 +494,12 @@ func wire_xr(mock: bool) -> void:
 	wire_xr_review()
 	wire_xr_table()
 	wire_xr_markup()
+	_xr.rig().tour().setup(_xr_markup, review_session, _xr_tour_objects, _xr_tour_rails)
 	wire_xr_first_use(group)
+	var guard := XrTableGuard.new()
+	add_child(guard)
+	guard.setup(_xr)
+	guard.refused.connect(_shell.show_message)
 
 
 ## VR's first use (T-313): the welcome on entering, the places the panel goes to, the choices in the settings, and Enter VR from a normal
@@ -791,6 +796,67 @@ func xr_markup_entity(entity_id: String) -> Dictionary:
 	return {"name": String(component.get("name", "")), "station": null}
 
 # --- end T-239 ---
+
+
+# --- T-325: what VR's tour points out. ---
+
+const XR_TOUR_OBJECT_M := 600.0
+const XR_TOUR_WIDEST_M := 2.0
+const XR_TOUR_LOWEST_M := 1.0
+## The mark goes round this much of the object from its foot, at the height of a standing user's eyes.
+const XR_TOUR_FOOT_M := 2.6
+
+
+## The objects VR's tour can have marked, the nearest to `at` first: those that are drawn, upright and slim, as a
+## mast or a sign is.
+func _xr_tour_objects(at: PackedFloat64Array) -> Array:
+	return xr_tour_objects_in(_library_editor.layer(), at)
+
+
+static func xr_tour_objects_in(layer: ObjectLayer, at: PackedFloat64Array) -> Array:
+	var found: Array = []
+	for id: String in layer.object_ids():
+		var anchor := layer.anchor_of(id)
+		if anchor.is_empty() or not layer.shows(layer.kind_of(id)) or absf(anchor[0] - at[0]) + absf(anchor[2] - at[2]) > XR_TOUR_OBJECT_M:
+			continue
+		var box := layer.box_of(id)
+		if box.is_empty() or float(box["height"]) < XR_TOUR_LOWEST_M:
+			continue
+		var size: Vector3 = box["size"]
+		var axes: Basis = box["basis"]
+		var up := 0
+		for axis in 3:
+			if absf(axes[axis].y) > absf(axes[up].y):
+				up = axis
+		if absf(axes[up].y) < 0.99 or maxf(size[(up + 1) % 3], size[(up + 2) % 3]) > XR_TOUR_WIDEST_M:
+			continue
+		var foot := minf(size[up], XR_TOUR_FOOT_M)
+		box["at"] = Origin.offset64(box["at"], Vector3.DOWN, (size[up] - foot) * 0.5)
+		size[up] = foot
+		box["size"] = size
+		box["away"] = Origin.length64(Origin.diff64(anchor, at))
+		box["id"] = id
+		found.append(box)
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["away"]) < float(b["away"]))
+	return found
+
+
+## The rails of the track `alignment_id` at `station_m`: `{inner, middle}`, the distance between their inner edges and between their middles
+## in metres; empty for a road.
+func _xr_tour_rails(alignment_id: String, station_m: float) -> Dictionary:
+	return xr_tour_rails_in(_corridor, alignment_id, station_m)
+
+
+static func xr_tour_rails_in(corridor: TrackCorridor, alignment_id: String, station_m: float) -> Dictionary:
+	if not TrackCorridor.has_track_mesh(corridor.mode_of(alignment_id)):
+		return {}
+	if corridor.alignment_id() == alignment_id:
+		for part in corridor.ranges():
+			if station_m >= part.station_from and station_m <= part.station_to and part.rail_centre_m > 0.0:
+				return {"inner": 2.0 * part.rail_centre_m - part.rail_head_width_m, "middle": 2.0 * part.rail_centre_m}
+	return {"inner": XrTourSteps.INNER_M, "middle": XrTourSteps.MIDDLE_M}
+
+# --- end T-325 ---
 
 
 # --- T-238 A: VR's pointing collision and its pick dispatcher. ---
