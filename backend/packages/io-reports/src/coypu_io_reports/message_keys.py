@@ -46,10 +46,48 @@ MESSAGES: Final[dict[str, str]] = {
     "timetable_file.not_text": "the file is not a text in a known encoding",
     "timetable_file.not_readable": "the file cannot be read: {reason}",
     "timetable_file.nothing_read": "the file holds no timetable that could be read",
-    "timetable_file.unknown_row": "'{text}' starts no known row",
+    "timetable_file.unknown_row": "'{text}': this row belongs to no table",
     "timetable_file.bad_time": "'{text}' is not a time",
     "timetable_file.bad_number": "'{text}' is not a number",
-    "timetable_file.bad_trip": "trip {number}: {reason}",
+    "timetable_file.bad_span": "'{text}' is not a duration; write minutes and seconds, such as 0:02:30",
+    "timetable_file.bad_trip_time": "trip {number}: '{text}' is not a time",
+    "timetable_file.bad_trip_number": "'{text}' is not a trip number, which is a whole number",
+    "timetable_file.no_trip_number": "there are times here but no trip number",
+    "timetable_file.bad_day_type": "trip {number} runs on '{text}', which is no day type; there are {codes}",
+    "timetable_file.bad_stop_name": "a stop has a name of 1 to {limit} characters",
+    "timetable_file.bad_note": "a note is one line of at most {limit} characters",
+    "timetable_file.bad_line_number": "a line has a number of 1 to {limit} characters",
+    "timetable_file.bad_duty": (
+        "a duty has a number of 1 to {limit} characters, and its name and note are one line each"
+    ),
+    "timetable_file.long_run": (
+        "a running time of {text} is hours, minutes and seconds, far longer than the trips take; "
+        "two minutes are 0:02:00"
+    ),
+    "timetable_file.long_dwell": (
+        "a dwell of {text} is hours, minutes and seconds, which is long; half a minute is 0:00:30"
+    ),
+    "timetable_file.table_without_line": "the number of the table's line could not be read",
+    "timetable_file.would_lose_trips": (
+        "{place} could not be read, and without it the import would delete these trips: {names}. Nothing was "
+        "changed: correct it in the file and import again"
+    ),
+    "timetable_file.would_lose_stops": (
+        "{place} could not be read, and without it the import would delete these stops: {names}. Nothing was "
+        "changed: correct it in the file and import again"
+    ),
+    "timetable_file.would_lose_duties": (
+        "{place} could not be read, and without it the import would delete these duties: {names}. Nothing "
+        "was changed: correct it in the file and import again"
+    ),
+    "timetable_file.would_leave_duty": (
+        "{place} names no trip of the timetable, so these trips would lose their duty: {names}. Nothing was "
+        "changed: correct it in the file and import again"
+    ),
+    "timetable_file.unused_times": (
+        "these trips have another time in the vehicle timetable only, which changes nothing: {numbers}. "
+        "Change it in the line timetable"
+    ),
     "timetable_file.bad_stops": "the table has {count} stops; a direction has {low} to {high}",
     "timetable_file.third_direction": "line {line} has two directions already",
     "timetable_file.unknown_trip": "line {line} has no trip {number} left for this duty",

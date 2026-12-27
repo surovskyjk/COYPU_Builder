@@ -18,6 +18,8 @@ const MAX_TRIPS := 5000
 const MAX_STOPS := 200
 const MAX_NUMBER := 999999
 const NOTE_MAX := 200
+const DAY_S := 86400.0
+const NIGHT_S := 21600.0
 
 const NUMBER := &"number"
 const DAYS := &"days"
@@ -120,6 +122,19 @@ func row_of(stop_index: int) -> int:
 		if _rows[row][0] == STOP_ROW and int(_rows[row][1]) == stop_index:
 			return row
 	return -1
+
+
+## The column of the trip with this number, or -1.
+func column_numbered(number: int) -> int:
+	for i in _order.size():
+		if _number(_order[i], {}) == number:
+			return FIXED + i
+	return -1
+
+
+## The row of the numbers, the days, the duties and the like, or -1.
+func row_of_kind(kind: StringName) -> int:
+	return _rows.find_custom(func(row: Array) -> bool: return row[0] == kind)
 
 
 ## The row `row` as [kind, stop index, which time]. A paste may go on below the table, where each row is one more stop.
@@ -429,6 +444,24 @@ func shifted(cell: Vector2i, typed: String) -> String:
 	return ""
 
 
+func pasted(read: Array[PackedStringArray], at: Vector2i) -> Dictionary:
+	return LinePaste.place(self, read, at) if store.data != null else {}
+
+
+## A paste adds no stop without a question.
+func paste_question(edits: Array) -> String:
+	var added := {}  # the new stop's index -> its name
+	for edit: Array in edits:
+		var kind: Array = _row((edit[0] as Vector2i).y)
+		if kind[0] == NEW_STOP and not String(edit[1]).is_empty():
+			var name := String(edit[1]) if (edit[0] as Vector2i).x == STOP else String(added.get(kind[1], ""))
+			added[kind[1]] = name if not name.is_empty() else tr("Stop %s") % str(int(kind[1]) + 1)
+	if added.is_empty():
+		return ""
+	return tr_n("What you paste has %s more stop than the line: %s. Add it to the line?", "What you paste has %s more stops than the line: %s. Add them to the line?",
+		added.size()) % [Fmt.count(added.size()), ", ".join(PackedStringArray(added.values().slice(0, 5))) + (", …" if added.size() > 5 else "")]
+
+
 ## Stores the cells of one action as one edit: the stops, then the trips column by column, then their duties.
 func apply(edits: Array) -> void:
 	var data := store.data
@@ -618,7 +651,7 @@ func _changed_trip(trip: Dictionary, cells: Array, plan: PackedFloat64Array, sto
 
 
 ## `times` with the text of one cell: no stop for an empty one or a bar, else the departure, or the arrival. A stop that shows one time keeps
-## its dwell.
+## its dwell. A time that is within six hours of the stop before only a day later is one of the next night.
 static func _with_time(times: PackedFloat64Array, plan: PackedFloat64Array, stop: int, which: int, typed: String) -> PackedFloat64Array:
 	var a := 2 * stop
 	var at := ClockText.parse(typed)
@@ -626,6 +659,11 @@ static func _with_time(times: PackedFloat64Array, plan: PackedFloat64Array, stop
 		times[a] = NAN
 		times[a + 1] = NAN
 		return times
+	var before := NAN
+	for i in range(1, a, 2):
+		before = times[i] if not is_nan(times[i]) else before
+	if not is_nan(before) and at + DAY_S <= ClockText.DAY_END_S and absf(at + DAY_S - before) <= NIGHT_S:
+		at += DAY_S  # typed 0:02 after 23:50
 	var dwell := plan[a + 1] - plan[a] if is_nan(times[a]) else times[a + 1] - times[a]
 	if which == ARRIVAL:
 		times[a + 1] = at + dwell if is_nan(times[a + 1]) else maxf(times[a + 1], at)

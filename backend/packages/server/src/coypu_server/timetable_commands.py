@@ -12,6 +12,7 @@ A timetable is no input of the engines, so its commands leave the computed runs 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from typing import Any
@@ -52,6 +53,7 @@ from coypu_server.timetable_views import (
     refused,
     run_with_id,
     runs_now,
+    stored_row,
     timetable_row,
 )
 
@@ -219,7 +221,7 @@ def _timetable_edit(session: Session, project: ProjectState, req: wire.Timetable
 
 @command("timetable.delete", wire.TimetableIdParams, lambda req: "Delete a timetable")
 def _timetable_delete(session: Session, project: ProjectState, req: wire.TimetableIdParams) -> CommandOutcome:
-    row, _timetable = timetable_row(project, req.id)
+    row = stored_row(project, req.id)
     project.design.pop(row.id, None)
     return _result(row.id, project), frozenset({(ENTITY, row.id)})
 
@@ -235,8 +237,9 @@ def clock(time_s: float) -> str:
 
 def _services(
     project: ProjectState, timetable: Timetable, req: wire.ToPlanParams
-) -> tuple[list[PlanService], list[str], float]:
-    """The services, the trips left out, and the time of day at the plan's zero."""
+) -> tuple[list[PlanService], list[str], list[str], float]:
+    """The services, the trips left out as they have no run and as they serve only a part of their direction,
+    and the time of day at the plan's zero."""
     resolved, runs = Resolved(timetable), runs_now(project, timetable)
     lead: dict[tuple[str, int], tuple[PlanRun, float]] = {}
     for key, summary in runs.items():
@@ -246,7 +249,7 @@ def _services(
         first = checks.match_calls(resolved.lines[key[0]].directions[key[1]], calls_of(run))[0]
         lead[key] = (identity, 0.0 if first is None else first.departure_s)
     starts: dict[tuple[str, int], list[int]] = {}
-    left_out = []
+    without_run, part_only = [], []
     for trip in resolved.on_day(req.day_type):
         if not req.from_s <= trip.departure_s < req.to_s:
             continue
@@ -254,7 +257,7 @@ def _services(
         whole = first.index == 0 and last.index == len(resolved.direction(trip).stops) - 1
         key = (trip.line_id, trip.direction)
         if key not in lead or not whole:
-            left_out.append(trip.id)
+            (part_only if key in lead else without_run).append(trip.id)
             continue
         starts.setdefault(key, []).append(trip.departure_s)
     # a run that starts before its first stop leaves before the window opens, and a plan has no time below 0
@@ -271,7 +274,20 @@ def _services(
     if len(services) > MAX_SERVICES:
         raise refused(ErrorCode.BAD_PARAMS, "timetable.too_uneven", count=len(services), limit=MAX_SERVICES)
     services.sort(key=lambda service: service.departure_s)
-    return services, left_out, zero
+    return services, without_run, part_only, zero
+
+
+_WINDOW = re.compile(r" \S+ \d+:\d\d–\d+:\d\d")
+
+
+def _named_by_us(plan: RunPlan, timetable: Timetable) -> bool:
+    """Whether a plan has the name `timetable.to_plan` gave it, and not one a person chose."""
+    found = _WINDOW.search(plan.name)
+    return (
+        found is not None
+        and found.end() == len(plan.name)
+        and timetable.name.startswith(plan.name[: found.start()])
+    )
 
 
 @command("timetable.to_plan", wire.ToPlanParams, lambda req: "Make a service plan of a timetable")
@@ -281,14 +297,16 @@ def _timetable_to_plan(session: Session, project: ProjectState, req: wire.ToPlan
     if not 0 <= req.from_s < req.to_s <= model.MAX_TIME_S:
         raise refused(ErrorCode.BAD_PARAMS, "timetable.bad_window")
     stored = None if req.plan_id is None else plan_row(project, req.plan_id)
-    services, left_out, zero = _services(project, timetable, req)
+    services, without_run, part_only, zero = _services(project, timetable, req)
     if not services:
-        raise refused(ErrorCode.BAD_PARAMS, "timetable.nothing_to_play", count=len(left_out))
+        key = "timetable.only_parts" if part_only and not without_run else "timetable.nothing_to_play"
+        raise refused(ErrorCode.BAD_PARAMS, key, count=len(without_run) + len(part_only))
     tail = f" {req.day_type} {clock(req.from_s)}–{clock(req.to_s)}"
     name = timetable.name[: MAX_NAME_CHARS - len(tail)] + tail
     plan = RunPlan(name=name, services=tuple(services))
     if stored is not None:
-        plan = replace(plan, name=stored[1].name, headway_s=stored[1].headway_s)
+        kept_name = name if _named_by_us(stored[1], timetable) else stored[1].name
+        plan = replace(plan, name=kept_name, headway_s=stored[1].headway_s)
     try:
         plan = plan_of(plan_data(plan))
     except MessageError as exc:
@@ -303,7 +321,8 @@ def _timetable_to_plan(session: Session, project: ProjectState, req: wire.ToPlan
         services=len(services),
         trains=sum(service.trains for service in services),
         start_s=zero,
-        without_run=tuple(left_out),
+        without_run=tuple(without_run),
+        part_only=tuple(part_only),
     )
     return msgspec.to_builtins(result), frozenset({(ENTITY, row.id)} if changed else ())
 

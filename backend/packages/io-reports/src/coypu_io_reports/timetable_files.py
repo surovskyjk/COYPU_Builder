@@ -33,7 +33,9 @@ from coypu_io_reports.csv_writer import (
     TEXT_MARK,
     text_guarded_from_formulas,
 )
-from coypu_io_reports.timetable_grid import Clock, ReadTimetable, Row, Sheet, Span, refusal
+from coypu_io_reports.timetable_cells import refusal
+from coypu_io_reports.timetable_grid import Clock, Sheet, Span
+from coypu_io_reports.timetable_reader import ReadTimetable, Row, read_rows
 from coypu_io_reports.xlsx_writer import (
     CREATOR,
     FIXED_DATE,
@@ -44,6 +46,7 @@ from coypu_io_reports.xlsx_writer import (
     _set_number,
     _set_text,
 )
+from coypu_kernel.messages import MessageError
 
 MAX_BYTES: Final = 32 * 1024 * 1024
 MAX_UNPACKED: Final = 256 * 1024 * 1024
@@ -224,15 +227,19 @@ def xlsx_bytes(sheets: Sequence[Sheet], title: str, checkpoint: Callable[[], Non
 
 
 EPOCH: Final = datetime(1899, 12, 30)
+MAX_TYPED_DAYS: Final = 10_000
 
 
 def _read_cell(value: Any) -> Any:
-    """A spreadsheet's date or duration as a clock time."""
+    """A spreadsheet's date or duration as a clock time, whatever number of days it was typed as. A date of
+    our time stays a text."""
     if isinstance(value, timedelta):
         return Clock(round(value.total_seconds())) if value >= timedelta(0) else str(value)
     if isinstance(value, datetime):
         past = round((value - EPOCH).total_seconds())
-        return Clock(past) if 0 <= past < 3 * grid.DAY_S else str(value)
+        if past < 61 * grid.DAY_S:
+            past -= grid.DAY_S  # openpyxl adds the 29th of February 1900 that a spreadsheet counts
+        return Clock(past) if 0 <= past < MAX_TYPED_DAYS * grid.DAY_S else str(value)
     if isinstance(value, time):
         return Clock(value.hour * 3600 + value.minute * 60 + value.second + (value.microsecond >= 500_000))
     if isinstance(value, bool | date):
@@ -255,7 +262,7 @@ def xlsx_rows(data: bytes) -> list[Row]:
             found.extend(_page_rows(page.title, page.iter_rows(values_only=True), len(found)))
             found.append(Row(page.title, 0, ()))
     except (BadZipFile, SyntaxError, ValueError, KeyError, TypeError, OverflowError) as wrong:
-        if isinstance(wrong, grid.MessageError):
+        if isinstance(wrong, MessageError):
             raise
         raise refusal("not_readable", reason=type(wrong).__name__) from None
     finally:
@@ -276,8 +283,8 @@ def _page_rows(title: str, rows: Iterable[tuple[Any, ...]], held: int) -> list[R
 
 
 def read_csv(data: bytes, stored: Timetable | None = None) -> ReadTimetable:
-    return grid.read_rows(csv_rows(data), stored)
+    return read_rows(csv_rows(data), stored)
 
 
 def read_xlsx(data: bytes, stored: Timetable | None = None) -> ReadTimetable:
-    return grid.read_rows(xlsx_rows(data), stored)
+    return read_rows(xlsx_rows(data), stored)

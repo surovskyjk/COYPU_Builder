@@ -21,6 +21,10 @@ signal message(text: String)
 signal menu_requested(cell: Vector2i, at: Vector2)
 ## The cells with a refused text are others.
 signal wrong_changed()
+## A question to answer before a paste is stored: `action` stores it.
+signal asked(question: String, action: Callable)
+## Ctrl+S in a cell: its text is taken over, and the project is to be saved.
+signal save_wanted()
 
 const ROW_PX := 21.0
 const TITLE_PX := 20.0
@@ -335,6 +339,17 @@ func paste_text(text: String) -> void:
 		message.emit(tr("That is too much to paste at once."))
 		return
 	var range_ := selection()
+	var placed := _model.pasted(read, range_.position)
+	if placed.has("refused"):
+		message.emit(String(placed["refused"]))
+		return
+	if not placed.is_empty():
+		_ask_or_do(placed["edits"], func() -> void:
+			commit(placed["edits"])
+			go_to(placed["edits"][0][0])
+			if not String(placed["said"]).is_empty():
+				message.emit(String(placed["said"])))
+		return
 	var times := Vector2i.ONE
 	if range_.size.x % wide == 0 and range_.size.y % read.size() == 0:
 		times = Vector2i(range_.size.x / wide, range_.size.y / read.size())
@@ -348,12 +363,21 @@ func paste_text(text: String) -> void:
 				left_out += int(not typed.is_empty())
 				continue
 			edits.append([cell, typed])
-	commit(edits)
-	var end := range_.position + Vector2i(wide * times.x, read.size() * times.y) - Vector2i.ONE
-	select_range(range_.position, end)
-	if left_out > 0:
-		message.emit(tr_n("%s value did not fit into the table and was left out.", "%s values did not fit into the table and were left out.", left_out)
-			% Fmt.count(left_out))
+	_ask_or_do(edits, func() -> void:
+		commit(edits)
+		var end := range_.position + Vector2i(wide * times.x, read.size() * times.y) - Vector2i.ONE
+		select_range(range_.position, end)
+		if left_out > 0:
+			message.emit(tr_n("%s value did not fit into the table and was left out.", "%s values did not fit into the table and were left out.", left_out)
+				% Fmt.count(left_out)))
+
+
+func _ask_or_do(edits: Array, action: Callable) -> void:
+	var question := _model.paste_question(edits)
+	if question.is_empty():
+		action.call()
+	else:
+		asked.emit(question, action)
 
 
 func clear_selection() -> void:
@@ -471,9 +495,19 @@ func _place_editor() -> void:
 	_editor.position.y = box.position.y - 0.5 * (_editor.size.y - box.size.y)
 
 
+## Ctrl+S, which a cell that is open would keep from the app.
+static func is_save_key(key: InputEventKey) -> bool:
+	return key.pressed and not key.echo and key.keycode == KEY_S and key.ctrl_pressed and not (key.shift_pressed or key.alt_pressed or key.meta_pressed)
+
+
 func _on_editor_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed:
+		return
+	if is_save_key(key):
+		_editor.accept_event()
+		end_edit()
+		save_wanted.emit()
 		return
 	var step := Vector2i.ZERO
 	var take := true

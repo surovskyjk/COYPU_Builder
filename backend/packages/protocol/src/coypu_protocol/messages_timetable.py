@@ -111,6 +111,7 @@ class TimetableSummaryDTO(msgspec.Struct, frozen=True, kw_only=True):
     lines: int
     trips: int
     blocks: int
+    problem: MessageRef | None = None  # why it cannot be read; it can only be deleted then
 
 
 class TimetableListResult(msgspec.Struct, frozen=True, kw_only=True):
@@ -267,8 +268,8 @@ class ToPlanResult(msgspec.Struct, frozen=True, kw_only=True):
     services: int
     trains: int
     start_s: float  # the time of day at the plan's zero
-    # the trips of the window left out: their direction has no run now, or they run only a part of it
-    without_run: tuple[str, ...]
+    without_run: tuple[str, ...]  # the trips of the window left out, as their direction has no run now
+    part_only: tuple[str, ...] = ()  # those left out as they serve only a part of their direction
 
 
 # --- import, export -----------------------------------------------------------------------------------------
@@ -277,30 +278,56 @@ class ToPlanResult(msgspec.Struct, frozen=True, kw_only=True):
 class TimetableImportParams(msgspec.Struct, frozen=True, kw_only=True):
     path: str
     format: str = "auto"  # auto (by the file's ending and content), csv, xlsx or gtfs
-    # A timetable the file changes. The file's lines and duties take the place of those with their numbers,
-    # and what the file does not hold stays: other lines, other day types, and the duties when it has none.
-    # The ids, runs, stop ids and trainsets stay with their numbers too. null makes a new timetable
+    # A timetable the file changes. The file's directions and duties take the place of the stored ones, and
+    # what the file does not speak of stays: other lines, a direction it has no table of, other day types,
+    # and duties of other lines. A cell that cannot be read keeps its stored value, and a file that would
+    # delete something because of one is refused. The ids, runs, stop ids and trainsets stay too. null makes
+    # a new timetable
     id: str | None = None
+    dry_run: bool = False  # reads and counts, and stores nothing
 
 
 class SkippedRowDTO(msgspec.Struct, frozen=True, kw_only=True):
     sheet: str = ""  # the sheet of a workbook, or the file of a GTFS feed
     line: int  # from 1; 0 for the whole file
+    column: int = 0  # from 1; 0 for the whole row
+    kept: bool = False  # the timetable `id` keeps its value there
     key: str
     args: dict[str, str | int | float] = {}
     message: str
 
 
+class PartChangesDTO(msgspec.Struct, frozen=True, kw_only=True):
+    """What an import does to the lines, stops, trips or duties of a timetable, by their identity and not by
+    their count: a trip that takes another number at the same times is changed."""
+
+    added: int = 0
+    changed: int = 0
+    removed: int = 0
+    removed_names: tuple[str, ...] = ()  # the numbers, or a stop's name, of the first 20 removed
+
+
+class TimetableChangesDTO(msgspec.Struct, frozen=True, kw_only=True):
+    lines: PartChangesDTO
+    stops: PartChangesDTO
+    trips: PartChangesDTO
+    blocks: PartChangesDTO
+
+
 class TimetableImportResult(msgspec.Struct, frozen=True, kw_only=True):
-    id: str
+    id: str | None  # null for a dry run that would make a new timetable
     revision: int
+    dry_run: bool = False
+    from_export: bool = False  # `timetable.export` wrote the file, whatever changed in it since
     format: str  # csv, xlsx or gtfs
     name: str
     lines: int
     trips: int
     blocks: int
-    skipped: tuple[SkippedRowDTO, ...] = ()  # the first 500 rows that were not read
+    changes: TimetableChangesDTO  # against the timetable `id`; a new one has only additions
+    skipped: tuple[SkippedRowDTO, ...] = ()  # the first 500 rows and cells that were not read
     skipped_count: int = 0
+    notes: tuple[MessageRef, ...] = ()  # what was read and changes nothing
 
 
 class TimetableExportParams(msgspec.Struct, frozen=True, kw_only=True):
@@ -448,7 +475,8 @@ TIMETABLE_METHODS: tuple[MethodSpec, ...] = (
         summary=(
             "Read a timetable from a CSV file or an XLSX workbook in the layout of the exported tables, or "
             "from a GTFS feed, and store it as a new one or into the timetable `id`, whose other lines and "
-            "day types stay. Rows that could not be read are returned with their line and the reason. One "
+            "day types stay. The answer counts what is added, changed and removed, and names each cell that "
+            "could not be read; the timetable keeps its value there. `dry_run` answers without storing. One "
             "history entry."
         ),
         stability=Stability.EXPERIMENTAL,

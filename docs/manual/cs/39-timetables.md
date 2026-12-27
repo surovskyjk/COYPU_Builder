@@ -58,10 +58,11 @@ obou směrech a vozidla pro ně.
 | `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | Kopíruje, vyjme a vloží, i z tabulkového procesoru a do něj |
 | `Ctrl+D` | Vyplní oblast dolů podle prvního řádku, jediný řádek doprava |
 | `Ctrl+Enter` | Zapíše psaný text do celé oblasti |
+| `Ctrl+S` | Převezme text z otevřené buňky a uloží projekt, i ve vlastním okně tabulky |
 | `Delete` | Vyprázdní buňky; u celých sloupců nebo řádků odebere spoje, zastávky nebo výkony |
 
 - Půl sedmé je `630`, `6:30` nebo `6.30`. Po půlnoci se počítá dál: `25:10` je deset minut po jedné následující noci
-  a den končí v 30:00.
+  a den končí v 30:00. Spoji, který odjel ve 23:50, můžete u další zastávky napsat i `0:02`; zapíše se 24:02.
 - Znak `|` znamená, že spoj zastávkou projíždí. Prázdná buňka na konci znamená, že spoj končí před ní.
 - Vyberte oblast a napište `+5`: časy se posunou o pět minut. `-5` je posune zpět, `+30s` o půl minuty.
 - Chybná hodnota zůstane v buňce červeně a neuloží se. Důvod je pod tabulkou.
@@ -74,6 +75,11 @@ jiné buňce platí jen pro její zastávku a spoj má od té chvíle vlastní �
 vpravo přidáte spoj, názvem v posledním řádku zastávku. Do řádku **Dny** patří značky typů dnů, například `P
 So`; mění se v příkazu **Typy dnů…** v nabídce s názvem jízdního řádu.
 
+Jízdní řád z tabulkového procesoru zkopírujte i s názvy zastávek v prvním sloupci a s čísly spojů v prvním řádku.
+Každý čas se pak vloží ke své zastávce a svému spoji, ať vkládáte kamkoli, a nové číslo přidá spoj. Na velikosti
+písmen a diakritice v názvech nezáleží. Když linka některou zastávku nemá, nevloží se nic a stavový řádek ji
+vypíše. Než vložení přidá zastávky, program se zeptá.
+
 Ve vozovém jízdním řádu přesunete spoj do jiného výkonu tak, že číslo výkonu zapíšete do sloupce **Pořadí**,
 nebo tažením za úchyt vlevo. Nové číslo založí nový výkon, prázdná buňka spoj z výkonu vyjme. Spoje bez výkonu
 jsou na konci tabulky. Do prvního řádku výkonu zapište, kdy vozidlo z vozovny vyjíždí a kdy se vrací.
@@ -85,7 +91,8 @@ zvolený krok, takže žádný spoj není plánován rychleji, než vozidlo dok�
 zvolte pro ni **Jízda tam**.
 
 **Jako vlaky…** vytvoří plán ze spojů, které odjíždějí v zadané části dne, například od 7:00 do 8:00, a otevře ho na
-kartě **Vlaky**. Zobrazit lze jen směr, který má jízdu. Vynechané spoje vypíše stavový řádek.
+kartě **Vlaky**. Zobrazit lze jen směr, který má jízdu. Vynechané spoje vypíše stavový řádek:
+zvlášť ty, které nemají jízdu, a ty, které jedou jen po části linky.
 
 ## Co najde kontrola
 
@@ -103,8 +110,17 @@ a obrat kratší než nejkratší povolený.
 - **Otevřený výměnný formát (GTFS)** používají vyhledávače spojení a jiné programy k výměně jízdních řádů.
 - **PDF** slouží k tisku.
 
-Po importu dialog vypíše každý řádek, který se nepodařilo načíst, i s důvodem. **Načíst do otevřeného jízdního řádu**
-nahradí linky a výkony se stejnými čísly a ostatní ponechá.
+Volba **Načíst do otevřeného jízdního řádu** je zapnutá, když je soubor exportem tohoto jízdního řádu. Spoje a výkony
+ze souboru nahradí ty se stejnými čísly. Co v souboru není, zůstane: jiné linky, druhý směr i jiné dny. Dialog
+vypíše, kolik spojů, zastávek, linek a výkonů se přidalo, změnilo a smazalo. **Než import něco smaže, zeptá se** a
+vypíše, co to bude.
+
+- Buňka, kterou nelze přečíst, ponechá v jízdním řádu původní hodnotu. Dialog ji uvede s listem, řádkem a sloupcem.
+  Kdyby se kvůli ní měl smazat spoj, zastávka nebo výkon, neimportuje se nic, dokud ji neopravíte.
+- V tabulkovém procesoru můžete čas psát jako tady: `630`, `6:30` nebo `7.05`. Jízdní doba je v minutách: `2` nebo
+  `0:02:00`. Celé číslo zapsané jako pobyt jsou sekundy.
+- Časy měňte v listu **linky**. Čas změněný jen v listu **vozového jízdního řádu** nic nezmění a dialog takové
+  spoje vypíše.
 
 ---
 

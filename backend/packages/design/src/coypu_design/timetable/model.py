@@ -175,17 +175,33 @@ def _optional_text(raw: Mapping[str, Any], name: str) -> str | None:
     return None if raw.get(name) is None else _line_of_text(raw, name, MAX_ID_CHARS) or None
 
 
-def _number(value: Any, name: str, low: float, high: float) -> float:
+def _number(value: Any, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise refuse("timetable.not_number", name=name)
-    if not low <= value <= high:
-        raise refuse("timetable.out_of_range", name=name, value=float(value), low=low, high=high)
     return value
+
+
+def clock_text(value: float) -> str:
+    """Seconds as `H:MM`, and `H:MM:SS` when they are no whole minutes."""
+    sign, whole_s = "-" if value < 0 else "", round(abs(value))
+    text = f"{sign}{whole_s // 3600}:{whole_s % 3600 // 60:02d}"
+    return f"{text}:{whole_s % 60:02d}" if whole_s % 60 else text
+
+
+RANGE_KEYS: Final = {
+    "run_s": "timetable.bad_run_time",
+    "dwell_s": "timetable.bad_dwell",
+    "pull_out_s": "timetable.bad_depot_time",
+    "pull_in_s": "timetable.bad_depot_time",
+}
+"""What a time out of its range is called; any other is a trip's."""
 
 
 def seconds(value: Any, name: str) -> int:
     """A time of the service day in whole seconds."""
-    return math.floor(_number(value, name, 0, MAX_TIME_S) + 0.5)
+    if not 0 <= _number(value, name) <= MAX_TIME_S:
+        raise refuse(RANGE_KEYS.get(name, "timetable.bad_time"), time=clock_text(value))
+    return math.floor(value + 0.5)
 
 
 def _flag(raw: Mapping[str, Any], name: str) -> bool:
@@ -207,7 +223,9 @@ def _stop(value: Any) -> LineStop:
     raw = _record(value, "stops")
     station = raw.get("station")
     if station is not None:
-        station = float(_number(station, "station", -MAX_STATION_M, MAX_STATION_M))
+        station = float(_number(station, "station"))
+        if abs(station) > MAX_STATION_M:
+            raise refuse("timetable.bad_station", value=station, limit=MAX_STATION_M)
     return LineStop(
         name=_line_of_text(raw, "name", MAX_NAME_CHARS, needed=True),
         stop_id=_optional_text(raw, "stop_id"),
@@ -389,8 +407,14 @@ def _normal_trip(trip: Trip, line: Line | None, offsets: Sequence[Offsets], orde
             raise refuse("timetable.trip_too_short", number=trip.number)
         times = _open_ends(times)
         departure = served[0].departure_s
+        earliest = min(min(time.arrival_s, time.departure_s) for time in served)
+        latest = max(max(time.arrival_s, time.departure_s) for time in served)
+        if earliest < 0 or latest > MAX_TIME_S:
+            wrong = earliest if earliest < 0 else latest
+            raise refuse("timetable.trip_out_of_day", number=trip.number, time=clock_text(wrong))
         if times == planned_times(plan, departure):
             times = None
+    seconds(departure, "departure_s")
     if (days, departure, times) == (trip.day_types, trip.departure_s, trip.times):
         return trip
     return replace(trip, day_types=days, departure_s=departure, times=times)
@@ -418,6 +442,9 @@ def whole(timetable: Timetable) -> Timetable:
     lines = _unique(timetable.lines, lambda line: line.id, "line id")
     _unique(timetable.lines, lambda line: line.number, "line number")
     line_order = {line_id: index for index, line_id in enumerate(lines)}
+    for stop in (stop for line in timetable.lines for way in line.directions for stop in way.stops):
+        seconds(stop.run_s, "run_s")
+        seconds(stop.dwell_s, "dwell_s")
     offsets = {line.id: [planned_offsets(one) for one in line.directions] for line in timetable.lines}
     trips = tuple(
         sorted(
@@ -446,6 +473,9 @@ def whole(timetable: Timetable) -> Timetable:
             raise refuse("timetable.unknown_trip", number=block.number, id=missing[:MAX_ID_CHARS])
         if len(set(block.trips)) != len(block.trips):
             raise refuse("timetable.twice", name="duty", value=block.number)
+        for name in ("pull_out_s", "pull_in_s"):
+            if (pull := getattr(block, name)) is not None:
+                seconds(pull, name)
         held = tuple(trip.id for trip in sorted((by_id[one] for one in block.trips), key=_departs))
         blocks.append(block if held == block.trips else replace(block, trips=held))
     blocks.sort(key=lambda block: (order[block.day_type], number_order(block.number), block.id))

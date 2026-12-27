@@ -9,6 +9,8 @@ extends VBoxContainer
 signal plan_made(plan_id: String)
 ## The panel is to go into its window, or back.
 signal window_wanted()
+## Ctrl+S in a cell: the project is to be saved.
+signal save_wanted()
 
 const LINE_TAB := 0
 const VEHICLE_TAB := 1
@@ -437,7 +439,7 @@ func run(command: int) -> void:
 			line_sheet.arrange()
 		_:
 			if command >= 1000:
-				store.open(String(store.entries()[command - 1000]["id"]))
+				_open_entry(store.entries()[command - 1000])
 			else:
 				_run_trips(command)
 
@@ -459,15 +461,25 @@ func _run_trips(command: int) -> void:
 			line_sheet.drop_trips(trips)
 
 
-func _ask(question: String, button: String, action: Callable) -> void:
+func _ask(question: String, button: String, action: Callable, title := "") -> void:
+	_confirm.title = title if not title.is_empty() else tr("Delete?")
 	_confirm.dialog_text = question
 	_confirm.ok_button_text = button
 	_on_confirm = action
 	_confirm.popup_centered()
 
 
-func _delete() -> void:
-	var found := await store.result_of("timetable.delete", {"id": store.data.id})
+## Opens a timetable of the menu. One that cannot be read can only be deleted.
+func _open_entry(entry: Dictionary) -> void:
+	if entry.get("problem") == null:
+		store.open(String(entry["id"]))
+		return
+	_ask(tr("The timetable %s cannot be read: %s. Delete it? An undo brings it back.") % [entry["name"], Messages.ref_text(entry["problem"])], tr("Delete"),
+		_delete.bind(String(entry["id"])))
+
+
+func _delete(timetable_id := "") -> void:
+	var found := await store.result_of("timetable.delete", {"id": store.data.id if timetable_id.is_empty() else timetable_id})
 	if found.has("error"):
 		say(String(found["error"]))
 	else:
@@ -599,6 +611,8 @@ func _build() -> void:
 	_grid.wrong_changed.connect(_tell_cell)
 	_grid.message.connect(say)
 	_grid.menu_requested.connect(_open_menu)
+	_grid.asked.connect(func(question: String, action: Callable) -> void: _ask(question, tr("Add"), action, tr("Paste")))
+	_grid.save_wanted.connect(func() -> void: save_wanted.emit())
 	_menu.id_pressed.connect(run)
 	add_child(_menu)
 	_build_dialogs()
@@ -629,7 +643,6 @@ func _build_dialogs() -> void:
 	for dialog in dialogs():
 		dialog.store = store
 		add_child(dialog)
-	_confirm.title = tr("Delete?")
 	_confirm.exclusive = false
 	_confirm.confirmed.connect(func() -> void: _on_confirm.call())
 	add_child(_confirm)

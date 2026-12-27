@@ -41,6 +41,8 @@ func setup(shell: UiShell, plan_ids: Callable) -> void:
 	_shell.add_bottom_tab(TAB, _page, tr("Timetable"), DOCK_PX, DOCK_SHARE)
 	_shell.add_child(_window)
 	_window.given_back.connect(_take_back)
+	_window.save_wanted.connect(save_project)
+	_panel.save_wanted.connect(save_project)
 	_panel.visibility_changed.connect(_on_shown)
 	EventBus.project_changed.connect(_on_project_changed)
 	EventBus.runs_changed.connect(_on_runs_changed)
@@ -94,6 +96,13 @@ func _on_document_changed(change: Dictionary) -> void:
 		_store.on_document_changed(change)
 	else:
 		_read = false
+
+
+## Coroutine. Takes the open cell over, waits until the backend has every edit, and saves the project as Ctrl+S in the app does.
+func save_project() -> void:
+	_panel.grid().end_edit()
+	await _store.drained()
+	_shell.project_files().save_project()
 
 
 func _on_plan_made(plan_id: String) -> void:
