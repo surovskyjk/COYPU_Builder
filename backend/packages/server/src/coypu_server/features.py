@@ -247,6 +247,8 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "realitymesh.tiles": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_tiles"),
     "realitymesh.tile": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_tile"),
     "realitymesh.pick": FeatureHandler("coypu_server.realitymesh_views", "handle_realitymesh_pick"),
+    # T-342: whether the project's file was replaced on disk, a read
+    "project.file_state": FeatureHandler("coypu_server.project_file_views", "handle_project_file_state"),
     # T-312: the external references (ADR 0032): the reads, this computer's roots, the pack, the commands
     "reference.list": FeatureHandler("coypu_server.reference_views", "handle_reference_list"),
     "reference.check": FeatureHandler("coypu_server.reference_views", "handle_reference_check"),

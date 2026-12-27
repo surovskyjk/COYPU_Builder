@@ -153,6 +153,9 @@ msgstr "%s (soubor chybí)"
 msgid "%s (in use)"
 msgstr "%s (používá se)"
 
+msgid "%s (my version)"
+msgstr "%s (moje verze)"
+
 msgid "%s (not built yet)"
 msgstr "%s (ještě není sestaven)"
 
@@ -905,6 +908,15 @@ msgid_plural "%s warnings. Click one to go to it."
 msgstr[0] "%s varování. Kliknutím na něj přejdete."
 msgstr[1] "%s varování. Kliknutím na některé přejdete."
 msgstr[2] "%s varování. Kliknutím na některé přejdete."
+
+msgid "%s was not saved"
+msgstr "Projekt %s nebyl uložen"
+
+msgid "%s was replaced on disk while you had it open, so nothing has been saved."
+msgstr "Soubor %s byl na disku mezitím nahrazen jiným, proto se zatím nic neuložilo."
+
+msgid "%s was replaced on disk while you had it open. You still see the earlier version here."
+msgstr "Soubor %s byl na disku mezitím nahrazen jiným. Tady stále vidíte dřívější verzi."
 
 msgid "%s writes one file per sheet beside the path: %s-1.%s, %s-2.%s and so on."
 msgstr "%s zapíše pro každý list jeden soubor vedle cesty: %s-1.%s, %s-2.%s a tak dále."
@@ -6228,6 +6240,9 @@ msgstr "Ponechat je"
 msgid "Keep this"
 msgstr "Ponechat"
 
+msgid "Keep working"
+msgstr "Pokračovat v práci"
+
 msgid "Keeps the date with the project and checks again. Ctrl+Z takes it back."
 msgstr "Uloží datum do projektu a znovu spustí kontroly. Ctrl+Z to vrátí."
 
@@ -8079,6 +8094,9 @@ msgstr "Otevřete knihovnu"
 msgid "Open the menu beside the cameras, on the tab [Home], and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast."
 msgstr "Na kartě [Home] otevřete nabídku vedle kamer a pod nadpisem [Look] vyberte [Presentation]. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě [Engineering], která je jednoduchá a rychlá."
 
+msgid "Open the new file"
+msgstr "Otevřít nový soubor"
+
 msgid "Open the panel"
 msgstr "Otevřete panel"
 
@@ -8237,6 +8255,9 @@ msgstr "Změnit výšku…"
 
 msgid "Override the class"
 msgstr "Přepsat třídu"
+
+msgid "Overwrite"
+msgstr "Přepsat"
 
 msgid "Own window"
 msgstr "Vlastní okno"
@@ -9665,6 +9686,9 @@ msgstr "Uložit jako"
 
 msgid "Save As…"
 msgstr "Uložit jako…"
+
+msgid "Save As… keeps both versions. Overwrite puts your version in its place, and the new file is lost."
+msgstr "Uložit jako… zachová obě verze. Přepsat nahradí nový soubor vaší verzí a o nový soubor přijdete."
 
 msgid "Save a PDF"
 msgstr "Uložte PDF"
@@ -14423,6 +14447,9 @@ msgstr "Vaše poznámka"
 
 msgid "Your override"
 msgstr "Vaše přepsání"
+
+msgid "Your unsaved changes are not in the new file."
+msgstr "Vaše neuložené změny v novém souboru nejsou."
 
 msgid "Z axis"
 msgstr "Osa Z"

@@ -204,6 +204,25 @@ has unsaved changes, Builder asks *Save changes to <name>?*:
 - **Don't Save** continues and discards the changes;
 - **Cancel** (also **Esc** or the window's close button) returns to the project.
 
+### A project file that was replaced on disk
+
+Another program can put another version of the project file in its place while you work, for example a synchronised
+folder. Builder notices this when you come back to its window, and at the latest when you save. It never overwrites
+the new file without asking.
+
+When you come back to the window, Builder says that the file was replaced:
+
+- **Keep working** changes nothing. You still see the earlier version;
+- **Open the new file** opens what is on the disk now. If you have unsaved changes, Builder asks about them first.
+
+When you save, nothing is written until you choose:
+
+- **Save As…** saves your version under another name, so you keep both;
+- **Overwrite** puts your version in the place of the new file, which is then lost;
+- **Cancel** (also **Esc**) leaves both as they are, and your changes stay unsaved.
+
+A file that was only copied back with the same content raises no question.
+
 ---
 
 Previous: [Quick start](02-quick-start.md) · Next:

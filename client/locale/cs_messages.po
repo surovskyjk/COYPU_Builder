@@ -3978,6 +3978,10 @@ msgstr "Návrh „{design_id}“ patří k jiné variantě: nejdřív ji aktivuj
 msgid "project.file_read_only"
 msgstr "„{name}“ je jen pro čtení, proto nebyl uložen: uložte projekt pod jiným názvem, nebo zrušte označení ve vlastnostech souboru"
 
+#. '{name}' was replaced on disk while it was open, so nothing was saved; save under another name, or overwrite the new file
+msgid "project.file_replaced"
+msgstr "Soubor „{name}“ byl na disku mezitím nahrazen jiným, proto se nic neuložilo: uložte projekt pod jiným názvem, nebo nový soubor přepište"
+
 #. the project has no CRS, so its alignment cannot be written
 msgid "project.no_crs_alignment"
 msgstr "Projekt nemá souřadnicový systém, proto jeho trasu nelze zapsat"

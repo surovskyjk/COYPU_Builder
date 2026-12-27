@@ -14,7 +14,7 @@ const CAMERAS: Array[String] = ["orbit", "wayside", "cab"]
 const UI_MODES: Array[String] = ["hidden", "visible"]
 const PRESETS: Array[String] = ["engineering", "sandbox"]
 const DIALOGS: Array[String] = [
-	"envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "opening", "remove_source",
+	"envelope_export", "settings", "data_sources", "import", "recent_menu", "unsaved_changes", "replaced_on_save", "replaced_on_focus", "opening", "remove_source",
 	"view_mode_menu", "variants", "compare", "stages", "setting_out",
 ]
 ## T-137 B: the bottom slot's tabs a shot can select (`bottom_tab`), as [method UiShell.select_bottom_tab] names them (T-182: History).

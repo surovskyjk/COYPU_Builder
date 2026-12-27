@@ -534,6 +534,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "context.tiles",
         "basemap.get",
         "project.get",
+        "project.file_state",  # T-342: it reads the project's own file only
         "source.list",
         "source.get",
         "source.changes",

@@ -490,6 +490,12 @@ func _view_indicator_width() -> float:
 	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
+## The window has the focus again: another program may have replaced the project's file meanwhile (T-342).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_inside_tree() and _project_files != null:
+		_project_files.look_at_file()
+
+
 func _process(_delta: float) -> void:
 	if _focus == null:
 		return
@@ -1328,6 +1334,12 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"unsaved_changes":
 			_project_files.show_prompt_preview()
 			window = _project_files.prompt()
+		&"replaced_on_save":
+			_project_files.show_replaced_preview(true)
+			window = _project_files.replaced_dialog()
+		&"replaced_on_focus":
+			_project_files.show_replaced_preview(false)
+			window = _project_files.replaced_dialog()
 		&"opening":
 			_project_files.show_opening_preview(String(Session.project_state().get("name", tr("Untitled"))))
 			window = _project_files.opening_window()

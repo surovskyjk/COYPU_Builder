@@ -20,6 +20,7 @@ from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
+from coypu_document.file_stamp import FileStamp
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -612,6 +613,8 @@ class ProjectState:
     # position is clean, while the revision still counts every step (T-166 B1). None when a re-read changed
     # the project: it is unsaved until it is saved.
     saved_position: tuple[int, int] | None = (0, 0)
+    # The file at `path` as the session read or wrote it last (T-342): a save replaces no other unasked.
+    file_stamp: FileStamp | None = None
     cursor_revision: int = 0
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).

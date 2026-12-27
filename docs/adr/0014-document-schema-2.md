@@ -111,6 +111,14 @@ file. The amount differs in one case. A checkpoint flushes the log, and before t
 1000 pages, so about 1000 pages of commits were at risk; now up to 10 s of a burst are at risk beside them.
 Save and Close flush everything.
 
+**Amended 2026-12-27 (T-342).** The lock of §3 is Builder's own agreement: another program can still put another
+file in the project file's place. The session therefore keeps a stamp of the file it read or wrote last (size, time,
+file id and SHA-256), and a save to that file looks again before it starts and right before each attempt of the
+rename. Another content refuses the save with `E_FILE_REPLACED`, and nothing is written. The caller replaces it only
+by naming the content it agreed to lose. The content decides, not the time: a touched file is still the same file.
+Between the last look and the rename a moment remains in which a replacement is not seen, since no system offers a
+rename that compares first.
+
 ## Alternatives rejected
 
 - **Variants as separate files.** Context and terrain would be duplicated, and comparison would need two
