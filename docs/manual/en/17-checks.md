@@ -31,6 +31,9 @@ active before you rely on a check.
 - The button beside it shows the open issues by severity: red errors, amber warnings and blue information.
   Press it to open the issue list.
 - Every change of the project starts a new run by itself a moment later, while a pack is active.
+- Some limits of a pack change on a given day. **Settings…** has a **Date for rules**: the checks read the limits
+  valid on that date. Type it as `2027-01-01` and press **Set**, or leave it empty for today's date. The date is
+  kept in the project, and **Ctrl+Z** takes it back.
 
 ## Live checks while you edit
 
@@ -41,14 +44,17 @@ it.
 
 ## The issue list
 
-The list opens under the Inspector, which gives it the lower half of its column, in both styles.
+The list opens under the Inspector, which gives it the lower part of its column, in both styles.
 
 - The header names the pack, the first eight characters of its hash and the revision checked, then **stale**
   while the result is older than the project.
-- Each row shows the severity, what is wrong (for example *The radius at PI 4 is below the minimum*), the
-  design, the stations in km, and the value against the limit with units.
-- The rows are sorted by severity, then design, then station. The dropdowns above the rows show one mode, one
-  family of checks, one severity or one design.
+- Each row shows the severity, what is wrong (for example *The radius at PI 4 is below the minimum*) and the
+  station where it starts.
+- Select a row to read its details below the rows: the design or the object, the stations in km, the value
+  against the limit with units, the rule with its source, and your note. Drag the divider to give the details
+  more room; its place is kept for the next session. In a wide panel the details stand beside the rows.
+- The rows are sorted by severity, then design, then station. **Filter** opens four lists that show one mode, one
+  family of checks, one severity or one design. Its label counts the filters in use.
 - **Go to** (or **Enter**) selects the design, moves the station cursor to the start of the issue and shows its
   stations: the 3D view flies to them, and the plan view centres on them.
 - **Accept…** asks for a note and marks the issue accepted. An accepted issue turns grey, moves to the end and

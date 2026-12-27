@@ -122,6 +122,16 @@ async def test_a_date_that_is_no_calendar_date_is_refused(value):
     assert error.key == "setting.bad_value"
 
 
+async def test_the_rule_list_gives_the_date_the_project_sets():
+    """T-289: the field of the project settings shows it; without one it is empty and today's date is read."""
+    session = await new_project()
+    assert (await ok(session, "rules.list"))["rules_date"] is None
+    await ok(session, "project.set_setting", {"key": "rules.date", "value": "2027-01-01"})
+    assert (await ok(session, "rules.list"))["rules_date"] == "2027-01-01"
+    await ok(session, "project.set_setting", {"key": "rules.date", "value": None})
+    assert (await ok(session, "rules.list"))["rules_date"] is None
+
+
 # --- the category and the station ranges ----------------------------------------------------------------
 
 

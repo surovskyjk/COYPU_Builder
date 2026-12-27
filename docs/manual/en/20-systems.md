@@ -14,7 +14,7 @@ numbers are not taken from any railway's regulations.
 
 ## The Systems group
 
-The **Systems** group is on the ribbon's **Model** tab. In the Engineering layout it has one button per
+The **Systems** group is on the ribbon's **Equip** tab. In the Engineering layout it has one button per
 kind; in the Sandbox layout it is one **Systems ▾** menu.
 
 | Button | Places |
@@ -29,7 +29,7 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 | **Signs** | Speed boards with their warnings, gradient boards and station names along a track range, for both directions |
 
 **Platform ▾** is a menu with two items, **Platform** and **Platform furniture**. The buttons **Trolleybus** and
-**Crossing** have short labels, so that the kinds fit the Model tab at 1280 pixels; their tooltips and the
+**Crossing** have short labels, so that the kinds fit the Equip tab at 1280 pixels; their tooltips and the
 dialogs' titles give the whole names, **Trolleybus wires** and **Level crossing**.
 
 A button is greyed out when no rule of its kind is in the project or among the examples; its tooltip gives
@@ -64,7 +64,7 @@ the road, a value below zero beside that parameter.
 
 ![The Level crossing dialog beside a marked crossing of a road and two tracks, with the ghost of its deck, lights and barriers](../img/20-level-crossing.png)
 
-1. Click **Crossing** on the Model tab. The places where a road of the project crosses a track are marked with rings in
+1. Click **Crossing** on the Equip tab. The places where a road of the project crosses a track are marked with rings in
    the view.
 2. Choose the place in the **Crossing** list, or click **Pick in the view** and then a ring, in 3D or in plan. The tracks,
    the road and the road's width are filled in. Tracks close together are one crossing.

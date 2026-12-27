@@ -45,6 +45,7 @@ var _bold_font: FontVariation  # the bold of the marked row's name (T-144 C)
 var _body: ScrollContainer  # the settings, scrolled when the window is short (T-154 C)
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
+var _rules_date: RulesDateRow  # T-289: the project's date for the rules
 var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
 var _program_refusal: Label  # T-236 B: why a typed program path is not kept
 var _program_dialog: FileDialog  # T-236 B: picks a program file
@@ -193,6 +194,16 @@ func show_programs_row() -> void:
 	_body.ensure_control_visible.call_deferred(_program_fields[PROGRAM_BLENDER])
 
 
+## Shows and keeps the project's date for the rules through `checks` (T-289).
+func bind_rules_date(checks: ChecksSession) -> void:
+	_rules_date.bind(checks)
+	about_to_popup.connect(_rules_date.refresh)
+
+
+func rules_date_row() -> RulesDateRow:
+	return _rules_date
+
+
 ## The Overpass server address field (T-154 C), for the dialog's tests.
 func overpass_field() -> LineEdit:
 	return _overpass_field
@@ -305,6 +316,8 @@ func _build() -> void:
 
 	_build_rendering(grid)
 	_build_sun(grid)
+	_rules_date = RulesDateRow.new()
+	column.add_child(_rules_date)
 	_build_diagnostics(column)
 	_build_overpass(column)
 
@@ -462,15 +475,17 @@ func _build_programs(grid: GridContainer) -> void:
 	_program_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_program_refusal.custom_minimum_size = Vector2(520, 0)
 	_program_refusal.visible = false
-	grid.add_child(Control.new())
-	grid.add_child(_program_refusal)
 	var note := Label.new()
 	note.theme_type_variation = &"HintLabel"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(520, 0)
 	note.text = tr("Offline rendering uses Blender 4.2 or newer, and encoding to MP4 uses Blender or FFmpeg. Only a program whose file is named blender or ffmpeg is run. Leave a field empty to let COYPU Builder look for the program.")
+	# One cell for both: a hidden refusal of its own takes no cell, and every row after it stood one column off (T-289).
+	var under := VBoxContainer.new()
+	under.add_child(_program_refusal)
+	under.add_child(note)
 	grid.add_child(Control.new())
-	grid.add_child(note)
+	grid.add_child(under)
 
 
 ## Keeps a typed program path when it is absolute or empty, and says why when it is not (the last path stays).

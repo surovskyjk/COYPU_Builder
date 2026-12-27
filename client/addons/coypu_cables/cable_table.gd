@@ -24,7 +24,7 @@ var _swatches := {}
 func _init() -> void:
 	name = "CableTable"
 	add_theme_constant_override(&"separation", 6)
-	_empty.text = tr("No cable route yet. Draw one with Draw route on the Model tab.")
+	_empty.text = tr("No cable route yet. Draw one with Draw route on the Equip tab.")
 	add_child(_empty)
 	_tree.name = "Rows"
 	_tree.columns = Column.size()

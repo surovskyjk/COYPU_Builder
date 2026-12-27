@@ -112,7 +112,7 @@ On the **Junctions** tab (see [Junctions](21-junctions.md)):
 
 ## 5. The station
 
-1. On the **Model** tab, in the **Systems** group, choose **Platform ▾** and **Platform** (see
+1. On the **Equip** tab, in the **Systems** group, choose **Platform ▾** and **Platform** (see
    [Systems by rule](20-systems.md)).
    With the rule *example_platform*, pick 15 678 to 15 838 m on Track 1, on its right, and place **Platform
    1**. Then 15 669.015 to 15 829.015 m on Track 2, on its left, for **Platform 2**. Both are 160 m long and

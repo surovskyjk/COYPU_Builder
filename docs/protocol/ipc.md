@@ -6256,6 +6256,7 @@ None.
 |---|---|---|
 | `packs` | `tuple[RulePackDTO, ...]` | `()` |
 | `active` | `tuple[ActivePackDTO, ...]` | `()` |
+| `rules_date` | `str | None` | `None` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`
 

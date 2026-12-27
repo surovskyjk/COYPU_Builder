@@ -48,6 +48,7 @@ from coypu_design.placement.item import (
     text_hash,
 )
 from coypu_design.placement.pose import IDENTITY, Transform, as_matrix, as_tuple, inverse, rotation
+from coypu_design.placement.title import TITLE_SCHEMA, Title, title_of
 from coypu_design.sources import SOURCES_SCHEMA, Source
 from coypu_params import DefinitionError, ExpressionError, UnitError, compile_expr
 from coypu_params.expr import Expr
@@ -108,6 +109,7 @@ ASSEMBLY_SCHEMA_1: Final[Mapping[str, Any]] = {
         "parts": {"type": "array", "minItems": 1, "items": _PART},
         "licence": {"type": "string", "minLength": 1, "maxLength": 80},
         "attribution": {"type": "string", "minLength": 1, "maxLength": 400},
+        "title": TITLE_SCHEMA,
         "sources": SOURCES_SCHEMA,
     },
 }
@@ -175,6 +177,8 @@ class Assembly:
     source: str = ""
     sources: Mapping[str, Source] = field(default_factory=dict)
     """Where its values come from (T-266, ADR 0030), by field path (`parameters/mast_height`)."""
+    title: Title | None = None
+    """What the interface calls it, in each language (T-289)."""
 
     def defaults(self) -> dict[str, ParamValue]:
         return {item.name: item.default for item in self.parameters}
@@ -302,6 +306,7 @@ def assembly_of(definition: Definition, text: str) -> Assembly:
         description=data.get("description", ""),
         source=definition.source,
         sources=sources,
+        title=title_of(data.get("title")),
     )
 
 
