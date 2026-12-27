@@ -127,7 +127,8 @@ trati.
 
 Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trolejbusy, autobusy a služební automobily mají
 každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
-v obloucích vidět převýšení. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
+v obloucích vidět převýšení. Čelní vozidlo bez kabiny, například osobní nebo nákladní vůz, místo řidiče nemá:
+z jeho čela pak vidíte trať bez vlaku. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
 uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu.
 
 ![Kabina: kolej za čelním sklem, pult s ukazateli, displej řidiče, seznam zastávek a pět kláves](../img/04-cab.png)
@@ -139,8 +140,11 @@ uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled d
 - pás příštích 4 km se sklony, se změnami dovolené rychlosti a se zastávkami;
 - staničení, sklon a čas jízdy, nebo čas plánu, když se přehrává provozní plán.
 
-Dovolená rychlost je tu jen tehdy, když jsou pro návrh, na kterém se jízda počítala, vypočteny rychlosti pro stejné
-rychlostní pásmo a od té doby se nic nezměnilo. Jinak displej napíše, že žádná není. Ukazatele měří tažnou a brzdnou
+Dovolená rychlost je rychlost koleje: ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)) pro stupeň
+nedostatku převýšení, se kterým je jízda vedena, a nikdy není vyšší než traťová rychlost návrhu. Neznamená to,
+že se s ní jízda počítala: jízda načtená odjinud může být rychlejší. Ciferník
+proto označí příliš vysokou rychlost oranžově jen u jízdy, kterou Builder spočítal pro návrh v jeho současné podobě. Neaktuální jízda dovolenou rychlost nemá
+a nemá ji ani jízda, pro jejíž stupeň nejsou rychlosti spočítané; displej to pak napíše. Ukazatele měří tažnou a brzdnou
 sílu, pokud ji jízda má, a zrychlení. Displej je ilustrace toho, co řidič vidí. Není to certifikovaný displej
 a nedokládá, co by ukázal skutečný.
 
@@ -309,9 +313,10 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 - Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a podle vztažné délky převýšení dané koleje.
   Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete: vyberte jinou jízdu a pak zase tuto.
 - Dovolená rychlost je ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)), a nikdy není vyšší
-  než traťová rychlost návrhu.
+  než traťová rychlost návrhu. U vlaku platí pro stupeň jeho jízdy, stejně jako na displeji řidiče, a neznamená to, že se s ní jízda počítala.
+  U místa platí pro stupeň I100, ať se přehrává kterákoli jízda.
 - Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
-  dovolenou rychlost.
+  dovolenou rychlost, stejně jako neaktuální jízda.
 
 ## Nastavení
 

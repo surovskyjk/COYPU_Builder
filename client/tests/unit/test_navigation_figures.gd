@@ -305,7 +305,7 @@ func test_the_permitted_speed_is_the_tiers_and_never_above_the_line_speed() -> v
 		await get_tree().process_frame
 	# Stale speeds are not taken, and the line speed alone is not what a curve permits.
 	assert_bool(is_nan(speeds.kmh("a", "", 10.0))).is_true()
-	assert_array(asked).is_equal(["speeds.get", "design.get"])
+	assert_array(asked).is_equal(["speeds.get"])
 	stale[0] = false
 	EventBus.runs_changed.emit()
 	speeds.kmh("a", "", 10.0)
@@ -315,4 +315,52 @@ func test_the_permitted_speed_is_the_tiers_and_never_above_the_line_speed() -> v
 	_near(speeds.kmh("a", "I150", 50.0), 90.0, NEAR)
 	_near(speeds.kmh("a", "I150", 150.0), 100.0, NEAR)
 	assert_bool(is_nan(speeds.kmh("a", "I150", 250.0))).is_true()
-	assert_int(asked.size()).is_equal(4)
+	assert_int(asked.size()).is_equal(3)
+
+
+## The train's figure is the track's speed for the run's own tier, while the run is not out of date. A run without computed speeds of its tier (TTP), without
+## a tier or out of date has none. A place's figure is of the track alone, whatever run plays.
+func test_the_trains_permitted_speed_is_of_its_runs_tier_and_the_places_is_not() -> void:
+	_tables["a"] = _curve("a")
+	_bind(_run(1, 0.0, 0.0), _tables["a"])
+	_playback.seek(5.0)
+	_model.refresh(10000)
+	_place.about = PackedFloat64Array([50.0, 0.0, 5.0])
+	_figures.permitted().set_request_override(func(method: String, _params: Dictionary) -> IpcEnvelope:
+		var design := IpcEnvelope.new()
+		design.type = "res"
+		design.result = {"line_speed_kmh": null}
+		return _speeds_reply(false) if method == "speeds.get" else design)
+	for case: Array in [["I150", false, 90.0], ["I100", false, 72.0], ["TTP", false, NAN], [null, false, NAN], ["K", false, NAN], ["I150", true, NAN]]:
+		Session._runs.assign([{"run_id": "r", "alignment_id": "a", "tier": case[0], "stale": case[1]}])
+		_figures.of_train(_playback)
+		var figure := _figures.of_train(_playback).permitted_kmh
+		assert_bool(is_nan(figure) if is_nan(case[2]) else is_equal_approx(figure, case[2])).append_failure_message("%s: %s" % [case, figure]).is_true()
+		_near(_figures.compute(_place).permitted_kmh, 72.0, NEAR)
+
+
+## A backend that does not answer how fast the line is says nothing: there is no permitted speed, and it is asked again after a pause and not each frame. A
+## track that is no design has no line speed.
+func test_an_unanswered_line_speed_shows_no_permitted_speed_and_is_asked_again() -> void:
+	var asked := []
+	var code := ["E_TIMEOUT"]
+	var speeds: PermittedSpeeds = auto_free(PermittedSpeeds.new())
+	add_child(speeds)
+	speeds.set_request_override(func(method: String, _params: Dictionary) -> IpcEnvelope:
+		asked.append(method)
+		if method == "speeds.get":
+			return _speeds_reply(false)
+		var refused := IpcEnvelope.new()
+		refused.type = "err"
+		refused.error = {"code": code[0]}
+		return refused)
+	for _frame in 20:
+		assert_bool(is_nan(speeds.kmh("a", "I150", 50.0))).is_true()
+		await get_tree().process_frame
+	assert_int(asked.count("design.get")).is_equal(1)
+	code[0] = "E_NOT_FOUND"
+	var until := Time.get_ticks_msec() + 20000
+	while is_nan(speeds.kmh("a", "I150", 50.0)) and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	_near(speeds.kmh("a", "I150", 50.0), 90.0, NEAR)
+	assert_int(asked.count("design.get")).is_equal(2)

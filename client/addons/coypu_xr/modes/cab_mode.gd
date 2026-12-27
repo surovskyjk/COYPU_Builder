@@ -5,7 +5,7 @@ extends RefCounted
 ## The cab ride (T-238, contract 4; ADR 0026 §4 and §8): the XR origin rides the lead car at the cab's eye point, and the head moves freely
 ## from there.
 ##
-## Each frame the origin's transform is the lead car's body transform, times the cab's eye offset ([method CabCamera.eye_offset], the
+## Each frame the origin's transform is the lead car's body transform, times the cab's eye offset ([method CabCamera.eye_on], the
 ## desktop cab's rule), times the seat offset: `origin = body · eye · seat` ([method XrRig.ride]). The body is posed by the playback in
 ## float64 (T-233 B) and drawn under the render origin; the rig takes the product's position back to the base point in float64, so a
 ## shift of the render origin re-places it with the car. The train's motion, its cant and grade included, is shown as it is; the comfort
@@ -36,8 +36,8 @@ static func body_transform(trainset: TrainsetNode) -> Transform3D:
 
 ## The ride's eye point and orientation: the body times the eye offset of the lead car, in its cab or `ahead` of its front.
 static func eye_transform(trainset: TrainsetNode, ahead := false) -> Transform3D:
-	var spec := trainset.car(0).spec()
-	return body_transform(trainset) * Transform3D(Basis(), FrontCamera.front_offset(spec) if ahead else CabCamera.eye_offset(spec))
+	var lead := trainset.car(0)
+	return body_transform(trainset) * Transform3D(Basis(), FrontCamera.front_offset(lead.spec()) if ahead else CabCamera.eye_on(lead))
 
 
 ## Sets the seat offset so that the head, as it is tracked now, is at the eye point and faces the direction of travel (the body's −Z)

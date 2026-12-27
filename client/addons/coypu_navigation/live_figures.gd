@@ -73,7 +73,7 @@ func of_train(driven: PlaybackController) -> FigureSet:
 	out.accel_ms2 = run.accel_at(t)
 	if _column_holds(table):
 		out.deficiency_mm = run.cant_deficiency_at(t)
-	out.permitted_kmh = _permitted.kmh(out.alignment_id, _tier_of(run.run_id()), out.station_m)
+	out.permitted_kmh = _permitted.of_run_kmh(run, out.alignment_id, out.station_m)
 	for entry: Dictionary in driven.stop_times():
 		if t < float(entry["depart_s"]):
 			var stop: Dictionary = entry["stop"]
@@ -95,7 +95,7 @@ func of_place(x: float, z: float) -> FigureSet:
 	_track_figures(out, (found["track"] as NavTrack).table, found["station"], 1)
 	out.offset_m = found["distance"]
 	var on_run := driven != null and driven.alignment_id() == out.alignment_id
-	out.permitted_kmh = _permitted.kmh(out.alignment_id, _tier_of(driven.run_table().run_id()) if on_run else "", out.station_m)
+	out.permitted_kmh = _permitted.kmh(out.alignment_id, "", out.station_m)
 	if on_run:
 		var best := {}
 		for stop: Dictionary in driven.run_table().stops():

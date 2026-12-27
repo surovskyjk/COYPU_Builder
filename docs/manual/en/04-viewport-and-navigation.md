@@ -126,7 +126,8 @@ the line.
 
 You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams, trolleybuses, buses and service cars
 each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
-you see the cant in curves. Drag with the left button to look around. The mouse wheel leans you
+you see the cant in curves. A leading vehicle without a cab, such as a coach or a wagon, has no driver's seat: you then see the line from its
+front without the train. Drag with the left button to look around. The mouse wheel leans you
 in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
 
 ![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
@@ -138,8 +139,11 @@ in on what is in the middle of the view, to read the display; **F** looks ahead 
 - a strip of the 4 km ahead with the gradients, the changes of the permitted speed and the stops;
 - the chainage, the gradient and the time of the run, or the plan's time when an operating plan is played.
 
-The permitted speed is there only when speeds are computed for the design the run was computed for, for the same speed
-category, and nothing has changed since. Otherwise the display says that there is none. The gauges show the tractive and
+The permitted speed is the track's: the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile))
+for the cant design tier of the run, and never above the line speed of the design. It does not say that the run was computed with it: a run
+imported from elsewhere may go faster. The dial therefore marks a speed as too high, in orange, only for a run that Builder computed for the
+design as it is now. A run that is out of date has no permitted speed, nor has one whose tier has no computed speeds; the display then says
+so. The gauges show the tractive and
 braking force, when the run has forces, and the acceleration. The display is an illustration of what a driver
 sees. It is not a certified display, and it is no proof of what a real one would show.
 
@@ -311,9 +315,10 @@ those of the nearest place on a track while you look elsewhere. **The train** an
   base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
   loaded anew: choose another run and then this one.
 - The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
-  never above the line speed of the design.
+  never above the line speed of the design. The train's is that of the cant design tier of its run, as on the driver's display, and it does not
+  say that the run was computed with it. A place's is that of the tier I100, whatever run plays.
 - A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
-  has no permitted one.
+  has no permitted one, and neither has a run that is out of date.
 
 ## Settings
 

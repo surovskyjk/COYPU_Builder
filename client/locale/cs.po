@@ -13941,6 +13941,9 @@ msgstr "Osová vzdálenost %s"
 msgid "Track spacing in a station"
 msgstr "Osová vzdálenost kolejí ve stanici"
 
+msgid "Track's permitted speed"
+msgstr "Dovolená rychlost koleje"
+
 msgid "Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
 msgstr "Tady budou vrstvy koleje, terénu (ČÚZK DMR 5G) a snímků, každá s přepínačem viditelnosti a posuvníkem neprůhlednosti."
 
@@ -16149,10 +16152,6 @@ msgid "No run"
 msgstr "Bez jízdy"
 
 msgctxt "cab"
-msgid "Permitted %s km/h, computed for %s"
-msgstr "Dovoleno %s km/h, výpočet pro %s"
-
-msgctxt "cab"
 msgid "Plan's time %s"
 msgstr "Čas plánu %s"
 
@@ -16187,6 +16186,10 @@ msgstr "Roleta"
 msgctxt "cab"
 msgid "The run has no stops."
 msgstr "Jízda nemá zastávky."
+
+msgctxt "cab"
+msgid "Track's permitted speed for %s: %s km/h"
+msgstr "Dovolená rychlost koleje pro %s: %s km/h"
 
 msgctxt "cab"
 msgid "Wipers"

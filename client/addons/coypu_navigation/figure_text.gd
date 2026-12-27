@@ -30,7 +30,7 @@ static func name_of(id: StringName) -> String:
 		SPEED:
 			return TranslationServer.translate("Speed")
 		PERMITTED:
-			return TranslationServer.translate("Permitted speed")
+			return TranslationServer.translate("Track's permitted speed")
 		ACCELERATION:
 			return TranslationServer.translate("Acceleration")
 		GRADIENT:
@@ -50,12 +50,15 @@ static func name_of(id: StringName) -> String:
 	return ""
 
 
-## The caption over the value: as [method name_of], but a balance of the cant is called what it is, and the next stop has its name.
+## The caption over the value: as [method name_of], but a balance of the cant is called what it is, the next stop has its name, and
+## the track's permitted speed is named shortly, for its narrow tile.
 static func caption(id: StringName, figures: FigureSet) -> String:
 	if id == DEFICIENCY:
 		if figures.deficiency_mm < 0.0:
 			return TranslationServer.translate("Cant excess")
 		return TranslationServer.translate("Cant deficiency")
+	if id == PERMITTED:
+		return TranslationServer.translate("Permitted speed")
 	if id == NEXT_STOP and figures.has_next_stop and not figures.next_stop.is_empty():
 		return (TranslationServer.translate("Standing at %s") if figures.at_stop else TranslationServer.translate("Next stop: %s")) % figures.next_stop
 	return name_of(id)
