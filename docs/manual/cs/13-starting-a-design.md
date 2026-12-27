@@ -17,7 +17,7 @@ změny. Dialog se ptá, jak začít:
 | **Blank** (prázdný) | souřadnicový referenční systém (CRS); předvyplněn je EPSG:5514 | otevře se prázdný projekt s nástrojem Draw design |
 | **From a template** (ze šablony) | šablonu projektu | projekt převezme CRS šablony a otevře se nástroj Draw design; nakreslené oblouky dostanou poloměr a přechodnice šablony |
 | **From a COYPU run** (z jízdy COYPU) | soubor `.coypu` | jízda se naimportuje, z její trasy se odvodí návrh a ten se otevře v režimu úprav |
-| **From LandXML** (z LandXML) | soubor LandXML a jeho CRS | soubor se naimportuje; obsahuje-li více tras, jednu vyberete; z ní se odvodí návrh a otevře se v režimu úprav |
+| **From LandXML** (z LandXML) | soubor LandXML a CRS pro soubor, který žádný neuvádí | soubor se naimportuje; obsahuje-li více tras, jednu vyberete; z ní se odvodí návrh a otevře se v režimu úprav |
 
 Nelze-li trasu zapsat jako návrh, projekt se otevře s importem a zpráva vypíše důvody, každý jednou větou.
 Importovaná trasa zůstane a lze ji používat jako dosud.

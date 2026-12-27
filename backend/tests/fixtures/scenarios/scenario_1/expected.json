@@ -10,7 +10,7 @@
       "catenary_mast_assembly": 215,
       "contact_wire": 213,
       "platform_section": 2,
-      "signal_post": 10
+      "signal_post": 5
     },
     "ifc_products": {
       "IfcAlignment/None": 6,
@@ -48,7 +48,7 @@
       "IfcRailwayPart/TURNOUTTRACK": 3,
       "IfcRailwayPart/USERDEFINED": 2,
       "IfcReferent/STATION": 7,
-      "IfcSignal/None": 10,
+      "IfcSignal/None": 5,
       "IfcSite/None": 1,
       "IfcSlab/None": 4,
       "IfcTrackElement/SLEEPER": 3,
@@ -65,12 +65,12 @@
     "unplaced_labels": 35
   },
   "money": {
-    "comparison_delta": "1175937.80",
-    "estimate_base": "10856123.89",
-    "estimate_variant_b": "12032061.69"
+    "comparison_delta": "1175937.79",
+    "estimate_base": "10804546.60",
+    "estimate_variant_b": "11980484.39"
   },
   "totals": {
-    "cut_m3": 109616.34882072195,
+    "cut_m3": 99966.53086043226,
     "fill_m3": 191287.1885212646,
     "second_track_length_m": 4200.111089262478
   }

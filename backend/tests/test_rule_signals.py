@@ -1,9 +1,9 @@
 """T-197 Part B, contract item 6 and criterion 5: signals by rule.
 
-The pure rule on a synthetic network over the bend's R 500 curve: a signal per facing route of a turnout,
+The pure rule on a synthetic network over the bend's R 500 curve: a signal per facing toe of a turnout,
 `approach_distance_m` back from the toe along the track (never as a chord), on the driver's side, keyed
 `signal@<node>:<k>`; one that would fall before its track's start is not placed, with its key. Then on T-187's
-station loop (a crossover and two turnouts on Kralupy): one signal per facing route at the approach distance
+station loop (a crossover and two turnouts on Kralupy): one signal per facing toe at the approach distance
 along its track, with slot keys and GUIDs stable across re-solves; and the reruns a junction change owes the
 signals: `junction.place`, `junction.set`, `junction.delete`, and a junction flagged by a design edit, each in
 its own command, and each undone byte for byte."""
@@ -101,13 +101,13 @@ def test_the_signals_example_loads_and_is_available():
     assert {item.name: item.default for item in rule.parameters} == {"offset": OFFSET_M}
 
 
-def test_each_facing_route_gets_a_signal_the_approach_distance_back_along_the_curve():
+def test_a_facing_toe_gets_one_signal_the_approach_distance_back_along_the_curve():
     """Criterion 5 and the fifth mutant: the toe at 3200 m lies in the R 500 arc, so 200 m back along the
     track (3000 m) and 200 m back as a chord differ by more than a metre; the signal stands at the former."""
     toe = 3200.0
     run, alignment = _run(_network(_turnout(toe, 1)))
     assert run.not_placed == []
-    assert sorted(run.slots) == ["signal@j/turnout:0", "signal@j/turnout:1"]
+    assert sorted(run.slots) == ["signal@j/turnout:0"]
     for spec in run.slots.values():
         anchor = spec.placement
         assert spec.role == "signal" and spec.ref == "signal_post" and spec.parameters == ()
@@ -125,12 +125,7 @@ def test_a_run_is_deterministic_and_its_keys_name_node_and_route():
     first, _alignment = _run(network)
     again, _alignment = _run(network)
     assert first == again
-    assert sorted(first.slots) == [
-        "signal@j/turnout:0",
-        "signal@j/turnout:1",
-        "signal@k/turnout:0",
-        "signal@k/turnout:1",
-    ]
+    assert sorted(first.slots) == ["signal@j/turnout:0", "signal@k/turnout:0"]
 
 
 def test_against_the_stations_the_signal_stands_beyond_the_toe_on_the_drivers_side():
@@ -138,7 +133,7 @@ def test_against_the_stations_the_signal_stands_beyond_the_toe_on_the_drivers_si
     stations, turned by pi, and the rule's side is the driver's, so on the right it is on the track's left."""
     toe = 2950.0
     run, alignment = _run(_network(_turnout(toe, -1)), side=-1)
-    assert len(run.slots) == 2
+    assert len(run.slots) == 1
     for spec in run.slots.values():
         anchor = spec.placement
         assert abs((anchor.s - toe) - APPROACH_M) <= 1e-9
@@ -155,7 +150,6 @@ def test_a_signal_before_its_tracks_start_is_not_placed_with_its_key():
     assert run.slots == {}
     assert [(item.slot, item.key) for item in run.not_placed] == [
         ("signal@j/turnout:0", SIGNAL_BEFORE_START),
-        ("signal@j/turnout:1", SIGNAL_BEFORE_START),
     ]
     first = run.not_placed[0]
     assert first.args["design"] == DESIGN
@@ -194,10 +188,10 @@ def test_only_turnouts_on_the_ranges_are_signalled():
         other,
     )
     run, _alignment = _run(network, ranges=((2000.0, 3500.0),))
-    assert sorted(run.slots) == ["signal@j/turnout:0", "signal@j/turnout:1"]
+    assert sorted(run.slots) == ["signal@j/turnout:0"]
     assert run.not_placed == []
     on_edge, _alignment = _run(network, ranges=((1000.0, 1500.0),))
-    assert sorted(on_edge.slots) == ["signal@k/turnout:0", "signal@k/turnout:1"]
+    assert sorted(on_edge.slots) == ["signal@k/turnout:0"]
 
 
 def test_a_run_without_the_network_or_the_limit_is_refused():
@@ -218,8 +212,8 @@ def _network_of(session: Session) -> Network:
 
 
 def _expected(network: Network, designs: set[str]) -> dict[str, tuple[str, float, int, float]]:
-    """Each facing route's slot key -> (design, toe station, direction to the toe, the link's far station),
-    read from the network: a route's first link end is the toe side."""
+    """The first facing route of each toe: its slot key -> (design, toe station, direction to the toe, the
+    link's far station), read from the network: a route's first link end is the toe side."""
     links = {link.id: link for link in network.links}
     found = {}
     for node in network.nodes:
@@ -229,6 +223,8 @@ def _expected(network: Network, designs: set[str]) -> dict[str, tuple[str, float
             link = links[link_id]
             if link.alignment_id not in designs:
                 continue
+            if k:
+                continue  # it enters by the first route's toe: one signal serves both (T-297)
             toe, far = (link.s_end, link.s_start) if end == "end" else (link.s_start, link.s_end)
             found[f"signal@{node.id}:{k}"] = (link.alignment_id, toe, 1 if toe >= far else -1, far)
     return found
@@ -246,17 +242,17 @@ async def _signalled_loop(tmp_path):
     return session, designs, junctions, created
 
 
-async def test_the_station_loop_gets_one_signal_per_facing_route_at_the_approach_distance(tmp_path):
-    """Criterion 5: the crossover's two turnouts and the two turnouts at the other end, two routes each, all
-    from the toe: eight signals, each 200 m back from its toe along its own track (1e-9), on the toe side of
+async def test_the_station_loop_gets_one_signal_per_toe_at_the_approach_distance(tmp_path):
+    """Criterion 5: the crossover's two turnouts and the two turnouts at the other end, two routes each from
+    one toe: four signals, each 200 m back from its toe along its own track (1e-9), on the toe side of
     the route's first link, on the driver's left."""
     session, designs, _junctions, created = await _signalled_loop(tmp_path)
     expected = _expected(_network_of(session), {designs["A"], designs["P"]})
-    assert len(expected) == 8
+    assert len(expected) == 4
     assert created["not_placed"] == ()
     found = objects(session, created["generator_id"])
     assert set(found) == set(expected)
-    assert created["created"] == 8
+    assert created["created"] == 4
     directions = set()
     for key, (design_id, toe, sigma, far) in expected.items():
         place_ = found[key]["placement"]
@@ -278,7 +274,7 @@ async def test_slot_keys_and_guids_are_stable_across_a_re_solve(tmp_path):
     generator_id = created["generator_id"]
     before = objects(session, generator_id)
     rerun = await ok(session, "generator.set", {"id": generator_id, "parameters": {}})
-    assert (rerun["kept"], rerun["created"], rerun["deleted"]) == (8, 0, 0)
+    assert (rerun["kept"], rerun["created"], rerun["deleted"]) == (4, 0, 0)
     assert objects(session, generator_id) == before
 
     first = junctions["first"]["junction_id"]
@@ -308,7 +304,7 @@ async def test_placing_a_junction_reruns_the_signals_in_its_own_command_and_undo
     node = f"{placed['junction_id']}/turnout"
     after = objects(session, generator_id)
     new = sorted(set(after) - set(before))
-    assert new == [f"signal@{node}:0", f"signal@{node}:1"]
+    assert new == [f"signal@{node}:0"]
     assert all(abs(after[key]["placement"]["s"] - (2200.0 - APPROACH_M)) <= 1e-9 for key in new)
     assert all(after[key]["guid"] == item["guid"] for key, item in before.items())
     await ok(session, "history.undo")
@@ -328,7 +324,7 @@ async def test_deleting_a_junction_drops_its_signals_in_its_own_command(tmp_path
     assert session.project.revision == revision + 1
     after = objects(session, generator_id)
     gone = sorted(set(before) - set(after))
-    assert len(gone) == 4 and all(key.startswith(f"signal@{crossover}/") for key in gone)
+    assert len(gone) == 2 and all(key.startswith(f"signal@{crossover}/") for key in gone)
     assert all(after[key]["guid"] == before[key]["guid"] for key in after)
     await ok(session, "history.undo")
     assert objects(session, generator_id) == before
@@ -346,7 +342,7 @@ async def _crossed_pair():
     created = await ok(session, "generator.create", rule_params("example_signals", [(y, 0.0, 1200.0)]))
     generator_id = created["generator_id"]
     found = objects(session, generator_id)
-    assert len(found) == 2 and all(key.startswith(f"signal@{crossover}/") for key in found)
+    assert len(found) == 1 and all(key.startswith(f"signal@{crossover}/") for key in found)
     assert all(item["placement"]["alignment_id"] == y for item in found.values())
     return session, x, y, generator_id
 
