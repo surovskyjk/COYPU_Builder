@@ -12,6 +12,9 @@ const WIDE := "part-wide"
 const DITCH := "part-ditch"
 const MANHOLE := "part-manhole"
 const HEADWALL := "part-headwall"
+## The least width of the timeline while a run is on it (test_drainage_live.gd holds the real one to it).
+const TIMELINE_W := 650.0
+const TABLE_MS := 100.0
 
 var _calls: Array = []
 var _snap := {}
@@ -602,36 +605,42 @@ func test_a_link_of_one_track_can_run_beside_it() -> void:
 	assert_str(String(section.change()[1]["link"]["course"])).is_equal("along")
 
 
-## At 1280 × 720 every column of the drainage's table is whole, head and cells, also beside a scroll bar and in Czech (T-330).
+## At 1280 × 800 every column of the drainage's table is whole, head and cells, in both styles and languages, and only the panel scrolls (T-330).
+## With a run on it the timeline asks for [constant TIMELINE_W], which leaves a docked table 310 px, the panel's own scroll bar among them.
 func test_every_column_of_the_table_is_whole_in_a_window_1280_wide() -> void:
 	var before := TranslationServer.get_locale()
 	_many = true
 	for preset: StringName in [&"engineering", &"sandbox"]:
 		for locale: String in ["en", "cs"]:
 			TranslationServer.set_locale(locale)
-			var table := (await _docked_table(preset)).table()
+			var editor := await _docked_table(preset)
+			var table := editor.table()
+			assert_bool(editor._table_dock.scroll().get_v_scroll_bar().visible).override_failure_message("the panel scrolls").is_true()
+			if preset == &"engineering":
+				assert_float(editor._table_dock.size.x).is_equal_approx(310.0, 1.0)
 			for tree_name: String in ["Links", "Nodes"]:
 				var tree := table.find_child(tree_name, true, false) as Tree
 				var what := "%s %s %s" % [preset, locale, tree_name]
-				var bar: VScrollBar = tree.get_children(true).filter(func(child: Node) -> bool: return child is VScrollBar)[0]
-				assert_bool(bar.visible).override_failure_message(what + ": no scroll bar beside the rows").is_true()
+				for bar: Node in tree.get_children(true).filter(func(child: Node) -> bool: return child is ScrollBar):
+					assert_bool((bar as ScrollBar).visible).override_failure_message(what + " scrolls in itself").is_false()
 				var end := 0.0
 				for column in tree.columns:
 					var width := float(tree.get_column_width(column))
 					end += width
 					assert_float(width).append_failure_message("%s: %s" % [what, tree.get_column_title(column)]).is_greater_equal(_needed(tree, column))
-				assert_float(end).append_failure_message(what).is_less_equal(tree.size.x - bar.size.x)
+				assert_float(end).append_failure_message(what).is_less_equal(tree.size.x)
 	TranslationServer.set_locale(before)
 
 
 func _docked_table(preset: StringName) -> DrainageEditor:
-	get_window().size = Vector2i(1280, 720)
+	get_window().size = Vector2i(1280, 800)
 	var host: Control = auto_free(Control.new())
-	host.size = Vector2(1280.0, 720.0)
+	host.size = Vector2(1280.0, 800.0)
 	add_child(host)
 	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
 	host.add_child(shell)
 	await get_tree().process_frame
+	shell.panel(UiShell.PANEL_TIMELINE).custom_minimum_size.x = TIMELINE_W
 	shell.apply_preset(preset)
 	var view: SubViewport = auto_free(SubViewport.new())
 	add_child(view)
@@ -658,3 +667,69 @@ func _needed(tree: Tree, column: int) -> float:
 			needed = maxf(needed, margins + tree.get_theme_font(&"font").get_string_size(item.get_text(column), HORIZONTAL_ALIGNMENT_LEFT, -1,
 				tree.get_theme_font_size(&"font_size")).x)
 	return needed
+
+
+func test_the_numbers_of_the_card_and_the_section_follow_the_language() -> void:
+	var before := TranslationServer.get_locale()
+	var editor := _editor()  # made before the language is chosen
+	await editor.refresh()
+	TranslationServer.set_locale("cs")
+	editor._depth.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+	assert_str(editor._depth.text).is_equal("1,5")
+	var host: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(host)
+	var section := editor.show_section(host, "k-1")
+	var wall := section.fields()["parameter.wall_m"] as NumberField
+	assert_str(wall.text).is_equal("0,03")
+	for typed: String in ["0,015", "0.02"]:
+		wall.text = typed
+		wall.text_changed.emit(typed)
+		assert_float(wall.value()).is_equal(typed.replace(",", ".").to_float())
+	for field: String in section.fields():
+		if section.fields()[field] is NumberField:
+			assert_str((section.fields()[field] as NumberField).shown_text(0.5)).override_failure_message(field).starts_with("0,5")
+	TranslationServer.set_locale(before)
+
+
+## The lists show all their rows, so the wheel over a row and the choice of an element far down scroll the panel.
+func test_the_panel_scrolls_to_the_row_that_is_chosen_and_under_the_wheel() -> void:
+	_many = true
+	var editor := await _docked_table(&"engineering")
+	var scroll := editor._table_dock.scroll()
+	assert_int(scroll.scroll_vertical).is_equal(0)
+	Session.selection().select(SelectionState.KIND_DRAINAGE, "m-11")
+	for index in 3:
+		await get_tree().process_frame
+	var tree := editor.table().find_child("Nodes", true, false) as Tree
+	var row := tree.get_item_area_rect(editor.table().item_of("m-11"))
+	var top := tree.global_position.y + row.position.y - scroll.global_position.y
+	assert_float(top).is_between(0.0, scroll.size.y - row.size.y)
+	var there := scroll.scroll_vertical
+	assert_int(there).is_greater(0)
+	await editor.refresh()
+	assert_int(scroll.scroll_vertical).override_failure_message("a refresh leaves the panel where it is").is_equal(there)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.factor = 1.0
+	wheel.position = scroll.global_position + scroll.size * 0.5
+	wheel.global_position = wheel.position
+	get_viewport().push_input(wheel)
+	assert_int(scroll.scroll_vertical).is_less(there)
+
+
+## 200 links and their nodes are listed again after every change, all their rows laid out.
+func test_the_table_of_200_links_is_filled_in_time() -> void:
+	var listed := _list()
+	for index in 200:
+		listed["nodes"].append(_node("m-%d" % index, "MH%d" % (index + 10), "manhole", 300.0 + index, 198.0))
+		listed["links"].append(_link("l-%d" % index, "P%d" % (index + 10), "m-%d" % index, "m-%d" % ((index + 1) % 200), 5.0))
+	var table := (await _docked_table(&"engineering")).table()
+	var samples: Array[float] = []
+	for index in 12:
+		var started := Time.get_ticks_usec()
+		table.show_list(listed)
+		await get_tree().process_frame
+		samples.append((Time.get_ticks_usec() - started) / 1000.0)
+	TimingBudget.assert_within_budget(self, samples, TABLE_MS, "a table of 200 links filled and laid out")
+	assert_float((table.find_child("Links", true, false) as Tree).size.y).is_greater(200.0 * 20.0)

@@ -52,6 +52,7 @@ static func number(value: float, low := -INF, high := INF) -> NumberField:
 	var field := NumberField.new()
 	field.minimum = low
 	field.maximum = high
+	field.in_language = true
 	field.set_value(value)
 	return field
 

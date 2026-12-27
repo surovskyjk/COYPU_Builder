@@ -37,7 +37,12 @@ static func number(value: float, decimals: int, machine := false) -> String:
 		text = ("%." + str(decimals) + "f") % value
 	if text.begins_with("-") and text.trim_prefix("-").replace(".", "").replace("0", "").is_empty():
 		text = text.trim_prefix("-")
-	return text if machine else text.replace(".", _decimal_separator())
+	return text if machine else in_language(text)
+
+
+## `machine_text`, a number with a decimal point, with the separator of the language: "0.015" is "0,015" in cs.
+static func in_language(machine_text: String) -> String:
+	return machine_text.replace(".", _decimal_separator())
 
 
 ## A length in metres with a fixed number of decimals: length_m(12.345) is "12.35 m".

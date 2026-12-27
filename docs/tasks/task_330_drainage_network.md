@@ -133,7 +133,13 @@ What a review of the merged change found, and how it is now.
    place. A press reads the link under it, also when no motion came before it. A press on a link commits at once, as contract 8 says.
 5. **A joined pipe that loses a corner says so**: `drainage.delete` answers `straightened`, and the status bar names the link.
 6. **A node put on a link** takes the kind of level both its neighbours have, else a level over the track.
-7. **The table** groups its rows by kind and part, so every column is whole in the dock of a window 1280 wide. The copied table has both in each row.
+7. **The table** groups its rows by kind and part, so every column is whole in the 278 px that the dock leaves it in a window 1280 wide while a run is on the
+   timeline. The unit m stands over each list, and the lists show all their rows, so only the panel scrolls. The copied table has kind, part and units.
 8. **`drainage.above_ground`** leaves out the last 5 m only before a ditch that starts at the node, not one that ends there.
+
+9. **The map card folds and the right click opens no ring** while the Draw… tool runs, as with the other tools (`RadialMenuWiring.is_tool_in_progress`; also
+   the cable route, Add label, and a drawing's Make a design from a line and Move by points).
+10. **The numbers of the card and the Inspector** follow the language (`NumberField.in_language`, set by `CableForm.number`, so the cables' too). A comma and a
+    point can both be typed.
 
 The IFC export did name the drainage it leaves out, as `ifc.unmapped`; a test holds it to that.
