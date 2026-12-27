@@ -2,12 +2,65 @@
 
 [Contents](index.md) · [Česky](../cs/30-vr-review.md)
 
-COYPU Builder can show its 3D view in a VR headset, so you can stand beside the track at its true scale. This
-build has the headset's view of the 3D scene, the controllers, the comfort settings, a frame-timing log, a panel
-on your wrist, a pointer, riding in the cab, walking along the line, a model of the scene on a table,
-measuring, and markups. A markup is the one thing VR adds to the project: it becomes a review topic, as Add topic
-does on the desktop. Nothing else in the project changes when you review it in VR, and the 2D panels stay on the
-desktop.
+COYPU Builder can show its 3D view in a VR headset, so you can stand beside the track at its true scale, ride in
+the cab, or lean over a model of the line on a table. In VR you look, measure and mark. A markup is the one
+thing VR adds to the project: it becomes a review topic, as **Add topic** does on the desktop. The design panels
+stay on the desktop.
+
+## The first five minutes
+
+1. **Connect the headset to the PC** and start its streaming if it is wireless. Pick up both controllers.
+2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
+   **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
+   **Restart in VR mode**: it comes back with the same project and the same view.
+3. **Put the headset on.** You stand where the desktop camera was, and a panel stands in front of you:
+
+   ![The welcome panel in VR: ride in the cab, walk, model on a table, show me how, and the comfort choices](../img/30-vr-welcome.png)
+
+4. **Point the ray at a button and pull the trigger**, the button under your index finger. That is how
+   everything on a panel is pressed. A light tap in the hand says that the ray is on a button, a stronger one
+   that you pressed it.
+5. Press **Show me how** the first time. Five short steps let you press, move, turn, open the panel, and turn
+   and enlarge the table. Each step waits until you have done it; **Skip this step** and **End** are always
+   there.
+6. Choose where to go: **Ride in the cab**, **Walk** or **Model on a table**. You can change it at any time on
+   the panel.
+
+Three things always bring you back:
+
+- **The panel** opens and closes with the upper button of your free hand, **Y** on the left controller.
+- **Lost, too high, too low or facing the wrong way?** Hold that same button for a second, or press **Recentre**
+  on the panel.
+- **Done?** Press **Leave VR** on the panel, or on the desktop. Taking the headset off, or closing its software,
+  leaves VR by itself.
+
+## What each button does
+
+You see both controllers in your hands. What a button does is written beside it, with a line to the button: for
+the first 20 seconds of each mode, whenever you raise a controller and look at it for half a second, and all the
+time while **Help** is on. A button you press lights up and moves.
+
+![Both controllers in the walk, with a label for each button](../img/30-vr-labels.png)
+
+This is the table for a right-handed user. For a left-handed one (see [For everyone](#for-everyone)) the two
+hands swap, X with A and Y with B; only the menu button stays on the left controller.
+
+| Hand | Button | When | What it does |
+|---|---|---|---|
+| Right controller | Trigger | always | Presses the button the ray points at. |
+| Right controller | Trigger | while **Measure** is on | Sets a point of the measurement. |
+| Right controller | Trigger | while **Markup** is on | Places a markup where the ray points. |
+| Right controller | Stick, forward | walking | Forward shows where you will stand; let go to move there. |
+| Right controller | Stick, sideways | always | To the side turns you. |
+| Right controller | A | in the cab | Starts or stops the train. |
+| Both controllers | Grip | at the table | Held, it moves the model. Both together turn and scale it. |
+| Left controller | Y | always | Opens or closes the panel. |
+| Left controller | Y, held | always | Held for a second, it brings you back to a good position. |
+| Left controller | X | always | Shows or hides these labels. |
+| Left controller | Menu button | always | Does the same, unless the headset keeps this button for itself. |
+
+The menu button does the same as **Y**, held or pressed. When the headset does not see a controller, its model
+fades out and the panel says so.
 
 ## What you need
 
@@ -17,119 +70,89 @@ desktop.
 - A graphics card that can draw the view twice, once per eye, about 2,000 × 2,000 pixels each, at the headset's
   refresh rate.
 
-## Starting in VR mode
+## When VR does not start
 
-VR is a way of starting the application, not a setting: OpenXR starts with the application or not at all.
+VR is a way of starting the application: OpenXR starts with the application or not at all. A normal start does
+not look for a headset. That is why **Enter VR** starts Builder again. If something is missing, a message says
+what:
 
-1. Start the headset's OpenXR runtime and put the headset where it can see you.
-2. Start Builder in VR mode. From `<checkout>`, run `tools\run_dev.ps1 -VR`. It starts the backend and the client
-   as usual, and adds Godot's `--xr-mode on` to the client's command line. If you start the client yourself, put
-   `--xr-mode on` before the `--` that starts Builder's own arguments.
-3. Open your project as usual, on the desktop.
-4. Put the headset on, then press **Enter VR** at the end of the **View** group on the **Home** tab.
-
-**Enter VR** is greyed out while VR cannot start, and its tooltip says why:
-
-| The tooltip says | What to do |
+| The message says | What to do |
 |---|---|
-| VR needs the app started in VR mode | Close Builder and start it again with `-VR` (or `--xr-mode on`). |
-| No OpenXR runtime started | Start the headset's OpenXR runtime, make it the active one, and start Builder in VR mode again. |
-| The headset is not ready | Put the headset on and wake it. The button comes on as soon as the headset is ready. |
+| This computer has no OpenXR runtime | Install the headset's software for the PC and choose it as the OpenXR runtime in its settings. Then press **Enter VR** again. |
+| The headset did not answer when the app started | Connect the headset, start its streaming, put it on, then press **Restart in VR mode**. |
+| Put the headset on. VR begins when it is ready. | Put it on and wake it. VR begins by itself. **Cancel** in the bar above the 3D view stops waiting. |
 
-Started without VR mode, Builder does not look for a headset at all and starts no OpenXR runtime.
+A project that has no file yet does not come back after the restart: save it when Builder asks.
 
-## In VR
+You can also start in VR mode at once. From `<checkout>`, run `tools\run_dev.ps1 -VR`. If you start the client
+yourself, put Godot's `--xr-mode on` before the `--` that starts Builder's own arguments, and `--vr` after it.
 
-When you enter VR, you stand where the desktop camera was, facing the way it looked: your eyes are at the
-camera's place, and the floor is 1.6 m below it. The 3D view on the desktop shows what your left eye sees, so
-whoever sits at the PC can follow. The desktop look changes to the VR look, which keeps the lines and edges of
-the engineering look and draws them at the headset's frame rate. Your own look choice is kept for the desktop.
+## The panel
 
-Press **Leave VR**, on the same place on the ribbon, to return. The desktop camera, its view and your look are
-as they were before you entered. Taking the headset off, or quitting the OpenXR runtime, leaves VR by itself.
+The panel sits above the wrist of your free hand. Turn that palm towards your face to see it for a moment, or
+press **Y** to keep it open. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
+are free; **To the wrist** takes it back. It has four pages:
 
-## The refresh rate
+- **Go**: **Cab**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
+  there: the start, the stops, the bridges and other structures, and the junctions, in the order of their
+  chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
+  there; in the walk you stand beside the track; at the table the model does.
+- **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
+- **Settings**: the choices of [For everyone](#for-everyone), and the frame time of the last second, for the
+  graphics card and for the processor.
+- **Help**: the buttons of the mode you are in, in words, and **Show me how** again.
 
-Builder is made to run at 90 frames a second. When you enter VR, it asks the OpenXR runtime for 90 Hz if the
-runtime lists 90 Hz among the rates the headset can run at, and it writes the rate it got to the console, for
-example `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+**Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
+**Cab** needs a run with a trainset, loaded on the desktop.
 
-Some runtimes list no rates, or do not let an application choose one. The console then says that the rate is
-the runtime's own setting: set the headset to 90 Hz in the runtime's settings, before you start Builder. A
-headset that cannot run at 90 Hz keeps the rate it has.
-
-## The controllers
-
-Builder reads both controllers: their place in your hands, the triggers, the grips, the buttons and the
-thumbsticks.
-
-- **Left hand**: the wrist panel (below). Turn your left palm towards your face to see it, or press the left
-  menu button to pin it in view; press it again to let it go.
-- **Right hand**: a ray from the controller points at things. Pointed at the wrist panel, it works the panel's
-  buttons with the trigger, as a mouse does. Pointed at the scene, it shows what it meets: the ground, the track,
-  a structure, a platform, a placed object such as a mast, a building or a junction. The ray reaches 200 m.
-- **Right thumbstick**: to the side, it turns the view (see Comfort). Forward, in the walk, it aims a teleport.
-- **Grips**: on the table, they take hold of the model (see The model on the table).
-
-## The wrist panel
-
-The panel above your left wrist has the controls of a review:
-
-- **Play** and **Pause**, **−** and **+**: the run's playback and its speed, the same as the transport on the
-  desktop. The speed shows between the two buttons.
-- **The number pad** and **Go**: type a chainage in kilometres, such as 13.45, and press **Go**. In the cab the
-  train moves there; in the walk you stand beside the track there.
-- **Cab**, **Walk** and **Table**: where you stand, or the model on the table (below). **Cab** is greyed out until
-  a run with a trainset is loaded on the desktop.
-- **Measure**: switches measuring on and off (below).
-- **Markup**: switches markups on and off (below).
-- **1:200** to **1:5 000**: the model's scale on the table, with the scale in use beside them. They work on the
-  table only.
-- **Clear** and the measurement: the distance you measured, its horizontal part and the height difference.
-- **Recentre**: in the cab, puts your eyes back at the driver's eye point, facing ahead.
-- **Leave VR**: the same as **Leave VR** on the ribbon.
-- At the bottom, the frame time of the last second, for the graphics card and for the processor.
+![The panel's Go page: cab, walk and table, the places of the line, and playback](../img/30-vr-panel.png)
 
 ## Riding in the cab
 
 **Cab** puts you in the driver's place of the run's leading car, at the same eye point as the desktop's cab
-camera. You ride with the car: its curves, its cant and its grade are shown as they are, and the vignette (see
-Comfort) darkens the edges while the train speeds up or slows down. Your head moves freely in the cab. If you have
-leaned or turned away, **Recentre** brings your eyes back to the eye point, facing the way the train runs. The
-thumbstick turns you in your seat. The car's own body is not drawn around you, as in the desktop's cab view.
+camera. You ride with the car: its curves, its cant and its grade are shown as they are, and the edges of the
+view darken while the train speeds up or slows down. Your head moves freely in the cab. **Recentre** brings your
+eyes back to the eye point, facing the way the train runs. The stick turns you in your seat. The car's own body
+is not drawn around you, as in the desktop's cab view.
 
 ## Walking along the line
 
-**Walk** puts you on the ground below where you are; from the cab, 3.5 m to the right of the track beside the
-train. To move, push the right thumbstick forward and hold it: an arc leaves your right hand and shows where you
-would land, blue where you can stand and red where you cannot. Let the thumbstick go to jump there. You can land
-on the ground, the track bed, a structure such as a bridge deck, or a platform, where it is no steeper than 30°;
-a wall or a steep bank stops the arc and is red. You land with your own feet on the spot you aimed at, facing the
-same way as before; the view fades out and in for a tenth of a second. A chainage on the panel takes you to the
-track there, 3.5 m to its right, facing along the line.
+**Walk** puts you on the ground below where you are; from the cab, beside the train, 3.5 m from the track.
+
+To move, push the stick forward and hold it. An arc leaves your hand, and a ring shows where you will stand.
+**Turn the stick** while you hold it, and the arrow on the ring turns: that is the way you will face. Let the
+stick go to jump there. The view fades out and in for a tenth of a second.
+
+![The arc, with the ring where you will stand and the arrow that shows which way you will face](../img/30-vr-move.png)
+
+You can stand on the ground, the track bed, a structure such as a bridge deck, or a platform. A red ring is a
+place where you cannot, and says why: **Too steep to stand on** (over 30°), **Not a place to stand** (a wall, a
+roof, the train), or **Too far: aim nearer**.
 
 ## The model on the table
 
-**Table** puts the scene on a table in front of you, as a model at 1:500. The table stands 0.6 m in front of you,
-its top at waist height, 0.9 m above the floor. At its centre is the place you stood, or, if you came from the
-desktop's view, the centre of that view. You keep your own size: walk around the table and lean over it to look.
+**Table** puts the scene on a table in front of you, as a model at 1:500. The table stands 0.6 m in front of
+you, its top at waist height, 0.9 m above the floor. At its centre is the place you stood, or, if you came from
+the desktop's view, the centre of that view. You keep your own size: walk around the table and lean over it to
+look.
 
 - **Move the model**: hold a grip and move that hand. The model follows the hand, as if you slid it across the
   table.
-- **Scale and turn it**: hold both grips. Move your hands apart to make the model larger, closer together to make
-  it smaller; turn them around each other to turn it. It scales and turns about the point between your hands.
-  The scale goes from 1:100 to 1:20 000, and the buttons **1:200** to **1:5 000** on the panel set it directly.
+- **Scale and turn it**: hold both grips. Move your hands apart to make the model larger, closer together to
+  make it smaller; turn them around each other to turn it. It scales and turns about the point between your
+  hands. The scale goes from 1:100 to 1:20 000, and the buttons **1:200** to **1:5 000** on **Tools** set it
+  directly.
 - The model stays level: it only ever turns about the vertical.
-- Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a time.
-  The sun turns with the model, so its shadows fall as they do in the scene.
-- A chainage on the panel moves the track at that place to the table's centre.
+- Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a
+  time. The sun turns with the model, so its shadows fall as they do in the scene.
+- **Recentre** puts the table in front of you again, wherever you have walked in the room.
 
-**Cab** or **Walk** takes you off the table at full scale again; **Walk** puts you on the ground at the place that
-was at the table's centre.
+**Cab** or **Walk** takes you off the table at full scale again; **Walk** puts you on the ground at the place
+that was at the table's centre.
 
 ## Measuring
 
-Press **Measure** on the panel, then point at a spot with the right hand and pull the trigger: that is point A.
+Press **Measure** on the panel's **Tools** page, then point at a spot and pull the trigger: that is point A.
 Point at a second spot and pull the trigger again: that is point B. A small marker shows each point, with a
 line between them. The panel shows, to the millimetre, the distance from A to B, its horizontal part, and the
 height of B above A (negative when B is lower). A third pull starts a new measurement from a new point A, and
@@ -143,10 +166,10 @@ A markup marks something you want looked at, where you see it. It becomes a revi
 same as **Add topic** on the desktop (see [Review topics](27-review-topics.md)), so it is in the topic list and
 goes out in a BCF file like any other.
 
-1. Press **Markup** on the panel. Markup and Measure take turns: one switches the other off.
-2. Point at the thing with the right hand, a mast for example, and pull the trigger. A red pin appears where the
-   ray met it, and the panel shows the markup's page. Builder keeps, at that moment, what you pointed at, the
-   pin's place, where your head was and where it looked, and the picture your left eye saw.
+1. Press **Markup** on the panel's **Tools** page. Markup and Measure take turns: one switches the other off.
+2. Point at the thing, a mast for example, and pull the trigger. A red pin appears where the ray met it, and
+   the panel shows the markup's page. Builder keeps, at that moment, what you pointed at, the pin's place, where
+   your head was and where it looked, and the picture your left eye saw.
 3. On the page, choose **Issue**, **Comment** or **Question**, and one of the short texts: **Check the
    clearance**, **Check the position**, **Check the height**, **Something is missing here**, **Conflict with
    another element**, **This looks wrong** or **Note for later**. Write anything longer on the desktop later.
@@ -166,30 +189,40 @@ when it has one, otherwise at its first object; a topic with neither has no mark
 deleted on the desktop, by an undo or by importing a BCF file, shows at once. On the table the pins and the markers
 keep their size in the room. The pin is kept in the project, not in BCF, which has no place for it.
 
-## Comfort
+## For everyone
 
-Builder never turns or moves the view without you: only your head and your thumbstick turn it.
+These choices are on the welcome panel, on the panel's **Settings** page, and on the desktop in **Settings**,
+under **VR**. They are kept for the next time.
 
-- **Snap turn** (the default): push the right thumbstick to the side to turn by a fixed angle, 30° unless you
-  choose 15° or 45°. You turn about your own head, so you stay where you stand. Let the stick come back to the
-  middle before the next turn.
-- **Smooth turn**: the right thumbstick turns you steadily, 90° a second, while you hold it to the side. It is
-  off by default; some people find it less comfortable.
-- **The vignette**: while the view speeds up or slows down along the ground, the edges of the view darken, more
-  for a stronger change of speed. At a steady speed, and at rest, there is no vignette. It is on by default.
+- **Pointing hand**: the hand with the ray, right or left. The other one holds the panel.
+- **Posture**: sitting raises your eyes to the height of a standing person, so you can work from a chair. Press
+  **Recentre** after you have sat down.
+- **Turning**: by 15°, 30° or 45° at a time, or smoothly, 90° a second, while you hold the stick to the side. By
+  steps is the default, 30°; some people find smooth turning less comfortable.
+- **Dark edges in motion**: while the view speeds up or slows down along the ground, its edges darken, more for
+  a stronger change of speed. At a steady speed, and at rest, nothing darkens. On by default.
+- **Text**: normal, large or very large, for the panel, the labels beside the buttons and the arc.
+- **Button labels**: at first, or always.
 
-The comfort settings are kept with the client's other settings, in the `[xr]` section of `settings.cfg` (see
-[Getting it running from source](01-installation.md) for where it is). This build has no page for them in
-**Settings** yet: to change them, close Builder and edit these lines.
+On the desktop you can also choose whether the headset's own models of the controllers are used when it offers
+them. Builder never turns or moves the view without you: only your head and your stick do.
 
-```ini
-[xr]
-snap_deg=30
-smooth_turn=false
-vignette=true
-```
+## On the desktop
 
-`snap_deg` is 15, 30 or 45. A value that is not one of these, or a damaged line, gives the default.
+The 3D view on the desktop shows what your left eye sees, so whoever sits at the PC can follow. A bar above it
+has **Recentre** and **Leave VR**: a helper can bring you back or take you out. The look changes to the VR look,
+which keeps the lines and edges of the engineering look and draws them at the headset's frame rate. After you
+leave, the desktop's camera, its view and your look are as they were.
+
+## The refresh rate
+
+Builder is made to run at 90 frames a second. When you enter VR, it asks the OpenXR runtime for 90 Hz if the
+runtime lists 90 Hz among the rates the headset can run at, and it writes the rate it got to the console, for
+example `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+
+Some runtimes list no rates, or do not let an application choose one. The console then says that the rate is
+the runtime's own setting: set the headset to 90 Hz in the runtime's settings, before you start Builder. A
+headset that cannot run at 90 Hz keeps the rate it has.
 
 ## The frame-timing log
 
@@ -200,7 +233,7 @@ context and the track around you took of the main thread. At the end of a record
 `xr_timing\<route>-<date>-<time>.json`, next to `settings.cfg`. The log gives each figure's median (p50), p90,
 p99 and maximum, the number of frames, the frames over 22.2 ms (two refreshes at 90 Hz) and the frames over the
 budget, with the look's switches, the size of each eye's image, the headset's refresh rate and the build's version.
-In the headset, the wrist panel shows the monitor's last second.
+In the headset, the panel's **Settings** page shows the last second.
 
 ### A recorded route
 

@@ -107,8 +107,9 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     stills, 360° panoramas, camera paths and their preview, video as a PNG sequence
 29. [Offline rendering with Blender](29-offline-rendering.md) — installing Blender, the supported versions,
     photoreal stills, panoramas and camera paths, encoding to MP4, privacy
-30. [Reviewing in VR](30-vr-review.md) — starting in VR mode, the OpenXR runtime, Enter VR and Leave VR, the
-    comfort settings, the frame-timing log, working without a headset
+30. [Reviewing in VR](30-vr-review.md) — the first five minutes, what each button does, when VR does not start,
+    the panel, the cab, the walk and the model on a table, measuring and markups, the comfort settings, the
+    frame-timing log
 31. [Doubling a section of line](31-doubling-a-section.md) — a tutorial: a second track, crossovers, a turnout
     and siding, a station, catenary and signals, a new bridge, stages, prices, drawings, a variant, runs and checks
 32. [A tram line from a blank project](32-a-tram-line.md) — a tutorial: a double tram track with a stop, a turnout

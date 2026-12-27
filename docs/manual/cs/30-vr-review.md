@@ -2,12 +2,64 @@
 
 [Obsah](index.md) · [English](../en/30-vr-review.md)
 
-COYPU Builder umí zobrazit svůj 3D pohled v brýlích pro virtuální realitu (VR), takže můžete stát u koleje
-ve skutečném měřítku. Toto sestavení obsahuje pohled brýlí do 3D scény, ovladače, nastavení pohodlí,
-záznam časování snímků, panel na zápěstí, ukazovátko, jízdu v kabině, chůzi podél trati, model scény na stole,
-měření a poznámky. Poznámka je jediné, co VR do projektu přidá: stane se z ní připomínka k revizi, stejně jako
-z **Add topic** na ploše počítače. Jinak prohlídka ve VR v projektu nic nemění a 2D panely zůstávají na ploše
-počítače.
+COYPU Builder umí zobrazit svůj 3D pohled v brýlích pro virtuální realitu (VR), takže můžete stát u koleje ve
+skutečném měřítku, jet v kabině nebo se naklonit nad model trati na stole. Ve VR se díváte, měříte a píšete
+poznámky. Poznámka je jediné, co VR do projektu přidá: stane se z ní připomínka k revizi, stejně jako z **Add
+topic** na ploše počítače. Návrhové panely zůstávají na ploše počítače.
+
+## Prvních pět minut
+
+1. **Připojte brýle k počítači** a u bezdrátových spusťte přenos obrazu. Vezměte si do rukou oba ovladače.
+2. Na ploše počítače otevřete projekt a stiskněte **VR** (Enter VR, vstoupit do VR) na konci skupiny **View** na
+   kartě **Home**. Builder řekne, že se musí znovu spustit v režimu VR, a zeptá se na neuložené změny. Stiskněte
+   **Restart in VR mode** (restartovat v režimu VR): vrátí se se stejným projektem a stejným pohledem.
+3. **Nasaďte si brýle.** Stojíte tam, kde byla kamera na ploše, a před vámi stojí panel:
+
+   ![Uvítací panel ve VR: jízda v kabině, chůze, model na stole, ukázka ovládání a volby pohodlí](../img/30-vr-welcome.png)
+
+4. **Namiřte paprsek na tlačítko a stiskněte spoušť**, tedy tlačítko pod ukazováčkem. Tak se na panelu tiskne
+   všechno. Lehké ťuknutí v ruce říká, že paprsek je na tlačítku, silnější, že jste ho stiskli.
+5. Poprvé stiskněte **Show me how** (ukažte mi, jak na to). V pěti krátkých krocích si vyzkoušíte stisk, přesun,
+   otočení, otevření panelu a otočení a zvětšení modelu na stole. Každý krok čeká, až ho uděláte; **Skip this
+   step** (přeskočit tento krok) a **End** (konec) jsou po ruce vždy.
+6. Zvolte, kam chcete: **Ride in the cab** (jízda v kabině), **Walk** (chůze) nebo **Model on a table** (model
+   na stole). Na panelu to můžete kdykoli změnit.
+
+Tři věci vás vždy vrátí:
+
+- **Panel** otevřete a zavřete horním tlačítkem volné ruky, na levém ovladači **Y**.
+- **Ztratili jste se, jste moc vysoko, moc nízko nebo se díváte jinam?** Podržte totéž tlačítko na sekundu, nebo
+  stiskněte na panelu **Recentre** (vycentrovat).
+- **Hotovo?** Stiskněte **Leave VR** (opustit VR) na panelu nebo na ploše počítače. Když si brýle sundáte nebo
+  ukončíte jejich software, Builder VR opustí sám.
+
+## Co dělá které tlačítko
+
+V rukou vidíte oba ovladače. U tlačítka je napsáno, co dělá, a vede k němu čára: prvních 20 sekund v každém
+režimu, vždy když ovladač zvednete a půl sekundy se na něj díváte, a pořád, dokud je zapnutá nápověda **Help**.
+Stisknuté tlačítko se rozsvítí a pohne.
+
+![Oba ovladače při chůzi, u každého tlačítka popisek](../img/30-vr-labels.png)
+
+Tabulka platí pro praváka. Pro leváka (viz [Pro každého](#pro-každého)) si ruce úlohy vymění, X s A a Y s B; jen
+tlačítko nabídky zůstává na levém ovladači.
+
+| Ruka | Tlačítko | Kdy | Co dělá |
+|---|---|---|---|
+| Pravý ovladač | Spoušť | vždy | Stiskne tlačítko, na které míří paprsek. |
+| Pravý ovladač | Spoušť | při zapnutém **Measure** (měření) | Zadá bod měření. |
+| Pravý ovladač | Spoušť | při zapnutém **Markup** (poznámka) | Umístí poznámku tam, kam míří paprsek. |
+| Pravý ovladač | Páčka dopředu | při chůzi | Dopředu ukáže, kde budete stát; po puštění se tam přesunete. |
+| Pravý ovladač | Páčka do strany | vždy | Do strany vás otočí. |
+| Pravý ovladač | A | v kabině | Rozjede nebo zastaví vlak. |
+| Oba ovladače | Boční tlačítko | u stolu | Drží a posouvá model. Obě najednou ho otáčejí a mění měřítko. |
+| Levý ovladač | Y | vždy | Otevře nebo zavře panel. |
+| Levý ovladač | Y, podržet | vždy | Po sekundě držení vás vrátí na dobré místo. |
+| Levý ovladač | X | vždy | Ukáže nebo skryje popisky. |
+| Levý ovladač | Tlačítko nabídky | vždy | Totéž, pokud ho brýle nepoužívají samy. |
+
+Tlačítko nabídky dělá totéž co **Y**, stisknuté i podržené. Když brýle ovladač nevidí, jeho model se ztratí a
+panel to řekne.
 
 ## Co potřebujete
 
@@ -15,122 +67,92 @@ počítače.
   jejich aplikace pro počítač. Builder pracuje s každým běhovým prostředím, které dodržuje standard OpenXR, ať
   jsou brýle připojené kabelem, nebo přes Wi-Fi. V nastavení tohoto prostředí je zvolte jako aktivní běhové
   prostředí OpenXR v systému.
-- Grafickou kartu, která zvládne vykreslit pohled dvakrát, pro každé oko zvlášť, asi 2 000 × 2 000 pixelů,
-  s obnovovací frekvencí brýlí.
+- Grafickou kartu, která zvládne vykreslit pohled dvakrát, pro každé oko zvlášť, asi 2 000 × 2 000 pixelů, s
+  obnovovací frekvencí brýlí.
 
-## Spuštění v režimu VR
+## Když VR nezačne
 
-VR je způsob spuštění aplikace, ne nastavení: OpenXR se spouští spolu s aplikací, nebo vůbec.
+VR je způsob spuštění aplikace: OpenXR se spouští spolu s aplikací, nebo vůbec. Běžné spuštění brýle nehledá.
+Proto **Enter VR** Builder spustí znovu. Když něco chybí, zpráva řekne co:
 
-1. Spusťte běhové prostředí OpenXR svých brýlí a položte brýle tam, kde vás vidí.
-2. Spusťte Builder v režimu VR. Ve složce `<checkout>` spusťte `tools\run_dev.ps1 -VR`. Skript spustí backend
-   i klienta jako obvykle a do příkazového řádku klienta přidá parametr Godotu `--xr-mode on`. Spouštíte-li
-   klienta sami, uveďte `--xr-mode on` před oddělovač `--`, za kterým začínají vlastní parametry Builderu.
-3. Otevřete projekt jako obvykle, na ploše počítače.
-4. Nasaďte si brýle a stiskněte **Enter VR** (vstoupit do VR) na konci skupiny **View** na kartě **Home**.
-
-Dokud VR nelze spustit, je tlačítko **Enter VR** šedé a jeho bublinová nápověda říká proč:
-
-| Nápověda říká | Co udělat |
+| Zpráva říká | Co udělat |
 |---|---|
-| VR needs the app started in VR mode (aplikace není spuštěna v režimu VR) | Zavřete Builder a spusťte jej znovu s `-VR` (nebo s `--xr-mode on`). |
-| No OpenXR runtime started (neběží žádné prostředí OpenXR) | Spusťte běhové prostředí OpenXR brýlí, zvolte je jako aktivní a spusťte Builder znovu v režimu VR. |
-| The headset is not ready (brýle nejsou připravené) | Nasaďte si brýle a probuďte je. Tlačítko se zapne, jakmile jsou brýle připravené. |
+| This computer has no OpenXR runtime (v počítači není běhové prostředí OpenXR) | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu stiskněte **Enter VR**. |
+| The headset did not answer when the app started (brýle se při spuštění neozvaly) | Připojte brýle, spusťte přenos obrazu, nasaďte si je a stiskněte **Restart in VR mode**. |
+| Put the headset on. VR begins when it is ready. (nasaďte si brýle) | Nasaďte si je a probuďte je. VR začne sama. **Cancel** (zrušit) v liště nad 3D pohledem čekání ukončí. |
 
-Spuštěný bez režimu VR Builder brýle vůbec nehledá a žádné běhové prostředí OpenXR nespouští.
+Projekt, který ještě nemá soubor, se po restartu neotevře: když se Builder zeptá, uložte ho.
 
-## Ve VR
+V režimu VR můžete začít i rovnou. Ve složce `<checkout>` spusťte `tools\run_dev.ps1 -VR`. Spouštíte-li klienta
+sami, uveďte `--xr-mode on` před oddělovač `--`, za kterým začínají vlastní parametry Builderu, a `--vr` za něj.
 
-Po vstupu do VR stojíte tam, kde byla kamera na ploše, a díváte se stejným směrem: oči máte v místě kamery
-a podlaha je 1,6 m pod ní. 3D pohled na ploše počítače ukazuje, co vidí vaše levé oko, takže ten, kdo sedí
-u počítače, může sledovat totéž. Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického
-vzhledu a kreslí je s obnovovací frekvencí brýlí. Vzhled, který jste si zvolili, zůstává pro plochu počítače.
+## Panel
 
-Zpět se vrátíte tlačítkem **Leave VR** (opustit VR) na stejném místě pásu karet. Kamera na ploše, její pohled
-i váš vzhled jsou stejné jako před vstupem. Když si brýle sundáte nebo ukončíte běhové prostředí OpenXR,
-Builder VR opustí sám.
+Panel je nad zápěstím volné ruky. Otočte její dlaň k obličeji a na chvíli ho uvidíte, nebo ho stiskem **Y**
+nechte otevřený. **Put it here** (nechat tady) ho postaví do místnosti, 1 m před vás, takže máte obě ruce volné;
+**To the wrist** (k zápěstí) ho vrátí. Má čtyři stránky:
 
-## Obnovovací frekvence
+- **Go** (místa): **Cab**, **Walk** a **Table** (kabina, chůze, stůl), místa na trati a přehrávání jízdy. Místo
+  vás tam přenese: začátek, zastávky, mosty a jiné stavební objekty a kolejové konstrukce, podle staničení.
+  **Chainage…** (staničení) otevře číselnou klávesnici pro jiné místo, například 13,45. V kabině se tam přesune
+  vlak, při chůzi se ocitnete vedle koleje, u stolu se posune model.
+- **Tools** (nástroje): **Measure**, **Markup** a měřítko modelu na stole.
+- **Settings** (nastavení): volby z oddílu [Pro každého](#pro-každého) a časování snímků za poslední sekundu,
+  pro grafickou kartu a pro procesor.
+- **Help** (nápověda): tlačítka právě platného režimu slovy a znovu **Show me how**.
 
-Builder je stavěný na 90 snímků za sekundu. Při vstupu do VR požádá běhové prostředí OpenXR o 90 Hz, pokud
-prostředí 90 Hz uvádí mezi frekvencemi, které brýle zvládnou, a frekvenci, kterou dostal, vypíše do konzole,
-například `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+**Recentre** a **Leave VR** jsou dole na každé stránce. Šedé tlačítko řekne proč, když na něj namíříte: **Cab**
+potřebuje jízdu se soupravou, načtenou na ploše počítače.
 
-Některá prostředí žádné frekvence neuvádějí nebo aplikaci volbu nedovolí. Konzole pak hlásí, že frekvence je
-nastavením prostředí: nastavte brýle na 90 Hz v nastavení běhového prostředí, ještě než Builder spustíte. Brýle,
-které 90 Hz nezvládnou, si ponechají svou frekvenci.
-
-## Ovladače
-
-Builder čte oba ovladače: jejich polohu ve vašich rukou, spouště, úchopová tlačítka, tlačítka a páčky.
-
-- **Levá ruka**: panel na zápěstí (viz dále). Uvidíte jej, když levou dlaň otočíte k obličeji; tlačítkem menu
-  na levém ovladači jej připnete, aby zůstal vidět, a dalším stiskem jej uvolníte.
-- **Pravá ruka**: paprsek z ovladače ukazuje na věci. Namířený na panel na zápěstí ovládá jeho tlačítka spouští,
-  jako to dělá myš. Namířený do scény ukazuje, na co narazí: na terén, kolej, objekt stavby, nástupiště,
-  umístěný objekt, například stožár, budovu nebo výhybkovou konstrukci. Paprsek dosáhne do 200 m.
-- **Pravá páčka**: do strany otáčí pohledem (viz Pohodlí). Dopředu při chůzi míří teleport.
-- **Úchopová tlačítka**: u stolu jimi uchopíte model (viz Model na stole).
-
-## Panel na zápěstí
-
-Panel nad levým zápěstím nabízí ovládání prohlídky:
-
-- **Play** a **Pause** (přehrát, pozastavit), **−** a **+**: přehrávání jízdy a jeho rychlost, stejně jako
-  ovládání přehrávání na ploše počítače. Rychlost je uvedena mezi oběma tlačítky.
-- **Číselná klávesnice** a **Go** (přejít): napište staničení v kilometrech, například 13,45, a stiskněte **Go**.
-  V kabině se tam přesune vlak, při chůzi se ocitnete vedle koleje v tomto místě.
-- **Cab**, **Walk** a **Table** (kabina, chůze, stůl): kde stojíte, nebo model na stole (viz dále). **Cab** je
-  šedé, dokud na ploše počítače není načtena jízda se soupravou.
-- **Measure** (měřit): zapíná a vypíná měření (viz dále).
-- **Markup** (poznámka): zapíná a vypíná poznámky (viz dále).
-- **1:200** až **1:5 000**: měřítko modelu na stole, vedle nich měřítko, které právě platí. Fungují jen u stolu.
-- **Clear** (smazat) a výsledek měření: změřená vzdálenost, její vodorovná část a výškový rozdíl.
-- **Recentre** (vycentrovat): v kabině vrátí vaše oči do místa očí strojvedoucího, pohledem dopředu.
-- **Leave VR**: totéž jako **Leave VR** na pásu karet.
-- Dole časování snímků za poslední sekundu, pro grafickou kartu a pro procesor.
+![Stránka Go na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
 
 ## Jízda v kabině
 
-**Cab** vás posadí na místo strojvedoucího v čelním voze jízdy, do stejného místa očí, jaké má kamera kabiny
-na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon se ukazují tak, jak jsou, a vinětace (viz
-Pohodlí) ztmavuje okraje, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. Pokud jste se
-naklonili nebo otočili, **Recentre** vrátí vaše oči do místa očí, pohledem ve směru jízdy. Páčka vás otáčí
-na sedadle. Skříň vlastního vozu kolem vás vykreslena není, stejně jako v pohledu z kabiny na ploše.
+**Cab** vás posadí na místo strojvedoucího v čelním voze jízdy, do stejného místa očí, jaké má kamera kabiny na
+ploše počítače. Jedete s vozem: oblouky, převýšení i sklon se ukazují tak, jak jsou, a okraje pohledu ztmavnou,
+když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. **Recentre** vrátí vaše oči do místa očí,
+pohledem ve směru jízdy. Páčka vás otáčí na sedadle. Skříň vlastního vozu kolem vás vykreslena není, stejně jako
+v pohledu z kabiny na ploše.
 
 ## Chůze podél trati
 
-**Walk** vás postaví na zem pod místem, kde jste; z kabiny 3,5 m vpravo od koleje vedle vlaku. Chcete-li se
-přesunout, vychylte pravou páčku dopředu a držte ji: z pravé ruky vyletí oblouk a ukáže, kam byste dopadli,
-modře tam, kde lze stát, a červeně tam, kde ne. Pusťte páčku a přenesete se tam. Dopadnout lze na terén,
-těleso trati, objekt stavby, například mostovku, nebo na nástupiště, pokud není strmější než 30°; stěna
-nebo strmý svah oblouk zastaví a je červený. Dopadnete vlastníma nohama na místo, kam jste mířili, a díváte se
-stejným směrem jako předtím; pohled na desetinu sekundy ztmavne. Staničení na panelu vás přenese ke koleji
-v tomto místě, 3,5 m vpravo od ní, pohledem podél trati.
+**Walk** vás postaví na zem pod místem, kde jste; z kabiny vedle vlaku, 3,5 m od koleje.
+
+Chcete-li se přesunout, zatlačte páčku dopředu a držte ji. Z ruky vyletí oblouk a kroužek ukáže, kde budete
+stát. Když páčku přitom **natáčíte**, otáčí se šipka na kroužku: tím směrem se budete dívat. Pusťte páčku a jste
+tam. Pohled na desetinu sekundy ztmavne.
+
+![Oblouk, kroužek v místě, kde budete stát, a šipka, která ukazuje, kam se budete dívat](../img/30-vr-move.png)
+
+Stát můžete na terénu, na tělese trati, na stavebním objektu, například na mostovce, nebo na nástupišti. Červený
+kroužek je místo, kde stát nelze, a řekne proč: **Too steep to stand on** (příliš strmé místo, přes 30°), **Not
+a place to stand** (tady se stát nedá: stěna, střecha, vlak) nebo **Too far: aim nearer** (příliš daleko: miřte
+blíž).
 
 ## Model na stole
 
 **Table** postaví scénu na stůl před vás jako model v měřítku 1:500. Stůl stojí 0,6 m před vámi a jeho deska je
 ve výšce pasu, 0,9 m nad podlahou. Uprostřed stolu je místo, kde jste stáli, nebo, pokud jste přišli z pohledu
-na ploše počítače, střed tohoto pohledu. Sami si zachováte svou velikost: můžete stůl obejít a naklonit se nad něj.
+na ploše počítače, střed tohoto pohledu. Sami si zachováte svou velikost: můžete stůl obejít a naklonit se nad
+něj.
 
-- **Posun modelu**: držte jedno úchopové tlačítko a pohněte rukou. Model ruku následuje, jako byste jej posouvali
+- **Posun modelu**: držte jedno boční tlačítko a pohněte rukou. Model ruku následuje, jako byste jej posouvali
   po stole.
-- **Měřítko a otočení**: držte obě úchopová tlačítka. Roztažením rukou model zvětšíte, přiblížením zmenšíte,
-  otočením rukou kolem sebe jej otočíte. Mění se a otáčí kolem bodu mezi vašima rukama. Měřítko jde od 1:100
-  do 1:20 000 a tlačítka **1:200** až **1:5 000** na panelu je nastaví přímo.
+- **Měřítko a otočení**: držte obě boční tlačítka. Roztažením rukou model zvětšíte, přiblížením zmenšíte,
+  otočením rukou kolem sebe jej otočíte. Mění se a otáčí kolem bodu mezi vašima rukama. Měřítko jde od 1:100 do
+  1:20 000 a tlačítka **1:200** až **1:5 000** na stránce **Tools** je nastaví přímo.
 - Model zůstává vodorovný: otáčí se jen kolem svislé osy.
 - Ukazuje se jen část scény na stole a kolem něj; co leží dál, je skryto, vždy po celých dlaždicích. Slunce se
   otáčí s modelem, takže stíny padají jako ve scéně.
-- Staničení na panelu přesune kolej v tomto místě doprostřed stolu.
+- **Recentre** postaví stůl znovu před vás, ať jste v místnosti přešli kamkoli.
 
 **Cab** nebo **Walk** vás od stolu vrátí do skutečného měřítka; **Walk** vás postaví na zem v místě, které bylo
 uprostřed stolu.
 
 ## Měření
 
-Stiskněte na panelu **Measure**, pak pravou rukou ukažte na místo a stiskněte spoušť: to je bod A. Ukažte na
-druhé místo a stiskněte spoušť znovu: to je bod B. Každý bod ukazuje malá značka a mezi nimi vede čára. Panel
+Na stránce **Tools** panelu stiskněte **Measure**, pak ukažte na místo a stiskněte spoušť: to je bod A. Ukažte
+na druhé místo a stiskněte spoušť znovu: to je bod B. Každý bod ukazuje malá značka a mezi nimi vede čára. Panel
 ukazuje s přesností na milimetr vzdálenost z A do B, její vodorovnou část a výšku bodu B nad bodem A (zápornou,
 když je B níž). Třetí stisk začne nové měření od nového bodu A a **Clear** měření smaže. Měřit lze v kabině, při
 chůzi i u stolu; body zůstávají na svém místě ve scéně, i když se pohybujete. Dalším stiskem **Measure** měření
@@ -142,8 +164,8 @@ Poznámkou označíte něco, na co se má někdo podívat, přímo tam, kde to v
 v projektu, stejně jako z **Add topic** na ploše počítače (viz [Připomínky k revizi](27-review-topics.md)), takže
 je v seznamu připomínek a do souboru BCF se zapíše jako každá jiná.
 
-1. Stiskněte na panelu **Markup**. Poznámky a měření se střídají: zapnutí jednoho vypne druhé.
-2. Ukažte pravou rukou na danou věc, například na stožár, a stiskněte spoušť. Tam, kde paprsek věc zasáhl, se
+1. Na stránce **Tools** panelu stiskněte **Markup**. Poznámky a měření se střídají: zapnutí jednoho vypne druhé.
+2. Ukažte na danou věc, například na stožár, a stiskněte spoušť. Tam, kde paprsek věc zasáhl, se
    objeví červený špendlík a panel ukáže stránku poznámky. Builder si v tu chvíli zapamatuje, na co jste ukázali,
    místo špendlíku, kde byla vaše hlava a kam se dívala, a obraz, který vidělo vaše levé oko.
 3. Na stránce zvolte **Issue**, **Comment** nebo **Question** (problém, komentář, dotaz) a jeden z krátkých textů:
@@ -168,31 +190,41 @@ jinak na svém prvním objektu; připomínka bez obojího značku nemá. Připom
 ploše počítače, vrácením kroku nebo importem souboru BCF se ukáže hned. U stolu si špendlíky i značky zachovají
 svou velikost v místnosti. Špendlík se ukládá v projektu, ne v BCF, který pro něj nemá místo.
 
-## Pohodlí
+## Pro každého
 
-Builder nikdy neotáčí ani neposouvá pohled bez vás: otáčí jím jen vaše hlava a páčka ovladače.
+Tyto volby jsou na uvítacím panelu, na stránce **Settings** panelu a na ploše počítače v **Settings**
+(nastavení) v oddílu **VR**. Zůstanou uložené pro příště.
 
-- **Otáčení po skocích** (výchozí): vychýlením pravé páčky do strany se otočíte o pevný úhel, 30°, pokud
-  nezvolíte 15° nebo 45°. Otáčíte se kolem vlastní hlavy, takže zůstáváte stát na místě. Před dalším otočením
-  nechte páčku vrátit do středu.
-- **Plynulé otáčení**: dokud pravou páčku držíte do strany, otáčíte se rovnoměrně o 90° za sekundu. Ve výchozím
-  stavu je vypnuté; někomu je méně příjemné.
-- **Vinětace**: když se pohled podél země zrychluje nebo zpomaluje, okraje zorného pole ztmavnou, a to tím víc,
-  čím prudší je změna rychlosti. Při stálé rychlosti a v klidu se vinětace neobjevuje. Ve výchozím stavu je
-  zapnutá.
+- **Pointing hand** (ruka s paprskem): pravá, nebo levá. Druhá ruka drží panel.
+- **Posture** (poloha): vsedě se oči zvednou do výšky stojícího člověka, takže můžete pracovat ze židle. Až si
+  sednete, stiskněte **Recentre**.
+- **Turning** (otáčení): po 15°, 30° nebo 45°, nebo plynule o 90° za sekundu, dokud páčku držíte do strany.
+  Výchozí je otáčení po 30°; plynulé je někomu méně příjemné.
+- **Dark edges in motion** (ztmavení okrajů): když se pohled podél země zrychluje nebo zpomaluje, jeho okraje
+  ztmavnou, a to tím víc, čím prudší je změna rychlosti. Při stálé rychlosti a v klidu neztmavne nic. Ve
+  výchozím stavu zapnuté.
+- **Text**: běžný, velký nebo velmi velký, pro panel, popisky u tlačítek a u oblouku.
+- **Button labels** (popisky tlačítek): zpočátku, nebo vždy.
 
-Nastavení pohodlí se ukládá spolu s ostatními nastaveními klienta, v oddílu `[xr]` souboru `settings.cfg`
-(kde jej najdete, popisuje [Zprovoznění ze zdrojového kódu](01-installation.md)). Toto sestavení pro ně zatím
-nemá stránku v **Settings** (nastavení): chcete-li je změnit, zavřete Builder a upravte tyto řádky.
+Na ploše počítače lze navíc zvolit, zda se použijí vlastní modely ovladačů, když je brýle nabízejí. Builder
+nikdy neotáčí ani neposouvá pohled bez vás: otáčí jím jen vaše hlava a páčka.
 
-```ini
-[xr]
-snap_deg=30
-smooth_turn=false
-vignette=true
-```
+## Na ploše počítače
 
-`snap_deg` je 15, 30 nebo 45. Jiná hodnota nebo poškozený řádek dá výchozí hodnotu.
+3D pohled na ploše počítače ukazuje, co vidí vaše levé oko, takže ten, kdo sedí u počítače, může sledovat totéž.
+V liště nad ním jsou **Recentre** a **Leave VR**: pomocník vás může vrátit na dobré místo nebo z VR vyvést.
+Vzhled se přepne na vzhled pro VR, který zachovává čáry a hrany technického vzhledu a kreslí je s obnovovací
+frekvencí brýlí. Po opuštění VR jsou kamera na ploše, její pohled i váš vzhled stejné jako předtím.
+
+## Obnovovací frekvence
+
+Builder je stavěný na 90 snímků za sekundu. Při vstupu do VR požádá běhové prostředí OpenXR o 90 Hz, pokud
+prostředí 90 Hz uvádí mezi frekvencemi, které brýle zvládnou, a frekvenci, kterou dostal, vypíše do konzole,
+například `XrSession: refresh rate 90.0 Hz; asked for 90.0 Hz: yes; listed [72.0, 90.0]`.
+
+Některá prostředí žádné frekvence neuvádějí nebo aplikaci volbu nedovolí. Konzole pak hlásí, že frekvence je
+nastavením prostředí: nastavte brýle na 90 Hz v nastavení běhového prostředí, ještě než Builder spustíte. Brýle,
+které 90 Hz nezvládnou, si ponechají svou frekvenci.
 
 ## Záznam časování snímků
 
@@ -202,8 +234,8 @@ primitiv, obsazenou videopaměť a čas načítání: kolik hlavního vlákna za
 kolem vás. Na konci zaznamenané trasy zapíše záznam `xr_timing\<trasa>-<datum>-<čas>.json` vedle souboru
 `settings.cfg`. Záznam uvádí u každé veličiny medián (p50), p90, p99 a maximum, počet snímků, počet snímků delších
 než 22,2 ms (dvě obnovení při 90 Hz) a počet snímků nad rozpočtem, spolu s přepínači vzhledu, velikostí obrazu
-pro každé oko, obnovovací frekvencí brýlí a verzí sestavení. V brýlích ukazuje panel na zápěstí poslední sekundu
-sledování.
+pro každé oko, obnovovací frekvencí brýlí a verzí sestavení. V brýlích ukazuje poslední sekundu stránka
+**Settings** panelu.
 
 ### Zaznamenaná trasa
 

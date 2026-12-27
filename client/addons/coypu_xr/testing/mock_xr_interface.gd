@@ -16,6 +16,8 @@ extends XRInterfaceExtension
 signal session_begun()
 ## The session is stopping: the runtime asks the app to leave VR.
 signal session_stopping()
+## The runtime moved its reference space.
+signal pose_recentered()
 
 const NAME := &"Mock"
 const DEFAULT_EYE_SIZE := Vector2i(2064, 2208)
@@ -44,6 +46,7 @@ var refresh_hz := REFRESH_HZ
 var available_rates_hz: Array[float] = AVAILABLE_RATES_HZ.duplicate()
 
 var _initialised := false
+var _pulses: Array[Dictionary] = []
 var _session_running := false
 var _head := DEFAULT_HEAD
 var _head_tracker: XRPositionalTracker
@@ -241,6 +244,31 @@ func set_hand(side: StringName, aim: Transform3D, grip: Transform3D) -> void:
 	tracker.set_pose(&"default", grip, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
 	tracker.set_pose(&"aim", aim, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
 	tracker.set_pose(&"grip", grip, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+
+
+## The hand `side` is no longer tracked, as when its controller sleeps: its poses stay the last ones, without tracking data.
+func lose_hand(side: StringName) -> void:
+	var tracker := _tracker(side)
+	if tracker != null:
+		for pose: StringName in [&"default", &"aim", &"grip"]:
+			tracker.invalidate_pose(pose)
+
+
+## The vibrations asked for since the last [method take_pulses], each `{action, tracker, amplitude, duration_s}`.
+func take_pulses() -> Array[Dictionary]:
+	var taken := _pulses
+	_pulses = []
+	return taken
+
+
+func _trigger_haptic_pulse(action_name: String, tracker_name: StringName, _frequency: float, amplitude: float, duration_sec: float,
+		_delay_sec: float) -> void:
+	_pulses.append({"action": action_name, "tracker": tracker_name, "amplitude": amplitude, "duration_s": duration_sec})
+
+
+## The user asked the runtime to recentre, as holding a headset's own button does (OpenXR's signal of the same name).
+func recentre_pose() -> void:
+	pose_recentered.emit()
 
 
 ## Presses or releases the button `name` of the hand `side`.

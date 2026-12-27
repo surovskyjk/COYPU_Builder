@@ -298,6 +298,8 @@ func _capture_all() -> void:
 		await LibraryDocksCapture.new(self, _main, _shell).run(_scenario.library_docks)
 	if not _scenario.run_plans.is_empty():  # T-295
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
+	if not _scenario.vr_first_use.is_empty():  # T-313
+		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 
