@@ -59,6 +59,12 @@ static func _sleeper(_answer: String, _log: String, _until: float) -> PackedStri
 	return PackedStringArray(["/bin/sleep", "60"])
 
 
+## Whether the child process has ended and left nothing behind. On Linux the engine prints an error when it is asked about a child it has
+## ended itself, and `/proc` still lists a child that ended and was never collected, so the folder there tells both.
+static func _is_gone(pid: int) -> bool:
+	return not (OS.is_process_running(pid) if OS.get_name() == "Windows" else DirAccess.dir_exists_absolute("/proc/%d" % pid))
+
+
 func _wait_for_answer() -> Dictionary:
 	var until := Time.get_ticks_msec() + int(LIMIT_S * 1000.0)
 	while _answers.is_empty() and Time.get_ticks_msec() < until:
@@ -80,7 +86,7 @@ func test_the_real_process_against_no_runtime_and_broken_manifests() -> void:
 		assert_int(pid).is_greater(0)
 		var answer: Dictionary = await _wait_for_answer()
 		assert_str(answer.get("outcome", "")).override_failure_message("%s: %s" % [case[0], answer]).is_equal(XrHeadsetProbe.NO_RUNTIME)
-		assert_bool(OS.is_process_running(pid)).is_false()
+		assert_bool(_is_gone(pid)).is_true()
 		assert_bool(_probe.is_running()).is_false()
 		assert_bool(FileAccess.file_exists(ProjectSettings.globalize_path(XrHeadsetFacts.DIR).path_join(XrHeadsetProbe.LAST_LOG))).is_true()
 
@@ -95,7 +101,7 @@ func test_a_runtime_that_never_answers_ends_at_the_limit() -> void:
 	assert_bool(OS.is_process_running(pid)).is_true()
 	var answer: Dictionary = await _wait_for_answer()
 	assert_str(answer["outcome"]).is_equal(XrHeadsetProbe.TIMEOUT)
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(_is_gone(pid)).is_true()
 
 
 ## The app closing, or its window, ends the process at once, without an answer.
@@ -104,12 +110,12 @@ func test_no_process_outlives_the_node() -> void:
 	_probe.start()
 	var pid := _probe.pid()
 	_probe.stop()
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(_is_gone(pid)).is_true()
 	_probe.start()
 	pid = _probe.pid()
 	assert_bool(OS.is_process_running(pid)).is_true()
 	_probe.free()
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(_is_gone(pid)).is_true()
 	assert_array(_answers).is_empty()
 
 
@@ -128,7 +134,7 @@ func test_a_prepared_good_answer_is_read_and_the_process_ended() -> void:
 	assert_str(answer["outcome"]).is_equal(XrHeadsetProbe.ANSWERED)
 	assert_str(answer["system"]).is_equal("Example headset")
 	assert_float(float(answer["seconds"])).is_less(_probe.limit_s)
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(_is_gone(pid)).is_true()
 
 
 ## The last word waits beside the file, as when Windows refused to replace it while the app read it: it still counts, and nothing is left behind.
@@ -160,7 +166,9 @@ func test_a_process_that_ends_without_a_word_is_a_failure() -> void:
 	_probe.command = func(_a: String, _b: String, _c: float) -> PackedStringArray:
 		return PackedStringArray(["cmd.exe", "/c", "exit"] if OS.get_name() == "Windows" else ["/bin/sh", "-c", "exit"])
 	_probe.start()
+	var pid := _probe.pid()
 	assert_str((await _wait_for_answer())["outcome"]).is_equal(XrHeadsetProbe.FAILED)
+	assert_bool(_is_gone(pid)).is_true()
 
 
 ## The engine's own sentences in the log, each with what it means and OpenXR's name of the error.
@@ -281,4 +289,4 @@ func test_this_computer_is_read() -> void:
 	var pid: int = reader._pid
 	assert_bool(OS.is_process_running(pid)).is_true()
 	reader.free()
-	assert_bool(OS.is_process_running(pid)).is_false()
+	assert_bool(_is_gone(pid)).is_true()
