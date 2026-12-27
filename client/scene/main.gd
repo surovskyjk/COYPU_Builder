@@ -1983,9 +1983,12 @@ func _bootstrap_session() -> void:
 	var startup := Session.take_startup_project()
 	# The VR software ended (T-326): the project comes with its unsaved work if it had any, and nothing is asked. Only this process's first scene.
 	var took_over := not _took_over and CliArgs.from_cmdline().has("vr_left")
+	var left := String(CliArgs.from_cmdline().get("vr_left_work", ""))
+	var left_opened := false
 	if took_over:
 		_took_over = true
-		if await _shell.project_files().open_left_work(startup, String(CliArgs.from_cmdline().get("vr_left_work", ""))):
+		left_opened = await _shell.project_files().open_left_work(startup, left)
+		if left_opened:
 			startup = ""
 			_shell.show_switch_notices()
 	match CliArgs.project_kind(startup):
@@ -2025,7 +2028,7 @@ func _bootstrap_session() -> void:
 	if not start.is_empty() and _alignment_editor != null:
 		await _alignment_editor.resume_start(start)
 	if took_over:
-		_shell.show_message(tr("The VR software was closed, so Builder started again on the desktop. The project is as it was."))
+		_shell.project_files().tell_taken_over(left, left_opened)
 	elif is_inside_tree() and _asks_at_start():
 		_shell.project_files().offer_recovery()
 

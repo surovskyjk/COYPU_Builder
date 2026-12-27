@@ -9,18 +9,27 @@ import os
 import shutil
 import signal
 import sqlite3
+import stat
 import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from websockets.asyncio.client import connect
 
+from coypu_document import lock as project_lock
 from coypu_document import file_stamp, recovery, store, working_copy
+from coypu_io_gis.pointcloud import store as pointcloud_store
+from coypu_io_gis.realitymesh import store as mesh_store
 from coypu_protocol import discovery, paths
 from coypu_server import app as server_app
+from coypu_server import commands, handlers
+from coypu_server.session import Session
+from test_pointcloud import scan_file
+from test_reality_mesh import TRIANGLE, _obj
 from test_references import SETTINGS, _las
 from test_session_join import Link, _app, _code, _connect, server_url  # noqa: F401 (a fixture)
 
@@ -167,10 +176,8 @@ async def test_saved_empty_and_dropped_projects_leave_no_copy(server_url, tmp_pa
     await _ok(app, "project.new", {})  # the app asks before this, so the changes are dropped on purpose
     await _ok(app, "project.open", {"path": str(tmp_path / "a.coypub")})
     await _ok(app, "project.set_setting", SETTING)
-    assert (await _ok(app, "project.close", {"keep": False})) == {
-        "kept": False,
-        "recovery_id": "",
-    }
+    dropped = {"kept": False, "recovery_id": "", "unkept": ""}
+    assert (await _ok(app, "project.close", {"keep": False})) == dropped
     app = await _reopened(server_url, stack)
     assert (await _ok(app, "recovery.list"))["copies"] == []
     await _leave(stack)
@@ -183,6 +190,7 @@ async def test_project_close_keeps_the_work_and_lets_the_file_go(server_url, tmp
     await _saved(app, target)
     await _ok(app, "project.set_setting", SETTING)
     closed = await _ok(app, "project.close", {"keep": True})
+    assert closed.pop("unkept") == ""
     assert not list(tmp_path.glob("*.lock"))
     assert _code(await app.call("project.get")) == "E_NO_PROJECT"
     assert not (await _ok(app, "project.close", {"keep": True}))["kept"]
@@ -343,6 +351,18 @@ def test_a_kill_at_any_moment_of_the_move_loses_nothing(own_home, steps, how):
     assert len(recovery.copies()) == len(kept)
 
 
+def _rescue_the_dead() -> None:
+    """Windows lets go of a killed process's locks a few milliseconds after the process is gone, and until
+    then its store looks held: the rescue is tried until no store has a note left."""
+    deadline = time.monotonic() + 10.0
+    while True:
+        recovery.rescue_dead()
+        if not any(map(recovery.has_note, store.stores_root().iterdir())):
+            return
+        assert time.monotonic() < deadline, "the store of a dead backend stayed held"
+        time.sleep(0.02)
+
+
 APP_PROGRAM = """
 import json, os, subprocess, sys, time
 serve = [sys.executable, "-m", "coypu_cli", "serve", "--port", "0", "--exit-with-parent", str(os.getpid())]
@@ -390,15 +410,7 @@ async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(
         while discovery.pid_alive(backend) and time.monotonic() < deadline:
             await asyncio.sleep(0.05)
         assert not discovery.pid_alive(backend), "the backend outlived its app"
-        # Windows calls a killed process ended a moment before it lets go of its locks, and until then the
-        # store is passed over. The app asks again at every `recovery.list`, and so does this.
-        while time.monotonic() < deadline + 8.0:
-            recovery.rescue_dead()
-            left = [root for root in store.stores_root().iterdir() if recovery.has_note(root)]
-            if not left:
-                break
-            await asyncio.sleep(0.05)
-        assert left == [], "the store of the killed backend was never let go"
+        _rescue_the_dead()
         if saved:
             assert recovery.copies() == []
             return
@@ -460,3 +472,281 @@ async def test_a_file_that_cannot_be_read_gives_no_path(server_url, tmp_path, mo
     opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
     assert opened["path"] is None and len(opened["warnings"]) == 1
     await _leave(stack)
+async def test_work_that_cannot_be_kept_now_is_said_to_wait(server_url, own_home):  # noqa: F811
+    """The recovery folder cannot be made. The answer says so, the store stays, and the work is offered as
+    soon as it can be moved."""
+    stack: list = []
+    app = await _app(server_url, stack)
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    await _ok(app, "project.set_setting", SETTING)
+    recovery.rescue_dead()  # the start's own clean-up is over
+    folder = paths.recovery_dir()
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    folder.write_bytes(b"in the way")
+    closed = await _ok(app, "project.close", {"keep": True})
+    assert closed == {"kept": False, "recovery_id": "", "unkept": "waiting"}
+    assert [root for root in store.stores_root().iterdir() if recovery.has_note(root)]
+    assert await _ok(app, "recovery.list") == {"copies": [], "waiting": 1}
+    folder.unlink()
+    listed = await _ok(app, "recovery.list")
+    assert len(listed["copies"]) == 1 and listed["waiting"] == 0
+    await _leave(stack)
+
+
+def _without_note(monkeypatch, failures: list[int]) -> None:
+    """The next `failures[0]` writes of a session's note fail."""
+    write = recovery._write_json
+
+    def failing(target: Path, content: object) -> None:
+        if target.name == store.NOTE_FILE and failures[0] > 0:
+            failures[0] -= 1
+            raise PermissionError("held by a scanner")
+        write(target, content)
+
+    monkeypatch.setattr(recovery, "_write_json", failing)
+
+
+@pytest.mark.parametrize("ends", ["close", "disconnect"])
+async def test_a_note_that_was_never_written_loses_no_work(server_url, monkeypatch, ends):  # noqa: F811
+    stack: list = []
+    app = await _app(server_url, stack)
+    _without_note(monkeypatch, [1000])
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    await _ok(app, "project.set_setting", SETTING)
+    if ends == "close":
+        assert (await _ok(app, "project.close", {"keep": True}))["kept"]
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["dirty"] and copy["name"] == "Untitled"
+    await _leave(stack)
+
+
+async def test_work_with_no_note_and_no_folder_is_said_to_be_lost(server_url, monkeypatch):  # noqa: F811
+    stack: list = []
+    app = await _app(server_url, stack)
+    _without_note(monkeypatch, [1000])
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    await _ok(app, "project.set_setting", SETTING)
+    monkeypatch.setattr(recovery, "_move", _refuse)
+    held = set(store.stores_root().iterdir())
+    closed = await _ok(app, "project.close", {"keep": True})
+    assert closed == {"kept": False, "recovery_id": "", "unkept": "lost"}
+    assert any((root / working_copy.WORKING_FILE).is_file() for root in held), "the store was discarded"
+    await _leave(stack)
+
+
+def _refuse(*_args: object) -> str:
+    raise OSError("the disk is full")
+
+
+def _projects_noted(monkeypatch) -> list:
+    """The projects the server opens, saves or makes from now on, newest last."""
+    held: list = []
+    noted = handlers.note_for_recovery
+
+    def seen(session, project) -> None:
+        held.append(project)
+        noted(session, project)
+
+    monkeypatch.setattr(handlers, "note_for_recovery", seen)
+    return held
+
+
+async def test_a_missing_note_is_written_before_the_next_change(server_url, monkeypatch):  # noqa: F811
+    """Then a backend that dies later has left it, with the state the file held at the open."""
+    stack: list = []
+    held = _projects_noted(monkeypatch)
+    app = await _app(server_url, stack)
+    _without_note(monkeypatch, [1])
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    root = held[-1].store.root
+    assert not recovery.has_note(root)
+    await _ok(app, "project.set_setting", SETTING)
+    assert json.loads((root / store.NOTE_FILE).read_bytes())["position"] == [0, 0]
+    await _leave(stack)
+
+
+@pytest.mark.parametrize("ends", ["close", "disconnect"])
+async def test_a_change_only_memory_holds_is_kept(server_url, tmp_path, monkeypatch, ends):  # noqa: F811
+    """A change whose write failed has no history entry: the working copy stands where the file stands, before
+    and after it is written from memory."""
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    held = _projects_noted(monkeypatch)
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    project = held[-1]
+    project.settings = {**project.settings, SETTING["key"]: SETTING["value"]}
+    commands.mark_stale(Session(session_id="x", expected_token=None), project)
+    if ends == "close":
+        assert (await _ok(app, "project.close", {"keep": True}))["kept"]
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert held[-1].settings[SETTING["key"]] == SETTING["value"]
+    await _leave(stack)
+
+
+@pytest.mark.parametrize("kind", ["pointcloud", "reality_mesh"])
+async def test_linked_scans_are_read_again_without_the_project_file(server_url, tmp_path, kind):  # noqa: F811
+    """The project has no path, its links still start from the folder of its file, and this computer's display
+    tiles are gone: they are made again from the linked file."""
+    stack: list = []
+    (tmp_path / "data").mkdir()
+    settings = {**SETTINGS}
+    if kind == "pointcloud":
+        source, caches = scan_file(tmp_path / "data", 20_000)[0], pointcloud_store
+        method, listed, name = "pointcloud.tiles", "clouds", "cloud_id"
+    else:
+        source, caches = _obj(tmp_path / "data", TRIANGLE + "f 1 2 3\n"), mesh_store
+        method, listed, name = "realitymesh.tiles", "meshes", "mesh_id"
+        settings["insertion_point"] = [-740_000.0, -1_040_000.0, 200.0]
+    target = tmp_path / "p.coypub"
+    app = await _app(server_url, stack)
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    wanted = {"paths": [str(source)], "kind": kind, "settings": settings, "storage": "linked"}
+    await _ok(app, "import.run", wanted)
+    await _ok(app, "project.save", {"path": str(target)})
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    target.unlink()
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    assert (await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]}))["path"] is None
+    caches.CACHE.forget()
+    shutil.rmtree(caches.CACHE.root())
+    (item,) = (await _ok(app, method.replace("tiles", "list")))[listed]
+    assert item["ready"] is False
+    made = await _ok(app, method, {name: item["id"], "job_id": "again"})
+    assert made["tiles"] >= 1
+    await _leave(stack)
+
+
+async def test_a_drive_that_does_not_answer_holds_nothing_up(server_url, tmp_path, monkeypatch):  # noqa: F811
+    """The original of a kept project is on a network drive that is gone: a look at it never ends."""
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    stamp, back = recovery._stamp, threading.Event()
+
+    def silent(path: Path):
+        if path == target:
+            back.wait(30)
+        return stamp(path)
+
+    monkeypatch.setattr(recovery, "_stamp", silent)
+    monkeypatch.setattr(recovery, "STAMP_LIMIT_S", 0.2)
+    try:
+        started = time.monotonic()
+        (copy,) = (await _ok(app, "recovery.list"))["copies"]
+        opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+        assert time.monotonic() - started < 10.0, "it waited for the drive"
+    finally:
+        back.set()
+    assert copy["file_state"] == "missing"
+    assert opened["path"] is None and "cannot be found" in opened["warnings"][0]
+    await _leave(stack)
+
+
+def test_many_silent_files_share_one_limit(tmp_path, monkeypatch):
+    back = threading.Event()
+    monkeypatch.setattr(recovery, "_stamp", lambda _path: back.wait(30) and (1, 1))
+    monkeypatch.setattr(recovery, "STAMP_LIMIT_S", 0.2)
+    note = recovery.SessionNote("n", "x", 1, 1, None)
+    found = [recovery.Copy(str(i), replace(note, path=str(tmp_path / str(i))), 0.0, 1) for i in range(10)]
+    started = time.monotonic()
+    try:
+        assert recovery.file_states(found) == ["missing"] * 10
+        assert time.monotonic() - started < 1.5
+    finally:
+        back.set()
+
+
+@pytest.mark.parametrize("why", ["locked", "read_only"])
+async def test_a_copy_whose_file_cannot_be_written_opens_without_it(server_url, tmp_path, why):  # noqa: F811
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    before = target.read_bytes()
+    holder = None
+    if why == "locked":
+        holder = _living(HOLDS_FILE, target)
+    else:
+        os.chmod(target, stat.S_IREAD)
+    try:
+        (copy,) = (await _ok(app, "recovery.list"))["copies"]
+        assert copy["file_state"] == "same"
+        opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+        assert (opened["path"], opened["name"]) == (None, "a")
+        assert opened["dirty"] and not opened["read_only"]
+        (warning,) = opened["warnings"]
+        assert "cannot be written now" in warning
+        assert _code(await app.call("project.save")) == "E_BAD_PARAMS"
+        assert target.read_bytes() == before
+        assert project_lock.lock_path(target).exists() == (why == "locked")  # the holder's lock is its own
+    finally:
+        os.chmod(target, stat.S_IREAD | stat.S_IWRITE)
+        if holder is not None:
+            holder.kill()
+            holder.wait(timeout=30)
+    await _leave(stack)
+
+
+HOLDS_FILE = """
+import sys, time
+from pathlib import Path
+from coypu_document import lock
+assert lock.acquire(Path(sys.argv[1])).held is not None
+print("holds", flush=True)
+time.sleep(60)
+"""
+HOLDS_STORE = """
+import sys, time
+from pathlib import Path
+from coypu_document import store
+state, fd = store.take_lock(Path(sys.argv[1]))
+assert state == store.FREE
+print("holds", flush=True)
+time.sleep(60)
+"""
+
+
+def _living(program: str, *args: Path) -> subprocess.Popen:
+    """A second process that holds what `program` takes, until it is killed or a minute has passed."""
+    process = subprocess.Popen(
+        [sys.executable, "-c", program, *map(str, args)], stdout=subprocess.PIPE, text=True
+    )
+    assert process.stdout is not None and process.stdout.readline().strip() == "holds"
+    return process
+
+
+def test_the_store_of_a_second_living_backend_is_left_alone():
+    """Two apps are open. The start of one never takes the work out of the other's hands, whatever the age of
+    the marker; when that backend dies, the work is kept."""
+    root = store.stores_root() / "other"
+    root.mkdir(parents=True)
+    (root / store.MARKER).touch()
+    with contextlib.closing(sqlite3.connect(root / working_copy.WORKING_FILE)) as conn:
+        conn.execute("CREATE TABLE work (what TEXT)")
+    recovery.note_session(root, "n", None, None)
+    old = time.time() - 2 * store.WORK_KEPT_S
+    os.utime(root / store.MARKER, (old, old))
+    os.utime(root, (old, old))
+    backend = _living(HOLDS_STORE, root)
+    try:
+        assert recovery.rescue_dead() == 0
+        recovery.start_up()
+        assert recovery.copies() == []
+        assert recovery.has_note(root) and (root / working_copy.WORKING_FILE).is_file()
+    finally:
+        backend.kill()
+        backend.wait(timeout=30)
+    _rescue_the_dead()
+    assert len(recovery.copies()) == 1 and not root.exists()

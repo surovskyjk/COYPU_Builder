@@ -4806,9 +4806,9 @@ msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho sou
 msgid "recovery.file_locked"
 msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale do jeho souboru teď nelze zapisovat: je jen pro čtení nebo otevřený jinde. Uložte ho pod jiným názvem."
 
-#. '{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.
+#. '{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.
 msgid "recovery.file_missing"
-msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor už není na svém místě. Uložte ho a zvolte, kam."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor nelze na původním místě najít. Uložte ho a zvolte, kam."
 
 #. The kept changes are no longer there.
 msgid "recovery.gone"

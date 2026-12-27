@@ -1219,7 +1219,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recovery.app_only` | — | `Only the app itself may use its recovery copies or close its project.` |
 | `recovery.file_changed` | `name` | `'{name}' was opened with its kept changes, but its file has changed since. Save it under another name to keep both.` |
 | `recovery.file_locked` | `name` | `'{name}' was opened with its kept changes, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.` |
-| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.` |
+| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.` |
 | `recovery.gone` | — | `The kept changes are no longer there.` |
 | `recovery.not_deleted` | — | `The kept changes could not be deleted: another program holds them.` |
 | `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
