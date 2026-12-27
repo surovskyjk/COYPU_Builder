@@ -104,6 +104,29 @@ def _ramp_to(ramp: tuple[float | None, str | None]) -> list[Any]:
     return [None if length is None else _number(length, "ramp length"), shape]
 
 
+def breaks_to_builtin(breaks: Sequence[ChainageBreak]) -> list[dict[str, float]]:
+    """Chainage breaks as JSON-compatible values: a design's, or an imported alignment's (T-309)."""
+    return [
+        {
+            "station": _number(item.station, "chainage break station"),
+            "back": _number(item.back, "chainage break back value"),
+            "ahead": _number(item.ahead, "chainage break ahead value"),
+        }
+        for item in breaks
+    ]
+
+
+def breaks_from_builtin(value: Any) -> tuple[ChainageBreak, ...]:
+    return tuple(
+        ChainageBreak(
+            station=_number(brk["station"], "chainage break station"),
+            back=_number(brk["back"], "chainage break back value"),
+            ahead=_number(brk["ahead"], "chainage break ahead value"),
+        )
+        for brk in (_mapping(b, "a chainage break") for b in _list(value, "breaks"))
+    )
+
+
 def design_to_builtin(design: AlignmentDesign) -> dict[str, Any]:
     """The design as JSON-compatible values, with its lists in their stored order. Its id is left out: the
     row's id is the design's id."""
@@ -128,6 +151,7 @@ def design_to_builtin(design: AlignmentDesign) -> dict[str, Any]:
                 "height": _number(vpi.height, f"VPI {k} height"),
                 "radius": _optional_number(vpi.radius, f"VPI {k} radius"),
                 "kind": vpi.kind,
+                **({"derived": True} if vpi.derived else {}),
             }
             for k, vpi in enumerate(design.vpis)
         ],
@@ -140,14 +164,7 @@ def design_to_builtin(design: AlignmentDesign) -> dict[str, Any]:
             }
             for cant in design.cant
         ],
-        "chainage_breaks": [
-            {
-                "station": _number(item.station, "chainage break station"),
-                "back": _number(item.back, "chainage break back value"),
-                "ahead": _number(item.ahead, "chainage break ahead value"),
-            }
-            for item in design.chainage_breaks
-        ],
+        "chainage_breaks": breaks_to_builtin(design.chainage_breaks),
         "pivot": design.pivot.value,
         "gauge_mm": _number(design.gauge_mm, "gauge"),
         "base_mm": _number(design.base_mm, "base width"),
@@ -222,6 +239,7 @@ def _vpi_from(value: Any, k: int) -> VPI:
             height=_number(item["height"], f"VPI {k} height"),
             radius=_optional_number(item["radius"], f"VPI {k} radius"),
             kind=str(item["kind"]),
+            derived=item.get("derived") is True,
         )
     except KeyError as exc:
         raise DesignCodecError(f"VPI {k} lacks {exc}") from None
@@ -250,14 +268,7 @@ def design_from_builtin(value: Any, design_id: str) -> AlignmentDesign:
                 )
                 for cant in (_mapping(c, "a cant") for c in _list(item["cant"], "the cant settings"))
             ),
-            chainage_breaks=tuple(
-                ChainageBreak(
-                    station=_number(brk["station"], "chainage break station"),
-                    back=_number(brk["back"], "chainage break back value"),
-                    ahead=_number(brk["ahead"], "chainage break ahead value"),
-                )
-                for brk in (_mapping(b, "a chainage break") for b in _list(item["chainage_breaks"], "breaks"))
-            ),
+            chainage_breaks=breaks_from_builtin(item["chainage_breaks"]),
             pivot=RotationPivot(item["pivot"]),
             gauge_mm=_number(item["gauge_mm"], "gauge"),
             base_mm=_number(item["base_mm"], "base width"),

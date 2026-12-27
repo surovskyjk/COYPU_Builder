@@ -39,7 +39,7 @@ func _dialog() -> SettingOutExportDialog:
 	add_child(dialog)
 	auto_free(dialog)
 	var alignments: Array[Dictionary] = [{"alignment_id": "d-1", "name": "Main line"}, {"alignment_id": "d-2", "name": "Siding"}]
-	dialog.prepare(alignments, "d-2")
+	dialog.prepare(alignments, "d-2", "EPSG:5514")
 	dialog.path_field().text = _PATH
 	return dialog
 
@@ -70,6 +70,20 @@ func test_the_form_is_sent_as_the_widgets_hold_it() -> void:
 		"offsets": [-3.0], "order": "YX", "decimals": 3, "format": "pdf", "language": "en", "path": "/projects/table.pdf",
 		"overwrite": false, "job_id": "job-1"})
 	assert_str(dialog.summary_text()).is_equal("Setting-out table written: table.xlsx, 34 points")
+
+
+func test_y_and_x_are_offered_for_the_krovak_grid_alone() -> void:
+	var dialog := _dialog()
+	assert_int(dialog.order_choice().item_count).is_equal(2)
+	_choose(dialog.order_choice(), 1)
+	var none: Array[Dictionary] = []
+	dialog.prepare(none, "", "EPSG:5514")
+	assert_str(dialog.collect_form()["order"]).is_equal("YX")
+	dialog.prepare(none, "", "EPSG:32633")
+	assert_int(dialog.order_choice().item_count).is_equal(1)
+	assert_str(dialog.collect_form()["order"]).is_equal("EN")
+	assert_array(SettingOutExportDialog.orders_of("EPSG:8353")).is_equal(["EN", "YX"])
+	assert_array(SettingOutExportDialog.orders_of("")).is_equal(["EN"])
 
 
 func test_the_main_points_need_no_interval() -> void:

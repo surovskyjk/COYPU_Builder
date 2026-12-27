@@ -13,7 +13,7 @@ from typing import Any
 
 from pyproj.exceptions import ProjError
 
-from coypu_io_landxml.reader import LandXmlAlignment, read_landxml, to_alignment
+from coypu_io_landxml.reader import LandXmlAlignment, StationEquation, read_landxml, to_alignment
 from coypu_io_landxml.writer import write_landxml
 from coypu_kernel.crs import ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
@@ -30,6 +30,7 @@ class SourceAlignments:
     crs: ProjectCRS
     alignments: list[Alignment]
     notes: list[str] = field(default_factory=list)
+    equations: list[tuple[StationEquation, ...]] = field(default_factory=list)  # of each alignment (T-309)
 
 
 def _coypu_raws(path: Path) -> tuple[list[LandXmlAlignment], int | None, list[str]]:
@@ -76,12 +77,13 @@ def read_source(path: Path, crs_definition: str | None = None) -> SourceAlignmen
         crs = ProjectCRS(crs_def)
     except ProjError as exc:
         raise ValueError(f"unknown CRS '{crs_def}': {exc}") from exc
-    alignments = []
+    alignments, equations = [], []
     for raw in raws:
         conversion = to_alignment(raw, crs)
         notes.extend(conversion.report.warnings)
         alignments.append(conversion.alignment)
-    return SourceAlignments(crs, alignments, notes)
+        equations.append(conversion.station_equations)
+    return SourceAlignments(crs, alignments, notes, equations)
 
 
 def summary_lines(data: bytes) -> list[str]:
@@ -146,7 +148,12 @@ def run_landxml_export(args: argparse.Namespace) -> int:
     except FileExistsError as exc:
         return _fail(str(exc))
     try:
-        data = write_landxml(read.alignments, read.crs, krovak_tokens=args.krovak_tokens)
+        data = write_landxml(
+            read.alignments,
+            read.crs,
+            krovak_tokens=args.krovak_tokens,
+            station_equations=read.equations,
+        )
     except ValueError as exc:
         return _fail(f"cannot write {source.name}: {exc}")
     if not output.parent.is_dir():

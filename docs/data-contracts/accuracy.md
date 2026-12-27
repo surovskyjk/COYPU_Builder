@@ -23,11 +23,20 @@ track is laid and tamped to 1–2 mm across and in height, an existing point is 
 | Height of the high rail in cant | 0.5 mm | asin(D/b) about the low rail | 0.112 mm, the cosine of the grade | grade 60 ‰ and more |
 | Distance of parallel tracks on straights and arcs | 1 mm: a clearance | exact offset | 1.2e-6 mm | |
 | The same in a transition | 10 mm: two tracks are laid to a centimetre of their spacing | the clothoid nearest to the offset line | 0.28 mm on a main line, 5.08 mm on a tram curve of R 25 m | short transitions into small radii |
+| Height of a parallel track against its main track, in the cross-section | 2 mm: a track is tamped to 1–2 mm | a vertical curve over each transition, a rounding of at most 2 m at a joint without one | 0.09 mm at R 300 m and 40 ‰ (1.0 mm on Bloss transitions), 0.13 mm without transitions; 0.8 mm on a tram's R 25 m and 80 ‰ | one parabola over a transition |
+| The same where a joint lies under a vertical curve | 5 mm | the curve is cut at the joints into curves that touch | 0.3 mm at R 300 m, 1.0 mm on a tram | a joint within 0.2 m of the curve's end is not a cut |
+| The same in a chain of parallels | 2 mm to the track beside it | the ends of the curves stand opposite each other | 0.25 mm; 0.33 mm to the first track after two links | grows with each link |
 | End of a turnout; its bearing | 0.5 mm; 1e-4 gon | 64-bit | 8.9e-7 mm; 3e-10 gon | |
 | Platform edge | 1 mm: the gap to a vehicle's step | 64-bit | 9.3e-7 mm | |
 | Contact wire at a support: across; height | 10 mm; 10 mm | laid in the canted plane | 0.41 mm; 7.2 mm | height by a 60 ‰ grade |
 | Distance of a mast from the track | 5 mm | 64-bit | 2.6e-11 mm | |
 | Station past a chainage break | 0.1 mm | exact | 0 mm | |
+
+**The rule of a parallel track's height.** In each cross-section normal to the main track's axis both tracks have the
+same rail level: the low rail and the cant are as each track has them, and `h_p(s_p) = h(s)` at the foot `s_p` of the
+cross-section at `s`. The two tracks are not equally long in a curve, so on an arc of radius R at the distance d the parallel's
+gradient is `i · R / (R ∓ d)`. `backend/tests/accuracy/test_parallel_heights.py` holds it on both sides, for straights of 100
+to 900 m, R 25 to 1 000 m and 5 to 80 ‰.
 
 The imported example line, read from its file and evaluated twice, agrees within 0.73 mm at the elements' ends and
 0.54 mm between them: the file itself rounds its coordinates. In height it agrees within 3e-11 mm, except where two of the file's
@@ -59,7 +68,8 @@ surveyor's own key.
 
 | Way out | Practice needs | The code guarantees | Measured | Remark |
 |---|---|---|---|---|
-| LandXML, written and read back | 0.1 mm | shortest text that reads back equal | 9.4e-7 mm | names the height system in `verticalDatum` |
+| LandXML, written and read back | 0.1 mm | shortest text that reads back equal | 9.4e-7 mm | names the height system in `verticalDatum`; station equations come back exactly |
+| LandXML in feet, US survey feet, mm, cm or km | 0.1 mm | each length times the unit's metres | under 0.01 mm | any other unit is refused |
 | IFC, read back by the product | 0.1 mm | 64-bit | 9.3e-7 mm | |
 | IFC, evaluated by another program's kernel | 1 mm on the rails | the rail axis along the slope | 0.056 mm; 0.63 mm in cant ramps | in a ramp the rail heads lie 1–10 mm along the track, by the format's own ramp direction |
 | DXF | 0.1 mm | 64-bit text | 0 mm | |
@@ -100,7 +110,7 @@ would be 0.029° less at 150 mm on 1 500 mm: 0.7 mm on the outer rail and 2.7 mm
 
 ## Known limits
 
-- The height of a parallel track follows its main track station by station: on a grade of 40 ‰ in a curve of R 300 m it is
-  up to 55 mm from the plane through the main track, and 237 mm on a tram's 60 ‰ at 4 m.
+- A parallel track that an earlier version of Builder derived keeps its old heights until it is derived again. They
+  are up to 86 mm off at R 300 m and 40 ‰, and 178 mm on a tram. The project names each such track when it opens.
 - A place in ETRS89 is read as WGS 84: 0.05–0.07 m in the Czech Republic, 0.8–1.05 m in Slovakia.
 - A cant given further than 250 m from any curve turns no section, since it has no low side.

@@ -1094,8 +1094,11 @@ def _breaks_of(project: ProjectState, alignment_ids: frozenset[str]) -> dict[str
     found: dict[str, tuple[ChainageBreak, ...]] = {}
     for alignment_id in sorted(alignment_ids):
         entry = project.design_entry(alignment_id)
+        held = project.alignments.get(alignment_id)
         if entry is not None:
             found[alignment_id] = tuple(entry.design.chainage_breaks)
+        elif held is not None:  # an import shows the station equations of its file (T-309)
+            found[alignment_id] = held.chainage_breaks
     return found
 
 

@@ -126,6 +126,7 @@ FALLBACK_WHY = {
     kept_sources.SEVERAL_ALIGNMENTS: "its file holds several alignments",
     kept_sources.OPTIMISED: "it is the optimised geometry of a COYPU archive, not its file",
     kept_sources.TOO_LARGE: "its file is over the {limit} MiB a kept text may hold",
+    kept_sources.OTHER_UNIT: "its file is not in metres, and COYPU reads every file as metres",
     kept_sources.OVER_BUDGET: "the project's kept texts would pass the {budget} MiB they may hold in all",
     kept_sources.DAMAGED: "the project file's record of it could not be read",
 }

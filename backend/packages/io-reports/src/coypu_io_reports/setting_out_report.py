@@ -25,6 +25,13 @@ EN_ORDER: Final = "EN"
 YX_ORDER: Final = "YX"
 ORDERS: Final = (EN_ORDER, YX_ORDER)
 MAX_DECIMALS: Final = 6
+
+
+def orders(krovak: bool) -> tuple[str, ...]:
+    """The orders that fit a project's grid: only the Křovák grid is written as positive Y and X."""
+    return ORDERS if krovak else (EN_ORDER,)
+
+
 BEARING_DECIMALS: Final = 5
 CANT_DECIMALS: Final = 1
 GRADE_DECIMALS: Final = 3

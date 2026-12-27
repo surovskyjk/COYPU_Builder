@@ -504,7 +504,11 @@ def _apply_entity(project: ProjectState, identity: str, value: Any) -> None:
         project.design[identity] = value
     elif isinstance(value, StoredAlignment):
         project.alignments[identity] = AlignmentEntry(
-            value.alignment, value.warnings, value.profile_idealised, ifc_global_id=value.ifc_global_id
+            value.alignment,
+            value.warnings,
+            value.profile_idealised,
+            ifc_global_id=value.ifc_global_id,
+            chainage_breaks=value.chainage_breaks,
         )
     elif isinstance(value, Trainset):
         project.trainsets[identity] = value

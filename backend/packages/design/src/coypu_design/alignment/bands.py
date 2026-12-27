@@ -248,9 +248,11 @@ def compute_bands(
     station_from: float | None = None,
     station_to: float | None = None,
     heights: Heights | None = None,
+    breaks: tuple[ChainageBreak, ...] = (),
 ) -> Bands:
     """The bands of `alignment` over [station_from, station_to] (its extent by default). With `evaluation`
-    (a design's), the rows read the design's R and A and carry its chainage breaks. With `heights`, each tick
+    (a design's), the rows read the design's R and A and carry its chainage breaks; without, `breaks` are the
+    imported alignment's (T-309). With `heights`, each tick
     has the ground under the centreline; without, its ground is None. Raises ValueError for a range outside
     the alignment or an empty one."""
     if evaluation is not None:
@@ -289,5 +291,6 @@ def compute_bands(
         sampled = np.asarray(sampled, dtype=np.float64)
         ground = [float(h) if math.isfinite(h) else None for h in sampled]
     ticks = [TickRow(float(s), float(h), g) for s, h, g in zip(stations, design_h, ground, strict=True)]
-    breaks = evaluation.design.chainage_breaks if evaluation is not None else ()
+    if evaluation is not None:
+        breaks = evaluation.design.chainage_breaks
     return Bands(lo, hi, tuple(horizontal), tuple(vertical), tuple(vpis), tuple(cant), tuple(ticks), breaks)

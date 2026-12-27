@@ -168,6 +168,22 @@ async def test_a_wrong_choice_is_refused_with_its_key(change, key):
     assert error.key == key
 
 
+async def test_y_and_x_are_refused_outside_the_krovak_grid(tmp_path):
+    """The table has no second meaning for "both positive" on another grid: it wrote -E and -N there."""
+    session = Session(session_id="utm", expected_token=None, hello_received=True)
+    await ok(session, "project.new", {"crs": "EPSG:32633"})
+    pis = [{"e": 458_000.0, "n": 5_545_000.0}, {"e": 459_000.0, "n": 5_545_000.0}]
+    vpis = [{"station": 0.0, "height": 210.0}, {"station": 1000.0, "height": 217.0}]
+    created = await ok(session, "design.create", {"name": "Line", "pis": pis, "vpis": vpis})
+    path = tmp_path / "table.csv"
+    request = {"design_id": created["design_id"], "path": str(path)}
+    error = await refused(session, "design.export_setting_out", {**request, "order": "YX"})
+    assert error.key == "setting_out.order_not_krovak" and not path.exists()
+    assert "Křovák" in error.message and "choose E, N" in error.message
+    await ok(session, "design.export_setting_out", {**request, "order": "EN"})
+    assert path.exists()
+
+
 def test_a_height_above_the_ellipsoid_is_known_to_be_far_from_a_levelled_one():
     assert usual_difference("WGS 84", "Bpv") == (42.0, 48.0)
     assert usual_difference("Bpv", "WGS 84") == (-48.0, -42.0)
