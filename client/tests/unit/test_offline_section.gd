@@ -35,6 +35,7 @@ func before_test() -> void:
 	_hold = false
 	_cancelled = false
 	_answer = true
+	Session.replace_project({}, PackedStringArray())  # the variant of an earlier suite's project would be in the file names
 	_status_reply = _found()
 	_auto_shift_before = Origin.auto_shift
 	Origin.auto_shift = false

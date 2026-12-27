@@ -29,6 +29,7 @@ func after_test() -> void:
 	if is_instance_valid(_main):
 		_main.camera_manager().set_mode(CameraManager.Mode.ORBIT)
 		_card()._in_cab = NavigationCard.InCab.AS_IT_FITS
+	TourLessons._lessons.clear()  # a test points the first lesson at a target of its own, and every later suite reads the same lessons
 
 
 func _until(condition: Callable, timeout_s := WAIT_S) -> bool:
