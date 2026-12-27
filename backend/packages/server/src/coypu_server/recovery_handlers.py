@@ -32,41 +32,44 @@ async def handle_project_close(session: Session, params: dict[str, Any] | None) 
     handlers._require_hello(session)
     req = handlers._convert(params, ProjectCloseParams)
     project = session.project
-    kept = None
+    outcome = recovery.Outcome()
     if project is not None:
         if req.keep:
             try:
                 await handlers.settle_working(session, project)
             except ProtocolError as exc:  # the copy then holds everything but the change that failed
                 log.warning("the last change is not in the recovery copy: %s", exc.code)
-        elif project.store is not None:
-            recovery.forget_session(project.store.root)
+        else:
+            handlers.forget_recovery(project)
         session.checkpoint.stop()
         session.project = None
         handlers.release_working(project)  # on this thread, which its connection belongs to
-        kept = await handlers._offload(session, handlers.keep_and_release, project)
-    return msgspec.to_builtins(ProjectCloseResult(kept=kept is not None, recovery_id=kept or "")), {}
+        outcome = await handlers._offload(session, handlers.keep_and_release, project)
+    kept = outcome.recovery_id
+    result = ProjectCloseResult(kept=kept is not None, recovery_id=kept or "", unkept=outcome.unkept)
+    return msgspec.to_builtins(result), {}
 
 
 async def handle_recovery_list(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
     handlers._require_hello(session)
-    found = await handlers._offload(session, _rescued_copies)
-    return msgspec.to_builtins(RecoveryListResult(copies=found)), {}
+    return msgspec.to_builtins(await handlers._offload(session, _rescued_copies)), {}
 
 
-def _rescued_copies() -> tuple[RecoveryCopyDTO, ...]:
-    recovery.rescue_dead()
-    return tuple(
+def _rescued_copies() -> RecoveryListResult:
+    waiting = recovery.rescue_dead()
+    found = recovery.copies()
+    listed = tuple(
         RecoveryCopyDTO(
             recovery_id=copy.recovery_id,
             name=copy.note.name,
             path=copy.note.path or "",
             kept_at=copy.kept_at,
             size_bytes=copy.size_bytes,
-            file_state=copy.file_state(),
+            file_state=state,
         )
-        for copy in recovery.copies()
+        for copy, state in zip(found, recovery.file_states(found), strict=True)
     )
+    return RecoveryListResult(copies=listed, waiting=waiting)
 
 
 async def handle_recovery_open(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
