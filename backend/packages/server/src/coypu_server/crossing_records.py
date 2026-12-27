@@ -35,18 +35,19 @@ def protection_of(roles: tuple[str, ...]) -> str:
     return CROSSES
 
 
-def _record(project: ProjectState, generator_id: str, record: GeneratorRecord) -> CrossingRecord | None:
+def _records(project: ProjectState, generator_id: str, record: GeneratorRecord) -> tuple[CrossingRecord, ...]:
+    """One record for each track of the crossing (T-304): it protects every one of them."""
     from coypu_server import rule_generators  # noqa: PLC0415  (a cycle through `commands`)
 
     spec = record.spec
     if not isinstance(spec, RuleSpec) or spec.road is None or not spec.tracks:
-        return None
+        return ()
     try:
         rule = rule_generators.rule_entry(project, record.ref).layout
     except ProtocolError:
-        return None
+        return ()
     if rule.kind != CROSSING:
-        return None
+        return ()
     width = dict(record.parameters).get(ROAD_WIDTH)
     if width is None:
         width = next((item.default for item in rule.parameters if item.name == ROAD_WIDTH), None)
@@ -55,12 +56,10 @@ def _record(project: ProjectState, generator_id: str, record: GeneratorRecord) -
         roles = PROTECTION_ROLES[protection]
     else:
         roles = spec.roles or (*rule.places, *(role for role, _ref in spec.places))
-    return CrossingRecord(
-        generator_id,
-        spec.tracks[0].design,
-        spec.road,
-        protection_of(roles),
-        None if width is None else float(width),
+    clear = None if width is None else float(width)
+    return tuple(
+        CrossingRecord(generator_id, rail, spec.road, protection_of(roles), clear)
+        for rail in dict.fromkeys(track.design for track in spec.tracks)
     )
 
 
@@ -68,8 +67,11 @@ def crossing_records(project: ProjectState) -> tuple[CrossingRecord, ...]:
     """The crossings placed by rule, in the order of their generators' ids."""
     from coypu_server import rule_generators  # noqa: PLC0415  (a cycle through `commands`)
 
-    found = (_record(project, row.id, record) for row, record in rule_generators._rule_generators(project))
-    return tuple(item for item in found if item is not None)
+    return tuple(
+        item
+        for row, record in rule_generators._rule_generators(project)
+        for item in _records(project, row.id, record)
+    )
 
 
 def road_widths(project: ProjectState, design_ids: tuple[str, ...]) -> dict[str, tuple[WidthSpan, ...]]:
