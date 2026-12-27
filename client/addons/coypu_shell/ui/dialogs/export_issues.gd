@@ -60,6 +60,8 @@ static func selection_kind(kind: String) -> StringName:
 			return SelectionState.KIND_STRUCTURE
 		"cable", "cable_route":
 			return SelectionState.KIND_CABLE
+		"drainage_node", "drainage_link":
+			return SelectionState.KIND_DRAINAGE
 		"place_label":
 			return SelectionState.KIND_LABEL
 	return SelectionState.KIND_NONE
@@ -81,6 +83,8 @@ static func entity_title(entity: Dictionary) -> String:
 			return TranslationServer.translate("Unnamed structure")
 		"cable", "cable_route":
 			return TranslationServer.translate("Unnamed cable")
+		"drainage_node", "drainage_link":
+			return TranslationServer.translate("Unnamed drainage")
 	return TranslationServer.translate("Unnamed")
 
 

@@ -259,6 +259,7 @@ MESSAGES: Final[dict[str, str]] = {
     "gltf.structure_not_shown": "a structure that cannot be laid out is not written",
     "gltf.vegetation": "trees and shrubs are not written: the app draws them with models of its own",
     "gltf.cables": "cables and their routes are not written to a glTF file",
+    "gltf.drainage": "the drainage is not written to a glTF file",
     "gltf.labels": "place labels are not written to a glTF file",
     "gltf.no_terrain": "the project has no terrain in the range, so no ground is written",
     "gltf.no_materials": "the material table shared/materials.json is not in this checkout",
@@ -437,6 +438,42 @@ MESSAGES: Final[dict[str, str]] = {
     "cable.no_path": "the cable route has no piece on a design or on the ground",
     "cable.nothing_to_connect": "there is no object to connect: choose some, or a wider range",
     "cable.nothing_to_delete": "choose a cable route or a cable to delete",
+    # T-330: the drainage
+    "drainage.unknown": "the active variant has no drainage node or link with the id {id}",
+    "drainage.unknown_part": "there is no drainage part '{ref}'",
+    "drainage.unknown_node": "there is no drainage node with the id {id}",
+    "drainage.unknown_culvert": "the active variant has no culvert with the id {id}",
+    "drainage.no_track": "the active variant has no design with the id {id}",
+    "drainage.station_outside": (
+        "station {station:.3f} m lies outside the design ({start:.3f} m to {end:.3f} m)"
+    ),
+    "drainage.bad_kind": "'{kind}' is not a kind of drainage node or link",
+    "drainage.bad_level": "'{level}' is not a way to give the level '{name}'",
+    "drainage.no_ground": "no ground is known at the point to measure its depth from: put it beside a track",
+    "drainage.level_needs_track": "the level '{level}' needs a node on a track",
+    "drainage.bad_number": "the drainage value '{name}' is out of range",
+    "drainage.bad_name": "a name has at most {limit} characters and no control character",
+    "drainage.bad_course": "'{course}' is not a course this link can take: straight or along",
+    "drainage.bad_side": "'{side}' is not a side of the track: L or R",
+    "drainage.part_needed": "a {kind} needs a part",
+    "drainage.wrong_part": "a {kind} cannot take the part '{part}', which is a {form}",
+    "drainage.same_ends": "a link cannot start and end at the same node",
+    "drainage.same_station": "'{name}' would start and end at one station of its track",
+    "drainage.not_on_one_track": "'{name}' runs beside a track, so both its nodes must stand on that track",
+    "drainage.no_points": "a {kind} cannot run through points here: only a straight ditch or channel can",
+    "drainage.too_many_points": "a link has at most {limit} points",
+    "drainage.element_count": "one step adds 1 to {limit} nodes and links",
+    "drainage.id_taken": "the id {id} names more than one node",
+    "drainage.cannot_split": "'{name}' cannot be split: its levels are not known, or it is a culvert",
+    "drainage.off_the_link": "{at:.3f} m does not lie on '{name}', which is {length:.3f} m long",
+    "drainage.build_corridor": "build the corridor of '{track}' first: its sections hold the ditches",
+    "drainage.no_section_ditch": "the sections of '{track}' have no ditch",
+    "drainage.node_in_use": ("links use the node '{name}': delete them with it, or join the two into one"),
+    "drainage.cannot_join": (
+        "the links at '{name}' cannot be joined: it takes one that runs in and one of the same kind that "
+        "runs out"
+    ),
+    "drainage.nothing_to_delete": "choose a node or a link to delete",
     "camera_path.unknown": "no camera path has the id {id}",
     "camera_path.unknown_alignment": (
         "the camera path names the alignment {id}, which the variant does not hold"

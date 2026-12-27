@@ -1,0 +1,13 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: ditch_trapezoid
+title: Trapezoidal ditch
+description: An open ditch with a flat bottom, cut in the ground.
+form: ditch
+material: grass
+parameters:
+  bottom_width_m: 0.4
+  depth_m: 0.5
+  slope_left: 1.5
+  slope_right: 1.5

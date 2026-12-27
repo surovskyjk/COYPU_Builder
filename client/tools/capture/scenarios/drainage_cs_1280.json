@@ -1,0 +1,26 @@
+{
+  "project": "${COYPU_CAPTURE_SAMPLES}/scenario_1.coypub",
+  "resolution": [
+    1280,
+    800
+  ],
+  "ready_timeout_s": 600,
+  "shots": [
+    {
+      "name": "drainage_overview",
+      "camera": "orbit",
+      "settle_frames": 60,
+      "ui": "visible",
+      "preset": "engineering",
+      "time_s": 812.0,
+      "ribbon_tab": "model"
+    }
+  ],
+  "drainage": {
+    "design": "Track 1",
+    "station": 13292.0,
+    "view_distance_m": 110.0,
+    "pitch": 0.6
+  },
+  "locale": "cs"
+}

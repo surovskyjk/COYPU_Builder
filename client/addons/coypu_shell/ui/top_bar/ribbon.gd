@@ -69,6 +69,8 @@ const SECTIONS_GROUP := &"sections"
 const SYSTEMS_GROUP := &"systems"
 ## T-282: the cable routes, the cables and their wiring scheme, on the Equip tab before the systems.
 const CABLES_GROUP := &"cables"
+## T-330: the ditches, the pipes and the manholes, on the Model tab after the snap toggles.
+const DRAINAGE_GROUP := &"drainage"
 ## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
 const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
@@ -83,8 +85,8 @@ const IFC_GROUP := &"ifc"
 const SHEETS_GROUP := &"sheets"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
-	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
-	OUTPUT_GROUP, SHEETS_GROUP,
+	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, DRAINAGE_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP,
+	RUNS_GROUP, OUTPUT_GROUP, SHEETS_GROUP,
 	&"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
@@ -212,7 +214,7 @@ const WITHOUT_PROJECT: Array[StringName] = [
 ]
 ## The groups that hold controls instead of commands and need a project, as the commands above do.
 const PROJECT_GROUPS: Array[StringName] = [
-	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, JUNCTION_FAMILY_GROUP,
+	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, DRAINAGE_GROUP, JUNCTION_FAMILY_GROUP,
 ]
 const NO_PROJECT_ALPHA := 0.5
 
@@ -1345,6 +1347,7 @@ static func group_titles() -> Dictionary:
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		CABLES_GROUP: TranslationServer.translate("Cables"),
+		DRAINAGE_GROUP: TranslationServer.translate("Drainage"),
 		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
 		SHEETS_GROUP: TranslationServer.translate("Sheets", "ribbon group"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
