@@ -587,8 +587,19 @@ func test_confirm_close_discard_is_allowed_and_cancel_is_not() -> void:
 	_next_answer = &"cancel"
 	assert_bool(await files.confirm_close()).is_false()
 	assert_bool(files.is_busy()).is_false()
-	assert_array(_methods).is_equal(["project.close"])  # Don't save: the backend keeps no copy (T-326)
-	assert_bool(_params[0]["keep"]).is_false()
+	assert_array(_methods).is_empty()
+
+
+## The project is let go before the backend is stopped, whatever was asked (T-326): Don't save keeps nothing, and a change that came
+## while nothing was unsaved here is kept.
+func test_leaving_lets_the_project_go() -> void:
+	var files := _files()
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	_set_project(false, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	assert_array(_methods).is_equal(["project.close", "project.close"])
+	assert_array(_params.map(func(given: Dictionary) -> bool: return given["keep"])).is_equal([false, true])
 
 
 func test_confirm_close_saves_a_dirty_project_and_is_allowed_after_a_good_save() -> void:
@@ -726,9 +737,11 @@ func test_a_cancelled_close_request_neither_quits_nor_shuts_the_backend() -> voi
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(0)
 	assert_int(Backend.state()).is_equal(before)
+	assert_array(_methods).is_empty()
 	shell.project_files().set_prompt_override(func(_name: String) -> StringName: return &"discard")
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(1)
+	assert_array(_methods).is_equal(["project.close"])
 	main.free()
 
 

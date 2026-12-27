@@ -577,6 +577,7 @@ func wire_xr_first_use(group: XrRibbonGroup) -> void:
 		"show_view": func(view: Dictionary) -> void: XrRestart.show_view(view, _camera_manager, _playback),
 		"ready": is_scene_ready,
 		"restart": func(restart_args: PackedStringArray) -> void:
+			await _shell.project_files().leave_project()
 			OS.set_restart_on_exit(true, restart_args)
 			Backend.shutdown()
 			get_tree().quit(),
@@ -1530,6 +1531,7 @@ func _notification(what: int) -> void:
 func _close_requested() -> void:
 	if not await _shell.project_files().confirm_close():
 		return
+	await _shell.project_files().leave_project()
 	if _quit_seam.is_valid():
 		_quit_seam.call()
 		return
