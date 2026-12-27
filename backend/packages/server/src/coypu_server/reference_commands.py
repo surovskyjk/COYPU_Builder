@@ -33,6 +33,7 @@ from coypu_server import (
     reference_state,
     reference_steps,
     steps,
+    tile_caches,
 )
 from coypu_server.commands import CommandOutcome, command
 from coypu_server.context_import import taken_ids
@@ -374,7 +375,8 @@ async def handle_reference_reload(session: Session, params: dict[str, Any] | Non
                 reason = "" if state.reason is None else state.reason.message
                 raise keyed(MESSAGES, "reference.cannot_reload", name=name, reason=reason)
         if entry.available and all(state.state == OK for state in states.values()):
-            raise keyed(MESSAGES, "reference.nothing_to_reload", name=name)
+            if not tile_caches.drop_tiles(entry):  # a scan or a mesh is read again: a way out of a bad cache
+                raise keyed(MESSAGES, "reference.nothing_to_reload", name=name)
         paths = [reference_files.path_of(ctx, file)[0] for file in inputs]
         return ctx, [path for path in paths if path is not None]
 

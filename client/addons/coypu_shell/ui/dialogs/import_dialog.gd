@@ -46,6 +46,7 @@ const IMPORT_AS_CHOICES: Array[String] = ["", "terrain", "imagery", "buildings",
 ## placed at an insertion point the user gives (T-246).
 const NO_MAP_CONVERSION_KEY := "ifc.no_map_conversion"
 ## The largest coordinate of an insertion point, and the largest turn, as `coypu_model/sources.py` checks them.
+const PLACE_DELAY_SEC := 0.25
 const INSERTION_MAX_M := 1.0e8
 ## The up axis of a photogrammetric mesh (T-319): the format's own, or the one the user names.
 const UP_AXIS_CHOICES := [null, "Z", "Y"]
@@ -300,6 +301,9 @@ var _model_crs_note: Label
 var _insertion_row: Control
 var _up_axis: OptionButton  # T-319
 var _up_axis_row: Control
+var _place_turn := 0       # the latest question where the mesh lies: an older answer is not taken
+var _place_asked := false  # its answer is on the way
+var _place_problem := ""   # why these settings cannot place the mesh, or ""
 var _insertion: Array[NumberField] = []
 var _insertion_note: Label
 var _rotation_row: Control
@@ -989,12 +993,16 @@ func reason_for_step(step_number: int) -> String:
 				return tr("Keep at least one point class")
 			if (not _layer_checks.is_empty() and _checked_layer_names().is_empty()) or _no_dxf_layer():
 				return tr("Keep at least one layer")
+			if _kind == "reality_mesh" and not _place_problem.is_empty():
+				return _place_problem
 			if _needs_insertion() and not _insertion_given():
 				return tr("Enter the insertion point: the file has no map conversion, so the model is placed there") if _kind == "models" \
 						else tr("Enter the insertion point: nothing in the files says where the mesh lies")
 			var blocked := _number_reason()
 			if not blocked.is_empty():
 				return blocked
+			if _kind == "reality_mesh" and _place_asked:
+				return tr("Finding out where the mesh lies with these settings…")
 			if _clip.selected == CLIP_BBOX and not _bbox_is_valid():
 				return tr("Enter a box whose minimum is below its maximum")
 			if _station_range_active() and _station_from.value() >= _station_to.value():
@@ -1329,6 +1337,9 @@ func _refresh_reimport_state() -> void:
 ## Settings error of an earlier import.
 func _inspect() -> void:
 	_enter_step(STEP_INSPECT)
+	_place_turn += 1  # an answer for the files before is not taken
+	_place_asked = false
+	_place_problem = ""
 	_clear_settings_error()
 	var busy_text := tr("Inspecting the online source…") if not _provider_id.is_empty() else tr("Inspecting the files…")
 	_set_busy(true, busy_text)
@@ -1376,6 +1387,7 @@ func _inspect() -> void:
 		_settings["clip"] = (chosen_clip as Dictionary).duplicate(true)
 	_suggested_classes = _settings["point_classes"]
 	_populate_settings()
+	_ask_place()
 	_render_report()
 	_refresh_buttons()
 
@@ -2064,6 +2076,7 @@ func _on_horizontal_changed(code: String) -> void:
 	_refresh_bbox_prefill()
 	if _model_box.visible:
 		_refresh_insertion_note()
+	_ask_place()
 	_refresh_buttons()
 
 
@@ -2078,12 +2091,14 @@ func _on_order_selected(index: int) -> void:
 		return
 	_settings["coordinate_order"] = ORDER_CHOICES[index]
 	_dxf_preview.follow(_settings)
+	_ask_place()
 
 
 func _on_unit_changed(value: float) -> void:
 	if _populating:
 		return
 	_settings["linear_unit_m"] = value
+	_ask_place()
 
 
 ## The DXF options (T-183, Part C): the drawing's unit, the heights of a base map, and the block attributes that label a point or
@@ -2268,15 +2283,24 @@ func _populate_model() -> void:
 		_settings.erase("insertion_rotation_deg")
 		_rotation_row.visible = false
 		return
-	var placed := has_map_conversion(_report) if not mesh else _mesh_place_way() != "insertion"
+	var point: Variant = _settings.get("insertion_point")
+	for index in 3:
+		if point is Array:
+			_insertion[index].set_value(float(point[index]))
+		else:
+			_clear_number(_insertion[index])
+	_rotation.set_value(float(_settings.get("insertion_rotation_deg", 0.0)))
+	_model_crs_note.visible = true
+	if mesh:
+		_show_mesh_rows()
+		return
+	var placed := has_map_conversion(_report)
 	_model_crs_note.visible = placed
 	_insertion_row.visible = not placed
 	_rotation_row.visible = not placed
 	if placed:
 		var declared: Variant = _report.get("declared_crs")
-		if mesh:
-			_refresh_insertion_note()
-		elif declared != null:
+		if declared != null:
 			_model_crs_note.text = tr("Placed by the file's map conversion, in %s.") % String(declared)
 		else:
 			_model_crs_note.text = tr("Placed by the file's map conversion, whose coordinate system is not an EPSG code: choose it above.")
@@ -2286,17 +2310,57 @@ func _populate_model() -> void:
 	if _text_of(_settings, "horizontal_crs").is_empty() and not Session.crs().is_empty():
 		_settings["horizontal_crs"] = Session.crs()
 		_horizontal.set_code(Session.crs())
-	var point: Variant = _settings.get("insertion_point")
-	for index in 3:
-		if point is Array:
-			_insertion[index].set_value(float(point[index]))
-		else:
-			_clear_number(_insertion[index])
 	if not _settings.has("insertion_point"):
 		_settings["insertion_point"] = null
-	_rotation.set_value(float(_settings.get("insertion_rotation_deg", 0.0)))
 	_settings["insertion_rotation_deg"] = _rotation.value()
 	_refresh_insertion_note()
+
+
+## Shows the rows for the way these settings place the mesh. What was typed stays in the fields while they are hidden.
+func _show_mesh_rows() -> void:
+	var placed := _mesh_place_way() != "insertion"
+	_insertion_row.visible = not placed
+	_rotation_row.visible = not placed
+	if placed:
+		_settings.erase("insertion_point")
+		_settings.erase("insertion_rotation_deg")
+	else:
+		if _text_of(_settings, "horizontal_crs").is_empty() and not Session.crs().is_empty():
+			_settings["horizontal_crs"] = Session.crs()
+			_horizontal.set_code(Session.crs())
+		_settings["insertion_point"] = _insertion_point()
+		if _rotation.is_valid():
+			_settings["insertion_rotation_deg"] = _rotation.value()
+	_refresh_insertion_note()
+
+
+## Coroutine: asks the backend where the mesh lies with the settings as they stand, after a pause in the changes (T-319). It
+## computes nothing itself: the unit, the up axis, the order, the system and the insertion point all move the mesh, and a unit can
+## turn map coordinates into local ones, which need an insertion point.
+func _ask_place() -> void:
+	if _kind != "reality_mesh" or _populating or _report.is_empty():
+		return
+	_place_turn += 1
+	var turn := _place_turn
+	_place_asked = true
+	_refresh_buttons()
+	await wait.call(PLACE_DELAY_SEC)
+	if turn != _place_turn or not is_inside_tree():
+		return
+	var params := _inspect_params()
+	params["settings"] = _settings.duplicate(true)
+	var reply: IpcEnvelope = await requester.call("import.inspect", params)
+	if turn != _place_turn or not is_inside_tree():
+		return
+	_place_asked = false
+	_place_problem = "" if reply.type == "res" or _is_busy_reply(reply) else _error_sentence(_code_of(reply), _message_of(reply))
+	if reply.type == "res":
+		_report["place"] = reply.result.get("place")
+		_show_mesh_rows()
+	else:
+		_refresh_insertion_note()
+	_refresh_buttons()
+	_fit_later()
 
 
 ## Empties a number field: its text is gone and it holds no value until one is typed.
@@ -2309,7 +2373,8 @@ func _refresh_insertion_note() -> void:
 	var crs := _text_of(_settings, "horizontal_crs")
 	if _kind == "reality_mesh":
 		var place: Variant = _report.get("place")
-		_model_crs_note.text = mesh_place_text(place if place is Dictionary else {}, crs)
+		_model_crs_note.text = _place_problem if not _place_problem.is_empty() else mesh_place_text(place if place is Dictionary else {}, crs)
+		_model_crs_note.visible = not _model_crs_note.text.is_empty()
 		_insertion_note.text = tr("Where the mesh's origin goes, as east, north and height in %s. Nothing in the files says it.") % (crs if not crs.is_empty() else tr("the project's coordinate system"))
 		return
 	_insertion_note.text = tr("Where the model's origin goes, as east, north and height in %s. The file has no map conversion to place it.") % (crs if not crs.is_empty() else tr("the project's coordinate system"))
@@ -2337,6 +2402,8 @@ static func mesh_place_text(place: Dictionary, crs: String) -> String:
 	var at := TranslationServer.translate("E %s, N %s, height %s m") % [Fmt.number(float(point[0]), 3), Fmt.number(float(point[1]), 3), Fmt.number(float(point[2]), 3)]
 	if String(place.get("how", "")) == "offset":
 		return TranslationServer.translate("Placed by the offset file \"%s\": the mesh's origin goes to %s in %s.") % [String(place.get("file", "")), at, system]
+	if String(place.get("how", "")) == "insertion":
+		return TranslationServer.translate("Placed by the insertion point: the mesh's origin goes to %s in %s.") % [at, system]
 	return TranslationServer.translate("Placed by its own coordinates: the middle of the mesh is at %s in %s.") % [at, system]
 
 
@@ -2351,6 +2418,7 @@ func _on_up_axis_selected(index: int) -> void:
 		_settings.erase("up_axis")
 	else:
 		_settings["up_axis"] = UP_AXIS_CHOICES[index]
+	_ask_place()
 
 
 func up_axis_choice() -> OptionButton:
@@ -2365,10 +2433,16 @@ func _insertion_given() -> bool:
 	return true
 
 
+## The insertion point the fields hold, or null while one of them holds no number.
+func _insertion_point() -> Variant:
+	return [_insertion[0].value(), _insertion[1].value(), _insertion[2].value()] if _insertion_given() else null
+
+
 func _on_insertion_changed(_value: float) -> void:
 	if _populating:
 		return
-	_settings["insertion_point"] = [_insertion[0].value(), _insertion[1].value(), _insertion[2].value()] if _insertion_given() else null
+	_settings["insertion_point"] = _insertion_point()
+	_ask_place()
 	_refresh_buttons()
 
 
@@ -2381,6 +2455,7 @@ func _on_rotation_changed(value: float) -> void:
 	if _populating:
 		return
 	_settings["insertion_rotation_deg"] = value
+	_ask_place()
 
 
 ## The model rows of the settings page (T-246): the box, the three insertion fields (east, north, height), the rotation and the

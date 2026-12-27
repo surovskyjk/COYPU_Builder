@@ -17,7 +17,7 @@ import pytest
 from coypu_io_gis import jobs, tile_cache
 from coypu_io_gis.pointcloud import build, octree, query, register_pointcloud_readers, store
 from coypu_io_gis.sources.registry import reader_for
-from coypu_io_gis.sources.runner import run_import
+from coypu_io_gis.sources.runner import inspect_source, run_import
 from coypu_kernel import lrs
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import ProjectCRS
@@ -240,6 +240,39 @@ def test_a_text_file_of_points(tmp_path, text, xyz, rgb, intensity):
     assert bool(cloud.colour) == (rgb is not None)
     if rgb is not None:
         assert list(colour[order, 0]) == rgb
+
+
+_COMMA_LINES = "740000,5\t1040000,25\t200,125\n740001,5\t1040001,25\t201,5\n"
+
+
+@pytest.mark.parametrize("text", [_COMMA_LINES, _COMMA_LINES.replace("\t", "  "), "Y X Z\n" + _COMMA_LINES])
+def test_decimal_commas_beside_tabs_and_blanks_are_decimals(tmp_path, text):
+    path = tmp_path / "points.xyz"
+    path.write_bytes(text.encode())
+    _outcome, cloud = imported(path)
+    held = store.CACHE.opened(cloud.key)
+    xyz, _attributes, colours = every_point(held)
+    assert xyz[in_order(xyz)] == pytest.approx(
+        np.array([[-740_000.5, -1_040_000.25, 200.125], [-740_001.5, -1_040_001.25, 201.5]]), abs=1e-3
+    )
+    assert colours is None or not np.asarray(colours).any(), "no part of a coordinate is a colour"
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("740000,5 1040000,25 200\n", 1),  # x with decimals and a height without, or four columns
+        ("740000,5 1040000,25 200,5\n740000 1040000 200\n", 2),
+        ("1,2 3,4 5.5\n", 1),
+    ],
+)
+def test_commas_that_can_be_read_in_two_ways_are_refused(tmp_path, text, line):
+    path = tmp_path / "points.xyz"
+    path.write_bytes(text.encode())
+    for run in (lambda: imported(path), lambda: inspect_source(path, kind=SourceKind.POINTCLOUD)):
+        with pytest.raises(MessageError) as refusal:
+            run()
+        assert (refusal.value.key, refusal.value.message_args["line"]) == ("pointcloud.decimal_comma", line)
 
 
 def test_a_text_file_is_read_in_blocks_and_a_bad_line_is_named(tmp_path, monkeypatch):

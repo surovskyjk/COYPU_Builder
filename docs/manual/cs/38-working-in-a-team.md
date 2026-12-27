@@ -39,7 +39,7 @@ Text pod ní popisuje, kde leží soubory vybraného zdroje, kdo další je uvid
 |---|---|
 | **Vložit do projektu** | Zkopíruje soubory do souboru projektu. |
 | **Připojit odkazem…** | Zapíše vložené soubory do složky a připojí je. Složka je `<projekt>_files` vedle projektu, pokud nezvolíte jinou. |
-| **Načíst znovu** | Načte změněný soubor znovu se stejným nastavením a vypíše, co se změnilo. `Ctrl+Z` to vrátí. |
+| **Načíst znovu** | Načte změněný soubor znovu se stejným nastavením a vypíše, co se změnilo. Mračno bodů a fotogrammetrický model přitom znovu připraví k zobrazení, i když se soubor nezměnil. `Ctrl+Z` to vrátí. |
 | **Vyhledat…** | Najde přesunutý soubor. Vyberte soubor, nebo složku k prohledání; přijme se jen soubor se stejným obsahem, i když má jiný název. |
 | **Zobrazit ve složce** | Otevře správce souborů ve složce, kde soubor leží. |
 | **Podrobnosti…** | Kód dokumentu, revize, status, vhodnost, profese, autor a poznámka. Všechny údaje jsou nepovinné. |

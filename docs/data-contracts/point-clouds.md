@@ -15,8 +15,9 @@ and class filter as every source. Without a chosen kind a LAS file is still read
 | `las-cloud` | `.las`, `.laz`, every version and point format `laspy` reads | coordinates, colour, intensity, classification |
 | `text-cloud` | `.xyz`, `.txt`, `.pts`, `.asc`, `.csv` | `x y z`, `x y z i`, `x y z r g b` or `x y z i r g b`, the same in every line |
 
-In a text file, spaces, tabs, commas or semicolons part the columns; with semicolons a comma is a decimal comma. A line
-that starts with `#` or `//` is skipped, as is a first line that is a heading or a lone number of points. A colour runs to
+In a text file, spaces, tabs, commas or semicolons part the columns, the same in the whole file. The first lines (up to
+64 KB) decide it together: with semicolons a comma is a decimal comma; beside blanks it is one when every number of every
+line has it, and otherwise the file is refused, since it could be read in two ways. A line that starts with `#` or `//` is skipped, as is a first line that is a heading or a lone number of points. A colour runs to
 255, to 65535 or to 1, an intensity to 65535, to 1 or from -2048 to 2047; the first block of the file decides which.
 
 **Every point within the clip and the chosen classes is kept.** Nothing is thinned.
@@ -60,6 +61,8 @@ count, offset or size a file states is checked against the file before memory is
 | a coordinate that is not a number | `pointcloud.bad_numbers`, `pointcloud.not_finite` |
 | a file cut short, or damaged | `pointcloud.cut`, `pointcloud.damaged` |
 | a line that is not a point, with its number | `pointcloud.bad_line` |
+| commas beside blanks that can be read in two ways, with the line | `pointcloud.decimal_comma` |
+| a file that changes while it is read | `pointcloud.changed` |
 | a cloud more than 200 km from end to end | `pointcloud.too_wide` |
 | too little free disk space for the tiles | `pointcloud.no_space` |
 

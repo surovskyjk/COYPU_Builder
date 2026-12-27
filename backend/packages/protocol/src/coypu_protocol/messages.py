@@ -526,12 +526,13 @@ class ImportSettingsDTO(msgspec.Struct, frozen=True):
 
 
 class SourcePlaceDTO(msgspec.Struct, frozen=True):
-    """How a photogrammetric mesh is placed (T-319), and where, in the file's coordinates."""
+    """How a photogrammetric mesh is placed (T-319), and where: east, north and height in the horizontal
+    system of the request's `settings`, or without them in the file's own coordinates."""
 
     how: (
         str  # "offset": by the file `file` beside it; "own": by its coordinates; "insertion": by the settings
     )
-    # the mesh's origin for an offset, its middle for its own coordinates; null for an insertion
+    # the mesh's origin, or its middle for its own coordinates; null for an insertion without a point yet
     point: tuple[float, float, float] | None = None
     file: str | None = None
 
@@ -545,6 +546,8 @@ class ImportInspectParams(msgspec.Struct, frozen=True):
     # "terrain" | "imagery" | ...: with no format_id, only that kind's readers are tried. With `provider`, the
     # kind the estimate is for; None estimates each kind the provider supplies (T-154).
     kind: str | None = None
+    # the import's settings as they stand: a photogrammetric mesh's `place` follows them (T-319)
+    settings: ImportSettingsDTO | None = None
     job_id: JobId | None = None  # names the request for `job.cancel` and `job.progress` (T-163)
 
 

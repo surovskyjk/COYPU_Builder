@@ -3078,6 +3078,10 @@ async def handle_import_inspect(session: Session, params: dict[str, Any] | None)
         if kind is None:
             _refuse_alignments_only(paths, report)
         _refuse_unholdable(paths, reader.suffixes)  # the dialog refuses at its first step (re-review item 5)
+        crs = None if session.project is None else session.project.crs
+        if req.settings is not None and report.place is not None and crs is not None:  # T-319
+            place = await _offload(session, reader.placed, paths[0], _settings_from_dto(req.settings), crs)
+            report = replace(report, place=place)
         result = _inspect_result(report, product_hints(paths, report.kind))
         size, storage = await _offload(session, reference_imports.size_and_storage, paths, reader.format_id)
         result = msgspec.structs.replace(result, bytes=size, storage=storage)

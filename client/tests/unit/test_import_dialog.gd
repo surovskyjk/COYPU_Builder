@@ -3213,6 +3213,68 @@ func test_a_mesh_in_map_coordinates_says_where_its_middle_is_in_the_system_chose
 	assert_str(dialog.model_crs_note().text).contains("the coordinate system chosen above").contains(Fmt.number(-740020.0, 3))
 
 
+func test_the_place_of_a_mesh_follows_the_unit_the_up_axis_and_the_system() -> void:
+	var made := await _mesh_dialog({"how": "own", "point": [150000.0, 100000.0, 0.0], "file": null}, "EPSG:5514")
+	var backend: FakeBackend = made[0]
+	var dialog: ImportDialog = made[1]
+	assert_bool(dialog.insertion_row().visible).is_false()
+	var asked := backend.count("import.inspect")
+	# a unit that makes it a local mesh: the insertion fields come, and Import waits for them
+	backend.reply("import.inspect", [_res({"place": {"how": "insertion", "point": null, "file": null}})])
+	dialog.unit_field().set_value(0.001)
+	dialog.unit_field().value_edited.emit(0.001)
+	var params: Dictionary = backend.params_of("import.inspect")[-1]
+	assert_int(backend.count("import.inspect")).is_equal(asked + 1)
+	assert_float(float((params["settings"] as Dictionary)["linear_unit_m"])).is_equal_approx(0.001, 1e-12)
+	assert_bool(dialog.insertion_row().visible).is_true()
+	_assert_disabled_with_reason(dialog, "Enter the insertion point: nothing in the files says where the mesh lies")
+	backend.reply("import.inspect", [_res({"place": {"how": "insertion", "point": [-740000.0, -1040000.0, 200.0], "file": null}})])
+	for index in 3:
+		_type(dialog.insertion_fields()[index], ["740000", "1040000", "200"][index])
+	assert_str(dialog.model_crs_note().text).is_equal("Placed by the insertion point: the mesh's origin goes to E %s, N %s, height %s m in EPSG:5514." % [
+		Fmt.number(-740000.0, 3), Fmt.number(-1040000.0, 3), Fmt.number(200.0, 3)])
+	assert_bool(dialog.primary_button().disabled).is_false()
+	# another up axis: the point is worked out again; what was typed stays while the fields are hidden
+	backend.reply("import.inspect", [_res({"place": {"how": "own", "point": [1.0, 2.0, 3.0], "file": null}})])
+	dialog.up_axis_choice().select(2)
+	dialog.up_axis_choice().item_selected.emit(2)
+	assert_str(String((backend.params_of("import.inspect")[-1] as Dictionary)["settings"]["up_axis"])).is_equal("Y")
+	assert_bool(dialog.insertion_row().visible).is_false()
+	assert_str(dialog.model_crs_note().text).contains(Fmt.number(3.0, 3))
+	backend.reply("import.inspect", [_res({"place": {"how": "insertion", "point": null, "file": null}})])
+	dialog.up_axis_choice().select(0)
+	dialog.up_axis_choice().item_selected.emit(0)
+	assert_bool(dialog.insertion_row().visible).is_true()
+	assert_float(dialog.insertion_fields()[1].value()).is_equal_approx(1040000.0, 1e-9)
+
+
+func test_settings_that_cannot_place_a_mesh_block_the_import_with_the_reason() -> void:
+	var made := await _mesh_dialog({"how": "offset", "point": [-740000.5, -1040000.25, 210.0], "file": "metadata.xml"}, "EPSG:5514")
+	var dialog: ImportDialog = made[1]
+	(made[0] as FakeBackend).reply("import.inspect", [_envelope("err", {"code": "E_BAD_PARAMS", "message": "choose the other system"}, {})])
+	dialog.horizontal_picker().set_code("EPSG:32633")
+	dialog.horizontal_picker().code_changed.emit("EPSG:32633")
+	assert_bool(dialog.primary_button().disabled).is_true()
+	assert_str(dialog.primary_button().tooltip_text).contains("choose the other system")
+	assert_str(dialog.model_crs_note().text).contains("choose the other system")
+
+
+func test_only_the_last_answer_about_the_place_is_taken() -> void:
+	var made := await _mesh_dialog({"how": "own", "point": [1.0, 2.0, 3.0], "file": null}, "EPSG:5514")
+	var backend: FakeBackend = made[0]
+	var dialog: ImportDialog = made[1]
+	var gate := Tick.new()
+	backend.gates["import.inspect"] = gate
+	backend.reply("import.inspect", [_res({"place": {"how": "own", "point": [7.0, 7.0, 7.0], "file": null}}),
+		_res({"place": {"how": "own", "point": [8.0, 8.0, 8.0], "file": null}})])
+	dialog.unit_field().value_edited.emit(2.0)
+	_assert_disabled_with_reason(dialog, "Finding out where the mesh lies with these settings…")
+	dialog.unit_field().value_edited.emit(3.0)
+	gate.fired.emit()
+	assert_str(dialog.model_crs_note().text).contains(Fmt.number(8.0, 3))
+	assert_bool(dialog.primary_button().disabled).is_false()
+
+
 func test_a_mesh_without_a_place_needs_an_insertion_point_and_takes_the_up_axis() -> void:
 	var made := await _mesh_dialog({"how": "insertion", "point": null, "file": null})
 	var dialog: ImportDialog = made[1]

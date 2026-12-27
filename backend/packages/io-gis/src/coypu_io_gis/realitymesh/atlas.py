@@ -31,6 +31,7 @@ PAD_PX = 2  # around each piece, so that the smaller pictures of the graphics ca
 SWATCH_PX = 4  # a colour without a picture
 JPEG_QUALITY = 88
 MAX_HALVINGS = 16
+MAX_REPEATS = 64
 
 
 def picture_bytes(picture: Picture) -> bytes:
@@ -226,6 +227,20 @@ class _Pieces:
                 self.repeats[members[0]] = bool(self.repeats[members].any())
 
 
+def _flattened(pieces: _Pieces, table: Sequence[Look], pictures: Pictures) -> list[Look]:
+    """The looks with a plain colour for each picture that a piece repeats more than `MAX_REPEATS` times, or
+    for every picture used when none does: too many pieces then fill the tile's picture."""
+    spans = (pieces.high - pieces.low).max(axis=1)
+    used = np.unique(pieces.picture[pieces.picture >= 0])
+    wide = np.unique(pieces.picture[(pieces.picture >= 0) & (spans > MAX_REPEATS)])
+    flat = set((wide if len(wide) else used).tolist())
+    colours = {}
+    for picture in flat:
+        mean = pictures.at(picture, MAX_HALVINGS - 1).reshape(-1, 3).mean(axis=0)
+        colours[picture] = tuple(round(float(part)) for part in mean)
+    return [look if look.picture not in flat else Look(None, colours[look.picture]) for look in table]
+
+
 def compose(
     uvs: np.ndarray,
     charts: np.ndarray,
@@ -249,8 +264,8 @@ def compose(
         placed = _packed(spans[:, 0], spans[:, 1], side)
         if placed is not None:
             break
-    else:
-        raise ValueError  # unreachable: each is a few pixels by now, and no tile has so many
+    else:  # a picture repeated thousands of times: from there it is its mean colour
+        return compose(uvs, charts, looks, _flattened(pieces, table, pictures), pictures, limit_px)
     lefts, tops, width, height = placed
     pixels = np.zeros((height, width, 3), dtype=np.uint8)
     for at in np.argsort(picture, kind="stable").tolist():  # picture by picture, so each is decoded once
