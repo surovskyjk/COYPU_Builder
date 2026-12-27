@@ -97,6 +97,10 @@ holds the names and their default sizes. All are optional.
 | `fastening_height` | the height between the rail seat and the rail's foot; the type's own when absent |
 | `rail_height`, `rail_head_width`, `rail_foot_width` | a length each; the profile's own when absent or not above 0 |
 
+The ballast drawn under the track follows the section too (T-290): `ballast_shoulder` (from the sleeper's end) or
+`ballast_crown` (the half width from the axis), and `ballast_run` or `ballast_slope` for its sides. `track-mesh.md` gives the
+rule, and says how the second track of a double section takes the section's types.
+
 A type name is a constant in every expression of a section, so it is written like any parameter's value
 (`sleeper_type: timber`), a region overrides it like any other, and it may stand in an `if`. A file or an override
 that gives one of the three type parameters anything but one of its names is refused with the names it takes

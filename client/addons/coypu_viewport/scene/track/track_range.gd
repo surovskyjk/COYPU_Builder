@@ -31,6 +31,8 @@ var rail_height_m := 0.0
 var rail_head_width_m := 0.0
 var rail_foot_width_m := 0.0
 var rail_centre_m := 0.0
+var ballast_half_width_m := 0.0
+var ballast_run := 0.0
 
 
 static func from_wire(entry: Dictionary) -> TrackRange:
@@ -50,6 +52,8 @@ static func from_wire(entry: Dictionary) -> TrackRange:
 	made.rail_height_m = float(entry.get("rail_height_m", 0.0))
 	made.rail_foot_width_m = float(entry.get("rail_foot_width_m", 0.0))
 	made.rail_centre_m = float(entry.get("rail_centre_m", 0.0))
+	made.ballast_half_width_m = float(entry.get("ballast_half_width_m", 0.0))
+	made.ballast_run = float(entry.get("ballast_run", 0.0))
 	return made
 
 
@@ -81,9 +85,10 @@ func key() -> String:
 			fastening_height_m, rail_height_m, rail_foot_width_m, rail_centre_m]
 
 
-## What the rails' mesh depends on.
+## What the rails' and the ballast's meshes depend on.
 func rail_key() -> String:
-	return "%s|%.4f|%.4f|%.4f" % [rail_profile, rail_height_m, rail_head_width_m, rail_foot_width_m]
+	return "%s|%.4f|%.4f|%.4f|%.4f|%.4f" % [rail_profile, rail_height_m, rail_head_width_m, rail_foot_width_m, ballast_half_width_m,
+			ballast_run]
 
 
 ## The rail seats of one sleeper, each `(x across the track, z along it)`. The Y sleeper has one on its stem and one on each arm, and

@@ -324,7 +324,16 @@ for a link whose station range leaves its design.
   - `vertices_0`, `normals_0` and `uvs_0`, which are float32, tile-local and in Godot axes; `uvs_0[:, 1]` is
     the main track's station;
   - `indices_0` (`<i4`), wound clockwise;
-  - `material_0` (`<u2`).
+  - `material_0` (`<u2`);
+  - `seats_0` (T-290), 10 float32 for each fastening: the seat on the bearer's top under the rail's axis, tile-local;
+    the unit direction across the rail; the up direction; and 1 for a fastening on both sides of the rail, 0 for one on
+    the side the direction points to.
+
+  The reply's `track` is the main track's `TrackRangeDTO` at the junction, its rail's head and foot those the junction is
+  drawn with. A bearer has a seat for each running rail it lies under. A side of a rail with another rail nearer than
+  two fastenings need has none, and a rail with no free side has no seat; a check rail has none of its own. A
+  junction on a track without sleepers (in paving) has no bearers in the mesh; the IFC export and the quantities
+  keep them.
 
   A flagged junction is refused with its key.
 - **`alignment.track_mesh`** leaves out a design's rails inside the extents of the junctions on it. A generated

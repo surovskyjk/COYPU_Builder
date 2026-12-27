@@ -1,6 +1,9 @@
 """The track's kinds and sizes along a design (T-279): sleeper types, fastening types and rail profiles, and
 the ranges of stations that carry them.
 
+The ballast bed drawn under a range (T-290) reaches past its sleepers' ends by the shoulder of the section's
+own track component (`ballast_half_width`), and a street track, grooved rails with no sleepers, has none.
+
 The types are generic, with round sizes that belong to no maker and no standard. A section names its own with
 three plain parameters, `sleeper_type`, `fastening_type` and `rail_profile`, whose values are the names below;
 they are constants of every expression of a section (`TYPE_VALUES`), so a region overrides them as it
@@ -112,6 +115,21 @@ SIZE_PARAMETERS: Final = (
 (`fastening_height`: below 0) is not used."""
 
 
+BALLAST_SHOULDER: Final = "ballast_shoulder"
+"""A section's ballast shoulder (m): how far the bed's top reaches past a sleeper's end."""
+BALLAST_CROWN: Final = "ballast_crown"
+"""A section's ballast crown (m): its bed's half width at the top, from the track's axis."""
+BALLAST_RUN: Final = "ballast_run"
+"""The horizontal run of the bed's side for each metre down."""
+BALLAST_SLOPE: Final = "ballast_slope"
+"""The same side as a slope, `1:run`."""
+DEFAULT_SHOULDER_M: Final = 0.2
+"""The shoulder of a track whose section names none. Two tracks 3 m apart then have beds that meet and do not
+overlap."""
+DEFAULT_BALLAST_RUN: Final = 1.5
+GROOVED: Final = "rail_grooved"
+
+
 def type_options(parameter: str) -> tuple[str, ...]:
     """The names a type parameter takes, `none` last where it is one of them."""
     _base, names = _GROUPS[parameter]
@@ -153,10 +171,25 @@ class TrackRange:
     rail_foot_width_m: float
     explicit: bool = False
     grid_start: float = 0.0
+    ballast_shoulder_m: float = DEFAULT_SHOULDER_M
+    ballast_run: float = DEFAULT_BALLAST_RUN
 
     @property
     def has_sleepers(self) -> bool:
         return self.sleeper_type != NONE and self.spacing_m > 0.0
+
+    @property
+    def has_ballast(self) -> bool:
+        """Whether the track lies on a ballast bed: a street track, grooved rails with no sleepers, does
+        not."""
+        return self.has_sleepers or self.rail_profile != GROOVED
+
+    @property
+    def ballast_half_width_m(self) -> float:
+        """The bed's half width at its top: half the sleeper's length and the shoulder. A track with no
+        sleepers has the bed of the longest sleeper a type gives."""
+        length = self.sleeper_length_m if self.has_sleepers else SLEEPER_LENGTH_M
+        return length / 2.0 + self.ballast_shoulder_m
 
     @property
     def seat_depth_m(self) -> float:
@@ -171,15 +204,17 @@ class TrackRange:
         return self.seat_depth_m + self.sleeper_height_m / 2.0 if self.explicit else SLEEPER_DROP_M
 
     @property
-    def rail_key(self) -> tuple[str, float, float, float, float]:
-        """What the rails' mesh depends on: two ranges with one key are swept as one tube. The fastening's
-        height moves the ballast's top."""
+    def rail_key(self) -> tuple[str, float, float, float, float, float, float]:
+        """What the track's mesh depends on: two ranges with one key are swept as one tube. The fastening's
+        height moves the ballast's top; a half width of 0 is a track with no bed."""
         return (
             self.rail_profile,
             self.rail_height_m,
             self.rail_head_width_m,
             self.rail_foot_width_m,
             self.fastening_height_m,
+            self.ballast_half_width_m if self.has_ballast else 0.0,
+            self.ballast_run,
         )
 
 
@@ -212,14 +247,33 @@ def default_range(station_from: float, station_to: float, mode: str) -> TrackRan
     )
 
 
+def _bed(parameters: Mapping[str, float], sleeper_length_m: float) -> dict[str, float]:
+    """The ballast shoulder and side run a section's parameters give, by the names of `TrackRange`; empty for
+    what it does not name. A crown narrower than the sleeper leaves no shoulder, and never cuts the sleeper's
+    end off."""
+    found = {}
+    crown, shoulder = parameters.get(BALLAST_CROWN), parameters.get(BALLAST_SHOULDER)
+    if shoulder is not None and shoulder >= 0.0:
+        found["ballast_shoulder_m"] = float(shoulder)
+    elif crown is not None and crown > 0.0:
+        found["ballast_shoulder_m"] = max(float(crown) - sleeper_length_m / 2.0, 0.0)
+    run, slope = parameters.get(BALLAST_RUN), parameters.get(BALLAST_SLOPE)
+    if run is not None and run > 0.0:
+        found["ballast_run"] = float(run)
+    elif slope is not None and slope > 0.0:
+        found["ballast_run"] = 1.0 / float(slope)
+    return found
+
+
 def section_range(
     station_from: float, station_to: float, mode: str, parameters: Mapping[str, float]
 ) -> TrackRange:
     """The track of a region from its section's parameters (their SI values): the types it names, else its
     mode's; then each size it names, else its type's own. A section that names none of them gives the mode's
-    default."""
+    default, on the section's own ballast bed."""
     if not any(name in parameters for name in (*TYPE_PARAMETERS, *SIZE_PARAMETERS)):
-        return default_range(station_from, station_to, mode)
+        plain = default_range(station_from, station_to, mode)
+        return replace(plain, **_bed(parameters, plain.sleeper_length_m))
     defaults = _DEFAULTS.get(mode, _DEFAULTS[HEAVY_RAIL])
 
     def named(parameter: str, default: str) -> str:
@@ -236,11 +290,12 @@ def section_range(
     rail = named(RAIL_PROFILE, defaults[2])
     body, profile = SLEEPER_TYPES[sleeper], RAIL_PROFILES[rail]
     height = parameters.get("fastening_height")
+    length = body.length_m if sleeper == NONE else size("sleeper_length", body.length_m)
     return TrackRange(
         station_from=station_from,
         station_to=station_to,
         sleeper_type=sleeper,
-        sleeper_length_m=body.length_m if sleeper == NONE else size("sleeper_length", body.length_m),
+        sleeper_length_m=length,
         sleeper_width_m=body.width_m if sleeper == NONE else size("sleeper_width", body.width_m),
         sleeper_height_m=body.height_m if sleeper == NONE else size("sleeper_height", body.height_m),
         spacing_m=body.spacing_m if sleeper == NONE else size("sleeper_spacing", body.spacing_m),
@@ -253,6 +308,7 @@ def section_range(
         rail_head_width_m=size("rail_head_width", profile.head_width_m),
         rail_foot_width_m=size("rail_foot_width", profile.foot_width_m),
         explicit=True,
+        **_bed(parameters, SLEEPER_LENGTH_M if sleeper == NONE else length),
     )
 
 

@@ -87,6 +87,8 @@ var _mode_source := Callable()
 static var _budget_frame := -1
 static var _budget_used_usec := 0
 static var _last_charge_usec := 0
+# The ids of the alignments seen so far: a change names a removed one after the project has forgotten it.
+static var _known_alignments := {}
 
 
 func _ready() -> void:
@@ -306,7 +308,8 @@ func follow_sections() -> void:
 func _on_document_changed(change: Dictionary) -> void:
 	if _table == null or not draws_track() or not (change.get("spans", []) as Array).is_empty():
 		return
-	if not bool(change.get("full", false)) and not (change.get("changed", []) as Array).has(_alignment_id):
+	if not bool(change.get("full", false)) and not (change.get("changed", []) as Array).has(_alignment_id) \
+			and not names_an_alignment(change):
 		return
 	var id := _alignment_id
 	var generation := _build_generation
@@ -317,6 +320,21 @@ func _on_document_changed(change: Dictionary) -> void:
 		return
 	Session.drop_track_mesh(id)
 	await build(id, _table)
+
+
+## Whether `change` names an alignment of the project and moves none: another design's section may carry this track as its second one
+## (T-290), so its types may be others now.
+static func names_an_alignment(change: Dictionary) -> bool:
+	_note_alignments()
+	if not (change.get("spans", []) as Array).is_empty():
+		return false
+	var named: Array = (change.get("changed", []) as Array) + (change.get("removed", []) as Array)
+	return named.any(func(entity: Variant) -> bool: return _known_alignments.has(String(entity)))
+
+
+static func _note_alignments() -> void:
+	for entry in Session.alignments():
+		_known_alignments[String(entry.get("alignment_id", ""))] = true
 
 
 ## Whether two lists of ranges draw the same track: the same types and sizes over the same stations.
@@ -339,6 +357,7 @@ static func same_track(a: Array[TrackRange], b: Array[TrackRange]) -> bool:
 ## or [method clear] supersedes this one: it sends nothing more and builds no reply that arrives after.
 func build(alignment_id: String, table: AlignmentTable, chunk_length_m: float = CHUNK_LENGTH_M) -> void:
 	_building += 1
+	_note_alignments()
 	await _build(alignment_id, table, chunk_length_m)
 	_building -= 1
 
