@@ -540,6 +540,9 @@ static func shortcut_text(action: String) -> String:
 
 
 func _init() -> void:
+	# Every text of the ribbon is translated where it is set. Godot would translate it once more, and in Czech the caption
+	# "Import" is also the English word whose translation is "Importovat" (T-315).
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	theme_type_variation = &"RibbonBar"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 

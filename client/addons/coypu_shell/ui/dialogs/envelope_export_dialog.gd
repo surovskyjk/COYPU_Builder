@@ -274,7 +274,7 @@ func prepare(alignments: Array[Dictionary]) -> void:
 	_alignment_choice.add_item(tr("All alignments"))
 	_alignment_choice.set_item_metadata(0, "")
 	for entry in alignments:
-		_alignment_choice.add_item(String(entry.get("name", tr("Alignment"))))
+		DataText.add_item(_alignment_choice, String(entry.get("name", tr("Alignment"))))
 		_alignment_choice.set_item_metadata(_alignment_choice.item_count - 1, String(entry.get("alignment_id", "")))
 	var several := alignments.size() > 1
 	for control in _alignment_row:

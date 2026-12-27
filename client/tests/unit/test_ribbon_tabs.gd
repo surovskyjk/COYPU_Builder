@@ -65,6 +65,19 @@ func test_the_checks_group_is_the_review_tab_after_construct_and_comes_with_it()
 	assert_object(bare.checks_group()).append_failure_message("a rebuild without Review kept the old Checks group").is_null()
 
 
+## T-315: a text of the ribbon is translated once. The Czech caption "Import" is an English word of the catalogue too, and a
+## second translation made it "Importovat".
+func test_a_caption_is_not_translated_twice() -> void:
+	TranslationServer.set_locale("cs")
+	var ribbon: Ribbon = auto_free(Ribbon.new())
+	add_child(ribbon)
+	var shown := PackedStringArray()
+	for caption: Label in ribbon.find_children("Caption", "Label", true, false):
+		shown.append(caption.atr(caption.text))
+	TranslationServer.set_locale("en")
+	assert_array(Array(shown)).contains(["Import"]).not_contains(["Importovat"])
+
+
 ## Integration 7: the compact (Sandbox) ribbon shows the camera toggles as icons with their names in the tooltips, so Home keeps
 ## inside 1280 px beside the Review header; the docked ribbon keeps their names.
 func test_the_compact_ribbon_shows_the_camera_toggles_as_icons_named_in_their_tooltips() -> void:

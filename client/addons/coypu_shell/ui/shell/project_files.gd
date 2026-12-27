@@ -650,7 +650,7 @@ func _pick_alignment(alignments: Array) -> String:
 		return String(replaced)
 	_alignment_choice.clear()
 	for entry: Dictionary in alignments:
-		_alignment_choice.add_item(String(entry.get("name", entry.get("alignment_id", ""))))
+		DataText.add_item(_alignment_choice, String(entry.get("name", entry.get("alignment_id", ""))))
 	_alignment_choice.select(0)
 	var state := {"done": false, "ok": false}
 	var on_ok := func() -> void:

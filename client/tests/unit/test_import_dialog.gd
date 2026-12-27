@@ -1564,6 +1564,25 @@ static func _source(source_id: String, source_name: String, attribution: String,
 	}
 
 
+## T-315: a source's description comes with its key, and the catalogue gives it in the app's language. One without a key keeps
+## its English.
+func test_an_online_source_is_described_in_czech() -> void:
+	var formats := _online_formats()
+	formats.result["providers"][0]["description_key"] = "source.about_dmr5g"
+	var backend := _backend()
+	backend.reply("import.formats", [formats])
+	TranslationServer.set_locale("cs")
+	var dialog := _dialog(backend)
+	dialog.prepare(_one_alignment(0.0, 1000.0))
+	dialog.show_online_sources()
+	var shown := PackedStringArray()
+	for label: Label in dialog.provider_scroll().find_children("*", "Label", true, false):
+		shown.append(label.text)
+	TranslationServer.set_locale("en")
+	assert_str("|".join(shown)).contains("Výškové body holého terénu")
+	assert_str("|".join(shown)).not_contains("Bare-ground").contains("Orthophoto sheets, one map sheet at a time.")
+
+
 func test_online_source_sets_kind_and_default_query() -> void:
 	var backend := _online_backend()
 	backend.reply("import.inspect", [_provider_report("las", "terrain", {"sheets": 2, "bytes": 1500000}, [])])

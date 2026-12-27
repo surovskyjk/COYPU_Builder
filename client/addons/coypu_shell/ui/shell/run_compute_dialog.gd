@@ -276,7 +276,7 @@ func prepare(alignment_id: String, scenarios: Dictionary) -> void:
 	_alignment_id = alignment_id
 	_scenarios = scenarios
 	_show_error("")
-	_alignment.text = _alignment_name(alignment_id) if not alignment_id.is_empty() else tr("Select an alignment to compute its runs.")
+	DataText.show(_alignment, _alignment_name(alignment_id) if not alignment_id.is_empty() else tr("Select an alignment to compute its runs."))
 	for box in _vehicle_boxes:
 		_vehicle_list.remove_child(box)
 		box.queue_free()

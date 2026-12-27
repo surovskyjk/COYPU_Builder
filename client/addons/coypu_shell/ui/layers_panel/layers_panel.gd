@@ -1027,7 +1027,7 @@ func set_label_rows(rows: Array[Dictionary]) -> void:
 
 func _add_label(group: TreeItem, label_row: Dictionary) -> void:
 	var item := _tree.create_item(group)
-	item.set_text(0, String(label_row.get("text", "")))
+	DataText.set_cell(item, 0, String(label_row.get("text", "")))
 	item.set_metadata(0, {"kind": ROW_LABEL, "id": String(label_row.get("id", ""))})
 	item.set_selectable(0, true)
 	_badge(item, String(label_row.get("tooltip", "")))
@@ -1049,7 +1049,7 @@ func set_leg_names(names: Dictionary) -> void:
 ## tooltip says why.
 func _add_junction(group: TreeItem, junction_row: Dictionary, group_hidden: bool) -> void:
 	var item := _tree.create_item(group)
-	item.set_text(0, String(junction_row.get("text", "")))
+	DataText.set_cell(item, 0, String(junction_row.get("text", "")))
 	item.set_metadata(0, {"kind": ROW_JUNCTION, "id": String(junction_row.get("id", ""))})
 	item.set_selectable(0, true)
 	item.set_tooltip_text(0, String(junction_row.get("tooltip", "")))
@@ -1079,7 +1079,7 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, group_hidden: bool) 
 	var leg_name := String(_leg_names.get(String(alignment.get("alignment_id", "")), ""))
 	if not leg_name.is_empty():
 		text = leg_name  # T-264: a junction's leg, by its junction and role
-	item.set_text(0, text)
+	DataText.set_cell(item, 0, text)
 	item.set_metadata(0, {"kind": ROW_ALIGNMENT, "id": String(alignment.get("alignment_id", ""))})
 	item.set_selectable(0, true)
 	var span := tr("%s – %s · %s m") % [
@@ -1116,7 +1116,7 @@ func _add_source(group: TreeItem, source: Dictionary, group_hidden: bool) -> voi
 		text = tr("%s · %s") % [text, _feature_count_text(int(source.get("object_count", 0)))]
 	elif bool(source.get("surface_model", false)):
 		text += tr(" · surface model")
-	item.set_text(0, text)
+	DataText.set_cell(item, 0, text)
 	item.set_metadata(0, {"kind": ROW_SOURCE, "id": source_id})
 	item.set_selectable(0, true)
 	# An unavailable source has no data to show or hide, so its eye is disabled (T-156 B2, F60).
@@ -1140,7 +1140,7 @@ func _add_basemap_layers(item: TreeItem, source_id: String, source: Dictionary) 
 		var layer_name := String(layer.get("name", ""))
 		var child := _tree.create_item(item)
 		var is_hidden := hidden.has(layer_name)
-		child.set_text(0, tr("%s · %s") % [layer_name, _feature_count_text(int(layer.get("count", 0)))])
+		DataText.set_cell(child, 0, tr("%s · %s") % [layer_name, _feature_count_text(int(layer.get("count", 0)))])
 		child.set_metadata(0, {"kind": ROW_BASEMAP_LAYER, "id": source_id, "layer": layer_name})
 		child.set_selectable(0, false)
 		# The name is in the theme's text colour, so it reads on either preset; the DXF colour is the swatch before it.

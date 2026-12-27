@@ -102,7 +102,7 @@ func _init() -> void:
 func show_plans(plans: Array[Dictionary], shown: String, can_make: bool) -> void:
 	_plan.clear()
 	for plan: Dictionary in plans:
-		_plan.add_item(String(plan["name"]))
+		DataText.add_item(_plan, String(plan["name"]))
 		_plan.set_item_metadata(_plan.item_count - 1, plan["id"])
 		if String(plan["id"]) == shown:
 			_plan.select(_plan.item_count - 1)
@@ -135,7 +135,7 @@ func show_trains(trains: Array[PlanTrain], diagrams: Array[PlanDiagram], headway
 	_train.visible = not trains.is_empty()
 	_diagram.clear()
 	for diagram: PlanDiagram in diagrams:
-		_diagram.add_item(diagram.name)
+		DataText.add_item(_diagram, diagram.name)
 	_diagram.visible = diagrams.size() > 1
 	for control: Control in [_turn, _delete, _marks, _note]:
 		control.visible = not trains.is_empty()

@@ -254,6 +254,8 @@ class HistoryEntryDTO(msgspec.Struct, frozen=True):
     origin: str  # "app" for now; "mcp" and "cli" come with their methods (ADR 0013 §9)
     applied: bool
     tracked: bool = True  # false for an untracked entry, which no command made and no step crosses (T-182)
+    key: str = ""  # the message key of the step's name (T-315), empty when only the stored label names it
+    args: dict[str, str | int | float] = {}  # the named values of `key`
 
 
 HISTORY_PAGE_DEFAULT = 200
@@ -830,6 +832,9 @@ class ImportFormatProviderDTO(msgspec.Struct, frozen=True):
     # T-156 B2: the scheme and host the provider fetches from, its own allow-listed host; "" for osm-overpass,
     # whose server the user chooses in Settings.
     server: str
+    description_key: str = (
+        ""  # T-315: the description's key in docs/protocol/messages.md; "" when it has none
+    )
 
 
 class ImportFormatsResult(msgspec.Struct, frozen=True):

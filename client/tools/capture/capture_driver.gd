@@ -5750,9 +5750,9 @@ func _capture_sheets() -> void:
 	var sections := ""
 	for sheet_id: Variant in outcome["result"]["sheet_ids"]:
 		var title := String(editor.session().sheet(String(sheet_id)).get("title", ""))
-		if plan.is_empty() and title.begins_with("Plan "):
+		if plan.is_empty() and (title.begins_with("Plan ") or title.begins_with("Situace ")):
 			plan = String(sheet_id)
-		if profile.is_empty() and title.begins_with("Profile "):
+		if profile.is_empty() and (title.begins_with("Profile ") or title.begins_with("Podélný profil ")):
 			profile = String(sheet_id)
 		if sections.is_empty() and title.begins_with("Sections "):
 			sections = String(sheet_id)

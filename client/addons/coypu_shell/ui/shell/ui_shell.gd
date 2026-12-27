@@ -475,7 +475,7 @@ func _build_focus_model() -> void:
 func _view_indicator_width() -> float:
 	var font := _view_indicator.get_theme_font(&"font")
 	var font_size := _view_indicator.get_theme_font_size(&"font_size")
-	return ceilf(font.get_string_size(tr("View"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
+	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
 func _process(_delta: float) -> void:
@@ -501,7 +501,7 @@ func _process(_delta: float) -> void:
 ## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
 ## Layers highlights the first row, when no row is highlighted; a click does not.
 func _on_region_changed(region: StringName) -> void:
-	_view_indicator.text = tr("View") if region == REGION_VIEW else ""
+	_view_indicator.text = tr("View", "keyboard region") if region == REGION_VIEW else ""
 	if region == REGION_LAYERS and not _pointer_focus:
 		_layers_panel.highlight_entry()
 	_focus_outline.queue_redraw()
@@ -1632,10 +1632,10 @@ func _on_removal_confirmed(source_id: String) -> void:
 			source_name = String(source.get("name", ""))
 	_last_backend_error = ""
 	if await Session.remove_source(source_id):
-		EventBus.status_message.emit("Removed “%s” from the project." % source_name)
+		EventBus.status_message.emit(tr("Removed “%s” from the project.") % source_name)
 		return
 	EventBus.status_message.emit(
-		_last_backend_error if not _last_backend_error.is_empty() else "Could not remove “%s” from the project." % source_name
+		_last_backend_error if not _last_backend_error.is_empty() else tr("Could not remove “%s” from the project.") % source_name
 	)
 
 
@@ -1780,7 +1780,7 @@ func _on_show_again_requested(object_id: String) -> void:
 		object_id, _kind_of_source(source_id), false, override.get("height_m"), String(override.get("note", ""))
 	)
 	if reply.has("error"):
-		EventBus.status_message.emit("Could not show the object: %s" % Messages.of_error(reply))
+		EventBus.status_message.emit(tr("Could not show the object: %s") % Messages.of_error(reply))
 		return
 	_hidden_dialog.show_for(_name_of_source(source_id), Session.overrides_of_source(source_id))
 
@@ -2996,6 +2996,21 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
+func _state_word(state: Backend.State) -> String:
+	match state:
+		Backend.State.READY:
+			return tr("ready", "backend state")
+		Backend.State.SPAWNING:
+			return tr("starting", "backend state")
+		Backend.State.CONNECTING, Backend.State.HANDSHAKING:
+			return tr("connecting", "backend state")
+		Backend.State.RECONNECTING:
+			return tr("reconnecting", "backend state")
+		Backend.State.FAILED:
+			return tr("failed", "backend state")
+	return tr("disconnected", "backend state")
+
+
 func _state_text(state: Backend.State) -> StringName:
 	match state:
 		Backend.State.READY:
@@ -3010,19 +3025,18 @@ func _refresh_status() -> void:
 	if _status_backend == null:
 		return
 	var state := Backend.state()
-	var state_name: String = Backend.State.keys()[state].to_lower()
-	_status_backend.text = tr("Backend: %s") % state_name
+	_status_backend.text = tr("Backend: %s") % _state_word(state)
 	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
 	var project_now := Session.project_state()
-	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none"))
+	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none", "status value"))
 	var path_value: Variant = project_now.get("path")
 	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
-	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none"))
+	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none", "status value"))
 	var variant_name := Session.active_variant_name() if not project_id.is_empty() else ""
 	_status_variant.text = tr("Variant: %s") % variant_name
 	_status_variant.visible = not variant_name.is_empty()

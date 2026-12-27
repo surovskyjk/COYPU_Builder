@@ -56,6 +56,36 @@ def test_a_literal_text_property_is_reported_in_each_user_position(tmp_path: Pat
         assert "reaches a control" in found[0], found
 
 
+def test_a_sentence_put_together_of_a_literal_and_a_translated_text_is_reported(tmp_path: Path) -> None:
+    """T-315: "Ground " + tr("no ground data") reads as two languages in one line."""
+    cases = {
+        "before": 'func f() -> void:\n\tshow("ground", "Ground " + tr("no ground data"))\n',
+        "after": 'func f() -> void:\n\tshow(tr("no ground data") + " below")\n',
+        "static": 'func f() -> void:\n\tvar a := "Ground " + TranslationServer.translate("none")\n',
+    }
+    for name, source in cases.items():
+        plant(tmp_path / name, source)
+        assert len(problems(tmp_path / name)) == 1, name
+    plant(tmp_path / "sign", 'func f() -> void:\n\tshow(tr("none") + " · " + name)\n')
+    assert problems(tmp_path / "sign") == []
+
+
+def test_a_status_line_is_a_user_position_and_another_signal_is_not(tmp_path: Path) -> None:
+    plant(tmp_path / "status", 'func f() -> void:\n\tEventBus.status_message.emit("Saved %s." % name)\n')
+    assert "reaches a control" in problems(tmp_path / "status")[0]
+    plant(tmp_path / "other", 'func f() -> void:\n\tpicked.emit("Terrain")\n')
+    assert problems(tmp_path / "other") == []
+
+
+def test_the_texts_of_a_dialogs_buttons_are_reported(tmp_path: Path) -> None:
+    plant(
+        tmp_path,
+        'func f() -> void:\n\tok_button_text = "Next"\n\tcancel_button_text = "Stop"\n'
+        '\t_back = add_button("Back", false, &"back")\n',
+    )
+    assert len(problems(tmp_path)) == 3
+
+
 def test_a_literal_in_a_user_call_is_reported(tmp_path: Path) -> None:
     plant(tmp_path, 'func f() -> void:\n\tpopup.add_item("Import", 1)\n')
     assert any("reaches a control" in line for line in problems(tmp_path))

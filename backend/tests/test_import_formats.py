@@ -93,7 +93,12 @@ async def test_import_formats_lists_every_reader_and_provider(server_url):
             "notices",
             "default_query",
             "server",
+            "description_key",
         }
+        # T-315: the client shows each source's description in its own language, by this key
+        without = [p["provider_id"] for p in result["providers"] if not p["description_key"]]
+        assert without == []
+        assert by_id["copernicus-glo30"]["description_key"] == "source.about_copernicus"
         assert by_id["copernicus-glo30"]["server"] == "https://copernicus-dem-30m.s3.amazonaws.com"
         assert by_id["osm-overpass"]["server"] == ""
         assert LIABILITY_NOTICE in by_id["copernicus-glo30"]["notices"]

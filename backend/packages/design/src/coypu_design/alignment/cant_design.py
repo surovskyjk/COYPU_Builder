@@ -13,7 +13,9 @@ from bisect import bisect_left, bisect_right
 
 import numpy as np
 
+from coypu_design.message_keys import MESSAGES
 from coypu_kernel.geometry.cant import CantProfile, RotationPivot
+from coypu_kernel.messages import said
 
 EPS_STEP_M = 1e-6
 OVERLAP_EPS_M = 1e-9
@@ -73,10 +75,11 @@ def build_cant(
     ordered = sorted(windows, key=lambda w: (w[2], w[0]))
     for a, b in zip(ordered, ordered[1:], strict=False):
         if a[5] > b[2] + OVERLAP_EPS_M:
-            issues.append((b[0], f"the cant ramps at PI {a[0]} and PI {b[0]} overlap by {a[5] - b[2]:.1f} m"))
+            over = a[5] - b[2]
+            issues.append((b[0], said(MESSAGES, "design.cant_ramps_overlap", pi=a[0], next=b[0], over=over)))
     for w in ordered:
         if w[2] < station_start - OVERLAP_EPS_M or w[5] > station_end + OVERLAP_EPS_M:
-            issues.append((w[0], f"the cant ramp at PI {w[0]} reaches outside the alignment"))
+            issues.append((w[0], said(MESSAGES, "design.cant_ramp_outside", pi=w[0])))
 
     points: list[tuple[float, float]] = [(station_start, 0.0), (station_end, 0.0)]
     for _index, cant_mm, start_in, sc, cs, end_out in windows:
@@ -94,7 +97,7 @@ def build_cant(
     stations = [p[0] for p in points]
     values = [p[1] for p in points]
     if any(b - a <= 0.0 for a, b in zip(stations, stations[1:], strict=False)):
-        issues.append((0, "cant stations are not strictly increasing"))
+        issues.append((0, said(MESSAGES, "design.cant_stations_order")))
     shapes, _visits = _interval_shapes(stations, windows, ramp_shapes or {})
     profile = CantProfile(
         stations=np.asarray(stations, dtype=np.float64),

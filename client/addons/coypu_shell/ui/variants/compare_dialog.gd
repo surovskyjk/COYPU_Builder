@@ -281,7 +281,7 @@ func _draw_rows() -> void:
 		var item := _tree.create_item(root)
 		item.set_metadata(COLUMN_OBJECT, row)
 		var object_name := String(row.get("name", ""))
-		item.set_text(COLUMN_OBJECT, object_name if not object_name.is_empty() else String(row.get("lineage", "")).substr(0, 8))
+		DataText.set_cell(item, COLUMN_OBJECT, object_name if not object_name.is_empty() else String(row.get("lineage", "")).substr(0, 8))
 		item.set_text(COLUMN_KIND, kind_text(String(row.get("kind", ""))))
 		item.set_text(COLUMN_CHANGE, filter_text(state))
 		var names := PackedStringArray()

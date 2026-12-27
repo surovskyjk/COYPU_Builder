@@ -90,7 +90,23 @@ The keys are `section.target_missing` and `section.no_surface_data`. A client sh
   label of the ribbon has the context `compact ribbon` or `ribbon tab`, so that its translation can be shorter.
 - **The engine's controls.** `cs_engine.po` holds the texts of the file dialog, the text menu and the colour picker, which
   no script holds. A text of theirs that means something else in the client ("Cut") needs a context in the client.
-- **Not translated.** The backend's keyed messages have no Czech templates yet: the client shows their English.
+- **Not translated.** The backend's keyed messages had no Czech templates until T-315 (below).
+
+**Amended 2026-12-26 (T-315).** The backend's sentences read in Czech too, from `client/locale/cs_messages.po`.
+- **One catalogue by key.** An entry's `msgid` is the message key, its comment the English template, its `msgstr` the
+  Czech. `tools/message_catalogue.py` reads the backend's tables; `tools/check_catalogue.py` and a test compare them. When
+  the English of a key changes, its Czech is marked `fuzzy` until a person has read it and deleted the mark.
+- **Fields.** The Czech names the values of the English, with a format (`{x:.2f}`, `{s:km}` for a station), a plural form
+  (`{n|zlom|zlomy|zlomů}`), the words of a value (`{side?left=vlevo|right=vpravo}`), a word of the backend (`{kind:word}`)
+  or a sentence inside the sentence (`{reason:keyed}`, whose key is the argument `keyed`). `Messages.fill` shows them;
+  numbers go through `Fmt`. Templates parted by ` || ` are tried in order: the first whose fields are all there is shown.
+- **History.** `history.list` gives each step a key and its values, made from the command and its stored label. The file
+  format does not change; a label no command writes any more is shown as it is stored.
+- **Sentences raised as plain English.** The error frame looks a sentence without a key up in
+  `coypu_server/plain_messages.py`, whose templates match the English of the code. It is a bridge for the older readers:
+  a new sentence is raised by its key.
+- **Names from the data** go to their control through `DataText`, which turns the engine's translation off for it: an
+  alignment named "Track" stays "Track". A test finds a name that is shown without it.
 
 ## Consequences
 

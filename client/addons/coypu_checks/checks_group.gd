@@ -151,7 +151,7 @@ func refresh() -> void:
 			continue
 		_pack.add_separator(group[0])
 		for pack: Dictionary in group[1]:
-			_pack.add_item(String(pack.get("name", "")), next_id)
+			DataText.add_item(_pack, String(pack.get("name", "")), next_id)
 			_pack_ids[next_id] = String(pack.get("hash", ""))
 			if String(pack.get("hash", "")) == active:
 				selected = _pack.item_count - 1

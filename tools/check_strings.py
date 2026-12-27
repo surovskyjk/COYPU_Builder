@@ -7,6 +7,7 @@ GDScript of `client/addons/coypu_*` and `client/scene`, and reports a literal in
   `placeholder_text`;
 - an argument of `add_item`, `set_text`, `set_tab_title`, `add_tab`, `set_item_text` or `set_tooltip_text`;
 - the `label`, `tip`, `full` or `short` value of a ribbon entry;
+- a sentence passed to `status_message.emit`, or a literal joined with `+` to a translated text;
 - a `const` or `var` with literal text whose name feeds one of those positions: it must become `tr()` at use.
 
 It also reports a `%` applied inside `tr()`, and a first argument of `tr()` that is not a literal. A literal
@@ -32,9 +33,20 @@ ALLOW_LIST = REPO_ROOT / "tools" / "strings_allow.txt"
 SCANNED_ADDON_PREFIX = "coypu_"
 SCANNED_DIRS = ("scene",)
 
-USER_PROPERTIES = frozenset({"text", "tooltip_text", "title", "dialog_text", "placeholder_text"})
+USER_PROPERTIES = frozenset(
+    {
+        "text",
+        "tooltip_text",
+        "title",
+        "dialog_text",
+        "placeholder_text",
+        "ok_button_text",
+        "cancel_button_text",
+    }
+)
 USER_CALLS = frozenset(
     {
+        "add_button",
         "add_item",
         "set_text",
         "set_tab_title",
@@ -48,6 +60,10 @@ USER_CALLS = frozenset(
         "_note",
         "_hint_label",
         "_text_or_default",
+        "_caption",
+        "_wrapped_label",
+        "_band_row",
+        "status_message.emit",
     }
 )
 RIBBON_KEYS = frozenset({"label", "tip", "full", "short"})
@@ -278,6 +294,8 @@ def _canonical_callee(tokens: list[Token], index: int) -> str:
     if name in TRANSLATION_SERVER_CALLS and index >= 2:
         if tokens[index - 1].text == "." and tokens[index - 2].text == "TranslationServer":
             return TRANSLATION_SERVER_CALLS[name]
+    if name == "emit" and index >= 2 and tokens[index - 2].text == "status_message":
+        return "status_message.emit"  # the line of the status bar; another signal's text is data
     return name
 
 
@@ -290,6 +308,20 @@ def _innermost_call(brackets: list[Bracket], chain: Iterable[int]) -> int:
         if brackets[bracket].is_call:
             return bracket
     return -1
+
+
+def _joined_to_translation(tokens: list[Token], brackets: list[Bracket], index: int) -> bool:
+    """Whether the literal at `index` is joined with `+` to a translated text."""
+    after, before = index + 1, index - 1
+    if after + 1 < len(tokens) and _is_op(tokens[after], "+") and tokens[after + 1].kind == "name":
+        name = after + 1
+        while name + 2 < len(tokens) and _is_op(tokens[name + 1], "."):
+            name += 2
+        if _canonical_callee(tokens, name) in TRANSLATE_CALLS:
+            return True
+    if before < 1 or not _is_op(tokens[before], "+") or not _is_op(tokens[before - 1], ")"):
+        return False
+    return any(b.close_index == before - 1 and b.is_call and b.callee in TRANSLATE_CALLS for b in brackets)
 
 
 def _is_op(token: Token, text: str) -> bool:
@@ -437,7 +469,8 @@ def scan_source(path: str, source: str) -> FileScan:
             any(start <= index < end for start, end in assign_ranges)
             or any(start <= index < end for start, end in ribbon_ranges)
         )
-        if (in_user_call or in_position) and _is_candidate(tokens, index, token.text):
+        joined = any(map(str.isalpha, token.text)) and _joined_to_translation(tokens, brackets, index)
+        if joined or ((in_user_call or in_position) and _is_candidate(tokens, index, token.text)):
             scan.findings.append(
                 Finding(
                     path,

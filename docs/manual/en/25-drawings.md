@@ -59,8 +59,9 @@ left out until you zoom in; the files always hold every line and every text.
 
 **Generate set…** asks for:
 
-- **Drawing set**: the definition of the sheets to make. Builder ships an example, **Example drawing set
-  (built-in)**: a cover, plans along the alignment, plans per construction stage, the profile, cross-sections,
+- **Drawing set**: the definition of the sheets to make. Builder ships an example in two languages, **Example
+  drawing set in English (built-in)** and **Example drawing set in Czech (built-in)**; the dialog starts with the one in
+  the interface's language. It has a cover, plans along the alignment, plans per construction stage, the profile, cross-sections,
   details at the platforms and a schematic. A kind of sheet the design has nothing for, such as stages,
   cross-sections or platforms, is left out. Imported definitions are marked **imported**.
 - **Alignment**: a design of the active variant. An imported alignment has no design until you start one (see
