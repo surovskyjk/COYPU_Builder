@@ -212,6 +212,19 @@ func test_enter_vr_keeps_a_read_only_start() -> void:
 	Session.replace_project({}, PackedStringArray())
 
 
+## T-343: the start that takes over when the VR software ended keeps it read-only too, and only for the project that the switch opened.
+@warning_ignore("unused_parameter")
+func test_a_hand_over_keeps_a_read_only_start(started_with: String, kept: bool, test_parameters := [
+		["/projects/Trať 1.coypub", true], ["/projects/another.coypub", false]]) -> void:
+	ProjectFiles._read_only_start = started_with
+	Session.set_project_state({"project_id": "p", "name": "Trať 1", "path": "/projects/Trať 1.coypub", "read_only": true})
+	_desktop._on_runtime_quit()
+	ProjectFiles._read_only_start = ""
+	Session.replace_project({}, PackedStringArray())
+	assert_str(_calls[0][0]).is_equal("hand_over")
+	assert_bool((_calls[0][1] as PackedStringArray).has("--read-only")).is_equal(kept)
+
+
 func test_enter_vr_says_what_is_missing() -> void:
 	_session.set_runtime_seam(false)
 	_desktop.request_enter()

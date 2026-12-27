@@ -77,8 +77,9 @@ Merging two versions of a project, watching the folder while the window has the 
 ## Merging with T-326
 
 An open of a recovery copy reads the copy and saves to the user's own file. `ProjectState.file_stamp` must then describe the user's
-file, not the copy: in `open_file`, take the stamp of `recovered.path` when there is one, before the copy is read. Without that, the
-first save after a recovery asks once although nothing was replaced. It never overwrites unasked.
+file, not the copy. **As built when the two were joined (2026-12-27):** the note of T-326 holds the whole stamp that the session keeps, and
+an open of the copy takes it over without reading the user's file. A new look, at the note or at the recovery, would vouch for a file that
+was replaced during the open, and the next save would overwrite it unasked.
 
 ## Verification
 
@@ -97,4 +98,6 @@ What a stamp costs on a large project, what is not proven on Windows, and the de
 - **After Overwrite in the question about unsaved changes**, the app does not open the file again: the new file is no longer there.
 - **Decisions.** The file is looked at when the window gets the focus and at a save, not all the time. The safe button is the default. A
   missing file is written again without a question. An assistant may pass `overwrite`, and its tool tells it to ask first.
-- **Not proven.** Windows, network drives, and the focus event of a real window.
+- **On Windows (2026-12-27).** The suites pass on NTFS. A file that Builder reads cannot be replaced meanwhile: the other program's
+  rename fails until the read is over.
+- **Not proven.** Network drives, and the focus event of a real window.

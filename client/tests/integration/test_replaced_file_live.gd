@@ -64,7 +64,7 @@ func test_a_replaced_file_is_overwritten_only_when_the_user_says_so() -> void:
 	assert_str(FileAccess.get_file_as_string(path)).is_equal(_OTHER)
 	await files.save_project()  # Save As
 	assert_str(FileAccess.get_file_as_string(path)).is_equal(_OTHER)
-	assert_str(String(Session.project_state()["path"])).is_equal(mine)
+	assert_str(String(Session.project_state()["path"]).replace("\\", "/")).is_equal(mine)  # with backslashes on Windows
 
 	_replace(mine)
 	await files.save_project()  # Overwrite

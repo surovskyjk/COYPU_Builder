@@ -846,7 +846,7 @@ def note_for_recovery(session: Session, project: ProjectState) -> None:
     if position is None and not project.recovered:  # what an open read differently is not the user's work
         position = (project.history_cursor, project.cursor_revision)
     project.recovery_note, project.recovery_noted = recovery.note_session(
-        project.store.root, project.name, project.path, position, project.links_from
+        project.store.root, project.name, project.path, position, project.links_from, project.file_stamp
     )
 
 
@@ -1893,7 +1893,7 @@ def _open_blocking(
     token = parse_jobs.current_token()
     # before the copy: a file put in its place from here on is another file at the next save (T-342)
     if recovered is not None:  # a save goes to the user's own file, not to the recovery copy at `path`
-        stamp = None if recovered.path is None else file_stamp.take_or_unknown(Path(recovered.path))
+        stamp = recovered.stamp
     else:
         try:
             stamp = file_stamp.take(path)
@@ -2173,10 +2173,12 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
 @dataclass(frozen=True)
 class Recovered:
     """What an open of a recovery copy knows besides the copy (T-326): the project's name, the path a save
-    writes to (None when a save has to ask) and what the user is told."""
+    writes to (None when a save has to ask), the stamp of the file there that the work began from (T-342) and
+    what the user is told. The file is not read for it, so a slow drive does not hold the open."""
 
     name: str
     path: str | None
+    stamp: file_stamp.FileStamp | None = None
     warnings: tuple[str, ...] = ()
 
 

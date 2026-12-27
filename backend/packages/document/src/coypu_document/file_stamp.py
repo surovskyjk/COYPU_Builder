@@ -47,14 +47,6 @@ UNKNOWN = FileStamp(-1, -1, -1, "")
 """Fits no file, so a save over whatever is there asks first."""
 
 
-def take_or_unknown(path: Path) -> FileStamp:
-    """Blocking: the stamp of the file at `path`, or `UNKNOWN` when it is gone or cannot be read now."""
-    try:
-        return take(path)
-    except OSError:
-        return UNKNOWN
-
-
 def look(path: Path, known: FileStamp | None) -> FileStamp | None:
     """Blocking: the stamp of the file at `path` now, or None when there is none. The content is read only
     when the file does not look like `known`. Raises `OSError` when the file cannot be read."""

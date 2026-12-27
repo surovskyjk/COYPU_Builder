@@ -94,8 +94,12 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
             warnings.extend(lock.warnings)
     elif original is not None:
         warnings.append(keyed(MESSAGES, f"recovery.file_{state}", name=name).message)
+    at_its_path = lock.held is not None
     recovered = handlers.Recovered(
-        name=name, path=str(original) if lock.held is not None else None, warnings=tuple(warnings)
+        name=name,
+        path=str(original) if at_its_path else None,
+        stamp=copy.note.stamp if at_its_path else None,
+        warnings=tuple(warnings),
     )
     reply = await handlers.open_file(
         session,

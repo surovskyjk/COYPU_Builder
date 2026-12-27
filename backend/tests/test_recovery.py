@@ -20,13 +20,13 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
+from coypu_document import file_stamp, recovery, store, working_copy
 from coypu_document import lock as project_lock
-from coypu_document import recovery, store, working_copy
 from coypu_io_gis.pointcloud import store as pointcloud_store
 from coypu_io_gis.realitymesh import store as mesh_store
 from coypu_protocol import discovery, paths
 from coypu_server import app as server_app
-from coypu_server import commands, handlers
+from coypu_server import commands, design_commands, handlers
 from coypu_server.session import Session
 from test_pointcloud import scan_file
 from test_reality_mesh import TRIANGLE, _obj
@@ -92,6 +92,93 @@ async def test_a_file_replaced_after_a_recovery_is_not_overwritten(server_url, t
     assert _code(await app.call("project.save")) == "E_FILE_REPLACED"
     assert target.read_bytes() == b"another revision"
     await _leave(stack)
+
+
+@pytest.mark.parametrize("ends", ["close", "disconnect"])
+async def test_a_file_replaced_during_the_open_is_not_the_recovered_project_s(
+    server_url,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    ends,
+):
+    """The note tells which file the session read, not which one lies there when the open is over (T-342)."""
+    stack: list = []
+    target = tmp_path / "line.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.new", {})
+    last_step = design_commands.outdated_warnings
+
+    def replaced_late(project):
+        target.write_bytes(b"another revision")
+        return last_step(project)
+
+    monkeypatch.setattr(design_commands, "outdated_warnings", replaced_late)
+    await _ok(app, "project.open", {"path": str(target)})
+    monkeypatch.setattr(design_commands, "outdated_warnings", last_step)
+    assert (await _ok(app, "project.file_state"))["state"] == "replaced"
+    await _ok(app, "project.set_setting", SETTING)
+    if ends == "close":
+        assert (await _ok(app, "project.close", {"keep": True}))["kept"]
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    assert copy["file_state"] == "changed"
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["path"] is None and opened["dirty"]
+    assert (await app.call("project.save")).type == "err"
+    assert target.read_bytes() == b"another revision"
+    await _leave(stack)
+
+
+async def test_a_file_replaced_during_the_recovery_is_not_overwritten(server_url, tmp_path, monkeypatch):  # noqa: F811
+    """The stamp comes from the note, and the user's file, which may lie on a slow drive, is not read."""
+    stack: list = []
+    target = tmp_path / "line.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    looked, take = recovery.file_states, file_stamp.take
+
+    def replaced_after(found):
+        states = looked(found)
+        target.write_bytes(b"another revision")
+        return states
+
+    read: list[Path] = []
+    monkeypatch.setattr(recovery, "file_states", replaced_after)
+    monkeypatch.setattr(file_stamp, "take", lambda path: read.append(path) or take(path))
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["path"] == str(target) and read == []
+    assert _code(await app.call("project.save")) == "E_FILE_REPLACED"
+    assert target.read_bytes() == b"another revision"
+    await _leave(stack)
+
+
+async def test_a_touched_file_is_still_the_recovered_project_s(server_url, tmp_path):  # noqa: F811
+    stack: list = []
+    target = tmp_path / "line.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    os.utime(target, ns=(1, 1_000_000_000))
+    assert (await _ok(app, "project.file_state"))["state"] == "same"
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    assert copy["file_state"] == "same"
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["path"] == str(target)
+    assert not (await _ok(app, "project.save"))["dirty"]
+    await _leave(stack)
+
+
+def test_a_note_without_the_whole_stamp_vouches_for_no_file():
+    note = recovery.SessionNote("n", "x", 1, 1, None)
+    assert note.stamp == file_stamp.UNKNOWN
+    known = file_stamp.FileStamp(1, 2, 3, "ab")
+    assert note.with_stamp(known).stamp == known
+    assert replace(note, path=None).stamp is None
 
 
 async def test_unsaved_work_of_a_closed_app_opens_again_with_its_history(server_url, tmp_path):  # noqa: F811

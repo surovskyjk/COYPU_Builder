@@ -12246,7 +12246,7 @@ msgstr ""
 msgid "Put the headset on now. %s s left."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:285 client/tests/unit/test_vr_from_desktop.gd:266 client/tests/unit/test_vr_from_desktop.gd:307
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:285 client/tests/unit/test_vr_from_desktop.gd:279 client/tests/unit/test_vr_from_desktop.gd:320
 msgid "Put the headset on. VR begins when it is ready."
 msgstr ""
 
