@@ -165,6 +165,9 @@ msgstr "%s (předběžně)"
 msgid "%s (recommended for this size)"
 msgstr "%s (doporučeno pro tuto velikost)"
 
+msgid "%s (zones priced as fill)"
+msgstr "%s (zóny oceněné jako násyp)"
+
 msgid "%s / %s"
 msgstr "%s / %s"
 
@@ -518,6 +521,9 @@ msgid_plural "%s more of your changes were on removed objects and were dropped w
 msgstr[0] "Ještě %s vaše změna byla na odebraném objektu a zanikla s ním."
 msgstr[1] "Ještě %s vaše změny byly na odebraných objektech a zanikly s nimi."
 msgstr[2] "Ještě %s vašich změn bylo na odebraných objektech a zaniklo s nimi."
+
+msgid "%s m³"
+msgstr "%s m³"
 
 msgid "%s new node"
 msgid_plural "%s new nodes"
@@ -1059,6 +1065,9 @@ msgstr "%s: koridor návrhu %s je zastaralý"
 msgid "%s: the default for its subclass"
 msgstr "%s: výchozí hodnota podtřídy"
 
+msgid "%s: the layers are not measured over %s m in structures."
+msgstr "%s: vrstvy nejsou změřeny v délce %s m, kde trať nesou konstrukce."
+
 msgid "%s: the pack sets no limit"
 msgstr "%s: balíček nemá mez"
 
@@ -1100,6 +1109,9 @@ msgstr "„{kind}“ není druh výstupu."
 
 msgid "(none)"
 msgstr "(žádná)"
+
+msgid "(turnouts: with, %s)"
+msgstr "(výhybky včetně, %s)"
 
 msgid "+"
 msgstr "+"
@@ -1410,6 +1422,9 @@ msgstr "Stavební objekt stojí na návrhu. Nejdřív z této koleje vytvořte u
 msgid "A symmetrical turnout sits where its main track ends ({track_end}), not at {station}."
 msgstr "Souměrná výhybka leží na konci své hlavní koleje ({track_end}), ne v {station}."
 
+msgid "A terrain of the project is not available, so the corridor has no volumes."
+msgstr "Některý terén projektu není k dispozici, proto koridor nemá objemy."
+
 msgid "A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet."
 msgstr "Jízdní řád obsahuje spoje linek a výkony vozidel. Vytvořte nový, nebo ho načtěte z tabulkového souboru."
 
@@ -1460,6 +1475,9 @@ msgstr "Uvnitř spojení leží výškový oblouk koleje „{track}“, v {stati
 
 msgid "A viewport's scale, base map, context, legend and notes."
 msgstr "Měřítko, podkladová mapa, okolí, legenda a poznámky výřezu."
+
+msgid "A zone of the fill: the part within its depth below the top of the fill"
+msgstr "Zóna násypu: část do dané hloubky pod horní hranou násypu"
 
 msgid "A {kind} family must name the turnout family it is built from."
 msgstr "Rodina druhu {kind} musí uvést rodinu výhybky, ze které je složena."
@@ -1857,6 +1875,9 @@ msgstr "Plocha"
 msgid "Area %s"
 msgstr "Plocha %s"
 
+msgid "Area at %s (m²)"
+msgstr "Plocha v %s (m²)"
+
 msgid "Area: %s."
 msgstr "Plocha: %s."
 
@@ -2064,11 +2085,29 @@ msgstr "Δ %s m³"
 msgid "Ballast"
 msgstr "Štěrk"
 
+msgid "Ballast bed"
+msgstr "Kolejové lože"
+
+msgid "Ballast bed, second track"
+msgstr "Kolejové lože, druhá kolej"
+
+msgid "Ballast bed: with the space of its sleepers."
+msgstr "Kolejové lože: včetně prostoru pražců."
+
+msgid "Ballast bed: without the space of its sleepers."
+msgstr "Kolejové lože: bez prostoru pražců."
+
 msgid "Ballast crown width"
 msgstr "Šířka koruny kolejového lože"
 
 msgid "Ballast under the sleeper"
 msgstr "Kolejové lože pod pražcem"
+
+msgid "Ballast: with sleepers"
+msgstr "Lože: včetně pražců"
+
+msgid "Ballast: without sleepers"
+msgstr "Lože: bez pražců"
 
 msgid "Bands"
 msgstr "Pásy"
@@ -2246,6 +2285,9 @@ msgstr "Sestaví koridor vybraného návrhu z jeho řezů: plochy ve 3D a kubatu
 
 msgid "Build the corridor of this design from its sections."
 msgstr "Sestaví koridor tohoto návrhu z jeho řezů."
+
+msgid "Build the corridor to see its volumes."
+msgstr "Objemy uvidíte po sestavení koridoru."
 
 msgid "Builder catalogue"
 msgstr "Katalog Builderu"
@@ -2513,6 +2555,9 @@ msgstr "Změna"
 
 msgid "Change %s"
 msgstr "Změna %s"
+
+msgid "Change it under Review › Quantities › ▾ › Measuring rules…"
+msgstr "Změníte to v Kontrola › Výměry › ▾ › Pravidla měření…"
 
 msgid "Change the structure to this range and these parameters. Undo brings the old ones back."
 msgstr "Změní stavební objekt na tento úsek a tyto parametry. Příkaz Zpět vrátí původní."
@@ -3066,6 +3111,9 @@ msgstr "Výpočet rychlostí se nezdařil."
 msgid "Compute speeds failed: %s"
 msgstr "Výpočet rychlostí se nezdařil: %s"
 
+msgid "Compute the quantities to see what this project gives either way."
+msgstr "Spočítejte výměry a uvidíte, co projekt dává jedním i druhým způsobem."
+
 msgid "Compute this track's heights again from its reference. Ctrl+Z takes it back."
 msgstr "Znovu spočítá výšky této koleje podle výchozí koleje. Ctrl+Z vše vrátí."
 
@@ -3165,6 +3213,9 @@ msgstr "Kopírovat"
 msgid "Copy all"
 msgstr "Kopírovat vše"
 
+msgid "Copy as a table"
+msgstr "Kopírovat jako tabulku"
+
 msgid "Copy coordinates"
 msgstr "Kopírovat souřadnice"
 
@@ -3185,6 +3236,9 @@ msgstr "Zkopíruje GlobalId, které export pro tento objekt zapíše."
 
 msgid "Copy the rows to the clipboard, tab-separated, for a spreadsheet"
 msgstr "Zkopíruje řádky do schránky, oddělené tabulátory, pro tabulkový procesor"
+
+msgid "Copy the volumes to the clipboard, ready to paste into a spreadsheet"
+msgstr "Zkopíruje objemy do schránky tak, aby šly vložit do tabulkového programu"
 
 msgid "Copy this built-in section into the project, and point this design's regions at the copy, to edit it."
 msgstr "Zkopíruje tento vestavěný řez do projektu a úseky tohoto návrhu převede na kopii, kterou pak lze upravovat."
@@ -3687,6 +3741,9 @@ msgstr "Dokument (.pdf)"
 msgid "Document code"
 msgstr "Kód dokumentu"
 
+msgid "Does the ballast include the space of the sleepers?"
+msgstr "Počítá se do kolejového lože i prostor pražců?"
+
 msgid "Does the same, unless the headset keeps this button for itself."
 msgstr "Totéž, pokud ho brýle nepoužívají samy."
 
@@ -3962,6 +4019,12 @@ msgstr "Prvek"
 
 msgid "Embankment (fill)"
 msgstr "Násyp"
+
+msgid "Embankment (fill), all zones"
+msgstr "Násyp, všechny zóny"
+
+msgid "Embankment (fill): %s"
+msgstr "Násyp: %s"
 
 msgid "Embed"
 msgstr "Vložit do projektu"
@@ -4374,6 +4437,18 @@ msgstr "Vyplnit doprava"
 msgid "Fill —"
 msgstr "Násyp –"
 
+msgid "Fill: from the ground after the topsoil is taken off."
+msgstr "Násyp: od terénu po skrývce ornice."
+
+msgid "Fill: from the original ground."
+msgstr "Násyp: od původního terénu."
+
+msgid "Fill: original ground"
+msgstr "Násyp: od původního terénu"
+
+msgid "Fill: stripped ground"
+msgstr "Násyp: po skrývce ornice"
+
 msgid "Filter"
 msgstr "Filtr"
 
@@ -4551,8 +4626,14 @@ msgstr "Od staničení"
 msgid "From the click"
 msgstr "Podle kliknutí"
 
+msgid "From the cursor"
+msgstr "Podle kurzoru"
+
 msgid "From the file's Z"
 msgstr "Podle Z v souboru"
+
+msgid "From the ground after the topsoil is taken off"
+msgstr "Od terénu po skrývce ornice"
 
 msgid "From the ground up to the bottom of the sub-ballast; the layers above it are counted on their own"
 msgstr "Od terénu po spodní líc podkladní vrstvy; vrstvy nad ní se počítají zvlášť"
@@ -4563,8 +4644,14 @@ msgstr "Od terénu bez ornice po spodní líc podkladní vrstvy"
 msgid "From the library…"
 msgstr "Z knihovny…"
 
+msgid "From the original ground"
+msgstr "Od původního terénu"
+
 msgid "From the track's centre, positive to the left."
 msgstr "Od osy koleje, kladné vlevo."
+
+msgid "From which ground is a fill measured?"
+msgstr "Od kterého terénu se násyp měří?"
 
 msgid "From, to"
 msgstr "Od, do"
@@ -5195,6 +5282,9 @@ msgstr "V trase"
 
 msgid "In the sheet's legend"
 msgstr "V legendě listu"
+
+msgid "In this project %s."
+msgstr "V tomto projektu: %s."
 
 msgid "Inches"
 msgstr "Palce"
@@ -5988,6 +6078,18 @@ msgstr "Měření je ukončeno."
 msgid "Measure from here"
 msgstr "Měřit odsud"
 
+msgid "Measured"
+msgstr "Měřeno"
+
+msgid "Measuring rules"
+msgstr "Pravidla měření"
+
+msgid "Measuring rules changed. Ctrl+Z undoes it."
+msgstr "Pravidla měření změněna. Vrátíte je klávesami Ctrl+Z."
+
+msgid "Measuring rules…"
+msgstr "Pravidla měření…"
+
 msgid "Medium Vegetation"
 msgstr "Střední vegetace"
 
@@ -6153,8 +6255,8 @@ msgstr "Upravený"
 msgid "More"
 msgstr "Další"
 
-msgid "More\nThe work breakdown structure and the report export."
-msgstr "Další\nČlenění WBS a export sestavy."
+msgid "More\nHow volumes are measured, the work breakdown structure and the report export."
+msgstr "Další\nJak se měří objemy, struktura členění prací a export výkazu."
 
 msgid "More File commands\nThe File commands the ribbon has no room for at this width."
 msgstr "Další příkazy Soubor\nPříkazy skupiny Soubor, které se při této šířce na pás karet nevejdou."
@@ -6561,6 +6663,9 @@ msgstr "Žádné vozidlo projektu nelze pro výpočet použít. Přidejte ho př
 msgid "No volumes"
 msgstr "Žádné kubatury"
 
+msgid "No, only the ballast itself"
+msgstr "Ne, jen samotné kamenivo"
+
 msgid "No-data value"
 msgstr "Hodnota bez dat"
 
@@ -6935,6 +7040,9 @@ msgstr "Jen část trasy"
 
 msgid "Only stations from"
 msgstr "Jen staničení od"
+
+msgid "Only the part of a sleeper that lies in the bed is taken off. Its volume is the one the section gives, else that of its mass, else the drawn body's."
+msgstr "Odečte se jen ta část pražce, která leží v loži. Objem pražce udává vzorový řez, jinak se vypočte z hmotnosti pražce, jinak platí objem vykresleného tělesa."
 
 msgid "Only the records along this track"
 msgstr "Jen výměry podél této koleje"
@@ -7601,6 +7709,9 @@ msgstr "Ceník je importován: %s"
 
 msgid "Price lists"
 msgstr "Ceníky"
+
+msgid "Priced as fill, for they have no price of their own: %s"
+msgstr "Oceněno jako násyp, protože nemají vlastní cenu: %s"
 
 msgid "Priced total"
 msgstr "Oceněno celkem"
@@ -8910,6 +9021,9 @@ msgstr "Přichyceno k bodu připojení"
 msgid "Snapshot"
 msgstr "Snímek"
 
+msgid "Solid"
+msgstr "Těleso"
+
 msgid "Some buildings could not be shown: %s tile is too dense or took too long to build. Import a smaller area or fewer sources."
 msgid_plural "Some buildings could not be shown: %s tiles are too dense or took too long to build. Import a smaller area or fewer sources."
 msgstr[0] "Některé budovy nelze ukázat: %s dlaždice je příliš hustá nebo se sestavovala příliš dlouho. Importujte menší plochu nebo méně zdrojů."
@@ -9210,6 +9324,9 @@ msgstr "Stavební objekt…"
 msgid "Style"
 msgstr "Styl"
 
+msgid "Sub-ballast"
+msgstr "Podkladní vrstva"
+
 msgid "Subclass"
 msgstr "Podtřída"
 
@@ -9293,6 +9410,9 @@ msgstr "Převzít plánované časy z tohoto spoje"
 
 msgid "Take the point of a scan, or of a photogrammetric mesh, under the pointer, with its own coordinates. Where there is none, the other snaps are used."
 msgstr "Vezme bod skenu nebo fotogrammetrického modelu pod kurzorem s jeho vlastními souřadnicemi. Kde žádný není, platí ostatní přichycení."
+
+msgid "Take the station the cursor last pointed at on this track, in the view or the profile"
+msgstr "Převezme staničení, na které kurzor naposledy ukázal na této koleji, v zobrazení nebo v podélném profilu"
 
 msgid "Take the times"
 msgstr "Převzít časy"
@@ -9647,6 +9767,9 @@ msgstr "Koridor kolem tras, v metrech."
 
 msgid "The corridor has no volumes: %s"
 msgstr "Koridor nemá kubatury: %s"
+
+msgid "The corridor is out of date: build it again to see its volumes."
+msgstr "Koridor je zastaralý: objemy uvidíte po novém sestavení."
 
 msgid "The corridor is stale: the design, its sections or the ground changed since it was built. Build it again."
 msgstr "Koridor je zastaralý: od jeho sestavení se změnil návrh, jeho řezy nebo terén. Sestavte ho znovu."
@@ -10917,6 +11040,9 @@ msgstr "Název připomínky. Uloží ho Enter nebo opuštění pole."
 msgid "The topology could not be checked."
 msgstr "Topologii se nepodařilo zkontrolovat."
 
+msgid "The topsoil is taken off before the fill is laid, so the material needed reaches down to the stripped ground."
+msgstr "Ornice se odstraní, než se násyp sype, takže potřebný materiál sahá až na terén po skrývce."
+
 msgid "The total of every record shown, as the backend sums them"
 msgstr "Součet všech ukázaných výměr, jak ho vypočítal backend"
 
@@ -10977,6 +11103,9 @@ msgstr "Rodina výhybky „{turnout}“ neodpovídá rodině „{name}“."
 msgid "The turnout family “{turnout}” is not known."
 msgstr "Rodina výhybky „{turnout}“ není známa."
 
+msgid "The turnouts' own beds, %s, are counted whole: they still hold the space of their bearers."
+msgstr "Vlastní lože výhybek, %s, se počítají celá: obsahují i prostor výhybkových pražců."
+
 msgid "The unit is not one the import takes."
 msgstr "Tuto jednotku import nepřijímá."
 
@@ -11021,6 +11150,21 @@ msgstr "Uloží se pohled: 3D pohled (perspektiva)"
 
 msgid "The view kept: the plan view (orthogonal)"
 msgstr "Uloží se pohled: půdorysný pohled (pravoúhlý)"
+
+msgid "The volumes are those of the last computation, which is out of date."
+msgstr "Objemy jsou z posledního výpočtu, který je zastaralý."
+
+msgid "The volumes are those of the last computation: every fill, and every ballast bed, of the project together."
+msgstr "Kubatury jsou z posledního výpočtu: všechny násypy a všechna kolejová lože projektu dohromady."
+
+msgid "The volumes end at this station"
+msgstr "Objemy končí v tomto staničení"
+
+msgid "The volumes start at this station"
+msgstr "Objemy začínají v tomto staničení"
+
+msgid "The volumes were copied as a table."
+msgstr "Objemy jsou zkopírovány jako tabulka."
 
 msgid "The warning distance before every place where the speed falls."
 msgstr "V předvěstní vzdálenosti před každým místem, kde rychlost klesá."
@@ -11395,7 +11539,7 @@ msgid "Topology: {message}"
 msgstr "Topologie: {message}"
 
 msgid "Topsoil strip"
-msgstr "Sejmutí ornice"
+msgstr "Skrývka ornice"
 
 msgid "Total"
 msgstr "Celkem"
@@ -11838,6 +11982,12 @@ msgstr "Možnosti výřezu"
 msgid "Viewport options…"
 msgstr "Možnosti výřezu…"
 
+msgid "Volume (m³)"
+msgstr "Objem (m³)"
+
+msgid "Volume by the other rule (m³)"
+msgstr "Objem podle druhého pravidla (m³)"
+
 msgid "Volumes"
 msgstr "Kubatury"
 
@@ -12255,6 +12405,9 @@ msgstr "Otočení [°]"
 msgid "Yes"
 msgstr "Ano"
 
+msgid "Yes, the whole bed"
+msgstr "Ano, celé lože"
+
 msgid "Your changes to removed objects"
 msgstr "Vaše změny na odebraných objektech"
 
@@ -12461,6 +12614,12 @@ msgstr "od [s]"
 
 msgid "from the archive"
 msgstr "z archivu"
+
+msgid "from the original ground"
+msgstr "od původního terénu"
+
+msgid "from the stripped ground"
+msgstr "od terénu po skrývce ornice"
 
 msgid "geometry"
 msgstr "geometrie"
@@ -12768,6 +12927,15 @@ msgstr "jízdu se nepodařilo přečíst"
 msgid "the run names no alignment or trainset"
 msgstr "jízda neuvádí trasu nebo soupravu"
 
+msgid "the sleeper's volume is that of the drawn body"
+msgstr "objem pražce je objem vykresleného tělesa"
+
+msgid "the sleeper's volume is the one the section gives"
+msgstr "objem pražce udává vzorový řez"
+
+msgid "the sleeper's volume is worked out from its mass"
+msgstr "objem pražce je vypočten z jeho hmotnosti"
+
 msgid "the station From"
 msgstr "Od staničení"
 
@@ -12849,8 +13017,14 @@ msgstr "výškově"
 msgid "widened by"
 msgstr "na každou stranu"
 
+msgid "with the space of the sleepers"
+msgstr "včetně prostoru pražců"
+
 msgid "within 80 %"
 msgstr "do 80 %"
+
+msgid "without the space of the sleepers"
+msgstr "bez prostoru pražců"
 
 msgid "work breakdown"
 msgstr "členění WBS"
@@ -13062,6 +13236,26 @@ msgstr "▾ Nezkontrolováno"
 msgid "▾ Parameter overrides (%s)"
 msgstr "▾ Přepsané parametry (%s)"
 
+msgctxt "a layer of a cross-section"
+msgid "Cable trough"
+msgstr "Kabelový žlab"
+
+msgctxt "a layer of a cross-section"
+msgid "Carriageway"
+msgstr "Vozovka"
+
+msgctxt "a layer of a cross-section"
+msgid "Grass"
+msgstr "Zatravnění"
+
+msgctxt "a layer of a cross-section"
+msgid "Platform"
+msgstr "Nástupiště"
+
+msgctxt "a layer of a cross-section"
+msgid "Track slab"
+msgstr "Deska pevné jízdní dráhy"
+
 msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
 msgstr "%d:%d: %s"
@@ -13069,6 +13263,22 @@ msgstr "%d:%d: %s"
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
+
+msgctxt "a station range"
+msgid "From"
+msgstr "Od"
+
+msgctxt "a station range"
+msgid "To"
+msgstr "Do"
+
+msgctxt "a volume and how it is measured"
+msgid "%s m³ %s"
+msgstr "%s m³ %s"
+
+msgctxt "an area and its station"
+msgid "%s m² at %s"
+msgstr "%s m² v %s"
 
 msgctxt "backend state"
 msgid "connecting"

@@ -3,7 +3,7 @@ extends BoxContainer
 ## The Quantities group of the ribbon's Review tab (T-214 A, contract 2), added through [method Ribbon.add_group] after the Topics group:
 ## the **Price list** dropdown (the project's lists, the examples, "Import price list…" and "None"), **Compute quantities** (Cancel with
 ## the run's progress while it goes), the stale marker (a dot, shown while the held result is out of date), **Table**, which shows
-## the panel, and the menu **▾** with **Work breakdown…** and **Export report…** (T-214 B). In the docked ribbon the dropdown sits above the buttons; in the compact one all sit in one row. None of its controls takes
+## the panel, and the menu **▾** with **Work breakdown…** and **Export report…** (T-214 B) and **Measuring rules…** (T-322). In the docked ribbon the dropdown sits above the buttons; in the compact one all sit in one row. None of its controls takes
 ## the keyboard focus, as the ribbon's do not (T-162). The group owns no behaviour: each control emits its signal, and the editor acts.
 
 signal compute_requested()
@@ -15,6 +15,8 @@ signal import_requested()
 signal wbs_requested()
 ## The menu's **Export report…** (T-214 B).
 signal export_requested()
+## The menu's **Measuring rules…** (T-322).
+signal rules_requested()
 
 const LIST_W := 150.0
 const DOT_PX := 9.0
@@ -24,6 +26,7 @@ const IMPORT_ID := 1
 const FIRST_LIST_ID := 10
 const MENU_WBS := 0
 const MENU_EXPORT := 1
+const MENU_RULES := 2
 
 var _session: QuantitiesSession
 var _list := OptionButton.new()
@@ -81,7 +84,7 @@ func stale_marker() -> Control:
 	return _dot
 
 
-## The menu **▾**: Work breakdown… and Export report….
+## The menu **▾**: Measuring rules…, Work breakdown… and Export report….
 func menu_button() -> MenuButton:
 	return _menu
 
@@ -185,11 +188,14 @@ func _build() -> void:
 	_menu.flat = false
 	_menu.theme_type_variation = &"RibbonButton"
 	_menu.focus_mode = Control.FOCUS_NONE
-	_menu.tooltip_text = tr("More\nThe work breakdown structure and the report export.")
+	_menu.tooltip_text = tr("More\nHow volumes are measured, the work breakdown structure and the report export.")
+	_menu.get_popup().add_item(tr("Measuring rules…"), MENU_RULES)
 	_menu.get_popup().add_item(tr("Work breakdown…"), MENU_WBS)
 	_menu.get_popup().add_item(tr("Export report…", "quantities"), MENU_EXPORT)
 	_menu.get_popup().id_pressed.connect(func(id: int) -> void:
-		if id == MENU_WBS:
+		if id == MENU_RULES:
+			rules_requested.emit()
+		elif id == MENU_WBS:
 			wbs_requested.emit()
 		elif id == MENU_EXPORT:
 			export_requested.emit())

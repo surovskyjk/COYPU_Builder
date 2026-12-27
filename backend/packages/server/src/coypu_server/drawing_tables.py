@@ -221,8 +221,9 @@ def _objects(project: ProjectState, variant_id: str) -> tuple[Mapping[str, Any],
 
 def _quantities(project: ProjectState, variant_id: str, level: str) -> tuple[Mapping[str, Any], ...]:
     """The held quantities summed by WBS code, cut to `level` (every level when it is no whole number above
-    0): one row for each quantity of each code, named by the node of the code. First, a row for each design
-    whose corridor is not measured, with its name and the reason in place of a quantity (T-317)."""
+    0): one row for each quantity of each code, named by the node of the code. First, a row for each
+    measuring rule the quantities follow, in words (T-322), and one for each design whose corridor is not
+    measured, with its name and the reason in place of a quantity (T-317)."""
     result = _held_quantities(project, variant_id)
     if result is None:
         return ()
@@ -231,7 +232,14 @@ def _quantities(project: ProjectState, variant_id: str, level: str) -> tuple[Map
     depth = int(level) if level.isascii() and level.isdigit() and int(level) > 0 else None
     grouping = group(result.records, ("wbs" if depth is None else ("wbs", depth),), variant_id=variant_id)
     names = {node.code: node.name for node in project.wbs}
+    followed = dict.fromkeys(record.basis for record in result.records if record.basis)
+    rules = (result.rules.fill_from, result.rules.ballast_sleepers)
     found: list[dict[str, Any]] = [
+        {"wbs": "", "item": f"rule_{basis}", "quantity": None, "unit": "", "coded": True}
+        for basis in rules
+        if basis in followed
+    ]
+    found += [
         {"wbs": name, "item": reason, "quantity": None, "unit": "", "coded": True}
         for name, reason in unmeasured_corridors(project, result)
     ]

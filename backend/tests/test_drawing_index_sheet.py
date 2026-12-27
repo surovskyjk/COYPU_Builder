@@ -177,7 +177,12 @@ def test_the_documents_tables_list_what_the_project_holds(scenario):
     after = _compose(scenario, sheet)
     assert after["cached"] is False
     rows = _rows(after, "v4")
-    assert rows and all(row["quantity"] and row["unit"] for row in rows)
+    # T-322: the measuring rules first, then the quantities
+    assert [row["item"] for row in rows[:2]] == [
+        "Fill: from the original ground",
+        "Ballast bed: with its sleepers",
+    ]
+    assert rows[2:] and all(row["quantity"] and row["unit"] for row in rows[2:])
 
 
 def test_a_table_of_a_range_lists_the_junctions_in_it(scenario):

@@ -18,11 +18,17 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from typing import Final
 
-from coypu_design.cost.estimate import UNPRICED, Estimate, classify
+from coypu_design.cost.estimate import UNPRICED, ZONE_PREFIX, Estimate, EstimateLine, classify
 from coypu_design.cost.pricelist import PriceList
 from coypu_design.quantities.compare import Comparison
-from coypu_design.quantities.group import NO_STATION, UNASSIGNED, Key, group
-from coypu_design.quantities.records import QuantityResult
+from coypu_design.quantities.group import NO_STATION, UNASSIGNED, GroupSum, Key, group
+from coypu_design.quantities.records import (
+    Quantity,
+    QuantityResult,
+    junction_beds,
+    rule_totals,
+)
+from coypu_design.quantities.rules import DEDUCTED, DEFAULT_RULES
 from coypu_io_reports.labels import CS_WORDS, ENGLISH, tr
 
 SECTIONS: Final = ("summary", "quantities", "estimate", "unpriced", "compare", "records", "parcels")
@@ -237,6 +243,7 @@ def _summary(
         tuple(rows),
     )
     total = group(result.records, (), variant_id=result.variant_id).total
+    measured = _Measured(result, locale)
     totals = ReportTable(
         "totals",
         (
@@ -245,13 +252,94 @@ def _summary(
             _column("column.unit", locale),
             _column("column.quantity", locale, QUANTITY),
             _column("column.records", locale, INTEGER),
+            *measured.columns,
         ),
         tuple(
-            (item.code, item.dimension, SI_UNITS[item.dimension], item.value, item.count) for item in total
+            (
+                item.code,
+                item.dimension,
+                SI_UNITS[item.dimension],
+                item.value,
+                item.count,
+                *measured.of_sum(item),
+            )
+            for item in total
         ),
     )
     tables = (captions, *_unmeasured(locale, info), totals)
     return ReportSection("summary", tr("section.summary", locale), tables)
+
+
+class _Measured:
+    """The last column of a table of quantities, "Measured" (T-322): by which measuring rule each row's value
+    is measured, empty where no rule changes it. There is one only where the project follows another rule than
+    the default, so a report by the default rules is what it was before there was a choice."""
+
+    def __init__(self, result: QuantityResult, locale: str) -> None:
+        self.locale = locale
+        self.shown = result.rules != DEFAULT_RULES
+        self.by_code = {record.code: record.basis for record in result.records if record.basis}
+
+    @property
+    def columns(self) -> tuple[Column, ...]:
+        return (_column("column.measured", self.locale),) if self.shown else ()
+
+    def cells(self, bases: Sequence[str], beds: float = 0.0) -> tuple[Cell, ...]:
+        """The cell of a row whose quantities follow `bases`, with `beds` cubic metres of junctions' own
+        ballast among them."""
+        if not self.shown:
+            return ()
+        words = [tr(f"measured.{basis}", self.locale) for basis in bases if basis]
+        if beds and DEDUCTED in bases:
+            words.append(tr("measured.junction_beds", self.locale, volume=_cubic(beds, self.locale)))
+        return ("; ".join(words),)
+
+    def of_code(self, code: str) -> tuple[Cell, ...]:
+        return self.cells((self.by_code.get(code, ""),))
+
+    def of_sum(self, item: GroupSum) -> tuple[Cell, ...]:
+        return self.cells((item.basis,), item.junction_beds)
+
+    def of_record(self, record: Quantity) -> tuple[Cell, ...]:
+        if self.shown and self.by_code.get(record.code) == DEDUCTED and junction_beds((record,)):
+            return (tr("measured.with_bearers", self.locale),)
+        return self.cells((record.basis,))
+
+
+def _cubic(value: float, locale: str) -> str:
+    text = f"{value:.3f} m3"
+    return text if locale == ENGLISH else text.replace(".", ",")
+
+
+def rules_section(result: QuantityResult, locale: str = ENGLISH) -> tuple[ReportSection, ...]:
+    """The workbook's last sheet (T-322): each measuring rule a quantity depends on, what it is and its volume
+    of all records, and the junctions' own ballast beds, which hold their bearers' space by either rule. None
+    when no quantity depends on one."""
+    totals = {item.basis: item.value for item in rule_totals(result.records)}
+    rules = {"rule.fill": result.rules.fill_from, "rule.ballast": result.rules.ballast_sleepers}
+    unit = SI_UNITS["volume"]
+    rows: list[tuple[Cell, ...]] = [
+        (tr(rule, locale), tr(f"measured.{basis}", locale), totals[basis], unit)
+        for rule, basis in rules.items()
+        if basis in totals
+    ]
+    beds = junction_beds(result.records)
+    if beds and result.rules.ballast_sleepers in totals:
+        rows.append((tr("rule.junction_beds", locale), tr("measured.with_bearers", locale), beds, unit))
+    if not rows:
+        return ()
+    table = ReportTable(
+        "rules",
+        (
+            _column("column.rule", locale),
+            _column("column.measured", locale, VALUE),
+            _column("column.quantity", locale, QUANTITY),
+            _column("column.unit", locale),
+        ),
+        tuple(rows),
+    )
+    title = tr("section.rules", locale)
+    return (ReportSection("rules", title, (table,), sheet=title),)
 
 
 def _unmeasured(locale: str, info: ReportInfo) -> tuple[ReportTable, ...]:
@@ -269,12 +357,14 @@ def _unmeasured(locale: str, info: ReportInfo) -> tuple[ReportTable, ...]:
 def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str, info: ReportInfo) -> ReportSection:
     grouping = group(result.records, keys, variant_id=result.variant_id)
     key_columns = tuple(_key_column(key, locale) for key in keys)
+    measured = _Measured(result, locale)
     value_columns = (
         _column("column.code", locale),
         _column("column.dimension", locale),
         _column("column.unit", locale),
         _column("column.quantity", locale, QUANTITY),
         _column("column.records", locale, INTEGER),
+        *measured.columns,
     )
     groups = ReportTable(
         "groups",
@@ -287,6 +377,7 @@ def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str, info: 
                 SI_UNITS[item.dimension],
                 item.value,
                 item.count,
+                *measured.of_sum(item),
             )
             for part in grouping.groups
             for item in part.sums
@@ -296,7 +387,14 @@ def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str, info: 
         "total",
         value_columns,
         tuple(
-            (item.code, item.dimension, SI_UNITS[item.dimension], item.value, item.count)
+            (
+                item.code,
+                item.dimension,
+                SI_UNITS[item.dimension],
+                item.value,
+                item.count,
+                *measured.of_sum(item),
+            )
             for item in grouping.total
         ),
     )
@@ -304,13 +402,15 @@ def _quantities(result: QuantityResult, keys: Sequence[Key], locale: str, info: 
     return ReportSection("quantities", tr("section.quantities", locale), tables)
 
 
-def _estimate(estimate: Estimate, locale: str) -> ReportSection:
+def _estimate(estimate: Estimate, locale: str, result: QuantityResult) -> ReportSection:
     keys = estimate.keys
     decimals = estimate.decimals
     currency = estimate.currency
     key_columns = tuple(_key_column(key, locale) for key in keys)
     money = _column("column.amount", locale, MONEY, decimals)
     currency_column = _column("column.currency", locale)
+    measured = _Measured(result, locale)
+    noted = any(line.as_fill for line in estimate.lines)
     lines = ReportTable(
         "lines",
         (
@@ -323,6 +423,8 @@ def _estimate(estimate: Estimate, locale: str) -> ReportSection:
             money,
             currency_column,
             _column("column.records", locale, INTEGER),
+            *((_column("column.note", locale),) if noted else ()),
+            *measured.columns,
         ),
         tuple(
             (
@@ -335,6 +437,8 @@ def _estimate(estimate: Estimate, locale: str) -> ReportSection:
                 line.amount,
                 currency,
                 line.count,
+                *((_as_fill(line, locale),) if noted else ()),
+                *measured.cells(line.measured),
             )
             for line in estimate.lines
         ),
@@ -383,6 +487,12 @@ def _estimate(estimate: Estimate, locale: str) -> ReportSection:
     return ReportSection("estimate", tr("section.estimate", locale), tables)
 
 
+def _as_fill(line: EstimateLine, locale: str) -> str:
+    """What a line says of the fill's zones that take the fill's price (T-322)."""
+    zones = ", ".join(code.removeprefix(ZONE_PREFIX) for code in line.as_fill)
+    return tr("value.as_fill", locale, zones=zones) if zones else ""
+
+
 def _entities(ids: Sequence[str], locale: str, info: ReportInfo) -> str:
     shown = [info.entity_labels.get(entity, entity) for entity in ids[:ENTITIES_PER_ROW]]
     if len(ids) > ENTITIES_PER_ROW:
@@ -405,6 +515,7 @@ def _unpriced_entities(
 
 def _unpriced(result: QuantityResult, estimate: Estimate, locale: str, info: ReportInfo) -> ReportSection:
     entities = _unpriced_entities(result, info.pricelist)
+    measured = _Measured(result, locale)
     table = ReportTable(
         "unpriced",
         (
@@ -414,6 +525,7 @@ def _unpriced(result: QuantityResult, estimate: Estimate, locale: str, info: Rep
             _column("column.quantity", locale, QUANTITY),
             _column("column.records", locale, INTEGER),
             _column("column.entities", locale),
+            *measured.columns,
         ),
         tuple(
             (
@@ -423,6 +535,7 @@ def _unpriced(result: QuantityResult, estimate: Estimate, locale: str, info: Rep
                 item.value,
                 item.count,
                 _entities(entities.get((item.code, item.dimension), []), locale, info),
+                *measured.of_code(item.code),
             )
             for item in estimate.unpriced
         ),
@@ -430,7 +543,7 @@ def _unpriced(result: QuantityResult, estimate: Estimate, locale: str, info: Rep
     return ReportSection("unpriced", tr("section.unpriced", locale), (table,))
 
 
-def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSection:
+def _compare(compare: Comparison, locale: str, info: ReportInfo, result: QuantityResult) -> ReportSection:
     key_columns = tuple(_key_column(key, locale) for key in compare.keys)
     rows: list[tuple[Cell, ...]] = [
         (tr("caption.variant_a", locale), info.variant_name or compare.variant_a),
@@ -441,6 +554,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
     captions = ReportTable(
         "captions", (_column("column.caption", locale), _column("column.value", locale, VALUE)), tuple(rows)
     )
+    measured = _Measured(result, locale)
     sum_columns = (
         _column("column.code", locale),
         _column("column.dimension", locale),
@@ -448,6 +562,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
         _column("column.a", locale, QUANTITY),
         _column("column.b", locale, QUANTITY),
         _column("column.difference", locale, QUANTITY),
+        *measured.columns,
     )
     groups = ReportTable(
         "groups",
@@ -461,6 +576,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
                 item.a,
                 item.b,
                 item.difference,
+                *measured.of_code(item.code),
             )
             for part in compare.groups
             for item in part.sums
@@ -470,7 +586,15 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
         "total",
         sum_columns,
         tuple(
-            (item.code, item.dimension, SI_UNITS[item.dimension], item.a, item.b, item.difference)
+            (
+                item.code,
+                item.dimension,
+                SI_UNITS[item.dimension],
+                item.a,
+                item.b,
+                item.difference,
+                *measured.of_code(item.code),
+            )
             for item in compare.total
         ),
     )
@@ -479,6 +603,9 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
         decimals = compare.estimate_a.decimals
         currency = compare.estimate_a.currency
         currency_column = _column("column.currency", locale)
+        followed: dict[str, set[str]] = {}
+        for line in (*compare.estimate_a.lines, *compare.estimate_b.lines):
+            followed.setdefault(line.code, set()).update(line.measured)
         amount_columns = (
             _column("column.amount_a", locale, MONEY, decimals),
             _column("column.amount_b", locale, MONEY, decimals),
@@ -496,6 +623,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
                     _column("column.quantity_b", locale, QUANTITY),
                     *amount_columns,
                     currency_column,
+                    *measured.columns,
                 ),
                 tuple(
                     (
@@ -509,6 +637,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
                         item.amount_b,
                         item.difference,
                         currency,
+                        *measured.cells(sorted(followed.get(item.code, ()))),
                     )
                     for item in compare.amounts
                 ),
@@ -540,6 +669,7 @@ def _compare(compare: Comparison, locale: str, info: ReportInfo) -> ReportSectio
 
 
 def _records(result: QuantityResult, locale: str) -> ReportSection:
+    measured = _Measured(result, locale)
     table = ReportTable(
         "records",
         (
@@ -557,6 +687,7 @@ def _records(result: QuantityResult, locale: str) -> ReportSection:
             _column("column.wbs", locale),
             _column("column.mode", locale),
             _column("column.source", locale),
+            *measured.columns,
         ),
         tuple(
             (
@@ -574,6 +705,7 @@ def _records(result: QuantityResult, locale: str) -> ReportSection:
                 _text(record.wbs_code),
                 _text(record.mode),
                 record.source,
+                *measured.of_record(record),
             )
             for record in result.records
         ),
@@ -637,13 +769,13 @@ def build_sections(
             built.append(_quantities(result, keys, locale, held))
         elif name == "estimate":
             assert estimate is not None
-            built.append(_estimate(estimate, locale))
+            built.append(_estimate(estimate, locale, result))
         elif name == "unpriced":
             assert estimate is not None
             built.append(_unpriced(result, estimate, locale, held))
         elif name == "compare":
             assert compare is not None
-            built.append(_compare(compare, locale, held))
+            built.append(_compare(compare, locale, held, result))
         elif name == "parcels":
             built.append(_parcels(parcels, locale))
         else:

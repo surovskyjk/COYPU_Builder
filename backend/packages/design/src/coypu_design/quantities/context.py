@@ -4,12 +4,12 @@ carries the same lineage, status, stage and WBS node (ADR 0027 §1)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Final
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, Final
 
 from coypu_design.message_keys import MESSAGES
-from coypu_design.quantities.records import Pairs, Quantity
+from coypu_design.quantities.records import Other, Pairs, Quantity, chosen
 from coypu_design.quantities.view import EntityFact, QuantityView
 from coypu_design.wbs.template import Resolver, Subject
 from coypu_kernel.messages import keyed
@@ -86,3 +86,19 @@ class Context:
             without=without,
             pairs=pairs,
         )
+
+    def ruled(
+        self,
+        entity: EntityFact,
+        code: str,
+        values: Sequence[Other],
+        facts: Mapping[str, object],
+        *,
+        sleepers: str = "",
+        **where: Any,
+    ) -> Quantity:
+        """The record of a volume that depends on a measuring rule (T-322): its value by the project's rule,
+        with its `values` by the others beside it."""
+        own, other = chosen(values, self.view.measure_rules.of(values[0].basis))
+        record = self.record(entity, code, "volume", own.value, facts, pairs=own.pairs, **where)
+        return replace(record, basis=own.basis, other=other, sleepers=sleepers)

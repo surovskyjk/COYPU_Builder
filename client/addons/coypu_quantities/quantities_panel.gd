@@ -38,10 +38,12 @@ const COLUMN_EXPAND: Array[float] = [3.0, 2.0, 0.0, 0.0, 0.0, 0.0]
 const KEY_W := 60.0
 const TRACK_W := 96.0
 const TABLE_MIN_H := 160.0
-const TREE_MIN_H := 100.0  # a long footer never squeezes the rows it speaks of out of sight (T-317)
+const TREE_MIN_H := 180.0  # five rows at least: a long footer never squeezes them out of sight (T-317, T-322)
 const TAB_QUANTITIES := 0
 const TAB_ESTIMATE := 1
 const TAB_COMPARE := 2
+## The reason of a corridor's length whose layers a structure takes the place of.
+const STRUCTURE := "structure"
 const COMPARE_W := 120.0
 const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
@@ -57,6 +59,7 @@ var _chips := HFlowContainer.new()
 var _chip_buttons := {}  # "key=value" -> Button
 var _track := OptionButton.new()
 var _stale := Label.new()
+var _rules := Label.new()
 var _tabs := TabContainer.new()
 var _table := Tree.new()
 var _table_empty := Label.new()
@@ -91,6 +94,7 @@ func setup(session: QuantitiesSession) -> void:
 	session.pricelists_changed.connect(refresh)
 	session.stale_changed.connect(func(_variant: String, _stale_now: bool) -> void: _refresh_stale())
 	session.compare_changed.connect(_fill_compare_choice)
+	session.compare_changed.connect(_refresh_rules)
 	EventBus.alignments_changed.connect(_fill_filters)
 	EventBus.variants_changed.connect(_fill_compare_choice)
 	_breakpoints.setup(session)
@@ -128,6 +132,11 @@ func select_button() -> Button:
 
 func stale_label() -> Label:
 	return _stale
+
+
+## The line that names the measuring rules the values follow (T-322).
+func rules_label() -> Label:
+	return _rules
 
 
 func table_empty_label() -> Label:
@@ -353,6 +362,7 @@ func refresh() -> void:
 	_fill_compare_choice()
 	_breakpoints.refresh()
 	_refresh_stale()
+	_refresh_rules()
 	if not selected.is_empty():
 		var item := find_row(PackedStringArray(selected.get("labels", [])), String(selected.get("code", "")), bool(selected.get("total", false)))
 		if item != null:
@@ -381,6 +391,20 @@ func _refresh_stale() -> void:
 	_stale.visible = _session != null and _session.has_result() and _session.is_stale()
 
 
+## The rules the values of the shown tab were computed with, in one line at the top; hidden while nothing shown depends on one.
+func _refresh_rules() -> void:
+	if _session == null:
+		return
+	var answer := _session.result()
+	if _tabs.current_tab == TAB_COMPARE and not _session.comparison().is_empty():
+		answer = _session.comparison()
+	elif _tabs.current_tab == TAB_ESTIMATE and _session.estimate().has("rules"):
+		answer = answer.merged({"rules": _session.estimate()["rules"]}, true)
+	_rules.text = MeasureRules.line(answer)
+	_rules.tooltip_text = MeasureRules.sentences(answer) + "\n" + tr("Change it under Review › Quantities › ▾ › Measuring rules…")
+	_rules.visible = not _rules.text.is_empty()
+
+
 func _priced() -> bool:
 	return not _session.active_pricelist().is_empty() and not _session.estimate().is_empty()
 
@@ -406,9 +430,22 @@ static func footer_text(not_measured: Array) -> String:
 		if count > 0:
 			others -= count
 			lines.append(corridor_missing_text(reason, count))
+	for row: Variant in not_measured:
+		if row is Dictionary and String(row.get("reason", "")) == STRUCTURE:
+			others -= 1
+			lines.append(structure_text(String(row.get("entity_id", "")), float(row.get("length_m", 0.0))))
 	if others > 0:
 		lines.append(not_measured_text(others))
 	return "\n".join(lines)
+
+
+## The footer's sentence for the length of a design's corridor whose layers are not measured because a structure carries it (T-322).
+static func structure_text(design: String, length: float) -> String:
+	var name := design
+	for entry: Dictionary in Session.alignments():
+		if String(entry.get("alignment_id", "")) == design:
+			name = String(entry.get("name", design))
+	return TranslationServer.translate("%s: the layers are not measured over %s m in structures.") % [name, Fmt.number(length, 1)]
 
 
 ## What to know of the corridors measured (T-317), a line each after its design's name: where a second track is missing or lies elsewhere
@@ -558,6 +595,7 @@ func _code_row(parent: TreeItem, labels: PackedStringArray, item_sum: Dictionary
 	row.set_tooltip_text(COL_DESCRIPTION, described if scope.is_empty() else tr("%s\n%s") % [described, scope])
 	row.set_text(COL_QUANTITY, QuantitiesSession.quantity_text(float(item_sum.get("value", 0.0)), dimension))
 	row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
+	row.set_tooltip_text(COL_QUANTITY, MeasureRules.values_text(item_sum))
 	row.set_text(COL_UNIT, QuantitiesSession.unit_text(dimension))
 	row.set_metadata(COL_CODE, {"labels": labels, "code": code, "total": total})
 	if not priced:
@@ -734,8 +772,9 @@ func _fill_estimate() -> void:
 		var parent: TreeItem = groups.get("\u001f".join(labels), root)
 		var row := _estimate.create_item(parent)
 		row.set_text(COL_CODE, String(line.get("code", "")))
-		DataText.set_cell(row, COL_DESCRIPTION, String(line.get("name", "")))
-		row.set_tooltip_text(COL_DESCRIPTION, QuantitiesSession.records_text(int(line.get("count", 0))))
+		var zones: Array = line.get("as_fill", [])
+		DataText.set_cell(row, COL_DESCRIPTION, String(line.get("name", "")) if zones.is_empty() else tr("%s (zones priced as fill)") % String(line.get("name", "")))
+		row.set_tooltip_text(COL_DESCRIPTION, QuantitiesSession.records_text(int(line.get("count", 0))) + as_fill_text(zones))
 		row.set_text(COL_QUANTITY, QuantitiesSession.item_quantity_text(String(line.get("quantity", "")), String(line.get("unit", ""))))
 		row.set_tooltip_text(COL_QUANTITY, String(line.get("quantity", "")))
 		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -782,6 +821,16 @@ func _fill_estimate() -> void:
 		row.set_text_alignment(COL_QUANTITY, HORIZONTAL_ALIGNMENT_RIGHT)
 		row.set_text(COL_UNIT, QuantitiesSession.unit_text(String(item.get("dimension", ""))))
 		row.set_metadata(COL_CODE, {"kind": "unpriced_code", "code": String(item.get("code", ""))})
+
+
+## The tooltip's line for the fill's zones that have no price of their own; "" for none.
+static func as_fill_text(zones: Array) -> String:
+	if zones.is_empty():
+		return ""
+	var names := PackedStringArray()
+	for code: Variant in zones:
+		names.append(String(code).trim_prefix("earthworks.fill."))
+	return "\n" + TranslationServer.translate("Priced as fill, for they have no price of their own: %s") % ", ".join(names)
 
 
 func _shape_column(tree: Tree, column: int) -> void:
@@ -868,6 +917,14 @@ func _build() -> void:
 	_stale.visible = false
 	add_child(_stale)
 
+	_rules.name = "Rules"
+	_rules.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_rules.clip_text = true
+	_rules.theme_type_variation = &"MutedLabel"
+	_rules.mouse_filter = Control.MOUSE_FILTER_PASS
+	_rules.visible = false
+	add_child(_rules)
+
 	_compare_row.name = "CompareRow"
 	_compare_row.add_theme_constant_override(&"separation", 4)
 	var compare_caption := Label.new()
@@ -891,6 +948,7 @@ func _build() -> void:
 	_breakpoints.visible = false
 
 	_tabs.name = "Tabs"
+	_tabs.tab_changed.connect(func(_tab: int) -> void: _refresh_rules())
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tabs.custom_minimum_size.y = TABLE_MIN_H
 	add_child(_tabs)

@@ -23,7 +23,8 @@ import pytest
 from coypu_design.cost.estimate import estimate
 from coypu_design.cost.pricelist import load_pricelist
 from coypu_design.quantities.compare import compare
-from coypu_design.quantities.records import Quantity, QuantityResult
+from coypu_design.quantities.records import Other, Quantity, QuantityResult
+from coypu_design.quantities.rules import MeasureRules
 from coypu_io_reports import labels
 from coypu_io_reports.model import (
     DEFAULT_SECTIONS,
@@ -33,6 +34,7 @@ from coypu_io_reports.model import (
     SI_UNITS,
     ReportInfo,
     build_sections,
+    rules_section,
 )
 
 LIST_NAME = 'Report list, "quoted", with a comma'
@@ -310,3 +312,55 @@ def test_importing_the_package_loads_no_spreadsheet_library():
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "[]"
+
+
+# --- the measuring rules (T-322) ----------------------------------------------------------------------------
+
+
+def _beds(rules: MeasureRules) -> QuantityResult:
+    """A track's ballast of 100 m3, 90 without its sleepers, and a turnout's own bed of 8 m3."""
+    values = {"included": 100.0, "deducted": 90.0}
+    basis = rules.ballast_sleepers
+    other = tuple(Other(name, value) for name, value in values.items() if name != basis)
+    code = "layer.ballast.volume"
+    records = (
+        Quantity("t1", "L-t1", code, "volume", values[basis], "t1", 0.0, 50.0, basis=basis, other=other),
+        Quantity("j1", "L-j1", code, "volume", 8.0, "t1", 20.0, 30.0, facts={"junction": "turnout"}),
+    )
+    return QuantityResult("variant-a", 7, records, (), None, (), rules)
+
+
+@pytest.mark.parametrize(
+    ("locale", "without", "beds", "own"),
+    [
+        (
+            "en",
+            "without the space its sleepers take",
+            "the turnouts' own beds of 8.000 m3 hold their bearers' space",
+            "with the space their bearers take",
+        ),
+        (
+            "cs",
+            "bez prostoru pražců",
+            "vlastní lože výhybek o objemu 8,000 m3 obsahují prostor svých pražců",
+            "včetně prostoru výhybkových pražců",
+        ),
+    ],
+)
+def test_a_report_says_how_much_of_the_ballast_still_holds_its_bearers(locale, without, beds, own):
+    found = _beds(MeasureRules(ballast_sleepers="deducted"))
+    quantities, records = build_sections(
+        found, None, None, sections=("quantities", "records"), locale=locale, info=INFO
+    )
+    (row,) = quantities.tables[0].rows
+    assert row[-1] == f"{without}; {beds}" and 98.0 in row
+    assert {line[-1] for line in records.tables[0].rows} == {without, own}
+    (sheet,) = rules_section(found, locale)
+    assert [line[1:3] for line in sheet.tables[0].rows] == [(without, 98.0), (own, 8.0)]
+
+
+def test_by_the_default_rules_no_table_has_a_column_more():
+    found = _beds(MeasureRules())
+    for section in build_sections(found, None, None, sections=("quantities", "records"), info=INFO):
+        for table in section.tables:
+            assert "Measured" not in [column.label for column in table.columns]

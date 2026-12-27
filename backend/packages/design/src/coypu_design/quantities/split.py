@@ -31,7 +31,7 @@ from dataclasses import replace
 from coypu_design.earthworks import pair_ends
 from coypu_design.message_keys import MESSAGES
 from coypu_design.quantities.junction_ranges import measured_length
-from coypu_design.quantities.records import COUNT, Pairs, Quantity
+from coypu_design.quantities.records import COUNT, Other, Pairs, Quantity
 from coypu_kernel.messages import keyed
 
 
@@ -56,6 +56,20 @@ def _range_of(station: float, edges: Sequence[float]) -> int:
 
 
 def _volume_parts(record: Quantity, pairs: Pairs, ranges: Sequence[tuple[float, float]]) -> list[Quantity]:
+    others = [
+        (item, {} if item.pairs is None else pairs_between(item.pairs, ranges)) for item in record.other
+    ]
+    return [
+        replace(
+            _part(record, ranges[index], value),
+            other=tuple(Other(item.basis, held.get(index, 0.0)) for item, held in others),
+        )
+        for index, value in sorted(pairs_between(pairs, ranges).items())
+    ]
+
+
+def pairs_between(pairs: Pairs, ranges: Sequence[tuple[float, float]]) -> dict[int, float]:
+    """The volume of the pairs within each range that meets one, by the range's index."""
     totals: dict[int, float] = {}
     stations = pairs.stations
     starts, ends = pair_ends(pairs.areas)
@@ -73,7 +87,7 @@ def _volume_parts(record: Quantity, pairs: Pairs, ranges: Sequence[tuple[float, 
             area0 = a0 + (a1 - a0) * (p0 - x0) / (x1 - x0)
             area1 = a0 + (a1 - a0) * (p1 - x0) / (x1 - x0)
             totals[index] = totals.get(index, 0.0) + (area0 + area1) / 2.0 * (p1 - p0)
-    return [_part(record, ranges[index], value) for index, value in sorted(totals.items())]
+    return totals
 
 
 def _part(record: Quantity, bounds: tuple[float, float], value: float) -> Quantity:

@@ -75,7 +75,7 @@ and a parent precedes its children. `natural_key` in `coypu_design/wbs/template.
 | `wbs.delete` | command | removes a node and its subtree; refused with `wbs.in_use` (count) while design rows of any variant use it, unless `reassign_to` names a node outside the subtree |
 | `wbs.apply_template` | command | takes `text` or `hash` (exactly one); embeds the definition by its hash, sets `wbs.active`, and creates the template's nodes whose codes the project lacks |
 | `entity.set_wbs` | command | sets `wbs_id` on design rows (null clears it); other rows are refused as not found |
-| `project.set_setting` | command | sets or removes (`value` null) one project setting |
+| `project.set_setting` | command | sets or removes (`value` null) one project setting; `also` holds further ones, key to value, in the same undo step |
 
 Every command is undoable (ADR 0013): its row groups are `("wbs", id)`, `("entity", id)`, `("definition", sha)` and
 `("setting", key)`.
@@ -90,6 +90,7 @@ file that holds no setting opens and saves as it did before T-210.
 |---|---|
 | `wbs.active` | the SHA-256 (64 lowercase hex) of a `wbs` definition the project holds |
 | `pricelist.active` | the SHA-256 (64 lowercase hex) of a `pricelist` definition the project holds (T-212, `pricelist.md`) |
+| `measure.fill_from`, `measure.ballast_sleepers` | a measuring rule's value (T-322, `quantities.md`); without the row, the rule's default |
 
 An unknown key is refused (`setting.unknown_key`); a value of the wrong form is refused (`setting.bad_value`).
 

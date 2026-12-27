@@ -12,8 +12,9 @@ No material is counted twice: the cut and the fill end at the bottom of the sub-
 layer of the track bed have their own codes, and where a turnout lies its own rails, sleepers and ballast are
 counted instead of the track's.
 
-- **Ballast** is the volume of the bed's outline in the section, so it includes the space the sleepers take. If
-  your price list measures ballast without the sleepers, take their volume off. Under a turnout or a crossing the
+- **Fill** and **ballast** can each be measured in two ways, and you choose which: see
+  [Measuring rules](#measuring-rules). Until you choose, a fill reaches down to the original ground and a ballast
+  bed is the volume of its outline in the section, with the space the sleepers take. Under a turnout or a crossing the
   bed is as wide as its bearers and the section's shoulder at both ends; a neighbouring track's bed is not
   counted again. It has the code `layer.ballast.volume`, like the track's, and belongs to the junction.
 - **Sleepers, kerbs and other pieces** that a section counts by its length are rounded up to whole pieces for each
@@ -29,10 +30,74 @@ The **Review** tab holds the **Quantities** group after the **Topics** group:
 | **Compute quantities** | Measures the design of the active variant. While it runs the button reads **Cancel** with its progress, and a press cancels it; the previous quantities stay. |
 | The dot | Shown when the quantities are out of date: an edit, an undo or a new price list came after the last computation. Its tooltip says "Quantities are out of date: compute again". |
 | **Table** | Opens or closes the Quantities panel. |
-| **▾** | A menu with **Work breakdown…**, the WBS editor, and **Export report…**, the report export. |
+| **▾** | A menu with **Measuring rules…**, how a fill and a ballast bed are measured, **Work breakdown…**, the WBS editor, and **Export report…**, the report export. |
 
 In the Sandbox style the button is shorter and reads **Compute**. Choosing a price list is one step of the
 history, so it makes the quantities out of date too, and one Ctrl+Z goes back to the previous list.
+
+## Measuring rules
+
+**▾** › **Measuring rules…** asks two questions, each with a small drawing of your answer and the volume the whole
+project has either way:
+
+- **From which ground is a fill measured?** *From the original ground*, or *from the ground after the topsoil is
+  taken off*. The topsoil is taken off before a fill is laid, so the second answer is the material you need to
+  bring. The strip itself is always counted on its own, as topsoil.
+- **Does the ballast include the space of the sleepers?** *Yes, the whole bed*, or *no, only the ballast itself*.
+  Only the part of a sleeper that lies in the bed is taken off. The volume of a sleeper is the one the section gives
+  (`sleeper_volume`); else it is worked out from the sleeper's mass, with 2450 kg/m³ for concrete and its reinforcement and
+  7850 kg/m³ for steel; else, as for timber, it is that of the sleeper Builder draws. A steel sleeper is hollow and
+  holds ballast inside, so only its steel is taken off. The dialog and the Inspector say which of the three it was.
+
+![The Measuring rules dialog with the ground after the topsoil and the ballast without sleepers chosen, and the volume of each answer](../img/24-measuring-rules.png)
+
+**Apply** stores the answers in the project. This is an edit like any other: both answers together are one step of
+the history, and Ctrl+Z goes back. The corridor stays as it is; the quantities are out of date, and with the panel open Builder
+computes them again at once. The volumes in the dialog are those of the last computation.
+
+The rules stand in one line at the top of the Quantities panel, and at the top of a quantity table on a sheet. In an
+exported report the sheet **Measuring rules** of the workbook names them; once you choose another rule, every table of
+quantities also has a last column, **Measured**. The estimate prices the volumes by the same rules, and a comparison of two
+variants measures both by them. Hold the pointer over a volume in the panel to read the other one. An IFC file holds
+both volumes of a ballast bed, whatever you chose, and says the rule in words. The volumes in the longitudinal profile
+and the fill's area under a cross-section are always from the original ground.
+
+The bed under a turnout always holds the space of its bearers. When you count the ballast without the sleepers, the
+panel, the dialog and the report say how much of the sum these beds are.
+
+### A fill of several materials
+
+A section can cut its fill into zones, from the top down. Each has a code, and each but the last a depth below the
+top of the fill, which is the bottom of the sub-ballast, or the formation where there is none; a title and a material are for you to read. In the section's text
+([chapter 22](22-sections-and-earthworks.md)) they stand under the fill's slope:
+
+```yaml
+  fill:
+    slope: fill_slope
+    zones:
+      - {code: capping, depth: 0.5 m, title: Capping layer, material: crushed rock}
+      - {code: core, title: Core, material: suitable soil}
+```
+
+Each zone then has a quantity of its own, `earthworks.fill.capping` and `earthworks.fill.core`, in place of
+`earthworks.fill`, and a price list can price each. A zone without a price of its own takes the price of
+`earthworks.fill`, and its row says so: cutting a fill into zones never makes an estimate cheaper. A layer (`areas`) can have a `title` and a `material` too,
+and the parameter `sleeper_volume`, for example `0.11 m3`, is the volume of one sleeper.
+
+## The volume of a solid
+
+Click a corridor's surface in the 3D view ([chapter 34](34-targets-and-picking.md)), or select a design with a built
+corridor. The Inspector shows **Volumes**: each layer, the fill with its zones, the cut and the topsoil, with its
+material, its volume by the project's measuring rules, the volume by the other rule, and its area at the place you
+clicked.
+
+![The Inspector's Volumes of a section region: the ballast bed, the fill with two zones, the cut and the topsoil](../img/24-volumes.png)
+
+- **From** and **To** bound the stretch: at first the section region you clicked, or the whole corridor of a design,
+  where choosing a region in the Inspector's list takes that region. Type a station, or point at the track in the
+  view or the profile and press **From the cursor**.
+- **Copy as a table** puts the list on the clipboard; paste it into a spreadsheet.
+- The numbers are those of the corridor as built. When it is out of date, the Inspector says so: build it again.
 
 ## The Quantities panel
 
@@ -48,6 +113,7 @@ covers another. The panel's top part has the bars, its lower part three tabs.
 - **Station ranges.** While **Station range** is one of the keys, a bar of breakpoints shows above the tabs (see
   below).
 - **Out of date.** A line under the bars repeats the group's dot.
+- **The rules.** The next line names the measuring rules the volumes shown follow.
 
 ### The Quantities tab
 
@@ -58,7 +124,8 @@ quantities that pass the filters, with its codes under it. Amounts are shown exa
 in the currency of the price list.
 
 A footer counts the elements that could not be measured: an object whose kind declares no measure, or a pier
-with no ground under it.
+with no ground under it. A line under it gives the length of each corridor that lies in structures, where the layers of the
+track bed are not measured. Without any terrain the layers are measured all the same; only the earthworks need the ground.
 
 A design with a section whose corridor is not measured has a row of its own above the groups, in the warning colour:
 **the corridor is not built**, **the corridor is out of date** or **a terrain is not available**. Its layers and its

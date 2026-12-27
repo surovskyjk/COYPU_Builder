@@ -570,6 +570,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "dxf.placement",  # T-283: the move of a drawing by picked points, computed and not applied
         "dxf.files",  # T-283: whether the files of the DXF sources changed on disk, read only
         "dxf.line_at",  # T-283: how a drawn line reads as a design, read only
+        "corridor.solids",  # T-322: the volumes of a corridor's solids, read only
         "section.targets",  # T-260: what a section region can aim at, read only
         "alignment.paved_widths",  # T-265: a street's carriageway, read only
         "crossing.candidates",  # T-280: where the roads cross the tracks, read only

@@ -58,11 +58,29 @@ class QuantitiesGetParams(msgspec.Struct, frozen=True):
     include_records: bool = False  # True adds the records (after the split, when there is one)
 
 
+class MeasureRulesDTO(msgspec.Struct, frozen=True):
+    """The project's measuring rules (T-322), as the settings of these names hold them."""
+
+    fill_from: str = "original_ground"  # `measure.fill_from`: or `stripped_ground`
+    ballast_sleepers: str = "included"  # `measure.ballast_sleepers`: or `deducted`
+
+
+class OtherValueDTO(msgspec.Struct, frozen=True):
+    """The same quantity by another value of the measuring rule it depends on (T-322)."""
+
+    basis: str
+    value: float
+
+
 class QuantityGroupSumDTO(msgspec.Struct, frozen=True):
     code: str
     dimension: str  # length, area, volume, mass or count
     value: float  # SI units
     count: int  # how many records were summed
+    # the measuring rule's value the records follow, empty where none depends on a rule, and the same sum by
+    # the rule's other values (T-322)
+    basis: str = ""
+    other: tuple[OtherValueDTO, ...] = ()
 
 
 class QuantityGroupDTO(msgspec.Struct, frozen=True):
@@ -85,17 +103,26 @@ class QuantityRecordDTO(msgspec.Struct, frozen=True):
     wbs_code: str | None
     mode: str | None
     source: str
+    basis: str = (
+        ""  # the measuring rule's value `value` follows; empty for a quantity no rule changes (T-322)
+    )
+    other: tuple[OtherValueDTO, ...] = ()
+    # of a ballast bed: whose volume its sleepers have, `section` (its `sleeper_volume`), `mass` (its
+    # `sleeper_mass` at the density of concrete or steel) or `drawn`
+    sleepers: str = ""
 
 
 class QuantityNotMeasuredDTO(msgspec.Struct, frozen=True):
     key: str  # the entity's id, or the part's key (a pier: `<structure id>/pier/<index>`)
     entity_id: str
-    kind: str  # the entity's kind
+    kind: str  # the entity's kind, or `corridor` for a part of a design's corridor
     # `no_measure` (the kind declares no measure), `no_ground` (a pier with no ground under it) or why a
     # design with sections has no current corridor, so its layers and earthworks are not measured (T-317):
     # `no_terrain` (a terrain of the project is not available, T-302), `corridor_not_built` or
-    # `corridor_stale` (built from an earlier design, section or terrain)
+    # `corridor_stale` (built from an earlier design, section or terrain). `structure`: the corridor's layers
+    # over the length a structure clears (T-322)
     reason: str
+    length_m: float | None = None  # how much of it, where that is a length
 
 
 class QuantityNoteDTO(msgspec.Struct, frozen=True):
@@ -119,6 +146,17 @@ class QuantitiesGetResult(msgspec.Struct, frozen=True):
     not_measured: tuple[QuantityNotMeasuredDTO, ...] = ()
     records: tuple[QuantityRecordDTO, ...] = ()
     notes: tuple[QuantityNoteDTO, ...] = ()  # of the active variant's current corridors (T-317)
+    rules: MeasureRulesDTO = MeasureRulesDTO()  # the measuring rules the values follow (T-322)
+    # the volume of the whole result by each value of each rule, whatever the grouping and the filters: the
+    # fill from either ground, then the ballast beds with and without the space of the sleepers
+    rule_totals: tuple[OtherValueDTO, ...] = ()
+    # the volume of the junctions' own ballast beds, which `rule_totals` holds by either value: they keep the
+    # space of their bearers
+    junction_beds: float = 0.0
+    # whose volume the deducted sleepers have, over all records: each value of a record's `sleepers` found
+    sleepers: tuple[str, ...] = ()
+    # the project's rules now, which a stale result may not follow yet
+    project_rules: MeasureRulesDTO = MeasureRulesDTO()
 
 
 class QuantitiesCompareParams(msgspec.Struct, frozen=True):
@@ -179,6 +217,7 @@ class QuantitiesCompareResult(msgspec.Struct, frozen=True):
     amount_total_a: str | None = None  # each side's estimate total, adjustments included
     amount_total_b: str | None = None
     amount_total_difference: str | None = None
+    rules: MeasureRulesDTO = MeasureRulesDTO()  # the measuring rules both sides follow (T-322)
 
 
 class QuantitiesUpdatedEvent(msgspec.Struct, frozen=True):

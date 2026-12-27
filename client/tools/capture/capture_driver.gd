@@ -299,6 +299,9 @@ func _capture_all() -> void:
 	# T-275
 	if not _scenario.place_labels.is_empty():
 		await PlaceLabelsCapture.new(self, _main, _shell).run(_scenario.place_labels)
+	# T-322
+	if not _scenario.measure_rules.is_empty():
+		await MeasureRulesCapture.new(self, _main, _shell).run(_scenario.measure_rules)
 	# T-289
 	if not _scenario.library_docks.is_empty():
 		await LibraryDocksCapture.new(self, _main, _shell).run(_scenario.library_docks)

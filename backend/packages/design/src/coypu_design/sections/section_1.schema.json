@@ -80,7 +80,9 @@
           "type": "array",
           "maxItems": 100,
           "items": { "$ref": "#/$defs/code" }
-        }
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "material": { "type": "string", "minLength": 1, "maxLength": 120 }
       }
     },
     "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
@@ -251,7 +253,24 @@
         "berm_width": { "$ref": "#/$defs/expression" },
         "toe_ditch": { "$ref": "#/$defs/ditch" },
         "break_height": { "$ref": "#/$defs/expression" },
-        "lower_slope": { "$ref": "#/$defs/expression" }
+        "lower_slope": { "$ref": "#/$defs/expression" },
+        "zones": {
+          "$comment": "T-322: the fill cut from the top down into the parts within each depth below the top of the fill; the last has no depth.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": ["code"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "$ref": "#/$defs/code" },
+              "depth": { "$ref": "#/$defs/expression" },
+              "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "material": { "type": "string", "minLength": 1, "maxLength": 120 }
+            }
+          }
+        }
       },
       "dependentRequired": { "berm_every_m": ["berm_width"], "berm_width": ["berm_every_m"] }
     }

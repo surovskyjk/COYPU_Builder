@@ -204,7 +204,7 @@ func test_the_group_menu_opens_the_wbs_editor_and_the_export_and_takes_no_focus(
 	var editor := _editor()
 	var menu := editor.group().menu_button()
 	assert_int(menu.focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int(menu.get_popup().item_count).is_equal(2)
+	assert_int(menu.get_popup().item_count).is_equal(3)  # with Measuring rules… (T-322)
 	menu.get_popup().id_pressed.emit(QuantitiesGroup.MENU_EXPORT)
 	assert_bool(editor.export_dialog().visible).is_true()
 	editor.export_dialog().hide()

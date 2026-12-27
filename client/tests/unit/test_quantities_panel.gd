@@ -267,8 +267,9 @@ func test_the_addon_adds_no_quantity_or_amount() -> void:
 				continue
 			if (accumulates.search(line) != null and money_words.search(line) != null) or parses.search(line) != null:
 				hits.append("%s:%d: %s" % [file, number + 1, line.strip_edges()])
-	# Part A's four and Part B's five: the WBS editor, the breakpoints bar, the comparison, the export dialog and the Inspector row.
-	assert_int(scripts).append_failure_message("the addon's scripts were not found").is_equal(9)
+	# Part A's four and Part B's five: the WBS editor, the breakpoints bar, the comparison, the export dialog and the Inspector row; T-322's
+	# four: the measuring rules' words, their dialog and its drawing, and the Inspector's Volumes.
+	assert_int(scripts).append_failure_message("the addon's scripts were not found").is_equal(13)
 	assert_array(Array(hits)).append_failure_message("arithmetic on a quantity or an amount: %s" % ", ".join(hits)).is_empty()
 
 

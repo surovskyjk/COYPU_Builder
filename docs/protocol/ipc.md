@@ -2130,7 +2130,7 @@ The effective WBS of design rows: each one's code and why it is there: `explicit
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Set one project setting. The keys and their values are listed in the data contract for WBS; a key that is not settable is refused. A null value removes the setting. One history entry; undoable.
+Set one project setting. The keys and their values are listed in the data contract for WBS; a key that is not settable is refused. A null value removes the setting. `also` sets more settings in the same step. One history entry; undoable.
 
 **Params**
 
@@ -2138,6 +2138,7 @@ Set one project setting. The keys and their values are listed in the data contra
 |---|---|---|
 | `key` | `str` | required |
 | `value` | `Any` | required |
+| `also` | `dict[str, Any]` | `{}` |
 
 **Result**
 
@@ -3128,6 +3129,11 @@ The grouping of the newest quantity result of `variant` (null: the active varian
 | `not_measured` | `tuple[QuantityNotMeasuredDTO, ...]` | `()` |
 | `records` | `tuple[QuantityRecordDTO, ...]` | `()` |
 | `notes` | `tuple[QuantityNoteDTO, ...]` | `()` |
+| `rules` | `MeasureRulesDTO` | `MeasureRulesDTO(fill_from='original_ground', ballast_sleepers='included')` |
+| `rule_totals` | `tuple[OtherValueDTO, ...]` | `()` |
+| `junction_beds` | `float` | `0.0` |
+| `sleepers` | `tuple[str, ...]` | `()` |
+| `project_rules` | `MeasureRulesDTO` | `MeasureRulesDTO(fill_from='original_ground', ballast_sleepers='included')` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
@@ -3165,6 +3171,7 @@ Two variants' quantities side by side (ADR 0027 §7): each side's newest held re
 | `amount_total_a` | `str | None` | `None` |
 | `amount_total_b` | `str | None` | `None` |
 | `amount_total_difference` | `str | None` | `None` |
+| `rules` | `MeasureRulesDTO` | `MeasureRulesDTO(fill_from='original_ground', ballast_sleepers='included')` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
@@ -3359,6 +3366,7 @@ The estimate of `variant` (null: the active variant): its newest quantity result
 | `unpriced` | `tuple[EstimateUnpricedDTO, ...]` | required |
 | `unpriced_counts` | `tuple[StatusCountDTO, ...]` | required |
 | `skipped` | `tuple[StatusCountDTO, ...]` | required |
+| `rules` | `MeasureRulesDTO` | `MeasureRulesDTO(fill_from='original_ground', ballast_sleepers='included')` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`
 
@@ -3889,6 +3897,34 @@ What a section region can aim at, each by name: the alignments a role or a point
 | `surfaces` | `tuple[TargetChoiceDTO, ...]` | required |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`
+
+### `corridor.solids`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Each solid of the design's current corridor between two stations: its layers, its fill and the fill's zones, its cut and its topsoil, with the title and material the section gives it, its volume by the project's measuring rule and by the other one, and its area at `station`. An end between two sections is interpolated as the volumes are, and a track's bed leaves out the junctions, so the solids of a whole region are its quantities. A corridor that is not current gives no solids and the `reason`. Read-only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `station_from` | `float | None` | `None` |
+| `station_to` | `float | None` | `None` |
+| `station` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `design_id` | `str` | required |
+| `station_from` | `float` | required |
+| `station_to` | `float` | required |
+| `solids` | `tuple[CorridorSolidDTO, ...]` | required |
+| `rules` | `MeasureRulesDTO` | required |
+| `reason` | `str` | `''` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
 ### `alignment.paved_widths`
 
