@@ -712,6 +712,11 @@ func label_text(key: String, label: String) -> String:
 	return label
 
 
+## "1 record", "2 records": a count of quantity records in words.
+static func records_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s record", "%s records", count) % Fmt.count(count)
+
+
 ## The title of a grouping key, as the grouping bar lists it.
 static func key_title(key: String) -> String:
 	match key_name(key):

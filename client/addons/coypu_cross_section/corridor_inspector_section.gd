@@ -63,6 +63,8 @@ func _init() -> void:
 	_scope.name = "ScopeChoice"
 	_scope.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scope.fit_to_longest_item = false
+	_scope.clip_text = true
+	_scope.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_scope.add_item(tr("This region only"), SCOPE_REGION)
 	_scope.add_item(tr("Every region of this section"), SCOPE_ALL)
 	_scope.tooltip_text = tr("This region only: the change is the region's override. Every region: the section's own value changes.")
@@ -304,6 +306,8 @@ func _add_parameter(parameter: String) -> void:
 	caption.text = parameter
 	caption.custom_minimum_size = Vector2(90.0, 0.0)
 	caption.clip_text = true
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.mouse_filter = Control.MOUSE_FILTER_PASS
 	caption.tooltip_text = parameter
 	row.add_child(caption)
 	var line_edit := LineEdit.new()
@@ -316,6 +320,13 @@ func _add_parameter(parameter: String) -> void:
 	value.name = "Value"
 	var values: Dictionary = _section.get("parameters", {})
 	value.text = SectionParameterForm.value_text(float(values.get(parameter, 0.0)), _unit_of(parameter))
+	value.tooltip_text = value.text
+	value.mouse_filter = Control.MOUSE_FILTER_PASS
+	value.custom_minimum_size = Vector2(SectionParameterForm.VALUE_MIN_W_PX, 0.0)
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	value.size_flags_stretch_ratio = 0.7
+	value.clip_text = true
+	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	value.add_theme_color_override(&"font_color", CAPTION_COLOUR)
 	row.add_child(value)
 	_parameters.add_child(row)

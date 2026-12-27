@@ -108,8 +108,10 @@ static func kind_of(key: Vector3i) -> String:
 
 ## The status-bar sentence for `count` refused building tiles (T-155 review, decision 9).
 static func refusal_message(count: int) -> String:
-	var noun := TranslationServer.translate("tile is") if count == 1 else TranslationServer.translate("tiles are")
-	return TranslationServer.translate("Some buildings could not be shown: %s %s too dense or took too long to build. Import a smaller area or fewer sources.") % [Fmt.count(count), noun]
+	return TranslationServer.translate_plural(
+		"Some buildings could not be shown: %s tile is too dense or took too long to build. Import a smaller area or fewer sources.",
+		"Some buildings could not be shown: %s tiles are too dense or took too long to build. Import a smaller area or fewer sources.", count
+	) % Fmt.count(count)
 
 
 ## The tiles of `listed` (key -> {origin, edge_m, digest, extent}) within `limit_m` metres of `camera`, nearest first, ties by key. The

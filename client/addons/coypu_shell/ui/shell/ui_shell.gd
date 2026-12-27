@@ -2452,9 +2452,7 @@ func _on_project_state_changed() -> void:
 
 ## The status line of a project opened with `count` warnings: "Opened with 1 warning…", "Opened with 2 warnings…".
 static func open_warnings_text(count: int) -> String:
-	if count == 1:
-		return TranslationServer.translate("Opened with 1 warning — see Data sources")
-	return TranslationServer.translate("Opened with %s warnings — see Data sources") % Fmt.count(count)
+	return TranslationServer.translate_plural("Opened with %s warning — see Data sources", "Opened with %s warnings — see Data sources", count) % Fmt.count(count)
 
 
 ## What a shell says about the switch that made it (T-145 B): the warnings of an open, then the status note of an assistant's switch

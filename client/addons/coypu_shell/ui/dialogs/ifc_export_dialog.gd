@@ -164,16 +164,20 @@ static func notes_text(result: Dictionary) -> String:
 	return "\n".join(parts)
 
 
+static func products_text(count: int) -> String:
+	return TranslationServer.translate_plural("%s product", "%s products", count) % Fmt.count(count, true)
+
+
 ## The status-bar line of a finished export.
 static func summary_of(result: Dictionary, validation: Variant) -> String:
-	var line := TranslationServer.translate("IFC written: %s, %s products") % [
-		String(result.get("path", "")).get_file(), Fmt.count(int(result.get("products", 0)), true)]
+	var line := TranslationServer.translate("IFC written: %s, %s") % [
+		String(result.get("path", "")).get_file(), products_text(int(result.get("products", 0)))]
 	if validation is Dictionary:
 		var found := ((validation as Dictionary).get("findings", []) as Array).size()
 		if found == 0:
 			line += " | " + TranslationServer.translate("valid")
 		else:
-			line += " | " + TranslationServer.translate("%s findings") % Fmt.count(found, true)
+			line += " | " + TranslationServer.translate_plural("%s finding", "%s findings", found) % Fmt.count(found, true)
 	return line
 
 
@@ -453,7 +457,7 @@ func _fill_result(result: Dictionary, validation: Variant) -> void:
 		_result_box.visible = false
 		return
 	_result_box.visible = true
-	_result_summary.text = tr("%s products written to %s.") % [Fmt.count(int(result.get("products", 0)), true), String(result.get("path", ""))]
+	_result_summary.text = tr("%s written to %s.") % [products_text(int(result.get("products", 0))), String(result.get("path", ""))]
 	var unmapped := unmapped_text(result)
 	_unmapped.text = tr("Unmapped kinds: %s") % unmapped if not unmapped.is_empty() else tr("Every kind is mapped.")
 	_notes.text = notes_text(result)

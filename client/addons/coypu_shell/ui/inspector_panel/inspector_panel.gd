@@ -684,8 +684,10 @@ static func height_text(info: Dictionary, caption: String = "Height") -> String:
 		"surface":
 			if inputs.is_empty():
 				return TranslationServer.translate("%s: measured from the surface model") % height
-			return TranslationServer.translate("%s: measured from the surface model (%s of %s samples)") % [
-				height, Fmt.count(int(inputs.get("valid_samples", 0))), Fmt.count(int(inputs.get("samples", 0))),
+			var samples := int(inputs.get("samples", 0))
+			return TranslationServer.translate_plural("%s: measured from the surface model (%s of %s sample)",
+				"%s: measured from the surface model (%s of %s samples)", samples) % [
+				height, Fmt.count(int(inputs.get("valid_samples", 0))), Fmt.count(samples),
 			]
 		"floors":
 			if inputs.is_empty():
