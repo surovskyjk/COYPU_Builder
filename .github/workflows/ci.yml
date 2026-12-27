@@ -38,6 +38,8 @@ jobs:
   client:
     name: client (Godot headless gdUnit4 tests, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A green run takes 25 to 40 minutes. A client that stands still would otherwise hold the runner for six hours.
+    timeout-minutes: 90
     strategy:
       # Each OS reports its own verdict: a failure on one must not cancel the other.
       fail-fast: false

@@ -325,6 +325,8 @@ static var compressor_refused := false
 ## The albedo as BC1 (F48), after its mipmaps are made: about 8:1 on video memory against RGB8. Returns whether it is compressed. A
 ## refused call, or an image that stays uncompressed, is the fallback the field reports once. Worker thread: the latch is one bool, and
 ## a race on it costs at most one more call.
+## The engine must not compress on the graphics card (`compress_with_gpu` is off in project.godot): that compressor is a worker task that
+## takes other tasks while it waits, so it can be handed this one, which then waits for the compressor it runs inside.
 static func _compress_albedo(albedo: Image) -> bool:
 	if force_uncompressed or compressor_refused:
 		return false
