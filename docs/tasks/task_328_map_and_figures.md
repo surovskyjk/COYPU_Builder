@@ -72,6 +72,11 @@ all. After this task the user always knows where they are, which way they look a
 - The desktop's card leaves the framing of a fly-to as it was: `UiShell.free_view_rect()` does not count it, `view_exclusions()` does. Where the view is low, the
   figures stand beside the map; where there is no room, a button stands in the corner and offers fewer figures.
 - While a tool takes the pointer in the 3D view (the radial menu's guard), the card folds to its button, so that it never lies over what one has to click.
+- In the cab on the desktop the card stands in the upper right corner when it ends over the desk (`CabRide.desk_top`) and leaves the middle half of the view's
+  width free; the map gets smaller for that, down to its least size. Else it folds to its button, in the same corner. It follows the user's looking round. What the
+  user opens or closes in the cab holds for the cab until the app's scene is made anew, and is not written to the settings.
+- The card of the tutorial (T-323) goes round the map's place, folded or not; where it has no other place the map folds. The tutorial's small button stands over the
+  card in the cab.
 - **N** is the map's key, and the card is a focus region (F6).
 - In VR a jump to a far place can come before its ground is loaded. The user stands at the height of the nearest track, and steps on the ground when it
   comes, unless they have jumped on (`XrMapJump`). Only the height changes then, so who has walked meanwhile stays there.

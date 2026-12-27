@@ -179,9 +179,9 @@ Horní řádek zleva doprava (tlačítka mají ikony; jejich názvy jsou v nápo
 | Tlačítko (nápověda) | Klávesa | Činnost |
 |---|---|---|
 | **Na začátek (Home)** | `Home` | Přejít na začátek jízdy. |
-| **Předchozí zastavení (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozího zastavení. |
+| **Předchozí zastávka (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozí zastávky. |
 | **Přehrát (mezerník)** / **Pozastavit (mezerník)** | mezerník | Přehrát nebo pozastavit. |
-| **Další zastavení (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do dalšího zastavení. |
+| **Příští zastávka (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do příští zastávky. |
 | **Na konec (End)** | `End` | Přejít na konec jízdy. |
 | seznam rychlostí, **Rychlost přehrávání (mění ji klávesy [ a ])** | `[` pomaleji, `]` rychleji | Zvolit rychlost přehrávání. |
 | **Opakovat jízdu** | — | Po skončení jízdy ji spustit znovu od začátku. |

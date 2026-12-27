@@ -94,6 +94,26 @@ func test_a_row_shows_the_sentence_object_stations_and_value_against_limit() -> 
 		assert_float(centre[channel]).is_equal_approx(expected[channel], 1.0 / 255.0)
 
 
+## An issue of the drainage or of a cable says the element's name before the track's, and only its own off every track, which is then no
+## choice of the filter by object.
+func test_an_issue_of_the_drainage_or_a_cable_names_its_element() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var make := func(id: String, check: String, design: String, args: Dictionary) -> Dictionary:
+		return ChecksFakes.issue(id, design, null if design.is_empty() else 5.0, null if design.is_empty() else 5.0, "error", check).merged(
+			{"args": args.merged({"design": design}), "value": null, "limit": null}, true)
+	_result(checks, [make.call("off", "drainage.no_outlet", "", {"name": "P7"}), make.call("on", "drainage.loop", DESIGN_A, {"name": "P8"}),
+		make.call("cable", "cable.missing_end", "", {"route": "R1", "cable": "W1"}), make.call("route", "cable.missing_track", "", {"route": "R2", "piece": 1})])
+	var second := {}
+	for row in list.shown().size():
+		list.select_row(row)
+		second[String(list.selected_issue()["id"])] = list.details_text().get_slice("\n", 1)
+	assert_dict(second).is_equal({"off": "P7", "on": "P8 · Alpha · km 0.005", "cable": "W1", "route": "R2"})
+	var choice := list._object_filter
+	assert_int(choice.item_count).override_failure_message("an empty name in the filter").is_equal(2)
+
+
 ## An accepted issue is grey, sorted last, and shows its note; an open issue with a note shows it too.
 func test_an_accepted_issue_is_grey_last_and_shows_its_note() -> void:
 	var checks := _session()

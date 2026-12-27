@@ -10,6 +10,7 @@ var layout: CabLayout
 var _model: VehicleModel
 var _inside: ArrayMesh
 var _fittings: CabModel
+var _solid: TriangleMesh
 
 
 ## The kit of the car `spec`, or null for a wagon, which has no inside.
@@ -29,6 +30,13 @@ static func build_part(spec: Dictionary, with_fittings: bool) -> void:
 		kit.fittings()
 	else:
 		kit.inside()
+
+
+## Builds what the view's names keep off ([method solid]) ahead of its use.
+static func build_cover(spec: Dictionary) -> void:
+	var kit := of(spec)
+	if kit != null:
+		kit.solid()
 
 
 static func forget_all() -> void:
@@ -62,3 +70,15 @@ func fittings() -> CabModel:
 	if _fittings == null and layout != null:
 		_fittings = CabModel.build(layout)
 	return _fittings
+
+
+## What one does not see through from the seat, for rays: the near body without its glass, and the fittings. Null without a front cab.
+func solid() -> TriangleMesh:
+	if _solid == null and layout != null:
+		var faces := fittings().mesh.get_faces()
+		var body := ArrayMesh.new()
+		body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, inside().surface_get_arrays(0))
+		faces.append_array(body.get_faces())
+		_solid = TriangleMesh.new()
+		_solid.create_from_faces(faces)
+	return _solid

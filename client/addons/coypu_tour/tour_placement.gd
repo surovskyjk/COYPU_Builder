@@ -7,8 +7,8 @@ const EDGE_PX := 8.0
 
 
 ## The card's place for a card of `card` pixels in a window of `window` pixels. `target` is what the ring goes round, empty for none;
-## `blocked` are dialogs over the window. Without room beside the target the card takes the corner that covers least of it.
-static func place(window: Vector2, target: Rect2, card: Vector2, blocked: Array[Rect2] = []) -> Vector2:
+## `blocked` are dialogs over the window, and `giving_way` is what the card covers rather than those: the map. Without room beside the target the card takes the corner that covers least of it.
+static func place(window: Vector2, target: Rect2, card: Vector2, blocked: Array[Rect2] = [], giving_way: Array[Rect2] = []) -> Vector2:
 	var inside := Rect2(Vector2.ONE * EDGE_PX, (window - card - Vector2.ONE * EDGE_PX * 2.0).max(Vector2.ZERO))
 	var best := inside.end
 	var least := INF
@@ -19,6 +19,8 @@ static func place(window: Vector2, target: Rect2, card: Vector2, blocked: Array[
 			cost += 1.0e6 * _covered(spot, target.grow(GAP_PX * 0.5))
 		for rect in blocked:
 			cost += 1.0e4 * _covered(spot, rect)
+		for rect in giving_way:
+			cost += 1.0e2 * _covered(spot, rect)
 		if cost < least:
 			least = cost
 			best = spot.position

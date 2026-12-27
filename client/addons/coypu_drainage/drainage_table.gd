@@ -235,22 +235,25 @@ func select(id: String) -> void:
 	if _items.has(id):
 		var item := _items[id] as TreeItem
 		item.select(0)
-		if id != _marked and is_inside_tree():
-			get_tree().process_frame.connect(_reveal.bind(id), CONNECT_ONE_SHOT)
+		if id != _marked and is_inside_tree() and not get_tree().process_frame.is_connected(_reveal):
+			get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
 	_marked = id
 	_selecting = false
 
 
-## Scrolls the panel the table stands in until the row of `id` is in sight.
-func _reveal(id: String) -> void:
+## Scrolls the panel the table stands in until the row chosen now is in sight. A table that left the tree meanwhile stays as it is.
+func _reveal() -> void:
+	if not is_inside_tree() or not is_visible_in_tree() or not _items.has(_marked):
+		return
+	var item := _items[_marked] as TreeItem
 	var scroll: Node = get_parent()
 	while scroll != null and not scroll is ScrollContainer:
 		scroll = scroll.get_parent()
-	if scroll == null or not _items.has(id) or not is_visible_in_tree():
+	if scroll == null:
 		return
 	var panel := scroll as ScrollContainer
-	var tree := (_items[id] as TreeItem).get_tree()
-	var row := tree.get_item_area_rect(_items[id] as TreeItem)
+	var tree := item.get_tree()
+	var row := tree.get_item_area_rect(item)
 	var top := tree.global_position.y + row.position.y - panel.global_position.y
 	if top < 0.0:
 		panel.scroll_vertical += int(floorf(top))

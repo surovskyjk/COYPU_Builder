@@ -102,21 +102,12 @@ static func value(id: StringName, figures: FigureSet) -> String:
 	return DASH
 
 
-## A distance as one reads it on the way: "850 m", from 1 km up "1.25 km".
-static func distance(metres: float) -> String:
-	return "%s m" % Fmt.number(metres, 0) if metres < 999.5 else "%s km" % Fmt.number(metres / 1000.0, 2)
-
-
 static func _speed(kmh: float) -> String:
 	return "%s km/h" % Fmt.number(kmh, 0) if is_finite(kmh) else DASH
 
 
 static func _signed(amount: float, decimals: int, unit: String) -> String:
-	if not is_finite(amount):
-		return DASH
-	var text := Fmt.number(amount, decimals)
-	var nought := text == Fmt.number(0.0, decimals)
-	return "%s%s %s" % ["" if nought or text.begins_with("-") else "+", text, unit]
+	return "%s %s" % [Fmt.signed(amount, decimals), unit] if is_finite(amount) else DASH
 
 
 static func _curve(figures: FigureSet) -> String:
@@ -132,7 +123,7 @@ static func _next_stop(figures: FigureSet) -> String:
 	if not figures.has_next_stop:
 		return DASH
 	var time := Fmt.duration(figures.next_stop_s, true) if is_finite(figures.next_stop_s) else DASH
-	return "%s · %s" % [distance(figures.next_stop_m), time]
+	return "%s · %s" % [Fmt.distance(figures.next_stop_m), time]
 
 
 ## Whose figures `figures` are, as the title over them: the train's, or a place's with the track's name and how far it lies.
@@ -142,7 +133,7 @@ static func title(figures: FigureSet) -> String:
 	if figures.is_empty():
 		return TranslationServer.translate("No track here")
 	if figures.offset_m >= 10.0:
-		return TranslationServer.translate("Nearest track, %s away") % distance(figures.offset_m)
+		return TranslationServer.translate("Nearest track, %s away") % Fmt.distance(figures.offset_m)
 	return TranslationServer.translate("On the track")
 
 

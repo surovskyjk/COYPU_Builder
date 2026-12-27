@@ -7,6 +7,7 @@ extends Control
 ## number: a cycle scans them against the camera, sorts what is in view (the selected one first, then the more important, then the nearer),
 ## and takes them in that order while their cards touch neither each other nor a floating panel, at most [constant LIMIT]. A label that is
 ## shown has the better of one that is not ([constant SHOWN_BONUS], and the smaller gap), so two of about the same rank do not take turns.
+## In the driver's cab nothing of a label lies over the desk or the walls ([method ViewClearance.before_view]): it goes at once, without fading.
 ## A label behind the terrain ([method set_occlusion]) or beyond its distance ([constant DISTANCE_M], by importance) is not taken. What is
 ## taken fades in, what is not fades out. While the camera stands still and nothing fades, the layer does nothing.
 ##
@@ -93,6 +94,7 @@ var _taken := {}  # candidate index -> true
 var _taken_rects: Array[Rect2] = []
 var _taken_leaders: Array[Rect2] = []  # T-301: a leader keeps clear of the other cards, as the cards do of each other
 var _blocked: Array[Rect2] = []
+var _before: Array[Rect2] = []  # what stands before the camera: the cab round it
 var _dirty := true
 var _fading := false
 var _selected_key := ""
@@ -382,7 +384,8 @@ func _scan() -> void:
 	_taken.clear()
 	_taken_rects.clear()
 	_taken_leaders.clear()
-	_blocked = ViewClearance.blocked(self)
+	_blocked = ViewClearance.panels(self)
+	_before = ViewClearance.before_view(self)
 
 
 func _solve() -> void:
@@ -398,7 +401,7 @@ func _solve() -> void:
 			var rect := _at_rect
 			var gap := GAP_SHOWN_PX if _is_wanted(_items[i].key) else GAP_NEW_PX
 			var leader := leader_rect(_at_foot, _at_lift)
-			if _is_free(rect, leader, gap):
+			if _is_free(rect, leader, gap) and _looks_out(rect, leader):
 				var sight := _sight_of(i)
 				if sight == 1 or _items[i].key == _selected_key:
 					_taken[i] = true
@@ -428,6 +431,11 @@ func _is_free(rect: Rect2, leader: Rect2, gap: float) -> bool:
 		if other.intersects(rect):
 			return false
 	return true
+
+
+## Whether neither the card nor the leader with its place lies over what stands before the camera.
+func _looks_out(rect: Rect2, leader: Rect2) -> bool:
+	return _before.is_empty() or ViewClearance.rect_clear(rect, _before) and ViewClearance.rect_clear(leader.grow(DOT_PX * 0.5), _before)
 
 
 func _is_wanted(key: String) -> bool:
@@ -512,6 +520,8 @@ func _project(i: int) -> bool:
 func _move_slots(delta: float) -> void:
 	_fading = false
 	var gone: Array[String] = []
+	if not _slot_of.is_empty():
+		_before = ViewClearance.before_view(self)
 	for key: String in _slot_of:
 		var slot: Slot = _slot_of[key]
 		var seen := slot.index >= 0 and _project(slot.index)
@@ -525,7 +535,7 @@ func _move_slots(delta: float) -> void:
 		else:
 			slot.alpha -= delta / FADE_S
 			_fading = true
-		if slot.alpha <= 0.0 and not slot.wanted or not seen and slot.index >= 0:
+		if slot.alpha <= 0.0 and not slot.wanted or not seen and slot.index >= 0 or seen and not _looks_out(_at_rect, leader_rect(_at_foot, _at_lift)):
 			gone.append(key)
 			continue
 		var pale := 1.0

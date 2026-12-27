@@ -13,8 +13,6 @@ const REFRESH_MS := 100
 const STRAIGHT_CURVATURE := 1e-5
 ## A train this near to a stop, at the end of its run, stands at it: a last stop can lie up to 1.5 m past the run's last row.
 const AT_STOP_M := 2.0
-## A track's table that has not come this long after it was dropped is asked for here: after several edits in a row nobody else may.
-const ASK_AFTER_MS := 1000
 
 var whose := Whose.AUTO
 
@@ -23,8 +21,7 @@ var _view := Callable()
 var _permitted: PermittedSpeeds
 var _set := FigureSet.new()
 var _made := -REFRESH_MS
-var _compared := []  # the train's table, the project's, whether they have the same curvature and cant, and the same gradients too
-var _missing := {}  # the track whose table is missing: {id, since, asked}
+var _line := DrivenLine.new()
 var _runs_changed := false
 var _run_again: Array[RunTable] = []  # the train's run, and the same one read anew
 
@@ -73,19 +70,17 @@ func of_train(driven: PlaybackController) -> FigureSet:
 	if driven == null or not driven.is_bound():
 		return out
 	var run := driven.run_table()
-	var bound := bound_table(driven)
-	var table := _current_table(driven.alignment_id())
+	_line.look(driven.alignment_id(), run.run_id(), bound_table(driven))
 	var t := driven.time()
-	_track_figures(out, table, driven.lead_station(), run.direction())
+	_track_figures(out, _line.table, driven.lead_station(), run.direction())
 	out.alignment_id = driven.alignment_id()
 	out.track_name = _name_of(out.alignment_id)
 	out.station_m = driven.lead_station()
 	out.offset_m = 0.0
 	out.speed_ms = run.speed_at(t)
 	out.accel_ms2 = run.accel_at(t)
-	_compare(bound, table)
-	out.run_is_old = _summary_of(run.run_id()).get("stale", false) == true or (table != null and not _compared[3])
-	if _compared[2]:
+	out.run_is_old = _line.run_is_old
+	if _line.column_holds:
 		_cant_figures(out, run, t)
 	out.permitted_kmh = _permitted.of_run_kmh(run, out.alignment_id, out.station_m)
 	for entry: Dictionary in driven.stop_times():
@@ -125,7 +120,7 @@ func _cant_figures(out: FigureSet, run: RunTable, t: float) -> void:
 ## Coroutine. Reads the train's run anew after the project's runs changed: a compute may have designed a cant for its track, which had none.
 ## An answer that an edit of the track overtook is not taken.
 func _read_again(run: RunTable, alignment_id: String) -> void:
-	if _summary_of(run.run_id()).is_empty():
+	if DrivenLine.summary_of(run.run_id()).is_empty():
 		return
 	var track := Session.alignment_table(alignment_id)
 	var again := await Session.fetch_run_table(run.run_id(), run.dt())
@@ -135,19 +130,6 @@ func _read_again(run: RunTable, alignment_id: String) -> void:
 		_runs_changed = true
 	elif again != null and again.row_count() == run.row_count():
 		_run_again = [run, again]
-
-
-## The project's table of the track `id`, or null while it is read anew after an edit.
-func _current_table(id: String) -> AlignmentTable:
-	var table := Session.alignment_table(id)
-	if table != null:
-		_missing = {}
-	elif _missing.get("id") != id:
-		_missing = {"id": id, "since": Time.get_ticks_msec(), "asked": false}
-	elif not _missing["asked"] and Time.get_ticks_msec() - int(_missing["since"]) >= ASK_AFTER_MS:
-		_missing["asked"] = true
-		Session.fetch_alignment_table(id)
-	return table
 
 
 ## The figures of the place on a track nearest to (`x`, `z`) (base-relative, Godot axes). They are along the increasing chainage, and those of a moving
@@ -209,21 +191,3 @@ static func _next_stop(out: FigureSet, stop: Dictionary, distance_m: float) -> v
 func _name_of(id: String) -> String:
 	var line := _model.track(id)
 	return line.name if line != null else ""
-
-
-## Whether the run's column of cant deficiency is that of the track as it is now. The train keeps the table it was bound with, and an edit gives
-## the project another one: the column holds while the curvature and the cant are the same. While the new table is missing nothing is known of it,
-## so nothing holds.
-func _compare(bound: AlignmentTable, current: AlignmentTable) -> void:
-	if not _compared.is_empty() and _compared[0] == bound and _compared[1] == current:
-		return
-	var holds := bound != null and current != null and (current == bound
-		or bound.curvature_column() == current.curvature_column() and bound.cant_mm_column() == current.cant_mm_column())
-	_compared = [bound, current, holds, holds and (current == bound or bound.gradient_column() == current.gradient_column())]
-
-
-static func _summary_of(run_id: String) -> Dictionary:
-	for summary: Dictionary in Session.runs():
-		if summary.get("run_id") == run_id:
-			return summary
-	return {}

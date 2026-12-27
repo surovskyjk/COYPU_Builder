@@ -212,6 +212,42 @@ func test_the_scene_is_placed_and_what_lies_in_the_ground_shows_with_its_layer_o
 	assert_bool(Session.layers().layers().any(func(layer: Dictionary) -> bool: return layer["layer_id"] == CableMeshes.LAYER_ID)).is_false()
 
 
+## Inside the train nothing that lies in the ground is drawn over the cab, and it is as it was after it.
+func test_inside_the_train_nothing_buried_is_drawn() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	Session.layers().set_visible(CableMeshes.LAYER_ID, true)
+	editor.set_inside_train(true)
+	assert_bool(editor.meshes().underground_shown()).is_false()
+	assert_bool((editor.meshes().get_node("Above") as Node3D).is_visible_in_tree()).is_true()
+	Session.view().set_mode(ViewState.XRAY)
+	await editor.refresh()
+	assert_bool(editor.meshes().underground_shown()).is_false()
+	Session.view().set_mode(ViewState.REALISTIC)
+	editor.set_inside_train(false)
+	assert_bool(editor.meshes().underground_shown()).is_true()
+	await editor.start_route()
+	editor.set_inside_train(true)
+	assert_bool(editor.tool().visible).is_false()
+	editor.set_inside_train(false)
+	assert_bool(editor.tool().visible).is_true()
+	editor.tool().cancel()
+
+
+## An issue names its design, the route and the cable; a cable is where its route is drawn.
+func test_the_element_of_an_issue_and_its_place() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	assert_str(editor.element_in([DESIGN, "route-1", "cable-1"])).is_equal("cable-1")
+	assert_str(editor.element_in([DESIGN, "route-1", "gone"])).is_equal("route-1")
+	assert_str(editor.element_in([DESIGN])).is_empty()
+	for id: String in ["route-1", "cable-1"]:
+		var place := editor.place_of(id)
+		assert_float(float(place["size_m"])).is_equal_approx(101.0, 0.01)
+		assert_float(Origin.length64(Origin.diff64(place["at"], PackedFloat64Array([ORIGIN.x + 50.5, 1.0, ORIGIN.z + 0.5])))).is_less(0.01)
+	assert_dict(editor.place_of("gone")).is_empty()
+
+
 ## F435: a click in the 3D view selects the route it meets, one in the ground only while it is shown, and then over what is above it.
 func test_a_click_on_a_route_in_the_view_selects_it() -> void:
 	Session.selection().clear()

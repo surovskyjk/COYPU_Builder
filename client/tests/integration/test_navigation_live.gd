@@ -106,6 +106,9 @@ func test_a_click_on_the_map_takes_the_view_there() -> void:
 	var map := _wiring().card().map()
 	playback.seek(playback.duration() * 0.5)
 	cameras.set_mode(CameraManager.Mode.CAB)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_wiring().card().open()  # in the cab of this window the card folds, so that the desk stays free
 	map.set_width_m(3000.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -148,11 +151,16 @@ func test_what_a_frame_of_the_map_costs() -> void:
 	_main.camera_manager().set_mode(CameraManager.Mode.CAB)
 	var playback: PlaybackController = _main.playback()
 	var card := _wiring().card()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	card.open()
+	assert_bool(card.is_open()).is_true()
 	var samples: Array[float] = []
 	for index in FRAMES:
 		playback.seek(playback.duration() * 0.4 + index / 60.0)
 		var started := Time.get_ticks_usec()
 		_figures()._made = -LiveFigures.REFRESH_MS
+		_wiring()._process(1.0 / 60.0)  # the room over the desk
 		card._process(1.0 / 60.0)
 		samples.append((Time.get_ticks_usec() - started) / 1000.0)
 		await get_tree().process_frame

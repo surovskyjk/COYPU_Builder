@@ -65,7 +65,7 @@ Zkontrolujte, co okno ukazuje:
 2. Otevřete seznam rychlosti přehrávání vedle ovládacích tlačítek (ukazuje **1×**) a zvolte **8×**. Jízda
    se nyní přehrává osmkrát rychleji.
 3. Klikněte kamkoli na lištu jízdy pod tlačítky; přehrávání skočí na tento okamžik jízdy.
-4. Stiskněte `Ctrl+šipka vpravo` a přehrávání skočí na další zastavení.
+4. Stiskněte `Ctrl+šipka vpravo` a přehrávání skočí na příští zastávku.
 5. Dalším stisknutím mezerníku přehrávání pozastavíte.
 
 ## Rozhlédnutí

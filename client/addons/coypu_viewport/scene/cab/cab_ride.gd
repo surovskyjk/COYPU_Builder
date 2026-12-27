@@ -4,13 +4,21 @@ extends Node3D
 ## their inside, and in the leading cab keeps the desk alive: its displays, levers, wipers and keys.
 ##
 ## The displays are one sheet in a small viewport, drawn anew at most five times a second and only while the cab shows. The permitted speeds are
-## asked for ([PermittedSpeeds]) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
+## asked for ([PermittedSpeeds]) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007). The gradients are
+## those of the track as it is now ([DrivenLine]), as on the map's card; everything else is the run's.
+##
+## In the group [constant ViewClearance.COVER_GROUP] it says what of the view the desk and the walls take up, so that no name is written over them.
 
 const REDRAW_S := 0.2
 const FULL_BEAM := 1.7
 const _NAME_ABOVE_M := 0.055
 ## The speeds are asked for this long after the last change.
 const _SETTLE_S := 0.3
+## The desk and the walls are looked for with rays through the corners of so many cells of the view, and no farther than a car is long.
+const _COVER_CELLS := Vector2i(24, 15)
+const _COVER_REACH_M := 40.0
+## The same view of the cab: its eye and its axes have moved by less.
+const _COVER_STILL := 2e-3
 
 ## A switch was pressed, by the mouse or by a controller.
 signal pressed(id: StringName)
@@ -18,7 +26,8 @@ signal pressed(id: StringName)
 var switches := CabSwitches.new()
 var _trainset: TrainsetNode
 var _playback: PlaybackController
-var _line: AlignmentTable
+var _line: AlignmentTable  # the one the train was bound with
+var _track := DrivenLine.new()
 var _camera := Callable()
 var _in_cab := Callable()
 var _by_mouse := Callable()
@@ -33,12 +42,15 @@ var _shown := -1
 var _cab_shown := false
 var _riding := false
 var _readings := CabReadings.EMPTY.duplicate(true)
+var _cover: Array[Rect2] = []
+var _cover_of := []  # the cab's model, the camera in the car's axes, its projection and the view's size
 
 
 func _init() -> void:
 	name = "CabRide"
 	# After the playback has posed the train and the cameras have moved.
 	process_priority = 1001
+	add_to_group(ViewClearance.COVER_GROUP)
 	_view = SubViewport.new()
 	_view.name = "Desk"
 	_view.size = CabSheet.SIZE
@@ -85,7 +97,7 @@ func bind(trainset: TrainsetNode, playback: PlaybackController, line: AlignmentT
 	_playback = playback
 	_line = line
 	_set_lamps()
-	_to_build = _parts_of(trainset)
+	_to_build = _parts_of(trainset, _is_by_mouse())
 	_ask_for_speeds()
 
 
@@ -94,12 +106,12 @@ func _on_project_changed() -> void:
 	CabKit.forget_all()
 	VehicleModel.forget_all()
 	VehicleRunningGear.forget_all()
-	_to_build = _parts_of(_trainset) if _has_train() else ([] as Array[Callable])
+	_to_build = _parts_of(_trainset, _is_by_mouse()) if _has_train() else ([] as Array[Callable])
 
 
 ## What the insides of a train need built, each kind of car once. It is built one part a frame after the train came, so that entering the cab, which in VR
-## must not halt the picture, finds it ready.
-static func _parts_of(trainset: TrainsetNode) -> Array[Callable]:
+## must not halt the picture, finds it ready. `with_cover` is for the desktop, whose names in the view keep off the cab ([method view_cover]).
+static func _parts_of(trainset: TrainsetNode, with_cover: bool) -> Array[Callable]:
 	var out: Array[Callable] = []
 	var seen := {}
 	for i in trainset.car_count() if trainset != null else 0:
@@ -112,6 +124,8 @@ static func _parts_of(trainset: TrainsetNode) -> Array[Callable]:
 		out.append(func() -> void: CabKit.build_part(spec, false))
 		if i == 0:
 			out.append(func() -> void: CabKit.build_part(spec, true))
+			if with_cover:
+				out.append(func() -> void: CabKit.build_cover(spec))
 	return out
 
 
@@ -126,6 +140,10 @@ func sheet() -> CabSheet:
 ## The leading car's cab while it is drawn, or null.
 func cab() -> CabInterior:
 	return _trainset.car(0).cab() if _cab_shown and _has_train() else null
+
+
+func _is_by_mouse() -> bool:
+	return _by_mouse.is_valid() and bool(_by_mouse.call())
 
 
 func _has_train() -> bool:
@@ -239,9 +257,12 @@ func _refresh(lead: CabInterior) -> void:
 	var stops: Array[Dictionary] = _playback.stop_times() if run != null else ([] as Array[Dictionary])
 	var id := _playback.alignment_id() if run != null else ""
 	var permitted := _speeds.profile(id, PermittedSpeeds.run_tier(run.run_id(), id)) if run != null else {}
-	_readings = CabReadings.read(run, _line, stops, _playback.time() if run != null else 0.0, permitted)
+	if run != null:
+		_track.look(id, run.run_id(), _line)
+	_readings = CabReadings.read(run, _track.table, stops, _playback.time() if run != null else 0.0, permitted)
 	if run != null:
 		_readings["judged"] = PermittedSpeeds.judges(run.run_id(), id)
+		_readings["run_is_old"] = _track.run_is_old
 		_readings["plan_clock"] = _playback.plan() != null
 		_readings["train"] = _playback.trainset_name()
 	lead.show_readings(_readings, _curvature())
@@ -259,6 +280,93 @@ func _curvature() -> float:
 	if _line == null or _playback == null or not _playback.is_bound() or not is_finite(float(_readings["station_m"])):
 		return 0.0
 	return _line.sample(float(_readings["station_m"])).curvature * (1.0 if _playback.run_table().direction() >= 0 else -1.0)
+
+
+# --- what the cab takes up of the view ---------------------------------------------------------------------------------
+
+
+## The height of the desk's highest place in the view between `from` and `to`, shares of the view's width; a share of its height from the top, INF
+## where no desk is.
+func desk_top(from: float, to: float) -> float:
+	var lead := cab()
+	var camera := _camera.call() as Camera3D if _camera.is_valid() else null
+	if lead == null or camera == null:
+		return INF
+	var into := Projection(camera.global_transform.affine_inverse() * lead.global_transform)
+	var clip := camera.get_camera_projection() * into
+	var top := INF
+	for line in lead.model().top_lines:
+		for i in line.size() - 1:
+			var a := clip * Vector4(line[i].x, line[i].y, line[i].z, 1.0)
+			var b := clip * Vector4(line[i + 1].x, line[i + 1].y, line[i + 1].z, 1.0)
+			if maxf(a.w, b.w) <= camera.near:
+				continue
+			if a.w < camera.near:
+				a = a.lerp(b, (camera.near - a.w) / (b.w - a.w))
+			elif b.w < camera.near:
+				b = b.lerp(a, (camera.near - b.w) / (a.w - b.w))
+			var left := Vector2(a.x / a.w * 0.5 + 0.5, 0.5 - a.y / a.w * 0.5)
+			var right := Vector2(b.x / b.w * 0.5 + 0.5, 0.5 - b.y / b.w * 0.5)
+			if left.x > right.x:
+				var other := left
+				left = right
+				right = other
+			if right.x < from or left.x > to:
+				continue
+			var span := maxf(right.x - left.x, 1e-9)
+			for x: float in [maxf(from, left.x), minf(to, right.x)]:
+				top = minf(top, lerpf(left.y, right.y, (x - left.x) / span))
+	return top
+
+
+## The parts of the desktop's view that the desk and the walls take up, in its pixels: whole cells of a grid, each with a corner that does not look out
+## through a window. They stay the same while the train runs, so they are looked for again only when the user looks round. In VR there is no such view.
+func view_cover() -> Array[Rect2]:
+	var lead := cab()
+	var camera := _camera.call() as Camera3D if lead != null and _camera.is_valid() else null
+	if camera == null or camera is XRCamera3D or not camera.is_inside_tree():
+		return []
+	var eye := lead.global_transform.affine_inverse() * camera.global_transform
+	var of := [lead.model(), eye, camera.get_camera_projection(), camera.get_viewport().get_visible_rect().size]
+	if _cover_of.is_empty() or of[0] != _cover_of[0] or of[2] != _cover_of[2] or of[3] != _cover_of[3] or not _is_still(eye, _cover_of[1]):
+		_cover_of = of
+		_cover = _find_cover(CabKit.of(_trainset.car(0).spec()).solid(), eye, of[2], of[3])
+	return _cover
+
+
+static func _is_still(a: Transform3D, b: Transform3D) -> bool:
+	return a.origin.distance_to(b.origin) < _COVER_STILL and a.basis.z.distance_to(b.basis.z) < _COVER_STILL and a.basis.x.distance_to(b.basis.x) < _COVER_STILL
+
+
+static func _find_cover(solid: TriangleMesh, eye: Transform3D, projection: Projection, view: Vector2) -> Array[Rect2]:
+	var across := _COVER_CELLS.x + 1
+	var hits := PackedByteArray()
+	for j in _COVER_CELLS.y + 1:
+		for i in across:
+			var way := eye.basis * Vector3((2.0 * i / _COVER_CELLS.x - 1.0) / projection.x.x, (1.0 - 2.0 * j / _COVER_CELLS.y) / projection.y.y, -1.0).normalized()
+			hits.append(0 if solid.intersect_segment(eye.origin, eye.origin + way * _COVER_REACH_M).is_empty() else 1)
+	var cell := view / Vector2(_COVER_CELLS)
+	var out: Array[Rect2] = []
+	var above := {}  # the runs of the row before: Vector2i(first, last) -> its rectangle in `out`
+	for j in _COVER_CELLS.y:
+		var row := {}
+		var first := -1
+		for i in across:
+			var at := j * across + i
+			var taken := i < _COVER_CELLS.x and (hits[at] | hits[at + 1] | hits[at + across] | hits[at + across + 1]) == 1
+			if taken and first < 0:
+				first = i
+			elif not taken and first >= 0:
+				var run := Vector2i(first, i)
+				if above.has(run):
+					out[above[run]].size.y += cell.y
+					row[run] = above[run]
+				else:
+					row[run] = out.size()
+					out.append(Rect2(Vector2(first, j) * cell, Vector2(i - first, 1) * cell))
+				first = -1
+		above = row
+	return out
 
 
 # --- the switches ----------------------------------------------------------------------------------------------------
@@ -348,7 +456,7 @@ func _place_name(lead: CabInterior, id: StringName) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not event is InputEventMouse or not _cab_shown or not _riding or not (_by_mouse.is_valid() and bool(_by_mouse.call())):
+	if not event is InputEventMouse or not _cab_shown or not _riding or not _is_by_mouse():
 		return
 	var camera := _camera.call() as Camera3D
 	if camera == null:
