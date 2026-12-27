@@ -23,6 +23,9 @@ var _recentre := Button.new()
 var _leave := Button.new()
 var _cancel := Button.new()
 var _restart := Button.new()
+var _connect := Button.new()
+var _helper := Callable()
+var _find_out: Button  # the dialog's Connect a headset…
 var _view: Control
 var _waiting := false
 var _waited_s := 0.0
@@ -60,6 +63,22 @@ func setup(session: XrSession, view: Control, hooks: Dictionary) -> void:
 	_refresh_bar()
 
 
+## What *Connect a headset…* calls (T-324): it stands in every message that says why VR did not begin, and in the bar once waiting alone may not
+## help.
+func set_helper(open: Callable) -> void:
+	_helper = open
+	var button := _dialog.add_button(tr("Connect a headset…"), true)
+	button.name = "ConnectHeadset"
+	button.pressed.connect(_open_helper)
+	_find_out = button
+	_refresh_bar()
+
+
+func _open_helper() -> void:
+	_dialog.hide()
+	_helper.call()
+
+
 ## Enter VR was pressed. Enters, waits for the headset, or says what is missing.
 func request_enter() -> void:
 	_session.look_for_runtime()
@@ -67,6 +86,8 @@ func request_enter() -> void:
 	match reason:
 		"":
 			_session.enter()
+		XrSession.NO_SESSION when XrSession.session_lost(XrSession.xr_interface()):
+			_offer_restart()
 		XrSession.NO_SESSION:
 			wait_for_headset()
 		_:
@@ -145,21 +166,24 @@ func _ask(reason: String) -> void:
 	if starting:
 		_offer_restart()
 	else:
-		_show_dialog(tr("VR cannot start"), XrSession.reason_text(reason))
+		_show_dialog(tr("VR cannot start"), XrSession.reason_text(reason), reason != XrSession.NO_RUNTIME)
 
 
 func _offer_restart() -> void:
 	_show_dialog(tr("Start in VR mode"), restart_text(String((_hooks["project_path"] as Callable).call())))
 
 
-func _show_dialog(title: String, text: String) -> void:
+## `restart_helps`: without an OpenXR runtime a restart cannot help, so *Connect a headset…* has the focus and the restart is not offered.
+func _show_dialog(title: String, text: String, restart_helps: bool = true) -> void:
 	_dialog.title = title
 	_dialog.dialog_text = text
 	_dialog.ok_button_text = tr("Restart in VR mode")
 	_dialog.cancel_button_text = tr("Not now")
+	_dialog.get_ok_button().visible = restart_helps or _find_out == null
 	if _dialog.is_inside_tree():
 		_dialog.reset_size()
 		_dialog.popup_centered(Vector2i(DIALOG_W, 0))
+		(_dialog.get_ok_button() if _dialog.get_ok_button().visible else _find_out).grab_focus()
 
 
 ## What the restart does, with a word about a project that has no file.
@@ -188,7 +212,7 @@ func _build_bar() -> void:
 	_bar_text.name = "Text"
 	row.add_child(_bar_text)
 	for button: Array in [[_recentre, "Recentre", tr("Recentre")], [_leave, "LeaveVr", tr("Leave VR")],
-			[_restart, "Restart", tr("Restart in VR mode")], [_cancel, "Cancel", tr("Cancel")]]:
+			[_restart, "Restart", tr("Restart in VR mode")], [_connect, "ConnectHeadset", tr("Connect a headset…")], [_cancel, "Cancel", tr("Cancel")]]:
 		(button[0] as Button).name = button[1]
 		(button[0] as Button).text = button[2]
 		(button[0] as Button).focus_mode = Control.FOCUS_NONE
@@ -197,6 +221,7 @@ func _build_bar() -> void:
 	_recentre.pressed.connect(func() -> void: _session.rig().recentre())
 	_leave.pressed.connect(func() -> void: _session.leave())
 	_restart.pressed.connect(_offer_restart)
+	_connect.pressed.connect(_open_helper)
 	_cancel.pressed.connect(func() -> void:
 		_waiting = false
 		_session.forget()
@@ -216,6 +241,7 @@ func _refresh_bar() -> void:
 	_leave.visible = in_vr
 	_cancel.visible = _waiting
 	_restart.visible = _restart_helps()
+	_connect.visible = _restart.visible and _helper.is_valid()
 	if in_vr:
 		_bar_text.text = tr("The headset's view")
 	elif _restart.visible:

@@ -1,0 +1,11 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 800],
+  "ready_timeout_s": 300,
+  "shots": [
+    {"name": "headset_before", "camera": "orbit", "time_s": 900.0, "settle_frames": 30, "ui": "visible", "preset": "engineering"}
+  ],
+  "headset_helper": {
+    "way": "cable"
+  }
+}

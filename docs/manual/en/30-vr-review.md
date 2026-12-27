@@ -7,9 +7,38 @@ the cab, or lean over a model of the line on a table. In VR you look, measure an
 thing VR adds to the project: it becomes a review topic, as **Add topic** does on the desktop. The design panels
 stay on the desktop.
 
+## Connect a headset
+
+Press **Connect a headset…**, the small button beside **VR** on the **Home** tab. It is also in the **Help**
+menu, and in every message that says why VR did not start. The line at the top of its window always says the one
+thing to do next. The blue button does it. Below stand five steps, each with its mark: *Done*, *To do*, *Fault* or
+*Not known*.
+
+![Connect a headset: the next thing to do, and the five steps with their marks](../img/30-connect-headset.png)
+
+1. **The headset's software on this PC.** Which VR software is installed, which one is active, and what is wrong
+   with it. A PC can have several, and only the active one is used. Its own settings change that; the window says
+   where.
+2. **The connection.** Choose your headset and how it is connected, **By cable** or **Wireless**. **What to press**
+   lists every step on the PC and in the headset, in order. For a Meta Quest 3 the list is exact; for another headset
+   it is general. Go on when the headset shows the PC's room, not its own menu.
+3. **The headset answers.** Press **Test the connection**, then put the headset on within 20 seconds. The test starts
+   the headset's own software if it is not running yet, and the 20 seconds begin when that software has answered. It
+   shows a greeting in the headset and ends by itself, within a minute in every case. Your project stays open. You
+   then see the headset, the size of its picture and its refresh rates, or what went wrong and what to do.
+4. **The controllers.** The same test looks for them. A controller that sleeps wakes when you press any button on it.
+5. **This PC.** The graphics card and its free memory, the main memory, and mains power.
+
+**Check again** reads the PC again after you have changed something. When everything is ready, press **Enter VR**.
+
+The window changes nothing on your PC: it installs nothing and sets nothing, and only the test starts a program.
+**Copy the report** puts all it knows on the clipboard as plain text, for someone who helps you. Your name, your
+folders and serial numbers are left out. While VR is on, the same window shows the refresh rate, the time each
+picture takes, and the controllers.
+
 ## The first five minutes
 
-1. **Connect the headset to the PC** and start its streaming if it is wireless. Pick up both controllers.
+1. **Connect the headset to the PC** as in [Connect a headset](#connect-a-headset). Pick up both controllers.
 2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
    **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
@@ -82,7 +111,8 @@ fades out and the panel says so.
 
 VR is a way of starting the application: OpenXR starts with the application or not at all. A normal start does
 not look for a headset. That is why **Enter VR** starts Builder again. If something is missing, a message says
-what:
+what. Its button **Connect a headset…** leads you through the rest, step by step, and
+finds what is missing ([Connect a headset](#connect-a-headset)):
 
 | The message says | What to do |
 |---|---|

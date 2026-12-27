@@ -104,7 +104,7 @@ msgid_plural "%d rules ran again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1208 client/addons/coypu_quantities/compare_view.gd:171 client/addons/coypu_quantities/quantities_panel.gd:558 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:322 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:325 client/addons/coypu_shell/ui/top_bar/ribbon.gd:917 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1012 client/addons/coypu_trains/plan_diagram_view.gd:219 client/addons/coypu_xr/xr_ribbon_group.gd:87 client/addons/coypu_xr/xr_ribbon_group.gd:88
+#: client/addons/coypu_profile/profile_panel.gd:1208 client/addons/coypu_quantities/compare_view.gd:171 client/addons/coypu_quantities/quantities_panel.gd:558 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:322 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:325 client/addons/coypu_shell/ui/top_bar/ribbon.gd:917 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1012 client/addons/coypu_trains/plan_diagram_view.gd:219 client/addons/coypu_xr/xr_ribbon_group.gd:105 client/addons/coypu_xr/xr_ribbon_group.gd:106 client/addons/coypu_xr/xr_ribbon_group.gd:107
 msgid "%s\n%s"
 msgstr ""
 
@@ -280,7 +280,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1116
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1122
 msgid "%s at %s"
 msgstr ""
 
@@ -492,8 +492,28 @@ msgstr[1] ""
 msgid "%s info"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:158
+msgid "%s is active, but its program file is missing: %s. Repair or install it again."
+msgstr ""
+
 #: client/addons/coypu_quantities/wbs_editor.gd:372
 msgid "%s is already at the top"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:160
+msgid "%s is installed and active."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:149
+msgid "%s is installed, but it is not set as the active OpenXR software of this PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:201
+msgid "%s is running, but without a headset."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:203
+msgid "%s is running."
 msgstr ""
 
 #: client/addons/coypu_sheets/issues_strip.gd:85
@@ -2116,6 +2136,10 @@ msgstr ""
 msgid "Along the track or road"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:163
+msgid "Also installed: %s."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/vr_settings_row.gd:36
 msgid "Always show what each button does"
 msgstr ""
@@ -2202,6 +2226,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/references/reference_link_dialog.gd:132
 msgid "Another folder"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:241
+msgid "Another headset"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:497
@@ -2684,6 +2712,18 @@ msgstr ""
 msgid "Boards"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:433
+msgid "Both controllers are seen, but only with their two main buttons. Restart the headset's software, then test again."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:431
+msgid "Both controllers are seen, but the software does not say which buttons they have. Press a button on each, then test again."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:434
+msgid "Both controllers are seen: %s."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:508
 msgid "Both directions"
 msgstr ""
@@ -2732,7 +2772,7 @@ msgstr ""
 msgid "Bridges, walls and tunnels"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:196
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:220
 msgid "Brings the wearer back to a good position, facing forward"
 msgstr ""
 
@@ -2776,8 +2816,64 @@ msgstr ""
 msgid "Build the corridor of this design from its sections."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:366
+msgid "Builder cannot ask for a refresh rate here. Set it to %s Hz yourself %s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:216
+msgid "Builder cannot check the cable of this headset."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:457
+msgid "Builder cannot tell how much memory is free."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:239
+msgid "Builder cannot tell how this PC is connected to the network."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:205
+msgid "Builder cannot tell whether %s is running. Start it yourself."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:468
+msgid "Builder cannot tell whether the PC runs on mains power."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:446
+msgid "Builder cannot tell which graphics card draws its picture."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:179
 msgid "Builder catalogue"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:261
+msgid "Builder could not read the USB ports."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:140
+msgid "Builder could not read which VR software is installed. The test in step 3 shows whether it works."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:448
+msgid "Builder draws without a graphics card (%s). VR needs one: install its driver."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:97
+msgid "Builder holds the headset itself now, so there is nothing to test."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:194
+msgid "Builder is connected to %s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_test_scene.gd:38
+msgid "Builder is testing the headset. This window closes by itself."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:391
+msgid "Builder runs in VR mode and waits for the headset. Press Enter VR, then put the headset on."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:180 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:44 client/scene/radial_menu_wiring.gd:371
@@ -2850,6 +2946,10 @@ msgstr ""
 msgid "By %s°"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:242
+msgid "By cable"
+msgstr ""
+
 #: client/addons/coypu_quantities/wbs_inspector_section.gd:130
 msgid "By the template's rules"
 msgstr ""
@@ -2860,6 +2960,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/project_files.gd:188 client/addons/coypu_shell/ui/shell/project_files.gd:189
 msgid "COYPU Builder project"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_report.gd:12
+msgid "COYPU Builder: connecting a VR headset"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:201 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:202 client/addons/coypu_shell/ui/shell/project_files.gd:190
@@ -3042,7 +3146,7 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:417 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:122 client/addons/coypu_xr/desktop/xr_desktop.gd:191 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:376 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:417 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:122 client/addons/coypu_xr/desktop/xr_desktop.gd:215 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -3170,7 +3274,7 @@ msgstr ""
 msgid "Check"
 msgstr ""
 
-#: client/addons/coypu_output/offline_section.gd:782
+#: client/addons/coypu_output/offline_section.gd:782 client/addons/coypu_xr/desktop/headset_dialog.gd:50
 msgid "Check again"
 msgstr ""
 
@@ -3522,6 +3626,10 @@ msgstr ""
 msgid "Chosen: %s"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_report.gd:14
+msgid "Chosen: %s, %s"
+msgstr ""
+
 #: client/addons/coypu_sheets/mark_dialog.gd:57
 msgid "Circle"
 msgstr ""
@@ -3714,7 +3822,7 @@ msgstr ""
 msgid "Clock from the edge"
 msgstr ""
 
-#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1763 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:47 client/addons/coypu_shell/ui/references/references_panel.gd:64 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2748 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:230 client/addons/coypu_xr/markup_panel.gd:101
+#: client/addons/coypu_checks/pack_details_dialog.gd:31 client/addons/coypu_checks/report/check_report_export_dialog.gd:36 client/addons/coypu_quantities/wbs_editor.gd:65 client/addons/coypu_sheets/drawing_export_dialog.gd:72 client/addons/coypu_sheets/model_dxf_dialog.gd:61 client/addons/coypu_sheets/set_generation_dialog.gd:53 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:65 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:62 client/addons/coypu_shell/ui/dialogs/hidden_objects_dialog.gd:32 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:76 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1763 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:64 client/addons/coypu_shell/ui/dialogs/topology_dialog.gd:26 client/addons/coypu_shell/ui/references/pack_dialog.gd:47 client/addons/coypu_shell/ui/references/references_panel.gd:64 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:64 client/addons/coypu_shell/ui/shell/ui_shell.gd:2748 client/addons/coypu_shell/ui/variants/compare_dialog.gd:46 client/addons/coypu_shell/ui/variants/stages_dialog.gd:34 client/addons/coypu_shell/ui/variants/variants_dialog.gd:41 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:230 client/addons/coypu_xr/desktop/headset_dialog.gd:48 client/addons/coypu_xr/markup_panel.gd:101
 msgid "Close"
 msgstr ""
 
@@ -3906,6 +4014,14 @@ msgstr ""
 msgid "Connect"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:44
+msgid "Connect a headset"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:70 client/addons/coypu_xr/desktop/xr_desktop.gd:215 client/addons/coypu_xr/xr_ribbon_group.gd:107
+msgid "Connect a headset…"
+msgstr ""
+
 #: client/addons/coypu_cables/cables_group.gd:74
 msgid "Connect a set of signals, lamps or other objects to a cabinet through a route, in one step."
 msgstr ""
@@ -3916,6 +4032,26 @@ msgstr ""
 
 #: client/addons/coypu_cables/cable_inspector_section.gd:110
 msgid "Connect objects…"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:302
+msgid "Connect the headset by its cable, and choose the PC connection in the headset if it asks."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:199
+msgid "Connect the headset first: do what step 2 lists, then press Test the connection. %s is not running yet."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:278
+msgid "Connect the headset to a USB 3 port of the PC, and leave its Wi-Fi on, in the same network as the PC: the app looks for the PC there first. If the headset offers its maker's own PC link, refuse it."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:290
+msgid "Connect the headset to a USB 3 port of the PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:246
+msgid "Connected:"
 msgstr ""
 
 #: client/addons/coypu_cables/cables_group.gd:61
@@ -3970,6 +4106,10 @@ msgstr ""
 msgid "Coordinates, stations and design lengths are map lengths. In the middle of the longest track, a kilometre on the ground is this much longer or shorter on the map."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:143
+msgid "Copied"
+msgstr ""
+
 #: client/addons/coypu_checks/pack_details_dialog.gd:122
 msgid "Copied %s row of the pack"
 msgid_plural "Copied %s rows of the pack"
@@ -3986,6 +4126,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/references/references_panel.gd:347
 msgid "Copies the files into the project file, which grows by their size. Nothing else is needed to open it."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:56
+msgid "Copies what this window knows as plain text, without your name, your folders or serial numbers."
 msgstr ""
 
 #: client/addons/coypu_checks/pack_details_dialog.gd:193 client/addons/coypu_measure/measure_panel.gd:244 client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:111 client/addons/coypu_trains/timetable/dialogs/shift_dialog.gd:49 client/addons/coypu_trains/timetable/timetable_panel.gd:709
@@ -4018,6 +4162,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:112
 msgid "Copy the GlobalId the export writes for this object."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:51 client/addons/coypu_xr/desktop/headset_dialog.gd:64
+msgid "Copy the report"
 msgstr ""
 
 #: client/addons/coypu_checks/pack_details_dialog.gd:195
@@ -4684,6 +4832,10 @@ msgstr ""
 msgid "Ditches"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:196
+msgid "Do step 1 first. What to press then stands here."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:384
 msgid "Document (.pdf)"
 msgstr ""
@@ -5128,7 +5280,7 @@ msgstr ""
 msgid "Engineering look"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_ribbon_group.gd:87
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:49 client/addons/coypu_xr/desktop/headset_dialog.gd:100 client/addons/coypu_xr/xr_ribbon_group.gd:105
 msgid "Enter VR"
 msgstr ""
 
@@ -5310,6 +5462,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/references/pack_dialog.gd:67
 msgid "Everything is embedded in one project file. It needs no folder beside it, but it can be very large."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:84 client/tests/unit/test_headset_helper.gd:147
+msgid "Everything is ready. Press Enter VR."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/widgets/station_field.gd:35
@@ -5528,6 +5684,10 @@ msgstr ""
 msgid "FFmpeg's program file"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_report.gd:21
+msgid "Facts:"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1336
 msgid "Family"
 msgstr ""
@@ -5730,6 +5890,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:575
 msgid "Foot elevation"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:144
+msgid "For %s that is %s, or the maker's own program %s. One of them is enough."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2141
@@ -6008,6 +6172,14 @@ msgstr ""
 msgid "Go"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:303
+msgid "Go on when the headset shows the PC's room or menu, not its own."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:284
+msgid "Go on when you stand in the empty room of %s, and its window on the PC shows the headset and both controllers."
+msgstr ""
+
 #: client/addons/coypu_checks/issue_list.gd:791 client/addons/coypu_systems/rule_inspector_section.gd:431
 msgid "Go to"
 msgstr ""
@@ -6058,6 +6230,18 @@ msgstr ""
 
 #: client/addons/coypu_profile/bands_strip.gd:173
 msgid "Gradients"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:454
+msgid "Graphics card: %s, %s of %s GB free."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:452
+msgid "Graphics card: %s, %s of %s GB free. That is little: close other programs that draw in 3D or play video."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:450
+msgid "Graphics card: %s. Its free memory is not known."
 msgstr ""
 
 #: client/addons/coypu_library/materials_page.gd:287
@@ -6154,6 +6338,46 @@ msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:790
 msgid "Heading kinks of an import"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:246
+msgid "Headset:"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:283
+msgid "Headset: choose this PC in the list and connect. The first time, the headset shows a code: type it in the window that %s opens on the PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:295
+msgid "Headset: choose this PC. For the cable, %s has to be off."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:276 client/addons/coypu_xr/desktop/headset_advice.gd:288
+msgid "Headset: join the Wi-Fi of the same router as the PC, on its 5 or 6 GHz band, not a guest network."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:300
+msgid "Headset: join the same network as the PC, on its 5 or 6 GHz band, and start the streaming to the PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:280
+msgid "Headset: open the app %s. It is free in the headset's store."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:282
+msgid "Headset: open the app %s. It is free in the headset's store. The cable needs the newest versions of the app, of the headset and of %s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:296
+msgid "Headset: press %s. Go on when you stand in the room of %s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:291
+msgid "Headset: press the maker's button on the right controller, select the bar with the clock and the battery, and choose %s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:293
+msgid "Headset: switch on %s, choose this PC and pair. The first time, the headset and the PC program both show a code: if it is the same, confirm it on the PC."
 msgstr ""
 
 #: client/addons/coypu_structures/structure_parameter_form.gd:127
@@ -6442,6 +6666,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:156
 msgid "INSPIRE buildings"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:241
+msgid "If the headset does not find this PC: Windows treats this network as public, and its firewall may keep the headset out. If the network is your own, set it to private in the Windows network settings."
 msgstr ""
 
 #: client/addons/coypu_library/material_dialog.gd:99
@@ -6806,6 +7034,10 @@ msgstr ""
 msgid "It is outside the project's folder: %s. Others have to show its place once, with Locate."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:147
+msgid "It is the PC program that comes with your headset. It has to support OpenXR."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/references/reference_text.gd:147
 msgid "It is there, but it cannot be read. Another program may be using it."
 msgstr ""
@@ -7168,6 +7400,10 @@ msgstr ""
 msgid "Layover"
 msgstr ""
 
+#: client/addons/coypu_xr/xr_ribbon_group.gd:107
+msgid "Leads you from the headset in its box to VR, tests the connection, and finds the fault when VR does not start."
+msgstr ""
+
 #: client/addons/coypu_systems/systems_text.gd:272
 msgid "Least gradient signed (rise/run)"
 msgstr ""
@@ -7176,7 +7412,7 @@ msgstr ""
 msgid "Least layover [min]"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:190 client/addons/coypu_xr/panel_ui.gd:441 client/addons/coypu_xr/xr_ribbon_group.gd:88
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:214 client/addons/coypu_xr/panel_ui.gd:441 client/addons/coypu_xr/xr_ribbon_group.gd:106
 msgid "Leave VR"
 msgstr ""
 
@@ -7420,6 +7656,10 @@ msgstr ""
 msgid "List what this viewport shows in the sheet's legend."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:459
+msgid "Little memory is free: %s of %s GB. Restart the PC before a long session."
+msgstr ""
+
 #: client/addons/coypu_trains/livery_menu.gd:66
 msgid "Livery"
 msgstr ""
@@ -7470,6 +7710,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/references/references_panel.gd:300
 msgid "Looking at the files…"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:93
+msgid "Looking at this PC…"
 msgstr ""
 
 #: client/addons/coypu_output/offline_section.gd:514
@@ -7758,6 +8002,10 @@ msgstr ""
 
 #: client/addons/coypu_cables/cable_text.gd:24
 msgid "Medium-voltage power"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:461
+msgid "Memory: %s of %s GB free."
 msgstr ""
 
 #: client/addons/coypu_xr/xr_actions.gd:141
@@ -8200,12 +8448,20 @@ msgstr ""
 msgid "Next stop (Ctrl+Right)"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:142
+msgid "No VR software for a headset is installed on this PC. Install it, then press Check again."
+msgstr ""
+
 #: client/addons/coypu_quantities/wbs_inspector_section.gd:125
 msgid "No WBS node holds the object"
 msgstr ""
 
 #: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:262 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:251 client/addons/coypu_shell/ui/references/reference_store.gd:271
 msgid "No answer from the backend."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:331
+msgid "No answer within %s seconds. The VR software may still be starting. Wait until it shows the headset as connected, then test again."
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:1144
@@ -8242,6 +8498,10 @@ msgstr ""
 
 #: client/addons/coypu_library/pack_import_dialog.gd:112
 msgid "No conflicts with the project."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:427
+msgid "No controller is seen. %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3027
@@ -8298,6 +8558,10 @@ msgstr ""
 
 #: client/addons/coypu_cables/cable_inspector_section.gd:147
 msgid "No ground is known here, so its height is estimated."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:353
+msgid "No headset is connected yet, or its software did not start. Do what step 2 lists until the headset shows the PC's room, then test again."
 msgstr ""
 
 #: client/addons/coypu_trains/timetable/timetable_panel.gd:233
@@ -8640,6 +8904,10 @@ msgstr ""
 msgid "Not known"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:416
+msgid "Not known yet. The controllers show while the headset is worn: the test in step 3 looks for them."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/ifc_section.gd:57
 msgid "Not mapped: the export leaves it out"
 msgstr ""
@@ -8660,7 +8928,7 @@ msgstr ""
 msgid "Not named"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:159
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:181
 msgid "Not now"
 msgstr ""
 
@@ -9016,12 +9284,20 @@ msgstr ""
 msgid "Only stations from"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:429
+msgid "Only the left controller is seen. %s"
+msgstr ""
+
 #: client/addons/coypu_quantities/quantities_panel.gd:858
 msgid "Only the records along this track"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_panel.gd:262
 msgid "Only the records with this %s; with no chip of a kind on, all of them"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:429
+msgid "Only the right controller is seen. %s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/references/reference_text.gd:121
@@ -9270,6 +9546,18 @@ msgstr ""
 msgid "Own window"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:286
+msgid "PC: open %s and sign in with the account of the headset."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:273
+msgid "PC: start %s and sign in. In its settings, %s has to be on. %s starts by itself when the headset connects."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:298
+msgid "PC: start the headset's own program."
+msgstr ""
+
 #: client/addons/coypu_checks/report/check_report_export_dialog.gd:230 client/addons/coypu_sheets/drawing_export_dialog.gd:398
 msgid "PDF"
 msgstr ""
@@ -9516,6 +9804,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_editor.gd:272
 msgid "Picking the range cancelled."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:341
+msgid "Picture for each eye: %s × %s pixels"
 msgstr ""
 
 #: client/addons/coypu_output/output_mode.gd:398
@@ -9870,6 +10162,10 @@ msgstr ""
 msgid "Press"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:312 client/tests/unit/test_headset_helper.gd:86
+msgid "Press Test the connection, then put the headset on within %s seconds."
+msgstr ""
+
 #: client/addons/coypu_sheets/mark_tool.gd:38
 msgid "Press at the point the note is about and drag to where its text stands. Esc cancels."
 msgstr ""
@@ -9998,7 +10294,11 @@ msgstr ""
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:224 client/tests/unit/test_vr_from_desktop.gd:199 client/tests/unit/test_vr_from_desktop.gd:240
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:114
+msgid "Put the headset on now. %s s left."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:250 client/tests/unit/test_vr_from_desktop.gd:199 client/tests/unit/test_vr_from_desktop.gd:240
 msgid "Put the headset on. VR begins when it is ready."
 msgstr ""
 
@@ -10226,7 +10526,7 @@ msgstr ""
 msgid "Recent projects"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:190 client/addons/coypu_xr/panel_ui.gd:440
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:214 client/addons/coypu_xr/panel_ui.gd:440
 msgid "Recentre"
 msgstr ""
 
@@ -10264,6 +10564,26 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:633
 msgid "Refresh from the file"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:365
+msgid "Refresh rate: %s Hz."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:398
+msgid "Refresh rate: %s Hz. Builder could not ask for %s Hz; the headset's software sets it."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:401
+msgid "Refresh rate: asked for %s Hz, given %s Hz."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:370
+msgid "Refresh rates: %s Hz, without %s Hz. Set %s Hz %s, or VR runs less smoothly."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:369
+msgid "Refresh rates: %s Hz. Builder asks for %s Hz."
 msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:390
@@ -10586,7 +10906,7 @@ msgstr ""
 msgid "Resolved"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:158 client/addons/coypu_xr/desktop/xr_desktop.gd:191
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:100 client/addons/coypu_xr/desktop/xr_desktop.gd:180 client/addons/coypu_xr/desktop/xr_desktop.gd:215
 msgid "Restart in VR mode"
 msgstr ""
 
@@ -10610,7 +10930,7 @@ msgstr ""
 msgid "Return current"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_ribbon_group.gd:88
+#: client/addons/coypu_xr/xr_ribbon_group.gd:106
 msgid "Return the 3D view to the desktop camera and look."
 msgstr ""
 
@@ -11386,7 +11706,7 @@ msgstr ""
 msgid "Show or hide this DXF layer"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_ribbon_group.gd:86
+#: client/addons/coypu_xr/xr_ribbon_group.gd:104
 msgid "Show the 3D view in the headset, with the controllers and the comfort settings."
 msgstr ""
 
@@ -11784,7 +12104,7 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:152
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:173
 msgid "Start in VR mode"
 msgstr ""
 
@@ -11946,6 +12266,10 @@ msgstr ""
 
 #: client/addons/coypu_output/output_mode.gd:535
 msgid "Stop the output being rendered and drop the ones waiting. No partial file is left."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:95 client/tests/unit/test_headset_helper.gd:136
+msgid "Stop the test"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/references/reference_store.gd:274
@@ -12230,6 +12554,18 @@ msgstr ""
 msgid "Terrain triangles (3D)"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:95
+msgid "Test again"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:95 client/addons/coypu_xr/desktop/headset_dialog.gd:278 client/tests/unit/test_headset_helper.gd:144
+msgid "Test the connection"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_test_scene.gd:36
+msgid "Testing the headset"
+msgstr ""
+
 #: client/addons/coypu_labels/label_inspector_section.gd:69 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1016
 msgid "Text"
 msgstr ""
@@ -12306,8 +12642,36 @@ msgstr ""
 msgid "The IFC file has no such element."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:466
+msgid "The PC runs on its battery, which slows the graphics card. Plug it in."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:464
+msgid "The PC runs on mains power."
+msgstr ""
+
 #: client/addons/coypu_quantities/report_export_dialog.gd:321
 msgid "The Quantities panel's grouping"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:327
+msgid "The VR software and the graphics card do not work together. Update the graphics driver and the VR software, and restart the PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:352
+msgid "The VR software is running, but it did not answer Builder. Close it, start it again and connect the headset, then test again. If that does not help, restart the PC; only after that install it again."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:350
+msgid "The VR software of this PC did not start. Do step 1 first."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:325
+msgid "The VR software works, but no headset is connected to it. Do what step 2 lists until the headset shows the PC's room, then test again."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:154
+msgid "The active VR software is set to a file that does not exist: %s. Install that program again, or make another one active in its own settings."
 msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:280
@@ -12606,8 +12970,20 @@ msgstr ""
 msgid "The computed run that plays the trips of the second direction in 3D"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:50
+msgid "The connection"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:190
+msgid "The connection to the headset has ended."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/inspector_panel/design_sections.gd:63
 msgid "The construction stage the object is built or removed in."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:52
+msgid "The controllers"
 msgstr ""
 
 #: client/addons/coypu_trains/timetable/line_paste.gd:187
@@ -12938,6 +13314,10 @@ msgstr ""
 msgid "The file name must end in .ifc."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:156
+msgid "The file that describes the active VR software cannot be read: %s. Repair or install that program again."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/references/reference_text.gd:177
 msgid "The file was linked on another computer, and this one does not know where it is. Use Locate."
 msgstr ""
@@ -13074,11 +13454,23 @@ msgstr ""
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:51
+msgid "The headset answers"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:316
+msgid "The headset answers, and its picture works."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:116
+msgid "The headset answers. Keep it on, and hold both controllers in front of you."
+msgstr ""
+
 #: client/addons/coypu_xr/xr_session.gd:170
 msgid "The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:222
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:248
 msgid "The headset does not answer. Check that it is connected, or restart in VR mode."
 msgstr ""
 
@@ -13094,11 +13486,47 @@ msgstr ""
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:425
+msgid "The headset follows your bare hands. Pick up the controllers and press a button on each: Builder needs their buttons."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:321
+msgid "The headset is connected but asleep. Press Test again, then put the headset on within %s seconds."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:319
+msgid "The headset is connected, but nobody wore it during the test, or its own menu was open. Press Test again, then put the headset on within %s seconds."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:192
+msgid "The headset is connected."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:329
+msgid "The headset is found, but the VR software refused to show a picture. Close other VR programs, restart the VR software, and test again."
+msgstr ""
+
 #: client/addons/coypu_xr/xr_session.gd:172
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:220
+#: client/addons/coypu_xr/desktop/headset_test_scene.gd:73
+msgid "The headset works.\nBuilder has found it."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:387
+msgid "The headset's software has ended the connection. Builder has to start again in VR mode: press Restart in VR mode."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:49
+msgid "The headset's software on this PC"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:111 client/tests/unit/test_headset_helper.gd:138
+msgid "The headset's software starts. Have the headset ready. %s s of at most %s s."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:246
 msgid "The headset's view"
 msgstr ""
 
@@ -13928,6 +14356,10 @@ msgstr ""
 msgid "The regions reach the design's end: split one at the cursor to add another."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_helper.gd:115
+msgid "The report on the headset is on the clipboard."
+msgstr ""
+
 #: client/addons/coypu_sheets/drawing_export_dialog.gd:409
 msgid "The resolution of the PNG pictures, in dots per inch."
 msgstr ""
@@ -14000,7 +14432,7 @@ msgstr ""
 msgid "The rule's side of {design} lies too close to the next track at {station}: it stands on the other side."
 msgstr ""
 
-#: client/scene/main.gd:1987
+#: client/scene/main.gd:1993
 msgid "The run could not be loaded: %s"
 msgstr ""
 
@@ -14124,6 +14556,10 @@ msgstr ""
 msgid "The snapshot is %s MiB, more than the %s MiB a topic holds, so it was not sent."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:396
+msgid "The software does not tell the refresh rate."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3324
 msgid "The spacing of the trees in a woodland, from 3 to 30 m."
 msgstr ""
@@ -14216,7 +14652,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1151
+#: client/scene/main.gd:1157
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -14246,6 +14682,14 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:105
 msgid "The terrain buffer must be between %s and %s m."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:333
+msgid "The test ended without an answer. Restart the VR software and test again. If it happens again, restart the PC."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:273
+msgid "The test starts the headset's own software on this PC, if it is not running yet, and shows a greeting in the headset. Your project stays open."
 msgstr ""
 
 #: client/addons/coypu_library/assembly_editor/assembly_editor.gd:203
@@ -14398,6 +14842,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:302
 msgid "The value of {parameter} must be a number of at least 0."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:166
+msgid "The variable %s chooses the software here, not the PC's own setting."
 msgstr ""
 
 #: client/addons/coypu_quantities/report_export_dialog.gd:325
@@ -14572,6 +15020,26 @@ msgstr ""
 msgid "Thickness"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:53
+msgid "This PC"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:228
+msgid "This PC has no network. The headset and the PC need the same one."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:236
+msgid "This PC is connected to its network by cable."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:251
+msgid "This PC is on Wi-Fi itself, so the picture may stutter. Connect the PC to the router by a network cable, or use the headset's USB cable."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:233
+msgid "This PC is on Wi-Fi. That is fine with the cable, but the headset has to be in the same network."
+msgstr ""
+
 #: client/addons/coypu_alignment/alignment_editor.gd:1267 client/addons/coypu_alignment/derive_dialog.gd:74
 msgid "This alignment cannot be expressed as a design."
 msgstr ""
@@ -14702,7 +15170,7 @@ msgstr ""
 msgid "This object is being read again."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:169
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:193
 msgid "This project has no file yet: save it, or it does not come back."
 msgstr ""
 
@@ -14798,6 +15266,10 @@ msgstr ""
 msgid "Time between departures [s]"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:407
+msgid "Time per picture: graphics card %s ms, processor %s ms. Each has to stay under %s ms."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:326 client/addons/coypu_shell/ui/shell/ui_shell.gd:2019 client/tests/unit/test_history_panel.gd:372
 msgid "Timeline"
 msgstr ""
@@ -14870,6 +15342,18 @@ msgstr ""
 msgid "To end (End)"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:177
+msgid "To make %s active, look for OpenXR in its own settings."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:176
+msgid "To make %s active: open it on the PC, then Settings and General, and set it as the active OpenXR runtime."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:174
+msgid "To make %s active: start it, open its menu, then Settings, and set it as the OpenXR runtime on the OpenXR page."
+msgstr ""
+
 #: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:788
 msgid "To start (Home)"
 msgstr ""
@@ -14884,6 +15368,10 @@ msgstr ""
 
 #: client/addons/coypu_xr/panel_ui.gd:309
 msgid "To the wrist"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:438
+msgid "To wake a controller, press any button on it and hold it in front of the headset. If it stays dark, change its battery."
 msgstr ""
 
 #: client/addons/coypu_alignment/derive_dialog.gd:192 client/addons/coypu_alignment/line_design_dialog.gd:190
@@ -15366,19 +15854,23 @@ msgstr ""
 msgid "VPIs file"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/vr_settings_row.gd:22 client/addons/coypu_xr/xr_ribbon_group.gd:83
+#: client/addons/coypu_shell/ui/dialogs/vr_settings_row.gd:22 client/addons/coypu_xr/xr_ribbon_group.gd:101
 msgid "VR"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:148
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:169
 msgid "VR cannot start"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:64 client/addons/coypu_xr/desktop/headset_advice.gd:389
+msgid "VR is on."
 msgstr ""
 
 #: client/addons/coypu_xr/xr_session.gd:166
 msgid "VR needs the app started in VR mode. Press Enter VR to start it again so."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:167
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:191
 msgid "VR needs the app started in VR mode. The app closes and starts again with this project and this view, and VR begins as soon as the headset is ready.\n\nConnect the headset first, and start its streaming if it is wireless. You are asked about unsaved changes next."
 msgstr ""
 
@@ -15678,6 +16170,10 @@ msgstr ""
 msgid "What the trench's depth is measured from."
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:129
+msgid "What to press"
+msgstr ""
+
 #: client/addons/coypu_systems/crossing_options.gd:51
 msgid "What warns the road users and closes the road before a train."
 msgstr ""
@@ -15824,6 +16320,14 @@ msgstr ""
 msgid "Window width"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:259
+msgid "Windows does not see the headset on a USB port. Wake the headset, and use a cable that carries data, in a USB 3 port."
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:256
+msgid "Windows sees the headset on a USB port."
+msgstr ""
+
 #: client/addons/coypu_structures/structure_parameter_form.gd:131
 msgid "Wing wall length"
 msgstr ""
@@ -15854,6 +16358,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1310
 msgid "Wireframe"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_dialog.gd:243
+msgid "Wireless"
 msgstr ""
 
 #: client/addons/coypu_sheets/viewport_options_dialog.gd:164 client/addons/coypu_sheets/wiring_sheet.gd:52
@@ -16084,6 +16592,10 @@ msgstr ""
 msgid "Yes"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:82
+msgid "You can press Enter VR now. One thing would make it run better: %s"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:127
 msgid "Your changes to removed objects"
 msgstr ""
@@ -16168,6 +16680,10 @@ msgid_plural "and %s more elements"
 msgstr[0] ""
 msgstr[1] ""
 
+#: client/addons/coypu_xr/desktop/headset_report.gd:14
+msgid "another headset"
+msgstr ""
+
 #: client/addons/coypu_trains/timetable/vehicle_names.gd:32
 msgid "another vehicle"
 msgstr ""
@@ -16226,6 +16742,10 @@ msgstr ""
 
 #: client/addons/coypu_quantities/wbs_inspector_section.gd:97
 msgid "by the template's rule %s"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_report.gd:15
+msgid "cable"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ifc_alignment_import.gd:96
@@ -16398,6 +16918,18 @@ msgstr ""
 
 #: client/addons/coypu_profile/vpi_handles.gd:495
 msgid "in %s"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:379
+msgid "in %s, among the settings of the device"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:377
+msgid "in the settings of %s"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:380
+msgid "in the settings of the headset's software"
 msgstr ""
 
 #: client/addons/coypu_cross_section/section_regions_panel.gd:546 client/tests/unit/test_structure_authoring.gd:411
@@ -16754,11 +17286,11 @@ msgstr ""
 msgid "the rotation"
 msgstr ""
 
-#: client/scene/main.gd:1975
+#: client/scene/main.gd:1981
 msgid "the run could not be read"
 msgstr ""
 
-#: client/scene/main.gd:1962
+#: client/scene/main.gd:1968
 msgid "the run names no alignment or trainset"
 msgstr ""
 
@@ -16870,12 +17402,20 @@ msgstr ""
 msgid "widened by"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_report.gd:15
+msgid "wireless"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/view/diagnostics_legend.gd:172
 msgid "within 80 %"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/compare_dialog.gd:263
 msgid "work breakdown"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_report.gd:35
+msgid "your folder"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:137
@@ -17154,6 +17694,11 @@ msgstr ""
 msgid "▾ Parameter overrides (%s)"
 msgstr ""
 
+#: client/addons/coypu_xr/desktop/headset_advice.gd:219 client/addons/coypu_xr/desktop/headset_dialog.gd:292
+msgctxt "a numbered instruction"
+msgid "%s. %s"
+msgstr ""
+
 #: client/addons/coypu_cross_section/section_text_dialog.gd:122
 msgctxt "a section file's error: its line, its column and why"
 msgid "%d:%d: %s"
@@ -17162,6 +17707,26 @@ msgstr ""
 #: client/addons/coypu_cross_section/corridor_inspector_section.gd:257 client/addons/coypu_cross_section/section_regions_panel.gd:382
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:119 client/tests/unit/test_headset_helper.gd:85 client/tests/unit/test_headset_helper.gd:146
+msgctxt "a step of connecting the headset"
+msgid "Done"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:123
+msgctxt "a step of connecting the headset"
+msgid "Fault"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:124
+msgctxt "a step of connecting the headset"
+msgid "Not known"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:121 client/tests/unit/test_headset_helper.gd:94
+msgctxt "a step of connecting the headset"
+msgid "To do"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:3067
@@ -17652,6 +18217,16 @@ msgstr ""
 #: client/addons/coypu_xr/panel_ui.gd:474
 msgctxt "table-top"
 msgid "Table"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:336 client/addons/coypu_xr/desktop/headset_advice.gd:392
+msgctxt "the VR software that answered"
+msgid "Software: %s"
+msgstr ""
+
+#: client/addons/coypu_xr/desktop/headset_advice.gd:338
+msgctxt "the headset that answered"
+msgid "Headset: %s"
 msgstr ""
 
 #: client/addons/coypu_xr/panel_ui.gd:432
