@@ -47,6 +47,7 @@ def link_parameters(section: Section, link_key: str, link_code: str, kind: str =
                     names |= _attach_names(section, component, side)
                 else:
                     names |= _point_names(component.points[end])
+                    names |= _end_names(section, component, end, side)
                     names |= _attach_names(section, component, side)
     return _closure(section, names)
 
@@ -63,6 +64,19 @@ def _point_names(point: PointDef) -> set[str]:
     target = point.target_offset
     bounds = () if target is None else (target.min, target.max)
     return _expr_names((point.dx, point.dy, *bounds))
+
+
+def _end_names(section: Section, component: ComponentDef, index: int, side: int) -> set[str]:
+    """The names behind a point that ends on a link (T-303): its line's other point and the link's points."""
+    extend = component.points[index].extend_to
+    held = None if extend is None else section.component(extend.component)
+    if extend is None or held is None:
+        return set()
+    names = _attach_names(section, held, side)
+    if index > 0:
+        names |= _point_names(component.points[index - 1])
+    link = held.links[extend.link]
+    return names | _point_names(held.points[link.start]) | _point_names(held.points[link.end])
 
 
 def _attach_names(section: Section, component: ComponentDef, side: int) -> set[str]:

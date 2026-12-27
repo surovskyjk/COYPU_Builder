@@ -89,37 +89,6 @@ components:
       - code: sleeper_bottom
         dx: sleeper_length / 2
         dy: -sleeper_bottom_depth
-  - id: ballast_l
-    side: left
-    plane: track
-    points:
-      - code: ballast_axis
-        dx: 0 m
-        dy: -sleeper_top_depth
-      - code: ballast_shoulder_l
-        dx: ballast_crown
-        dy: -sleeper_top_depth
-      - code: ballast_toe_l
-        dx: toe_l
-        dy: rise_l * toe_l - formation_depth
-    links:
-      - {from: 0, to: 1, code: top}
-      - {from: 1, to: 2, code: top}
-  - id: ballast_r
-    side: right
-    plane: track
-    points:
-      - dx: 0 m
-        dy: -sleeper_top_depth
-      - code: ballast_shoulder_r
-        dx: ballast_crown
-        dy: -sleeper_top_depth
-      - code: ballast_toe_r
-        dx: toe_r
-        dy: rise_r * toe_r - formation_depth
-    links:
-      - {from: 0, to: 1, code: top}
-      - {from: 1, to: 2, code: top}
   - id: formation_l
     side: left
     plane: level
@@ -143,26 +112,65 @@ components:
         dy: rise_r * edge_r - formation_depth
     links:
       - {from: 0, to: 1, code: formation}
+  - id: ballast_l
+    side: left
+    plane: track
+    points:
+      - code: ballast_axis
+        dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_shoulder_l
+        dx: ballast_crown
+        dy: -sleeper_top_depth
+      - code: ballast_toe_l
+        dx: toe_l
+        dy: rise_l * toe_l - formation_depth
+        extend_to: {component: formation_l, link: 0}
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
+  - id: ballast_r
+    side: right
+    plane: track
+    points:
+      - dx: 0 m
+        dy: -sleeper_top_depth
+      - code: ballast_shoulder_r
+        dx: ballast_crown
+        dy: -sleeper_top_depth
+      - code: ballast_toe_r
+        dx: toe_r
+        dy: rise_r * toe_r - formation_depth
+        extend_to: {component: formation_r, link: 0}
+    links:
+      - {from: 0, to: 1, code: top}
+      - {from: 1, to: 2, code: top}
   - id: cess_l
     side: left
-    attach: ballast_toe_l
+    attach: formation_edge
     plane: level
     points:
       - code: cess_edge_l
-        dx: edge_l - toe_l
-        dy: rise_l * (edge_l - toe_l)
+        dx: 0 m
+        dy: 0 m
+      - dx: toe_l - edge_l
+        dy: rise_l * (toe_l - edge_l)
+        extend_to: {component: ballast_l, link: 1}
     links:
-      - {from: attach, to: 0, code: top}
+      - {from: 1, to: 0, code: top}
   - id: cess_r
     side: right
-    attach: ballast_toe_r
+    attach: formation_edge
     plane: level
     points:
       - code: cess_edge_r
-        dx: edge_r - toe_r
-        dy: rise_r * (edge_r - toe_r)
+        dx: 0 m
+        dy: 0 m
+      - dx: toe_r - edge_r
+        dy: rise_r * (toe_r - edge_r)
+        extend_to: {component: ballast_r, link: 1}
     links:
-      - {from: attach, to: 0, code: top}
+      - {from: 1, to: 0, code: top}
   - id: subgrade_l
     side: left
     plane: level

@@ -113,15 +113,26 @@ class LevelTargetDef:
 
 
 @dataclass(frozen=True)
+class ExtendDef:
+    """The link a point's own line ends on (T-303): link `link` of an earlier component, on the same side."""
+
+    component: str
+    link: int
+
+
+@dataclass(frozen=True)
 class PointDef:
     """A point of a component: its offsets from the component's attach point, measured outward from the axis
-    (`dx`) and up (`dy`), and the targets that may replace them (T-260)."""
+    (`dx`) and up (`dy`), and the targets that may replace them (T-260). With `extend_to`, the offsets give
+    the direction from the component's previous point (the attach point for its first one), and the point lies
+    where that line meets the link's (T-303)."""
 
     code: str | None
     dx: Expr
     dy: Expr
     target_offset: OffsetTargetDef | None = None
     target_level: LevelTargetDef | None = None
+    extend_to: ExtendDef | None = None
 
 
 @dataclass(frozen=True)
@@ -644,6 +655,7 @@ class _Compiler:
                         dy,
                         self.offset_target(point.get("target_offset"), item, scope, where),
                         None if "target_level" not in point else LevelTargetDef(point["target_level"]["to"]),
+                        self.extension(point, item, result, where),
                     )
                 )
             links = []
@@ -686,6 +698,41 @@ class _Compiler:
                 codes_by_side[side].update(p.code for p in points if p.code is not None)
             result.append(component)
         return tuple(result)
+
+    def extension(
+        self,
+        point: dict[str, Any],
+        component: dict[str, Any],
+        earlier: Sequence[ComponentDef],
+        path: tuple[str | int, ...],
+    ) -> ExtendDef | None:
+        """The link a point's line ends on (T-303): one between two points of an earlier component that is on
+        every side this one is. A point follows a link or a target, not both."""
+        raw = point.get("extend_to")
+        if raw is None:
+            return None
+        base = (*path, "extend_to")
+        name, link = raw["component"], raw["link"]
+        if "target_offset" in point or "target_level" in point:
+            raise self.fail(base, f"a point of '{component['id']}' has a target and extend_to: write one")
+        held = next((item for item in earlier if item.id == name), None)
+        if held is None:
+            raise self.fail(
+                (*base, "component"),
+                f"a point of '{component['id']}' ends on '{name}', which is no earlier component",
+            )
+        if held.side not in ("both", component["side"]):
+            raise self.fail(
+                (*base, "component"),
+                f"a point of '{component['id']}' ends on '{name}', which is only on the {held.side}",
+            )
+        if link >= len(held.links) or min(held.links[link].start, held.links[link].end) < 0:
+            raise self.fail(
+                (*base, "link"),
+                f"a point of '{component['id']}' ends on link {link} of '{name}', which has no such link "
+                "between two of its points",
+            )
+        return ExtendDef(name, link)
 
     def offset_target(
         self,
@@ -1225,11 +1272,12 @@ def _daylight_shape(rule: DaylightDef) -> tuple:
 
 def _point_targets(component: ComponentDef) -> list[tuple]:
     """What a component's points follow (T-260), for the transition check: the name and side of each point's
-    horizontal target and the name of its level target."""
+    horizontal target, the name of its level target, and the link its line ends on (T-303)."""
     return [
         (
             None if p.target_offset is None else (p.target_offset.to, p.target_offset.side),
             None if p.target_level is None else p.target_level.to,
+            p.extend_to,
         )
         for p in component.points
     ]

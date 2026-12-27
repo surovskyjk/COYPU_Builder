@@ -35,7 +35,8 @@ from coypu_io_drawings.catalogue import builtin_definitions, read_catalogue
 from drafting_support import StubView, definitions, metrics, sheet, titled
 from test_drafting_cross_sections import TRACK, SectionView, track_of
 from test_drafting_point_table import _parallel
-from test_sections import builtin, straight, whole
+from test_section_daylight_sides import LEGACY
+from test_sections import builtin, load, straight, whole
 
 PAPER_MM = 0.01
 NOTE_RECT = (40.0, 40.0, 120.0, 160.0)
@@ -141,9 +142,16 @@ def _ground(e, n):
     return np.where(e < 500.0, 197.0, 202.0), np.zeros(e.shape, dtype=np.int16)
 
 
-def _double_sections() -> ComposedSheet:
+def _raised_double():
+    """The double section with its ballast 0.15 m and more above the formation, as it was before T-303: the
+    gap is drawn as the formation layer."""
+    path = LEGACY / "heavy_rail_ballasted_double.yaml"
+    return load(path.read_bytes().decode("utf-8"), source=path.name)
+
+
+def _double_sections(section=None) -> ComposedSheet:
     alignment = straight(1000.0, 200.0)
-    region = whole(alignment, builtin("heavy_rail_ballasted_double"), bindings={"other_track": "other"})
+    region = whole(alignment, section or _raised_double(), bindings={"other_track": "other"})
     design = CorridorDesign(alignment, (region,), targets={"other": _parallel(4.0)}, heights=_ground)
     viewport = Viewport(
         id="v1",
@@ -177,6 +185,12 @@ def test_a_double_track_section_hatches_ballast_formation_and_earthworks_each_it
     patterns = [style.hatches[name] for name in ("ballast", "gravel", "cut", "fill")]
     assert len({pattern.families for pattern in patterns}) == len(patterns)
     assert len(style.hatches["ballast"].families) >= 2
+
+
+def test_ballast_that_lies_on_the_formation_leaves_no_formation_layer():
+    hatched = _hatched(_double_sections(builtin("heavy_rail_ballasted_double")))
+    assert hatched["ballast"] == {"xsec.area.ballast", "xsec.area.ballast_2"}
+    assert "gravel" not in hatched
 
 
 def test_the_formation_layer_lies_between_the_tracks_layers_and_the_formation():

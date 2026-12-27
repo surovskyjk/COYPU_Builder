@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -92,7 +93,7 @@ def test_a_section_quantity_is_per_region_with_the_region_length_in_scope():
     assert rail.value == pytest.approx(2.0 * SLAB_LENGTH_M, rel=1e-12)
     assert rail.dimension == "length"
     assert rail.source == f"section:{section.sha256}.rail_length"
-    assert sleepers.value == pytest.approx(SLAB_LENGTH_M / 0.6, rel=1e-12)
+    assert sleepers.value == math.ceil(SLAB_LENGTH_M / 0.6)
     assert sleepers.dimension == "count"
     assert sleepers.source == f"section:{section.sha256}.sleepers"
 

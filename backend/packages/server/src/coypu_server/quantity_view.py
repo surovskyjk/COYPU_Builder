@@ -165,6 +165,7 @@ def junction_facts(project: ProjectState) -> tuple[JunctionFact, ...]:
                 station=float(solved.placement.station),
                 main=solved.main,
                 components=solved.solution.components,
+                extent=record.extent,
             )
         )
     return tuple(found)

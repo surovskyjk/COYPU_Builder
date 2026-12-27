@@ -62,12 +62,12 @@
     },
     "sheets": 26,
     "structures": 2,
-    "unplaced_labels": 35
+    "unplaced_labels": 33
   },
   "money": {
-    "comparison_delta": "1175937.79",
-    "estimate_base": "10804546.60",
-    "estimate_variant_b": "11980484.39"
+    "comparison_delta": "1175937.80",
+    "estimate_base": "10863704.39",
+    "estimate_variant_b": "12039642.19"
   },
   "totals": {
     "cut_m3": 99966.53086043226,

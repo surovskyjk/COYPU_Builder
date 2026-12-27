@@ -293,15 +293,22 @@ def test_the_built_ins_build_the_corridor_they_built_with_literal_slopes_bit_for
         )
         for item in (now, before)
     ]
+    bedded = name.startswith("heavy_rail_ballasted")  # T-303 laid their ballast on the formation
     for a, b in zip(corridors[0].sections, corridors[1].sections, strict=True):
-        assert (a.key, a.link_key, a.link_code, a.daylight_kind) == (
+        if bedded:
+            for code in ("formation_edge", "rail_head"):
+                held = [
+                    [(s.offset[k], s.height[k]) for k, c in enumerate(s.code) if c == code] for s in (a, b)
+                ]
+                assert held[0] == held[1]
+        assert bedded or (a.key, a.link_key, a.link_code, a.daylight_kind) == (
             b.key,
             b.link_key,
             b.link_code,
             b.daylight_kind,
         )
-        assert np.array_equal(a.links, b.links)
-        assert np.array_equal(a.offset, b.offset) and np.array_equal(a.height, b.height)
+        assert bedded or np.array_equal(a.links, b.links)
+        assert bedded or (np.array_equal(a.offset, b.offset) and np.array_equal(a.height, b.height))
         assert np.array_equal(a.daylight_offset, b.daylight_offset, equal_nan=True)
         assert np.array_equal(a.daylight_height, b.daylight_height, equal_nan=True)
         assert (a.cut_area, a.fill_area, a.topsoil_area, a.flags) == (
