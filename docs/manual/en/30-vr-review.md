@@ -218,6 +218,18 @@ a second, plays the route, and prints each part's figures and the check of each.
 data folder. `-AllowNetwork` lets the first run fetch the terrain the project needs; without it the run stays
 offline.
 
+### When a single frame is long
+
+A single long frame is felt as a jerk. The route's log lists the ten longest frames (`longest_frames`): when and where
+each came, how its time divides into the scripts (`process_ms`), the work put off to the frame's end (`deferred_ms`),
+the drawing (`draw_ms`), the physics and the rest, and what ran in it: tiles attached, replies from the backend,
+shaders compiled. The console prints the three longest, and `run_vr_proxy.ps1` prints beside each how busy the PC was in that
+second.
+
+A long frame in which nothing ran, marked `THE PC WAS FULL`, comes from other programs: when they use every
+processor core, Windows makes Builder wait its turn. Before you review in VR, close programs that work hard in the
+background, and after switching the PC on give it several minutes to finish starting.
+
 ## Without a headset
 
 For development, `--xr-mock` among Builder's own arguments (after `--`) puts a simulated headset in place of

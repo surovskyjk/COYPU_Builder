@@ -1047,6 +1047,7 @@ func _install(job: Dictionary) -> void:
 	fresh.set_instance_sets(job.get("instances", []))
 	fresh.apply_look(_opaque, _extra_trees)
 	add_child(fresh)
+	StreamingClock.count(&"context_tile")
 	if _tiles.has(key):
 		(_tiles[key] as ContextTile).queue_free()
 	_tiles[key] = fresh

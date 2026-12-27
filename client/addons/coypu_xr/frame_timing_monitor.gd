@@ -20,6 +20,9 @@ extends Node
 ##
 ## T-240: a route's segments are summarised from the samples between two counts ([method sample_count], [method summary_range]), and
 ## [method stop] can leave the writing to the route, which writes one log with the segments and the whole.
+##
+## T-296: the ten longest frames are kept with what ran in each ([LongFrames], [method longest]); [method set_context] tells it where the
+## route was.
 
 const SERIES: Array[String] = [
 	"gpu_ms", "cpu_render_ms", "cpu_main_ms", "frame_ms", "draw_calls", "primitives", "video_mem_mb", "streaming_ms",
@@ -51,6 +54,11 @@ var _process_begin_usec := -1
 var _process_usec := 0
 var _physics_begin_usec := -1
 var _physics_usec := 0
+var _process_end_usec := -1
+var _draw_begin_usec := -1
+var _draw_end_usec := -1
+var _long := LongFrames.new()
+var _context := Callable()
 
 
 func _init() -> void:
@@ -83,6 +91,8 @@ func start(route_name: String, budgets: Dictionary = DEFAULT_BUDGETS_MS) -> void
 	var look := Session.view().look()
 	_look_switches = {"name": String(look), "switches": ViewLook.vr_switches() if look == ViewState.VR else {}}
 	_running = true
+	_long.start()
+	_watch_frames(true)
 	_set_measuring(true)
 
 
@@ -95,11 +105,28 @@ func stop(write: bool = true) -> Dictionary:
 	if not _running:
 		return {}
 	_running = false
+	_watch_frames(false)
 	_set_measuring(false)
 	var report := summary()
 	if write:
 		report["path"] = _write(report)
 	return report
+
+
+## Where a frame was, for the log of the longest: `context` returns a [Dictionary] of fields (`segment`, `segment_time_s`,
+## `station_m`), and is called only for a frame that is kept.
+func set_context(context: Callable) -> void:
+	_context = context
+
+
+## The longest frames of the route so far, the longest first ([LongFrames]).
+func longest() -> Array[Dictionary]:
+	return _long.report(_samples)
+
+
+## The frames of the route in which a pipeline was compiled ([method LongFrames.compilations]).
+func compilations() -> Array[Dictionary]:
+	return _long.compilations()
 
 
 ## How many samples are recorded so far: a route marks its segments' bounds with it.
@@ -233,7 +260,9 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	if _running:
 		if _last_frame_usec >= 0:
-			record(_measure(float(now - _last_frame_usec) / 1000.0), now)
+			var frame_ms := float(now - _last_frame_usec) / 1000.0
+			record(_measure(frame_ms), now)
+			_long.end_frame(_samples.size() - 1, frame_ms, _spans(now), _context)
 		_last_frame_usec = now
 	_physics_usec = 0
 	_process_begin_usec = Time.get_ticks_usec()
@@ -245,13 +274,42 @@ func _physics_process(_delta: float) -> void:
 
 func _process_ended() -> void:
 	if _process_begin_usec >= 0:
-		_process_usec = Time.get_ticks_usec() - _process_begin_usec
+		_process_end_usec = Time.get_ticks_usec()
+		_process_usec = _process_end_usec - _process_begin_usec
 
 
 func _physics_ended() -> void:
 	if _physics_begin_usec >= 0:
 		_physics_usec += Time.get_ticks_usec() - _physics_begin_usec
 		_physics_begin_usec = -1
+
+
+func _on_pre_draw() -> void:
+	_draw_begin_usec = Time.get_ticks_usec()
+
+
+func _on_post_draw() -> void:
+	_draw_end_usec = Time.get_ticks_usec()
+
+
+func _on_reply(method: String, _envelope: IpcEnvelope) -> void:
+	_long.add_reply(method)
+
+
+## The spans ([constant LongFrames.SPANS]) of the frame that ends at `now`. A frame that drew nothing (headless) has its drawing's time
+## in the rest.
+func _spans(now: int) -> Dictionary:
+	var drawn := _draw_begin_usec >= _process_end_usec and _draw_end_usec >= _draw_begin_usec
+	var deferred := _draw_begin_usec - _process_end_usec if drawn else 0
+	var draw := _draw_end_usec - _draw_begin_usec if drawn else 0
+	var known := _process_usec + deferred + draw + _physics_usec
+	return {
+		"process_ms": float(_process_usec) / 1000.0,
+		"deferred_ms": float(deferred) / 1000.0,
+		"draw_ms": float(draw) / 1000.0,
+		"physics_ms": float(_physics_usec) / 1000.0,
+		"rest_ms": float(maxi(now - _last_frame_usec - known, 0)) / 1000.0,
+	}
 
 
 func _measure(frame_ms: float) -> Dictionary:
@@ -271,6 +329,19 @@ func _measure(frame_ms: float) -> Dictionary:
 func _set_measuring(on: bool) -> void:
 	if _viewport != null:
 		RenderingServer.viewport_set_measure_render_time(_viewport.get_viewport_rid(), on)
+
+
+## Listens for the drawing's bounds and the backend's replies while a route runs.
+func _watch_frames(on: bool) -> void:
+	var wires: Array = [[RenderingServer.frame_pre_draw, _on_pre_draw], [RenderingServer.frame_post_draw, _on_post_draw],
+		[Backend.reply_received, _on_reply]]
+	for wire: Array in wires:
+		var source: Signal = wire[0]
+		var target: Callable = wire[1]
+		if on and not source.is_connected(target):
+			source.connect(target)
+		elif not on and source.is_connected(target):
+			source.disconnect(target)
 
 
 func _column(key: String, samples: Array[Dictionary]) -> PackedFloat64Array:
