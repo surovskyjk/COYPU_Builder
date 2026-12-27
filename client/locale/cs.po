@@ -312,6 +312,18 @@ msgstr[0] "zapsán %s soubor výkresu"
 msgstr[1] "zapsány %s soubory výkresů"
 msgstr[2] "zapsáno %s souborů výkresů"
 
+msgid "%s duty"
+msgid_plural "%s duties"
+msgstr[0] "%s výkon"
+msgstr[1] "%s výkony"
+msgstr[2] "%s výkonů"
+
+msgid "%s duty that is there now is replaced."
+msgid_plural "%s duties that are there now are replaced."
+msgstr[0] "Nahradí se %s dosavadní výkon."
+msgstr[1] "Nahradí se %s dosavadní výkony."
+msgstr[2] "Nahradí se %s dosavadních výkonů."
+
 msgid "%s earlier change is not listed yet."
 msgid_plural "%s earlier changes are not listed yet."
 msgstr[0] "%s dřívější změna zatím není uvedena."
@@ -366,11 +378,17 @@ msgstr[2] "%s nálezů"
 msgid "%s findings"
 msgstr "Nálezy: %s"
 
+msgid "%s for %s on day type %s."
+msgstr "%s na %s, typ dne %s."
+
 msgid "%s from"
 msgstr "%s od"
 
 msgid "%s generated. The first sheet is shown."
 msgstr "Vytvořeno: %s. Ukazuje se první list."
+
+msgid "%s h"
+msgstr "%s h"
 
 msgid "%s image is drawn smaller than it is, so that all fit in %s MB of texture memory."
 msgid_plural "%s images are drawn smaller than they are, so that all fit in %s MB of texture memory."
@@ -389,6 +407,12 @@ msgid_plural "%s issues"
 msgstr[0] "%s nález"
 msgstr[1] "%s nálezy"
 msgstr[2] "%s nálezů"
+
+msgid "%s issue. Click it to go there."
+msgid_plural "%s issues. Click one to go there."
+msgstr[0] "%s vada. Kliknutím na ni přejdete na místo."
+msgstr[1] "%s vady. Kliknutím na vadu přejdete na místo."
+msgstr[2] "%s vad. Kliknutím na vadu přejdete na místo."
 
 msgid "%s item"
 msgid_plural "%s items"
@@ -552,6 +576,12 @@ msgstr[2] "%s výměr"
 msgid "%s right"
 msgstr "%s vpravo"
 
+msgid "%s row was not read:"
+msgid_plural "%s rows were not read:"
+msgstr[0] "%s řádek se nepodařilo načíst:"
+msgstr[1] "%s řádky se nepodařilo načíst:"
+msgstr[2] "%s řádků se nepodařilo načíst:"
+
 msgid "%s rule pack"
 msgid_plural "%s rule packs"
 msgstr[0] "%s balíček pravidel"
@@ -579,6 +609,9 @@ msgstr[2] "Vypočteno %s jízd z výsledků uložených v této relaci."
 msgid "%s runs %s s behind %s at %s."
 msgstr "%s jede %s s za %s v %s."
 
+msgid "%s s"
+msgstr "%s s"
+
 msgid "%s section"
 msgid_plural "%s sections"
 msgstr[0] "%s řez"
@@ -602,6 +635,12 @@ msgid_plural "%s sources"
 msgstr[0] "%s zdroj"
 msgstr[1] "%s zdroje"
 msgstr[2] "%s zdrojů"
+
+msgid "%s stop from %s to %s, %s min"
+msgid_plural "%s stops from %s to %s, %s min"
+msgstr[0] "%s zastávka, %s – %s, %s min"
+msgstr[1] "%s zastávky, %s – %s, %s min"
+msgstr[2] "%s zastávek, %s – %s, %s min"
 
 msgid "%s surface chunk read"
 msgid_plural "%s surface chunks read"
@@ -645,11 +684,65 @@ msgstr[0] "%s kolej"
 msgstr[1] "%s koleje"
 msgstr[2] "%s kolejí"
 
+msgid "%s train from %s on."
+msgid_plural "%s trains from %s on."
+msgstr[0] "%s vlak od %s."
+msgstr[1] "%s vlaky od %s."
+msgstr[2] "%s vlaků od %s."
+
 msgid "%s triangle"
 msgid_plural "%s triangles"
 msgstr[0] "%s trojúhelník"
 msgstr[1] "%s trojúhelníky"
 msgstr[2] "%s trojúhelníků"
+
+msgid "%s trip"
+msgid_plural "%s trips"
+msgstr[0] "%s spoj"
+msgstr[1] "%s spoje"
+msgstr[2] "%s spojů"
+
+msgid "%s trip back is made, on the planned times and with the next number."
+msgid_plural "%s trips back are made, on the planned times and with the next numbers."
+msgstr[0] "Vznikne %s spoj zpět podle plánovaných časů a s dalším číslem."
+msgstr[1] "Vzniknou %s spoje zpět podle plánovaných časů a s dalšími čísly."
+msgstr[2] "Vznikne %s spojů zpět podle plánovaných časů a s dalšími čísly."
+
+msgid "%s trip has no run and is left out: %s"
+msgid_plural "%s trips have no run and are left out: %s"
+msgstr[0] "%s spoj nemá jízdu a vynechal se: %s"
+msgstr[1] "%s spoje nemají jízdu a vynechaly se: %s"
+msgstr[2] "%s spojů nemá jízdu a vynechalo se: %s"
+
+msgid "%s trip is shifted."
+msgid_plural "%s trips are shifted."
+msgstr[0] "Posune se %s spoj."
+msgstr[1] "Posunou se %s spoje."
+msgstr[2] "Posune se %s spojů."
+
+msgid "%s trip runs on no other day than one removed here. Give it another day first."
+msgid_plural "%s trips run on no other day than one removed here. Give them another day first."
+msgstr[0] "%s spoj jede jen ve dnech, které tu odebíráte. Dejte mu nejdřív jiný den."
+msgstr[1] "%s spoje jedou jen ve dnech, které tu odebíráte. Dejte jim nejdřív jiný den."
+msgstr[2] "%s spojů jede jen ve dnech, které tu odebíráte. Dejte jim nejdřív jiný den."
+
+msgid "%s trip was made in the other direction."
+msgid_plural "%s trips were made in the other direction."
+msgstr[0] "V opačném směru vznikl %s spoj."
+msgstr[1] "V opačném směru vznikly %s spoje."
+msgstr[2] "V opačném směru vzniklo %s spojů."
+
+msgid "%s trip, number %s: %s"
+msgid_plural "%s trips, numbers %s: %s"
+msgstr[0] "%s spoj, číslo %s: %s"
+msgstr[1] "%s spoje, čísla %s: %s"
+msgstr[2] "%s spojů, čísla %s: %s"
+
+msgid "%s value did not fit into the table and was left out."
+msgid_plural "%s values did not fit into the table and were left out."
+msgstr[0] "%s hodnota se do tabulky nevešla a vynechala se."
+msgstr[1] "%s hodnoty se do tabulky nevešly a vynechaly se."
+msgstr[2] "%s hodnot se do tabulky nevešlo a vynechalo se."
 
 msgid "%s vehicle"
 msgid_plural "%s vehicles"
@@ -722,6 +815,9 @@ msgstr "%s · vaše změna"
 
 msgid "%s ×"
 msgstr "%s ×"
+
+msgid "%s × %s cells"
+msgstr "%s × %s buněk"
 
 msgid "%s × %s pixels, %s"
 msgstr "%s × %s pixelů, %s"
@@ -879,6 +975,9 @@ msgstr "%s: výchozí hodnota podtřídy"
 msgid "%s: the pack sets no limit"
 msgstr "%s: balíček nemá mez"
 
+msgid "%s: write a time such as 6:30."
+msgstr "%s: zapište čas, například 6:30."
+
 msgid "%s; %s"
 msgstr "%s; %s"
 
@@ -917,6 +1016,9 @@ msgstr "(žádná)"
 
 msgid "+"
 msgstr "+"
+
+msgid "+5 is five minutes later, -5 earlier, +30s half a minute later"
+msgstr "+5 je o pět minut později, -5 dříve, +30s o půl minuty později"
 
 msgid ", %s MB to download"
 msgstr ", ke stažení %s MB"
@@ -975,6 +1077,9 @@ msgstr "3D pohled"
 msgid "5 km"
 msgstr "5 km"
 
+msgid "630, 6:30 or 6.30"
+msgstr "630, 6:30 nebo 6.30"
+
 msgid "A"
 msgstr "A"
 
@@ -1026,6 +1131,9 @@ msgstr "Kopie varianty „%s“ s jejími objekty návrhu, s názvem:"
 msgid "A curve in the range allows no span as long as the shortest span."
 msgstr "Oblouk v úseku nedovoluje ani nejmenší rozpětí."
 
+msgid "A day type's code has 1 to 8 characters, with no space, comma or bar."
+msgstr "Značka typu dne má 1 až 8 znaků, bez mezery, čárky, středníku a svislé čáry."
+
 msgid "A design the rule reads is missing."
 msgstr "Chybí návrh, který pravidlo čte."
 
@@ -1034,6 +1142,15 @@ msgstr "Návrh, který pravidlo čte, byl smazán: jeho objekty zůstávají, al
 
 msgid "A due date is written as year-month-day, as 2027-03-31"
 msgstr "Termín se píše jako rok-měsíc-den, například 2027-03-31"
+
+msgid "A duty needs a number. To take the duty out, choose its whole row and press Delete."
+msgstr "Výkon musí mít číslo pořadí. Chcete-li výkon odebrat, vyberte celý jeho řádek a stiskněte Delete."
+
+msgid "A duty's number has at most 12 characters."
+msgstr "Číslo pořadí má nejvýše 12 znaků."
+
+msgid "A dwell is a whole number of seconds, 0 to 3600."
+msgstr "Pobyt je celý počet sekund od 0 do 3600."
 
 msgid "A factor on the width of the drawings' lines."
 msgstr "Násobek tloušťky čar výkresů."
@@ -1065,6 +1182,12 @@ msgstr "Licence má nejvýše 120 znaků, bez zalomení řádku a řídicích zn
 msgid "A light theme with a ribbon and docked panels around the 3D view."
 msgstr "Světlý motiv s pásem karet a ukotvenými panely kolem 3D pohledu."
 
+msgid "A line has at most 200 stops."
+msgstr "Linka má nejvýše 200 zastávek."
+
+msgid "A line needs two stops at least."
+msgstr "Linka musí mít alespoň dvě zastávky."
+
 msgid "A mast that would stand on a platform or a structure on its track, or nearer to it than the clearance, is moved along the track."
 msgstr "Stožár, který by stál na nástupišti nebo stavebním objektu na své koleji, nebo k němu blíž, než je odstup, se posune podél koleje."
 
@@ -1079,6 +1202,9 @@ msgstr "Název potřebuje alespoň jeden viditelný znak."
 
 msgid "A new design needs a file of PIs."
 msgstr "Nový návrh potřebuje soubor PI."
+
+msgid "A note has at most 200 characters."
+msgstr "Poznámka má nejvýše 200 znaků."
 
 msgid "A note is at most %s characters."
 msgstr "Poznámka má nejvýše %s znaků."
@@ -1161,6 +1287,12 @@ msgstr "Staničení na koleji, kde začíná nový úsek"
 msgid "A station range applies to one alignment: choose it above."
 msgstr "Rozsah staničení platí pro jednu trasu: zvolte ji výše."
 
+msgid "A stop needs a name. To take it out, choose its whole row and press Delete."
+msgstr "Zastávka musí mít název. Chcete-li ji odebrat, vyberte celý její řádek a stiskněte Delete."
+
+msgid "A stop's name has at most 80 characters."
+msgstr "Název zastávky má nejvýše 80 znaků."
+
 msgid "A street crossing overlaps another junction"
 msgstr "Přejezd v ulici se překrývá s jiným spojením"
 
@@ -1169,6 +1301,12 @@ msgstr "Stavební objekt stojí na návrhu. Nejdřív z této koleje vytvořte u
 
 msgid "A symmetrical turnout sits where its main track ends ({track_end}), not at {station}."
 msgstr "Souměrná výhybka leží na konci své hlavní koleje ({track_end}), ne v {station}."
+
+msgid "A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet."
+msgstr "Jízdní řád obsahuje spoje linek a výkony vozidel. Vytvořte nový, nebo ho načtěte z tabulkového souboru."
+
+msgid "A timetable needs a day type."
+msgstr "Jízdní řád musí mít alespoň jeden typ dne."
 
 msgid "A topic needs a title"
 msgstr "Připomínka potřebuje název"
@@ -1181,6 +1319,21 @@ msgstr "Některá kolej nemá traťovou rychlost, proto nemá rozhledový trojú
 
 msgid "A track snap rounds the station to this step; 0 keeps the station under the pointer."
 msgstr "Přichycení ke koleji zaokrouhlí staničení na tento krok; 0 ponechá staničení pod ukazatelem."
+
+msgid "A trip every so many minutes, from a first to a last departure"
+msgstr "Spoje v pravidelném intervalu od prvního do posledního odjezdu"
+
+msgid "A trip in no duty is taken out in the line timetable."
+msgstr "Spoj, který není v žádném výkonu, odeberte v linkovém jízdním řádu."
+
+msgid "A trip needs two stops at least. To take a trip out, choose its whole column and press Delete."
+msgstr "Spoj musí obsluhovat alespoň dvě zastávky. Chcete-li spoj odebrat, vyberte celý jeho sloupec a stiskněte Delete."
+
+msgid "A trip would leave the day, 0:00 to 30:00."
+msgstr "Některý spoj by se dostal mimo provozní den, 0:00 až 30:00."
+
+msgid "A trip's number is a whole number, for example 105."
+msgstr "Číslo spoje je celé číslo, například 105."
 
 msgid "A value is kept on Enter or when its field loses focus."
 msgstr "Hodnota se uloží klávesou Enter, nebo když pole opustíte."
@@ -1247,6 +1400,9 @@ msgstr "Přidat zlomový bod u kurzoru staničení: nejdřív ukažte na kolej v
 
 msgid "Add a breakpoint at the typed station"
 msgstr "Přidá zlomový bod v zadaném staničení"
+
+msgid "Add a day type"
+msgstr "Přidat typ dne"
 
 msgid "Add a keyframe at the playhead from the current view."
 msgstr "Přidá klíčový snímek v místě ukazatele času ze současného pohledu."
@@ -1317,6 +1473,9 @@ msgstr "Přidá sestavu do knihovny projektu v normalizovaném tvaru. Je to jede
 msgid "Add the view's camera and picture to the comment as a viewpoint"
 msgstr "Přidá ke komentáři kameru a obrázek pohledu jako uložený pohled"
 
+msgid "Add the way back over the same stops"
+msgstr "Přidat opačný směr přes stejné zastávky"
+
 msgid "Add the whole length of the selected design as a range."
 msgstr "Přidá jako úsek celou délku vybraného návrhu."
 
@@ -1328,6 +1487,12 @@ msgstr "Přidat připomínku"
 
 msgid "Add topic\nA review topic of the current view: its camera, its picture and the selection."
 msgstr "Přidat připomínku\nPřipomínka k současnému pohledu: jeho kamera, obrázek a výběr."
+
+msgid "Add trips"
+msgstr "Přidat spoje"
+
+msgid "Add trips…"
+msgstr "Přidat spoje…"
 
 msgid "Add under"
 msgstr "Přidat pod"
@@ -1409,6 +1574,9 @@ msgstr "Všechny skupiny"
 
 msgid "All kinds"
 msgstr "Všechny druhy"
+
+msgid "All lines"
+msgstr "Všechny linky"
 
 msgid "All modes"
 msgstr "Všechny druhy dopravy"
@@ -1518,6 +1686,9 @@ msgstr "Animace"
 msgid "Anti-aliasing"
 msgstr "Vyhlazování hran"
 
+msgid "Any"
+msgstr "Libovolné"
+
 msgid "Any label"
 msgstr "Jakýkoli štítek"
 
@@ -1586,6 +1757,12 @@ msgstr "Řada: %s"
 
 msgid "Array…"
 msgstr "Řada…"
+
+msgid "Arrivals and departures"
+msgstr "Příjezdy a odjezdy"
+
+msgid "Arrives"
+msgstr "Příjezd"
 
 msgid "As declared in the file"
 msgstr "Jak uvádí soubor"
@@ -1848,6 +2025,9 @@ msgstr "Tabule"
 msgid "Both directions"
 msgstr "Oba směry"
 
+msgid "Both timetables"
+msgstr "Oba jízdní řády"
+
 msgid "Bounding box"
 msgstr "Ohraničující obdélník"
 
@@ -1937,6 +2117,9 @@ msgstr "Dodané balíčky (hodnoty se zdroji)"
 
 msgid "Bundled ▾"
 msgstr "Dodané ▾"
+
+msgid "Bus"
+msgstr "Autobus"
 
 msgid "By"
 msgstr "Kdo"
@@ -2223,6 +2406,9 @@ msgstr "Zvolte soubor PI, soubor VPI, nebo oba."
 msgid "Choose a file that lies at the place"
 msgstr "Zvolte soubor, který v tomto místě leží"
 
+msgid "Choose a file."
+msgstr "Vyberte soubor."
+
 msgid "Choose a file; it must be outside the project folder"
 msgstr "Zvolte soubor; musí ležet mimo složku projektu"
 
@@ -2343,8 +2529,14 @@ msgstr "Zvolte soubor LandXML, ze kterého se má začít."
 msgid "Choose the alignment the viewport draws."
 msgstr "Zvolte trasu, kterou výřez kreslí."
 
+msgid "Choose the columns of the trips to take out."
+msgstr "Vyberte sloupce spojů, které chcete odebrat."
+
 msgid "Choose the coordinate reference system of the project."
 msgstr "Zvolte souřadnicový systém projektu."
+
+msgid "Choose the file to read"
+msgstr "Vyberte soubor k načtení"
 
 msgid "Choose the file to start from"
 msgstr "Zvolte soubor, ze kterého se má začít"
@@ -2372,6 +2564,9 @@ msgstr "Zvolit soubor programu."
 
 msgid "Choose the vehicles, tiers, pattern and directions of the archive's scenario matrix"
 msgstr "Zvolit vozidla, stupně, vzor a směry podle scénářů archivu"
+
+msgid "Choose trips first: a cell in each one's column, or the letters above them."
+msgstr "Nejdřív vyberte spoje: buňku ve sloupci každého z nich, nebo písmena nad nimi."
 
 msgid "Choose where to save the IFC file first."
 msgstr "Nejdřív zvolte, kam se má soubor IFC uložit."
@@ -2757,6 +2952,12 @@ msgstr "Zkopíruje tento vestavěný řez do projektu a úseky tohoto návrhu p�
 msgid "Copy this result as text."
 msgstr "Zkopíruje tento výsledek jako text."
 
+msgid "Copy to the other direction"
+msgstr "Kopírovat do opačného směru"
+
+msgid "Copy to the other direction…"
+msgstr "Kopírovat do opačného směru…"
+
 msgid "Cores"
 msgstr "Žíly"
 
@@ -2874,6 +3075,9 @@ msgstr "Křivost (1/m)"
 msgid "Custom"
 msgstr "Vlastní"
 
+msgid "Cut"
+msgstr "Vyjmout"
+
 msgid "Cut %s"
 msgstr "Výkop %s"
 
@@ -2906,6 +3110,12 @@ msgstr "Datum vydání"
 
 msgid "Date of issue (YYYY-MM-DD)"
 msgstr "Datum vydání (RRRR-MM-DD)"
+
+msgid "Day types"
+msgstr "Typy dnů"
+
+msgid "Day types…"
+msgstr "Typy dnů…"
 
 msgid "Daylight to"
 msgstr "Svahy k"
@@ -2952,11 +3162,20 @@ msgstr "Smazat spojení"
 msgid "Delete label"
 msgstr "Smazat štítek"
 
+msgid "Delete line %s with its trips? An undo brings it back."
+msgstr "Smazat linku %s i s jejími spoji? Příkaz Zpět ji vrátí."
+
 msgid "Delete mark"
 msgstr "Smazat značku"
 
 msgid "Delete the camera path."
 msgstr "Smaže kamerovou dráhu."
+
+msgid "Delete the duty, keep its trips"
+msgstr "Smazat výkon, spoje ponechat"
+
+msgid "Delete the line…"
+msgstr "Smazat linku…"
 
 msgid "Delete the selected stage. Undo brings it back."
 msgstr "Smaže vybranou etapu. Příkaz Zpět ji vrátí."
@@ -2981,6 +3200,15 @@ msgstr "Smazat etapu „%s“?"
 
 msgid "Delete the stage “%s”? %s in it: choose where they go."
 msgstr "Smazat etapu „%s“? Teď %s: zvolte, kam se přesunou."
+
+msgid "Delete the stops"
+msgstr "Smazat zastávky"
+
+msgid "Delete the timetable %s? An undo brings it back."
+msgstr "Smazat jízdní řád %s? Příkaz Zpět ho vrátí."
+
+msgid "Delete the trips"
+msgstr "Smazat spoje"
 
 msgid "Delete the variant"
 msgstr "Smazat variantu"
@@ -3009,6 +3237,9 @@ msgstr "Smazat výřez"
 msgid "Delete viewport…"
 msgstr "Smazat výřez…"
 
+msgid "Delete?"
+msgstr "Smazat?"
+
 msgid "Deleted. Undo brings it back."
 msgstr "Smazáno. Příkaz Zpět to vrátí."
 
@@ -3020,6 +3251,12 @@ msgstr "Smazat…"
 
 msgid "Density [per ha]"
 msgstr "Hustota [na ha]"
+
+msgid "Departs"
+msgstr "Odjezd"
+
+msgid "Departures from"
+msgstr "Odjezdy od"
 
 msgid "Depth below the rail"
 msgstr "Hloubka pod kolejnicí"
@@ -3342,6 +3579,9 @@ msgstr "Každý bod mine své místo o %s m."
 msgid "Each sleeper as an element"
 msgstr "Každý pražec jako prvek"
 
+msgid "Each time from stop to stop is rounded up to this step"
+msgstr "Každá jízdní doba mezi zastávkami se zaokrouhlí nahoru na tento krok"
+
 msgid "Earthing"
 msgstr "Uzemnění"
 
@@ -3546,8 +3786,17 @@ msgstr "Rozpočet"
 msgid "Estimate · %s unpriced"
 msgstr "Rozpočet · neoceněno %s"
 
+msgid "Every [min]"
+msgstr "Interval [min]"
+
 msgid "Every class is kept unless you untick it. Shares come from a sample of the points."
 msgstr "Ponechají se všechny třídy, které neodškrtnete. Podíly pocházejí ze vzorku bodů."
+
+msgid "Every day"
+msgstr "Všechny dny"
+
+msgid "Every day type"
+msgstr "Všechny typy dnů"
 
 msgid "Every kind is mapped."
 msgstr "Každý druh je přiřazen."
@@ -3690,6 +3939,9 @@ msgstr "Exportuje vybrané listy nebo celou sadu jako soubory PDF, DXF nebo SVG.
 msgid "Export the terrain inside the corridor, widened by"
 msgstr "Exportovat terén v koridoru, na každou stranu"
 
+msgid "Export the timetable"
+msgstr "Exportovat jízdní řád"
+
 msgid "Exported the design to CSV"
 msgstr "Návrh je exportován do CSV"
 
@@ -3777,6 +4029,12 @@ msgstr "Násyp %s m²"
 msgid "Fill both stations of the extent, or leave both empty for the whole length."
 msgstr "Vyplňte obě staničení rozsahu, nebo nechte obě prázdná pro celou délku."
 
+msgid "Fill down"
+msgstr "Vyplnit dolů"
+
+msgid "Fill right"
+msgstr "Vyplnit doprava"
+
 msgid "Filter"
 msgstr "Filtr"
 
@@ -3797,6 +4055,9 @@ msgstr "Dokončit"
 
 msgid "Finished ground"
 msgstr "Upravený terén"
+
+msgid "First departure"
+msgstr "První odjezd"
 
 msgid "Fit"
 msgstr "Přizpůsobit"
@@ -4011,14 +4272,23 @@ msgstr "Rastr GeoTIFF"
 msgid "Georeferenced image"
 msgstr "Georeferencovaný obraz"
 
+msgid "Give a name."
+msgstr "Zadejte název."
+
 msgid "Give the angle in degrees, from -360 to 360."
 msgstr "Zadejte úhel ve stupních, od -360 do 360."
 
 msgid "Give the date of issue as YYYY-MM-DD, or leave it empty."
 msgstr "Zadejte datum vydání jako RRRR-MM-DD, nebo pole nechte prázdné."
 
+msgid "Give the first and the last departure, the minutes between them, the numbers and the days."
+msgstr "Zadejte první a poslední odjezd, interval v minutách, čísla spojů a dny."
+
 msgid "Give the licence and the source of the images."
 msgstr "Uveďte licenci a zdroj obrázků."
+
+msgid "Give the line a number."
+msgstr "Zadejte číslo linky."
 
 msgid "Give the range as two stations, such as 13.306 and 13.850."
 msgstr "Zadejte rozsah jako dvě staničení, například 13.306 a 13.850."
@@ -4284,6 +4554,12 @@ msgstr "Jak daleko smí přímá nebo oblouk ležet od vrcholů čáry. Čára k
 msgid "How high the label's leader ends above its place."
 msgstr "Jak vysoko nad místem končí odkazová čára štítku."
 
+msgid "How long a trip stands at the stop, in seconds"
+msgstr "Jak dlouho spoj v zastávce stojí, v sekundách"
+
+msgid "How long a vehicle stands at an end stop at least: 3, 2.5 or 2:30"
+msgstr "Jak dlouho vozidlo na konečné nejméně stojí: 3, 2,5 nebo 2:30"
+
 msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
 msgstr "Jak moc 3D pohled prosvítá plovoucími panely stylu Sandbox (neprůhlednost 40 % až 100 %)."
 
@@ -4397,6 +4673,9 @@ msgstr "Importovat model…"
 
 msgid "Import a sheet template, a drawing style or a drawing set definition from a file."
 msgstr "Importuje ze souboru šablonu listu, styl kresby nebo definici sady výkresů."
+
+msgid "Import a timetable"
+msgstr "Importovat jízdní řád"
 
 msgid "Import an alignment to see its ground profile"
 msgstr "Importujte trasu, ukáže se podélný řez terénem"
@@ -4533,6 +4812,9 @@ msgstr "Vnitřní šířka"
 msgid "Inputs"
 msgstr "Vstupy"
 
+msgid "Insert a stop above the cursor"
+msgstr "Vložit zastávku nad kurzor"
+
 msgid "Insertion point"
 msgstr "Bod vložení"
 
@@ -4550,6 +4832,9 @@ msgstr "Styl rozhraní"
 
 msgid "Issues"
 msgstr "Vady"
+
+msgid "Issues (%s)"
+msgstr "Vady (%s)"
 
 msgid "It could not be deleted."
 msgstr "Smazání se nepodařilo."
@@ -4653,6 +4938,9 @@ msgstr "Ponechat stávající soubor"
 msgid "Keep the project's"
 msgstr "Ponechat projektovou"
 
+msgid "Keep the stops' names"
+msgstr "Ponechat názvy zastávek"
+
 msgid "Keep them"
 msgstr "Ponechat je"
 
@@ -4746,6 +5034,9 @@ msgstr "Největší odchylka návrhu od čáry: %s."
 msgid "Largest wire offset"
 msgstr "Největší vychýlení troleje"
 
+msgid "Last departure"
+msgstr "Poslední odjezd"
+
 msgid "Last second, p99: GPU %s ms, CPU %s ms"
 msgstr "Poslední sekunda, p99: GPU %s ms, CPU %s ms"
 
@@ -4779,8 +5070,14 @@ msgstr "Hladiny souboru: co každá obsahuje, její název a barva"
 msgid "Layers to load"
 msgstr "Hladiny k načtení"
 
+msgid "Layover"
+msgstr "Obrat"
+
 msgid "Least gradient signed (rise/run)"
 msgstr "Nejmenší označený sklon (výška/délka)"
+
+msgid "Least layover [min]"
+msgstr "Nejkratší obrat [min]"
 
 msgid "Leave VR"
 msgstr "Opustit VR"
@@ -4896,6 +5193,9 @@ msgstr "Meze"
 msgid "Limits from the rule pack"
 msgstr "Meze z balíčku pravidel"
 
+msgid "Line %s"
+msgstr "Linka %s"
+
 msgid "Line speed"
 msgstr "Traťová rychlost"
 
@@ -4907,6 +5207,9 @@ msgstr "Traťová rychlost na přejezdu"
 
 msgid "Line speed…"
 msgstr "Traťová rychlost…"
+
+msgid "Line timetable"
+msgstr "Linkový jízdní řád"
 
 msgid "Line width ×"
 msgstr "Tloušťka čar ×"
@@ -4920,6 +5223,9 @@ msgstr "Lineární"
 msgid "Linear unit"
 msgstr "Délková jednotka"
 
+msgid "Lines"
+msgstr "Linky"
+
 msgid "Link"
 msgstr "Spojnice"
 
@@ -4928,6 +5234,9 @@ msgstr "Vypíše kabelové trasy a kabely s délkami a s tím, co našly kontrol
 
 msgid "List truncated at %s"
 msgstr "Seznam je zkrácen na %s"
+
+msgid "List two stops at least, each with its minutes after a semicolon: Market Square; 2"
+msgstr "Uveďte alespoň dvě zastávky, každou s minutami za středníkem: Tržiště; 2"
 
 msgid "List what this viewport shows in the sheet's legend."
 msgstr "Uvede v legendě listu to, co tento výřez ukazuje."
@@ -4986,6 +5295,9 @@ msgstr "MSAA %s×"
 msgid "Made the design. It lies within %s of the line."
 msgstr "Návrh je vytvořen. Od čáry se liší nejvýše o %s."
 
+msgid "Main Station\nMarket Square; 2\nHospital; 1:30"
+msgstr "Hlavní nádraží\nTržiště; 2\nNemocnice; 1:30"
+
 msgid "Main line"
 msgstr "Hlavní trať"
 
@@ -5021,6 +5333,12 @@ msgstr "Vytvořit upravitelný návrh…"
 
 msgid "Make design"
 msgstr "Vytvořit návrh"
+
+msgid "Make duties"
+msgstr "Sestavit výkony"
+
+msgid "Make duties…"
+msgstr "Sestavit výkony…"
 
 msgid "Make it the pack's default gauge"
 msgstr "Nastavit jako výchozí průřez balíčku"
@@ -5262,6 +5580,12 @@ msgstr "Nejmenší osová vzdálenost kolejí"
 msgid "Minimum vertical radius"
 msgstr "Nejmenší poloměr výškového oblouku"
 
+msgid "Minutes"
+msgstr "Minuty"
+
+msgid "Minutes until the next trip of the duty departs"
+msgstr "Minuty do odjezdu dalšího spoje výkonu"
+
 msgid "Mode"
 msgstr "Druh dopravy"
 
@@ -5385,6 +5709,12 @@ msgstr "Nový"
 msgid "New assembly…"
 msgstr "Nová sestava…"
 
+msgid "New line"
+msgstr "Nová linka"
+
+msgid "New line…"
+msgstr "Nová linka…"
+
 msgid "New markup here"
 msgstr "Nová poznámka zde"
 
@@ -5417,6 +5747,15 @@ msgstr "Nový list…"
 
 msgid "New stage"
 msgstr "Nová etapa"
+
+msgid "New stop"
+msgstr "Nová zastávka"
+
+msgid "New timetable"
+msgstr "Nový jízdní řád"
+
+msgid "New timetable…"
+msgstr "Nový jízdní řád…"
 
 msgid "New variant"
 msgstr "Nová varianta"
@@ -5510,6 +5849,9 @@ msgstr "Není tu terén: žádné zemní práce."
 
 msgid "No ground is known here, so its height is estimated."
 msgstr "Terén tu není známý, výška je proto odhadnutá."
+
+msgid "No issue found."
+msgstr "Žádná vada."
 
 msgid "No issue matches the filters."
 msgstr "Filtrům neodpovídá žádná vada."
@@ -5628,6 +5970,9 @@ msgstr "Tomuto druhu koleje neslouží žádná rodina stavebních objektů."
 msgid "No structure on this track. Place one with Structure… on the Construct tab."
 msgstr "Na této koleji není stavební objekt. Umístíte ho příkazem Stavební objekt… na kartě Návrh."
 
+msgid "No such day type. The timetable has: %s"
+msgstr "Takový typ dne tu není. Jízdní řád má: %s"
+
 msgid "No template is active"
 msgstr "Žádná šablona není aktivní"
 
@@ -5642,6 +5987,12 @@ msgstr "Filtrům neodpovídá žádná připomínka."
 
 msgid "No track within 20 m gives that height: the pointer's height is kept."
 msgstr "Tuto výšku nedává žádná kolej do 20 m: zůstává výška ukazatele."
+
+msgid "No trip departs after it"
+msgstr "Po něm už žádný spoj neodjíždí"
+
+msgid "No trip departs in this time."
+msgstr "V této době neodjíždí žádný spoj."
 
 msgid "No vehicle of the project can be run by the engines. Add one in Compute runs, or open a COYPU run to bring its vehicles."
 msgstr "Žádné vozidlo projektu nelze pro výpočet použít. Přidejte ho v okně Vypočítat jízdy, nebo otevřete jízdu COYPU, která svá vozidla přinese."
@@ -5832,6 +6183,12 @@ msgstr "Teď: %s"
 msgid "Number"
 msgstr "Číslo"
 
+msgid "Number step"
+msgstr "Krok čísel"
+
+msgid "Numbers from"
+msgstr "Čísla od"
+
 msgid "OBJ models"
 msgstr "Modely OBJ"
 
@@ -5955,6 +6312,15 @@ msgstr "Příčné řezy má jen návrh. Nejdřív z této koleje vytvořte upra
 msgid "Only a surface model covers this alignment (%s) — import bare-ground terrain for cut and fill"
 msgstr "Tuto trasu pokrývá jen model povrchu (%s) – pro zářez a násyp importujte terén bez staveb a porostu"
 
+msgid "Only day type %s"
+msgstr "Jen typ dne %s"
+
+msgid "Only from %s on"
+msgstr "Jen od zastávky %s dál"
+
+msgid "Only line %s"
+msgstr "Jen linka %s"
+
 msgid "Only on one track, in a range"
 msgstr "Jen na jedné koleji, v rozsahu"
 
@@ -6011,6 +6377,9 @@ msgstr "Otevřít jízdu COYPU…"
 
 msgid "Open a project to see its quantities"
 msgstr "Otevřete projekt, ukážou se jeho výměry"
+
+msgid "Open exchange format (GTFS)"
+msgstr "Otevřený výměnný formát (GTFS)"
 
 msgid "Open folder"
 msgstr "Otevřít složku"
@@ -6132,11 +6501,17 @@ msgstr "Změnit výšku…"
 msgid "Override the class"
 msgstr "Přepsat třídu"
 
+msgid "Own window"
+msgstr "Vlastní okno"
+
 msgid "PDF"
 msgstr "PDF"
 
 msgid "PDF files"
 msgstr "Soubory PDF"
+
+msgid "PDF to print"
+msgstr "PDF k tisku"
 
 msgid "PI %d"
 msgstr "PI %d"
@@ -6236,6 +6611,9 @@ msgstr "Předáno ze sestavy: {value}"
 
 msgid "Passed: %s"
 msgstr "Vyhovělo: %s"
+
+msgid "Paste"
+msgstr "Vložit"
 
 msgid "Path"
 msgstr "Lomená čára"
@@ -6393,6 +6771,9 @@ msgstr "Přehrát (mezerník)"
 msgid "Playback rate ([ and ] step through them)"
 msgstr "Rychlost přehrávání (mění ji klávesy [ a ])"
 
+msgid "Plays the trips of a part of the day in 3D"
+msgstr "Přehraje spoje z části dne ve 3D"
+
 msgid "Point"
 msgstr "Bod"
 
@@ -6507,6 +6888,9 @@ msgstr "Projekt: %s"
 msgid "Properties"
 msgstr "Vlastnosti"
 
+msgid "Properties…"
+msgstr "Vlastnosti…"
+
 msgid "Protection"
 msgstr "Zabezpečení"
 
@@ -6518,6 +6902,9 @@ msgstr "Poskytovatel: %s"
 
 msgid "Put a vehicle of the built-in catalogue into the project, so that it can run here"
 msgstr "Vloží do projektu vozidlo z vestavěného katalogu, aby tu mohlo jet"
+
+msgid "Put it back here"
+msgstr "Vrátit sem"
 
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr "Nejdřív umístěte kurzor do tohoto úseku: najeďte na profil, nebo posuňte příčný řez na dané staničení."
@@ -6582,6 +6969,9 @@ msgstr "Mazníky"
 msgid "Rails"
 msgstr "Kolejnice"
 
+msgid "Railway"
+msgstr "Železnice"
+
 msgid "Ramp"
 msgstr "Plynulá stupnice"
 
@@ -6615,11 +7005,17 @@ msgstr "Nový import zdroje „%s“"
 msgid "Re-import…"
 msgstr "Importovat znovu…"
 
+msgid "Read %s: %s, %s, %s."
+msgstr "Načteno %s: %s, %s, %s."
+
 msgid "Read a junction family file (coypu/junction/1) into the project, so that it can be placed."
 msgstr "Načte soubor rodiny spojení (coypu/junction/1) do projektu, aby ji bylo možné umístit."
 
 msgid "Read from “%s”, the active pack of %s:"
 msgstr "Čte se z „%s“, aktivního balíčku (%s):"
+
+msgid "Read it into the open timetable"
+msgstr "Načíst do otevřeného jízdního řádu"
 
 msgid "Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."
 msgstr "Načte PI a VPI návrhu ze souborů CSV: jako nový návrh, nebo místo bodů vybraného návrhu."
@@ -6656,6 +7052,9 @@ msgstr "„%s“ se znovu načítá…"
 
 msgid "Reading…"
 msgstr "Načítá se…"
+
+msgid "Reads the tables Export writes, also after a spreadsheet program changed them, and GTFS feeds."
+msgstr "Načte tabulky zapsané Exportem, i po úpravě v tabulkovém procesoru, a data GTFS."
 
 msgid "Realistic"
 msgstr "Realistický"
@@ -6744,6 +7143,9 @@ msgstr "Odebere materiál z projektu. Co ho používalo, bude vypadat jako dří
 msgid "Remove the part. A part others attach to is kept until they are removed."
 msgstr "Odebere díl. Díl, ke kterému jsou připojeny jiné, zůstane, dokud je neodeberete."
 
+msgid "Remove this day type"
+msgstr "Odebrat tento typ dne"
+
 msgid "Remove this offset range."
 msgstr "Odebere tento úsek odsazení."
 
@@ -6782,6 +7184,9 @@ msgstr "Přejmenovat definici z balíčku"
 
 msgid "Rename the stage"
 msgstr "Přejmenovat etapu"
+
+msgid "Rename the timetable"
+msgstr "Přejmenovat jízdní řád"
 
 msgid "Rename the variant"
 msgstr "Přejmenovat variantu"
@@ -7017,6 +7422,9 @@ msgstr "Drsnost"
 msgid "Roughness, 0 to 1"
 msgstr "Drsnost, 0 až 1"
 
+msgid "Round up to"
+msgstr "Zaokrouhlit nahoru na"
+
 msgid "Route"
 msgstr "Trasa kabelů"
 
@@ -7050,6 +7458,9 @@ msgstr "Jízda"
 msgid "Run %s"
 msgstr "Jízda %s"
 
+msgid "Run back"
+msgstr "Jízda zpět"
+
 msgid "Run checks"
 msgstr "Spustit kontroly"
 
@@ -7058,6 +7469,9 @@ msgstr "Spustí na vybrané trase sdílené výpočty COYPU s vozidly projektu. 
 
 msgid "Run the shared COYPU engines on this design with the project's vehicles."
 msgstr "Spustí na tomto návrhu sdílené výpočty COYPU s vozidly projektu."
+
+msgid "Run there"
+msgstr "Jízda tam"
 
 msgid "Run to play"
 msgstr "Jízda k přehrání"
@@ -7079,6 +7493,9 @@ msgstr "Bezpečnostní pás u hrany nástupiště"
 
 msgid "Sandbox"
 msgstr "Sandbox"
+
+msgid "Saturday"
+msgstr "Sobota"
 
 msgid "Save"
 msgstr "Uložit"
@@ -7371,8 +7788,17 @@ msgstr "Přístřešek od hrany"
 msgid "Shelters, lights, clocks, displays, benches and bins along a platform that a rule placed. They follow the platform when it changes."
 msgstr "Přístřešky, svítidla, hodiny, informační tabule, lavičky a koše podél nástupiště umístěného pravidlem. Řídí se jeho změnami."
 
+msgid "Shift"
+msgstr "Posunout"
+
+msgid "Shift trips"
+msgstr "Posunout spoje"
+
 msgid "Shift: %s m"
 msgstr "Posun: %s m"
+
+msgid "Shift…"
+msgstr "Posunout…"
 
 msgid "Shortest section"
 msgstr "Nejkratší úsek"
@@ -7388,6 +7814,12 @@ msgstr "Nejdřív ukažte list: dvojklikem v seznamu."
 
 msgid "Show again"
 msgstr "Znovu ukázat"
+
+msgid "Show as trains"
+msgstr "Zobrazit jako vlaky"
+
+msgid "Show as trains…"
+msgstr "Jako vlaky…"
 
 msgid "Show earlier changes…"
 msgstr "Ukázat dřívější změny…"
@@ -7611,6 +8043,9 @@ msgstr "Tady něco chybí"
 msgid "Something went wrong in the backend — the log has the details"
 msgstr "V backendu se něco pokazilo – podrobnosti jsou v protokolu"
 
+msgid "Sort by time"
+msgstr "Seřadit podle času"
+
 msgid "Sound"
 msgstr "V pořádku"
 
@@ -7752,6 +8187,9 @@ msgstr "Snímek"
 msgid "Stop"
 msgstr "Zastavení"
 
+msgid "Stop %s"
+msgstr "Zastávka %s"
+
 msgid "Stop Blender at once. Nothing is written to the results folder."
 msgstr "Okamžitě zastaví Blender. Do složky výsledků se nic nezapíše."
 
@@ -7799,6 +8237,9 @@ msgstr "Zastavuje se…"
 
 msgid "Stops and platforms"
 msgstr "Zastávky a nástupiště"
+
+msgid "Stops, one in a line, with the minutes from the stop before after a tab or a semicolon"
+msgstr "Zastávky, každá na svém řádku; za tabulátorem nebo středníkem minuty od předchozí zastávky"
 
 msgid "Storing the model in the project…"
 msgstr "Model se ukládá do projektu…"
@@ -7872,6 +8313,9 @@ msgstr "Slunce %s: výška %s°, azimut %s°"
 msgid "Sun time (UTC)"
 msgstr "Čas slunce (UTC)"
 
+msgid "Sunday and holidays"
+msgstr "Neděle a svátky"
+
 msgid "Supersample 2×"
 msgstr "Převzorkování 2×"
 
@@ -7911,11 +8355,23 @@ msgstr "Tabulka"
 msgid "Table\nShow the quantities and the estimate, by the grouping you choose."
 msgstr "Tabulka\nUkáže výměry a rozpočet, seskupené podle vaší volby."
 
+msgid "Table (CSV)"
+msgstr "Tabulka (CSV)"
+
 msgid "Table of"
 msgstr "Tabulka"
 
 msgid "Take the middle of a terrain, imagery or drawing file"
 msgstr "Převzít střed souboru s terénem, snímky nebo výkresem"
+
+msgid "Take the planned times from this trip"
+msgstr "Převzít plánované časy z tohoto spoje"
+
+msgid "Take the times"
+msgstr "Převzít časy"
+
+msgid "Take the trips out of their duty"
+msgstr "Vyjmout spoje z výkonu"
 
 msgid "Tangent length"
 msgstr "Délka tečny"
@@ -7976,6 +8432,9 @@ msgstr "Tato trasa už v projektu není. Zavřete okno, znovu ho otevřete a zvo
 
 msgid "That is not an attach point here. Drop the part on one of the points shown."
 msgstr "Tady není bod připojení. Pusťte díl na některý ze zobrazených bodů."
+
+msgid "That is too much to paste at once."
+msgstr "Tolik buněk najednou vložit nelze."
 
 msgid "That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty."
 msgstr "Tento výstupní souřadnicový systém nelze použít. Zadejte kód EPSG rovinného nebo zeměpisného 2D systému, například 4326 nebo 5514, nebo nechte pole prázdné."
@@ -8157,6 +8616,9 @@ msgstr "Změnu se nepodařilo provést."
 msgid "The change could not be stored."
 msgstr "Změnu se nepodařilo uložit."
 
+msgid "The change was not stored. %s"
+msgstr "Změna se neuložila. %s"
+
 msgid "The change was refused."
 msgstr "Změna byla odmítnuta."
 
@@ -8181,6 +8643,12 @@ msgstr "Kontroly používají meze platné k tomuto datu. Některé meze balíč
 msgid "The clearance check measures against the pack's default gauge. Otherwise the gauge is kept in the pack by its name."
 msgstr "Kontrola volnosti měří proti výchozímu průjezdnému průřezu balíčku. Jinak se průřez jen uloží do balíčku pod svým názvem."
 
+msgid "The code %s is there twice."
+msgstr "Značka %s je tu dvakrát."
+
+msgid "The codes of the day types, parted by spaces"
+msgstr "Značky typů dnů oddělené mezerami"
+
 msgid "The colour of the DXF layer."
 msgstr "Barva hladiny DXF."
 
@@ -8198,6 +8666,12 @@ msgstr "Výpočet byl zastaven."
 
 msgid "The compute was stopped; the runs are as they were."
 msgstr "Výpočet byl zastaven; jízdy zůstávají, jak byly."
+
+msgid "The computed run that plays the trips of the first direction in 3D"
+msgstr "Vypočítaná jízda, podle které jedou spoje prvního směru ve 3D"
+
+msgid "The computed run that plays the trips of the second direction in 3D"
+msgstr "Vypočítaná jízda, podle které jedou spoje druhého směru ve 3D"
 
 msgid "The construction stage the object is built or removed in."
 msgstr "Etapa výstavby, ve které se objekt staví nebo odstraňuje."
@@ -8301,6 +8775,9 @@ msgstr "Jediná uzavřená křivka výkresu"
 msgid "The drawing's own colours"
 msgstr "Vlastní barvy výkresu"
 
+msgid "The duty's length"
+msgstr "Délka výkonu"
+
 msgid "The earthworks of %s design are not measured: a terrain of the project is not available. See Data sources."
 msgid_plural "The earthworks of %s designs are not measured: a terrain of the project is not available. See Data sources."
 msgstr[0] "Zemní práce %s návrhu nejsou změřeny: některý terén projektu není k dispozici. Viz Zdroje dat."
@@ -8315,6 +8792,9 @@ msgstr "Úprava byla odmítnuta."
 
 msgid "The end PIs of an alignment cannot be deleted."
 msgstr "Koncové PI trasy smazat nelze."
+
+msgid "The end is before the start."
+msgstr "Konec je před začátkem."
 
 msgid "The end of the range must lie after its start."
 msgstr "Konec rozsahu musí ležet za jeho začátkem."
@@ -8358,6 +8838,9 @@ msgstr "Rodina „{name}“ neuvádí poloměr."
 msgid "The family's value is %s."
 msgstr "Hodnota rodiny je %s."
 
+msgid "The fewest vehicles that can run the day's trips"
+msgstr "Nejmenší počet vozidel, který spoje toho dne odveze"
+
 msgid "The file %s could not be read."
 msgstr "Soubor %s se nepodařilo přečíst."
 
@@ -8394,6 +8877,9 @@ msgstr "Soubor už není tam, odkud byl importován. Projekt si ponechá, co na�
 msgid "The file is shorter than it says it is: it may have been cut off. Copy it again."
 msgstr "Soubor je kratší, než sám uvádí: možná byl uříznutý. Zkopírujte ho znovu."
 
+msgid "The file is there already. Export again to replace it."
+msgstr "Soubor už existuje. Dalším stisknutím Exportovat ho nahradíte."
+
 msgid "The file must be saved outside the project folder. Choose another folder, for example Documents."
 msgstr "Soubor musí být uložen mimo složku projektu. Zvolte jinou složku, například Dokumenty."
 
@@ -8408,6 +8894,9 @@ msgstr "Soubor {name} nelze najít. Zvolte ho znovu."
 
 msgid "The file {name} could not be read as a model."
 msgstr "Soubor {name} nelze přečíst jako model."
+
+msgid "The file's lines and duties take the place of those with their numbers. Other lines and days stay."
+msgstr "Linky a výkony ze souboru nahradí ty se stejnými čísly. Ostatní linky a dny zůstanou."
 
 msgid "The file's name"
 msgstr "Název souboru"
@@ -8571,6 +9060,12 @@ msgstr "Spojení „{junction}“ je označené: {reason}"
 msgid "The junction “{junction}” would depend on its own legs."
 msgstr "Spojení „{junction}“ by záviselo na vlastních větvích."
 
+msgid "The kilometres leave out %s trip: the stops of its direction have no place on a run."
+msgid_plural "The kilometres leave out %s trips: the stops of their directions have no place on a run."
+msgstr[0] "Kilometry nezahrnují %s spoj: zastávky jeho směru nemají polohu na jízdě."
+msgstr[1] "Kilometry nezahrnují %s spoje: zastávky jejich směrů nemají polohu na jízdě."
+msgstr[2] "Kilometry nezahrnují %s spojů: zastávky jejich směrů nemají polohu na jízdě."
+
 msgid "The kind of item: the library's filter and the Objects layer group it."
 msgstr "Druh položky: podle něj ji řadí filtr knihovny a vrstva Objekty."
 
@@ -8585,6 +9080,9 @@ msgstr "Hladinu se nepodařilo ukázat ani skrýt. Zkuste to znovu."
 
 msgid "The layout rule to run: a built-in example or one imported into the project."
 msgstr "Pravidlo rozmístění, které se má spustit: vestavěná ukázka, nebo pravidlo importované do projektu."
+
+msgid "The layover: how many minutes after a trip arrives the trip back departs"
+msgstr "Obrat: kolik minut po příjezdu spoje odjíždí spoj zpět"
 
 msgid "The leg leaves to the other side."
 msgstr "Větev odbočí na druhou stranu."
@@ -8628,8 +9126,14 @@ msgstr "Světlo, které materiál sám vydává, 0 pro žádné."
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr "Meze, podle kterých diagnostika obarvuje, pro druh dopravy vykreslované trasy. 0 znamená bez omezení."
 
+msgid "The line has one direction. Add the way back in the line's properties."
+msgstr "Linka má jen jeden směr. Opačný směr přidáte ve vlastnostech linky."
+
 msgid "The line this name's points follow: an alignment, or a base map's or a GIS source's lines."
 msgstr "Čára, kterou sledují body tohoto názvu: trasa, nebo čáry podkladové mapy či zdroje GIS."
+
+msgid "The line's planned times are those of trip %s now."
+msgstr "Plánované časy linky jsou teď podle spoje %s."
 
 msgid "The linear unit must be above 0"
 msgstr "Délková jednotka musí být větší než 0"
@@ -8751,6 +9255,9 @@ msgstr "Poznámka k variantě „%s“:"
 msgid "The notes hold %d characters; at most %d fit."
 msgstr "Poznámky mají %d znaků; vejde se nejvýše %d."
 
+msgid "The number of the trip's duty. Another number moves the trip, no number takes it out."
+msgstr "Číslo pořadí spoje. Jiné číslo spoj přesune, prázdná buňka ho z výkonu vyjme."
+
 msgid "The object is deleted. Ctrl+Z brings it back."
 msgstr "Objekt je smazán. Ctrl+Z ho vrátí."
 
@@ -8859,6 +9366,9 @@ msgstr "Plán je bez nálezů."
 msgid "The plan to play"
 msgstr "Plán k přehrání"
 
+msgid "The planned time from the stop before, in minutes: 2, 1.5 or 1:30"
+msgstr "Plánovaná jízdní doba od předchozí zastávky v minutách: 2, 1,5 nebo 1:30"
+
 msgid "The platform edge at {at} is closer to the track axis than the minimum"
 msgstr "Hrana nástupiště v {at} je blíž k ose koleje, než dovoluje minimum"
 
@@ -8916,6 +9426,9 @@ msgstr "Projekt nemá souřadnicový systém. Importujte trasu, která ho určuj
 msgid "The project has no materials yet. Import a texture here, or the example materials with Import pack… on the Items page."
 msgstr "Projekt zatím nemá materiály. Importujte texturu tady, nebo ukázkové materiály příkazem Importovat balíček… na stránce Položky."
 
+msgid "The project has no run. Compute one first, in the Animate tab."
+msgstr "Projekt nemá žádnou jízdu. Nejdřív ji vypočítejte na kartě Animace."
+
 msgid "The project has no section for this kind of line. Import a pack that has one."
 msgstr "Projekt nemá řez pro tento druh dopravy. Importujte balíček, který ho má."
 
@@ -8924,6 +9437,9 @@ msgstr "Projekt nemá šablonu, ze které by se osová vzdálenost vzala: zadejt
 
 msgid "The project has no terrain: the ground is taken as flat."
 msgstr "Projekt nemá terén: počítá se s rovinou."
+
+msgid "The project has no vehicle of this name."
+msgstr "Projekt nemá vozidlo s tímto názvem."
 
 msgid "The project has no vehicle to run. Add one with Add vehicle…"
 msgstr "Projekt nemá vozidlo, které by mohlo jet. Přidejte ho příkazem Přidat vozidlo…"
@@ -9059,6 +9575,9 @@ msgstr "Vlastní položka pravidla (%s)"
 
 msgid "The rule's side of {design} lies too close to the next track at {station}: it stands on the other side."
 msgstr "Strana návrhu {design}, kterou určuje pravidlo, leží v {station} příliš blízko sousední koleje: položka stojí na druhé straně."
+
+msgid "The run stops at fewer than two stops, so it gives no times."
+msgstr "Jízda zastavuje na méně než dvou zastávkách, takže z ní časy převzít nelze."
 
 msgid "The run that camera path {path} follows cannot be played."
 msgstr "Jízdu, kterou kamerová dráha {path} sleduje, nelze přehrát."
@@ -9243,6 +9762,18 @@ msgstr "Text má {bytes} bajtů; text sestavy smí mít nejvýše {limit}."
 msgid "The text the dimension shows: <> stands for its value. Empty shows the value alone."
 msgstr "Text, který kóta ukazuje: <> stojí za její hodnotu. Prázdný ukáže jen hodnotu."
 
+msgid "The time between two departures: 10, 7.5 or 7:30"
+msgstr "Doba mezi dvěma odjezdy: 10, 7,5 nebo 7:30"
+
+msgid "The timetable has no line yet. Add one with its stops."
+msgstr "Jízdní řád zatím nemá žádnou linku. Přidejte ji i s jejími zastávkami."
+
+msgid "The timetable is open in its own window."
+msgstr "Jízdní řád je otevřený ve vlastním okně."
+
+msgid "The timetable was written: %s"
+msgstr "Jízdní řád byl zapsán: %s"
+
 msgid "The title-block values the shown sheet's set gives all its sheets."
 msgstr "Hodnoty popisového pole, které sada ukázaného listu dává všem svým listům."
 
@@ -9308,6 +9839,9 @@ msgstr "Koleje „{main}“ a „{second}“ se poblíž {station} nekříží."
 
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Rozestup stromů musí být od 3 do 30 m"
+
+msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: Line ▾, Properties."
+msgstr "Spoje typu dne %s, které v této době odjíždějí, pojedou ve 3D pohledu a na kartě Vlaky. Jejich směr musí mít jízdu: Linka ▾, Vlastnosti."
 
 msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr "Otočení modelu kolem svislé osy, proti směru hodin při pohledu shora, než se přesune do bodu."
@@ -9393,6 +9927,12 @@ msgstr "Uzel {node} druhu {kind} spojuje {degree} hran; má jich spojovat {expec
 msgid "The {ramp} cant ramp of PI {pi} is too steep"
 msgstr "{ramp} vzestupnice u PI {pi} je příliš strmá"
 
+msgid "There is a duty %s already."
+msgstr "Výkon %s už existuje."
+
+msgid "There is a line %s already."
+msgstr "Linka %s už existuje."
+
 msgid "There is already a part named {part}. Choose another name."
 msgstr "Díl s názvem {part} už existuje. Zvolte jiný název."
 
@@ -9456,6 +9996,9 @@ msgstr "Tuto trasu nelze zapsat jako návrh."
 msgid "This already exists:\n\n{path}\n\nReplace it?"
 msgstr "Toto už existuje:\n\n{path}\n\nNahradit?"
 
+msgid "This cell cannot be changed here."
+msgstr "Tuto buňku tady změnit nelze."
+
 msgid "This change cannot be undone; earlier changes are kept as they are."
 msgstr "Tuto změnu nelze vrátit; dřívější změny zůstávají, jak jsou."
 
@@ -9482,6 +10025,15 @@ msgstr "Soubor neuvádí souřadnicový systém – zvolte ho"
 
 msgid "This installation cannot read IFC files."
 msgstr "Tato instalace neumí číst soubory IFC."
+
+msgid "This is no running time. Write minutes: 2, 1.5 or 1:30."
+msgstr "Toto není jízdní doba. Zapište minuty: 2, 1,5 nebo 1:30."
+
+msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after, or | where the trip does not stop."
+msgstr "Toto není čas. Zapište 630, 6:30 nebo 6.30, po půlnoci až do 30:00, nebo | tam, kde spoj nezastavuje."
+
+msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after."
+msgstr "Toto není čas. Zapište 630, 6:30 nebo 6.30, po půlnoci až do 30:00."
 
 msgid "This kind of rule is not available yet."
 msgstr "Pravidlo tohoto druhu zatím není k dispozici."
@@ -9572,6 +10124,24 @@ msgstr "Čas mezi odjezdy [s]"
 
 msgid "Timeline"
 msgstr "Časová osa"
+
+msgid "Times from a run"
+msgstr "Časy z jízdy"
+
+msgid "Times from a run…"
+msgstr "Časy z jízdy…"
+
+msgid "Timetable"
+msgstr "Jízdní řád"
+
+msgid "Timetable %s"
+msgstr "Jízdní řád %s"
+
+msgid "Timetables"
+msgstr "Jízdní řády"
+
+msgid "Timing point, or not"
+msgstr "Přepnout zastávku se závazným časem"
 
 msgid "Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery."
 msgstr "Zabarví každý zdroj terénu (ČÚZK DMR 5G, Copernicus, importované soubory) a nakreslí jeho okraje na snímky."
@@ -9726,6 +10296,12 @@ msgstr "Vrcholky stromů a střech, ne terén. Zemní práce ho nepoužijí."
 msgid "Trench"
 msgstr "Výkop"
 
+msgid "Trip %s"
+msgstr "Spoj %s"
+
+msgid "Trips go back over the same stops"
+msgstr "Spoje jedou zpět přes stejné zastávky"
+
 msgid "Trolleybus"
 msgstr "Trolejbus"
 
@@ -9783,6 +10359,12 @@ msgstr "Typ"
 msgid "Type 13.306 or km 13.306 in kilometres, or 13306 or 13 306 m in metres."
 msgstr "Pište 13.306 nebo km 13.306 v kilometrech, nebo 13306 či 13 306 m v metrech."
 
+msgid "Type a name to add a stop"
+msgstr "Zapsáním názvu přidáte zastávku"
+
+msgid "Type a number to add a duty"
+msgstr "Zapsáním čísla přidáte výkon"
+
 msgid "Type a number."
 msgstr "Zadejte číslo."
 
@@ -9791,6 +10373,9 @@ msgstr "Zadejte rozteč v metrech, například 60, nebo tabulku, například 0: 
 
 msgid "Type a speed above 0 and at most %s km/h, or leave the field empty for none."
 msgstr "Zadejte rychlost větší než 0 a nejvýše %s km/h, nebo nechte pole prázdné."
+
+msgid "Type a time to add a trip"
+msgstr "Zapsáním času přidáte spoj"
 
 msgid "Type both stations, inside the alignment."
 msgstr "Zadejte obě staničení, uvnitř trasy."
@@ -9963,8 +10548,14 @@ msgstr "Vegetace"
 msgid "Vehicle"
 msgstr "Vozidlo"
 
+msgid "Vehicle timetable"
+msgstr "Vozový jízdní řád"
+
 msgid "Vehicles"
 msgstr "Vozidla"
+
+msgid "Vehicles and notes of the trips"
+msgstr "Vozidla a poznámky spojů"
 
 msgid "Vertical"
 msgstr "Svislá"
@@ -10101,6 +10692,9 @@ msgstr "Co určuje její tvar"
 msgid "What should be looked at"
 msgstr "Na co se má někdo podívat"
 
+msgid "What the check found, beside the table"
+msgstr "Co našla kontrola, vedle tabulky"
+
 msgid "What the images may be used for. It goes with the project."
 msgstr "K čemu se obrázky smějí používat. Zůstává u projektu."
 
@@ -10115,6 +10709,12 @@ msgstr "Odkud se měří hloubka výkopu."
 
 msgid "What warns the road users and closes the road before a train."
 msgstr "Co varuje uživatele silnice a zavírá silnici před vlakem."
+
+msgid "When the vehicle is back in the depot"
+msgstr "Kdy se vozidlo vrátí do vozovny"
+
+msgid "When the vehicle leaves the depot"
+msgstr "Kdy vozidlo vyjede z vozovny"
 
 msgid "Where imagery sources overlap, the upper one is used: the finest first, then the newest."
 msgstr "Kde se zdroje snímků překrývají, použije se vyšší: nejdřív nejjemnější, pak nejnovější."
@@ -10136,6 +10736,9 @@ msgstr "Odkud pochází terén, snímky, budovy, vegetace a voda na obrazovce."
 
 msgid "Where to write the report"
 msgstr "Kam se má protokol zapsat"
+
+msgid "Where to write the timetable"
+msgstr "Kam jízdní řád zapsat"
 
 msgid "Whether the object exists, is new, is modified or is to be removed."
 msgstr "Zda objekt stojí, je nový, upravuje se, nebo se má odstranit."
@@ -10242,6 +10845,12 @@ msgstr "Členění WBS"
 msgid "Work breakdown…"
 msgstr "Členění WBS…"
 
+msgid "Workbook (XLSX)"
+msgstr "Sešit (XLSX)"
+
+msgid "Working days"
+msgstr "Pracovní dny"
+
 msgid "Working…"
 msgstr "Pracuje se…"
 
@@ -10259,6 +10868,12 @@ msgstr "Zapíše obrys průjezdného průřezu z DXF nebo CSV do aktivního bal�
 
 msgid "Write a note on the selected variant."
 msgstr "Napíše poznámku k vybrané variantě."
+
+msgid "Write minutes with a sign: +5 or -5, or seconds: +30s."
+msgstr "Zapište minuty se znaménkem: +5 nebo -5, případně sekundy: +30s."
+
+msgid "Write minutes: 5, 2.5 or 2:30."
+msgstr "Zapište minuty: 5, 2,5 nebo 2:30."
 
 msgid "Write the 3D model with its colours as one .glb file, whole or along a stretch, for a viewer or another 3D program."
 msgstr "Zapíše 3D model s barvami jako jeden soubor .glb, celý nebo podél úseku, pro prohlížeč nebo jiný 3D program."
@@ -10383,6 +10998,12 @@ msgstr[0] "a %s další prvek"
 msgstr[1] "a %s další prvky"
 msgstr[2] "a %s dalších prvků"
 
+msgid "another vehicle"
+msgstr "jiné vozidlo"
+
+msgid "arrives %s, departs %s"
+msgstr "příjezd %s, odjezd %s"
+
 msgid "as typed"
 msgstr "podle zadání"
 
@@ -10443,6 +11064,9 @@ msgstr "oblouk %s"
 msgid "default"
 msgstr "výchozí"
 
+msgid "depot"
+msgstr "vozovna"
+
 msgid "diverging"
 msgstr "odbočná"
 
@@ -10451,6 +11075,9 @@ msgstr "sada výkresů"
 
 msgid "drawing style"
 msgstr "styl kresby"
+
+msgid "dwell s"
+msgstr "pobyt s"
 
 msgid "e"
 msgstr "e"
@@ -10566,6 +11193,9 @@ msgstr "hlavní trať"
 msgid "metres"
 msgstr "metry"
 
+msgid "min"
+msgstr "min"
+
 msgid "name"
 msgstr "název"
 
@@ -10574,6 +11204,9 @@ msgstr "žádná trasa nemá tuto rychlost ani kategorii"
 
 msgid "no data"
 msgstr "Bez dat"
+
+msgid "no duty"
+msgstr "bez výkonu"
 
 msgid "no files"
 msgstr "žádné soubory"
@@ -10658,6 +11291,9 @@ msgstr "revize %s"
 
 msgid "right"
 msgstr "vpravo"
+
+msgid "row %s"
+msgstr "řádek %s"
 
 msgid "second connecting"
 msgstr "druhá spojovací"
@@ -10758,6 +11394,9 @@ msgstr "Od staničení"
 msgid "the station To"
 msgstr "Do staničení"
 
+msgid "the stops with the times of each trip"
+msgstr "zastávky s časy každého spoje"
+
 msgid "the terrain '%s' is not available"
 msgstr "terén „%s“ není k dispozici"
 
@@ -10769,6 +11408,9 @@ msgstr "trať"
 
 msgid "the tree spacing"
 msgstr "Rozestup stromů"
+
+msgid "the vehicles' duties with their trips"
+msgstr "výkony vozidel s jejich spoji"
 
 msgid "timed out waiting for the backend to report its port (waited %s s)"
 msgstr "vypršel čas čekání na port backendu (čekalo se %s s)"
@@ -11054,6 +11696,18 @@ msgctxt "compact ribbon"
 msgid "Structure"
 msgstr "Objekt"
 
+msgctxt "day type"
+msgid "Sa"
+msgstr "So"
+
+msgctxt "day type"
+msgid "Su"
+msgstr "Ne"
+
+msgctxt "day type"
+msgid "W"
+msgstr "P"
+
 msgctxt "dimension"
 msgid "Horizontal"
 msgstr "Vodorovná"
@@ -11233,6 +11887,50 @@ msgstr "do"
 msgctxt "table-top"
 msgid "Table"
 msgstr "Stůl"
+
+msgctxt "timetable"
+msgid "Days"
+msgstr "Dny"
+
+msgctxt "timetable"
+msgid "Duty"
+msgstr "Pořadí"
+
+msgctxt "timetable"
+msgid "From"
+msgstr "Z"
+
+msgctxt "timetable"
+msgid "Line"
+msgstr "Linka"
+
+msgctxt "timetable"
+msgid "Stop"
+msgstr "Zastávka"
+
+msgctxt "timetable"
+msgid "To"
+msgstr "Do"
+
+msgctxt "timetable"
+msgid "Trip"
+msgstr "Spoj"
+
+msgctxt "timetable"
+msgid "Trips"
+msgstr "Spoje"
+
+msgctxt "timetable"
+msgid "View"
+msgstr "Zobrazení"
+
+msgctxt "timetable tab"
+msgid "Line"
+msgstr "Linkový"
+
+msgctxt "timetable tab"
+msgid "Vehicle"
+msgstr "Vozový"
 
 msgctxt "track category"
 msgid "None"

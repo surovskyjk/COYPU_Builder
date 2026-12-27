@@ -57,3 +57,15 @@ vehicle duty), written by the standard library's `zipfile` and `csv`, read with 
 4. A plan made from the window 7:00 to 8:00 plays with the right number of trains.
 
 ## As built
+
+### B, the client
+
+- `client/addons/coypu_trains/sheet/`: `SheetGrid`, a table widget that knows nothing of timetables, on a `SheetModel`; `SheetPane` draws its cells on tiles of 8 x 16 cells that move with the scrolling, so a frame draws only what comes into sight; `SheetText` reads and writes the clipboard's tab-separated text with quoted cells.
+- `client/addons/coypu_trains/timetable/`: `LineSheet` and `VehicleSheet` are the two models; `TimetableData` is the client's copy, `TimetableStore` changes it at once and sends the edits one after the other, each one `timetable.edit` and so one step of undo. A refused edit is told and the timetable is read again. The panel, its window and nine dialogs are beside them.
+- The dock's tab is **Timetable**, 400 px high and at most half the window: `UiShell.add_bottom_tab` takes a height and a share. The panel is one node that moves into the window (**View > Own window**) and back.
+- A trip on planned times has `times` null and stays so when its first stop's time, a shift or a drag moves it whole. Any other typed time gives it times of its own, which become null again when they equal the plan.
+- A range of cells takes `+5` and Ctrl+Enter; Ctrl+D fills down, or right when the range is one row. A wrong value stays in its cell, red, until it is changed or another table is shown; the good cells of the same paste are stored.
+- **Show as trains...** replaces the plan it made before from the same timetable while the app runs.
+- Measured in the window at 1280 x 800, 80 stops by 300 trips, without waiting for the display: a frame takes 8.5 ms while it scrolls 60 px a frame (95 % within 17.5 ms) and 5.5 ms when it stands, on a PC busy with other runs. A paste of 200 x 24 cells is one command.
+- Captures `timetable_1280` and `timetable_cs_1280`; the project is `run_plans.coypub`, the line is made up in the scenario. Manual: chapter 39.
+- Not built: a trip's stop is not dragged with the mouse, columns keep their width, and a duty's trips are told by the texts in the table, not drawn as a bar.

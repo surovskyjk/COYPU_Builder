@@ -241,6 +241,8 @@ zadaném čase a může se opakovat.
 4. Tlačítkem **Edit…** (upravit) plán změníte: každý řádek je spoj s jízdou, prvním odjezdem, počtem vlaků,
    časem mezi nimi a barvou. **Add a service** (přidat spoj) přidá řádek.
 
+Plán s mnoha spoji snáze vytvoříte z [jízdního řádu](39-timetables.md), kde je zapíšete do tabulek.
+
 Hodiny plánu běží od 0 do příjezdu posledního vlaku a ovládací tlačítka fungují stejně jako u jedné
 jízdy. Kreslí se každý vlak, který je právě na cestě, nejvýše 24 najednou; vlak, který ještě neodjel
 nebo už dojel, je skrytý. Kamery, údaje, karta Profile a jízda ve VR sledují jeden z nich. Jiný vlak

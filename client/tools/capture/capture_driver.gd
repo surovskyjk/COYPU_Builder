@@ -298,6 +298,8 @@ func _capture_all() -> void:
 		await LibraryDocksCapture.new(self, _main, _shell).run(_scenario.library_docks)
 	if not _scenario.run_plans.is_empty():  # T-295
 		await RunPlansCapture.new(self, _main, _shell).run(_scenario.run_plans)
+	if not _scenario.timetable.is_empty():  # T-311
+		await TimetableCapture.new(self, _main, _shell).run(_scenario.timetable)
 	if _scenario.has_perf() and not perf_first:
 		await _record_perf(_scenario.perf, _main.playback())
 

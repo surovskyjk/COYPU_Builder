@@ -235,6 +235,8 @@ at a time you give and may repeat.
 4. Click **Edit…** to change it: each row is a service with its run, its first departure, its number of
    trains, the time between them and its colour. **Add a service** adds a row.
 
+A plan of many trips is easier to make from a [timetable](39-timetables.md), where you type them in tables.
+
 The clock of a plan runs from 0 to the arrival of its last train, and the transport buttons work as with one
 run. Every train that is under way is drawn, at most 24 at a time; one that has not departed or has arrived
 is hidden. The cameras, the readout, the Profile tab and the VR ride follow one of them. Click another train

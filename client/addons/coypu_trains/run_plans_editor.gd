@@ -22,6 +22,7 @@ var _world: SubViewport
 var _request := Callable()
 var _panel := RunPlansPanel.new()
 var _dialog := PlanDialog.new()
+var _timetable := TimetableEditor.new()  # T-311: where a plan can come from
 var _trains := PlanPlayback.new()
 var _entries: Array[Dictionary] = []  # `run_plan.list`'s
 var _playing := ""  # the plan that plays, or ""
@@ -37,6 +38,7 @@ var _other_tool: WeakRef
 func _init() -> void:
 	name = "RunPlansEditor"
 	add_child(_trains)
+	add_child(_timetable)
 
 
 func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
@@ -47,6 +49,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_trains.setup(main.world_node(), func() -> Camera3D: return _main.view_camera())
 	_trains.followed.connect(_on_followed)
 	_shell.add_bottom_tab(TAB, _panel, tr("Trains"))
+	_timetable.setup(_shell, func() -> Array: return _entries.map(func(entry: Dictionary) -> String: return String(entry["id"])))
+	_timetable.plan_made.connect(show_plan)
 	_shell.add_child(_dialog)  # a window takes the app's theme from a Control above it
 	_dialog.visible = false
 	_dialog.requester = func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params)
@@ -73,6 +77,10 @@ func set_request_override(override: Callable) -> void:
 
 func panel() -> RunPlansPanel:
 	return _panel
+
+
+func timetable() -> TimetableEditor:
+	return _timetable
 
 
 func dialog() -> PlanDialog:
@@ -307,6 +315,12 @@ func delete_plan() -> void:
 			EventBus.status_message.emit(Messages.of_error(reply.error))
 		return
 	await refresh()
+
+
+## Coroutine. Plays a plan that was just made and opens its diagram (T-311).
+func show_plan(plan_id: String) -> void:
+	_shell.select_bottom_tab(TAB)
+	await _on_stored(plan_id)
 
 
 func _on_stored(plan_id: String) -> void:

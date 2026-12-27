@@ -61,7 +61,8 @@ změnu zachovat, stiskněte nejdřív Enter.
 
 **Časová osa.** Tab se přesouvá mezi tlačítky přehrávání, řádkem posuvníku, ovládáním rychlosti a výběrem
 běhu. Na řádku posuvníku posunou Vlevo a Vpravo běh o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve výběru běhu otevře Enter seznam, Nahoru
-a Dolů vyberou běh a Enter volbu potvrdí.
+a Dolů vyberou běh a Enter volbu potvrdí. Tabulky na kartě **Jízdní řád** mají
+[vlastní klávesy](39-timetables.md#zápis-do-tabulky) jako tabulkový procesor.
 
 ## Zkratky souborů, kroku zpět a nastavení
 
