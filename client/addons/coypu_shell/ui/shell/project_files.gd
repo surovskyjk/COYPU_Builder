@@ -68,6 +68,9 @@ const WORK_LOST := "lost"
 ## How long before this start the backend of the app that ended may have made its last copy.
 const BEFORE_START_S := 15.0
 
+## The refusal of a save over a file that another program has put in the project file's place (T-342).
+const FILE_REPLACED := "E_FILE_REPLACED"
+
 const PICK_OPEN := &"open"
 const PICK_SAVE := &"save"
 const PICK_RUN := &"run"
@@ -101,6 +104,9 @@ static var _offer_due := true
 ## The backend stopped with unsaved changes in the project: when it kept none of them, the user is told so.
 static var _changes_at_risk := false
 
+## The replaced content the user was last asked about, by its SHA-256 (T-342): one question for each. Static: a scene reload keeps it.
+static var _noticed := ""
+
 var _host: Node
 ## The backend holds unsaved work that it could not make a copy of yet (`recovery.list`'s `waiting`), or a copy that did not open.
 var _work_waits := false
@@ -113,6 +119,8 @@ var _saving := false
 var _prompt: UnsavedChangesDialog
 var _failure: AcceptDialog
 var _recovery: RecoveryOffer
+var _replaced: ReplacedFileDialog
+var _looking := false  # `project.file_state` is on its way
 var _odbl: AcceptDialog
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
@@ -149,6 +157,7 @@ var _pick_override := Callable()
 var _prompt_override := Callable()
 var _reload_override := Callable()
 var _offer_override := Callable()
+var _replaced_override := Callable()
 
 
 ## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty and "(read-only)" after it
@@ -212,6 +221,11 @@ func setup(host: Node) -> void:
 	host.add_child(_prompt)
 	_recovery = RecoveryOffer.new()
 	host.add_child(_recovery)
+	_replaced = ReplacedFileDialog.new()
+	_replaced.dialog_autowrap = true
+	_replaced.wrap_controls = false
+	_replaced.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
+	host.add_child(_replaced)
 	_failure = AcceptDialog.new()
 	_failure.name = "FileFailure"
 	_failure.title = tr("COYPU Builder")
@@ -268,6 +282,11 @@ func prompt() -> UnsavedChangesDialog:
 	return _prompt
 
 
+## The question about a file that another program replaced (T-342), for the capture driver and the tests.
+func replaced_dialog() -> ReplacedFileDialog:
+	return _replaced
+
+
 ## The message dialog of a failed save, open or run (decision 3), for the tests.
 func failure_dialog() -> AcceptDialog:
 	return _failure
@@ -301,7 +320,7 @@ func picker(kind: StringName) -> FileDialog:
 
 ## The windows this object holds that can be open, so the capture driver can mask them as chrome.
 func windows() -> Array[Window]:
-	var found: Array[Window] = [_prompt, _failure, _odbl, _new_dialog, _alignment_dialog]
+	var found: Array[Window] = [_prompt, _replaced, _failure, _odbl, _new_dialog, _alignment_dialog]
 	if opening_window() != null:
 		found.append(_opening)
 	return found
@@ -314,6 +333,13 @@ func show_prompt_preview() -> void:
 
 func dismiss_prompt() -> void:
 	_prompt.dismiss()
+	_replaced.dismiss()
+
+
+## Shows the question about a replaced file without waiting (a capture pose): after a refused save, or before one.
+func show_replaced_preview(saving: bool) -> void:
+	var file := _project_name() + SAVE_EXTENSION
+	_show_fitted(_replaced, _replaced.pose_save(file) if saving else _replaced.pose_notice(file, true))
 
 
 func close_recent_menu() -> void:
@@ -411,6 +437,15 @@ func set_prompt_override(override: Callable) -> void:
 
 func set_reload_override(override: Callable) -> void:
 	_reload_override = override
+
+
+## `func(saving: bool) -> StringName` (a coroutine allowed): a choice of [ReplacedFileDialog] in place of the dialog (T-342).
+func set_replaced_override(override: Callable) -> void:
+	_replaced_override = override
+
+
+static func forget_notice() -> void:
+	_noticed = ""
 
 
 ## `func() -> Dictionary` (a coroutine allowed): the New project dialog's answer, see [method NewProjectDialog.choice_of].
@@ -668,6 +703,58 @@ func recovery_offer() -> RecoveryOffer:
 	return _recovery
 
 
+## Asks the backend whether another program replaced the project's file, and the user what to do about it (T-342). [UiShell] calls it when
+## the window gets the focus back. A file command in flight or an open dialog comes first: the next focus asks again.
+func look_at_file() -> void:
+	var path := _own_path()
+	if path.is_empty() or _busy or _looking:
+		return
+	var project_id := Session.project_id()
+	_looking = true
+	var seen := await _call("project.file_state", {})
+	_looking = false
+	if seen.type != "res" or not is_instance_valid(_host) or not _host.is_inside_tree():
+		return
+	var state := String(seen.result.get("state", ""))
+	var found := String(seen.result.get("found", ""))
+	if state == "same":
+		_noticed = ""
+	if state != "replaced" or found == _noticed or Session.project_id() != project_id or _own_path() != path or _dialog_open():
+		return
+	if not _begin():
+		return
+	_noticed = found
+	var for_reading := is_read_only_start()
+	var choice := await _ask_replaced(false, _file_name(path))
+	if choice == ReplacedFileDialog.CHOICE_OPEN and await _confirm_discard():
+		# A save in the unsaved-changes question may have overwritten the new file: then there is none to open.
+		if _own_path() != path or _noticed == found:
+			await _open_path(path, true, for_reading)
+	_end()
+
+
+## Whether a dialog or a menu of any feature is open in the window: a question over it would take its place.
+func _dialog_open() -> bool:
+	for window: Window in _host.get_window().get_embedded_subwindows():
+		if window.visible and (window.exclusive or window is Popup):
+			return true
+	return false
+
+
+func _ask_replaced(saving: bool, file_name: String) -> StringName:
+	_prompting = true
+	var choice: StringName
+	if _replaced_override.is_valid():
+		var replaced: Variant = await _replaced_override.call(saving)
+		choice = StringName(replaced)
+	else:
+		var dirty := bool(Session.project_state().get("dirty", false))
+		_show_fitted(_replaced, _replaced.pose_save(file_name) if saving else _replaced.pose_notice(file_name, dirty))
+		choice = await _replaced.chosen
+	_prompting = false
+	return choice
+
+
 ## Opens the `.coypub` named on the command line, at start-up: no prompt (nothing is open yet), no reload (the scene is
 ## already the one that shows it). The caller answers for the scene.
 ## The notices of the open (the warnings, and a pending sentence) are shown here too, so the caller needs no call of its own.
@@ -923,6 +1010,7 @@ func _opened(envelope: IpcEnvelope, reload: bool, asked_path: String = "") -> bo
 	if envelope.type != "res":
 		await _after_failure(envelope, reload, true)
 		return false
+	_noticed = ""
 	var warnings := PackedStringArray(envelope.result.get("warnings", []))
 	if reload:
 		Session.stage_project_switch(envelope.result, warnings)
@@ -979,34 +1067,49 @@ static func import_warnings_text(result: Dictionary) -> String:
 ## Plain Save: a project that has a file saves to it (`project.save` without a path, which is the project's own file); one
 ## that was never saved asks for a name first.
 func _save_current() -> bool:
-	var stored: Variant = Session.project_state().get("path")
-	if stored == null or String(stored).is_empty():
+	if _own_path().is_empty():
 		return await _save_as()
 	return await _save_to("")
 
 
+## The project's own file, or "" for a project that was never saved.
+func _own_path() -> String:
+	var stored: Variant = Session.project_state().get("path")
+	return "" if stored == null else String(stored)
+
+
 func _save_as() -> bool:
-	var picked := await _pick(PICK_SAVE)
-	if picked.is_empty():
-		return false
-	if not picked.to_lower().ends_with(SAVE_EXTENSION):
+	var picked := await _pick_save()
+	return false if picked.is_empty() else await _save_to(picked)
+
+
+## The file the user picks to save to, with its extension, or "". The picker proposes the project's name, or `suggestion`.
+func _pick_save(suggestion: String = "") -> String:
+	var picked := await _pick(PICK_SAVE, suggestion)
+	if not picked.is_empty() and not picked.to_lower().ends_with(SAVE_EXTENSION):
 		picked += SAVE_EXTENSION
-	return await _save_to(picked)
+	return picked
 
 
-## `path` is the file to save to; an empty path is the project's own file. Settles [signal save_settled] whatever the outcome.
-func _save_to(path: String) -> bool:
+## `path` is the file to save to; an empty path is the project's own file. `overwrite` names the replaced content the user agreed to
+## lose (T-342). Settles [signal save_settled] whatever the outcome.
+func _save_to(path: String, overwrite: String = "") -> bool:
 	_saving = true
 	EventBus.status_message.emit(tr("Saving %s…") % _project_name())
 	var params := {}
 	if not path.is_empty():
 		params["path"] = path
+	if not overwrite.is_empty():
+		params["overwrite"] = overwrite
 	var envelope := await _call("project.save", params, OPEN_TIMEOUT_SEC)
 	_saving = false
+	if envelope.type != "res" and String(envelope.error.get("code", "")) == FILE_REPLACED:
+		return await _save_over_replaced(path, envelope.error.get("args", {}))
 	if envelope.type != "res":
 		await _after_failure(envelope, true, true)
 		save_settled.emit(false)
 		return false
+	_noticed = ""
 	Session.set_project_state(envelope.result)
 	_remember(String(envelope.result.get("path", path)))
 	EventBus.status_message.emit(tr("Saved %s") % _project_name())
@@ -1017,6 +1120,23 @@ func _save_to(path: String) -> bool:
 		show_odbl_notice(Session.odbl_note())
 	save_settled.emit(true)
 	return true
+
+
+## The backend refused to save over a file that another program put there (T-342): the user saves under another name, overwrites the
+## content the refusal found, or cancels. The save that follows settles [signal save_settled]; without one it is settled here.
+func _save_over_replaced(path: String, found: Dictionary) -> bool:
+	var content := String(found.get("found", ""))
+	_noticed = content
+	var choice := await _ask_replaced(true, String(found.get("name", "")))
+	if choice == ReplacedFileDialog.CHOICE_OVERWRITE:
+		return await _save_to(path, content)
+	if choice == ReplacedFileDialog.CHOICE_SAVE_AS:
+		var picked := await _pick_save(tr("%s (my version)") % _project_name() + SAVE_EXTENSION)
+		if not picked.is_empty():
+			return await _save_to(picked)
+	EventBus.status_message.emit(tr("%s was not saved") % _project_name())
+	save_settled.emit(false)
+	return false
 
 
 ## A failed `project.new`, `project.open` or `project.save` (decision 3): the client asks the backend which project it holds. A
@@ -1041,7 +1161,7 @@ func _after_failure(envelope: IpcEnvelope, may_reload: bool, as_dialog: bool) ->
 
 ## The file the user picks, or "" when the picker is cancelled. The pickers are native in the application
 ## (`use_native_dialog`, see [method _file_dialog]); the tests switch that off and emit `file_selected` or `canceled` themselves.
-func _pick(kind: StringName) -> String:
+func _pick(kind: StringName, suggestion: String = "") -> String:
 	if _pick_override.is_valid():
 		var replaced: Variant = await _pick_override.call(kind)
 		return String(replaced)
@@ -1050,7 +1170,7 @@ func _pick(kind: StringName) -> String:
 	# A native dialog takes an OS path, so the start folder is globalised (a user:// folder is not one).
 	dialog.current_dir = ProjectSettings.globalize_path(start_folder(kind))
 	if kind == PICK_SAVE:
-		dialog.current_file = _suggested_file_name()
+		dialog.current_file = _suggested_file_name() if suggestion.is_empty() else suggestion
 	var state := {"done": false, "path": ""}
 	var on_chosen := func(path: String) -> void:
 		state["path"] = path

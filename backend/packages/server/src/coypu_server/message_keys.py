@@ -16,6 +16,11 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 
 MESSAGES: Final[dict[str, str]] = {
+    # the project's own file (T-342)
+    "project.file_replaced": (
+        "'{name}' was replaced on disk while it was open, so nothing was saved; save under another name, "
+        "or overwrite the new file"
+    ),
     # the linked files of a project (T-312, ADR 0032): the states, and the refusals of their commands
     "reference.not_checked": "it was not looked at yet in this session",
     "reference.no_answer": "'{name}' did not answer in time; it is looked at again by the next check",

@@ -1176,6 +1176,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `pricelist.unknown` | `hash` | `no price list has the hash '{hash}'` |
 | `project.another_open` | — | `Another project was opened in the meantime, so nothing was changed.` |
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
+| `project.file_replaced` | `name` | `'{name}' was replaced on disk while it was open, so nothing was saved; save under another name, or overwrite the new file` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
 | `realitymesh.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its files cannot be read ({reason})` |
 | `realitymesh.no_file` | `name` | `'{name}' cannot be shown on this computer: its files are not here, or they are not the ones that were imported` |

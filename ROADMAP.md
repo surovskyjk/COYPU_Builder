@@ -731,6 +731,7 @@ on master since 2026-12-15.
 | T-339 | Drainage calculations linked to the project (backend, client) — [task_339](docs/tasks/task_339_drainage_calculation_links.md) | `ready` | T-312, T-336 |
 | T-340 | The table's scale and edge, and the drawing distance (client) — [task_340](docs/tasks/task_340_table_zoom_edge_and_drawing_distance.md) | `done` | T-313 |
 | T-341 | The client tests that froze on four processors, and hang guards for the test runner (client, tools) — [task_341](docs/tasks/task_341_worker_freeze.md) | `done` | — |
+| T-342 | A save never overwrites a project file that another program replaced, unless the user says so (backend, client) — [task_342](docs/tasks/task_342_replaced_project_file.md) | `done` | T-145, T-326 |
 | T-343 | Starting Builder from another program: a read-only start, a list of recent projects, a version that rises with each build (backend, client) — [task_343](docs/tasks/task_343_launcher_start.md) | `done` | T-145 |
 | T-346 | Advanced graphics as a choice, beside the engineering view (client) — [task_346](docs/tasks/task_346_advanced_graphics.md) | `ready` | T-234, T-318 |
 | T-347 | Moving the camera with the mouse, the keys and a touchpad (client) — [task_347](docs/tasks/task_347_camera_movement.md) | `ready` | T-340 |

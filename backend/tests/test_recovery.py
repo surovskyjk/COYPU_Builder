@@ -76,6 +76,24 @@ async def _reopened(url: str, stack: list) -> Link:
     raise AssertionError("the app role was never free again")
 
 
+async def test_a_file_replaced_after_a_recovery_is_not_overwritten(server_url, tmp_path):  # noqa: F811
+    """The save looks at the user's own file, not at the copy the project was read from (T-342)."""
+    stack: list = []
+    target = tmp_path / "line.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    app = await _reopened(server_url, stack)
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert (await _ok(app, "project.file_state"))["state"] == "same"
+    target.write_bytes(b"another revision")
+    assert (await _ok(app, "project.file_state"))["state"] == "replaced"
+    assert _code(await app.call("project.save")) == "E_FILE_REPLACED"
+    assert target.read_bytes() == b"another revision"
+    await _leave(stack)
+
+
 async def test_unsaved_work_of_a_closed_app_opens_again_with_its_history(server_url, tmp_path):  # noqa: F811
     stack: list = []
     target = tmp_path / "Trať 1.coypub"

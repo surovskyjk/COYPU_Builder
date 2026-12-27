@@ -20,6 +20,7 @@ from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
+from coypu_document.file_stamp import FileStamp
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.recovery import SessionNote
@@ -621,6 +622,8 @@ class ProjectState:
     # The user's file whose folder the links start from while the project has no `path`: a recovery copy whose
     # own file is not written any more (T-326).
     links_from: str | None = None
+    # The file at `path` as the session read or wrote it last (T-342): a save replaces no other unasked.
+    file_stamp: FileStamp | None = None
     cursor_revision: int = 0
     # What the app's session notes in the store for a recovery copy, and whether the store holds it: a note
     # that could not be written is written again before the next change (T-326). None for any other session.
