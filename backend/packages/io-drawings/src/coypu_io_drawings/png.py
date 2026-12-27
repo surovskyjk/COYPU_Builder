@@ -9,6 +9,8 @@ The picture is drawn band by band, each band `SAMPLES` times finer in both direc
 smooths the thin lines. One band is in memory at a time, so an A0 sheet at 600 dpi takes about 100 MB and not
 the 5 GB of the whole picture. Pillow draws; it is imported when the first picture is written. Equal input
 gives equal bytes with one version of Pillow and zlib.
+
+The sheets of a set are drawn in a few worker processes (`png_pool`, T-294), with the same bytes.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from typing import Any, Final
 import numpy as np
 
 from coypu_drafting import model
+from coypu_drafting.rings import keyhole
 from coypu_drafting.text import FontMetrics
 from coypu_io_drawings._files import write_all
 from coypu_io_drawings._paper import (
@@ -39,6 +42,7 @@ from coypu_io_drawings._paper import (
 )
 from coypu_io_drawings.fonts import font_bytes
 from coypu_io_drawings.message_keys import MESSAGES
+from coypu_io_drawings.png_pool import Picture, draw_all
 from coypu_io_drawings.report import WriteReport
 from coypu_io_drawings.svg import sheet_paths
 from coypu_kernel.cancel import CancelToken
@@ -66,6 +70,12 @@ class _Shape:
     draw: Callable[[Any, Any, int], None]
 
 
+def picture(sheet: model.ComposedSheet, metrics: FontMetrics, dpi: int, token: CancelToken) -> Picture:
+    """A sheet's PNG file and the number of its primitives."""
+    scene = build_scene(sheet, metrics, symbol_library(sheet), token)
+    return _Raster(scene, metrics, dpi, token).png(), len(scene.ops)
+
+
 def write_png(
     composed_sheets: Sequence[model.ComposedSheet],
     path: Path,
@@ -73,22 +83,29 @@ def write_png(
     metrics: FontMetrics,
     dpi: int = 300,
     cancel: CancelToken | None = None,
+    progress: Callable[[int], None] | None = None,
+    workers: int | None = None,
 ) -> WriteReport:
     """Writes each sheet as a PNG file. One sheet writes `path`; several write numbered files beside it. Every
-    file is written atomically, so a cancelled or failed write leaves none behind."""
+    file is written atomically, so a cancelled or failed write leaves none behind. `progress` is told the
+    number of sheets drawn after each, and `workers` is the number of processes that draw them
+    (`png_pool.worker_count` when None; 0 draws them here)."""
     if dpi not in SAMPLES:
         raise keyed(MESSAGES, "drawing.png_dpi", dpi=dpi, allowed=", ".join(str(item) for item in SAMPLES))
     sheets = tuple(composed_sheets)
     token = cancel if cancel is not None else CancelToken()
-    payloads: list[tuple[Path, bytes]] = []
-    entities = 0
-    for target, sheet in zip(sheet_paths(Path(path), len(sheets)), sheets, strict=True):
-        token.check()
-        scene = build_scene(sheet, metrics, symbol_library(sheet), token)
-        payloads.append((target, _Raster(scene, metrics, dpi, token).png()))
-        entities += len(scene.ops)
-    files = write_all(payloads, token)
-    return WriteReport(files=files, sheets=len(sheets), entities=entities)
+    drawn = draw_all(
+        sheets,
+        metrics,
+        dpi,
+        token,
+        lambda sheet: picture(sheet, metrics, dpi, token),
+        workers=workers,
+        progress=progress,
+    )
+    targets = sheet_paths(Path(path), len(sheets))
+    files = write_all([(target, data) for target, (data, _) in zip(targets, drawn, strict=True)], token)
+    return WriteReport(files=files, sheets=len(sheets), entities=sum(entities for _, entities in drawn))
 
 
 def pixel_size(paper: tuple[float, float], dpi: int) -> tuple[int, int]:
@@ -255,12 +272,14 @@ class _Raster:
 
     def path(self, op: PathOp, rect: Rect | None) -> None:
         points = np.array(op.points, dtype=np.float64).reshape(-1, 2)
+        holes = [np.array(hole, dtype=np.float64).reshape(-1, 2) for hole in op.holes]
         if op.hatch is not None:
             for segment in op.hatch.segments:
                 self.stroke(np.array(segment, dtype=np.float64), op.hatch.pen, rect)
         elif op.solid is not None and op.closed and len(points) >= 3:
-            self.fill(clip_polygon(points, rect), op.solid)
-        self.stroke(np.vstack([points, points[:1]]) if op.closed else points, op.pen, rect)
+            self.fill(clip_polygon(keyhole(points, holes), rect), op.solid)
+        for ring in (points, *holes):
+            self.stroke(np.vstack([ring, ring[:1]]) if op.closed else ring, op.pen, rect)
 
     def circle(self, op: CircleOp, rect: Rect | None) -> None:
         count = max(12, math.ceil(2.0 * math.pi * op.radius * self.scale / CIRCLE_STEP_PX))

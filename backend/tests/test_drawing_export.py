@@ -292,7 +292,8 @@ def _held_export(
 
 
 @pytest.mark.parametrize(
-    ("export_format", "phase"), [("dxf", "writing"), ("svg", "composing"), ("pdf", "writing")]
+    ("export_format", "phase"),
+    [("dxf", "writing"), ("svg", "composing"), ("pdf", "writing"), ("png", "writing")],
 )
 def test_a_cancel_ends_the_export_within_half_a_second_and_leaves_no_file(
     small, tmp_path: Path, export_format: str, phase: str

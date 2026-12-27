@@ -368,20 +368,20 @@ def test_the_section_sheet_outlines_a_noise_wall_a_box_a_headwall_and_an_underpa
         1260.0,
         sections=sweep(design, stations=np.arange(1200.0, 1261.0, 10.0)).sections,
     )
-    ((kind, ring),) = section_outline(wall, params, laid, 1230.0, section)
+    ((kind, ring, holes),) = section_outline(wall, params, laid, 1230.0, section)
     foot = EDGE[1] - (4.0 - EDGE[0]) * FILL_SLOPE
-    assert kind == "noise_wall"
+    assert kind == "noise_wall" and holes == ()
     assert_ring(ring, [[4.0, foot], [4.2, foot], [4.2, foot + 3.0], [4.0, foot + 3.0]])
     assert section_outline(wall, params, laid, 1270.0, section) == ()
 
     box = family("cut_and_cover_box.yaml")
     box_params = resolve(box)
     box_laid = layout(box, box_params, alignment, level_ground(220.0), 1200.0, 1500.0)
-    (outer_kind, outer), (_inner_kind, inner) = section_outline(box, box_params, box_laid, 1300.0, section)
+    ((outer_kind, outer, (inner,)),) = section_outline(box, box_params, box_laid, 1300.0, section)
     assert outer_kind == "box"
     assert_ring(outer, [[-5.3, 198.0], [5.3, 198.0], [5.3, 207.5], [-5.3, 207.5]])
     assert_ring(inner, [[-4.5, 199.0], [4.5, 199.0], [4.5, 206.5], [-4.5, 206.5]])
-    (head_kind, head), _opening = section_outline(box, box_params, box_laid, 1205.0, section)
+    ((head_kind, head, _opening),) = section_outline(box, box_params, box_laid, 1205.0, section)
     assert head_kind == "portal"
     assert_ring(head, [[-7.0, 199.0], [7.0, 199.0], [7.0, 208.5], [-7.0, 208.5]])
 
@@ -390,7 +390,7 @@ def test_the_section_sheet_outlines_a_noise_wall_a_box_a_headwall_and_an_underpa
     under_laid = layout(
         under, under_params, alignment, level_ground(190.0), 1500.0, 1510.0, toes=(11.0, -9.0)
     )
-    (deck_kind, deck), (_floor_kind, _floor) = section_outline(
+    (deck_kind, deck, _), (_floor_kind, _floor, _) = section_outline(
         under, under_params, under_laid, 1505.0, section
     )
     assert deck_kind == "box"

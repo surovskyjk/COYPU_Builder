@@ -201,6 +201,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drawing.glyph_missing` | `codepoint` | `the character with code point {codepoint} is not in the font` |
 | `drawing.key_plan_empty` | — | `the key plan has no track and no plan sheet to draw` |
 | `drawing.key_plan_no_plans` | — | `the set has no plan sheet, so the key plan shows its tracks alone` |
+| `drawing.label_crosses_mark` | `text`, `viewport` | `the label '{text}' in viewport '{viewport}' crosses a cloud, a callout or a note of the sheet: there is no free place for it` |
 | `drawing.label_override_overlaps` | `text`, `viewport` | `the label '{text}' placed by hand in viewport '{viewport}' overlaps another label or an item of the sheet; it is drawn where it was placed` |
 | `drawing.layer_missing` | `layer` | `the layer {layer} is not declared in the style; its items are not drawn` |
 | `drawing.legend_full` | `count` | `{count} legend entries do not fit in the legend frame` |

@@ -37,7 +37,8 @@ from coypu_design.structures.layout import layout
 from coypu_design.structures.mesh import structure_mesh, tunnel_lining, tunnel_portals, underpass_parts
 from coypu_design.structures.outline import (
     deck_top_at,
-    ring_halves,
+    draws_in_section,
+    section_outline,
     section_parts,
     section_reach,
     track_bed_on_deck,
@@ -298,20 +299,36 @@ def test_a_lined_tunnel_is_cut_as_a_ring_whose_area_is_the_outer_faces_less_the_
     alignment = track()
     laid = layout(lined, params, alignment, level_ground(RAIL + 27.0), 1200.0, 1500.0)
     found = section_parts(lined, params, laid, alignment, 1300.0, section(alignment, 1300.0))
-    halves = [part for part in found if part.part == "lining"]
-    assert len(halves) == 2 and all(part.material == "concrete" for part in halves)
+    (lining,) = [part for part in found if part.part == "lining"]
+    (hole,) = lining.holes
+    assert lining.material == "concrete"
     face = np.asarray(lined.profile, dtype=np.float64)
     expected = mitred_area(face, THICKNESS) - abs(area(face))
-    assert sum(abs(area(part.ring)) for part in halves) == pytest.approx(expected, rel=1e-6)
+    assert abs(area(lining.ring)) - abs(area(hole)) == pytest.approx(expected, rel=1e-6)
+    assert sorted(map(tuple, hole)) == pytest.approx(sorted((y, RAIL + z) for y, z in lined.profile))
     assert lining_area(lined, params) == pytest.approx(expected, rel=1e-9)
-    for part in halves:  # the track inside is in neither half, so the client fills them
-        assert not inside((0.75, RAIL), part.ring) and not inside((-0.75, RAIL), part.ring)
+    for head in ((0.75, RAIL), (-0.75, RAIL)):  # the track is in the hole, so the client fills the ring
+        assert inside(head, lining.ring) and inside(head, hole)
     # the outer face lies the thickness out: its across extent is the face's grown by at least `t`
     right, left = lining_extent(lined, params)
     assert right <= -4.5 - THICKNESS + EXACT and left >= 4.5 + THICKNESS - EXACT
-    rings = np.vstack([part.ring for part in halves])
-    assert rings[:, 1].max() > RAIL + 7.0 + THICKNESS - 1e-6  # over the crown
-    assert rings[:, 1].min() == pytest.approx(RAIL - 1.0 - THICKNESS, abs=EXACT)  # under the floor
+    assert lining.ring[:, 1].max() > RAIL + 7.0 + THICKNESS - 1e-6  # over the crown
+    assert lining.ring[:, 1].min() == pytest.approx(RAIL - 1.0 - THICKNESS, abs=EXACT)  # under the floor
+
+
+def test_a_sheets_section_draws_a_lined_tunnel_as_the_same_ring():
+    """T-294 (F397): the ring of the app's section, one outline with a hole on `structure.tunnel`."""
+    lined = lined_tunnel()
+    params = resolve(lined)
+    alignment = track()
+    laid = layout(lined, params, alignment, level_ground(RAIL + 27.0), 1200.0, 1500.0)
+    assert draws_in_section(lined, params)
+    cut = section(alignment, 1300.0)
+    ((kind, ring, holes),) = section_outline(lined, params, laid, 1300.0, cut)
+    (part,) = [p for p in section_parts(lined, params, laid, alignment, 1300.0, cut) if p.part == "lining"]
+    assert kind == "tunnel" and len(holes) == 1
+    assert np.allclose(ring, part.ring, rtol=0.0, atol=1e-6)
+    assert np.allclose(holes[0], part.holes[0], rtol=0.0, atol=1e-6)
 
 
 def test_without_a_thickness_the_lining_is_the_face_as_before():
@@ -321,22 +338,10 @@ def test_without_a_thickness_the_lining_is_the_face_as_before():
     laid = layout(tunnel, params, alignment, level_ground(RAIL + 27.0), 1200.0, 1500.0)
     (lining,) = section_parts(tunnel, params, laid, alignment, 1300.0, section(alignment, 1300.0))
     assert np.allclose(lining.ring, [(y, RAIL + z) for y, z in tunnel.profile], rtol=0.0, atol=EXACT)
+    assert lining.holes == ()
+    assert section_outline(tunnel, params, laid, 1300.0, section(alignment, 1300.0)) == ()
     assert lining_rings(tunnel, params) == (tunnel.profile, None)
     assert lining_area(tunnel, params) == 0.0
-
-
-def test_ring_halves_are_none_where_a_polygon_crosses_the_middle_more_than_twice():
-    face = ((-1.0, 0.0), (1.0, 0.0), (1.0, 2.0), (-1.0, 2.0))
-    comb = (
-        (-2.0, -1.0),
-        (2.0, -1.0),
-        (2.0, 3.0),
-        (-0.5, 3.0),
-        (0.5, 2.6),
-        (-2.0, 2.6),
-    )  # crosses y = 0 4 times
-    assert ring_halves(face, comb) is None
-    assert ring_halves(face, offset_outwards(face, 0.5)) is not None
 
 
 def test_a_lined_tunnels_mesh_is_a_closed_ring_with_the_rings_volume():

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 
 import numpy as np
 
@@ -113,13 +114,4 @@ def apply_status(
 
 
 def _with_pen(path: Path, pen: Pen) -> Path:
-    return Path(
-        points=path.points,
-        closed=path.closed,
-        layer=path.layer,
-        pen=pen,
-        fill=path.fill,
-        status=path.status,
-        key=path.key,
-        stage=path.stage,
-    )
+    return replace(path, pen=pen)
