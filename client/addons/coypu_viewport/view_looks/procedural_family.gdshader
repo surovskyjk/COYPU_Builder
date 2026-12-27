@@ -23,8 +23,8 @@ varying vec3 world_normal;
 
 void vertex() {
 	VERTEX += NORMAL * grow_m;
-	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	world_position = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	world_normal = world_way(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
 void fragment() {
@@ -95,7 +95,7 @@ void fragment() {
 	if (selected_object >= 0 && abs(UV2.x - float(selected_object)) < 0.5) {
 		colour = mix(colour, select_colour.rgb, 0.5);
 	}
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(u * tilt.x + v * tilt.y, 0.0)).xyz);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(drawn_way(u * tilt.x + v * tilt.y), 0.0)).xyz);
 	ALBEDO = colour;
 	ROUGHNESS = rough;
 	METALLIC = metal;

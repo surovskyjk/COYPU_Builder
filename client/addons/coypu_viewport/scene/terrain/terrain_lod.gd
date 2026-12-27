@@ -18,14 +18,14 @@ const DEFAULT_SPLIT_FACTOR := 1.5
 
 ## `lists` maps a level (int 0..4) to a Dictionary of `Vector2i(ix, iy)` -> `{edge_m: float,
 ## tile_origin: Vector3}`. Returns `Vector3i(level, ix, iy)` for every selected tile, nearest first, ties
-## broken by (level, ix, iy).
+## broken by (level, ix, iy). A tile farther than `reach_m` from `centre` is none of them (T-340); without a `centre` that is the camera.
 static func select_tiles(
-	camera: Vector3, lists: Dictionary, split_factor: float = DEFAULT_SPLIT_FACTOR
+	camera: Vector3, lists: Dictionary, split_factor: float = DEFAULT_SPLIT_FACTOR, reach_m: float = INF, centre: Vector3 = Vector3.INF
 ) -> Array[Vector3i]:
 	var found: Array = []
 	var top: Dictionary = lists.get(MAX_LEVEL, {})
 	for key: Vector2i in top.keys():
-		_visit(camera, lists, split_factor, MAX_LEVEL, key, found)
+		_visit(camera, lists, split_factor, MAX_LEVEL, key, found, reach_m, centre if centre.is_finite() else camera)
 	found.sort_custom(func(a: Array, b: Array) -> bool: return _before(a, b))
 	var selected: Array[Vector3i] = []
 	for entry: Array in found:
@@ -114,11 +114,13 @@ static func _filled(key: Vector3i, attached: Dictionary, lists: Dictionary) -> b
 
 
 static func _visit(
-	camera: Vector3, lists: Dictionary, split_factor: float, level: int, key: Vector2i, out: Array
+	camera: Vector3, lists: Dictionary, split_factor: float, level: int, key: Vector2i, out: Array, reach_m: float, centre: Vector3
 ) -> void:
 	var info: Dictionary = lists[level][key]
 	var edge_m: float = info["edge_m"]
 	var origin: Vector3 = info["tile_origin"]
+	if distance_to_tile(centre, edge_m, origin) > reach_m:
+		return
 	var distance := distance_to_tile(camera, edge_m, origin)
 	if level > 0 and distance < split_factor * edge_m:
 		var child_lists: Dictionary = lists.get(level - 1, {})
@@ -130,7 +132,7 @@ static func _visit(
 					children.append(child)
 		if not children.is_empty():
 			for child in children:
-				_visit(camera, lists, split_factor, level - 1, child, out)
+				_visit(camera, lists, split_factor, level - 1, child, out, reach_m, centre)
 			return
 	out.append([distance, Vector3i(level, key.x, key.y)])
 

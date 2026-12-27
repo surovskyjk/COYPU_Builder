@@ -27,11 +27,20 @@ extends RefCounted
 ## the tile. A node is hidden only while it would be shown, and only those it hid are shown again when they come back inside, or on
 ## leaving.
 ##
+## **The edge** (T-340). With [member edge] on, the model ends exactly at the table's edge: [XrTableCut] draws nothing of it outside, and
+## [XrTableSides] closes the cut sides of the ground. The drawing distance ends it in a circle where that is smaller. Off, and with a
+## distance that reaches as far, the whole tiles are hidden as above and nothing is cut. The table box goes down under the lowest ground, so
+## the model stands on it as a block. The focus follows the ground under it
+## ([method TableGesture.follow_ground]), so the model neither climbs nor sinks as it is moved at a close scale.
+##
 ## **The sun** turns with the model's yaw, and its shadow reaches the footprint as seen from the head. Leaving restores the world node's
 ## identity transform, every hidden node and the sun, and puts the viewer at full scale with the head over the focus, facing the world
 ## the way the model faced it.
 
 const TABLE_SIZE_M := Vector2(1.2, 0.8)
+## With the edge on, the table box goes down under the model's lowest ground, but not farther than this, by this time constant (T-340).
+const SINK_MOST_M := 0.4
+const SINK_TAU_S := 0.3
 const TOP_HEIGHT_M := 0.9
 const DISTANCE_M := 0.6
 const FOOTPRINT_MARGIN_M := 256.0
@@ -43,7 +52,14 @@ const TABLE_COLOUR := Color(0.36, 0.33, 0.3)
 ## Draws the table behind everything else, so the model's low ground is never under its top (T-325).
 const TABLE_SHADER := preload("res://addons/coypu_xr/modes/table_top.gdshader")
 
+## Whether the model ends at the table's edge, and the closest scale, 1 : this ([method set_choices]).
+var edge := true
+var closest := TableGesture.MIN_DENOMINATOR
+
+var _cut := XrTableCut.new()
+var _sides := XrTableSides.new()
 var _gesture := TableGesture.new()
+var _sunk_m := 0.0  # how far the table box stands under the focus
 var _room := Transform3D.IDENTITY
 var _table_basis := Basis()
 var _table_node: MeshInstance3D
@@ -112,9 +128,43 @@ func footprint_radius() -> float:
 	return TABLE_SIZE_M.length() * 0.5 * _gesture.denominator + FOOTPRINT_MARGIN_M
 
 
+## How far from the focus the model may be drawn, in world metres: to the table's corners with the edge, to the footprint without.
+func model_radius() -> float:
+	return TABLE_SIZE_M.length() * 0.5 * _gesture.denominator if edge else footprint_radius()
+
+
+## How far from the focus the model is drawn: [method model_radius], or the drawing distance where that is shorter.
+func drawn_radius() -> float:
+	return minf(model_radius(), DrawDistance.setting() if DrawDistance.mode() == DrawDistance.TABLE else INF)
+
+
+## Whether the model is cut, by the table's edge or by the drawing distance.
+func is_cut() -> bool:
+	return edge or drawn_radius() < footprint_radius()
+
+
 ## The nodes this mode hides now.
 func hidden_count() -> int:
-	return _hidden.size()
+	return _hidden.size() + _cut.hidden_count()
+
+
+func cut() -> XrTableCut:
+	return _cut
+
+
+## The walls of the cut sides; the rig holds the node.
+func sides() -> XrTableSides:
+	return _sides
+
+
+## Takes the user's choices (T-340): the closest scale, 1 : `closest_scale`, and whether the model ends at the edge. The model on the table
+## follows at once.
+func set_choices(rig: XrRig, closest_scale: float, at_edge: bool) -> void:
+	closest = closest_scale
+	edge = at_edge
+	if _active:
+		_gesture.set_closest(closest)
+		apply(rig)
 
 
 ## Enters the table-top with the model's focus at `focus_at` (float64, base-relative): the render origin moves to it, the table is set
@@ -126,7 +176,7 @@ func enter(rig: XrRig, focus_at: PackedFloat64Array, sun: DirectionalLight3D) ->
 	Origin.shift_to(focus_at[0], focus_at[1], focus_at[2])
 	_room = Transform3D(Basis(Vector3.UP, rig.yaw()), Vector3.UP * rig.lift())
 	var top := _set_before(rig.camera().transform)
-	_gesture = TableGesture.new(focus_at, PackedFloat64Array([top.x, top.y, top.z]), 0.0, TableGesture.DEFAULT_DENOMINATOR)
+	_gesture = TableGesture.new(focus_at, PackedFloat64Array([top.x, top.y, top.z]), 0.0, TableGesture.DEFAULT_DENOMINATOR, closest)
 	_place_table(rig)
 	_sun = sun if sun != null and is_instance_valid(sun) else null
 	if _sun != null:
@@ -173,12 +223,12 @@ func leave(rig: XrRig) -> void:
 	if not _active:
 		return
 	_active = false
+	_cut.end()
+	_sides.hide_sides()
+	_show_all()
 	_set_world(Transform3D.IDENTITY)
+	SurfaceGlobals.set_drawn_place(Transform3D.IDENTITY, 1.0)
 	_beside.clear()
-	for node: Variant in _hidden.values():
-		if is_instance_valid(node):
-			(node as Node3D).visible = true
-	_hidden.clear()
 	_candidates = []
 	if _sun != null and is_instance_valid(_sun):
 		_sun.basis = _sun_base
@@ -210,6 +260,7 @@ func apply(rig: XrRig) -> void:
 	if not _active:
 		return
 	_set_world(world_transform())
+	SurfaceGlobals.set_drawn_place(world_transform(), _gesture.denominator)
 	var turn := Basis(Vector3.UP, -_gesture.yaw).scaled(Vector3.ONE * _gesture.denominator)
 	rig.ride64(_gesture.room_to_world64(room64(Vector3.ZERO)), turn * _room.basis)
 	rig.stream_camera().transform = Transform3D(Basis(), rig.head_render())
@@ -249,7 +300,73 @@ func move_focus(rig: XrRig, at: PackedFloat64Array) -> void:
 ## farther than its reach in the room times the denominator.
 func pointer_reach(rig: XrRig) -> float:
 	var to_focus := rig.head_render().distance_to(focus_render())
-	return minf(to_focus + footprint_radius(), XrPointer.MAX_M * _gesture.denominator)
+	return minf(to_focus + drawn_radius(), XrPointer.MAX_M * _gesture.denominator)
+
+
+## The part of the pointer's ray that may meet the model, as distances in the world frame along the ray from `aim` (the tracking space):
+## where it comes over the drawn part and where it leaves it. Both are 0 when it meets none: beside the table, or into a cut side (T-340).
+func pointer_span(rig: XrRig, aim: Transform3D) -> Vector2:
+	var reach := pointer_reach(rig)
+	if not is_cut():
+		return Vector2(0.0, reach)
+	var at := _room * aim
+	var ray := -at.basis.z.normalized()
+	_place_cut()
+	var span := _cut.span_of(at.origin, ray) * _gesture.denominator
+	if span.y <= span.x or span.x >= reach:
+		return Vector2.ZERO
+	if span.x > 0.0:
+		var room_at := at.origin + ray * (span.x / _gesture.denominator)
+		var entry := _gesture.room_to_world64(PackedFloat64Array([room_at.x, room_at.y, room_at.z]))
+		if entry[1] < _sides.height_at(entry[0], entry[2]):
+			return Vector2.ZERO
+	return Vector2(span.x, minf(span.y, reach))
+
+
+## Lets the focus follow the ground, or the track, under the table's middle (T-340).
+func level(rig: XrRig, delta: float) -> void:
+	if not _active:
+		return
+	var before := _gesture.focus[1]
+	_gesture.follow_ground(XrWalkMode.ground_below(rig, _gesture.focus), delta)
+	if _gesture.focus[1] != before:
+		apply(rig)
+
+
+func _place_cut() -> void:
+	var half := TABLE_SIZE_M * 0.5 if edge else Vector2.ONE * XrTableCutShaders.NO_EDGE_M
+	var way := Vector2(_table_basis.x.x, _table_basis.x.z)
+	_cut.place(table_top(), way, half, drawn_radius() / _gesture.denominator + (0.0 if drawn_radius() < model_radius() else 1.0))
+
+
+func _show_all() -> void:
+	for node: Variant in _hidden.values():
+		if is_instance_valid(node):
+			(node as Node3D).visible = true
+	_hidden.clear()
+
+
+## The cut of this frame, begun or ended where the choices changed.
+func _refresh_cut(rig: XrRig, delta: float) -> void:
+	if not _cut.is_active():
+		_show_all()
+		var roots: Array[Node3D] = [_world]
+		roots.append_array(_beside)
+		_cut.begin(_world, roots, rig)
+	_place_cut()
+	_cut.update(delta)
+	var half := TABLE_SIZE_M * 0.5 if edge else Vector2.ONE * XrTableCutShaders.NO_EDGE_M
+	_sides.follow(_gesture, _table_basis, half, drawn_radius() / _gesture.denominator, delta)
+	_sink_table(0.0 if is_nan(_sides.bottom()) else table_top().y - TOP_CLEARANCE_M - _sides.bottom(), delta)
+
+
+## Lets the table box down calmly until its top lies `depth_m` lower than it stands without a cut.
+func _sink_table(depth_m: float, delta: float) -> void:
+	var to := clampf(depth_m, 0.0, SINK_MOST_M)
+	if absf(to - _sunk_m) < 0.0005:
+		return
+	_sunk_m = lerpf(_sunk_m, to, 1.0 - exp(-delta / SINK_TAU_S))
+	_stand_table()
 
 
 ## Hides the placed nodes beyond the footprint and shows again those this mode hid that came back inside. The list of placed nodes is
@@ -259,6 +376,12 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 		return
 	for ghost in ghosts_beside(_world):
 		ghost.visible = false
+	if _cut.is_active() and not is_cut():
+		_cut.end()
+		_sides.hide_sides()
+		_sunk_m = 0.0
+		_stand_table()
+		_since_scan = RESCAN_S  # the placed nodes are listed anew
 	_since_scan += delta
 	if _since_scan >= RESCAN_S:
 		_since_scan = 0.0
@@ -266,10 +389,15 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 			if not _beside.has(layer):
 				layer.transform = _world.transform
 				_beside.append(layer)
-		_candidates = placed_under(_world, rig)
-		for layer: Variant in _beside:
-			if is_instance_valid(layer):
-				_candidates.append_array(placed_under(layer as Node, null))
+				_cut.add_root(layer)
+		if not is_cut():
+			_candidates = placed_under(_world, rig)
+			for layer: Variant in _beside:
+				if is_instance_valid(layer):
+					_candidates.append_array(placed_under(layer as Node, null))
+	if is_cut():
+		_refresh_cut(rig, delta)
+		return
 	var centre := focus_render()
 	var radius := footprint_radius()
 	var radius_sq := radius * radius
@@ -366,10 +494,14 @@ func _place_table(rig: XrRig) -> void:
 		_table_node.material_override = material
 		_table_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.add_child(_table_node)
-	var top := table_top()
-	var height := TOP_HEIGHT_M - TOP_CLEARANCE_M
-	_table_node.transform = Transform3D(_table_basis, top - Vector3.UP * (TOP_CLEARANCE_M + height * 0.5))
+	_sunk_m = 0.0
+	_stand_table()
 	_table_node.visible = true
+
+
+func _stand_table() -> void:
+	var height := TOP_HEIGHT_M - TOP_CLEARANCE_M
+	_table_node.transform = Transform3D(_table_basis, table_top() - Vector3.UP * (TOP_CLEARANCE_M + _sunk_m + height * 0.5))
 
 
 ## Turns the sun with the model's yaw, and reaches its shadow to the footprint as seen from the head. A pose set meanwhile by the sun's
@@ -384,5 +516,5 @@ func _turn_sun(rig: XrRig) -> void:
 	if not is_equal_approx(_sun.directional_shadow_max_distance, _shadow_written):
 		_shadow_base = _sun.directional_shadow_max_distance
 	var head := _room * rig.camera().position
-	_sun.directional_shadow_max_distance = head.distance_to(table_top()) + footprint_radius() / _gesture.denominator
+	_sun.directional_shadow_max_distance = head.distance_to(table_top()) + drawn_radius() / _gesture.denominator
 	_shadow_written = _sun.directional_shadow_max_distance

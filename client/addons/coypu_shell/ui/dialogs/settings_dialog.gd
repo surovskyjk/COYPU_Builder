@@ -50,6 +50,7 @@ var _body: ScrollContainer  # the settings, scrolled when the window is short (T
 var _overpass_field: LineEdit  # the Overpass server address (T-154 C)
 var _overpass_refusal: Label  # why a typed address is not kept; it never repeats the address
 var _rules_date: RulesDateRow  # T-289: the project's date for the rules
+var _distance := DrawDistanceBox.new()  # T-340: how far each mode draws
 var _vr: VrSettingsRow  # T-313: the choices of VR
 var _roots := ReferenceRootsBox.new()  # T-312: the named folders of this computer
 var _program_fields := {}  # T-236 B: program -> the LineEdit of its path
@@ -264,10 +265,17 @@ func bind_rules_date(checks: ChecksSession) -> void:
 	about_to_popup.connect(_rules_date.refresh)
 
 
-## Shows and keeps the choices of VR in `settings` (T-313).
+## Shows and keeps the choices of VR and the drawing distances in `settings` (T-313, T-340).
 func bind_vr(settings: UserSettings) -> void:
 	_vr.bind(settings)
 	about_to_popup.connect(_vr.refresh)
+	_distance.bind(settings)
+	about_to_popup.connect(_distance.refresh)
+
+
+## How far each mode draws (T-340).
+func distance_box() -> DrawDistanceBox:
+	return _distance
 
 
 func vr_row() -> VrSettingsRow:
@@ -409,6 +417,7 @@ func _build() -> void:
 	_build_sun(grid)
 	_rules_date = RulesDateRow.new()
 	column.add_child(_rules_date)
+	column.add_child(_distance)
 	_vr = VrSettingsRow.new()
 	column.add_child(_vr)
 	column.add_child(_roots)

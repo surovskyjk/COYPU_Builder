@@ -90,14 +90,20 @@ const XR_SNAP_DEFAULT := 30
 ## T-313: the sizes of the text in VR, as factors of the panel's and the labels' normal size.
 const XR_TEXT_SCALES: Array[float] = [1.0, 1.2, 1.4]
 ## T-313: the switches of the `[xr]` section that [method xr_flag] reads, each with its value until it is chosen: the hands swapped, a
-## seated user, the button labels always shown, the runtime's own controller models, and whether "Show me how" has been offered.
+## seated user, the button labels always shown, the runtime's own controller models, whether "Show me how" has been offered, and whether
+## the model ends at the table's edge (T-340).
 const XR_FLAGS := {
 	&"left_handed": false, &"seated": false, &"labels": false, &"runtime_models": true, &"guide_offered": false,
+	&"table_edge": true,
 }
 ## T-328: the map and the figures, each with its value until it is chosen: whether the map shows on the desktop, whether it turns with the
 ## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones.
 const NAVIGATION_SECTION := "navigation"
 const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": ""}
+## T-340: the closest scales the table can be let come to, 1 to the number, and the default.
+const TABLE_CLOSEST_CHOICES: Array[int] = [10, 20, 50, 100]
+const TABLE_CLOSEST_DEFAULT := 10
+const _DISTANCE_KEY_PREFIX := "draw_distance_"
 const FAVOURITES_MAX := 256
 const _FAVOURITE_KEY_PREFIX := "favourite_"
 const OVERPASS_DEFAULT_ENDPOINT := "https://overpass-api.de/api/interpreter"
@@ -146,6 +152,8 @@ var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 var _xr_flags := XR_FLAGS.duplicate()  # T-313
 var _xr_text_scale := 1.0  # T-313: one of [constant XR_TEXT_SCALES]
 var _navigation := NAVIGATION.duplicate()  # T-328
+var _table_closest := TABLE_CLOSEST_DEFAULT  # T-340
+var _draw_distances := DrawDistance.DEFAULTS.duplicate()  # T-340: mode -> metres
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
 var _blender_path := ""  # T-236 B: Blender's program file, or "" to let the backend look for it
 var _ffmpeg_path := ""  # T-236 B: FFmpeg's program file, or "" to let the backend look for it
@@ -687,6 +695,32 @@ func set_navigation(choice: StringName, value: Variant) -> void:
 	changed.emit()
 
 
+## How far the mode `of_mode` ([constant DrawDistance.MODES]) draws, in metres (T-340).
+func draw_distance_m(of_mode: StringName) -> int:
+	return int(_draw_distances[of_mode])
+
+
+## The distance is taken to the nearest one a mode can have. Emits [signal changed] only on a real change of a known mode.
+func set_draw_distance_m(of_mode: StringName, metres: float) -> void:
+	if not _draw_distances.has(of_mode) or not is_finite(metres) or DrawDistance.clamp_m(metres) == int(_draw_distances[of_mode]):
+		return
+	_draw_distances[of_mode] = DrawDistance.clamp_m(metres)
+	changed.emit()
+
+
+## The closest scale of the model on VR's table, 1 to this (T-340).
+func table_closest() -> int:
+	return _table_closest
+
+
+## A scale that is not one of [constant TABLE_CLOSEST_CHOICES] is ignored.
+func set_table_closest(denominator: int) -> void:
+	if not TABLE_CLOSEST_CHOICES.has(denominator) or denominator == _table_closest:
+		return
+	_table_closest = denominator
+	changed.emit()
+
+
 ## The folder the Output mode writes its stills and panoramas to (T-235), an absolute path, or "" until one is chosen.
 func output_folder() -> String:
 	return _output_folder
@@ -865,6 +899,8 @@ func save() -> bool:
 	config.set_value(VIEW_SECTION, "show_overlays", _show_overlays)
 	config.set_value(VIEW_SECTION, "ground_grid", _ground_grid)
 	config.set_value(VIEW_SECTION, "terrain_opacity", _terrain_opacity)
+	for of_mode: StringName in _draw_distances:
+		config.set_value(VIEW_SECTION, _DISTANCE_KEY_PREFIX + of_mode, int(_draw_distances[of_mode]))
 	config.set_value(RENDER_SECTION, "msaa", _msaa)
 	config.set_value(RENDER_SECTION, "taa", _taa)
 	config.set_value(RENDER_SECTION, "point_budget", _point_budget)
@@ -890,6 +926,7 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "smooth_turn", _xr_smooth_turn)
 	config.set_value(XR_SECTION, "vignette", _xr_vignette)
 	config.set_value(XR_SECTION, "text_scale", _xr_text_scale)
+	config.set_value(XR_SECTION, "table_closest", _table_closest)
 	for flag: StringName in _xr_flags:
 		config.set_value(XR_SECTION, String(flag), _xr_flags[flag])
 	for choice: StringName in _navigation:
@@ -1047,6 +1084,10 @@ func _load_view(key: String, value: String) -> void:
 		_show_overlays = value == "true"
 	elif key == "ground_grid" and (value == "true" or value == "false"):
 		_ground_grid = value == "true"
+	elif key.begins_with(_DISTANCE_KEY_PREFIX) and value.is_valid_int():
+		var of_mode := StringName(key.trim_prefix(_DISTANCE_KEY_PREFIX))
+		if _draw_distances.has(of_mode) and value.to_int() == DrawDistance.clamp_m(value.to_int()):
+			_draw_distances[of_mode] = value.to_int()
 
 
 ## One line of the `[xr]` section (T-237): a snap angle from [constant XR_SNAP_CHOICES], or `true` or `false` for the two switches.
@@ -1059,6 +1100,8 @@ func _load_xr(key: String, value: String) -> void:
 		_xr_vignette = value == "true"
 	elif key == "text_scale" and value.is_valid_float() and XR_TEXT_SCALES.has(value.to_float()):
 		_xr_text_scale = value.to_float()
+	elif key == "table_closest" and value.is_valid_int() and TABLE_CLOSEST_CHOICES.has(value.to_int()):
+		_table_closest = value.to_int()
 	elif XR_FLAGS.has(StringName(key)) and (value == "true" or value == "false"):
 		_xr_flags[StringName(key)] = value == "true"
 

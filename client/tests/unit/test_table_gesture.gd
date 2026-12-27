@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## The table-top's gestures (T-238 B, contract 6, acceptance 6), pure maths: two hands moved apart by a factor of 2 halve the denominator,
 ## turning them by 30° about their midpoint turns the yaw by 30° and keeps the world point under the midpoint there, hands at different
-## heights never tilt the model, and the denominator clamps to 100 and 20 000. One hand drags the focus by its horizontal motion times the
+## heights never tilt the model, and the denominator clamps to the closest scale and 20 000. One hand drags the focus by its horizontal motion times the
 ## denominator. The hands are given in float64, as the gesture takes them.
 
 const _FOCUS := [14820.0, 186.0, -6310.0]
@@ -80,28 +80,29 @@ func test_hands_at_different_heights_never_tilt_the_model() -> void:
 	assert_float(gesture.focus[1]).is_equal(_FOCUS[1])
 
 
-## Acceptance 6: the denominator clamps to 100 and 20 000, by the hands and by the presets.
-func test_the_denominator_clamps_to_100_and_20000() -> void:
+## Acceptance 6: the denominator clamps to the closest scale, 10 (T-340), and 20 000, by the hands and by the presets.
+func test_the_denominator_clamps_to_10_and_20000() -> void:
 	var gesture := _gesture()
 	var mid := _at(0.4, 1.0, -0.7)
 	_grip(gesture, _pair(mid, 0.05, 0.0))
 	_grip(gesture, _pair(mid, 0.5, 0.0))
-	assert_float(gesture.denominator).is_equal(TableGesture.MIN_DENOMINATOR)
-	_grip(gesture, _pair(mid, 0.025, 0.0))
+	assert_float(gesture.denominator).is_equal_approx(50.0, 1e-9)
+	gesture.release()
+	_grip(gesture, _pair(mid, 0.05, 0.0))
 	_grip(gesture, _pair(mid, 0.5, 0.0))
 	assert_float(gesture.denominator).is_equal(TableGesture.MIN_DENOMINATOR)
-	for twice in 2:
+	for time in 4:
 		gesture.release()
 		_grip(gesture, _pair(mid, 0.5, 0.0))
-		_grip(gesture, _pair(mid, 0.011, 0.0))
+		_grip(gesture, _pair(mid, 0.03, 0.0))
 	assert_float(gesture.denominator).is_equal(TableGesture.MAX_DENOMINATOR)
-	gesture.set_denominator(50.0)
-	assert_float(gesture.denominator).is_equal(100.0)
+	gesture.set_denominator(5.0)
+	assert_float(gesture.denominator).is_equal(10.0)
 	gesture.set_denominator(1.0e6)
 	assert_float(gesture.denominator).is_equal(20000.0)
 	gesture.set_denominator(2000.0)
 	assert_float(gesture.denominator).is_equal(2000.0)
-	assert_float(TableGesture.new(PackedFloat64Array(_FOCUS), PackedFloat64Array(_TOP), 0.0, 5.0).denominator).is_equal(100.0)
+	assert_float(TableGesture.new(PackedFloat64Array(_FOCUS), PackedFloat64Array(_TOP), 0.0, 5.0).denominator).is_equal(10.0)
 
 
 ## Contract 6: one hand's grip moves the focus by its horizontal motion times the denominator, against the motion and turned by the
@@ -154,3 +155,48 @@ func test_the_world_transform_puts_the_focus_at_the_table_centre() -> void:
 	# The map's float64 answer, taken to render space by the same focus offset.
 	var expected := Vector3(truth[0] - _FOCUS[0] + focus_render.x, truth[1] - _FOCUS[1] + focus_render.y, truth[2] - _FOCUS[2] + focus_render.z)
 	assert_vector(mapped).is_equal_approx(expected, Vector3.ONE * 1e-3)
+
+
+## T-340, acceptance 1: at 1:10, 12 km from the base point, a pinch keeps the world point under the hands' middle to 1e-6 m in the room, and
+## stops at the closest scale the user allows.
+func test_a_pinch_close_by_is_exact_and_stops_at_the_chosen_scale() -> void:
+	var gesture := TableGesture.new(PackedFloat64Array(_FOCUS), PackedFloat64Array(_TOP), _YAW, 40.0, 20.0)
+	var mid := _at(0.62, 1.0, -0.55)
+	var held := gesture.room_to_world64(mid)
+	for step in 60:
+		_grip(gesture, _pair(mid, 0.1 + 0.004 * step, 0.01 * step))
+		var now := gesture.room_to_world64(mid)
+		assert_float(Vector2(now[0] - held[0], now[2] - held[2]).length() / gesture.denominator).is_less(1e-6)
+	assert_float(gesture.denominator).is_equal(20.0)
+	gesture.set_closest(50.0)
+	assert_float(gesture.denominator).is_equal(50.0)
+	gesture.set_closest(10.0)
+	gesture.set_denominator(10.0)
+	assert_float(gesture.denominator).is_equal(10.0)
+
+
+## T-340: two hands closer together than [constant TableGesture.MIN_SPAN_M] mean no angle and no ratio: they do not spin or scale the model.
+func test_hands_that_nearly_touch_neither_turn_nor_scale() -> void:
+	var gesture := _gesture()
+	var mid := _at(0.4, 1.0, -0.7)
+	_grip(gesture, _pair(mid, 0.02, 0.0))
+	_grip(gesture, _pair(mid, 0.004, 1.4))
+	_grip(gesture, _pair(mid, 0.02, 2.8))
+	assert_float(gesture.denominator).is_equal(500.0)
+	assert_float(gesture.yaw).is_equal(_YAW)
+
+
+## T-340: the focus goes to the ground under it calmly, once it is more than 2 cm of the room away, and then stays.
+func test_the_focus_follows_the_ground_without_trembling() -> void:
+	var gesture := TableGesture.new(PackedFloat64Array(_FOCUS), PackedFloat64Array(_TOP), 0.0, 10.0)
+	gesture.follow_ground(_FOCUS[1] + 0.15, 0.011)
+	assert_float(gesture.focus[1]).append_failure_message("1.5 cm of the room is left alone").is_equal(_FOCUS[1])
+	gesture.follow_ground(NAN, 0.011)
+	assert_float(gesture.focus[1]).is_equal(_FOCUS[1])
+	var before := gesture.focus[1]
+	for frame in 200:
+		gesture.follow_ground(_FOCUS[1] + 3.0, 0.011)
+		assert_float(gesture.focus[1]).is_between(before, _FOCUS[1] + 3.0)
+		assert_float((gesture.focus[1] - before) / 10.0).append_failure_message("a jump of more than 3 cm in a frame").is_less(0.03)
+		before = gesture.focus[1]
+	assert_float(gesture.focus[1]).is_equal_approx(_FOCUS[1] + 3.0, 0.021)
