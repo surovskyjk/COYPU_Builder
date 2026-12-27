@@ -45,7 +45,8 @@ func _init() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.render_priority = 7
+	material.no_depth_test = true  # over the panel, which is drawn over everything; the dot is at the hit, so nothing of the beam lies beyond
+	material.render_priority = 8
 	_line.name = "Line"
 	_line.mesh = _mesh
 	_line.material_override = material
@@ -59,7 +60,7 @@ func _init() -> void:
 	_dot_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dot_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_dot_material.no_depth_test = true
-	_dot_material.render_priority = 8
+	_dot_material.render_priority = 9
 	_dot.name = "Dot"
 	_dot.mesh = ball
 	_dot.material_override = _dot_material

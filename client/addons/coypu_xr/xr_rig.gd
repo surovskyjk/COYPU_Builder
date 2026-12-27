@@ -59,6 +59,13 @@ const HOLD_S := 0.8
 const STANDING_EYE_M := 1.65
 const LOST_HEAD_M := 0.7
 const MAX_LIFT_M := 1.4
+## VR entered with the headset off the head begins anew once it is worn and the head has been calm for [constant SETTLE_S]: upright, and
+## moving slower than these. A head that never is settles after [constant SETTLE_MOST_S].
+const SETTLE_S := 0.25
+const SETTLE_MOST_S := 3.0
+const CALM_M_S := 0.35
+const CALM_DEG_S := 60.0
+const UPRIGHT := 0.6
 ## The vibrations: `[amplitude, seconds]` for the ray coming onto a button, a press, and a thing done.
 const BUZZ_HOVER := [0.15, 0.012]
 const BUZZ_PRESS := [0.45, 0.03]
@@ -69,6 +76,8 @@ const HAPTIC := "haptic"
 var mode := Mode.NONE
 ## Whether the rig runs its frame (input, comfort, follow). Off while the desktop rig is in use.
 var active := false
+## Whether the headset is on the user's head ([method XrSession.session_focused]); the session keeps it.
+var worn := true
 
 var _camera: XRCamera3D
 var _hands := {}
@@ -111,6 +120,11 @@ var _entry_anchor := PackedFloat64Array()
 var _entry_yaw := 0.0
 var _seated := false
 var _settle := false  # VR has just begun, and the head has not been seen yet
+var _was_off := false  # it began with the headset off the head
+var _worn_s := 0.0
+var _calm_s := 0.0
+var _seen := Transform3D.IDENTITY  # the head in the last frame, while it settles
+var _resume := {}  # where a VR the runtime ended goes on ([method keep_place])
 var _welcome := false
 var _places := Callable()
 var _line := Callable()
@@ -572,7 +586,7 @@ func fade() -> float:
 ## active; a test calls it directly.
 func advance(delta: float) -> void:
 	_input.update()
-	if _settle and head_tracked():
+	if _settle and _ready_to_settle(delta):
 		_settle_in()
 	_update_buttons(delta)
 	_panel.update(_input, _camera.transform)
@@ -620,9 +634,18 @@ func _update_buttons(delta: float) -> void:
 		_held_s = 0.0
 		_hold_done = false
 	if _input.just_pressed(_input.holding, &"ax_button"):
-		_on_choice(XrPanelUi.LABELS)
+		_toggle_labels()
 	if mode == Mode.CAB and _input.just_pressed(_input.pointing, &"ax_button"):
 		_transport(&"toggle")
+
+
+## Help: labels that show go, whether always on or in the first seconds of a mode, and labels that do not show stay on.
+func _toggle_labels() -> void:
+	if _labels.is_shown(LEFT) or _labels.is_shown(RIGHT):
+		_labels.dismiss()
+		if not _labels.always:
+			return
+	_on_choice(XrPanelUi.LABELS)
 
 
 ## The controllers, their labels, and what the panel says of a controller that is not seen.
@@ -632,6 +655,9 @@ func _update_hands(delta: float) -> void:
 		var model: XrHandModel = _models[side]
 		model.replaced = _runtime_models.draws(side)
 		model.update(_input, delta)
+		var before_panel := _panel.is_behind(_camera.position, _input.pose(side, &"grip").origin)
+		model.set_before_panel(before_panel)
+		_runtime_models.set_before_panel(side, before_panel)
 		model.set_hint(wanted["control"] if not wanted.is_empty() and XrActions.on_side({"hand": wanted["hand"]}, side, _input.pointing) else &"")
 	var covered := _input.holding if _panel.visible and not _panel.is_placed() else &""
 	_labels.update(_input, _camera.transform, _models, mode, tool(), covered, delta)
@@ -886,28 +912,117 @@ func guide() -> XrGuide:
 
 
 ## Begins VR at the pose the rig was just placed at ([method XrSession.enter]): Recentre in no mode comes back here. With `welcome` the
-## welcome stands in front of the user. Both wait for the first frame that knows where the head is.
-func begin(interface: XRInterface, welcome: bool) -> void:
+## welcome stands in front of the user. Both wait for the first frame that knows where the head is, and with the headset still on the
+## desk until it is worn. `kept` ([method keep_place]) goes on where the runtime ended VR.
+func begin(interface: XRInterface, welcome: bool, kept := {}) -> void:
 	_entry_anchor = _anchor.duplicate()
 	_entry_yaw = _yaw
 	_held_s = 0.0
 	_hold_done = false
 	_lift = 0.0
 	_settle = true
-	_welcome = welcome
+	_was_off = false
+	_resume = kept
+	_welcome = welcome if kept.is_empty() else bool(kept["guide"])
+	_show_measurement(true)
 	_labels.restart()
 	_runtime_models.start(interface, _settings == null or _settings.xr_flag(&"runtime_models"))
-	_panel.ui().show_page(XrPanelUi.GO)
+	if kept.is_empty():
+		_panel.ui().show_page(XrPanelUi.GO)
 	refresh_places()
 
 
+## Whether the head's pose can be taken for the user's. A headset on the desk is tracked too, with its height, place and direction there:
+## so with the headset off, the wait is for it to be worn and for the head to be calm.
+func _ready_to_settle(delta: float) -> bool:
+	if not worn:
+		_was_off = true
+		_worn_s = 0.0
+		_calm_s = 0.0
+	if not worn or not head_tracked():
+		return false
+	if not _was_off:
+		return true
+	var head := _camera.transform
+	var turned := rad_to_deg(_seen.basis.get_rotation_quaternion().angle_to(head.basis.get_rotation_quaternion()))
+	var calm := head.basis.y.y >= UPRIGHT and head.origin.distance_to(_seen.origin) <= CALM_M_S * delta and turned <= CALM_DEG_S * delta
+	_seen = head
+	_worn_s += delta
+	_calm_s = _calm_s + delta if calm else 0.0
+	return _calm_s >= SETTLE_S or _worn_s >= SETTLE_MOST_S
+
+
+## The head is known now: the height is measured, the user stands where VR was entered, facing as the desktop did, and the welcome comes.
+## Once per entry.
 func _settle_in() -> void:
 	_settle = false
+	var untouched := _anchor == _entry_anchor  # before the lift, which moves the anchor
 	_measure_lift()
-	if mode == Mode.NONE and _anchor == _entry_anchor:
-		_return_to_entry()
+	match mode:
+		Mode.NONE:
+			if untouched or _was_off:
+				_return_to_entry()
+		Mode.CAB when _was_off:
+			_cab.recentre(self)
+		Mode.WALK when _was_off:
+			_recentre_walk()
+		Mode.TABLE when _was_off:
+			_table_mode.recentre(self)
+	_labels.restart()
+	if not _resume.is_empty():
+		_go_on(_resume)
+		_resume = {}
 	if _welcome:
 		_guide.welcome(self)
+
+
+## Where the user is now, for a VR that goes on after the runtime ended it ([method begin]): the mode, the ground under the head and the way
+## it faces, the table's model, and whether the panel or the guide was open. A headset that was never worn keeps what it was given.
+func keep_place() -> Dictionary:
+	_show_measurement(false)
+	if _settle:
+		return _resume
+	var head := head_position64()
+	var kept := {
+		"epoch": Session.project_epoch(), "mode": mode, "spot": PackedFloat64Array([head[0], _anchor[1] - _lift, head[2]]), "yaw": head_yaw(),
+		"panel": _panel.visible, "guide": _guide.is_open(),
+	}
+	if mode == Mode.TABLE:
+		kept["spot"] = _table_mode.focus()
+		kept["denominator"] = _table_mode.denominator()
+	elif mode == Mode.CAB:
+		kept["spot"][1] = XrWalkMode.ground_below(self, head, head[1] - STANDING_EYE_M)
+	return kept
+
+
+## Back to `kept`: the user already stands on its spot, facing its way. A cab that has gone meanwhile leaves them there.
+func _go_on(kept: Dictionary) -> void:
+	var wanted: Mode = kept["mode"]
+	if wanted != Mode.NONE and set_mode(wanted):
+		if wanted == Mode.WALK:
+			_walk.teleport_to(self, kept["spot"])
+		elif wanted == Mode.TABLE:
+			_table_mode.set_view(self, float(kept["denominator"]), head_yaw() - float(kept["yaw"]))
+	if bool(kept["panel"]):
+		_panel.to_wrist(true)
+
+
+## Forgets what a leave would otherwise keep: the measurement and its tool.
+func drop_place() -> void:
+	_resume = {}
+	set_measuring(false)
+	clear_measurement()
+
+
+func _show_measurement(on: bool) -> void:
+	if _measure != null and is_instance_valid(_measure):
+		_measure.visible = on
+
+
+## The train stands: the headset is not on the user's head any more. Only the user starts it again.
+func pause_train() -> void:
+	if _playback != null and is_instance_valid(_playback) and _playback.is_playing():
+		_playback.toggle()
 
 
 ## Ends VR: the runtime's models go, and the panel and the guide close.

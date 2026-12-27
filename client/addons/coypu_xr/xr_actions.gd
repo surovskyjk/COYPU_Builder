@@ -118,7 +118,7 @@ static func sentence(id: StringName) -> String:
 		&"panel_menu":
 			return TranslationServer.translate("Does the same, unless the headset keeps this button for itself.")
 		&"recentre":
-			return TranslationServer.translate("Held for a second, it brings you back to a good position.")
+			return TranslationServer.translate("Held for about a second, it brings you back to a good position.")
 		&"help":
 			return TranslationServer.translate("Shows or hides these labels.")
 	return ""

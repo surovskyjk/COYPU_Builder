@@ -280,7 +280,7 @@ msgid_plural "%s assemblies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1110
+#: client/addons/coypu_cables/cable_text.gd:94 client/addons/coypu_xr/markup_tool.gd:402 client/scene/main.gd:1116
 msgid "%s at %s"
 msgstr ""
 
@@ -2710,7 +2710,7 @@ msgstr ""
 msgid "Bridges, walls and tunnels"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:166
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:196
 msgid "Brings the wearer back to a good position, facing forward"
 msgstr ""
 
@@ -2808,11 +2808,11 @@ msgstr ""
 msgid "Bus"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:772
+#: client/addons/coypu_xr/xr_rig.gd:798
 msgid "Button labels: always"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:772
+#: client/addons/coypu_xr/xr_rig.gd:798
 msgid "Button labels: at first"
 msgstr ""
 
@@ -3020,7 +3020,7 @@ msgstr ""
 msgid "Camera paths"
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:372 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:392 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:117 client/addons/coypu_xr/desktop/xr_desktop.gd:161 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
+#: client/addons/coypu_alignment/csv_design_dialog.gd:40 client/addons/coypu_alignment/derive_dialog.gd:42 client/addons/coypu_alignment/drawing_move_dialog.gd:29 client/addons/coypu_alignment/line_design_dialog.gd:43 client/addons/coypu_alignment/parallel_track_dialog.gd:42 client/addons/coypu_cables/cable_connect_dialog.gd:41 client/addons/coypu_checks/checks_group.gd:181 client/addons/coypu_checks/gauge_import_dialog.gd:37 client/addons/coypu_cross_section/add_region_offer.gd:21 client/addons/coypu_library/material_dialog.gd:51 client/addons/coypu_library/model_import_dialog.gd:69 client/addons/coypu_library/pack_import_dialog.gd:55 client/addons/coypu_output/offline_section.gd:907 client/addons/coypu_output/output_mode.gd:534 client/addons/coypu_quantities/quantities_group.gd:142 client/addons/coypu_quantities/wbs_editor.gd:710 client/addons/coypu_review/review_group.gd:93 client/addons/coypu_sheets/drawing_export_dialog.gd:457 client/addons/coypu_sheets/mark_dialog.gd:29 client/addons/coypu_sheets/model_dxf_dialog.gd:463 client/addons/coypu_sheets/sheet_properties_dialog.gd:40 client/addons/coypu_sheets/sheets_page.gd:917 client/addons/coypu_sheets/sheets_page.gd:925 client/addons/coypu_sheets/sheets_page.gd:982 client/addons/coypu_sheets/title_block_dialog.gd:35 client/addons/coypu_sheets/viewport_options_dialog.gd:112 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:60 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:458 client/addons/coypu_shell/ui/dialogs/ifc_export_dialog.gd:573 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:372 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:59 client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:37 client/addons/coypu_shell/ui/dialogs/remove_source_dialog.gd:15 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:392 client/addons/coypu_shell/ui/references/pack_dialog.gd:298 client/addons/coypu_shell/ui/references/reference_info_dialog.gd:26 client/addons/coypu_shell/ui/references/reference_link_dialog.gd:31 client/addons/coypu_shell/ui/shell/project_files.gd:928 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:633 client/addons/coypu_shell/ui/variants/stages_dialog.gd:96 client/addons/coypu_shell/ui/variants/text_prompt.gd:22 client/addons/coypu_shell/ui/variants/variants_dialog.gd:127 client/addons/coypu_structures/structure_edit_form.gd:52 client/addons/coypu_systems/rule_dialog.gd:121 client/addons/coypu_trains/plan_dialog.gd:40 client/addons/coypu_trains/timetable/dialogs/timetable_dialog.gd:21 client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:117 client/addons/coypu_xr/desktop/xr_desktop.gd:191 client/addons/coypu_xr/markup_panel.gd:74 client/addons/coypu_xr/markup_panel.gd:92
 msgid "Cancel"
 msgstr ""
 
@@ -4210,11 +4210,11 @@ msgstr ""
 msgid "DXF layer"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:768
+#: client/addons/coypu_xr/xr_rig.gd:794
 msgid "Dark edges in motion: off"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:768
+#: client/addons/coypu_xr/xr_rig.gd:794
 msgid "Dark edges in motion: on"
 msgstr ""
 
@@ -6183,7 +6183,7 @@ msgid "Heights"
 msgstr ""
 
 #: client/addons/coypu_xr/xr_actions.gd:121
-msgid "Held for a second, it brings you back to a good position."
+msgid "Held for about a second, it brings you back to a good position."
 msgstr ""
 
 #: client/addons/coypu_xr/xr_actions.gd:115
@@ -7126,7 +7126,7 @@ msgstr ""
 msgid "Least layover [min]"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:161 client/addons/coypu_xr/panel_ui.gd:441 client/addons/coypu_xr/xr_ribbon_group.gd:88
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:190 client/addons/coypu_xr/panel_ui.gd:441 client/addons/coypu_xr/xr_ribbon_group.gd:88
 msgid "Leave VR"
 msgstr ""
 
@@ -8610,7 +8610,7 @@ msgstr ""
 msgid "Not named"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:130
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:159
 msgid "Not now"
 msgstr ""
 
@@ -9712,11 +9712,11 @@ msgstr ""
 msgid "Pointing hand"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:769
+#: client/addons/coypu_xr/xr_rig.gd:795
 msgid "Pointing hand: left"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:769
+#: client/addons/coypu_xr/xr_rig.gd:795
 msgid "Pointing hand: right"
 msgstr ""
 
@@ -9776,11 +9776,11 @@ msgstr ""
 msgid "Posture"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:770
+#: client/addons/coypu_xr/xr_rig.gd:796
 msgid "Posture: sitting"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:770
+#: client/addons/coypu_xr/xr_rig.gd:796
 msgid "Posture: standing"
 msgstr ""
 
@@ -9944,7 +9944,7 @@ msgstr ""
 msgid "Put the cursor inside this region first: hover the profile or step the cross-section to the station."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:181
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:224 client/tests/unit/test_vr_from_desktop.gd:199 client/tests/unit/test_vr_from_desktop.gd:240
 msgid "Put the headset on. VR begins when it is ready."
 msgstr ""
 
@@ -10168,7 +10168,7 @@ msgstr ""
 msgid "Recent projects"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:161 client/addons/coypu_xr/panel_ui.gd:440
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:190 client/addons/coypu_xr/panel_ui.gd:440
 msgid "Recentre"
 msgstr ""
 
@@ -10528,7 +10528,7 @@ msgstr ""
 msgid "Resolved"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:129
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:158 client/addons/coypu_xr/desktop/xr_desktop.gd:191
 msgid "Restart in VR mode"
 msgstr ""
 
@@ -11726,7 +11726,7 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:127
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:152
 msgid "Start in VR mode"
 msgstr ""
 
@@ -12188,15 +12188,15 @@ msgstr ""
 msgid "Text table (.csv)"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:765
+#: client/addons/coypu_xr/xr_rig.gd:791
 msgid "Text: large"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:765
+#: client/addons/coypu_xr/xr_rig.gd:791
 msgid "Text: normal"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:765
+#: client/addons/coypu_xr/xr_rig.gd:791
 msgid "Text: very large"
 msgstr ""
 
@@ -12420,7 +12420,7 @@ msgstr ""
 msgid "The button %s, or the menu button, opens and closes this panel. Held, it brings you back to a good position."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:353
+#: client/addons/coypu_xr/xr_rig.gd:367
 msgid "The cab needs a run. Load a run with a trainset on the desktop first."
 msgstr ""
 
@@ -13004,27 +13004,31 @@ msgstr ""
 msgid "The heading of {design} jumps at {at} between two imported elements"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:154
+#: client/addons/coypu_xr/xr_session.gd:170
 msgid "The headset did not answer when the app started. Connect it to this computer, start its streaming if it is wireless, put it on, then restart in VR mode."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:655
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:222
+msgid "The headset does not answer. Check that it is connected, or restart in VR mode."
+msgstr ""
+
+#: client/addons/coypu_xr/xr_rig.gd:681
 msgid "The headset does not see the controllers. Pick them up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:657
+#: client/addons/coypu_xr/xr_rig.gd:683
 msgid "The headset does not see the left controller. Pick it up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:658
+#: client/addons/coypu_xr/xr_rig.gd:684
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:156
+#: client/addons/coypu_xr/xr_session.gd:172
 msgid "The headset is not ready. Put it on and wake it, then try again."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:181
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:220
 msgid "The headset's view"
 msgstr ""
 
@@ -13918,7 +13922,7 @@ msgstr ""
 msgid "The rule's side of {design} lies too close to the next track at {station}: it stands on the other side."
 msgstr ""
 
-#: client/scene/main.gd:1981
+#: client/scene/main.gd:1987
 msgid "The run could not be loaded: %s"
 msgstr ""
 
@@ -14134,7 +14138,7 @@ msgstr ""
 msgid "The structure could not be placed."
 msgstr ""
 
-#: client/scene/main.gd:1145
+#: client/scene/main.gd:1151
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
@@ -14502,7 +14506,7 @@ msgstr ""
 msgid "This computer does not know where it is."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:152
+#: client/addons/coypu_xr/xr_session.gd:168
 msgid "This computer has no OpenXR runtime. Install the headset's software for this computer, set it as the OpenXR runtime in its settings, then press Enter VR again."
 msgstr ""
 
@@ -14608,7 +14612,7 @@ msgstr ""
 msgid "This object is being read again."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:140
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:169
 msgid "This project has no file yet: save it, or it does not come back."
 msgstr ""
 
@@ -15032,11 +15036,11 @@ msgstr ""
 msgid "Turning with the stick"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:767
+#: client/addons/coypu_xr/xr_rig.gd:793
 msgid "Turning: by %s°"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:767
+#: client/addons/coypu_xr/xr_rig.gd:793
 msgid "Turning: smooth"
 msgstr ""
 
@@ -15276,15 +15280,15 @@ msgstr ""
 msgid "VR"
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:127
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:148
 msgid "VR cannot start"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_session.gd:150
+#: client/addons/coypu_xr/xr_session.gd:166
 msgid "VR needs the app started in VR mode. Press Enter VR to start it again so."
 msgstr ""
 
-#: client/addons/coypu_xr/desktop/xr_desktop.gd:138
+#: client/addons/coypu_xr/desktop/xr_desktop.gd:167
 msgid "VR needs the app started in VR mode. The app closes and starts again with this project and this view, and VR begins as soon as the headset is ready.\n\nConnect the headset first, and start its streaming if it is wireless. You are asked about unsaved changes next."
 msgstr ""
 
@@ -16646,11 +16650,11 @@ msgstr ""
 msgid "the rotation"
 msgstr ""
 
-#: client/scene/main.gd:1969
+#: client/scene/main.gd:1975
 msgid "the run could not be read"
 msgstr ""
 
-#: client/scene/main.gd:1956
+#: client/scene/main.gd:1962
 msgid "the run names no alignment or trainset"
 msgstr ""
 

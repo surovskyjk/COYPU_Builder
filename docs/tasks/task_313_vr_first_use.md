@@ -35,4 +35,15 @@ ADR 0026 stands: nothing turns the view but the user, the budgets of its §5 (th
 - **Moving.** The arc is drawn with a ring and an arrow. The reasons are three: too steep, not a place to stand, too far. The train counts as a place where one cannot stand, although the pointing collision has no vehicles: the arc is cut against the boxes of the bound trainset only.
 - **For everyone.** Six choices in the `[xr]` section of the settings, on the welcome, on *Settings*, and in the desktop's Settings (`vr_settings_row.gd`), which also has the switch for the runtime's own models.
 - **From the desktop** (`desktop/`). The app restarts through the engine with `--xr-mode on` and its own new switches `--vr` and `--vr-resume`, because the engine does not list `--xr-mode` to the app. The view goes through a file in the user's folder that is read once. A runtime is looked for in the system's registry, without starting it. A bar above the 3D view has *Recentre* and *Leave VR*, or *Cancel* while the app waits for the headset.
+- **Before the first session** (a repair round after a review by reading):
+  - VR settles once the session is *focused* and the head has been calm for 0.25 s, not at the desk's pose. A leave
+    the runtime caused keeps the mode, the place and the measurement, and VR goes on by itself; the user's own leave
+    keeps nothing. The train stands while the headset is off.
+  - A camera more than 3 m above the ground starts the user on the ground it looked at, or on the track there.
+  - The vignette's angle is counted from each eye (`VIEW`), not from between them.
+  - The panel, its ray and the dot are drawn over everything, and a controller before the panel over the panel.
+  - In VR the 3D view renders on whatever page the desktop shows, with the window minimised, and without the
+    window's vsync, which would hold the frames to the monitor's rate.
+  - A lost session, or 30 s of waiting, offers the restart in the bar. **Y** closes a panel shown by the palm, and
+    **X** hides the labels in the first 20 s too.
 - **Not done here:** the frame times (criterion 3), which are measured on a quiet PC, and the headset itself: how the runtime's own models look and whether its menu button reaches the app are checks of the first session.
