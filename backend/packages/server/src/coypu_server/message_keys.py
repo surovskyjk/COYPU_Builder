@@ -461,6 +461,9 @@ MESSAGES: Final[dict[str, str]] = {
     "drainage.same_station": "'{name}' would start and end at one station of its track",
     "drainage.not_on_one_track": "'{name}' runs beside a track, so both its nodes must stand on that track",
     "drainage.no_points": "a {kind} cannot run through points here: only a straight ditch or channel can",
+    "drainage.no_place": "'{name}' has no place: give a station of a track, or an easting and a northing",
+    "drainage.link_too_long": "'{name}' would be {length:.0f} m long; a link has at most {limit:.0f} m",
+    "drainage.where_on_link": "say where on '{name}' the node goes: a point or a distance from its upper end",
     "drainage.too_many_points": "a link has at most {limit} points",
     "drainage.element_count": "one step adds 1 to {limit} nodes and links",
     "drainage.id_taken": "the id {id} names more than one node",
@@ -639,7 +642,7 @@ MESSAGES: Final[dict[str, str]] = {
         "Save it under another name to keep both."
     ),
     "recovery.file_missing": (
-        "'{name}' was opened with its kept changes, but its file is no longer where it was. "
+        "'{name}' was opened with its kept changes, but its file cannot be found where it was. "
         "Save it to choose a place."
     ),
     "recovery.file_locked": (

@@ -36,6 +36,7 @@ var _blocks: Array = []  # {node, entity_id}
 
 func before_test() -> void:
 	Origin.shift_to(0.0, 0.0, 0.0)
+	Session._sources.clear()
 	_viewport = SubViewport.new()
 	add_child(_viewport)
 	_world = Node3D.new()

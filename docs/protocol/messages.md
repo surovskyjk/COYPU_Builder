@@ -1001,7 +1001,9 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drainage.element_count` | `limit` | `one step adds 1 to {limit} nodes and links` |
 | `drainage.id_taken` | `id` | `the id {id} names more than one node` |
 | `drainage.level_needs_track` | `level` | `the level '{level}' needs a node on a track` |
+| `drainage.link_too_long` | `name`, `length`, `limit` | `'{name}' would be {length:.0f} m long; a link has at most {limit:.0f} m` |
 | `drainage.no_ground` | — | `no ground is known at the point to measure its depth from: put it beside a track` |
+| `drainage.no_place` | `name` | `'{name}' has no place: give a station of a track, or an easting and a northing` |
 | `drainage.no_points` | `kind` | `a {kind} cannot run through points here: only a straight ditch or channel can` |
 | `drainage.no_section_ditch` | `track` | `the sections of '{track}' have no ditch` |
 | `drainage.no_track` | `id` | `the active variant has no design with the id {id}` |
@@ -1018,6 +1020,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `drainage.unknown_culvert` | `id` | `the active variant has no culvert with the id {id}` |
 | `drainage.unknown_node` | `id` | `there is no drainage node with the id {id}` |
 | `drainage.unknown_part` | `ref` | `there is no drainage part '{ref}'` |
+| `drainage.where_on_link` | `name` | `say where on '{name}' the node goes: a point or a distance from its upper end` |
 | `drainage.wrong_part` | `kind`, `part`, `form` | `a {kind} cannot take the part '{part}', which is a {form}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
@@ -1204,7 +1207,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recovery.app_only` | — | `Only the app itself may use its recovery copies or close its project.` |
 | `recovery.file_changed` | `name` | `'{name}' was opened with its kept changes, but its file has changed since. Save it under another name to keep both.` |
 | `recovery.file_locked` | `name` | `'{name}' was opened with its kept changes, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.` |
-| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.` |
+| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.` |
 | `recovery.gone` | — | `The kept changes are no longer there.` |
 | `recovery.not_deleted` | — | `The kept changes could not be deleted: another program holds them.` |
 | `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |

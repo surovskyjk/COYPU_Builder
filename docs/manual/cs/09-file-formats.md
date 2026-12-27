@@ -30,8 +30,8 @@ Tato kapitola uvádí soubory, které COYPU Builder čte a zapisuje.
 | `.xlsx` | Výměry a náklady | COYPU Builder | — | **Exportovat…** ([kapitola 24](24-quantities-and-cost.md#export-sestavy)) |
 | `.bcf`, `.bcfzip` | Připomínky | software BIM, COYPU Builder | **Importovat BCF…** | **Exportovat BCF…** ([kapitola 27](27-review-topics.md)) |
 | `.yaml`, `.yml`; složka nebo `.zip` s nimi | Definice: balíčky pravidel, řezy, rodiny, položky, šablony, ceníky; katalogové balíčky | vy | příkaz pro import daného druhu, **Importovat balíček…** ([kapitola 33](33-catalogue-packs.md)) | — |
-| `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Exportovat obálku…**, `envelope` |
-| `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | Obálka koridoru jako Shapefile | COYPU Builder | `cuzk --envelope` | **Exportovat obálku…**, `envelope` |
+| `.geojson`, `.json` | Obálka koridoru | COYPU Builder | `cuzk --envelope` | **Export obálky…**, `envelope` |
+| `.shp` (+ `.shx`, `.dbf`, `.prj`, `.cpg`) | Obálka koridoru jako Shapefile | COYPU Builder | `cuzk --envelope` | **Export obálky…**, `envelope` |
 | `cuzk_manifest.json` | Seznam stažených mapových listů ČÚZK s kontrolními součty | `cuzk download` | `cuzk download` | `cuzk download` |
 | `settings.cfg` | Nastavení klienta | COYPU Builder | při spuštění | při změně nastavení |
 | `config.toml` | Konfigurace backendu (nepovinná) | vy | při spuštění backendu | — |

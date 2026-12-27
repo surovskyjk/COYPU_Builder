@@ -142,6 +142,7 @@ stavebního objektu se průběžně zkontroluje úsek, na kterém objekty stály
 
 V seznamu vad **Přejít** (nebo `Enter`) u vady objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
 první ze svých dvou objektů. V pohledu je taková vada kulatá značka u objektu.
+U vady odvodnění nebo kabelu vybere trubku, příkop, šachtu nebo kabel a ukáže je.
 
 ## Traťová rychlost návrhu
 

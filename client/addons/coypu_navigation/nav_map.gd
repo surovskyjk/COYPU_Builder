@@ -68,6 +68,7 @@ var _angle := 0.0
 var _anchor := Vector2.ZERO  # what the ground was drawn around
 var _drawn_mpp := 0.0
 var _tiles: Array[Vector3i] = []
+var _credit := ""
 var _trains: Array[Dictionary] = []
 var _shown_key := []
 var _pressed_at := Vector2.INF
@@ -164,9 +165,14 @@ func plan_of(px: Vector2) -> Vector2:
 	return Vector2(_centre[0] + off.x, _centre[1] + off.y)
 
 
-## Whose imagery is shown, for the line under the map; empty without imagery.
+## Whose imagery is shown, for the line under the map; empty without imagery. It is made as the ground is drawn, so reading it costs nothing.
 func attribution() -> String:
-	return _imagery.attribution(_tiles) if _imagery != null else ""
+	return _credit
+
+
+## Whether every tile of imagery the map shows has come: the captures wait for it.
+func is_ground_whole() -> bool:
+	return _tiles.all(func(key: Vector3i) -> bool: return _imagery.texture(key) != null)
 
 
 ## How often the ground was drawn: the tests count it.
@@ -250,6 +256,7 @@ func _draw_ground() -> void:
 	var reach := half * 1.7
 	_ground.draw_rect(Rect2(-Vector2.ONE * reach / mpp, Vector2.ONE * 2.0 * reach / mpp), paint["ground"])
 	var shown := _draw_imagery(half, mpp)
+	_credit = _imagery.attribution(_tiles) if _imagery != null else ""
 	if not shown:
 		_draw_grid(reach, mpp, paint["grid"])
 	if _model == null:

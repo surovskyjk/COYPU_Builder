@@ -96,6 +96,16 @@ func _advance(frames: int) -> void:
 		_rig().advance(_DT)
 
 
+## Goes on until all of the model shows. Without shaders made ahead, as at a cold start, the table takes more than one frame to open.
+func _until_open() -> void:
+	_advance(1)
+	for frame in 300:
+		if not _table().cut().is_opening():
+			break
+		_advance(1)
+	assert_bool(_table().cut().is_opening()).append_failure_message("the table never opened").is_false()
+
+
 ## Whether the table shows `node`: neither hidden as a node beyond the footprint, nor in the renderer by the cut.
 func _shows(node: Node3D) -> bool:
 	return node.visible and not _table().cut().is_off(node.get_child(0))
@@ -107,7 +117,7 @@ func test_the_model_ends_at_the_edge_and_the_switch_acts_at_once() -> void:
 	var off := _box(350.0, 350.0, 10.0)  # inside the footprint of whole tiles, off the table
 	var far := _box(3000.0, 0.0, 10.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
-	_advance(1)
+	_until_open()
 	assert_bool(_table().is_cut()).is_true()
 	assert_float(_table().model_radius()).is_equal_approx(Vector2(1.2, 0.8).length() * 250.0, 1e-6)
 	assert_bool(_shows(on)).is_true()
@@ -136,7 +146,7 @@ func test_a_shorter_drawing_distance_ends_the_model_in_a_circle() -> void:
 	_rig().set_mode(XrRig.Mode.TABLE)
 	_table().set_denominator(_rig(), 5000.0)
 	DrawDistance.use(DrawDistance.TABLE, 20000.0)
-	_advance(1)
+	_until_open()
 	assert_bool(_shows(beyond)).is_true()
 	DrawDistance.use(DrawDistance.TABLE, 1500.0)
 	_advance(1)
@@ -219,9 +229,66 @@ func test_the_panel_changes_the_distance_the_scale_and_the_edge() -> void:
 	assert_int(_settings.draw_distance_m(DrawDistance.TABLE)).is_equal(DrawDistance.NEAR_M)
 	assert_str(ui.button("LookDistance").text).contains("1.5")
 	_rig().set_mode(XrRig.Mode.WALK)
-	assert_str(ui.button("LookDistance").text).contains("5")
+	assert_str(ui.button("LookDistance").text).contains("20")
 	ui.button("LookDistance").pressed.emit()
-	assert_int(_settings.draw_distance_m(DrawDistance.WALK)).is_equal(DrawDistance.FULL_M)
+	assert_int(_settings.draw_distance_m(DrawDistance.WALK)).is_equal(DrawDistance.NEAR_M)
+
+
+## Opening the table on a long line never stops the picture: no frame of it takes long, the view is covered until the model shows whole, and
+## then it clears.
+func test_no_frame_of_the_opening_is_long() -> void:
+	for index in 3000:
+		_box(-600.0 + 40.0 * (index % 30), -1800.0 + 36.0 * floorf(index / 30.0), 8.0)
+	var many := Node3D.new()  # an object of many drawn nodes
+	_world.add_child(many)
+	Origin.place(many, PackedFloat64Array(_FOCUS))
+	for index in 1200:
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = BoxMesh.new()
+		drawn.position = Vector3(0.05 * index, 0.0, 0.0)
+		many.add_child(drawn)
+	var start := Time.get_ticks_usec()
+	_rig().set_mode(XrRig.Mode.TABLE)
+	var samples: Array[float] = [(Time.get_ticks_usec() - start) / 1000.0]
+	assert_bool(_table().cut().is_opening()).is_true()
+	while _table().cut().is_opening() and samples.size() < 1000:
+		assert_float(_rig().fade()).append_failure_message("the model is not seen uncut").is_equal(1.0)
+		start = Time.get_ticks_usec()
+		_advance(1)
+		samples.append((Time.get_ticks_usec() - start) / 1000.0)
+	_advance(20)
+	assert_float(_rig().fade()).is_equal(0.0)
+	var longest: float = samples.max()
+	print("opening of 4200 drawn nodes: %d frames, the first %.1f ms, the longest %.1f ms" % [samples.size(), samples[0], longest])
+	assert_float(longest).is_less(TimingBudget.scaled(self, 40.0))
+	assert_int(_table().hidden_count()).is_greater(1000)
+
+
+## The table's box is there, hidden, before the table is opened, so that the renderer has compiled for it.
+func test_the_box_is_made_ahead_and_hidden() -> void:
+	assert_object(_table().table_node()).is_null()
+	_advance(1)
+	assert_object(_table().table_node()).is_not_null()
+	assert_bool(_table().table_node().visible).is_false()
+	_rig().set_mode(XrRig.Mode.TABLE)
+	assert_bool(_table().table_node().visible).is_true()
+
+
+## Leaving while the table opens, or switching the edge off, leaves nothing black.
+func test_leaving_while_the_table_opens_clears_the_view() -> void:
+	for index in 1500:
+		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(1.0)
+	_rig().set_mode(XrRig.Mode.NONE)
+	assert_float(_rig().fade()).is_equal(0.0)
+	_rig().set_mode(XrRig.Mode.TABLE)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(1.0)
+	_settings.set_xr_flag(&"table_edge", false)
+	_advance(1)
+	assert_float(_rig().fade()).is_equal(0.0)
 
 
 ## The main thread's part of the cut stays small with as many parts as a long line has, while the model moves.
@@ -229,13 +296,38 @@ func test_the_cut_of_many_parts_is_cheap() -> void:
 	for index in 1500:
 		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
+	for frame in 1000:
+		if not _table().cut().is_opening():
+			break
+		_advance(1)
+	assert_bool(_table().cut().is_opening()).is_false()
+	_time_the_cut("at 1 : 500, where many cross the edge", 10)
+	_table().set_denominator(_rig(), 5000.0)
 	_advance(2)
+	_time_the_cut("at 1 : 5000, where all show", 1)
+
+
+## Times the cut in frames in which the model moves; its parts cross the edge so that the count of the hidden ones has at least
+## `states` values.
+func _time_the_cut(what: String, states: int) -> void:
 	var samples: Array[float] = []
-	for frame in 120:
-		_table().gesture().focus[0] += 2.0
+	var applied: Array[float] = []
+	var hidden := {}
+	for frame in 240:
+		_table().gesture().focus[0] += (2.0 if frame < 120 else -2.0) * _table().denominator() / 500.0
+		_table().gesture().yaw += 0.004
+		var before := _world.transform
+		var start := Time.get_ticks_usec()
+		_table().apply(_rig())
 		var from := Time.get_ticks_usec()
 		_table().refresh_shown(_rig(), _DT)
 		samples.append((Time.get_ticks_usec() - from) / 1000.0)
+		applied.append((from - start) / 1000.0)
+		assert_bool(_world.transform == before).append_failure_message("the model moves in every frame that is timed").is_false()
+		hidden[_table().hidden_count()] = true
+	assert_int(hidden.size()).append_failure_message("parts cross the edge while the model moves").is_greater_equal(states)
 	samples.sort()
-	print("cut of 1500 parts: median %.2f ms, p90 %.2f ms" % [samples[60], samples[108]])
-	TimingBudget.assert_within_budget(self, samples, 1.5, "a frame of the cut of 1500 parts")
+	applied.sort()
+	print("cut of 1500 parts " + what + ", the model moving: median %.2f ms, p90 %.2f ms, longest %.2f ms; the move itself %.2f ms" % [
+			samples[120], samples[216], samples[-1], applied[120]])
+	TimingBudget.assert_within_budget(self, samples, 1.5, "a frame of the cut of 1500 parts " + what)

@@ -1,9 +1,10 @@
 class_name NavigationCapture
 extends RefCounted
 ## The pictures of the map and the live figures (T-328, scenarios `navigation_1280` and its Czech twin): on the desktop in every view and both
-## styles, with the figures of the train and of a place, turned with the view, and hidden; and in VR, through [MockXRInterface].
+## styles, with the figures of the train and of a place, turned with the view, and hidden, in the cab folded, opened and with an old run; and in VR, through [MockXRInterface].
 
 const CHECK := "navigation"
+const MAP_WAIT_MS := 8000
 
 var _driver: CaptureDriver
 var _main: Node
@@ -30,12 +31,19 @@ func run(block: Dictionary) -> void:
 	var map := _wiring.card().map()
 	map.set_width_m(float(block["width_m"]))
 	for preset: StringName in [&"engineering", &"sandbox"]:
+		cameras.set_mode(CameraManager.Mode.ORBIT)  # the cab is entered in the style, as its first look depends on the panels
 		_shell.apply_preset(preset)
 		_wiring.navigation().set_turning(preset == &"sandbox")
 		cameras.set_mode(CameraManager.Mode.CAB)
 		await _shot("navigation_cab_%s" % preset)
-		_check_figures("navigation_cab_%s" % preset, true)
+		_wiring.card().open()
+		await _shot("navigation_cab_open_%s" % preset)
+		_check_figures("navigation_cab_open_%s" % preset, true)
+		_wiring.card().close()
+	cameras.set_mode(CameraManager.Mode.ORBIT)
 	_shell.apply_preset(&"engineering")
+	cameras.set_mode(CameraManager.Mode.CAB)
+	await _shot_stale()
 	_wiring.navigation().set_turning(false)
 	map.set_width_m(4000.0)
 	cameras.set_mode(CameraManager.Mode.ORBIT)
@@ -106,11 +114,32 @@ func _run_vr(block: Dictionary) -> void:
 	MockXRInterface.unregister()
 
 
+## The desk while its run is older than the project.
+func _shot_stale() -> void:
+	var summary := DrivenLine.summary_of(_main.playback().run_table().run_id())
+	var before: Variant = summary.get("stale", false)
+	summary["stale"] = true
+	await _shot("navigation_cab_stale")
+	summary["stale"] = before
+
+
 func _shot(shot: String) -> void:
 	await _driver._frames(10)
 	await _driver._wait_settled(shot)
 	await _driver._frames(20)
+	await _wait_for_the_map(shot)
 	await _driver._shot_png(shot, CHECK)
+
+
+## The map's own aerial photo comes a moment after the map has moved.
+func _wait_for_the_map(shot: String) -> void:
+	var map := _wiring.card().map()
+	var until := Time.get_ticks_msec() + MAP_WAIT_MS
+	while _wiring.card().is_open() and not map.is_ground_whole() and Time.get_ticks_msec() < until:
+		await _driver.get_tree().process_frame
+	if _wiring.card().is_open():
+		await _driver._frames(3)
+		_driver._record_check(CHECK, shot, map.is_ground_whole(), {"aerial photo of the map": map.is_ground_whole()})
 
 
 ## The card is open and in the view, and its figures are those of the train or of a place.

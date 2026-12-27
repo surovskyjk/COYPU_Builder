@@ -684,7 +684,8 @@ func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 
 # --- T-328 ---
 
-## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`).
+## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`), and
+## how far under the top it stands where it takes the upper right corner instead (`from_top() -> float`, else negative).
 var _corner_card: Control
 
 
@@ -700,12 +701,24 @@ func set_corner_card(card: Control) -> void:
 func place_corner_card() -> void:
 	if _corner_card == null or _view_container == null:
 		return
-	var free := largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false)).grow(-FLOAT_MARGIN)
-	var wanted: Vector2 = _corner_card.call(&"fit_in", free.size) if _chrome_visible and _world_shown() else Vector2.ZERO
+	var wanted: Vector2 = _corner_card.call(&"fit_in", corner_room().size) if _chrome_visible and _world_shown() else Vector2.ZERO
 	_corner_card.visible = wanted != Vector2.ZERO
 	if _corner_card.visible:
-		var corner := _view_container.global_position - _floating_layer.global_position + free.end
-		_set_rect(_corner_card, Rect2((corner - wanted).round(), wanted))
+		var at := corner_rect(wanted)
+		_set_rect(_corner_card, Rect2(at.position - _floating_layer.global_position, wanted))
+
+
+## The free part of the 3D view the corner card may take, in the view's own pixels.
+func corner_room() -> Rect2:
+	return largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false)).grow(-FLOAT_MARGIN)
+
+
+## Where a corner card of `wanted` pixels stands, in window pixels.
+func corner_rect(wanted: Vector2) -> Rect2:
+	var room := corner_room()
+	var top: float = _corner_card.call(&"from_top")
+	var at := Vector2(room.end.x - wanted.x, room.position.y + top if top >= 0.0 else room.end.y - wanted.y)
+	return Rect2((_view_container.global_position + at).round(), wanted)
 
 # --- end T-328 ---
 

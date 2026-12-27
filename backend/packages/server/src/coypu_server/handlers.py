@@ -843,24 +843,58 @@ def note_for_recovery(session: Session, project: ProjectState) -> None:
     position = project.saved_position
     if position is None and not project.recovered:  # what an open read differently is not the user's work
         position = (project.history_cursor, project.cursor_revision)
-    recovery.note_session(project.store.root, project.name, project.path, position, project.links_from)
+    project.recovery_note, project.recovery_noted = recovery.note_session(
+        project.store.root, project.name, project.path, position, project.links_from
+    )
 
 
-def keep_and_release(project: ProjectState | None) -> str | None:
-    """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
-    recovery folder, then the project is released. Work that cannot be moved now stays in its store for the
-    next start. Returns the id of the copy that was made, or None. Never raises."""
-    if project is None:
-        return None
-    release_working(project)  # the log is in the file, and nothing holds the file open
-    kept = None
+def renew_note(project: ProjectState) -> None:
+    """Before a change of the project, and before its end: the store holds the session's note (T-326). One
+    that could not be written is tried again. A stale working copy holds a change without a history entry, so
+    the note then says that no file holds the project's state, whatever the position. Never raises."""
+    note = project.recovery_note
+    if note is None or project.store is None:
+        return
+    if project.working_copy_stale and project.dirty and note.position is not None:
+        project.recovery_note = note = replace(note, position=None)
+        project.recovery_noted = False
+    if not project.recovery_noted:
+        project.recovery_noted = recovery.write_note(project.store.root, note)
+
+
+def forget_recovery(project: ProjectState) -> None:
+    """The user has decided about the project's changes: nothing of it is kept (T-326)."""
+    project.recovery_note = None
     if project.store is not None:
-        kept = recovery.keep_if_unsaved(project.store.root)
-        if recovery.has_note(project.store.root):
+        recovery.forget_session(project.store.root)
+
+
+def keep_and_release(project: ProjectState | None) -> recovery.Outcome:
+    """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
+    recovery folder, then the project is released. A stale working copy is written from memory first. Work
+    that cannot be moved stays in its store, which is never discarded with it. Never raises."""
+    if project is None:
+        return recovery.Outcome()
+    renew_note(project)
+    if project.recovery_note is not None and project.working_copy_stale and project.working is not None:
+        try:
+            commands.flush_working(project.working, _snapshot(project))
+            project.working_copy_stale = False
+        except Exception as exc:  # the copy then holds everything but the change that failed
+            log.warning("the last change is not in the recovery copy: %s", type(exc).__name__)
+    release_working(project)  # the log is in the file, and nothing holds the file open
+    outcome = recovery.Outcome()
+    note = project.recovery_note
+    if project.store is not None and note is not None:
+        outcome = recovery.keep_if_unsaved(project.store.root, note)
+        unsaved = note.position != (project.history_cursor, project.cursor_revision)
+        if unsaved and outcome == recovery.Outcome():  # the working copy itself is gone
+            outcome = recovery.Outcome(unkept=recovery.LOST)
+        if outcome.unkept:
             project.store.leave()
             project.store = None
     release_project(project)
-    return kept
+    return outcome
 
 
 def _replace_project(session: Session, project: ProjectState, pinned: tuple[ImportOutcome, ...] = ()) -> None:
@@ -1215,7 +1249,9 @@ def _scrubbed(project: ProjectState, exc: BaseException) -> str:
 
 async def settle_working(session: Session, project: ProjectState) -> None:
     """Before a write, command, undo, redo or save: a stale working copy is written in full from memory, so it
-    holds what the session shows (T-166 B1, item A1). A failure raises, and the copy stays stale."""
+    holds what the session shows (T-166 B1, item A1). A failure raises, and the copy stays stale. The note
+    for a recovery copy is written again if it is not there (T-326)."""
+    renew_note(project)
     if not project.working_copy_stale or project.working is None:
         return
     try:
@@ -5972,6 +6008,12 @@ def handle_run_list(session: Session, params: dict[str, Any] | None) -> HandlerR
     return msgspec.to_builtins(RunListResult(runs=run_summaries(project))), {}
 
 
+CANT_OF_TRACK = "track"
+CANT_OF_DESIGN = "design"
+CANT_NONE = "none"
+"""The cant a run's cant deficiency is worked out with (T-328), `run.get`'s `cant_source`."""
+
+
 def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """An imported or a computed run, baked the same way (T-170 B2)."""
     project = _require_project(session)
@@ -5985,6 +6027,8 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         run = entry.run
         alignment_id = entry.alignment_id
         stale = _run_stale(project, entry)
+        computed = None
+        tier = project.engine_sources.run_identities.get(req.run_id, (None, None))[0]
     else:
         found = computed_runs.computed_run(project, req.run_id)
         if found is None:
@@ -5994,6 +6038,7 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         stale = computed_runs.is_stale(project, computed)
         origin = computed_runs.COMPUTED_ORIGIN
         revision = computed.revision
+        tier = computed.tier(computed.run_ids.index(req.run_id))
 
     table = bake_run_table(run, dt=req.dt)
     blobs: dict[str, np.ndarray] = {
@@ -6011,8 +6056,20 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         track = _alignment_of(project, alignment_id) if alignment_id is not None else None
     except ProtocolError:
         track = None  # the run outlived its alignment
+    cant_source = cant_tier = None
     if track is not None:
-        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed).astype(np.float32)
+        cant = None
+        cant_source = CANT_OF_TRACK
+        if not np.any(track.cant.cant_mm):
+            design = computed_runs.designed_cant(project, alignment_id, tier, computed)
+            cant_source = CANT_NONE
+            if design is not None:
+                cant = np.interp(table.station, design.station_m, np.abs(design.cant_mm))
+                blobs["cant"] = cant.astype(np.float32)
+                cant_source, cant_tier = CANT_OF_DESIGN, design.tier
+        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed, cant).astype(
+            np.float32
+        )
 
     result = RunGetResult(
         run_id=req.run_id,
@@ -6024,6 +6081,8 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         stale=stale,
         origin=origin,
         revision=revision,
+        cant_source=cant_source,
+        cant_tier=cant_tier,
     )
     return msgspec.to_builtins(result), blobs
 

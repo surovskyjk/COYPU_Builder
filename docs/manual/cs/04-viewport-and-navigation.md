@@ -45,7 +45,7 @@ Karta **Domů**:
 | **Soubor** | **Zabalit projekt…** | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
 | **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
 | **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
-| **Koridor** | **Exportovat obálku…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
+| **Koridor** | **Export obálky…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
 | **Zobrazení** | **Orbit**, **U trati**, **Kabina**, **Čelo** | `1`, `2`, `3`, `4` | [Čtyři kamery](#čtyři-kamery) |
 | **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
 | **Zobrazení** | **Hranice zdrojů** | `B` | [Kapitola 6](06-terrain-and-imagery.md#hranice-zdrojů) |
@@ -127,8 +127,10 @@ trati.
 
 Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trolejbusy, autobusy a služební automobily mají
 každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
-v obloucích vidět převýšení. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
-uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu.
+v obloucích vidět převýšení. Čelní vozidlo bez kabiny, například osobní nebo nákladní vůz, místo řidiče nemá:
+z jeho čela pak vidíte trať bez vlaku. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
+uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu. Ve stylu Sandbox, kde se časová osa vznáší nad pohledem,
+se díváte o něco víc dolů, aby klávesy na pultu zůstaly nad ní.
 
 ![Kabina: kolej za čelním sklem, pult s ukazateli, displej řidiče, seznam zastávek a pět kláves](../img/04-cab.png)
 
@@ -139,8 +141,14 @@ uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled d
 - pás příštích 4 km se sklony, se změnami dovolené rychlosti a se zastávkami;
 - staničení, sklon a čas jízdy, nebo čas plánu, když se přehrává provozní plán.
 
-Dovolená rychlost je tu jen tehdy, když jsou pro návrh, na kterém se jízda počítala, vypočteny rychlosti pro stejné
-rychlostní pásmo a od té doby se nic nezměnilo. Jinak displej napíše, že žádná není. Ukazatele měří tažnou a brzdnou
+Když změníte kolej, platí sklony hned pro kolej, jaká je teď, stejně jako na [kartě s mapou](#mapa-a-údaje-o-trati). Rychlost,
+zastávky a čas jsou dál z načtené jízdy a nad ciferníkem je nápis **Zastaralá jízda**.
+
+Dovolená rychlost je rychlost koleje: ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)) pro stupeň
+nedostatku převýšení, se kterým je jízda vedena, a nikdy není vyšší než traťová rychlost návrhu. Neznamená to,
+že se s ní jízda počítala: jízda načtená odjinud může být rychlejší. Ciferník
+proto označí příliš vysokou rychlost oranžově jen u jízdy, kterou Builder spočítal pro návrh v jeho současné podobě. Neaktuální jízda dovolenou rychlost nemá
+a nemá ji ani jízda, pro jejíž stupeň nejsou rychlosti spočítané; displej to pak napíše. Ukazatele měří tažnou a brzdnou
 sílu, pokud ji jízda má, a zrychlení. Displej je ilustrace toho, co řidič vidí. Není to certifikovaný displej
 a nedokládá, co by ukázal skutečný.
 
@@ -260,7 +268,7 @@ jména.
 ![3D pohled se štítky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
 
 - Štítky se nikdy nepřekrývají. Zůstane ten důležitější a bližší, další se objeví, když se přiblížíte. Štítek
-  zmizí, když jeho místo zakryje terén.
+  zmizí, když jeho místo zakryje terén. V kabině žádný štítek neleží přes pult ani přes stěny.
 - V panelu **Vrstvy** skryje oko u **Štítky** všechny, oko u řádku pod ním jeden druh, například
   **Kilometry**.
 - Kliknutím na štítek vyberete to, co pojmenovává. Dvojklikem pohled přesunete k danému místu.
@@ -279,7 +287,11 @@ Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní ú
 Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
 nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
 místa. Když v pohledu kreslíte, umisťujete nebo měříte, karta se složí do svého tlačítka a nechá vám celý pohled; vrátí se,
-až nástroj skončí.
+až nástroj skončí. Složí se také, když se karta výuky jinam nevejde.
+
+V [kabině](#kabina-3) stojí karta v pravém horním rohu, nad pultem a stranou od středu pohledu. Když je na to pohled malý, například
+v okně 1280 × 800, složí se do svého tlačítka. Otevřete ji klávesou `N` nebo tlačítkem a v kabině zůstane otevřená, dokud ji
+nezavřete. Mimo kabinu je karta zase taková, jakou jste ji tam nechali.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 
@@ -299,19 +311,29 @@ dole na kartě.
 
 Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
 příští zastávka se vzdáleností a časem. Tlačítkem se seznamem vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
-souřadnice. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
+souřadnice. Vzdálenosti od 100 m se zaokrouhlují na desítky metrů, stejně jako na displeji řidiče. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
 
 Ve stejné nabídce určíte, čí údaje to jsou. **Automaticky** ukazuje údaje vlaku, dokud pohled jede s vlakem nebo ho
 sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vlak** a **Mé místo** zůstanou u jednoho z nich.
 
 - Sklon u vlaku je kladný do stoupání ve směru jízdy a vlevo a vpravo je z pohledu strojvedoucího. U místa
   platí obojí ve směru rostoucího staničení.
-- Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a podle vztažné délky převýšení dané koleje.
-  Přebytek převýšení je tak i nadepsaný. Když změníte oblouky nebo převýšení koleje, objeví se údaj znovu, až jízdu znovu načtete: vyberte jinou jízdu a pak zase tuto.
+- Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a převýšení dané koleje.
+  Přebytek převýšení je tak i nadepsaný. V některých souborech kolej žádné převýšení nemá. Pro takovou kolej Builder použije
+  převýšení navržené pro rychlostní stupeň jízdy, pokud jsou rychlosti [spočítané](05-kinematic-playback.md#pás-rychlosti-v-profilu)
+  a aktuální: převýšení je pak nadepsané **Návrh převýšení** a vedle hodnoty stojí stupeň, u nedostatku je uvedeno
+  **(návrh I150)**. Když takový návrh není, je u nedostatku uvedeno **(bez převýšení)** a hodnota odpovídá jízdě po koleji bez převýšení.
+- Když změníte kolej, platí oblouk, převýšení, sklon, výška a souřadnice hned pro kolej, jaká je teď. Rychlost, zrychlení
+  a zastávky jsou dál z načtené jízdy, proto je v nadpisu **Vlak (zastaralá jízda)**. Po změně oblouků nebo převýšení je u nedostatku
+  převýšení pomlčka, dokud jízdu znovu nenačtete: vyberte jinou jízdu a pak zase tuto, nebo jízdy znovu vypočítejte.
+- Na konci jízdy vlak dál stojí ve své poslední zastávce a karta to uvádí.
 - Dovolená rychlost je ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)), a nikdy není vyšší
-  než traťová rychlost návrhu.
+  než traťová rychlost návrhu. U vlaku platí pro stupeň jeho jízdy, stejně jako na displeji řidiče, a neznamená to, že se s ní jízda počítala.
+  U místa platí pro stupeň I100, ať se přehrává kterákoli jízda.
 - Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
-  dovolenou rychlost.
+  dovolenou rychlost, stejně jako neaktuální jízda.
+- Staničení je vzdálenost podél koleje od její počáteční hodnoty. Kde se kilometráž trati mění skokem, výkresy skok
+  respektují, tento údaj ne.
 
 ## Nastavení
 
@@ -327,7 +349,7 @@ okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 | **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
 | **Vyhlazování hran** | **Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |
 | **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
-| **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
+| **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). Zapsaná vzdálenost platí, až stisknete **Enter** nebo pole opustíte. | **Daleký** |
 | **Datum pro pravidla** | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
 | **Meze diagnostiky** | **Největší převýšení (mm)**, **Nejmenší poloměr (m)** a **Největší sklon (‰)** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
 
@@ -359,7 +381,7 @@ slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 Dohled určuje, jak daleko se kreslí krajina, kolej a objekty. Na jeho konci krajina zmizí v oparu, který má barvu
 obzoru, takže nikde není ostrá hrana. Ve 3D pohledu se vzdálenost počítá od místa, na které se díváte, ať pohled
 oddálíte jakkoli; v kabině a při chůzi se počítá od vašich očí. Kamera **U trati** se řídí dohledem pro **Chůzi**.
-Půdorys se kreslí vždy celý.
+Půdorys se kreslí vždy celý. Výchozí je všude **Daleký**.
 
 S kratším dohledem se načte méně krajiny, stačí méně paměti a kreslení je rychlejší. Pokud se obraz na ploše nebo v
 brýlích trhá, zkuste nejdřív **Střední** nebo **Blízký**. Kabely, názvy, stromy a budovy, které končí dřív než

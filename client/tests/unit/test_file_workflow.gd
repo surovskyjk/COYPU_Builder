@@ -587,8 +587,19 @@ func test_confirm_close_discard_is_allowed_and_cancel_is_not() -> void:
 	_next_answer = &"cancel"
 	assert_bool(await files.confirm_close()).is_false()
 	assert_bool(files.is_busy()).is_false()
-	assert_array(_methods).is_equal(["project.close"])  # Don't save: the backend keeps no copy (T-326)
-	assert_bool(_params[0]["keep"]).is_false()
+	assert_array(_methods).is_empty()
+
+
+## The project is let go before the backend is stopped, whatever was asked (T-326): Don't save keeps nothing, and a change that came
+## while nothing was unsaved here is kept.
+func test_leaving_lets_the_project_go() -> void:
+	var files := _files()
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	_set_project(false, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	assert_array(_methods).is_equal(["project.close", "project.close"])
+	assert_array(_params.map(func(given: Dictionary) -> bool: return given["keep"])).is_equal([false, true])
 
 
 func test_confirm_close_saves_a_dirty_project_and_is_allowed_after_a_good_save() -> void:
@@ -726,9 +737,11 @@ func test_a_cancelled_close_request_neither_quits_nor_shuts_the_backend() -> voi
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(0)
 	assert_int(Backend.state()).is_equal(before)
+	assert_array(_methods).is_empty()
 	shell.project_files().set_prompt_override(func(_name: String) -> StringName: return &"discard")
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(1)
+	assert_array(_methods).is_equal(["project.close"])
 	main.free()
 
 
@@ -1028,6 +1041,74 @@ func test_only_the_work_just_left_opens_by_itself() -> void:
 	assert_bool(await files.open_left_work("", _KEPT["recovery_id"])).is_true()
 	assert_int(_reloads).is_equal(0)
 	assert_str(Session.project_id()).is_equal("p-1")
+
+
+## What the end of a project says, as the next start is told it (`--vr-left-work`): a copy that failed is not "nothing was unsaved".
+func test_the_end_of_a_project_says_what_became_of_the_work() -> void:
+	var files := _files()
+	_set_project(true, _ABSOLUTE_PROJECT)
+	_replies["project.close"] = _envelope("res", {"kept": true, "recovery_id": _KEPT["recovery_id"], "unkept": ""})
+	assert_str(await files.close_project(true)).is_equal(_KEPT["recovery_id"])
+	for unkept: String in [ProjectFiles.WORK_WAITS, ProjectFiles.WORK_LOST]:
+		_replies["project.close"] = _envelope("res", {"kept": false, "recovery_id": "", "unkept": unkept})
+		assert_str(await files.close_project(true)).is_equal(unkept)
+	_replies["project.close"] = _envelope("res", {"kept": false, "recovery_id": ""})
+	assert_str(await files.close_project(true)).is_equal(ProjectFiles.NO_COPY)
+	_set_project(false, null)
+	assert_str(await files.close_project(true)).is_equal(ProjectFiles.NEW_PROJECT)
+	Session.set_project_info({})
+	assert_str(await files.close_project(true)).is_equal(ProjectFiles.NO_COPY)
+	_replies["project.close"] = _failed("E_TIMEOUT")
+	assert_str(await files.close_project(true)).is_empty()
+
+
+## The start that takes over claims that the project is as it was only when it is.
+func test_the_take_over_says_when_work_is_missing() -> void:
+	const COPY_ID := "0123456789abcdef0123456789abcdef"
+	const WAITS := "They are offered at the next start."
+	const SAME := "The project is as it was."
+	for row: Array in [
+			[COPY_ID, true, false, true, SAME], [COPY_ID, false, false, true, WAITS],
+			["none", false, false, true, SAME], ["none", false, false, false, "started again on the desktop."],
+			["new", false, false, false, "had no changes yet, so it was not kept."],
+			["waiting", false, true, true, WAITS], ["waiting", true, false, true, SAME],
+			["lost", false, false, true, "The unsaved changes could not be kept."], ["lost", false, true, true, WAITS],
+			["", false, false, true, SAME], ["", false, true, true, WAITS], ["", false, false, false, "started again on the desktop."]]:
+		assert_str(ProjectFiles.taken_over_text(row[0], row[1], row[2], row[3])).append_failure_message(str(row)).ends_with(row[4])
+	EventBus.status_message.connect(_record_status)
+	for said: Array in [["", {"copies": [], "waiting": 1}, true], [ProjectFiles.WORK_WAITS, {"copies": []}, true],
+			["", {"copies": []}, false], [ProjectFiles.NO_COPY, {}, false]]:
+		var files := _files()
+		_set_project(false, _ABSOLUTE_PROJECT)
+		_replies["recovery.list"] = _envelope("res", said[1])
+		files.tell_taken_over(said[0], await files.open_left_work(_ABSOLUTE_PROJECT, said[0]))
+		assert_bool(files.failure_dialog().visible).append_failure_message(str(said)).is_equal(said[2])
+		assert_str(_statuses[-1]).ends_with(WAITS if said[2] else SAME)
+		files.dismiss_failure()
+
+
+## The start that takes over has used up the offer: an older copy never comes over the project the user opens next.
+func test_a_take_over_offers_no_older_copy_later() -> void:
+	for left: String in [ProjectFiles.NO_COPY, "", ProjectFiles.WORK_WAITS]:
+		var files := _offering(RecoveryOffer.OPEN)
+		_methods.clear()
+		assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, left)).is_false()
+		_methods.clear()
+		var reloaded := _files()  # the scene that a New or an Open makes new
+		reloaded.set_offer_override(func(_copy: Dictionary) -> StringName: return RecoveryOffer.LATER)
+		await reloaded.offer_recovery()
+		assert_array(_methods).append_failure_message("left '%s'" % left).is_empty()
+
+
+## A backend that stopped holds work it could not make a copy of: the changes are not called lost.
+func test_a_backend_restart_with_waiting_work_does_not_call_it_lost() -> void:
+	var files := _files()
+	_set_project(true, _ABSOLUTE_PROJECT)
+	files.backend_restarted()
+	files = _files()
+	_replies["recovery.list"] = _envelope("res", {"copies": [], "waiting": 1})
+	await files.offer_recovery()
+	assert_str(files.failure_dialog().dialog_text).contains("offered at the next start")
 
 
 ## A start that enters VR asks nothing, but the work of a backend that stops later in it is offered.

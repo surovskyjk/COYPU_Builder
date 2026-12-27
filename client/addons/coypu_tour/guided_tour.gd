@@ -436,7 +436,7 @@ func _update() -> void:
 	var blocked := _open_dialogs(needed)
 	blocked.append_array(_registry.clear_places())
 	_card.size = needed
-	_card.position = TourPlacement.place(window, here, needed, blocked)
+	_card.position = TourPlacement.place(window, here, needed, blocked, _registry.places_giving_way())
 
 
 ## Everything the card says, from the state alone.

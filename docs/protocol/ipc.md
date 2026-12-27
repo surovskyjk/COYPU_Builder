@@ -1500,6 +1500,8 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `stale` | `bool` | `False` |
 | `origin` | `str` | `'imported'` |
 | `revision` | `int | None` | `None` |
+| `cant_source` | `str | None` | `None` |
+| `cant_tier` | `str | None` | `None` |
 
 **Blobs**
 
@@ -1511,7 +1513,8 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `f_traction` | `<f4` | `(n,)` | Tractive force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_braking` | `<f4` | `(n,)` | Braking force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_resistance` | `<f4` | `(n,)` | Resistance force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
-| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
+| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's cant base, C = 11.8 at a base of 1500 mm, and the cant D that `cant_source` names: "track", the track's own; "design", for a track without any cant, the one designed for the run's tier `cant_tier` by a `kinematics.compute` that is not stale; "none", 0. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
+| `cant` | `<f4` | `(n,)` | The designed cant [mm] at this row's station, unsigned. Only with `cant_source` "design". |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -3796,8 +3799,11 @@ Split a link by a new node on it, at the link's own place and level there, so th
 | Field | Type | Default |
 |---|---|---|
 | `link_id` | `str` | required |
-| `at_m` | `float` | required |
 | `node` | `DrainageNodeSpecDTO` | required |
+| `at_m` | `float | None` | `None` |
+| `e` | `float | None` | `None` |
+| `n` | `float | None` | `None` |
+| `placed` | `DrainagePlacedDTO | None` | `None` |
 
 **Result**
 
@@ -3823,6 +3829,7 @@ Take the ditches a design's current corridor has into the network: a link for ea
 | `side` | `str` | `''` |
 | `s_from` | `float | None` | `None` |
 | `s_to` | `float | None` | `None` |
+| `ditches` | `tuple[DrainageFoundDitchDTO, ...] | None` | `None` |
 
 **Result**
 
@@ -3852,6 +3859,7 @@ Delete nodes and links. A node that links use is refused, unless they are delete
 |---|---|---|
 | `ids` | `tuple[str, ...]` | required |
 | `revision` | `int` | required |
+| `straightened` | `tuple[str, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
 
@@ -3863,7 +3871,9 @@ The active variant's drainage: nodes with their levels, links with length, gradi
 
 **Params**
 
-No fields.
+| Field | Type | Default |
+|---|---|---|
+| `ditch_ends` | `bool` | `False` |
 
 **Result**
 
@@ -5916,7 +5926,7 @@ Write the table of `design.setting_out` as CSV, XLSX or PDF (A4 landscape), with
 
 **Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. The file's lock is released. The app's own connection only.
+Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. `unkept` says why unsaved changes have no copy. The file's lock is released. The app's own connection only.
 
 **Params**
 
@@ -5930,6 +5940,7 @@ Close the project before the app ends (T-326). With `keep`, unsaved changes are 
 |---|---|---|
 | `kept` | `bool` | required |
 | `recovery_id` | `str` | `''` |
+| `unkept` | `str` | `''` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
 
@@ -5948,6 +5959,7 @@ None.
 | Field | Type | Default |
 |---|---|---|
 | `copies` | `tuple[RecoveryCopyDTO, ...]` | required |
+| `waiting` | `int` | `0` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
 

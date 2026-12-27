@@ -103,18 +103,51 @@ func test_what_the_project_does_not_have_is_not_there() -> void:
 
 func test_the_permitted_speed_is_the_runs_own_and_only_while_it_holds() -> void:
 	var reply := CabLine.speeds_reply("I130")
-	assert_dict(CabRide.permitted_of(reply.result, reply.blobs, "I130")).contains_keys(["station", "speed_ms", "tier"])
-	assert_dict(CabRide.permitted_of(reply.result, reply.blobs, "I150")).is_empty()
-	var stale := CabLine.speeds_reply("I130", true)
-	assert_dict(CabRide.permitted_of(stale.result, stale.blobs, "I130")).is_empty()
+	var found := PermittedSpeeds.profiles_of(reply.result, reply.blobs, INF)
+	assert_array(found.keys()).is_equal(["I130"])
+	assert_dict(found["I130"]).contains_keys(["station", "speed_ms", "tier"])
 	var before := Session._runs.duplicate()
 	Session._runs.assign([{"run_id": "a", "alignment_id": "line", "tier": "K", "stale": false}, {"run_id": "b", "alignment_id": "line", "tier": "K", "stale": true},
 		{"run_id": "c", "alignment_id": "line", "tier": null}])
-	assert_str(CabRide.run_tier("a", "line")).is_equal("K")
-	assert_str(CabRide.run_tier("a", "other")).is_empty()
-	assert_str(CabRide.run_tier("b", "line")).is_empty()
-	assert_str(CabRide.run_tier("c", "line")).is_empty()
+	assert_str(PermittedSpeeds.run_tier("a", "line")).is_equal("K")
+	assert_str(PermittedSpeeds.run_tier("a", "other")).is_empty()
+	assert_str(PermittedSpeeds.run_tier("b", "line")).is_empty()
+	assert_str(PermittedSpeeds.run_tier("c", "line")).is_empty()
+	# Only a run that Builder computed for the design as it stands is told that it goes too fast.
+	assert_bool(PermittedSpeeds.judges("a", "line")).is_false()
+	Session._runs[0]["origin"] = "imported"
+	assert_bool(PermittedSpeeds.judges("a", "line")).is_false()
+	Session._runs[0]["origin"] = "computed"
+	assert_bool(PermittedSpeeds.judges("a", "line")).is_true()
+	Session._runs[0]["stale"] = true
+	assert_bool(PermittedSpeeds.judges("a", "line")).is_false()
 	Session._runs.assign(before)
+
+
+func test_the_line_speed_cuts_the_permitted_speeds_where_they_pass_it() -> void:
+	var permitted := {"tier": "K", "converged": true, "station": PackedFloat64Array([0.0, 100.0, 200.0, 200.0, 300.0]),
+		"speed_ms": PackedFloat64Array([10.0, 30.0, 30.0, 15.0, 25.0])}
+	var cut := PermittedSpeeds.capped(permitted, 20.0)
+	assert_array(Array(cut["station"])).is_equal([0.0, 50.0, 100.0, 200.0, 200.0, 250.0, 300.0])
+	assert_array(Array(cut["speed_ms"])).is_equal([10.0, 20.0, 20.0, 20.0, 15.0, 20.0, 20.0])
+	assert_str(cut["tier"]).is_equal("K")
+	assert_dict(PermittedSpeeds.capped(permitted, INF)).is_equal(permitted)
+
+
+## A track that is no design has no line speed. A backend that did not answer says nothing, so no speed is shown that might be too high.
+func test_the_line_speed_is_known_or_asked_again() -> void:
+	var reply := IpcEnvelope.new()
+	reply.type = "res"
+	reply.result = {"line_speed_kmh": 90.0}
+	assert_float(PermittedSpeeds.line_speed_of(reply)).is_equal_approx(25.0, 1e-9)
+	reply.result = {"line_speed_kmh": null}
+	assert_bool(is_inf(PermittedSpeeds.line_speed_of(reply))).is_true()
+	reply.type = "err"
+	reply.error = {"code": "E_NOT_FOUND"}
+	assert_bool(is_inf(PermittedSpeeds.line_speed_of(reply))).is_true()
+	reply.error = {"code": "E_INTERNAL"}
+	assert_bool(is_nan(PermittedSpeeds.line_speed_of(reply))).is_true()
+	assert_bool(is_nan(PermittedSpeeds.line_speed_of(null))).is_true()
 
 
 func test_the_speed_at_a_step_is_the_one_ahead() -> void:
@@ -136,6 +169,23 @@ func test_the_lever_follows_the_run() -> void:
 
 
 ## The dial holds the greatest speed; the strip runs from the train to 4 km; the clock is never called the time of the day.
+## One rounding of a distance for the desk and the map's card.
+func test_a_distance_is_rounded_as_one_reads_it() -> void:
+	for case: Array in [[8.4, "8 m"], [99.4, "99 m"], [99.6, "100 m"], [931.0, "930 m"], [994.0, "990 m"], [996.0, "1.00 km"], [1254.0, "1.25 km"], [12340.0, "12.3 km"]]:
+		assert_str(Fmt.distance(case[0])).is_equal(case[1])
+		var figures := FigureSet.new()
+		figures.has_next_stop = true
+		figures.next_stop_m = case[0]
+		assert_str(FigureText.value(FigureText.NEXT_STOP, figures)).starts_with(case[1] + " · ")
+		var read := CabReadings.EMPTY.duplicate()
+		read["target"] = CabReadings.TO_STOP
+		read["target_m"] = case[0]
+		assert_str(CabSheet.target_text(read)).is_equal("Stop in " + String(case[1]))
+	assert_str(Fmt.signed(0.94, 1)).is_equal("+0.9")
+	assert_str(Fmt.signed(-0.94, 1)).is_equal("-0.9")
+	assert_str(Fmt.signed(0.04, 1)).is_equal("0.0")
+
+
 func test_the_displays_scales_and_words() -> void:
 	assert_int(CabSheet.dial_of(120.0 / _KMH)).is_equal(140)
 	assert_int(CabSheet.dial_of(140.0 / _KMH)).is_equal(140)

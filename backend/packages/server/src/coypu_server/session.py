@@ -22,6 +22,7 @@ from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
+from coypu_document.recovery import SessionNote
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
 from coypu_io_coypu.engine_job import EngineResult
@@ -621,6 +622,10 @@ class ProjectState:
     # own file is not written any more (T-326).
     links_from: str | None = None
     cursor_revision: int = 0
+    # What the app's session notes in the store for a recovery copy, and whether the store holds it: a note
+    # that could not be written is written again before the next change (T-326). None for any other session.
+    recovery_note: SessionNote | None = field(default=None, repr=False)
+    recovery_noted: bool = False
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).
     working_copy_stale: bool = False

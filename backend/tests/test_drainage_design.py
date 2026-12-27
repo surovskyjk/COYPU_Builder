@@ -283,6 +283,16 @@ def test_a_pipe_whose_crown_or_a_manhole_whose_top_is_over_the_ground_is_above_g
     assert found(nodes | {"o": out_at_the_end}, links, bank) == set()
 
 
+def test_a_pipe_comes_to_light_where_an_open_ditch_starts_and_not_where_one_ends():
+    on = site(ground=lambda e, n: np.where(np.abs(np.asarray(e) - 50.0) < 4.0, 98.0, 100.0))
+    nodes = {"a": free(0, 0, 98.5), "m": free(50, 0, 98.0), "o": free(50, 60, 97.0, OUTFALL)}
+    links = {"p": link("a", "m"), "d": link("m", "o", DITCH)}
+    assert checks.ABOVE_GROUND not in found(nodes, links, on)
+    nodes |= {"b": free(50, -60, 99.0), "z": free(90, 0, 97.0, OUTFALL)}
+    links = {"p": link("a", "m"), "d": link("b", "m", DITCH), "q": link("m", "z")}
+    assert checks.ABOVE_GROUND in found(nodes, links, on)
+
+
 def test_a_node_off_its_track_has_lost_it():
     nodes = {"a": node(s=150.0), "o": node(OUTFALL, s=20.0)}
     links = {"p": link("a", "o")}

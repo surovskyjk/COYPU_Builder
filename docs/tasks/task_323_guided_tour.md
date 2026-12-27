@@ -68,7 +68,7 @@ Plain words, short sentences, no jargon that the step does not explain. Texts th
   Then a dimension changes along the track (T-321): the user finds *Formation below rail*, chooses *Change from here to there…*, types
   +20 cm and follows the stretch, marked in the profile. That takes no region of its own, so the lesson no longer splits one.
 - **The card** goes to the first side of the target with room, then to the corner that hides least of it. The tests of every step
-  allow no overlap. Every text is laid out at its full height, so the card grows and its text is not cut.
+  allow no overlap. The map's card (T-328) gives way: the card goes beside it while it can, and else the map folds. Every text is laid out at its full height, so the card grows and its text is not cut.
 - **Things along the line** has one step more than the table above: the user asks for a speed the curves are too sharp for, so the checks
   have something to show.
 - **Drawings**: the app shows the first sheet by itself, so the step asks for another one, on the low *Timeline* tab, which leaves a

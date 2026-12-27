@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import os
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from coypu_document import store
 from coypu_protocol import paths
@@ -16,6 +20,7 @@ KRALUPY_XML = Path(__file__).parent / "fixtures" / "kralupy" / "kralupy_neratovi
 KRALUPY_COYPU = KRALUPY_XML.with_suffix(".coypu")
 WARM_UP = 2  # the first rounds load modules and fill caches of a fixed size
 ROUNDS = 10
+ALONE = "COYPU_TEST_ALONE"
 
 
 async def _ok(link: Link, method: str, params: dict | None = None) -> dict:
@@ -31,6 +36,21 @@ def _counts() -> tuple[int, int]:
     return len(objects), sum(isinstance(each, handlers.ProjectState) for each in objects)
 
 
+def test_opening_and_closing_leaves_nothing_behind():
+    """The rounds run in a process of their own: what earlier tests left behind comes and goes in this one."""
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-k", "rounds", __file__]
+    done = subprocess.run(
+        command,
+        env={**os.environ, ALONE: "1"},
+        capture_output=True,
+        timeout=300,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert done.returncode == 0 and "1 passed" in done.stdout, done.stdout + done.stderr
+
+
+@pytest.mark.skipif(ALONE not in os.environ, reason="run by the test above, in a process of its own")
 async def test_rounds_of_open_and_close_leave_the_counts_where_they_were(server_url, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setenv(paths.HOME_ENV, str(tmp_path / "home"))
     stack: list = []

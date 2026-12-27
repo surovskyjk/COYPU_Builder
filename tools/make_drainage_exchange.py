@@ -66,7 +66,8 @@ runoff:
 roughness:
   concrete: 0.013
   plastic: 0.011
-  earth: 0.035
+  section_ditch: 0.035
+  culvert: 0.013
 entry_time_min: 5
 drain_inflow_l_s_m: 0.002
 sources:
@@ -116,25 +117,34 @@ def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
 
+COVERED = {
+    "nodes": ("id", "kind", "e", "n", "top", "invert", "parameters"),
+    "links": (
+        *("id", "kind", "from", "to", "length_m", "invert_from", "invert_to"),
+        *("material", "profile", "inflow_per_m"),
+    ),
+    "areas": ("receiver", "side", "class", "area_m2", "path_m", "drop_m", "cut_off", "s_from", "s_to"),
+}
+"""The members a token covers, by the list they stand in."""
+
+
 def token(request: Json, system: Json) -> str:
-    """The fingerprint of one system: README, "The token"."""
-    nodes = [node for node in request["nodes"] if node["id"] in system["node_ids"]]
-    links = [link for link in request["links"] if link["id"] in system["link_ids"]]
-    receivers = {*system["node_ids"], *system["link_ids"]}
-    areas = [area for area in request["areas"] if area["receiver"] in receivers]
-    content = {
-        "areas": sorted(areas, key=canonical),
-        "case": request["case"]["sha256"],
-        "limits": {
-            name: {"unit": limit["unit"], "value": limit["value"]}
-            for name, limit in request["limits"].items()
-        },
-        "links": sorted(({k: v for k, v in x.items() if k != "name"} for x in links), key=lambda x: x["id"]),
-        "nodes": sorted(
-            ({k: v for k, v in x.items() if k not in {"name", "part"}} for x in nodes), key=lambda x: x["id"]
-        ),
+    """The fingerprint of one system, in the parts case, limits, network and areas: README, "The token"."""
+    ids = {*system["node_ids"], *system["link_ids"]}
+
+    def rows(kind: str, key: str = "id") -> list[Json]:
+        found = ({name: row[name] for name in COVERED[kind]} for row in request[kind] if row[key] in ids)
+        return sorted(map(rounded_tree, found), key=canonical if key != "id" else lambda row: row["id"])
+
+    limits = {
+        name: {"unit": limit["unit"], "value": limit["value"]} for name, limit in request["limits"].items()
     }
-    return sha256(canonical(rounded_tree(content)))
+    parts = (
+        rounded_tree(limits),
+        {"links": rows("links"), "nodes": rows("nodes")},
+        rows("areas", "receiver"),
+    )
+    return "-".join([request["case"]["sha256"], *(sha256(canonical(part)) for part in parts)])
 
 
 # --- The requests -------------------------------------------------------------------------------------------
@@ -237,8 +247,29 @@ class Draft:
             }
         )
 
+    def systems(self) -> list[Json]:
+        """The links joined by nodes, in the order of their first nodes."""
+        groups: list[set[str]] = []
+        for link in self.links:
+            ends = {link["from"], link["to"]}
+            joined = [group for group in groups if group & ends]
+            groups = [group for group in groups if not group & ends] + [ends.union(*joined)]
+        order = [node["id"] for node in self.nodes]
+        out = []
+        for group in sorted(groups, key=lambda ids: min(map(order.index, ids))):
+            nodes = [node for node in self.nodes if node["id"] in group]
+            links = [link for link in self.links if link["from"] in group]
+            out.append(
+                {
+                    "token": "",
+                    "outlet_id": outlets(nodes, links)[0],
+                    "node_ids": [node["id"] for node in nodes],
+                    "link_ids": [link["id"] for link in links],
+                }
+            )
+        return out
+
     def request(self) -> Json:
-        outlets = [node["id"] for node in self.nodes if node["kind"] in {"outfall", "soakaway"}]
         request = {
             "schema": REQUEST,
             "app": APP,
@@ -258,14 +289,7 @@ class Draft:
                 for name, (value, unit) in LIMITS.items()
             },
             "proposals_from": [pipe_part(200), pipe_part(300), pipe_part(400)],
-            "systems": [
-                {
-                    "token": "",
-                    "outlet_id": outlets[0],
-                    "node_ids": [node["id"] for node in self.nodes],
-                    "link_ids": [link["id"] for link in self.links],
-                }
-            ],
+            "systems": self.systems(),
             "nodes": self.nodes,
             "links": self.links,
             "areas": self.areas,
@@ -274,6 +298,12 @@ class Draft:
         for system in request["systems"]:
             system["token"] = token(request, system)
         return request
+
+
+def outlets(nodes: list[Json], links: list[Json]) -> list[str]:
+    """The ways out of a system; the first one names it: README, "Systems"."""
+    entered = {link["to"] for link in links}
+    return sorted(x["id"] for x in nodes if x["kind"] in {"outfall", "soakaway"} and x["id"] in entered)
 
 
 def part_hash(name: str) -> str:
@@ -366,7 +396,7 @@ def ditch_culvert() -> Draft:
         (start, cut),
         120.0,
         (250.0, 249.4),
-        "earth",
+        "section_ditch",
         ditch_profile(0.5),
         id=pieces[0],
     )
@@ -376,12 +406,12 @@ def ditch_culvert() -> Draft:
         (cut, end),
         80.0,
         (249.4, 249.08),
-        "earth",
+        "section_ditch",
         ditch_profile(0.6),
         id=pieces[1],
     )
     culvert = {"shape": "rectangle", "width_m": 1.0, "height_m": 0.8}
-    draft.link("Culvert 1", "culvert", (end, outfall), 14.0, (249.08, 248.94), "concrete", culvert)
+    draft.link("Culvert 1", "culvert", (end, outfall), 14.0, (249.08, 248.94), "culvert", culvert)
     first, second = (1000.0, 1120.0), (1120.0, 1200.0)
     draft.area(pieces[0], "ballast", 420.0, (3.5, 0.3), side="R", stations=first)
     draft.area(pieces[0], "slope", 1200.0, (12.0, 6.0), side="R", stations=first)
@@ -424,7 +454,47 @@ def overloaded_pipe() -> Draft:
     return draft
 
 
-DRAFTS: tuple[Callable[[], Draft], ...] = (one_pipe, three_pipes, ditch_culvert, soakaway, overloaded_pipe)
+def missing_roughness() -> Draft:
+    draft = Draft("missing_roughness", "Two systems, one without a roughness")
+    inlet = draft.node("Inlet 1", "inlet", (0.0, 0.0), 301.4, 300.0, **INLET)
+    outfall = draft.node("Outfall 1", "outfall", (30.0, 0.0), 300.1, 299.7)
+    draft.link("Pipe 1", "pipe", (inlet, outfall), 30.0, (300.0, 299.7), "plastic", circle(0.3))
+    draft.area(inlet, "roof", 600.0, (20.0, 0.4))
+
+    start = draft.node("Ditch 1, start", "joint", (0.0, 100.0), 305.0, 304.6)
+    sink = draft.node(
+        "Soakaway 1",
+        "soakaway",
+        (60.0, 100.0),
+        304.4,
+        302.4,
+        length_m=8.0,
+        width_m=2.0,
+        depth_m=1.5,
+        porosity=0.35,
+    )
+    beyond = draft.node("Outfall 2", "outfall", (85.0, 100.0), 304.0, 303.6)
+    profile = {
+        "shape": "trapezoid",
+        "bottom_width_m": 0.3,
+        "depth_m": 0.4,
+        "slope_left": 1.0,
+        "slope_right": 1.5,
+    }
+    ditch = draft.link("Ditch 1", "ditch", (start, sink), 60.0, (304.6, 304.0), "grass", profile)
+    draft.link("Overflow 1", "pipe", (sink, beyond), 25.0, (303.9, 303.6), "plastic", circle(0.2))
+    draft.area(ditch, "slope", 900.0, (15.0, 6.0))
+    return draft
+
+
+DRAFTS: tuple[Callable[[], Draft], ...] = (
+    one_pipe,
+    three_pipes,
+    ditch_culvert,
+    soakaway,
+    overloaded_pipe,
+    missing_roughness,
+)
 
 
 # --- The calculation: README, "How the examples are computed" -----------------------------------------------
@@ -527,6 +597,14 @@ class Calculation:
 
     def system(self, system: Json) -> Json:
         links = [self.links[link_id] for link_id in system["link_ids"]]
+        entry = {"token": system["token"], "outlet_id": system["outlet_id"]}
+        lacking = [link for link in links if link["material"] not in self.case.roughness]
+        if lacking:
+            names = ", ".join(sorted({link["material"] for link in lacking}))
+            error = message("error", [x["id"] for x in lacking], f"The case has no roughness for: {names}.")
+            return entry | {"state": "failed", "messages": [error]}
+        if len(outlets([self.nodes[node_id] for node_id in system["node_ids"]], links)) > 1:
+            raise UnsupportedError("the system has more than one way out")
         messages = [
             message(
                 "warning",
@@ -562,7 +640,7 @@ class Calculation:
             {"id": node_id, "water_level": round(levels[node_id], 4), **extra.get(node_id, {})}
             for node_id in system["node_ids"]
         ]
-        return {"token": system["token"], "state": "done", "messages": messages}
+        return entry | {"state": "done", "messages": messages}
 
     def link(
         self,

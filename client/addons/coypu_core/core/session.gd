@@ -353,6 +353,10 @@ func fetch_runs() -> bool:
 			if entry is Dictionary:
 				_runs.append(entry)
 	if _runs != before:
+		# A compute may have designed a cant for a track without any: a run that was baked without one is read anew (T-328).
+		for run_id: String in _run_tables.keys():
+			if (_run_tables[run_id]["table"] as RunTable).cant_source() == RunTable.WITHOUT_CANT:
+				_run_tables.erase(run_id)
 		EventBus.runs_changed.emit()
 	return true
 

@@ -16,7 +16,7 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
    | Value | Source | When there is none |
    |---|---|---|
    | speed, acceleration, forces | `run.get` (`RunTable`) | the gauge says *No forces* |
-   | permitted speed | `speeds.get` for the run's own tier, not stale | *No permitted speed*, and no mark on the dial |
+   | permitted speed | `speeds.get` for the run's own tier, at most the design's line speed, for a run not out of date (`PermittedSpeeds`, as on the map, T-328) | *No permitted speed*, and no mark on the dial |
    | next stop | the run's stops | the line is left out |
    | gradients | the alignment's frame table | an empty strip |
    | time | the playback's clock, named *Run time*, or the plan's | – |
@@ -67,7 +67,8 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=value�
 
 - A cab is modelled from the car's own shell, once per kind of car, and built one part a frame after a train comes, so entering it halts nothing.
 - The driver's seat is in the middle of a train's or a tram's cab and on the left of a road vehicle's. The PC's camera looks 9° down, so that the desk's
-  keys are in the picture; dragging looks round, up to 150° to each side, and F looks ahead. In VR the view never turns by itself.
+  keys are in the picture, and up to 20° where a panel floats over the lower part of the view (Sandbox), so that the keys stand over it. That is reckoned
+  as the cab is entered and with F, not while a panel opens. Dragging looks round, up to 150° to each side, and F looks ahead. In VR the view never turns by itself.
 - The headlights begin dimmed, as they burned before; *full* is 1.7 times as bright. The switches keep their positions when another train comes.
 - The clock on the display is the run's or the plan's and is named so. Builder has no time of the day.
 - The gauges show force and acceleration, not brake pressure: the project has no brake pressure.
@@ -76,8 +77,22 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=value�
 - By day the headlights change nothing one sees from the seat but their key; in the evening they light the track.
 - Kinds of car are built in parts of 8 to 55 ms right after a train is loaded; in VR those are single long frames at the load, not on entering.
 - The radio says *no connection*, and the emergency brake, the direction switch and the pedal are only to be seen.
-- A permitted speed is shown only when the run was computed for a design's tier and neither the run nor the speeds are out of date.
-- Exported videos *with the run, in the cab* keep the eye of T-124 and show no cab.
+- The permitted speed is the track's, for the tier of the run and at most the design's line speed, by one rule for the desk and for the figures of the train
+  on the map (`PermittedSpeeds`). It is shown for a run that is not out of date, an imported one included, and no text says that the run was computed with it. The dial
+  marks a speed as too high only on a run Builder computed for the design as it stands. A run without a tier, or of one without computed speeds (TTP), has none.
+  While the backend does not say what the line speed is, there is none either, and it is asked again after 2 s, then after pauses that double up to 30 s.
+- Exported videos *with the run, in the cab* and their preview keep the eye of T-124 and show nothing of the train, whichever view was open. The fittings are on
+  `Car.INSIDE_LAYER`, the bogies on their car's `BODY_LAYER`, `Car.mask_of` gives both cameras their mask, and the insides are not drawn for a camera that leaves
+  that layer out.
+- A leading car without a front cab (a coach, a wagon, `cab_ends` *none* or *rear*) has no driver's seat: the Cab view leaves the whole train out, as before.
+- The multiple unit's nose got a window on each side, in the rear part of its black mask: its cab lies wholly in the nose, before the first window of the side
+  wall, and would have had no side window. The windscreen is that of T-310. The locomotive's nose is as it was: its driver looks out through the window of the door.
+- The models of the vehicles and of their insides are let go when the project changes.
+- The gradients on the display are those of the track as it is now, and *Stale run* stands over the dial when the card of T-328 says so: `DrivenLine` is the one
+  source for both, `Fmt.distance` the one rounding of a distance. The speed, the stops, the time and the train's own place stay the run's.
+- `CabRide.view_cover()` tells what of the desktop's view the desk and the walls take up, found with rays from the eye in cells of 1/24 × 1/15 of the view.
+  Through `ViewClearance` every 2D overlay of the view keeps off it: the names (T-275) with their leaders, and the marks of the checks. It errs by up to a
+  cell towards the window. The sun blind counts as glass.
 
 ## Out of scope
 

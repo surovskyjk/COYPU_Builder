@@ -143,6 +143,62 @@ func test_a_shorter_drawing_distance_frees_the_tiles_beyond_it() -> void:
 	assert_bool(back).is_true()
 
 
+## T-340: the table at 1 : 500 reaches 361 m from its middle, and a pull of the hand by 30 cm and back is 150 m there and back. What was
+## loaded on the way stays: the way back asks for nothing, and what is kept beyond the reach does not show. The same way with the rule
+## before it (15 % beyond the reach) is printed beside it.
+func test_a_pan_of_the_table_and_back_asks_for_no_tile_twice() -> void:
+	if not _require_ready():
+		return
+	assert_bool(await _open_project_with_terrain(_FILE_A)).is_true()
+	var asked: Array = []
+	Session.set_terrain_request_override(func(method: String, params: Dictionary) -> IpcEnvelope:
+		if method == "terrain.tile":
+			asked.append(Vector3i(int(params["level"]), int(params["ix"]), int(params["iy"])))
+		return null)
+	var reach := XrTableMode.TABLE_SIZE_M.length() * 0.5 * 500.0
+	var told := {}
+	for keep: float in [0.0, DrawDistance.table_keep(20000.0, reach, 500.0)]:
+		var middle := Vector3(100.0, 0.0, 0.0)
+		DrawDistance.set_reach(reach, middle, 0.0, keep)
+		_field = _start_field(middle + Vector3(0.0, 350.0, 250.0))
+		assert_bool(await _wait_until(_field.settled_where_loadable, _FIELD_TIMEOUT_SEC)).is_true()
+		var counts: Array[int] = [asked.size()]
+		var extra := 0
+		for step: float in [30.0, 60.0, 90.0, 120.0, 150.0, 120.0, 90.0, 60.0, 30.0, 0.0]:
+			var at := middle + Vector3(step, 0.0, 0.0)
+			DrawDistance.set_reach(reach, at, 0.0, keep)
+			_camera.position = at + Vector3(0.0, 350.0, 250.0)
+			await _frames_of(2 * TerrainField.FREE_EVERY_FRAMES)
+			assert_bool(await _wait_until(_field.settled_where_loadable, _FIELD_TIMEOUT_SEC)).is_true()
+			for key: Vector3i in _field.attached_keys():
+				var tile := _field.tile_at(key)
+				if TerrainLod.distance_to_tile(at, tile.edge_m, tile.tile_origin()) > reach:
+					extra += 1
+					assert_bool(tile.visible).append_failure_message("%s is only kept" % key).is_false()
+			if step == 150.0 or step == 0.0:
+				counts.append(asked.size() - counts.reduce(func(a: int, b: int) -> int: return a + b))
+		told[keep] = counts
+		print("TERRAIN_TABLE_PAN kept to %.0f m: %d tiles at the start, %d asked for on the way there, %d on the way back, %d attached" % [
+				DrawDistance.keep(), counts[0], counts[1], counts[2], _field.attached_count()])
+		if keep > 0.0:
+			assert_int(counts[2]).append_failure_message("asked for again on the way back").is_equal(0)
+			assert_int(extra).is_greater(0)
+			_field.max_tiles = 1
+			await _frames_of(2)
+			assert_int(_field.attached_count()).append_failure_message("the cache's limit frees what is only kept").is_equal(
+					TerrainLod.select_tiles(_camera.global_position, _field.lists(), TerrainLod.DEFAULT_SPLIT_FACTOR * ViewLook.terrain_lod_scale(), reach, middle).size())
+		_field.free()
+		_camera.free()
+		asked.clear()
+	DrawDistance.reset()
+	assert_int(told.size()).is_equal(2)
+
+
+func _frames_of(count: int) -> void:
+	for frame in count:
+		await get_tree().process_frame
+
+
 func test_field_shows_the_expected_tiles_at_a_fixed_camera() -> void:
 	if not _require_ready():
 		return

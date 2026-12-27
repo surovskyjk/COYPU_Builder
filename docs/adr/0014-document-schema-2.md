@@ -38,7 +38,9 @@ Adding the variant, status and stage later would migrate every design table, so 
    - A second open finds a live lock and opens the project read-only, saying who holds it.
    - A lock whose process is gone on the same host is stale, also when its number belongs to another process now
      (the start differs, as after a restart of the computer). It is taken over, with a warning when it was another
-     user's. The user's own is taken over in silence, since every exit of the app may leave one.
+     user's. The user's own is taken over in silence.
+   - The app lets the project go (`project.close`) before it stops its backend, so a normal close, a save and close,
+     and a restart for VR leave no lock (T-326). One is left when the backend is killed or does not answer in time.
    - Read-only sessions run no commands.
 4. **New tables:**
    - `history`: the journal of ADR 0013. It holds `seq`, `command`, `params`, `label`, `time`, `origin` (app,
@@ -117,15 +119,17 @@ Save and Close flush everything.
   nothing to keep while the project is as it was saved.
 - **How it is known.** While a project is open, its store holds `session.json`: the name, the path, the file's size and
   time, and the history position that the file holds. Work is unsaved when the working copy's position is another one.
+  The session holds the note in memory too, and writes it again when the store has none. A change that reached the working
+  copy without a history entry, after a failed write, clears the position: the work is then unsaved whatever its history.
 - **When it is made.** When the app's session ends, or at the next start for the store of a backend that died. The
   working copy then moves to `<app data>/recovery/<id>/` as `project.coypub`, a complete project file, with
   `record.json` beside it. A process that dies in the middle of the move leaves the store as it was, or a copy that the
-  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, and the
-  next start tries again.
+  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, the
+  answer of `project.close` says so, and the next start tries again.
 - **How it comes back.** The app offers the newest copy at its next start: open, delete or later. It opens as an unsaved
-  project at its own path. When the file has changed, is gone or is locked by then, it opens without a path, so a save
-  never replaces a newer file unasked. Its links still start from the folder of its own file until it is saved. The copy
-  goes once the project is open, since the open project keeps it safe.
+  project at its own path. When the file has changed, is gone, is locked or does not answer within 2 s, it
+  opens without a path, so a save never replaces a newer file unasked. Its links still start from the folder of its own
+  file until it is saved. The copy goes once the project is open, since the open project keeps it safe.
 - **How long.** 30 days, and the 10 newest. Work that could not be moved stays in its store for 30 days too.
 - **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last
   commits, as §2 says.
