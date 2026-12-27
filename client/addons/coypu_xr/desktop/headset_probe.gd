@@ -51,6 +51,7 @@ var command := Callable()
 var limit_s := LIMIT_S
 
 var _pid := 0
+var _ended := false  # the process is known to have ended: its number is not asked about again, since Linux forgets an ended child
 var _started_ms := 0
 var _last_ms := -1
 var _heard := {}
@@ -98,6 +99,7 @@ func start() -> void:
 	_heard = {}
 	var program: PackedStringArray = (command if command.is_valid() else default_command).call(_answer_path, _log_path,
 			Time.get_unix_time_from_system() + limit_s)
+	_ended = false
 	_pid = maxi(OS.create_process(program[0], program.slice(1)), 0)
 	if _pid == 0:
 		_finish.call_deferred(FAILED)
@@ -109,7 +111,7 @@ func start() -> void:
 func stop() -> void:
 	set_process(false)
 	if _pid > 0:
-		if OS.is_process_running(_pid):
+		if not _ended and OS.is_process_running(_pid):
 			OS.kill(_pid)
 		_pid = 0
 		_clean()
@@ -139,7 +141,8 @@ func _process(_delta: float) -> void:
 			_heard = read
 		if bool(_heard.get("last", false)):
 			_last_ms = now
-	if not OS.is_process_running(_pid) or (_last_ms >= 0 and now - _last_ms > int(CLOSE_S * 1000.0)):
+	_ended = not OS.is_process_running(_pid)
+	if _ended or (_last_ms >= 0 and now - _last_ms > int(CLOSE_S * 1000.0)):
 		_finish(FAILED)
 	elif now - _started_ms > int(limit_s * 1000.0):
 		_finish(TIMEOUT)
