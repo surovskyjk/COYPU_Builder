@@ -1900,6 +1900,8 @@ func _bootstrap_session() -> void:
 		_on_runs_changed()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()
+	if _shell.project_files().is_reloading():  # a project made meanwhile: its first step is for the scene that shows it
+		return
 	# A New project's start (T-176) asked for its first step: the Draw design tool, or the derived design in edit mode.
 	var start := Session.take_pending_start()
 	if not start.is_empty() and _alignment_editor != null:
