@@ -96,6 +96,10 @@ const XR_FLAGS := {
 	&"left_handed": false, &"seated": false, &"labels": false, &"runtime_models": true, &"guide_offered": false,
 	&"table_edge": true,
 }
+## T-328: the map and the figures, each with its value until it is chosen: whether the map shows on the desktop, whether it turns with the
+## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones.
+const NAVIGATION_SECTION := "navigation"
+const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": ""}
 ## T-340: the closest scales the table can be let come to, 1 to the number, and the default.
 const TABLE_CLOSEST_CHOICES: Array[int] = [10, 20, 50, 100]
 const TABLE_CLOSEST_DEFAULT := 10
@@ -147,6 +151,7 @@ var _xr_smooth_turn := false  # T-237: smooth turning instead of snap turns
 var _xr_vignette := true  # T-237: the comfort vignette under acceleration
 var _xr_flags := XR_FLAGS.duplicate()  # T-313
 var _xr_text_scale := 1.0  # T-313: one of [constant XR_TEXT_SCALES]
+var _navigation := NAVIGATION.duplicate()  # T-328
 var _table_closest := TABLE_CLOSEST_DEFAULT  # T-340
 var _draw_distances := DrawDistance.DEFAULTS.duplicate()  # T-340: mode -> metres
 var _output_folder := ""  # T-235: the folder the Output mode writes its results to
@@ -674,6 +679,22 @@ func set_xr_text_scale(factor: float) -> void:
 	changed.emit()
 
 
+## A choice of the map and the figures (T-328), one of [constant NAVIGATION].
+func navigation(choice: StringName) -> Variant:
+	return _navigation[choice]
+
+
+## Keeps a choice of the map and the figures. An unknown one, or a value of another type, changes nothing.
+func set_navigation(choice: StringName, value: Variant) -> void:
+	if not NAVIGATION.has(choice) or typeof(value) != typeof(NAVIGATION[choice]) or _navigation[choice] == value:
+		return
+	if value is float and not is_finite(value):
+		return
+	_navigation[choice] = value
+	save()
+	changed.emit()
+
+
 ## How far the mode `of_mode` ([constant DrawDistance.MODES]) draws, in metres (T-340).
 func draw_distance_m(of_mode: StringName) -> int:
 	return int(_draw_distances[of_mode])
@@ -908,6 +929,8 @@ func save() -> bool:
 	config.set_value(XR_SECTION, "table_closest", _table_closest)
 	for flag: StringName in _xr_flags:
 		config.set_value(XR_SECTION, String(flag), _xr_flags[flag])
+	for choice: StringName in _navigation:
+		config.set_value(NAVIGATION_SECTION, String(choice), _navigation[choice])
 	if not _output_folder.is_empty():
 		config.set_value(OUTPUT_SECTION, "folder", _output_folder)
 	if not _blender_path.is_empty():
@@ -991,6 +1014,9 @@ func _load() -> void:
 			continue
 		if section == XR_SECTION:
 			_load_xr(key, value)
+			continue
+		if section == NAVIGATION_SECTION:
+			_load_navigation(StringName(key), value)
 			continue
 		if section == OUTPUT_SECTION:
 			var kept: Variant = str_to_var(value) if value.begins_with("\"") else null
@@ -1078,6 +1104,22 @@ func _load_xr(key: String, value: String) -> void:
 		_table_closest = value.to_int()
 	elif XR_FLAGS.has(StringName(key)) and (value == "true" or value == "false"):
 		_xr_flags[StringName(key)] = value == "true"
+
+
+## One line of the `[navigation]` section (T-328): a value of the type of its default.
+func _load_navigation(key: StringName, value: String) -> void:
+	match typeof(NAVIGATION.get(key)):
+		TYPE_BOOL:
+			if value == "true" or value == "false":
+				_navigation[key] = value == "true"
+		TYPE_INT:
+			if value.is_valid_int():
+				_navigation[key] = value.to_int()
+		TYPE_FLOAT:
+			if value.is_valid_float() and is_finite(value.to_float()):
+				_navigation[key] = value.to_float()
+		TYPE_STRING:
+			_navigation[key] = _unquoted(value)
 
 
 ## One line of the `[render]` section: an MSAA count from [constant MSAA_CHOICES], or `true` or `false` for TAA.

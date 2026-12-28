@@ -286,6 +286,8 @@ Všechny čtyři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.m
 - **Kabina** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
 - **Čelo** ukazuje trať z místa těsně před vlakem, bez čehokoli ve výhledu.
 
+[Mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) v rohu pohledu ukazují, kde vlak je a jaká je tam kolej.
+
 ## Sledování jízdy na kartě Podélný profil
 
 Karta **Podélný profil** vedle karty **Časová osa** ukazuje terén a výšku temene kolejnice v okolí vlaku s

@@ -96,7 +96,7 @@ NOT_EXPOSED = {
     "alignment.frame_table",
     "alignment.track_mesh",
 }
-RUN_GET_BLOBS = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance"}
+RUN_GET_BLOBS = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance", "cant_deficiency"}
 
 
 def _options(mode: Mode = Mode.SPAWN, scope: str = "read") -> LinkOptions:

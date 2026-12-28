@@ -171,13 +171,18 @@ Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete
 Panel je nad zápěstím volné ruky. Když otočíte její dlaň k obličeji, na chvíli ho uvidíte; stisknutím **Y** ho
 otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otevřeli jakkoli. Panel i paprsek na něm jsou
 vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
-**K zápěstí** ho vrátí. Má čtyři stránky:
+**K zápěstí** ho vrátí. Má pět stránek:
 
 - **Místa**: režimy **Kabina**, **Čelo**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
   podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
   místa se na něj přenesete. **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například
   13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
   vedle koleje, u stolu se posune model.
+- **Mapa**: [mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) jako na ploše počítače. Namiřte na místo na mapě a stiskněte
+  spoušť: při chůzi se ocitnete vedle koleje nebo na terénu, v kabině popojede vlak po své koleji a u stolu se posune
+  model. Když v kabině namíříte mimo kolej vlaku, budete na tom místě stát. Tlačítka na mapě ji přibližují a
+  oddalují, otáčejí s pohledem, po posunutí ji vrátí na vaše místo a otevřou výběr údajů. Při chůzi patří údaje
+  nejbližšímu místu na koleji.
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
 - **Nastavení**: volby z oddílu [Pro každého](#pro-každého), dohled v místě, kde právě jste, nejbližší měřítko a
   okraj [modelu na stole](#model-na-stole) a doba vykreslování snímků za poslední sekundu,
@@ -188,6 +193,8 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízdu se soupravou načtenou na ploše počítače.
 
 ![Stránka Místa na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
+
+![Stránka Mapa na panelu: mapa s vlakem a směrem pohledu a vedle ní údaje o trati](../img/30-vr-map.png)
 
 ## Jízda v kabině
 

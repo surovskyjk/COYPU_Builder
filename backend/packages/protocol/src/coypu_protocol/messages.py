@@ -6060,6 +6060,14 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "Resistance force [kN]. Omitted from the blob list entirely, never zero-filled, when the "
                 "source run carried none.",
             ),
+            BlobSpec(
+                "cant_deficiency",
+                "<f4",
+                "(n,)",
+                "Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own "
+                "cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an "
+                "excess. Omitted when the project does not hold an alignment for the run.",
+            ),
         ),
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),
     ),

@@ -403,6 +403,7 @@ func _ready() -> void:
 	wire_run_plans()
 	wire_livery()
 	wire_radial_menu()
+	wire_navigation()
 	wire_tour()
 	wire_draw_distance()
 
@@ -1219,6 +1220,24 @@ func _on_plan_bound(train: PlanTrain, clock: TimelineState) -> void:
 		before.queue_free()
 
 # --- end T-295 ---
+
+# --- T-328 ---
+
+var _navigation: NavigationWiring
+
+
+## The map and the live figures: the card in the 3D view, and the page of the panel in VR.
+func wire_navigation() -> void:
+	_navigation = NavigationWiring.new()
+	add_child(_navigation)
+	_navigation.setup(self, _shell, _terrain, func() -> Array: return _structure_editor.meshes().rows() if _structure_editor.meshes() != null else [])
+	_navigation.set_tool_check(_radial_menu.is_tool_in_progress)
+
+
+func navigation() -> NavigationWiring:
+	return _navigation
+
+# --- end T-328 ---
 
 # --- T-310 ---
 

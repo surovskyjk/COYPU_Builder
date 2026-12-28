@@ -287,6 +287,9 @@ All four cameras follow the train ([chapter 4](04-viewport-and-navigation.md#the
 - **Cab** puts you in the driver's seat, with live values of the run on the desk;
 - **In front** shows the line ahead from just in front of the train, with nothing in the way.
 
+The [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) in the corner of the view say where the train
+is and what the track does there.
+
 ## Following the run in the Profile tab
 
 The **Profile** tab beside **Timeline** shows the ground and the rail level around the train, with a cursor at

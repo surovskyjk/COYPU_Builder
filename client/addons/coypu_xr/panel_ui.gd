@@ -6,6 +6,7 @@ extends Control
 ##
 ## Pages, one at a time, under a row of tabs:
 ## - **Go**: Cab, Walk and Table; the playback; and the places of the line ([XrPlaces]), six at a time. Chainage opens the number pad;
+## - **Map** (T-328): the map and the live figures ([XrMapPage]), with a page for which figures show;
 ## - **Tools**: Measure and its result, Markup (T-239), and the scale of the model on the table;
 ## - **Look**: the comfort and the reading choices ([constant CHOICES]), and the last second's frame times;
 ## - **Help**: every button of both controllers in the present mode, from [XrActions], Show me how and Take the tour.
@@ -51,7 +52,9 @@ const KEYPAD := &"keypad"
 const TOOLS := &"tools"
 const LOOK := &"look"
 const HELP := &"help"
-const TABS: Array[StringName] = [GO, TOOLS, LOOK, HELP]
+const MAP := &"map"
+const FIGURES := &"figures"  # the choice of the map's figures, reached from the map
+const TABS: Array[StringName] = [GO, MAP, TOOLS, LOOK, HELP]
 ## The longest chainage the pad takes, in characters.
 const ENTRY_MAX := 8
 const PLACES_SHOWN := 6
@@ -100,6 +103,7 @@ var _markup := false
 var _markup_page := XrMarkupPanel.new()
 var _guide_pages: XrGuidePages
 var _hint := Panel.new()
+var _map_page := XrMapPage.new()  # T-328
 
 
 func _init() -> void:
@@ -117,6 +121,9 @@ func _init() -> void:
 	_build_footer()
 	_build_go()
 	_build_keypad()
+	_map_page.build(self)
+	_add_page(MAP, "MapPage").add_child(_map_page)
+	_map_page.build_choice(self, _add_page(FIGURES, "FiguresPage"))
 	_build_tools()
 	_build_look()
 	_build_help()
@@ -170,7 +177,7 @@ func show_page(wanted: StringName) -> void:
 	for key: StringName in _pages:
 		(_pages[key] as Control).visible = key == wanted
 	for tab in TABS:
-		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD)
+		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD or tab == MAP and wanted == FIGURES)
 
 
 ## Shows the page that holds the button `button_name`, as a user who looks for it would.
@@ -208,6 +215,11 @@ func place_button(station_m: float) -> String:
 				return "PlacesBack"
 			return "PlacesNext" if index >= _places_from + PLACES_SHOWN else "Place%d" % (index - _places_from)
 	return ""
+
+
+## The map and the figures (T-328).
+func map_page() -> XrMapPage:
+	return _map_page
 
 
 ## The pages of the welcome, of Show me how and of the tour's chapters.
@@ -490,10 +502,17 @@ static func column_of(page: Control, page_name: String, top_px: float, bottom_px
 
 func _build_header() -> void:
 	_header = _bar("Header", Control.PRESET_TOP_WIDE)
-	var captions := {GO: tr("Go", "the panel's page of places"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
+	var captions := {GO: tr("Go", "the panel's page of places"), MAP: tr("Map"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
 	for tab in TABS:
-		button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab))
-	button_in(_header, "Place", tr("Put it here"), place_pressed.emit, Vector2(230, XrPanelStyle.BUTTON_PX.y))
+		_narrow(button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab)))
+	_narrow(button_in(_header, "Place", tr("Put it here"), place_pressed.emit))
+
+
+## A button of the full header: smaller text, and room by the length of its caption (T-328).
+static func _narrow(button: Button) -> void:
+	button.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
+	button.custom_minimum_size.x = 104.0
+	button.size_flags_stretch_ratio = button.text.length() + 3.0
 
 
 func _build_footer() -> void:

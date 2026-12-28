@@ -537,6 +537,12 @@ msgstr[2] "%s připojených souborů"
 msgid "%s m"
 msgstr "%s m"
 
+msgid "%s m left"
+msgstr "%s m vlevo"
+
+msgid "%s m right"
+msgstr "%s m vpravo"
+
 msgid "%s made, %s."
 msgstr "Vytvořeno: %s, %s."
 
@@ -1590,6 +1596,9 @@ msgstr "A=%s"
 msgid "Abutment length"
 msgstr "Délka opěry"
 
+msgid "Acceleration"
+msgstr "Zrychlení"
+
 msgid "Accept"
 msgstr "Přijmout"
 
@@ -2247,6 +2256,12 @@ msgstr "Zpět"
 msgid "Back again after"
 msgstr "Zpět po"
 
+msgid "Back to the map"
+msgstr "Zpět na mapu"
+
+msgid "Back to where you are"
+msgstr "Zpět na vaše místo"
+
 msgid "Backend busy, retrying…"
 msgstr "Backend je zaneprázdněn, zkouší se to znovu…"
 
@@ -2829,6 +2844,15 @@ msgstr "Převýšení"
 msgid "Cant (mm)"
 msgstr "Převýšení (mm)"
 
+msgid "Cant deficiency"
+msgstr "Nedostatek převýšení"
+
+msgid "Cant deficiency or excess"
+msgstr "Nedostatek nebo přebytek převýšení"
+
+msgid "Cant excess"
+msgstr "Přebytek převýšení"
+
 msgid "Cant per curve"
 msgstr "Převýšení po obloucích"
 
@@ -3140,6 +3164,9 @@ msgstr "Vyberte sloupce spojů, které chcete odebrat."
 
 msgid "Choose the coordinate reference system of the project."
 msgstr "Zvolte souřadnicový systém projektu."
+
+msgid "Choose the figures"
+msgstr "Vybrat údaje"
 
 msgid "Choose the file to read"
 msgstr "Vyberte soubor k načtení"
@@ -5058,6 +5085,9 @@ msgstr "Stáhnout dnešní data pro „%s“ z:\n%s?"
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr "Stáhnout dnešní data pro „%s“? Není pro ně nastaven server, proto je zatím stáhnout nelze. Nastavte jeho adresu pod nadpisem „Server OpenStreetMap (Overpass)“ v okně Nastavení."
 
+msgid "Figures of"
+msgstr "Údaje pro"
+
 msgid "File"
 msgstr "Soubor"
 
@@ -5798,6 +5828,9 @@ msgstr "Skryje kartu (Esc). Malé tlačítko ji zase ukáže."
 
 msgid "Hide the layer “%s”"
 msgstr "Skrýt vrstvu „%s“"
+
+msgid "Hide the map (N)"
+msgstr "Skrýt mapu (N)"
 
 msgid "Hide this object"
 msgstr "Skrýt tento objekt"
@@ -7071,6 +7104,9 @@ msgstr "Příručka (F1)"
 msgid "Manufacturer"
 msgstr "Výrobce"
 
+msgid "Map"
+msgstr "Mapa"
+
 msgid "Map scale"
 msgstr "Délkové zkreslení"
 
@@ -7449,6 +7485,9 @@ msgstr "Pohybem nastavte stranu a odsazení; Enter řadu umístí."
 msgid "Move up"
 msgstr "Posunout nahoru"
 
+msgid "My place"
+msgstr "Mé místo"
+
 msgid "N"
 msgstr "N"
 
@@ -7487,6 +7526,9 @@ msgstr "Blízký pás"
 
 msgid "Near only"
 msgstr "Jen zblízka"
+
+msgid "Nearest track, %s away"
+msgstr "Nejbližší kolej, %s odtud"
 
 msgid "Needs a project: make a new one or open one first."
 msgstr "Potřebuje projekt: nejdřív vytvořte nový, nebo nějaký otevřete."
@@ -7584,8 +7626,14 @@ msgstr "Další kapitola"
 msgid "Next lesson: %s"
 msgstr "Další lekce: %s"
 
+msgid "Next stop"
+msgstr "Příští zastávka"
+
 msgid "Next stop (Ctrl+Right)"
 msgstr "Další zastavení (Ctrl+šipka vpravo)"
+
+msgid "Next stop: %s"
+msgstr "Příští: %s"
 
 msgid "No"
 msgstr "Ne"
@@ -7839,6 +7887,9 @@ msgstr "Tuto trasu nepokrývá žádný terén – importujte terén, aby byl vi
 msgid "No topic matches the filters."
 msgstr "Filtrům neodpovídá žádná připomínka."
 
+msgid "No track here"
+msgstr "Žádná kolej"
+
 msgid "No track within 20 m gives that height: the pointer's height is kept."
 msgstr "Tuto výšku nedává žádná kolej do 20 m: zůstává výška ukazatele."
 
@@ -7901,6 +7952,9 @@ msgstr "Normály"
 
 msgid "North"
 msgstr "Sever"
+
+msgid "North is up. Press to turn the map with the view."
+msgstr "Sever je nahoře. Stisknutím se mapa začne otáčet s pohledem."
 
 msgid "North up"
 msgstr "Sever nahoru"
@@ -8744,6 +8798,9 @@ msgstr "Povoleno v: %s"
 
 msgid "Permitted on no tier: it makes no run."
 msgstr "Nemá povolen žádný stupeň: jízda nevznikne."
+
+msgid "Permitted speed"
+msgstr "Dovolená rychlost"
 
 msgid "Photogrammetric mesh"
 msgstr "Fotogrammetrický model"
@@ -10494,6 +10551,9 @@ msgstr "Ukázat položky jednoho druhu dopravy"
 msgid "Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."
 msgstr "Ukáže knihovnu: hledejte v položkách a sestavách, filtrujte je podle druhu a druhu dopravy a označujte oblíbené."
 
+msgid "Show the map and the figures (N)"
+msgstr "Zobrazit mapu a údaje (N)"
+
 msgid "Show the other layers again"
 msgstr "Znovu ukázat ostatní vrstvy"
 
@@ -10523,6 +10583,9 @@ msgstr "Ukáže schéma zapojení na listu: rozvaděče, kabely a co napájejí.
 
 msgid "Show this region's section in the form below."
 msgstr "Ukáže řez tohoto úseku ve formuláři níže."
+
+msgid "Shown figures"
+msgstr "Zobrazené údaje"
 
 msgid "Shown in Data sources."
 msgstr "Ukazuje se ve zdrojích dat."
@@ -10764,6 +10827,9 @@ msgstr "Osová vzdálenost (m)"
 msgid "Spacing [m]"
 msgstr "Rozteč [m]"
 
+msgid "Speed"
+msgstr "Rychlost"
+
 msgid "Speed board"
 msgstr "Rychlostník"
 
@@ -10814,6 +10880,9 @@ msgstr "Zastaralé: vypočítejte znovu"
 
 msgid "Standing"
 msgstr "Vestoje"
+
+msgid "Standing at %s"
+msgstr "Právě stojí: %s"
 
 msgid "Start"
 msgstr "Začátek"
@@ -11291,6 +11360,9 @@ msgstr "To byl celý průvodce. Kapitoly najdete na panelu na stránce Nápověd
 
 msgid "The 3D view fills the window and the panels float over it as translucent cards."
 msgstr "3D pohled vyplní okno a panely se nad ním vznášejí jako průsvitné karty."
+
+msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
+msgstr "3D pohled je pro mapu příliš malý. Zvětšete ho, nebo stiskněte a zobrazte méně údajů."
 
 msgid "The BCF export is running; cancel leaves no file"
 msgstr "Probíhá export BCF; po zrušení nezůstane žádný soubor"
@@ -12360,6 +12432,9 @@ msgstr "Příručka se vedle aplikace nenašla"
 msgid "The manual: %s"
 msgstr "Příručka: %s"
 
+msgid "The map turns with the view. Press to keep north up."
+msgstr "Mapa se otáčí s pohledem. Stisknutím zůstane sever nahoře."
+
 msgid "The mapping table"
 msgstr "Převodní tabulka"
 
@@ -13193,6 +13268,9 @@ msgstr "Osová vzdálenost kolejí se v délce spojky mění o {variation} m."
 
 msgid "The tracks “{main}” and “{second}” do not cross near {station}."
 msgstr "Koleje „{main}“ a „{second}“ se poblíž {station} nekříží."
+
+msgid "The train"
+msgstr "Vlak"
 
 msgid "The train stands. Press the button %s to start it, and once more to stop it."
 msgstr "Vlak stojí. Tlačítkem %s ho rozjeďte a dalším stisknutím zastavte."
@@ -14898,8 +14976,14 @@ msgstr "Osa Z"
 msgid "Z is up"
 msgstr "Z vzhůru"
 
+msgid "Zoom in"
+msgstr "Přiblížit"
+
 msgid "Zoom in (Ctrl+=)."
 msgstr "Přiblížit (Ctrl+=)."
+
+msgid "Zoom out"
+msgstr "Oddálit"
 
 msgid "Zoom out (Ctrl+-)."
 msgstr "Oddálit (Ctrl+-)."
@@ -15401,6 +15485,9 @@ msgstr "ocelové pražce Y"
 
 msgid "steel trough sleepers"
 msgstr "ocelové žlabové pražce"
+
+msgid "straight"
+msgstr "přímá"
 
 msgid "structure end"
 msgstr "konec objektu"
@@ -16296,6 +16383,10 @@ msgctxt "none of the list"
 msgid "None"
 msgstr "Nic"
 
+msgctxt "north on the map"
+msgid "N"
+msgstr "N"
+
 msgctxt "object kind"
 msgid "Vegetation"
 msgstr "Vegetace"
@@ -16619,3 +16710,7 @@ msgstr "Situace"
 msgctxt "volumes band caption"
 msgid "m³"
 msgstr "m³"
+
+msgctxt "whose figures"
+msgid "Automatic"
+msgstr "Automaticky"
