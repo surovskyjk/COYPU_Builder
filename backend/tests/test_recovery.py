@@ -448,7 +448,11 @@ async def test_a_file_that_cannot_be_read_gives_no_path(server_url, tmp_path, mo
     await _ok(app, "project.close", {"keep": True})
     (copy,) = (await _ok(app, "recovery.list"))["copies"]
 
+    real = file_stamp.take
+
     def held(path):
+        if path != target:
+            return real(path)
         raise PermissionError(13, "Permission denied", str(path))
 
     monkeypatch.setattr(file_stamp, "take", held)

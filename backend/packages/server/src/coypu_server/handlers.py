@@ -1835,7 +1835,7 @@ def _settle_open(
 
 
 def _open_blocking(
-    path: Path, store: ProjectStore, links_from: Path | None, recovered: Recovered | None = None
+    path: Path, store: ProjectStore, links_from: Path | None
 ) -> tuple[
     coypub.ProjectDocument,
     dict[str, SourceEntry],
@@ -1843,7 +1843,7 @@ def _open_blocking(
     tuple[str, ...],
     bool,
     WorkingCopy,
-    file_stamp.FileStamp | None,
+    file_stamp.FileStamp,
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
@@ -1857,7 +1857,7 @@ def _open_blocking(
     token = parse_jobs.current_token()
     # before the copy: a file put in its place from here on is another file at the next save (T-342)
     try:
-        stamp = file_stamp.take(path) if recovered is None else recovered.stamp
+        stamp = file_stamp.take(path)
     except OSError as exc:
         reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
         raise refusal(
@@ -2156,7 +2156,7 @@ async def open_file(
     store = ProjectStore.create()
     try:
         document, entries, outcomes, open_warnings, changed, working, stamp = await _offload(
-            session, _open_blocking, path, store, links_from, recovered
+            session, _open_blocking, path, store, links_from
         )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
@@ -2232,7 +2232,7 @@ async def open_file(
             # the file's history position; a re-read that changed the project leaves it unsaved (T-166 B1)
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
-            file_stamp=stamp,
+            file_stamp=stamp if recovered is None else recovered.stamp,
             recovered=recovered is not None,
             links_from=None if links_from is None else str(links_from),
             working=working,
