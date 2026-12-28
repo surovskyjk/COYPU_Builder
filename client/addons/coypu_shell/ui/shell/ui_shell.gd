@@ -963,6 +963,7 @@ func use_settings(settings: UserSettings) -> void:
 	_settings = settings
 	if _project_files != null:
 		_project_files.settings = settings
+		_project_files.publish_recent()
 	if _layers_panel != null:
 		_layers_panel.dxf_files().use_settings(settings)
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
@@ -2600,7 +2601,7 @@ func _on_project_switched_elsewhere() -> void:
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_ribbon.set_project_open(not String(state.get("project_id", "")).is_empty())
-	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
+	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)), bool(state.get("read_only", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
 	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):
 		show_message("")

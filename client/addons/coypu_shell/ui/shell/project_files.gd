@@ -74,6 +74,9 @@ const SHORTCUT_ACTIONS: Array[StringName] = [SHORTCUT_NEW, SHORTCUT_OPEN, SHORTC
 ## The settings the recent list is kept in. Set by [UiShell] when it takes its settings; empty means no list.
 var settings: UserSettings
 
+## The project that `--read-only` opened at the start of this process (T-343), or "". Static, as a scene reload keeps the project.
+static var _read_only_start := ""
+
 ## The COYPU run opened last and the id of the project it made (T-323): the tutorial knows the sample by it, after the reload too.
 static var opened_run := {}
 
@@ -95,6 +98,7 @@ var _save_dialog: FileDialog
 var _run_dialog: FileDialog
 var _recent_menu: PopupMenu
 var _recent_paths := PackedStringArray()
+var _recent_folder := ""  # a test's, else [method RecentProjectsFile.folder]
 var _opening: AcceptDialog
 var _opening_rect := Rect2i()
 var _opening_wanted := false
@@ -125,9 +129,17 @@ var _prompt_override := Callable()
 var _reload_override := Callable()
 
 
-## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty.
-static func window_title(project_name: String, dirty: bool) -> String:
-	return "%s%s%s" % [DIRTY_MARK if dirty else "", project_name, TranslationServer.translate(" — COYPU Builder")]
+## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty and "(read-only)" after it
+## when its changes are refused.
+static func window_title(project_name: String, dirty: bool, read_only := false) -> String:
+	var shown := TranslationServer.translate("%s (read-only)") % project_name if read_only else project_name
+	return "%s%s%s" % [DIRTY_MARK if dirty else "", shown, TranslationServer.translate(" — COYPU Builder")]
+
+
+## Whether the open project is still the one that `--read-only` opened: a restart of the app then opens it for reading again (T-343).
+static func is_read_only_start() -> bool:
+	var state := Session.project_state()
+	return not _read_only_start.is_empty() and bool(state.get("read_only", false)) and state.get("path") == _read_only_start
 
 
 ## The File-group action of a shortcut key press, or &"" for any other key. Only the four File shortcuts match, and each
@@ -511,8 +523,9 @@ func confirm_close() -> bool:
 ## Opens the `.coypub` named on the command line, at start-up: no prompt (nothing is open yet), no reload (the scene is
 ## already the one that shows it). The caller answers for the scene.
 ## The notices of the open (the warnings, and a pending sentence) are shown here too, so the caller needs no call of its own.
-func open_at_startup(path: String) -> bool:
-	var opened := await _open_path(path, false)
+## With `read_only` (`--read-only`, T-343) the project opens for reading.
+func open_at_startup(path: String, read_only := false) -> bool:
+	var opened := await _open_path(path, false, read_only)
 	if opened and _host.has_method("show_switch_notices"):
 		_host.call("show_switch_notices")
 	return opened
@@ -734,12 +747,17 @@ func _ask_prompt(project_name: String) -> StringName:
 ## `project.open` and the switch it makes. Returns whether the project opened. A reload follows an open that replaces the scene.
 ## The open is a job (T-163 Part B): after [member progress_delay_sec] the modal shows its progress and a Cancel. A cancelled open
 ## leaves the backend's project as it was, so nothing is reloaded and no failure is shown.
-func _open_path(path: String, reload: bool) -> bool:
+func _open_path(path: String, reload: bool, read_only := false) -> bool:
 	_show_opening(_stem(path))
 	var job_id := Backend.new_job_id()
 	_open_job = job_id
 	_host.get_tree().create_timer(progress_delay_sec).timeout.connect(_show_open_progress.bind(job_id))
-	var envelope := await _call("project.open", {"path": path, "job_id": job_id}, OPEN_TIMEOUT_SEC)
+	var params := {"path": path, "job_id": job_id}
+	if read_only:
+		params["read_only"] = true
+	var envelope := await _call("project.open", params, OPEN_TIMEOUT_SEC)
+	if envelope.type == "res":
+		_read_only_start = String(envelope.result.get("path", path)) if read_only else ""
 	_end_open_job()
 	_hide_opening()
 	if Backend.is_cancelled(envelope):
@@ -1040,11 +1058,13 @@ func _on_recent_chosen(id: int) -> void:
 		open_recent(_recent_paths[id])
 
 
+## A project that `--read-only` opened is not remembered (T-343): another program shows many files so, and they would push the user's own out.
 func _remember(path: String) -> void:
-	if settings == null or path.is_empty():
+	if settings == null or path.is_empty() or is_read_only_start():
 		return
 	settings.push_recent(path)
 	settings.save()
+	publish_recent(path)
 
 
 func _forget(path: String) -> void:
@@ -1052,6 +1072,21 @@ func _forget(path: String) -> void:
 		return
 	settings.remove_recent(path)
 	settings.save()
+	publish_recent()
+
+
+## The Recent list for other programs (T-343). `used` is the open project's path when it was just opened or saved. Only the user's own
+## settings are published, never those of a capture or a test.
+func publish_recent(used: String = "") -> void:
+	if settings == null or (settings.path() != UserSettings.DEFAULT_PATH and _recent_folder.is_empty()):
+		return
+	RecentProjectsFile.write(RecentProjectsFile.folder() if _recent_folder.is_empty() else _recent_folder, settings.recent_files(), used,
+			String(Session.project_state().get("project_id", "")))
+
+
+## Test seam: the folder the list for other programs is written to, whatever the settings.
+func set_recent_folder(folder: String) -> void:
+	_recent_folder = folder
 
 
 func _reload() -> void:

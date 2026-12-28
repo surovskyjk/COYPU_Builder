@@ -161,7 +161,6 @@ from coypu_io_mesh.terrain_tiles import (
     tiles_for_coverage,
 )
 from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, merge_ranges, track_mesh_layout
-from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import (
     BasePoint,
@@ -214,6 +213,7 @@ from coypu_model.sources import (
 )
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol import messages as wire
+from coypu_protocol.build_version import build_version
 from coypu_protocol.codec import encode_frame, frame_size
 from coypu_protocol.messages import (
     HISTORY_PAGE_MAX,
@@ -758,7 +758,7 @@ def session_hello_result(session: Session, req: SessionHelloParams) -> dict[str,
     result = SessionHelloResult(
         session_id=session.session_id,
         protocol_version=PROTOCOL_VERSION,
-        server_version=__version__,
+        server_version=build_version(),
         joined=req.join == "app",
         scope=req.scope,
     )

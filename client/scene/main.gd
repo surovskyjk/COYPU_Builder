@@ -406,6 +406,8 @@ func _ready() -> void:
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
+		if args.has("read_only") and CliArgs.project_kind(String(args.get("project", ""))) != "coypub":  # T-343
+			push_warning("main: --read-only has no effect without a .coypub in --project")
 		Backend.start()
 	elif Backend.state() == Backend.State.READY:
 		_bootstrap_session()
@@ -1892,7 +1894,7 @@ func _bootstrap_session() -> void:
 			if not imported:
 				push_error("main: import.coypu failed for '%s'" % startup)
 		"coypub":
-			await _shell.project_files().open_at_startup(startup)
+			await _shell.project_files().open_at_startup(startup, CliArgs.from_cmdline().has("read_only"))
 	var got := await Backend.request("project.get", {})
 	if got.type == "res":
 		Session.set_project_info(got.result)

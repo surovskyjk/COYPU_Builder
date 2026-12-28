@@ -14,6 +14,18 @@ const DROPPED := {
 }
 
 
+## `user_args`, the present arguments after `--`, with `--read-only` exactly when the open project is still the one it opened (T-343): the
+## user may have opened another one since.
+static func own_args(user_args: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for arg in user_args:
+		if arg != "--read-only":
+			out.append(arg)
+	if ProjectFiles.is_read_only_start():
+		out.append("--read-only")
+	return out
+
+
 ## The command line of the app started again in VR mode with `project` (its path, or "" for none). `project_dir` is the folder of a run
 ## from the sources, and empty for an exported build; `user_args` are the present ones after `--`. `screen` is where the window opens
 ## again, since a new start would open on the main screen; -1 leaves it there.
