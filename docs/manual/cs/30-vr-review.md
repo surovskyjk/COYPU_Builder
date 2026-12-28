@@ -179,7 +179,8 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
   13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
   vedle koleje, u stolu se posune model.
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
-- **Nastavení**: volby z oddílu [Pro každého](#pro-každého) a doba vykreslování snímků za poslední sekundu,
+- **Nastavení**: volby z oddílu [Pro každého](#pro-každého), dohled v místě, kde právě jste, nejbližší měřítko a
+  okraj [modelu na stole](#model-na-stole) a doba vykreslování snímků za poslední sekundu,
   zvlášť pro grafickou kartu a pro procesor.
 - **Nápověda**: slovní popis tlačítek v právě zapnutém režimu a znovu **Ukažte mi, jak na to** a **Spustit průvodce**.
 
@@ -220,10 +221,17 @@ počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl může
   po stole.
 - **Měřítko a otočení**: držte obě boční tlačítka. Oddálením rukou model zvětšíte, přiblížením zmenšíte,
   krouživým pohybem rukou kolem sebe ho otočíte. Středem změny je bod mezi vašima rukama. Měřítko lze měnit od
-  1:100 do 1:20 000; tlačítka **1:200** až **1:5 000** na stránce **Nástroje** je nastaví přímo.
+  1:10 do 1:20 000; tlačítka **1:10** až **1:5 000** na stránce **Nástroje** je nastaví přímo. V měřítku 1:10 a
+  1:20 rozeznáte jednotlivé pražce a upevnění. Terén nebo kolej uprostřed stolu zůstává ve výšce jeho desky, i
+  když model posouváte.
+- **Nejbližší měřítko** si zvolíte sami: 1:10, 1:20, 1:50 nebo 1:100, na stránce **Nastavení** panelu nebo na
+  ploše počítače. Vzdálenější zvolte, pokud se vám model nechtěně příliš zvětšuje. Tlačítka bližších měřítek pak
+  zšednou.
 - Model zůstává vodorovný: otáčí se jen kolem svislé osy.
-- Vidět je jen část scény na stole a kolem něj. Vzdálenější části se skrývají po celých dlaždicích. Slunce se
-  otáčí s modelem, takže stíny padají jako ve scéně.
+- **Model končí na hraně stolu**: řez vede rovně terénem, kolejí i vším, co tam stojí, a na jeho bocích je vidět
+  zemina a štěrk. Odříznuté části nevrhají stín a nelze na ně ukázat. Název se zobrazí celý, nebo vůbec. Kde je
+  terén nízko, stojí níž i stůl, takže model leží na něm. Když vypnete **Ukončit model přesně na hraně stolu** (na
+  panelu **Řez na hraně stolu: vypnutý**), pokračuje krajina po celých dlaždicích i kolem stolu. Slunce se otáčí s modelem, takže stíny padají jako ve scéně.
 - Dokud je model na stole, 3D pohled na ploše počítače nepřijímá kliknutí, takže v něm nikdo nic omylem nenakreslí ani
   neposune. Půdorys, podélný profil a panely fungují jako obvykle.
 - **Vycentrovat** postaví stůl znovu před vás, ať jste v místnosti kdekoli.
@@ -286,6 +294,9 @@ oddílu **VR**. Zůstanou uložené pro příště.
 - **Text** (na ploše počítače **Velikost textu**): běžný, velký nebo velmi velký, pro panel, popisky tlačítek
   a popisek oblouku.
 - **Popisky tlačítek**: zpočátku, nebo vždy.
+- **Dohled**: na panelu blízký, střední nebo daleký, zvlášť pro kabinu, chůzi a stůl; mění se ten pro místo, kde
+  právě jste. Kratší dohled počítači ulehčí. V [nastavení](04-viewport-and-navigation.md#dohled) na ploše počítače
+  lze zadat libovolnou vzdálenost.
 
 Na ploše počítače lze navíc zvolit, zda se použijí vlastní modely ovladačů, pokud je brýle nabízejí. Builder
 pohledem nikdy sám neotáčí: otáčí jím jen vaše hlava a páčka.

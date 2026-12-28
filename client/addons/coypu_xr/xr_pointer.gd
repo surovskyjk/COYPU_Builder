@@ -96,7 +96,8 @@ func is_on(surface: XrPointedSurface) -> bool:
 
 ## One frame: the ray from `aim` (the right hand's aim pose in the tracking space), the panel first, then the scene. `to_world` takes the
 ## tracking space to render space relative to the world node (the rig's transform there); `reach_m` is how far the ray reaches there.
-func update(aim: Transform3D, to_world: Transform3D, panel: XrPointedSurface, trigger: bool, reach_m: float = MAX_M) -> void:
+## Nothing is met before `from_m` (T-340: where the ray comes over the table), nor at all when that is not before the reach.
+func update(aim: Transform3D, to_world: Transform3D, panel: XrPointedSurface, trigger: bool, reach_m: float = MAX_M, from_m: float = 0.0) -> void:
 	transform = aim
 	var direction := -aim.basis.z.normalized()
 	_surface = panel if panel != null and panel.point(aim.origin, direction, trigger) else null
@@ -105,7 +106,10 @@ func update(aim: Transform3D, to_world: Transform3D, panel: XrPointedSurface, tr
 		_draw(panel.hit_distance(aim.origin, direction), true, trigger)
 		return
 	var world_aim := to_world * aim
-	_hit = cast(world_aim.origin, -world_aim.basis.z.normalized(), reach_m)
+	var ray := -world_aim.basis.z.normalized()
+	_hit = cast(world_aim.origin + ray * from_m, ray, reach_m - from_m) if from_m < reach_m else {}
+	if not _hit.is_empty():
+		_hit["distance"] = float(_hit["distance"]) + from_m
 	_draw(float(_hit["distance"]) / to_world.basis.get_scale().x if not _hit.is_empty() else FREE_M, not _hit.is_empty(), trigger)
 
 

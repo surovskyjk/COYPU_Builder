@@ -67,8 +67,7 @@ const VR_SHADOW_MAX_M := 160.0
 const SKY_MIN_SUN := 0.12
 ## How much brighter than the engine's own the sky is drawn with the sun at the horizon, falling to none at [constant SKY_LOW_SUN_DEG].
 const SKY_DUSK_GAIN := 2.6
-## The haze of the air (T-318), a share a metre: a clear day's, so the land pales towards the horizon and its edge meets the sky.
-const HAZE_DENSITY := 0.00006
+## The haze of the air (T-318): a clear day's, so the land pales towards the horizon and ends in it at the drawing distance (T-340).
 const HAZE_COLOUR := Color(0.60, 0.69, 0.78, 1.0)
 const HAZE_EVENING_COLOUR := Color(0.30, 0.32, 0.38, 1.0)
 ## The sun's elevation at and above which the sun light has its full energy; below it the energy falls to zero at the horizon.
@@ -106,6 +105,7 @@ static var _ground_registered := false
 static var _ground := 0.0
 static var _global_seam := Callable()
 static var _lod_scale := 1.0
+static var _dip := 0.0
 static var _context_lod_scale := 1.0
 static var _terrain_lod_scale := 1.0
 static var _vegetation_far_m := 0.0
@@ -281,7 +281,9 @@ static func _apply_engineering(environment: Environment, sun: DirectionalLight3D
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(1, 1, 1, 1)
 	environment.ambient_light_energy = 0.6
-	environment.fog_enabled = false
+	_set_haze(environment, BackgroundGradient.colours()[1], 1.0)
+	environment.fog_enabled = not plain_background()  # with fog the renderer draws a plain colour as black
+	DrawDistance.set_haze(environment, DrawDistance.reach(), true)
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	environment.tonemap_exposure = 1.0
 	environment.ssao_enabled = false
@@ -304,7 +306,8 @@ static func _apply_vr(environment: Environment, sun: DirectionalLight3D, viewpor
 	environment.sky = DaySky.sky()
 	environment.ambient_light_color = VR_AMBIENT_COLOUR
 	environment.ambient_light_energy = VR_AMBIENT_ENERGY
-	_set_haze(environment, HAZE_COLOUR, 1.0)
+	_set_haze(environment, DaySky.HORIZON_COLOUR, 1.0)
+	DrawDistance.set_haze(environment, DrawDistance.reach(), false)
 	_set_shadow_reach(sun, VR_SHADOW_MAX_M, ENGINEERING_SHADOW_SPLITS)
 	var table := vr_switches()
 	environment.ssao_enabled = bool(table["ssao"])
@@ -393,7 +396,7 @@ static func _set_vegetation(root: Node, far_m: float) -> void:
 static func is_tree_cell(node: Node) -> bool:
 	if not node is MultiMeshInstance3D:
 		return false
-	var end := (node as MultiMeshInstance3D).visibility_range_end
+	var end := float(node.get_meta(ContextTile.RANGE_META, (node as MultiMeshInstance3D).visibility_range_end))
 	return node.has_meta(VEGETATION_META) or is_equal_approx(end, ContextMaterials.RANGE_TREES_M)
 
 
@@ -401,7 +404,7 @@ static func _limit_vegetation(node: MultiMeshInstance3D) -> void:
 	if not is_tree_cell(node):
 		return
 	if not node.has_meta(VEGETATION_META):
-		node.set_meta(VEGETATION_META, node.visibility_range_end)
+		node.set_meta(VEGETATION_META, float(node.get_meta(ContextTile.RANGE_META, node.visibility_range_end)))
 	var own := float(node.get_meta(VEGETATION_META))
 	if _vegetation_far_m > 0.0:
 		ContextTile.apply_range(node, minf(own, _vegetation_far_m))
@@ -421,6 +424,9 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 	environment.ambient_light_color = EVENING_AMBIENT_COLOUR.lerp(PRESENTATION_AMBIENT_COLOUR, daylight)
 	environment.ambient_light_energy = lerpf(EVENING_AMBIENT_ENERGY, PRESENTATION_AMBIENT_ENERGY, daylight)
 	_set_haze(environment, HAZE_EVENING_COLOUR.lerp(HAZE_COLOUR, daylight), 0.5)
+	# The physical sky's own light where the land ends, whatever the sun does, so the land meets it without a line (T-340).
+	environment.fog_aerial_perspective = 1.0
+	DrawDistance.set_haze(environment, DrawDistance.reach(), false)
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	environment.tonemap_exposure = exposure_for(_elevation_of(sun))
 	environment.ssao_enabled = true
@@ -439,12 +445,31 @@ static func _apply_presentation(environment: Environment, sun: DirectionalLight3
 ## sky has its own air.
 static func _set_haze(environment: Environment, colour: Color, energy: float) -> void:
 	environment.fog_enabled = true
-	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	environment.fog_density = HAZE_DENSITY
 	environment.fog_light_color = colour
 	environment.fog_light_energy = energy
 	environment.fog_sun_scatter = 0.0
 	environment.fog_sky_affect = 0.0
+	environment.fog_aerial_perspective = 0.0
+
+
+## Ends the land in haze where the view of the look last applied ends (T-340), for an eye `height_m` above it. Called each frame; it
+## writes nothing while the view reaches as far as before.
+static func follow_reach(environment: Environment, height_m: float) -> void:
+	if environment == null:
+		return
+	var plain := _applied == ViewState.ENGINEERING
+	DrawDistance.set_haze(environment, DrawDistance.reach(), plain)
+	var dip := DaySky.dip_for(height_m, DrawDistance.reach())
+	if dip == _dip:
+		return
+	_dip = dip
+	DaySky.set_dip(dip)
+	BackgroundGradient.set_dip(dip)
+
+
+## Gives the trees their end range for the present drawing distance (T-340).
+static func follow_draw_distance(viewport: SubViewport) -> void:
+	_set_vegetation(viewport, _vegetation_far_m)
 
 
 ## Whether the context draws with the opaque variant of its materials (T-245, F175): in the presentation look, while the x-ray fade

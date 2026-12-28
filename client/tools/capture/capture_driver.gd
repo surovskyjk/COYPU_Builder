@@ -317,7 +317,9 @@ func _capture_all() -> void:
 		await TourCapture.new(self).run(_scenario.tour)
 	if not _scenario.section_tables.is_empty():  # T-321
 		await SectionTablesCapture.new(self, _main, _shell).run(_scenario.section_tables)
-	if bool(_scenario.vr_first_use.get("tour", false)):  # T-325
+	if not (_scenario.vr_first_use.get("table", PackedStringArray()) as PackedStringArray).is_empty():  # T-340
+		await TableDistanceCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
+	elif bool(_scenario.vr_first_use.get("tour", false)):  # T-325
 		await VrTourCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	elif not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)

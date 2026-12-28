@@ -154,6 +154,26 @@ func test_the_output_mode_and_the_measure_panel_never_overlap_in_engineering_at_
 	window.mode = window_mode
 
 
+## T-340: a distance set in Settings reaches the camera, the haze and what streams within a frame or two.
+func test_the_drawing_distance_of_the_settings_takes_effect_at_once() -> void:
+	var main := await _scene()
+	var settings: UserSettings = main.shell().settings()
+	var before := settings.draw_distance_m(DrawDistance.VIEW)
+	settings.set_draw_distance_m(DrawDistance.VIEW, 1500)
+	await _frames(2)
+	var reach := DrawDistance.reach()
+	var camera: Camera3D = main.view_camera()
+	var environment := camera.get_world_3d().environment if camera.environment == null else camera.environment
+	assert_that(DrawDistance.mode()).is_equal(DrawDistance.VIEW)
+	assert_float(DrawDistance.setting()).is_equal(1500.0)
+	assert_float(reach).append_failure_message("the 3D view counts from the point the camera turns about").is_greater_equal(1500.0)
+	assert_float(camera.far).is_equal_approx(reach * DrawDistance.FAR_PLANE, 1.0)
+	assert_float(environment.fog_depth_end).is_equal_approx(reach, 1.0)
+	settings.set_draw_distance_m(DrawDistance.VIEW, before)
+	await _frames(2)
+	assert_float(camera.far).is_greater(before)
+
+
 ## Criterion 12: with the camera over a place outside the terrain's extent, `wait_settled` returns within 2 s (it used to time out naming
 ## the terrain).
 func test_the_view_settles_with_the_camera_outside_the_terrains_extent() -> void:
@@ -175,6 +195,17 @@ func test_the_view_settles_with_the_camera_outside_the_terrains_extent() -> void
 	var terrain := main.get("_terrain") as TerrainField
 	terrain.relist()
 	var deadline := Time.get_ticks_msec() + 60000
+	# The file lies over 1 000 km from a project without a base point, so nothing of it is in the drawing distance (T-340): the view is
+	# settled all the same, and the terrain shows once the camera is there.
+	while not (terrain.revision() >= 0 and ViewSettle.terrain_settled(terrain)) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_int(terrain.attached_count()).is_equal(0)
+	assert_bool(ViewSettle.terrain_settled(terrain)).append_failure_message("terrain out of reach keeps the view waiting").is_true()
+	var there := (terrain.lists()[TerrainLod.MAX_LEVEL] as Dictionary).values()[0]["tile_origin"] as Vector3
+	var near := Camera3D.new()
+	(main.call("world_node") as Node3D).add_child(near)
+	near.global_position = Origin.local_of(PackedFloat64Array([there.x, there.y + 300.0, there.z]))
+	terrain.set_camera(near)
 	while not (terrain.revision() >= 0 and terrain.attached_count() > 0) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	assert_int(terrain.attached_count()).append_failure_message("the terrain never showed").is_greater(0)
@@ -199,6 +230,7 @@ func test_the_view_settles_with_the_camera_outside_the_terrains_extent() -> void
 			terrain.empty_selected().size()])
 	main.call("_follow_view_camera")
 	away.queue_free()
+	near.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_TIN_FILE))
 	assert_bool(bool(result["ok"])).append_failure_message("%s after %.2f s" % [str(result), elapsed_s]).is_true()
 	assert_float(elapsed_s).is_less_equal(_SETTLE_BOUND_S + 0.5)

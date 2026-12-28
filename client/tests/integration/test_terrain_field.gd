@@ -118,6 +118,31 @@ func test_a_completed_listing_emits_terrain_listed_with_the_field_revisions() ->
 	assert_int(int(heard[0][1])).is_equal(-1)
 
 
+## T-340: a shorter drawing distance frees the tiles beyond it, and a longer one brings them back.
+func test_a_shorter_drawing_distance_frees_the_tiles_beyond_it() -> void:
+	if not _require_ready():
+		return
+	assert_bool(await _open_project_with_terrain(_FILE_A)).is_true()
+	_field = _start_field(_CAMERA_A)
+	assert_bool(await _wait_until(_selection_attached, _FIELD_TIMEOUT_SEC)).is_true()
+	var all := _field.attached_count()
+	var distances := _field.attached_keys().map(func(key: Vector3i) -> float:
+		return TerrainLod.distance_to_tile(_camera.global_position, _field.tile_at(key).edge_m, _field.tile_at(key).tile_origin()))
+	distances.sort()
+	var reach: float = distances[all / 4]
+	DrawDistance.set_reach(reach)
+	await _wait_until(func() -> bool: return _field.attached_count() < all and _field.settled_where_loadable(), _FIELD_TIMEOUT_SEC)
+	var left := _field.attached_count()
+	for key: Vector3i in _field.attached_keys():
+		var tile := _field.tile_at(key)
+		var away := TerrainLod.distance_to_tile(_camera.global_position, tile.edge_m, tile.tile_origin())
+		assert_float(away).is_less_equal(reach * DrawDistance.KEEP)
+	DrawDistance.reset()
+	var back := await _wait_until(func() -> bool: return _field.attached_count() >= all, _FIELD_TIMEOUT_SEC)
+	assert_int(left).append_failure_message("%d of %d tiles are left" % [left, all]).is_between(1, all - 1)
+	assert_bool(back).is_true()
+
+
 func test_field_shows_the_expected_tiles_at_a_fixed_camera() -> void:
 	if not _require_ready():
 		return

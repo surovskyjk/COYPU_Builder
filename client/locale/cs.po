@@ -3408,6 +3408,15 @@ msgstr "Zavřít bez uložení"
 msgid "Closed"
 msgstr "Uzavřená"
 
+msgid "Closer than the closest scale chosen in Settings, %s."
+msgstr "Blíž, než dovoluje nejbližší měřítko zvolené v Nastavení, %s."
+
+msgid "Closest scale of the model on the table"
+msgstr "Nejbližší měřítko modelu na stole"
+
+msgid "Closest scale: %s"
+msgstr "Nejbližší měřítko: %s"
+
 msgid "Closing when the save finishes"
 msgstr "Zavře se, až se uložení dokončí"
 
@@ -3851,6 +3860,12 @@ msgstr "Výkop %s m²"
 
 msgid "Cut %s m² · Fill %s m²"
 msgstr "Výkop %s m² · Násyp %s m²"
+
+msgid "Cut at the table's edge: off"
+msgstr "Řez na hraně stolu: vypnutý"
+
+msgid "Cut at the table's edge: on"
+msgstr "Řez na hraně stolu: zapnutý"
 
 msgid "Cut slope"
 msgstr "Sklon svahu zářezu"
@@ -4431,6 +4446,12 @@ msgstr "Kreslit tímto materiálem to, co projekt dělá z jiného."
 msgid "Drawing"
 msgstr "Výkres"
 
+msgid "Drawing distance"
+msgstr "Dohled"
+
+msgid "Drawing distance: %s km"
+msgstr "Dohled: %s km"
+
 msgid "Drawing set"
 msgstr "Sada výkresů"
 
@@ -4658,6 +4679,9 @@ msgstr "Kóduje se…"
 
 msgid "End"
 msgstr "Konec"
+
+msgid "End the model exactly at the table's edge"
+msgstr "Ukončit model přesně na hraně stolu"
 
 msgid "End the range where the composer says the content still fits the frame."
 msgstr "Ukončí rozsah tam, kde se podle skládání listu obsah ještě vejde do rámečku."
@@ -5849,6 +5873,9 @@ msgstr "Jak daleko smí přímá nebo oblouk ležet od vrcholů čáry. Čára k
 
 msgid "How far before and after the section a point may be to be drawn."
 msgstr "Jak daleko před řezem a za ním smí bod ležet, aby se vykreslil."
+
+msgid "How far the land, the track and the objects are drawn before they fade into haze, from %s to %s m. A shorter distance is easier on the computer. Cables, names, trees and buildings follow it."
+msgstr "Jak daleko se kreslí krajina, kolej a objekty, než zmizí v oparu, od %s do %s m. Kratší dohled počítači ulehčí. Řídí se jím i kabely, názvy, stromy a budovy."
 
 msgid "How far this end lies above the invert of its manhole."
 msgstr "O kolik leží tento konec výš než dno jeho šachty."
@@ -8520,6 +8547,9 @@ msgstr "Změnit výšku…"
 msgid "Override the class"
 msgstr "Přepsat třídu"
 
+msgid "Own distance"
+msgstr "Vlastní vzdálenost"
+
 msgid "Own window"
 msgstr "Vlastní okno"
 
@@ -11102,6 +11132,9 @@ msgstr "Tabulka\nUkáže výměry a rozpočet, seskupené podle vaší volby."
 
 msgid "Table (CSV)"
 msgstr "Tabulka (CSV)"
+
+msgid "Table in VR"
+msgstr "Stůl ve VR"
 
 msgid "Table of"
 msgstr "Tabulka"
@@ -16001,6 +16034,18 @@ msgstr "Trubka"
 msgctxt "drainage pipe with a filter"
 msgid "Drain"
 msgstr "Trativod"
+
+msgctxt "drawing distance"
+msgid "Far"
+msgstr "Daleký"
+
+msgctxt "drawing distance"
+msgid "Medium"
+msgstr "Střední"
+
+msgctxt "drawing distance"
+msgid "Near"
+msgstr "Blízký"
 
 msgctxt "earthworks"
 msgid "Cut"
