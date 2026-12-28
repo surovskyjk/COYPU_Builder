@@ -54,7 +54,7 @@ FRAME = {
         ),
         "minutes": "about {} minutes",
         "picture": "Lesson {}: the card of the step “{}” beside its control",
-        "end": "Previous: [How accurate is it?](40-accuracy.md) · [Contents](index.md)",
+        "end": "Previous: [How accurate is it?](40-accuracy.md) · Next: [Drainage](42-drainage.md)",
     },
     "cs": {
         "title": "Průvodce",
@@ -79,7 +79,7 @@ FRAME = {
         ),
         "minutes": "asi {} min",
         "picture": "Lekce {}: karta kroku „{}“ vedle prvku, kterého se týká",
-        "end": "Předchozí: [Jak je to přesné?](40-accuracy.md) · [Obsah](index.md)",
+        "end": "Předchozí: [Jak je to přesné?](40-accuracy.md) · Další: [Odvodnění](42-drainage.md)",
     },
 }
 

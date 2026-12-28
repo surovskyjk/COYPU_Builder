@@ -1,0 +1,73 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "711d36bf-1efa-599e-a2fa-4f60ef4e263f",
+  "project": {
+    "id": "f7b35f3b-86d2-529f-9855-10c952ba868c",
+    "variant_id": "531d8459-b845-5e8f-a3b1-2af81a951bc6"
+  },
+  "calculation": {
+    "id": "ee01b349-ef81-5725-83da-6bd0350afccd",
+    "name": "A drain into a soakaway",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "273c9538d7cbac54b79dd3e836005b2ab94dd2545295470f76d9d24a965b7e07",
+      "state": "done",
+      "messages": []
+    }
+  ],
+  "links": [
+    {
+      "id": "a2ba8c6f-a77b-544f-bc25-8634c5b75d39",
+      "flow_m3_s": 0.0142,
+      "capacity_m3_s": 0.0274087,
+      "velocity_m_s": 0.88019,
+      "depth_m": 0.102125,
+      "fill": 0.510624,
+      "full": false,
+      "duration_min": 5.0
+    },
+    {
+      "id": "c3f2610e-63ba-51ad-afad-efc85d9635dd",
+      "flow_m3_s": 0.0142,
+      "capacity_m3_s": 0.0387618,
+      "velocity_m_s": 1.13832,
+      "depth_m": 0.083761,
+      "fill": 0.418805,
+      "full": false,
+      "duration_min": 5.0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "7f01ecfa-5c39-587d-bd0f-f37c3042a230",
+      "water_level": 150.1021
+    },
+    {
+      "id": "98ca34a1-3790-591b-91ea-f9efaeb7062a",
+      "water_level": 149.7021
+    },
+    {
+      "id": "547d4fa0-cc51-59e8-8bc8-e5b8469a3925",
+      "water_level": 148.8536,
+      "storage_m3": 8.96256,
+      "emptying_h": 4.14933
+    }
+  ],
+  "messages": [],
+  "proposals": []
+}

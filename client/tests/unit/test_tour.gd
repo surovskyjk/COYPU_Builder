@@ -132,6 +132,35 @@ func test_the_card_keeps_clear_of_a_dialog_and_a_dialog_makes_room() -> void:
 
 
 ## Every text of every lesson in both languages fits the card, and the card the smallest window beside a target in the middle.
+## While the view moves, the target and what is kept clear move with it. A card that went along would leave a click beside its button.
+func test_the_card_stands_still_while_the_view_moves_and_under_the_pointer() -> void:
+	await _open()
+	_state = {"in_sample": true, "rect": Rect2(200, 300, 40, 40)}
+	_tour.start("look_around")
+	await _settle()
+	var stood := _tour.card().position
+	for step in 10:
+		_state["rect"] = Rect2(700 + 10 * step, 300, 40, 40)
+		await _settle(1)
+		assert_vector(_tour.card().position).is_equal(stood)
+	var motion := InputEventMouseMotion.new()
+	motion.position = _tour.card().get_global_rect().get_center()
+	motion.global_position = motion.position
+	get_viewport().push_input(motion)
+	await get_tree().create_timer(0.6).timeout
+	assert_vector(_tour.card().position).append_failure_message("the card left the pointer").is_equal(stood)
+	motion = motion.duplicate()
+	motion.position = Vector2(1270, 790)
+	motion.global_position = motion.position
+	get_viewport().push_input(motion)
+	await get_tree().create_timer(0.6).timeout
+	assert_vector(_tour.card().position).append_failure_message("the card did not go to its target").is_not_equal(stood)
+	# What would cover the target moves at once.
+	_state["rect"] = Rect2(_tour.card().get_global_rect().get_center(), Vector2(40, 40))
+	await _settle(2)
+	assert_bool(_tour.card().get_global_rect().intersects(_state["rect"])).is_false()
+
+
 func test_no_text_is_cut_off_in_either_language() -> void:
 	for locale: String in ["en", "cs"]:
 		TranslationServer.set_locale(locale)
@@ -246,7 +275,7 @@ func test_a_hidden_target_says_how_to_bring_it_back_and_the_card_follows_the_win
 	assert_bool(_tour.ring().pointed_at() == Rect2(900, 500, 200, 100)).is_true()
 	var before := _tour.card().position
 	_state["rect"] = Rect2(300, 100, 200, 100)
-	await _settle()
+	await get_tree().create_timer(0.6).timeout  # the card waits until the target rests
 	assert_bool(_tour.card().position == before).is_false()
 
 

@@ -134,6 +134,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     vytyčovací tabulka
 41. [Průvodce](41-walkthrough.md) — lekce průvodce, který je v aplikaci: rozhlédnutí, vlastní trasa, řez a objemy,
     co stojí podél trasy, vlaky a jízdní řády, výkresy a exporty, VR
+42. [Odvodnění](42-drainage.md) — příkopy koridoru, trubky, trativody, šachty a vyústění, jejich výšky a sklony, tabulka
+    a kontroly
 
 ---
 

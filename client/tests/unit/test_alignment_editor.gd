@@ -26,9 +26,11 @@ var _editor: AlignmentEditor
 class FakeCorridor extends RefCounted:
 	var rebuilt: Array = []
 	var chunk_counts: Array[int] = []
+	var build_frames := 0
 
 	func build(_alignment_id: String, _table: AlignmentTable, _chunk_length_m: float = 250.0) -> void:
-		pass
+		for _frame in build_frames:
+			await (Engine.get_main_loop() as SceneTree).process_frame
 
 	func rebuild_chunks(_table: AlignmentTable, envelopes: Array, chunk_count: int = -1) -> void:
 		rebuilt.append(envelopes)
@@ -271,6 +273,43 @@ func _feasible_preview(seq: int) -> IpcEnvelope:
 func _refused_preview(seq: int, sentence: String) -> IpcEnvelope:
 	return _ok({"seq": seq, "feasible": false,
 		"issues": [{"element": "PI", "index": 1, "severity": "error", "sentence": sentence}]})
+
+
+## Drawing the next line leaves a design that is still being opened. Its handles must not come after all.
+func test_a_design_left_while_it_opens_stays_left() -> void:
+	var editor := await _entered_editor()
+	editor.leave()
+	_main.corridor_stub.build_frames = 8
+	var entered: Array[bool] = []
+	(func() -> void: entered.append(await editor.enter(_DESIGN))).call()
+	for _frame in 4:
+		if not editor.is_active():
+			await get_tree().process_frame
+	assert_bool(editor.is_active()).is_true()
+	editor.leave()
+	for _frame in 12:
+		await get_tree().process_frame
+	assert_array(entered).is_equal([false])
+	assert_bool(editor.is_active()).is_false()
+	assert_bool(editor.handles().visible).is_false()
+
+
+func test_an_entry_overtaken_by_another_leaves_the_selection_alone() -> void:
+	var editor := await _entered_editor()
+	_main.corridor_stub.build_frames = 8
+	var entered: Array[bool] = []
+	(func() -> void: entered.append(await editor.enter(_DESIGN))).call()
+	for _frame in 4:
+		if not editor.is_active():
+			await get_tree().process_frame
+	_main.corridor_stub.build_frames = 0
+	assert_bool(await editor.enter(_DESIGN)).is_true()
+	editor.select_pi(1)
+	for _frame in 12:
+		await get_tree().process_frame
+	assert_array(entered).is_equal([false])
+	assert_int(editor.selected()).is_equal(1)
+	assert_bool(editor.handles().visible).is_true()
 
 
 func test_a_committed_span_edit_is_patched_into_a_frame_table_equal_to_a_full_fetch() -> void:

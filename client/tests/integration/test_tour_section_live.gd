@@ -10,7 +10,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 		return
 	var before := {}
 	await walk("section_and_volumes", {
-		"ground": func() -> void: await press(tour().card().button(TourCard.SHOW_ME)),
+		"ground": func() -> void: await press_card(TourCard.SHOW_ME),
 		"cross": func() -> void:
 			before.merge(await _computed())
 			await command(Ribbon.CMD_CROSS_SECTION),
@@ -78,7 +78,7 @@ func test_the_lesson_ends_clean_while_the_change_is_open(timeout := 900000) -> v
 	assert_bool(await until(func() -> bool: return dialog.visible)).is_true()
 	await frames(20)
 	assert_bool(dialog.exclusive).is_false()
-	await press(tour().card().button(TourCard.END))
+	await press_card(TourCard.END)
 	await frames(20)
 	assert_bool(tour().is_running()).is_false()
 	assert_bool(dialog.visible).append_failure_message("the user's dialog went with the tour").is_true()

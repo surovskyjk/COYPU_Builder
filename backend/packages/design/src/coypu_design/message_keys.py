@@ -498,4 +498,22 @@ MESSAGES: Final[dict[str, str]] = {
     ),
     "cable.across_structure": "the {form} runs through the {kind} '{structure}'",
     "cable.missing_track": "piece {piece} of the route has lost its track or its stations",
+    # T-330: the drainage network
+    "drainage.definition": "{source}:{line}:{column}: {detail}",
+    "drainage.parameter": "'{name}' cannot be {value} for a {form}",
+    "drainage.parameter_missing": "a {form} needs the parameter '{name}'",
+    "drainage.parameter_unknown": "a {form} has no parameter '{name}'",
+    "drainage.parts_too_large": "the parts of the {form} do not fit in it: make it wider or deeper",
+    "drainage.shaft_plan": "a {form} needs either a diameter, or a width and a length",
+    "drainage.no_outlet": "the water of '{name}' has no way out: lead its system to an outfall or a soakaway",
+    "drainage.loop": "the water of '{name}' runs round in a circle: turn a link round or delete one",
+    "drainage.runs_back": "'{name}' rises {value:.3f} m in the direction of flow",
+    "drainage.low_point": "water stands at '{name}', {value:.3f} m deep: put an inlet or an outfall there",
+    "drainage.above_ground": "'{name}' comes {value:.2f} m out of the ground",
+    "drainage.cut_by_structure": "'{name}' is cut by the structure '{structure}'",
+    "drainage.lost_track": "'{name}' has lost its track, its station or its structure",
+    "drainage.no_corridor": (
+        "the levels of the ditches of '{track}' are not known: build the corridor of this track"
+    ),
+    "drainage.no_ditch": "there is no ditch at '{name}' on its side of the track",
 }
