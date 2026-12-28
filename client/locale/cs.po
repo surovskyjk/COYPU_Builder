@@ -16322,10 +16322,6 @@ msgctxt "document status"
 msgid "Status"
 msgstr "Status"
 
-msgctxt "drainage pipe with a filter"
-msgid "Drain"
-msgstr "Trativod"
-
 msgctxt "drainage"
 msgid "Draw…"
 msgstr "Kreslit…"
@@ -16337,6 +16333,10 @@ msgstr "Spoj"
 msgctxt "drainage"
 msgid "Pipe"
 msgstr "Trubka"
+
+msgctxt "drainage pipe with a filter"
+msgid "Drain"
+msgstr "Trativod"
 
 msgctxt "drawing distance"
 msgid "Far"
