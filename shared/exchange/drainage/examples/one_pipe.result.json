@@ -1,0 +1,57 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "66e77543-e4cf-5b22-9eed-00d5a7bca496",
+  "project": {
+    "id": "0f3b886b-3d1f-56b0-b90d-ca4e39d59535",
+    "variant_id": "18a121fb-b895-5e0d-9cb9-942f79208abf"
+  },
+  "calculation": {
+    "id": "651d235e-7545-580b-8320-71b8b4547267",
+    "name": "One pipe with one paved area",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "682acec54250e3832f97162f729cffc05bdfc41638bcb38cce5a2020cbe67dfc",
+      "state": "done",
+      "messages": []
+    }
+  ],
+  "links": [
+    {
+      "id": "59f24fed-9141-581f-9b9e-f87a4a708985",
+      "flow_m3_s": 0.027,
+      "capacity_m3_s": 0.0967008,
+      "velocity_m_s": 1.17251,
+      "depth_m": 0.10841,
+      "fill": 0.361365,
+      "full": false,
+      "duration_min": 5.0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "32915f56-4960-5cb0-94a3-dc377b15ff0b",
+      "water_level": 200.1084
+    },
+    {
+      "id": "81a5b7dc-3b41-5de9-8984-8dd89f04f146",
+      "water_level": 199.6084
+    }
+  ],
+  "messages": [],
+  "proposals": []
+}
