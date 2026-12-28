@@ -26,6 +26,8 @@ const KIND_LABEL := &"label"
 
 ## A cable route or a cable (T-282), chosen in the table of the cables: `id` is its entity.
 const KIND_CABLE := &"cable"
+## A node or a link of the drainage (T-330): its id is its entity.
+const KIND_DRAINAGE := &"drainage"
 
 var _kind: StringName = KIND_NONE
 var _id := ""
