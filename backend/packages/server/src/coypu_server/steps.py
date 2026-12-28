@@ -32,6 +32,7 @@ from coypu_document import (
     cable_rows,
     coypub,
     design_tables,
+    drainage_rows,
     history,
     junction_rows,
     migrations,
@@ -84,6 +85,7 @@ from coypu_server.session import (
     ProjectState,
     RunEntry,
     SourceEntry,
+    links_path,
     next_generation,
 )
 
@@ -127,7 +129,7 @@ def view_of(project: ProjectState) -> View:
         store=project.store,
         retired=tuple(project.retired_sources),
         project_id=project.project_id,
-        path=project.path,
+        path=links_path(project),
     )
 
 
@@ -342,8 +344,13 @@ def _check_design(row: DesignRow) -> None:
         except structure_rows.StructureRowError as exc:
             raise ProtocolError(ErrorCode.INTERNAL, f"{row.kind} '{row.id}' does not decode: {exc}") from exc
         return
-    if row.kind in cable_rows.CABLE_KINDS or row.kind in placement_rows.PLACEMENT_KINDS:
-        rows = cable_rows if row.kind in cable_rows.CABLE_KINDS else placement_rows  # T-282
+    decoders = (
+        (cable_rows.CABLE_KINDS, cable_rows),  # T-282
+        (drainage_rows.DRAINAGE_KINDS, drainage_rows),  # T-330
+        (placement_rows.PLACEMENT_KINDS, placement_rows),
+    )
+    rows = next((module for kinds, module in decoders if row.kind in kinds), None)
+    if rows is not None:
         try:
             rows.record_of(row)
         except ValueError as exc:

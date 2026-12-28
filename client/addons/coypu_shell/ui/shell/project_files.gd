@@ -58,6 +58,13 @@ static func sentence_by_code() -> Dictionary:
 ## The refusal of a save over a file that another program has put in the project file's place (T-342).
 const FILE_REPLACED := "E_FILE_REPLACED"
 
+## How long the end of a project may take before the app ends without it: the backend's store then keeps the work (T-326).
+const CLOSE_TIMEOUT_SEC := 3.0
+## [method close_project] kept nothing, since nothing was unsaved.
+const NO_COPY := "none"
+## How long before this start the backend of the app that ended may have made its last copy.
+const BEFORE_START_S := 15.0
+
 const PICK_OPEN := &"open"
 const PICK_SAVE := &"save"
 const PICK_RUN := &"run"
@@ -77,6 +84,9 @@ const SHORTCUT_ACTIONS: Array[StringName] = [SHORTCUT_NEW, SHORTCUT_OPEN, SHORTC
 ## The settings the recent list is kept in. Set by [UiShell] when it takes its settings; empty means no list.
 var settings: UserSettings
 
+## The project that `--read-only` opened at the start of this process (T-343), or "". Static, as a scene reload keeps the project.
+static var _read_only_start := ""
+
 ## The COYPU run opened last and the id of the project it made (T-323): the tutorial knows the sample by it, after the reload too.
 static var opened_run := {}
 
@@ -85,6 +95,10 @@ static var made_new := ""
 
 ## The replaced content the user was last asked about, by its SHA-256 (T-342): one question for each. Static: a scene reload keeps it.
 static var _noticed := ""
+## Kept work is offered once per start of the app, and again after a backend that stopped by itself (T-326). Static: a scene reload is no start.
+static var _offer_due := true
+## The backend stopped with unsaved changes in the project: when it kept none of them, the user is told so.
+static var _changes_at_risk := false
 
 var _host: Node
 var _busy := false
@@ -97,12 +111,14 @@ var _prompt: UnsavedChangesDialog
 var _failure: AcceptDialog
 var _replaced: ReplacedFileDialog
 var _looking := false  # `project.file_state` is on its way
+var _recovery: RecoveryOffer
 var _odbl: AcceptDialog
 var _open_dialog: FileDialog
 var _save_dialog: FileDialog
 var _run_dialog: FileDialog
 var _recent_menu: PopupMenu
 var _recent_paths := PackedStringArray()
+var _recent_folder := ""  # a test's, else [method RecentProjectsFile.folder]
 var _opening: AcceptDialog
 var _opening_rect := Rect2i()
 var _opening_wanted := false
@@ -132,11 +148,20 @@ var _pick_override := Callable()
 var _prompt_override := Callable()
 var _reload_override := Callable()
 var _replaced_override := Callable()
+var _offer_override := Callable()
 
 
-## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty.
-static func window_title(project_name: String, dirty: bool) -> String:
-	return "%s%s%s" % [DIRTY_MARK if dirty else "", project_name, TranslationServer.translate(" — COYPU Builder")]
+## The window title for a project: "<name> — COYPU Builder", with "• " before the name when the project is dirty and "(read-only)" after it
+## when its changes are refused.
+static func window_title(project_name: String, dirty: bool, read_only := false) -> String:
+	var shown := TranslationServer.translate("%s (read-only)") % project_name if read_only else project_name
+	return "%s%s%s" % [DIRTY_MARK if dirty else "", shown, TranslationServer.translate(" — COYPU Builder")]
+
+
+## Whether the open project is still the one that `--read-only` opened: a restart of the app then opens it for reading again (T-343).
+static func is_read_only_start() -> bool:
+	var state := Session.project_state()
+	return not _read_only_start.is_empty() and bool(state.get("read_only", false)) and state.get("path") == _read_only_start
 
 
 ## The File-group action of a shortcut key press, or &"" for any other key. Only the four File shortcuts match, and each
@@ -190,6 +215,8 @@ func setup(host: Node) -> void:
 	_replaced.wrap_controls = false
 	_replaced.min_size = Vector2i(FAILURE_WIDTH_PX, 0)
 	host.add_child(_replaced)
+	_recovery = RecoveryOffer.new()
+	host.add_child(_recovery)
 	_failure = AcceptDialog.new()
 	_failure.name = "FileFailure"
 	_failure.title = tr("COYPU Builder")
@@ -239,6 +266,11 @@ func last_derivation() -> Dictionary:
 
 func is_busy() -> bool:
 	return _busy
+
+
+## Whether the scene that owns this object is being replaced: what is kept for the next scene is not this one's to take.
+func is_reloading() -> bool:
+	return _reloading
 
 
 ## The unsaved-changes prompt, for the capture driver and the tests.
@@ -589,11 +621,103 @@ func _ask_replaced(saving: bool, file_name: String) -> StringName:
 	return choice
 
 
+## The end of the project once [method confirm_close] allowed it: the backend is stopped by force next, which would leave the project's
+## lock behind (T-326). Unsaved changes here are those the user chose not to save; a change nobody was asked about is kept.
+func leave_project() -> void:
+	await close_project(not bool(Session.project_state().get("dirty", false)))
+
+
+## The end of the project before the app ends (T-326): the backend lets its file go, and keeps unsaved changes when `keep` says so.
+## Returns the id of the copy that was made, [constant NO_COPY] when there was nothing to keep, or "" when the backend did not say in time.
+func close_project(keep: bool, timeout_sec: float = CLOSE_TIMEOUT_SEC) -> String:
+	var closed := await _call("project.close", {"keep": keep}, timeout_sec)
+	if closed.type != "res":
+		return ""
+	return String(closed.result.get("recovery_id", "")) if bool(closed.result.get("kept", false)) else NO_COPY
+
+
+## Offers the newest work that an earlier start, or a backend that stopped by itself, left unsaved (T-326).
+func offer_recovery() -> void:
+	if not _offer_due or not _begin():
+		return
+	_offer_due = false
+	var copies := await _kept_copies()
+	if copies.is_empty():
+		_end()
+		if _changes_at_risk:
+			show_failure(tr("The backend restarted, so the project was closed. Changes since the last save are lost."))
+		_changes_at_risk = false
+		return
+	_changes_at_risk = false
+	var copy: Dictionary = copies[0]
+	_prompting = true
+	var choice := StringName(_offer_override.call(copy)) if _offer_override.is_valid() else await _recovery.ask(copy)
+	_prompting = false
+	if choice == RecoveryOffer.OPEN and await _confirm_discard():
+		await _open_kept(copy, true)
+	elif choice == RecoveryOffer.DELETE:
+		var deleted := await _call("recovery.delete", {"recovery_id": copy["recovery_id"]})
+		var gone := deleted.type == "res"
+		EventBus.status_message.emit(tr("The kept changes were deleted") if gone else _message(deleted))
+	_end()
+
+
+## Opens, without a question, the work that the end of the VR software left unsaved in the project at `path` ("" for one without a file).
+## `left` is what [method close_project] said in the app that ended. When its backend did not answer, this start has made the copy, or that
+## backend did at its very end: an older copy is somebody's *Later* and is not touched. Returns false when no work was left: the file itself
+## then holds the project.
+func open_left_work(path: String, left: String) -> bool:
+	if left == NO_COPY:
+		return false
+	var started := Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1000.0
+	for copy: Dictionary in await _kept_copies():
+		var is_it := String(copy.get("recovery_id", "")) == left
+		if left.is_empty():
+			is_it = String(copy.get("path", "")) == path and float(copy.get("kept_at", 0.0)) >= started - BEFORE_START_S
+		if is_it:
+			return await _open_kept(copy, false)
+	return false
+
+
+## Whether a backend that stopped by itself held unsaved changes, and nobody has been asked about them yet.
+static func has_changes_at_risk() -> bool:
+	return _changes_at_risk
+
+
+## The kept work, newest first (`recovery.list`). Empty when the backend cannot say.
+func _kept_copies() -> Array:
+	var listed := await _call("recovery.list", {}, OPEN_TIMEOUT_SEC)
+	return listed.result.get("copies", []) if listed.type == "res" else []
+
+
+func _open_kept(copy: Dictionary, reload: bool) -> bool:
+	_show_opening(String(copy.get("name", "")))
+	var envelope := await _call("recovery.open", {"recovery_id": copy["recovery_id"]}, OPEN_TIMEOUT_SEC)
+	_hide_opening()
+	return await _opened(envelope, reload)
+
+
+## Test seam: `(copy) -> StringName`, a choice of [RecoveryOffer] in place of the dialog.
+func set_offer_override(override: Callable) -> void:
+	_offer_override = override
+
+
+## Test seam: whether kept work is still to be offered.
+static func set_offer_due(due: bool) -> void:
+	_offer_due = due
+	_changes_at_risk = false
+
+
+func recovery_offer() -> RecoveryOffer:
+	return _recovery
+
+
 ## Opens the `.coypub` named on the command line, at start-up: no prompt (nothing is open yet), no reload (the scene is
 ## already the one that shows it). The caller answers for the scene.
 ## The notices of the open (the warnings, and a pending sentence) are shown here too, so the caller needs no call of its own.
-func open_at_startup(path: String) -> bool:
-	var opened := await _open_path(path, false)
+## With `read_only` (`--read-only`, T-343) the project opens for reading.
+func open_at_startup(path: String, read_only := false) -> bool:
+	var opened := await _open_path(path, false, read_only)
 	if opened and _host.has_method("show_switch_notices"):
 		_host.call("show_switch_notices")
 	return opened
@@ -605,12 +729,16 @@ static func restart_detected(got: IpcEnvelope, project_id: String) -> bool:
 	return got.type == "err" and String(got.error.get("code", "")) == "E_NO_PROJECT" and not project_id.is_empty()
 
 
-## The backend came back without the project (decision 7): the client has no project, the scene reloads, and a sentence says
-## whether unsaved changes were lost.
+## The backend came back without the project (decision 7): the client has no project, the scene reloads, and a sentence says so. Unsaved
+## changes are offered by the reloaded scene ([method offer_recovery]), as the backend that stopped has left them in its store (T-326).
 func backend_restarted() -> void:
 	var dirty := bool(Session.project_state().get("dirty", false))
 	Session.stage_project_switch({}, PackedStringArray())
-	Session.set_pending_message(tr("The backend restarted, so the project was closed. Changes since the last save are lost.") if dirty else tr("The backend restarted, so the project was closed."))
+	if dirty:
+		_offer_due = true
+		_changes_at_risk = true
+	else:
+		Session.set_pending_message(tr("The backend restarted, so the project was closed."))
 	_reload()
 
 
@@ -815,17 +943,27 @@ func _ask_prompt(project_name: String) -> StringName:
 ## `project.open` and the switch it makes. Returns whether the project opened. A reload follows an open that replaces the scene.
 ## The open is a job (T-163 Part B): after [member progress_delay_sec] the modal shows its progress and a Cancel. A cancelled open
 ## leaves the backend's project as it was, so nothing is reloaded and no failure is shown.
-func _open_path(path: String, reload: bool) -> bool:
+func _open_path(path: String, reload: bool, read_only := false) -> bool:
 	_show_opening(_stem(path))
 	var job_id := Backend.new_job_id()
 	_open_job = job_id
 	_host.get_tree().create_timer(progress_delay_sec).timeout.connect(_show_open_progress.bind(job_id))
-	var envelope := await _call("project.open", {"path": path, "job_id": job_id}, OPEN_TIMEOUT_SEC)
+	var params := {"path": path, "job_id": job_id}
+	if read_only:
+		params["read_only"] = true
+	var envelope := await _call("project.open", params, OPEN_TIMEOUT_SEC)
+	if envelope.type == "res":
+		_read_only_start = String(envelope.result.get("path", path)) if read_only else ""
 	_end_open_job()
 	_hide_opening()
 	if Backend.is_cancelled(envelope):
 		EventBus.status_message.emit(tr("The open was stopped; the project is as it was"))
 		return false
+	return await _opened(envelope, reload, path)
+
+
+## The switch to the project an open answered with, or its failure.
+func _opened(envelope: IpcEnvelope, reload: bool, asked_path: String = "") -> bool:
 	if envelope.type != "res":
 		await _after_failure(envelope, reload, true)
 		return false
@@ -835,7 +973,9 @@ func _open_path(path: String, reload: bool) -> bool:
 		Session.stage_project_switch(envelope.result, warnings)
 	else:
 		Session.replace_project(envelope.result, warnings)
-	_remember(String(envelope.result.get("path", path)))
+	var path: Variant = envelope.result.get("path", asked_path)
+	if path is String and not (path as String).is_empty():
+		_remember(path)
 	if reload:
 		_reload()
 	return true
@@ -1154,11 +1294,13 @@ func _on_recent_chosen(id: int) -> void:
 		open_recent(_recent_paths[id])
 
 
+## A project that `--read-only` opened is not remembered (T-343): another program shows many files so, and they would push the user's own out.
 func _remember(path: String) -> void:
-	if settings == null or path.is_empty():
+	if settings == null or path.is_empty() or is_read_only_start():
 		return
 	settings.push_recent(path)
 	settings.save()
+	publish_recent(path)
 
 
 func _forget(path: String) -> void:
@@ -1166,6 +1308,21 @@ func _forget(path: String) -> void:
 		return
 	settings.remove_recent(path)
 	settings.save()
+	publish_recent()
+
+
+## The Recent list for other programs (T-343). `used` is the open project's path when it was just opened or saved. Only the user's own
+## settings are published, never those of a capture or a test.
+func publish_recent(used: String = "") -> void:
+	if settings == null or (settings.path() != UserSettings.DEFAULT_PATH and _recent_folder.is_empty()):
+		return
+	RecentProjectsFile.write(RecentProjectsFile.folder() if _recent_folder.is_empty() else _recent_folder, settings.recent_files(), used,
+			String(Session.project_state().get("project_id", "")))
+
+
+## Test seam: the folder the list for other programs is written to, whatever the settings.
+func set_recent_folder(folder: String) -> void:
+	_recent_folder = folder
 
 
 func _reload() -> void:

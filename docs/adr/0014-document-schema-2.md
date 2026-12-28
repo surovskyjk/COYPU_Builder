@@ -31,15 +31,16 @@ Adding the variant, status and stage later would migrate every design table, so 
    - *Save* writes the working copy to the target atomically through SQLite's backup API, with no whole
      rebuild.
    - The unsaved-changes prompt compares the document revision (ADR 0013) with the saved one.
-   - After a crash, the working copy can be offered for recovery. That offer is a later task; this ADR only
-     keeps it possible.
+   - After a crash, the working copy can be offered for recovery: see §6 (T-326).
 3. **The project lock (D33).**
    - Opening a project for editing creates `<file>.lock` beside it. It holds the process id, the host, the user
      name, the time, the app version and when the process started.
    - A second open finds a live lock and opens the project read-only, saying who holds it.
    - A lock whose process is gone on the same host is stale, also when its number belongs to another process now
      (the start differs, as after a restart of the computer). It is taken over, with a warning when it was another
-     user's. The user's own is taken over in silence, since every exit of the app may leave one.
+     user's. The user's own is taken over in silence.
+   - The app lets the project go (`project.close`) before it stops its backend, so a normal close, a save and close,
+     and a restart for VR leave no lock (T-326). One is left when the backend is killed or does not answer in time.
    - Read-only sessions run no commands.
 4. **New tables:**
    - `history`: the journal of ADR 0013. It holds `seq`, `command`, `params`, `label`, `time`, `origin` (app,
@@ -119,7 +120,30 @@ by naming the content it agreed to lose. The content decides, not the time: a to
 Between the last look and the rename a moment remains in which a replacement is not seen, since no system offers a
 rename that compares first.
 
+## 6. The recovery copy (added 2026-12-26, T-326)
+
+- **What it is for.** Unsaved work of the app's session outlives every end the user did not choose: the VR software that
+  ends the app, a crash, a lost connection. It is not an autosave: the user's file is never touched, and there is
+  nothing to keep while the project is as it was saved.
+- **How it is known.** While a project is open, its store holds `session.json`: the name, the path, the file's size and
+  time, and the history position that the file holds. Work is unsaved when the working copy's position is another one.
+- **When it is made.** When the app's session ends, or at the next start for the store of a backend that died. The
+  working copy then moves to `<app data>/recovery/<id>/` as `project.coypub`, a complete project file, with
+  `record.json` beside it. A process that dies in the middle of the move leaves the store as it was, or a copy that the
+  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, and the
+  next start tries again.
+- **How it comes back.** The app offers the newest copy at its next start: open, delete or later. It opens as an unsaved
+  project at its own path. When the file has changed, is gone or is locked by then, it opens without a path, so a save
+  never replaces a newer file unasked. Its stamp (T-342) is of the file at that path, not of the copy. Its links still
+  start from the folder of its own file until it is saved. The copy goes once the project is open, since the open
+  project keeps it safe.
+- **How long.** 30 days, and the 10 newest. Work that could not be moved stays in its store for 30 days too.
+- **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last
+  commits, as §2 says.
+
 ## Alternatives rejected
+
+- **An autosave into the user's file.** It would write what the user has not decided to keep.
 
 - **Variants as separate files.** Context and terrain would be duplicated, and comparison would need two
   open documents (D17).

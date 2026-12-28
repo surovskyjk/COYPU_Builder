@@ -22,6 +22,7 @@ from websockets.asyncio.server import Server, ServerConnection
 from websockets.asyncio.server import serve as ws_serve
 from websockets.exceptions import ConnectionClosed
 
+from coypu_document import recovery
 from coypu_document import store as project_store
 from coypu_kernel import ids
 from coypu_kernel.cancel import Cancelled, CancelToken, DeadlineExceeded
@@ -57,6 +58,7 @@ from coypu_server.handlers import (
     check_session_token,
     content_snapshot,
     fail_capture,
+    keep_and_release,
     mark_dirty,
     mark_dirty_after_failure,
     parse_session_hello,
@@ -427,7 +429,12 @@ def _announce_quantities(session: Session, event: msgspec.Struct) -> None:
 
 UNSAVED_WORK_MESSAGE = "the app's project has unsaved changes; save it in the app, then ask again"
 # a joined connection may not discard unsaved work
-REPLACING_METHODS = frozenset({"project.open", "project.new"})
+REPLACING_METHODS = frozenset({"project.open", "project.new", "recovery.open"})
+
+
+APP_ONLY = frozenset({"project.close", "recovery.list", "recovery.open", "recovery.delete"})
+"""Every connection but the app's own is refused these (T-326): the copies are the user's, and only the app
+ends its project."""
 
 
 def _refused_for_unsaved_work(conn: Connection, session: Session, method: str) -> bool:
@@ -793,7 +800,7 @@ def _end_session(session: Session) -> None:
             task.cancel()
     session.ended = True
     session.checkpoint.stop()
-    release_project(session.project)
+    keep_and_release(session.project)  # unsaved work becomes a recovery copy (T-326)
     session.project = None  # the project's caches go with it; a joined connection can no longer reach them
 
 
@@ -915,9 +922,19 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
                     _error_frame(envelope.id, envelope.method, ErrorCode.NO_SESSION, SESSION_ENDED_MESSAGE),
                 )
                 continue
-            refusal = _refused_to_read(METHOD_SPECS[envelope.method], envelope.params)
-            if conn.scope == "read" and refusal is not None:
-                _send(conn, _refusal_frame(envelope.id, envelope.method, refusal))
+            if conn.role != "app" and envelope.method in APP_ONLY:
+                _send(
+                    conn,
+                    _refusal_frame(
+                        envelope.id,
+                        envelope.method,
+                        refusal(ErrorCode.FORBIDDEN, keyed(SERVER_MESSAGES, "recovery.app_only")),
+                    ),
+                )
+                continue
+            refused = _refused_to_read(METHOD_SPECS[envelope.method], envelope.params)
+            if conn.scope == "read" and refused is not None:
+                _send(conn, _refusal_frame(envelope.id, envelope.method, refused))
                 continue
             locked = read_only_refusal(
                 conn.session, envelope.method, MUTATES[envelope.method], envelope.params
@@ -962,7 +979,8 @@ async def serve(
     elif allow_no_token:
         raise ValueError("allow_no_token=True contradicts an explicit token")
 
-    project_store.run_in_background(project_store.remove_stale)  # stores unused for seven days (T-145, A2)
+    # unsaved work of a backend that died is kept first, then the stores nobody uses go (T-145 A2, T-326)
+    project_store.run_in_background(recovery.start_up)
     project_store.keep_stores_fresh()  # the held stores stay fresh while it runs (review decision 11)
     hub = SessionHub()
 

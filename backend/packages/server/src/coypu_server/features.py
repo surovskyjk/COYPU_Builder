@@ -30,6 +30,11 @@ class FeatureHandler:
 
 
 FEATURE_HANDLERS: dict[str, FeatureHandler] = {
+    # T-326: the recovery copies of unsaved work (ADR 0014 §6), the app's own
+    "project.close": FeatureHandler("coypu_server.recovery_handlers", "handle_project_close"),
+    "recovery.list": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_list"),
+    "recovery.open": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_open"),
+    "recovery.delete": FeatureHandler("coypu_server.recovery_handlers", "handle_recovery_delete"),
     # T-210: the work breakdown structure (ADR 0027 §6): the reads, then the commands and the project settings
     "wbs.list": FeatureHandler("coypu_server.wbs_views", "handle_wbs_list"),
     "wbs.effective": FeatureHandler("coypu_server.wbs_views", "handle_wbs_effective"),
@@ -233,6 +238,28 @@ FEATURE_HANDLERS: dict[str, FeatureHandler] = {
     "cable.delete": FeatureHandler("coypu_server.cable_commands", "handle_cable_delete", command=True),
     "cable.list": FeatureHandler("coypu_server.cable_views", "handle_cable_list"),
     "cable.scene": FeatureHandler("coypu_server.cable_views", "handle_cable_scene"),
+    # T-330: the drainage, six commands and three reads (ADR 0033)
+    "drainage.add_path": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_add_path", command=True
+    ),
+    "drainage.set_node": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_set_node", command=True
+    ),
+    "drainage.set_link": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_set_link", command=True
+    ),
+    "drainage.insert_node": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_insert_node", command=True
+    ),
+    "drainage.from_sections": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_from_sections", command=True
+    ),
+    "drainage.delete": FeatureHandler(
+        "coypu_server.drainage_commands", "handle_drainage_delete", command=True
+    ),
+    "drainage.list": FeatureHandler("coypu_server.drainage_views", "handle_drainage_list"),
+    "drainage.scene": FeatureHandler("coypu_server.drainage_views", "handle_drainage_scene"),
+    "drainage.preview": FeatureHandler("coypu_server.drainage_views", "handle_drainage_preview"),
     # T-293: the check report, a read and a job
     "checks.report": FeatureHandler("coypu_server.check_report", "handle_checks_report"),
     "checks.export_report": FeatureHandler("coypu_server.check_report", "handle_checks_export_report"),

@@ -100,6 +100,11 @@ func is_bound() -> bool:
 	return _bound
 
 
+## The way the bound run goes along the line: 1 towards increasing stations, -1 against them.
+func direction() -> int:
+	return _direction
+
+
 ## The service plan whose followed train is the bound run (T-295), or null for a run on its own. It outlives a [method bind], since following
 ## another train binds again.
 func set_plan(plan: PlanPlayback) -> void:

@@ -10,6 +10,7 @@ uniform sampler2D wave_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float speed = 0.35;
 uniform vec4 select_colour : source_color = vec4(1.0, 0.85, 0.2, 1.0);
 instance uniform int selected_object = -1;
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
 global uniform vec3 coypu_world_shift;
 global uniform float coypu_daylight;
 global uniform float coypu_own_sky;
@@ -17,7 +18,7 @@ global uniform float coypu_own_sky;
 varying vec3 world;
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 vec2 slope_at(vec2 scale_way, float size, vec2 drift) {
@@ -28,7 +29,7 @@ vec2 slope_at(vec2 scale_way, float size, vec2 drift) {
 }
 
 void fragment() {
-	float away = length(VERTEX);
+	float away = length(VERTEX) * coypu_metres_per_drawn;
 	vec2 wide = slope_at(vec2(1.0, 0.0), 23.0, vec2(0.8, 0.5));
 	vec2 fine = slope_at(vec2(0.6, 0.8), 6.1, vec2(-0.6, 0.9));
 	vec2 slow = slope_at(vec2(-0.28, 0.96), 151.0, vec2(0.4, 0.2));
@@ -36,7 +37,7 @@ void fragment() {
 	float ruffled = 0.35 + 0.65 * smoothstep(-0.25, 0.35, slow.x + 0.5 * slow.y);
 	vec2 slope = (0.10 * wide + 0.12 * fine * ruffled) / (1.0 + away * 0.02);
 	vec3 up = normalize(vec3(slope.x, 1.0, slope.y));
-	vec3 to_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+	vec3 to_eye = world_way((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float facing = clamp(dot(up, to_eye), 0.0, 1.0);
 	float fresnel = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
 	vec3 mirrored = reflect(-to_eye, up);
@@ -47,7 +48,7 @@ void fragment() {
 	}
 	ALBEDO = colour * (1.0 - fresnel);
 	EMISSION = sky * min(fresnel, 0.7) * coypu_own_sky;
-	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(drawn_way(up), 0.0)).xyz);
 	ROUGHNESS = 0.06 + 0.10 * ruffled;
 	SPECULAR = 0.5;
 	METALLIC = 0.0;

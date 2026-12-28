@@ -153,20 +153,24 @@ func _sleep() -> void:
 	await get_tree().process_frame
 
 
+## Where a VR entered now begins.
+func _start() -> Dictionary:
+	return XrStartPlace.new(_rig()).find(Origin.render_to_base(_cameras.active_camera().global_position), _cameras.focus_point64(), 0.0)
+
+
 func _away(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
 	return Origin.length64(Origin.diff64(a, b))
 
 
 # --- worn or on the desk ---
 
-## Entered with the headset on the desk, nothing is taken from its pose there. Worn, and the head calm, the user stands where the desktop
-## camera was, facing as it did, at their own height, with the welcome before them. That comes once, and not again when the headset is
+## Entered with the headset on the desk, nothing is taken from its pose there. Worn, and the head calm, the user stands beside the
+## track before the train, at their own height, with the welcome before them. That comes once, and not again when the headset is
 ## taken off and put on while the session goes on.
 func test_vr_entered_on_the_desk_begins_anew_when_the_headset_is_worn() -> void:
 	_mock.set_focused(false)
 	_mock.set_head(_DESK)
-	var eye := Origin.render_to_base(_cameras.active_camera().global_position)
-	var yaw := XrSession.yaw_of(_cameras.active_camera().global_basis)
+	var start := _start()
 	_enter()
 	_frames(300)
 	assert_int(_rig().guide().state()).is_equal(XrGuide.State.OFF)
@@ -183,10 +187,10 @@ func test_vr_entered_on_the_desk_begins_anew_when_the_headset_is_worn() -> void:
 	assert_int(_rig().guide().state()).is_equal(XrGuide.State.WELCOME)
 	assert_float(_rig().lift()).is_equal(0.0)
 	var at := _rig().head_position64()
-	assert_float(at[0]).is_equal_approx(eye[0], 1e-3)
-	assert_float(at[2]).is_equal_approx(eye[2], 1e-3)
-	assert_float(at[1]).is_equal_approx(eye[1] - XrSession.EYE_HEIGHT_M + _HEAD.y, 1e-3)
-	assert_float(angle_difference(_rig().head_yaw(), yaw)).is_equal_approx(0.0, 1e-3)
+	assert_float(at[0]).is_equal_approx(start["spot"][0], 1e-3)
+	assert_float(at[2]).is_equal_approx(start["spot"][2], 1e-3)
+	assert_float(at[1]).is_equal_approx(start["spot"][1] + _HEAD.y, 1e-3)
+	assert_float(angle_difference(_rig().head_yaw(), start["yaw"])).is_equal_approx(0.0, 1e-3)
 	var to_panel := _rig().panel().transform.origin - head.origin
 	assert_vector(to_panel).is_equal_approx(-head.basis.z * XrWristPanel.WELCOME_M, Vector3.ONE * 1e-3)
 	_rig().guide().close(_rig())
@@ -216,14 +220,14 @@ func test_a_seated_user_stands_where_vr_was_entered() -> void:
 	var settings := UserSettings.new()
 	settings.set_xr_flag(&"seated", true)
 	_rig().set_settings(settings)
-	var eye := Origin.render_to_base(_cameras.active_camera().global_position)
+	var start := _start()
 	_mock.set_head(Transform3D(Basis(), Vector3(0.7, 1.1, -0.5)))
 	_enter()
 	_frames(1)
 	var at := _rig().head_position64()
-	assert_float(at[0]).is_equal_approx(eye[0], 1e-3)
-	assert_float(at[2]).is_equal_approx(eye[2], 1e-3)
-	assert_float(at[1]).is_equal_approx(eye[1] - XrSession.EYE_HEIGHT_M + XrRig.STANDING_EYE_M, 1e-3)
+	assert_float(at[0]).is_equal_approx(start["spot"][0], 1e-3)
+	assert_float(at[2]).is_equal_approx(start["spot"][2], 1e-3)
+	assert_float(at[1]).is_equal_approx(start["spot"][1] + XrRig.STANDING_EYE_M, 1e-3)
 
 
 ## The train stands when the headset is taken off, and does not start again by itself.
@@ -281,14 +285,14 @@ func test_the_walk_goes_on_where_it_was() -> void:
 	assert_float(float(_rig().measure().result()["distance"])).is_equal_approx(5.0, 1e-6)
 	assert_bool(_rig().measure().is_visible_in_tree()).is_true()
 	assert_int(_rig().guide().state()).is_equal(XrGuide.State.OFF)
-	# The user's own leave keeps nothing: the next VR begins at the desktop camera.
+	# The user's own leave keeps nothing: the next VR begins anew.
 	_session.leave()
 	assert_bool(_session.is_suspended()).is_false()
 	assert_bool(_rig().measure().has_measurement()).is_false()
 	_enter()
 	_frames(1)
 	assert_int(_rig().mode).is_equal(XrRig.Mode.NONE)
-	assert_float(_rig().head_position64()[2]).is_equal_approx(Origin.render_to_base(_cameras.active_camera().global_position)[2], 1e-3)
+	assert_float(_rig().head_position64()[2]).is_equal_approx(_start()["spot"][2], 1e-3)
 
 
 ## The cab is entered again, and the table shows the same model, at the same scale and from the same side.
@@ -315,49 +319,6 @@ func test_the_cab_and_the_table_go_on() -> void:
 	assert_float(_rig().table_mode().denominator()).is_equal_approx(2000.0, 1e-6)
 	assert_float(_away(_rig().table_mode().focus(), PackedFloat64Array([5.0, 0.0, -900.0]))).is_less(1e-3)
 	assert_float(angle_difference(_rig().head_yaw(), yaw)).is_equal_approx(0.0, 1e-3)
-
-
-# --- where VR begins ---
-
-## A camera near the ground is where the user stands. One high above it starts them on the ground at the place it looked at, facing the
-## same way; under the camera when there is no ground there; and on the track where it runs.
-func test_a_high_camera_starts_on_the_ground_it_looked_at() -> void:
-	_look(PackedFloat64Array([40.0, 0.0, -500.0]), 45.0, 200.0)
-	var eye := Origin.render_to_base(_cameras.active_camera().global_position)
-	assert_float(eye[1]).is_greater(50.0)
-	_enter()
-	_frames(1)
-	var at := _rig().head_position64()
-	assert_float(_away(at, PackedFloat64Array([40.0, _HEAD.y, -500.0]))).is_less(0.01)
-	assert_float(angle_difference(_rig().head_yaw(), XrSession.yaw_of(_cameras.active_camera().global_basis))).is_equal_approx(0.0, 1e-3)
-	_session.leave()
-	var low := PackedFloat64Array([40.0, 1.8, -500.0])
-	assert_float(_away(_session.starting_place(low, eye), PackedFloat64Array([40.0, 1.8 - XrSession.EYE_HEIGHT_M, -500.0]))).is_less(1e-3)
-
-
-func test_without_ground_there_vr_starts_under_the_camera_or_on_the_track() -> void:
-	var high := PackedFloat64Array([20.0, 90.0, -400.0])
-	var far := PackedFloat64Array([300.0, 0.0, -700.0])
-	_ground.half_width = 100.0
-	assert_float(_away(_session.starting_place(high, far), PackedFloat64Array([20.0, 0.0, -400.0]))).is_less(1e-3)
-	# The track runs on a bank 6 m high where the camera looks.
-	_session.bind_subject(_trainset, _playback, _straight(6.0))
-	assert_float(_away(_session.starting_place(high, PackedFloat64Array([1.0, 6.0, -700.0])), PackedFloat64Array([1.0, 6.0, -700.0]))).is_less(1e-3)
-	# A camera in a cab on that bank is no higher above the track than it was.
-	var cab := PackedFloat64Array([0.5, 8.9, -700.0])
-	assert_float(_away(_session.starting_place(cab, cab), PackedFloat64Array([0.5, 8.9 - XrSession.EYE_HEIGHT_M, -700.0]))).is_less(1e-3)
-	# No ground at all: the track's nearest point.
-	_ground.half_width = -1.0
-	assert_float(_away(_session.starting_place(high, far), PackedFloat64Array([0.0, 6.0, -700.0]))).is_less(1e-3)
-	_session.bind_subject(null, null, null)
-	assert_float(_away(_session.starting_place(high, far), PackedFloat64Array([20.0, 88.4, -400.0]))).is_less(1e-3)
-
-
-func test_a_camera_on_the_train_starts_beside_the_track_on_the_cameras_side() -> void:
-	for side: float in [1.0, -1.0]:
-		var eye := PackedFloat64Array([side * 60.0, 80.0, -400.0])
-		var at := _session.starting_place(eye, PackedFloat64Array([0.4, 1.5, -700.0]))
-		assert_float(_away(at, PackedFloat64Array([side * XrWalkMode.SIDE_M, 0.0, -700.0]))).is_less(1e-3)
 
 
 # --- the cab's new places are no motion ---

@@ -5,11 +5,11 @@ extends GdUnitTestSuite
 const _LINE := '{"port": 51234, "token": "tok-abc_123", "pid": 4242, "protocol": "2"}'
 
 
-func test_spawn_arguments_add_only_the_port() -> void:
+func test_spawn_arguments_add_the_port_and_the_app_to_watch() -> void:
 	var base := PackedStringArray(["run", "--project", "/projects/b", "coypu-builder-backend", "serve"])
 	var full := IpcProcessSupervisor.build_args(base)
 	assert_array(full).is_equal(
-		["run", "--project", "/projects/b", "coypu-builder-backend", "serve", "--port", "0"]
+		["run", "--project", "/projects/b", "coypu-builder-backend", "serve", "--port", "0", "--exit-with-parent", str(OS.get_process_id())]
 	)
 
 

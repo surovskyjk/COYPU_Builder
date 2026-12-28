@@ -260,6 +260,8 @@ func _capture_all() -> void:
 		await SurroundingsCapture.new(self, _main, _shell).run(_scenario.surroundings)
 	if not _scenario.cables.is_empty():  # T-282
 		await CablesCapture.new(self, _main, _shell).run(_scenario.cables)
+	if not _scenario.drainage.is_empty():  # T-330
+		await DrainageCapture.new(self, _main, _shell).run(_scenario.drainage)
 	if not _scenario.point_clouds.is_empty():  # T-314
 		await PointCloudsCapture.new(self, _main, _shell).run(_scenario.point_clouds)
 	if not _scenario.reality_meshes.is_empty():  # T-319
@@ -301,6 +303,9 @@ func _capture_all() -> void:
 	# T-275
 	if not _scenario.place_labels.is_empty():
 		await PlaceLabelsCapture.new(self, _main, _shell).run(_scenario.place_labels)
+	# T-328
+	if not _scenario.navigation.is_empty():
+		await NavigationCapture.new(self, _main, _shell).run(_scenario.navigation)
 	# T-322
 	if not _scenario.measure_rules.is_empty():
 		await MeasureRulesCapture.new(self, _main, _shell).run(_scenario.measure_rules)
@@ -315,7 +320,9 @@ func _capture_all() -> void:
 		await TourCapture.new(self).run(_scenario.tour)
 	if not _scenario.section_tables.is_empty():  # T-321
 		await SectionTablesCapture.new(self, _main, _shell).run(_scenario.section_tables)
-	if bool(_scenario.vr_first_use.get("tour", false)):  # T-325
+	if not (_scenario.vr_first_use.get("table", PackedStringArray()) as PackedStringArray).is_empty():  # T-340
+		await TableDistanceCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
+	elif bool(_scenario.vr_first_use.get("tour", false)):  # T-325
 		await VrTourCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
 	elif not _scenario.vr_first_use.is_empty():  # T-313
 		await VrFirstUseCapture.new(self, _main, _shell).run(_scenario.vr_first_use)
@@ -6424,6 +6431,8 @@ static func _mode_of(camera: String) -> CameraManager.Mode:
 			return CameraManager.Mode.WAYSIDE
 		"cab":
 			return CameraManager.Mode.CAB
+		"front":
+			return CameraManager.Mode.FRONT
 		_:
 			return CameraManager.Mode.ORBIT
 

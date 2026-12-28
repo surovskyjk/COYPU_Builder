@@ -185,6 +185,7 @@ static func _key_before(a: Vector3i, b: Vector3i) -> bool:
 
 
 func _ready() -> void:
+	add_to_group(DrawDistance.FOLLOWERS)
 	for kind: String in KINDS:
 		Session.layers().define(kind, CONTEXT_TITLES[kind])
 	_picker = ContextPicker.new()
@@ -522,7 +523,8 @@ func _select() -> void:
 	_request_queue.clear()
 	if _camera == null or not is_instance_valid(_camera) or not Origin.has_base_point():
 		return
-	var nearest := select_tiles(Origin.render_to_base_vector(_camera.global_position), _listed, range_m)
+	var centre := Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position))
+	var nearest := select_tiles(centre, _listed, minf(DrawDistance.limit(range_m), DrawDistance.reach()))
 	var per_kind := {}
 	for key: Vector3i in nearest:
 		var taken: int = per_kind.get(key.x, 0)
@@ -534,6 +536,8 @@ func _select() -> void:
 			_last_used[key] = _frame
 		if _kind_shown(key) and _needs_fetch(key):
 			_request_queue.append(key)
+	if _frame % LEVEL_EVERY_FRAMES == 0:
+		_free_beyond_reach(centre)
 	_evict()
 	_report_status()
 
@@ -565,6 +569,20 @@ func _update_levels() -> void:
 	for tile: ContextTile in _tiles.values():
 		if tile.visible:
 			tile.update_levels(from)
+
+
+## Frees the tiles the view no longer reaches (T-340), a little later than it stops asking for them.
+func _free_beyond_reach(centre: Vector3) -> void:
+	for key: Vector3i in _tiles.keys():
+		if not _selected.has(key) and _listed.has(key) and distance_of(centre, _listed[key]) > DrawDistance.reach() * DrawDistance.KEEP:
+			_free_tile(key)
+
+
+## Gives what the attached tiles draw its end range for the present drawing distance (T-340).
+func follow_draw_distance() -> void:
+	for node: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if node.has_meta(ContextTile.RANGE_META):
+			ContextTile.apply_range(node, float(node.get_meta(ContextTile.RANGE_META)))
 
 
 ## Frees the least recently used tiles beyond the cap of each kind. A tile the selection wants is never freed.

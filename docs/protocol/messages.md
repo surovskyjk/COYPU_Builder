@@ -96,6 +96,21 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.vpi_not_finite` | `index` | `VPI {index} has a non-finite station or height` |
 | `design.vpi_outside` | `index`, `station` | `VPI {index} at station {station:.3f} m lies outside the alignment` |
 | `design.vpi_radius_not_positive` | `index`, `radius` | `VPI {index} has radius {radius:g} m, which is not a positive radius` |
+| `drainage.above_ground` | `name`, `value` | `'{name}' comes {value:.2f} m out of the ground` |
+| `drainage.cut_by_structure` | `name`, `structure` | `'{name}' is cut by the structure '{structure}'` |
+| `drainage.definition` | `source`, `line`, `column`, `detail` | `{source}:{line}:{column}: {detail}` |
+| `drainage.loop` | `name` | `the water of '{name}' runs round in a circle: turn a link round or delete one` |
+| `drainage.lost_track` | `name` | `'{name}' has lost its track, its station or its structure` |
+| `drainage.low_point` | `name`, `value` | `water stands at '{name}', {value:.3f} m deep: put an inlet or an outfall there` |
+| `drainage.no_corridor` | `track` | `the levels of the ditches of '{track}' are not known: build the corridor of this track` |
+| `drainage.no_ditch` | `name` | `there is no ditch at '{name}' on its side of the track` |
+| `drainage.no_outlet` | `name` | `the water of '{name}' has no way out: lead its system to an outfall or a soakaway` |
+| `drainage.parameter` | `name`, `value`, `form` | `'{name}' cannot be {value} for a {form}` |
+| `drainage.parameter_missing` | `form`, `name` | `a {form} needs the parameter '{name}'` |
+| `drainage.parameter_unknown` | `form`, `name` | `a {form} has no parameter '{name}'` |
+| `drainage.parts_too_large` | `form` | `the parts of the {form} do not fit in it: make it wider or deeper` |
+| `drainage.runs_back` | `name`, `value` | `'{name}' rises {value:.3f} m in the direction of flow` |
+| `drainage.shaft_plan` | `form` | `a {form} needs either a diameter, or a width and a length` |
 | `feature_lines.frames_shape` | `shape`, `sections` | `the section frames have shape {shape}; expected one row of four values per section ({sections} sections)` |
 | `from_line.too_many_vertices` | `count`, `limit` | `the line has {count} vertices, more than the limit of {limit}: simplify it in the drawing` |
 | `from_line.too_short` | — | `the line has fewer than two different points, so it cannot be a design` |
@@ -262,6 +277,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.category_shape` | — | `the track category must be a text` |
 | `design.station_range_shape` | — | `a station range must hold its start and its end` |
 | `design.station_ranges_order` | — | `the station ranges must run upwards and not overlap` |
+| `drainage.row_shape` | `name` | `a drainage row's '{name}' is not what it must hold` |
 | `place_label.row_shape` | — | `a place label row holds no place label record` |
 | `reference.cannot_hold` | `name` | `'{name}' is a type of file the project cannot hold` |
 | `reference.changed_while_read` | `name` | `'{name}' changed while it was read, so nothing was taken from it: try again once it is not being written` |
@@ -973,6 +989,36 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `design.draw_points` | `limit` | `a drawing takes at most {limit} points, each with finite coordinates` |
 | `design.station_range` | `start`, `end`, `station_from`, `station_to` | `a station range runs upwards within the design, from {start:.3f} m to {end:.3f} m; got {station_from:g} m to {station_to:g} m` |
 | `design.station_ranges_max` | `limit`, `count` | `a design has at most {limit} station ranges, got {count}` |
+| `drainage.bad_course` | `course` | `'{course}' is not a course this link can take: straight or along` |
+| `drainage.bad_kind` | `kind` | `'{kind}' is not a kind of drainage node or link` |
+| `drainage.bad_level` | `level`, `name` | `'{level}' is not a way to give the level '{name}'` |
+| `drainage.bad_name` | `limit` | `a name has at most {limit} characters and no control character` |
+| `drainage.bad_number` | `name` | `the drainage value '{name}' is out of range` |
+| `drainage.bad_side` | `side` | `'{side}' is not a side of the track: L or R` |
+| `drainage.build_corridor` | `track` | `build the corridor of '{track}' first: its sections hold the ditches` |
+| `drainage.cannot_join` | `name` | `the links at '{name}' cannot be joined: it takes one that runs in and one of the same kind that runs out` |
+| `drainage.cannot_split` | `name` | `'{name}' cannot be split: its levels are not known, or it is a culvert` |
+| `drainage.element_count` | `limit` | `one step adds 1 to {limit} nodes and links` |
+| `drainage.id_taken` | `id` | `the id {id} names more than one node` |
+| `drainage.level_needs_track` | `level` | `the level '{level}' needs a node on a track` |
+| `drainage.no_ground` | — | `no ground is known at the point to measure its depth from: put it beside a track` |
+| `drainage.no_points` | `kind` | `a {kind} cannot run through points here: only a straight ditch or channel can` |
+| `drainage.no_section_ditch` | `track` | `the sections of '{track}' have no ditch` |
+| `drainage.no_track` | `id` | `the active variant has no design with the id {id}` |
+| `drainage.node_in_use` | `name` | `links use the node '{name}': delete them with it, or join the two into one` |
+| `drainage.not_on_one_track` | `name` | `'{name}' runs beside a track, so both its nodes must stand on that track` |
+| `drainage.nothing_to_delete` | — | `choose a node or a link to delete` |
+| `drainage.off_the_link` | `at`, `name`, `length` | `{at:.3f} m does not lie on '{name}', which is {length:.3f} m long` |
+| `drainage.part_needed` | `kind` | `a {kind} needs a part` |
+| `drainage.same_ends` | — | `a link cannot start and end at the same node` |
+| `drainage.same_station` | `name` | `'{name}' would start and end at one station of its track` |
+| `drainage.station_outside` | `station`, `start`, `end` | `station {station:.3f} m lies outside the design ({start:.3f} m to {end:.3f} m)` |
+| `drainage.too_many_points` | `limit` | `a link has at most {limit} points` |
+| `drainage.unknown` | `id` | `the active variant has no drainage node or link with the id {id}` |
+| `drainage.unknown_culvert` | `id` | `the active variant has no culvert with the id {id}` |
+| `drainage.unknown_node` | `id` | `there is no drainage node with the id {id}` |
+| `drainage.unknown_part` | `ref` | `there is no drainage part '{ref}'` |
+| `drainage.wrong_part` | `kind`, `part`, `form` | `a {kind} cannot take the part '{part}', which is a {form}` |
 | `drawing.definition` | `line`, `column`, `message` | `line {line}, column {column}: {message}` |
 | `drawing.definition_kind` | `ref`, `actual`, `expected` | `the definition '{ref}' is a {actual}, not a {expected}` |
 | `drawing.definition_schema` | `schema` | `the schema '{schema}' is not one this build reads` |
@@ -1042,6 +1088,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `gltf.cables` | — | `cables and their routes are not written to a glTF file` |
 | `gltf.cannot_write` | `path`, `reason` | `cannot write {path}: {reason}` |
 | `gltf.corridor_not_built` | — | `the corridor is not built, so it is not written: build it, then export again` |
+| `gltf.drainage` | — | `the drainage is not written to a glTF file` |
 | `gltf.labels` | — | `place labels are not written to a glTF file` |
 | `gltf.no_extent` | — | `the variant has no alignment to take an extent from; give an extent` |
 | `gltf.no_materials` | — | `the material table shared/materials.json is not in this checkout` |
@@ -1155,6 +1202,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recipe.unknown_export` | `kind` | `unknown export '{kind}'` |
 | `recipe.unknown_method` | `method` | `unknown method '{method}'` |
 | `recipe.untracked_entry` | `seq` | `history entry {seq} was not made by a command, so the history cannot be written as a recipe` |
+| `recovery.app_only` | — | `Only the app itself may use its recovery copies or close its project.` |
+| `recovery.file_changed` | `name` | `'{name}' was opened with its kept changes, but its file has changed since. Save it under another name to keep both.` |
+| `recovery.file_locked` | `name` | `'{name}' was opened with its kept changes, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.` |
+| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.` |
+| `recovery.gone` | — | `The kept changes are no longer there.` |
+| `recovery.not_deleted` | — | `The kept changes could not be deleted: another program holds them.` |
 | `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
 | `reference.being_written` | `name` | `'{name}' is being written; check it again once that is done` |
 | `reference.cannot_reload` | `name`, `reason` | `'{name}' cannot be reloaded: {reason}` |
@@ -1860,6 +1913,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `step.design.set_parallel_extent.whole` | — | `Make a track whole` |
 | `step.design.set_spacing_rule` | — | `Set the spacing of a track` |
 | `step.design.set_track_use` | — | `Set the track category` |
+| `step.drainage.add_path` | — | `Add drainage` |
+| `step.drainage.delete` | — | `Delete drainage` |
+| `step.drainage.from_sections` | — | `Take the sections' ditches into the drainage` |
+| `step.drainage.insert_node` | — | `Insert a drainage node` |
+| `step.drainage.set_link` | — | `Change a drainage link` |
+| `step.drainage.set_node` | — | `Change a drainage node` |
 | `step.drawing.generate_set` | `name` | `Generate the drawing set '{name}'` |
 | `step.drawing.generate_set.again` | `name` | `Regenerate the drawing set '{name}'` |
 | `step.drawing.import_definition` | — | `Import a drawing definition` |

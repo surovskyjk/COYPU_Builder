@@ -43,6 +43,12 @@ static func colours() -> Array[Color]:
 	return LIGHT if _light else DARK
 
 
+## How far below the horizon the land ends (T-340), as [method DaySky.dip_for] gives it: the horizon's colour, which its haze has, reaches
+## down to there.
+static func set_dip(dip: float) -> void:
+	(sky().sky_material as ShaderMaterial).set_shader_parameter(&"dip", dip)
+
+
 static func _write_colours() -> void:
 	var material := _sky.sky_material as ShaderMaterial
 	for index in PARAMS.size():

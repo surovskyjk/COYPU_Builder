@@ -223,6 +223,19 @@ When you save, nothing is written until you choose:
 
 A file that was only copied back with the same content raises no question.
 
+### Unsaved changes that were kept
+
+If Builder ends before you could save, for example after a crash, it keeps your unsaved changes on this computer. At the
+next start it asks what to do with them:
+
+- **Open them** opens the project with the changes. They are still unsaved: save them if you want them. If the project's
+  file has been saved since, or is no longer there, the project opens without a file, so nothing newer is replaced;
+- **Delete them…** asks once more and then deletes them for good;
+- **Later** keeps them and asks again at the next start.
+
+Kept changes are deleted after 30 days, and only the ten newest are held. Your project's own file is never changed.
+Changes you gave up with **Don't Save** are not kept.
+
 ---
 
 Previous: [Quick start](02-quick-start.md) · Next:

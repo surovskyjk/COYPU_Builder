@@ -70,6 +70,15 @@ Decision 4 is replaced by §3 here.
 - **Enter VR** switches the 3D view's `SubViewport` to the headset (`use_xr`), puts the XR rig in place, and
   switches the view's look to `vr` (§5). The desktop shell keeps running; the 3D view shows the left eye as a
   mirror. **Leave VR** restores the previous rig and look.
+- **The runtime ends for good** (T-326), as when the user closes the VR software. The runtime then ends every program that
+  still holds it some seconds later, and the engine lets go of it only with the process. So Builder leaves VR, has the
+  backend keep the unsaved work (ADR 0014 §6), starts itself again as a normal desktop app and ends. The new process
+  opens the same work at the same view without a question. It waits at most 2 s for the backend; the next start
+  makes the copy when it does not answer. A session that only stops, or is lost with the runtime still there, is
+  waited for as before.
+- **Where VR begins** (T-326): on the ground beside the track, a few metres ahead of the bound train and turned to it;
+  without a train, beside the track nearest to what the desktop looked at. Every place is checked against the cars, the
+  structures, the platforms, the objects and the buildings. A VR that the runtime interrupted goes on where it was.
 - The client uses whichever OpenXR runtime is active. Supported paths: the headset vendor's runtime, by cable or
   over Wi-Fi, and a PC VR platform's runtime with its own streaming. The acceptance (§6) is measured over cable.
 - The new addon is `coypu_xr`: the rig, the controllers and their action map, the wrist panel, the VR tools,
@@ -127,18 +136,32 @@ Decision 4 is replaced by §3 here.
 ### 4. Review tools (D16)
 
 - **The wrist panel** (left hand), a `SubViewport` on a quad, pointed at with the right hand's ray: play and
-  pause, speed, a station jump, the viewpoint (cab, walk, table), the tools (measure, markup), and leave VR. Since
+  pause, speed, a station jump, the viewpoint (cab, in front, walk, table), the tools (measure, markup), and leave VR. Since
   T-313 it has pages, a list of the line's places, and can stand in the room; its targets are at least 2.5° wide and
-  its text 1.0° high. For a left-handed user the two hands swap. It
+  its text 1.0° high. For a left-handed user the two hands swap. Since T-328 a page holds the map and the live figures, the
+  same as the desktop's card (`coypu_navigation`): the map is drawn flat, 30 times a second and only while it is seen, and a
+  point on it takes the user there. It
   calls the same APIs the desktop does: `PlaybackController`, the camera rigs, the review commands. Its texts go
   through `tr()` and its numbers through `Fmt` (ADR 0019).
 - **Cab ride**: the XR origin rides the lead car at the cab's eye point. The head moves freely from there.
+  Since T-327 the cab is drawn round the head: its fittings by at most 25 draw calls and 60 000 triangles, the car's inside by 2 and 90 000, for the
+  car one is in and its neighbours alone. The pointing hand's trigger presses the keys of the desk.
+- **In front**: the same ride from a point ahead of the lead car, with nothing of the train in view (T-327).
 - **Walkthrough**: teleport with an arc to valid ground, and snap turns. Valid ground is found by ray casts
   against collision built from the displayed terrain tiles and the nearby track, corridor and structure meshes.
   That collision is built from data the backend sent, as the heightfield mesh is (ADR 0007), and is used for
-  pointing only.
+  pointing only. In a project without terrain a level surface at the height of the line VR is on is the ground, for a
+  ray that meets nothing else (T-326). It is not drawn. The tour draws a made-up ground there while it runs, which is
+  the same surface with gentle waves; neither is ever part of the project.
 - **Table-top**: the scene, scaled down (1:500 by default), on a virtual table at waist height, which the user
   turns, moves and scales with both hands. The floating origin applies to the table's own frame.
+  - The closest scale is the user's, down to 1:10, and the model ends exactly at the table's edge unless the user
+    switches that off (T-340). The cut is a test in each surface's shader against two global parameters, in the shadow
+    pass too; what lies wholly outside is hidden, and the pointer's ray counts only over the table. A new spatial
+    shader needs nothing for it: its variant is made from its code. A pattern that takes its size from the world
+    includes `drawn_place.gdshaderinc`, so that it is scaled down with the model.
+  - The cut sides of the ground are read from the tiles and meshes that are drawn, on a worker thread. They are a
+    display, as the pointing collision is: nothing of them goes back to the backend.
 - **Measuring**: two points picked by the ray. The panel shows the distance and its horizontal and vertical
   parts, from float64 positions.
 - **Markups**: a pin at the ray's hit, on the object hit. It records the object's id, a category (issue,
@@ -146,6 +169,8 @@ Decision 4 is replaced by §3 here.
   a snapshot, and the head's pose as the viewpoint. It becomes a review topic through the same command the
   desktop uses (ADR 0028 §5), so it exports to BCF.
 
+- **A label points at the button that is drawn** (T-326). With the runtime's own controller model its named parts say
+  where the buttons are; a model that does not name them all gives way to Builder's own.
 - **What the buttons do** is one table, `XrActions` (T-313): the labels beside the controllers, the panel's Help, the
   manual's table and the tests read it. A new action of a controller is a row there and a binding in the action map.
 
@@ -172,6 +197,8 @@ Decision 4 is replaced by §3 here.
   - the surroundings of the presentation look in their cheap form (T-318, ADR 0025 §3): trees with leaves to
     60 m and as flat pictures of two triangles to 1 000 m (this replaces the thinning beyond 200 m), leaves cut by
     alpha to coverage, a gradient sky that lights nothing, and a haze that is a term of each surface's shader.
+- **The drawing distance** (ADR 0025 §3) is the user's, one each for the cab, the walk and the table: 5 000 m by default
+  in the cab and the walk. It is the first thing to shorten when a scene misses the budget.
 - **Scene budgets**, measured on the scenario-1 route: at most 2 500 draw calls and 4 million triangles per
   frame, and at most 5 GB of video memory.
 - **Streaming** keeps its work off the main thread. Building and attaching new tiles takes at most 2 ms of the

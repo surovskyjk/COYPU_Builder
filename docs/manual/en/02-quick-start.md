@@ -74,7 +74,8 @@ Check what the window tells you:
 3. Drag with the middle mouse button to move the view sideways.
 4. Click **Wayside** in the **View** group (or press **2**). You now stand beside the track and watch the
    train pass.
-5. Click **Cab** (or press **3**) for the driver's view from the leading vehicle.
+5. Click **Cab** (or press **3**) for the driver's seat of the leading vehicle, or **In front** (**4**) for the same
+   line with nothing in the way.
 6. Click **Orbit** (or press **1**) to return to the free camera.
 
 ## See the geometry in colour

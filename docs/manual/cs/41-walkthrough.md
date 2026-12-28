@@ -204,4 +204,4 @@ Nápověda.
 
 ---
 
-Předchozí: [Jak je to přesné?](40-accuracy.md) · [Obsah](index.md)
+Předchozí: [Jak je to přesné?](40-accuracy.md) · Další: [Odvodnění](42-drainage.md)

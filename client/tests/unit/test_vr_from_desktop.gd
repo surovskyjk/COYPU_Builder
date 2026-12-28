@@ -46,7 +46,8 @@ func before_test() -> void:
 		"view_state": func() -> Dictionary: return {"eye": [1.5, 2.0, -3.0], "forward": [0.0, -0.5, -1.0], "distance": 80.0, "time": 12.0},
 		"show_view": func(view_state: Dictionary) -> void: _calls.append(["view", view_state]),
 		"ready": func() -> bool: return true,
-		"restart": func(args: PackedStringArray) -> void: _calls.append(["restart", args])})
+		"restart": func(args: PackedStringArray) -> void: _calls.append(["restart", args]),
+		"hand_over": func(args: PackedStringArray) -> void: _calls.append(["hand_over", args])})
 
 
 func after_test() -> void:
@@ -78,6 +79,71 @@ func test_the_restarts_arguments() -> void:
 	assert_str(parsed["project"]).is_equal("/projects/Trať 1.coypub")
 	assert_bool(XrSession.vr_mode_requested(args)).is_true()
 	assert_bool(DirAccess.dir_exists_absolute(XrRestart.project_dir())).is_true()
+
+
+## T-326: the VR software ends, in VR or on the desktop: VR is left, and the project goes to a normal start, once and without a question.
+func test_the_end_of_the_vr_software_hands_over_to_a_normal_start(in_vr: bool, _test_parameters := [[true], [false]]) -> void:
+	var mock := MockXRInterface.register(true)
+	await get_tree().process_frame
+	if in_vr:
+		assert_bool(_session.enter()).is_true()
+	var heard := []
+	_session.runtime_quit.connect(func() -> void: heard.append(_session.is_in_vr()))
+	mock.quit_runtime()
+	mock.instance_exiting.emit()
+	for _frame in 5:
+		await get_tree().process_frame
+	assert_array(heard).is_equal([false])
+	assert_bool(_viewport.use_xr).is_false()
+	assert_bool(_desktop.is_waiting()).is_false()
+	assert_bool(_desktop.is_handing_over()).is_true()
+	assert_int(_calls.size()).is_equal(1)
+	assert_str(_calls[0][0]).is_equal("hand_over")
+	var parsed := CliArgs.parse((_calls[0][1] as PackedStringArray).slice((_calls[0][1] as PackedStringArray).find("--") + 1))
+	assert_bool(bool(parsed.get("vr_left", false))).is_true()
+	assert_bool(parsed.has("vr") or parsed.has("vr_resume")).is_false()
+	assert_str(parsed["project"]).is_equal("/projects/Trať 1.coypub")
+	assert_float(float(XrRestart.take()["time"])).is_equal(12.0)
+	_desktop.request_enter()
+	assert_bool(_desktop.dialog().visible).is_false()
+
+
+## A session that only stops, or that is lost while the runtime lives, is waited for as before.
+func test_a_session_that_stops_hands_nothing_over() -> void:
+	var mock := MockXRInterface.register(true)
+	_session.enter()
+	mock.end_session()
+	for _frame in 5:
+		await get_tree().process_frame
+	assert_bool(_desktop.is_waiting()).is_true()
+	assert_array(_calls).is_empty()
+
+
+## The start that takes over shows the view and does not enter VR.
+func test_the_start_that_takes_over_only_shows_the_view() -> void:
+	MockXRInterface.register(true)
+	_desktop.resume({"time": 5.0}, false)
+	for _frame in 6:
+		await get_tree().process_frame
+	assert_array(_calls).is_equal([["view", {"time": 5.0}]])
+	assert_bool(_session.is_in_vr()).is_false()
+
+
+func test_the_arguments_of_the_start_that_takes_over() -> void:
+	var args := XrRestart.desktop_arguments("/checkout/client", "/projects/a.coypub",
+			PackedStringArray(["--profile-idealised", "--project", "old.xml", "--vr", "--vr-resume"]), 1, true)
+	assert_array(Array(args)).contains_exactly(["--path", "/checkout/client", "--screen", "1", "--maximized", "--", "--profile-idealised",
+		"--vr-left", "--project", "/projects/a.coypub"])
+	assert_bool(XrSession.vr_mode_requested(args)).is_false()
+
+
+## `--read-only` belongs to the project the app was started with, so an editable one opened since comes back editable.
+func test_read_only_goes_along_only_with_a_read_only_project() -> void:
+	var args := PackedStringArray(["--read-only", "--profile-idealised"])
+	assert_array(XrRestart.args_for_open_project(args, false)).is_equal(PackedStringArray(["--profile-idealised"]))
+	assert_array(XrRestart.args_for_open_project(args, true)).is_equal(args)
+	assert_array(XrRestart.args_for_open_project(PackedStringArray(["--profile-idealised"]), true)).is_equal(
+			PackedStringArray(["--profile-idealised"]))
 
 
 ## The view goes through the file once, to the last digit, and an old one is not used.
@@ -143,6 +209,16 @@ func test_enter_vr_from_a_normal_start_restarts_in_vr_mode() -> void:
 	assert_array(Array(_calls[2][1])).contains(["--xr-mode", "--vr", "--vr-resume", "/projects/Trať 1.coypub"])
 	assert_float(float(XrRestart.take()["time"])).is_equal(12.0)
 	assert_str(XrDesktop.restart_text("")).is_not_equal(XrDesktop.restart_text("x"))
+
+
+## T-343: a project that `--read-only` opened stays read-only through the restart.
+func test_enter_vr_keeps_a_read_only_start() -> void:
+	ProjectFiles._read_only_start = "/projects/Trať 1.coypub"
+	Session.set_project_state({"project_id": "p", "name": "Trať 1", "path": "/projects/Trať 1.coypub", "read_only": true})
+	await _desktop._on_confirmed()
+	assert_array(Array(_calls[1][1])).contains(["--read-only"])
+	ProjectFiles._read_only_start = ""
+	Session.replace_project({}, PackedStringArray())
 
 
 func test_enter_vr_says_what_is_missing() -> void:

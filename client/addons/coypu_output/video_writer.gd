@@ -130,7 +130,7 @@ func _write(spec: Dictionary, size: Vector2i) -> Dictionary:
 	var look_before := RealtimeStill.use_look(String(spec.get("look", RealtimeStill.DEFAULT_LOOK)))
 	var camera := RealtimeStill.make_camera(_active_camera())
 	if String(source.get("view", "")) == "cab":
-		camera.cull_mask &= ~Car.BODY_LAYER
+		camera.cull_mask &= ~(Car.BODY_LAYER | Car.INSIDE_LAYER)
 	var viewport: SubViewport = null
 	if _render_seam.is_valid():
 		add_child(camera)
