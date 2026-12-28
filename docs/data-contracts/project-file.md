@@ -406,7 +406,8 @@ parameters.
   when the read ends, whether it worked or not. The file on disk is never changed.
 - **Clean-up.** A store holds a `marker` file and a `lock` file. A backend holds an exclusive OS lock on `lock` for as
   long as it holds the store: `msvcrt.locking` on Windows, `fcntl.flock` elsewhere (third review item 3). The OS
-  releases it when the process ends, even after a crash. Start-up deletes a store only when its lock can be taken,
+  releases it when the process ends, even after a crash. Unsaved work of the app in such a store is moved to the
+  recovery folder first (ADR 0014 §6, T-326). Start-up deletes a store only when its lock can be taken,
   whatever its marker says, and a suspended or hibernated backend's store is never taken. A store made less than
   60 seconds ago is kept by start-up and by the sweep, since its backend may not have taken its lock yet (fourth
   review, V3). When the lock cannot be
@@ -615,7 +616,8 @@ parameters.
   `'<name>': its lock was left by <holder>, which has stopped; the lock is taken over`. An unreadable lock written in the last two seconds is live, with no holder
   named, and the file opens read-only; an older unreadable lock is taken over the same way.
 - **Release.** The project's lock is removed when the project is replaced or closed, when a save moves it to
-  another file, and when the process exits normally (`atexit`). A killed process leaves its lock behind, and the
+  another file, and when the process exits normally (`atexit`). The app closes the project (`project.close`) before it
+  ends its backend, which on Windows is by force (T-326). A killed process leaves its lock behind, and the
   next opener takes it over. A release removes only the record it wrote: a record that another process put there is
   left alone.
 - **One process, one editor.** A second open of the same file in the same process is read-only too, because the

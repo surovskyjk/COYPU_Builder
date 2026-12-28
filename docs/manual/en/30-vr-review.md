@@ -42,9 +42,9 @@ picture takes, and the controllers.
 2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
    **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
-3. **Put the headset on.** You stand where the desktop camera was. If it was high above the ground, you stand on
-   the ground at the place it looked at, beside the track if that is where it looked. As soon as your head is
-   still for a moment, a panel stands in front of you:
+3. **Put the headset on.** You stand beside the track with the train in front of you. Without a train you stand
+   beside the track nearest to the place the desktop camera looked at. As soon as your head is still for a moment, a
+   panel stands in front of you:
 
    ![The welcome panel in VR: ride in the cab, walk, model on a table, show me how, and the comfort choices](../img/30-vr-welcome.png)
 
@@ -68,6 +68,12 @@ Three things always bring you back:
 You can take the headset off in between. A train that runs then stops, and only you start it again. If the headset
 falls asleep, the desktop shows its own view and waits. Put the headset on again, and VR goes on by itself: in the
 cab, in the walk or at the table, at the place you left, with your measurement still there.
+
+**You can close the headset's software at any time.** Builder then leaves VR, closes and comes back by itself on the
+desktop, with the same project and the same view. Changes you had not saved are still there, and still unsaved.
+
+**A project without terrain** has level ground in VR too, at the height of the track. You do not see it, but you can
+jump on it and put a markup on it.
 
 ## The tour
 
@@ -99,6 +105,9 @@ an arrow at the edge of the card shows which way to turn.
 - **Take the headset off** whenever you like. The tour goes on at the same step.
 - **Something the project does not have is left out**, and the card says why: without a run with a trainset there is no
   ride, on a road there are no rails to measure, and a project open read-only keeps no markup.
+
+In a project without terrain the tour lays a made-up ground with gentle waves. It is there only while the tour runs, and
+never becomes part of the project.
 
 Only the markup changes your project, and the last step of its chapter offers to delete it again, with any other markup
 the tour made. If it cannot be deleted, the card says so and keeps the offer. If you ended the tour before that, the list

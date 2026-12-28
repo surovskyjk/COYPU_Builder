@@ -50,6 +50,10 @@ def test_every_method_declares_a_tier_and_only_the_session_pair_is_stable():
     client_only = {
         "view.capture_result",  # the app's answer to a capture: internal, like its event (T-146 B)
         "review.attach_snapshot",  # the app's upload of a snapshot part (T-229 A): internal, sent by the app
+        "project.close",  # T-326: the app's project and the copies of its unsaved work
+        "recovery.list",
+        "recovery.open",
+        "recovery.delete",
     }
     assert {s.stability for s in METHODS if s.name not in stable | client_only} == {Stability.EXPERIMENTAL}
     assert {s.stability for s in METHODS if s.name in client_only} == {Stability.INTERNAL}

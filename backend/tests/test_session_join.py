@@ -523,7 +523,9 @@ async def test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_
 
 ALWAYS_ANSWERED = frozenset({"session.hello", "session.ping"})
 # Refused every connection but the app's, by its own rule (T-146, Part B): E_FORBIDDEN for a read one too.
-APP_ONLY = frozenset({"view.capture_result"})
+APP_ONLY = frozenset(
+    {"view.capture_result", "project.close", "recovery.list", "recovery.open", "recovery.delete"}  # T-326
+)
 READ_SCOPE_ALLOWED = frozenset(
     {
         "session.hello",

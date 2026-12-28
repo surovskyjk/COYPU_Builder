@@ -5912,6 +5912,99 @@ Write the table of `design.setting_out` as CSV, XLSX or PDF (A4 landscape), with
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
 
+### `project.close`
+
+**Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. The file's lock is released. The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `keep` | `bool` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `kept` | `bool` | required |
+| `recovery_id` | `str` | `''` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
+
+### `recovery.list`
+
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: none
+
+The recovery copies of unsaved work, newest first (T-326), after the unsaved work of every backend that died has been kept as one. The app's own connection only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `copies` | `tuple[RecoveryCopyDTO, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
+
+### `recovery.open`
+
+**Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Open a recovery copy in place of the project (T-326), as `project.open` opens a file. The project is unsaved. It has its file's path when that file is as it was and can be locked; otherwise it has none, and a warning says why, so that a save asks for a name. The copy is deleted once the project is open. The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `recovery_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `project_id` | `str` | required |
+| `crs` | `str | None` | required |
+| `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
+| `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `recovery.delete`
+
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Delete a recovery copy (T-326). The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `recovery_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `deleted` | `bool` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`, `E_INTERNAL`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none

@@ -155,15 +155,9 @@ func _lack(rig: XrRig, chapter: Chapter) -> Lack:
 		return Lack.RAILS
 	if chapter == Chapter.REMARK and _review_session() == null:
 		return Lack.PROJECT
-	if chapter == Chapter.REMARK and _is_read_only():
+	if chapter == Chapter.REMARK and XrRestart.is_project_read_only():
 		return Lack.WRITING
 	return Lack.NOTHING
-
-
-## Whether the project was opened read-only. One saved as another file since is not: its path is a new one.
-func _is_read_only() -> bool:
-	var info := Session.project_info()
-	return bool(info.get("read_only", false)) and info.get("path") == Session.project_state().get("path")
 
 
 ## Begins `chapter`: the user is put where it happens, which is what they pressed its button for, and the train stands. Answers the steps

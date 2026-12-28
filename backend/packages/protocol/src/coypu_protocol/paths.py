@@ -3,11 +3,13 @@
 Unset, every folder is the platform's own. On Windows the config is in `%APPDATA%\\COYPU Builder`, and the
 runtime, cache and logs are in `%LOCALAPPDATA%\\COYPU Builder`. Elsewhere they are the XDG folders
 (`$XDG_CONFIG_HOME/coypu-builder`, `$XDG_RUNTIME_DIR/coypu-builder`, `~/.cache/coypu-builder`,
-`$XDG_STATE_HOME/coypu-builder`).
+`$XDG_STATE_HOME/coypu-builder`). The recovery copies of unsaved work (T-326) are in `recovery` beside the
+cache on Windows, and in `$XDG_DATA_HOME/coypu-builder/recovery` elsewhere: they are the user's work, not a
+cache.
 
 With `COYPU_BUILDER_HOME` set to a folder, every one of them lies under it, in `config/`, `runtime/`,
-`cache/` and `logs/`. Parallel test runs use this, so no test touches the user's own folders. The client
-reads the same variable for its discovery folder and its failure logs.
+`cache/`, `logs/` and `recovery/`. Parallel test runs use this, so no test touches the user's own folders. The
+client reads the same variable for its discovery folder and its failure logs.
 
 `domain/` does not import this module: it is an `io`/`server`-level concern.
 """
@@ -72,6 +74,18 @@ def cache_dir() -> Path:
     if _is_windows():
         return _local_app_data() / APP_DIR_WINDOWS / "cache"
     return Path.home() / ".cache" / APP_DIR_POSIX
+
+
+def recovery_dir() -> Path:
+    """The folder of the recovery copies of unsaved work (`coypu_document/recovery.py`)."""
+    override = home()
+    if override is not None:
+        return override / "recovery"
+    if _is_windows():
+        return _local_app_data() / APP_DIR_WINDOWS / "recovery"
+    xdg = os.environ.get("XDG_DATA_HOME")
+    root = Path(xdg) if xdg and Path(xdg).is_absolute() else Path.home() / ".local" / "share"
+    return root / APP_DIR_POSIX / "recovery"
 
 
 def logs_dir() -> Path:

@@ -206,6 +206,19 @@ a projekt má neuložené změny, Builder se zeptá *Uložit změny v projektu <
 - **Neukládat** pokračuje a změny zahodí;
 - **Zrušit** (také `Esc` nebo zavírací tlačítko okna) vrátí do projektu.
 
+### Zachované neuložené změny
+
+Když Builder skončí dřív, než stihnete uložit, například po pádu, ponechá vaše neuložené změny v tomto počítači. Při
+dalším spuštění se zeptá, co s nimi:
+
+- **Otevřít je** otevře projekt i se změnami. Dál jsou neuložené: chcete-li je, uložte je. Pokud byl soubor projektu
+  mezitím uložen nebo už není na svém místě, projekt se otevře bez souboru, takže se nic novějšího nepřepíše;
+- **Smazat je…** se zeptá ještě jednou a pak je smaže natrvalo;
+- **Později** je ponechá a zeptá se znovu při dalším spuštění.
+
+Zachované změny se smažou po 30 dnech a drží se jen deset nejnovějších. Samotný soubor projektu se nikdy nezmění.
+Změny, kterých jste se vzdali volbou **Neukládat**, se nezachovají.
+
 ---
 
 Předchozí: [Rychlý start](02-quick-start.md) · Další:

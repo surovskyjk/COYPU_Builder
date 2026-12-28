@@ -164,7 +164,7 @@ class WorkingCopy:
             origin.close()
         try:
             _migrate(path, name)
-            _set_journal_mode(path, "WAL")
+            set_journal_mode(path, "WAL")
         except BaseException:
             _remove_files(path)
             raise
@@ -176,7 +176,7 @@ class WorkingCopy:
         WAL mode (ADR 0014 §2): a commit appends to the log instead of rewriting the database."""
         path = folder / WORKING_FILE
         coypub.write_database(path, document, saved_at)
-        _set_journal_mode(path, "WAL")
+        set_journal_mode(path, "WAL")
         return cls(path)
 
     def open(self) -> sqlite3.Connection:
@@ -308,9 +308,7 @@ class WorkingCopy:
         self.checkpoint("TRUNCATE")
         try:
             copy_working_to(self.path, temporary)
-            _set_journal_mode(
-                temporary, "DELETE"
-            )  # the user's file is a rollback-journal file, not a WAL one
+            set_journal_mode(temporary, "DELETE")  # the user's file is a rollback-journal file, not a WAL one
             conn = sqlite3.connect(temporary, isolation_level=None)
             try:
                 conn.execute("BEGIN IMMEDIATE")
@@ -452,7 +450,8 @@ def _remove_files(path: Path) -> None:
     coypub.remove_leftovers(path)
 
 
-def _set_journal_mode(path: Path, mode: str) -> None:
+def set_journal_mode(path: Path, mode: str) -> None:
+    """Switch the database at `path` to `mode`. `DELETE` copies the log into the file and removes it."""
     conn = sqlite3.connect(path, isolation_level=None)
     try:
         found = conn.execute(f"PRAGMA journal_mode={mode}").fetchone()[0]

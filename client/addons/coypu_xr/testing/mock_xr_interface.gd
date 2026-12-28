@@ -21,6 +21,8 @@ signal session_focussed()
 signal session_visible()
 ## The runtime gives the session up for good.
 signal session_loss_pending()
+## The runtime itself ends: it wants the app gone, and ends it if it is not.
+signal instance_exiting()
 ## The runtime moved its reference space.
 signal pose_recentered()
 
@@ -258,6 +260,13 @@ func lose_session() -> void:
 	_lost = true
 	_session_running = false
 	session_loss_pending.emit()
+
+
+## The user closed the VR software: the session stops, then the runtime says that it is over, as OpenXR's does.
+func quit_runtime() -> void:
+	end_session()
+	_lost = true
+	instance_exiting.emit()
 
 
 ## The head's pose in the tracking space (relative to the XR origin).
