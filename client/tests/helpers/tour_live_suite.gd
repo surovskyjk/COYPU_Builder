@@ -240,12 +240,32 @@ func ring_centre() -> Vector2:
 	return seen.get_center()
 
 
+## Presses the button `id` of the tutorial's card once it can be pressed and has stood still: a step that has just come moves the card beside
+## its target, and a click where the button was a frame ago goes past it.
+func press_card(id: StringName) -> void:
+	await _stands_still(func() -> Rect2:
+		var button := tour().card().button(id)
+		return button.get_global_rect() if button != null and button.is_visible_in_tree() and not button.disabled else Rect2())
+	await press(tour().card().button(id))
+
+
+## Waits until `place` gives the same rectangle, and not an empty one, for 15 frames.
+func _stands_still(place: Callable) -> void:
+	var watched := {"at": Rect2(), "still": 0}
+	await until(func() -> bool:
+		var at: Rect2 = place.call()
+		watched["still"] = int(watched["still"]) + 1 if at.has_area() and at == watched["at"] else 0
+		watched["at"] = at
+		return int(watched["still"]) >= 15)
+
+
 func view_centre() -> Vector2:
 	return shell().view_rect().position + shell().free_view_rect().get_center()
 
 
 ## Clicks what the target `name` finds, when it is shown.
 func press_target(name: String) -> void:
+	await _stands_still(func() -> Rect2: return tour().registry().find([name], get_window())["rect"])
 	var found: Dictionary = tour().registry().find([name], get_window())
 	if (found["rect"] as Rect2).has_area():
 		await click_at((found["rect"] as Rect2).get_center())
@@ -296,14 +316,14 @@ func walk(lesson: String, actions: Dictionary, shown := false, sizes := true) ->
 			await _check_sizes(id)
 		var known := {"over": false}
 		if shown and step.has("show_me"):
-			await press(tour().card().button(TourCard.SHOW_ME))
+			await press_card(TourCard.SHOW_ME)
 		elif step.has("until"):
 			assert_bool(actions.has(id)).append_failure_message("no action for the step %s" % id).is_true()
 			if not actions.has(id):
 				return
 			await (actions[id] as Callable).call()
 		else:
-			await press(tour().card().button(TourCard.NEXT))
+			await press_card(TourCard.NEXT)
 		known["over"] = await until(func() -> bool: return GuidedTour.step_index() == index + 1, WAIT_SEC * 2.0)
 		assert_bool(known["over"]).append_failure_message("the tour did not go on after %s/%s. Card: %s Status: %s" % [lesson, id,
 			tour().card().shown_model(), shell().status_message_text()]).is_true()
