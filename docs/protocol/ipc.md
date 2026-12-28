@@ -100,6 +100,7 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `READ_ONLY` | `E_READ_ONLY` |
 | `CANCELLED` | `E_CANCELLED` |
 | `DEADLINE` | `E_DEADLINE` |
+| `FILE_REPLACED` | `E_FILE_REPLACED` |
 | `HISTORY_BLOCKED` | `E_HISTORY_BLOCKED` |
 
 ## Events
@@ -378,13 +379,14 @@ None.
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `file_write`
 
-Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with `E_READ_ONLY`. A save to a file whose lock another live process holds is refused with `E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. Afterwards the project is named after the file and is clean.
+Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with `E_READ_ONLY`. A save to a file whose lock another live process holds is refused with `E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. When the project's own file was replaced on disk since it was opened or saved, the save is refused with `E_FILE_REPLACED`, whose `found` is the SHA-256 of the content that is there now, and nothing is written. `overwrite` with that value replaces it, and only it: ask the user first, or save under another name. Afterwards the project is named after the file and is clean.
 
 **Params**
 
 | Field | Type | Default |
 |---|---|---|
 | `path` | `str | None` | `None` |
+| `overwrite` | `str | None` | `None` |
 
 **Result**
 
@@ -405,7 +407,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `revision` | `int` | `0` |
 | `saved_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_FILE_REPLACED`, `E_READ_ONLY`
 
 ### `project.open`
 
@@ -5911,6 +5913,26 @@ Write the table of `design.setting_out` as CSV, XLSX or PDF (A4 landscape), with
 | `warning_refs` | `tuple[MessageRef, ...]` | `()` |
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
+
+### `project.file_state`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Whether the project's file on disk is still the one the session opened or last saved. The size, the time and the file's id are compared first, and the content only when one of them differs, so a touched file is still the `same`. `state` is `unsaved`, `same`, `replaced`, `missing` or `unknown`; with `replaced`, `found` is the SHA-256 of the content that is there now. A save over a replaced file is refused with `E_FILE_REPLACED` (`project.save`). Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str | None` | required |
+| `state` | `str` | required |
+| `found` | `str` | `''` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
 
 ### `project.close`
 

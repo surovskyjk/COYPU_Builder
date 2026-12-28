@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from websockets.asyncio.client import connect
 
-from coypu_document import recovery, store, working_copy
+from coypu_document import file_stamp, recovery, store, working_copy
 from coypu_protocol import discovery, paths
 from coypu_server import app as server_app
 from test_references import SETTINGS, _las
@@ -411,3 +411,51 @@ async def test_the_backend_of_a_killed_app_ends_and_leaves_the_work(
         parent.wait(timeout=30)
         if backend and discovery.pid_alive(backend):
             os.kill(backend, signal.SIGTERM)
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+async def test_a_recovered_project_knows_its_users_file(server_url, tmp_path, replaced):  # noqa: F811
+    """T-342: a save after a recovery asks nothing while the user's file is as it was, and never overwrites
+    one that another program put there."""
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["path"] == str(target)
+    assert (await _ok(app, "project.file_state"))["state"] == "same"
+    if replaced:
+        other = tmp_path / "incoming"
+        other.write_bytes(b"another revision")
+        os.replace(other, target)
+        assert (await _ok(app, "project.file_state"))["state"] == "replaced"
+        assert _code(await app.call("project.save")) == "E_FILE_REPLACED"
+        assert target.read_bytes() == b"another revision"
+    else:
+        await _ok(app, "project.save")
+    await _leave(stack)
+
+
+async def test_a_file_that_cannot_be_read_gives_no_path(server_url, tmp_path, monkeypatch):  # noqa: F811
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+
+    real = file_stamp.take
+
+    def held(path):
+        if path != target:
+            return real(path)
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(file_stamp, "take", held)
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    assert opened["path"] is None and len(opened["warnings"]) == 1
+    await _leave(stack)

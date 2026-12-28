@@ -112,6 +112,14 @@ file. The amount differs in one case. A checkpoint flushes the log, and before t
 1000 pages, so about 1000 pages of commits were at risk; now up to 10 s of a burst are at risk beside them.
 Save and Close flush everything.
 
+**Amended 2026-12-27 (T-342).** The lock of §3 is Builder's own agreement: another program can still put another
+file in the project file's place. The session therefore keeps a stamp of the file it read or wrote last (size, time,
+file id and SHA-256), and a save to that file looks again before it starts and right before each attempt of the
+rename. Another content refuses the save with `E_FILE_REPLACED`, and nothing is written. The caller replaces it only
+by naming the content it agreed to lose. The content decides, not the time: a touched file is still the same file.
+Between the last look and the rename a moment remains in which a replacement is not seen, since no system offers a
+rename that compares first.
+
 ## 6. The recovery copy (added 2026-12-26, T-326)
 
 - **What it is for.** Unsaved work of the app's session outlives every end the user did not choose: the VR software that
@@ -126,8 +134,9 @@ Save and Close flush everything.
   next start tries again.
 - **How it comes back.** The app offers the newest copy at its next start: open, delete or later. It opens as an unsaved
   project at its own path. When the file has changed, is gone or is locked by then, it opens without a path, so a save
-  never replaces a newer file unasked. Its links still start from the folder of its own file until it is saved. The copy
-  goes once the project is open, since the open project keeps it safe.
+  never replaces a newer file unasked. Its stamp (T-342) is of the file at that path, not of the copy. Its links still
+  start from the folder of its own file until it is saved. The copy goes once the project is open, since the open
+  project keeps it safe.
 - **How long.** 30 days, and the 10 newest. Work that could not be moved stays in its store for 30 days too.
 - **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last
   commits, as §2 says.

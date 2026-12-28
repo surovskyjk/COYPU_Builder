@@ -567,7 +567,7 @@ A scenario is JSON (`tools/capture/scenario.gd` is the parser, and lists every e
 - By default the UI is hidden while capturing (and restored afterwards), so each PNG and its statistics show
   only the 3D render. T-140 adds, per shot, `"ui": "visible"` (default `"hidden"`), `"preset"` (`engineering` or
   `sandbox`), `"panel_opacity"` (0.4 to 1.0) and `"dialog"` (`envelope_export`, `settings`, `import`, `data_sources`,
-  `recent_menu`, `unsaved_changes` or `opening`, with an optional `dialog_offset_px` `[dx, dy]` to move it) and
+  `recent_menu`, `unsaved_changes`, `replaced_on_save`, `replaced_on_focus` or `opening`, with an optional `dialog_offset_px` `[dx, dy]` to move it) and
   `"overlay_text"` (a themed box of text at the centre of the 3D view, to prove glyphs). `recent_menu` opens the Recent
   menu one frame after the preset change, so it sits under its button; `unsaved_changes` poses the File group's prompt
   and `opening` the modal "Opening <name>…";

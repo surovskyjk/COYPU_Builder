@@ -32,6 +32,7 @@ from coypu_protocol.messages_labels import LABEL_METHODS  # T-275: the place lab
 from coypu_protocol.messages_materials import MATERIAL_METHODS  # T-278: materials with textures
 from coypu_protocol.messages_packs import PACK_METHODS  # T-261: the catalogue packs
 from coypu_protocol.messages_pointcloud import POINTCLOUD_METHODS  # T-314: the point clouds
+from coypu_protocol.messages_project_file import PROJECT_FILE_METHODS  # T-342: the project's file on disk
 from coypu_protocol.messages_quantities import QUANTITY_EVENTS, QUANTITY_METHODS  # T-211 B: the quantities
 from coypu_protocol.messages_realitymesh import REALITYMESH_METHODS  # T-319: the photogrammetric meshes
 from coypu_protocol.messages_recovery import recovery_methods  # T-326: the copies of unsaved work
@@ -201,6 +202,7 @@ class ProjectInfoResult(msgspec.Struct, frozen=True):
 
 class ProjectSaveParams(msgspec.Struct, frozen=True):
     path: str | None = None  # None saves to the project's own file; a path is Save As
+    overwrite: str | None = None  # the `found` of an `E_FILE_REPLACED`: replace that content (T-342)
 
 
 # A job id (T-163): made by the client, unique among its connection's requests in flight. 1 to 64 characters,
@@ -4734,6 +4736,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     REFERENCE_METHODS,
     # T-309: the map's scale and the setting-out table, two reads and a job
     ACCURACY_METHODS,
+    # T-342: whether the project's file was replaced on disk, a read
+    PROJECT_FILE_METHODS,
     # T-326: the recovery copies of unsaved work, the app's own
     recovery_methods(ProjectOpenResult),
 )
@@ -4821,8 +4825,11 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             "files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses "
             "the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with "
             "`E_READ_ONLY`. A save to a file whose lock another live process holds is refused with "
-            "`E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. Afterwards "
-            "the project is named after the file and is clean."
+            "`E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. When the "
+            "project's own file was replaced on disk since it was opened or saved, the save is refused with "
+            "`E_FILE_REPLACED`, whose `found` is the SHA-256 of the content that is there now, and nothing "
+            "is written. `overwrite` with that value replaces it, and only it: ask the user first, or save "
+            "under another name. Afterwards the project is named after the file and is clean."
         ),
         stability=Stability.EXPERIMENTAL,
         mutates=True,
@@ -4835,6 +4842,7 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
             ErrorCode.INTERNAL,
             ErrorCode.BUSY,
             ErrorCode.FORBIDDEN,
+            ErrorCode.FILE_REPLACED,
         ),
         effects=("file_write",),
     ),

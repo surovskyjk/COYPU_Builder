@@ -627,6 +627,23 @@ parameters.
   nothing is written. A save to the project's own file, while the project is read-only, is refused with
   `E_READ_ONLY`; a Save As to another path is not (see above).
 
+## A file replaced on disk (T-342)
+
+The lock keeps other Builders away, not other programs. A session keeps a stamp of its file: the size, the time, the
+file id and the SHA-256, taken before an open reads the file, and of the finished temporary file at a save.
+
+- **The look.** When size, time and file id are those of the stamp, the file is the same and is not read. Otherwise its
+  content is hashed, and the same content is still the same file. A missing file is no other file.
+- **A save** to the project's own file looks when it starts and right before each attempt of the rename. Another content
+  refuses it with `E_FILE_REPLACED` (key `project.file_replaced`, values `name` and `found`, the SHA-256 of that
+  content); nothing is written, and the project stays unsaved. A missing file is written again.
+- **Overwriting.** `overwrite` with the value of `found` replaces that content and no other: a file that was replaced once
+  more is refused with its own `found`.
+- **`project.file_state`** answers the same question without a save. The app asks it when its window gets the focus back.
+
+A program that replaces the file while it is open therefore loses nothing by itself: the user is asked. It is still better
+to wait until the lock is gone.
+
 ## Refusals
 
 Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name>` is the file's name.
@@ -654,6 +671,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: no variant preferred, or more than one (`variant`) | `'<name>' is damaged in table 'variant': exactly one variant must be preferred` |
 | save: a document with no preferred variant | `could not save: exactly one variant must be preferred` (nothing is written) |
 | change in a read-only project (any mutating method but `session.hello`, `project.new`, `project.open`; a Save As to another path excepted) | `E_READ_ONLY`, `'<name>' is open read-only: <why>, so '<method>' is refused`, where `<why>` is `<holder> holds its lock`, `its lock is being written by another process`, `this folder cannot be written`, or `it was opened for reading` |
+| save to the project's own file, which another program replaced | `E_FILE_REPLACED`, `'<name>' was replaced on disk while it was open, so nothing was saved; save under another name, or overwrite the new file` (nothing is written) |
 | save to a file another live process is editing | `E_BAD_PARAMS`, `could not save '<name>': it is open for editing by <holder>` (nothing is written) |
 | open: schema not an integer or below 1 | `'<name>' is damaged: its schema version is not valid` |
 | open: a row fails to decode | `'<name>' is damaged in table '<table>': <plain reason>` |

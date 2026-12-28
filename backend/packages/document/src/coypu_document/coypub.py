@@ -1077,12 +1077,15 @@ def _sync(path: Path) -> None:
         os.fsync(handle.fileno())
 
 
-def _replace(temporary: Path, path: Path) -> None:
-    """`os.replace`, retried while another program holds the target.
+def _replace(temporary: Path, path: Path, before_try: Callable[[], None] | None = None) -> None:
+    """`os.replace`, retried while another program holds the target. `before_try` runs right before each
+    attempt, and what it raises ends the save (T-342).
     The error names the target only, never the temporary file."""
     delays = list(_REPLACE_RETRY_DELAYS_S)
     while True:
         try:
+            if before_try is not None:
+                before_try()
             os.replace(temporary, path)
             return
         except PermissionError:

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from coypu_document import coypub, history, link_rows, migrations
 from coypu_document.coypub import ProjectDocument, ProjectFileError
+from coypu_document.file_stamp import SaveGuard
 
 WORKING_FILE = "working.coypub"
 DATA_TABLES = (
@@ -292,6 +293,7 @@ class WorkingCopy:
         relink: link_rows.Relink | None = None,
         before_replace: Callable[[], None] | None = None,
         rebuild: bool = False,
+        guard: SaveGuard | None = None,
     ) -> None:
         """Save: copy the working copy to `target` with the backup API, into a temporary file beside it. The
         copy gets the project's name and the save time, is fsynced, and replaces `target` atomically. A
@@ -302,7 +304,8 @@ class WorkingCopy:
         `target`. The caller does both to the working copy once the save has succeeded. `before_replace` is
         the last step before the file takes its name: what it raises fails the save. `rebuild` is for a file
         that somebody else gets: SQLite keeps the old text of a changed row, such as a link's old folder, in
-        the gaps of its pages."""
+        the gaps of its pages. `guard` looks at `target` right before each attempt of the rename, and what it
+        raises fails the save; it takes the new file's stamp (T-342)."""
         temporary = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex[:12]}")
         self.sweep()
         self.checkpoint("TRUNCATE")
@@ -323,9 +326,11 @@ class WorkingCopy:
             finally:
                 conn.close()
             coypub.sync_file(temporary)
+            if guard is not None:
+                guard.note(temporary)
             if before_replace is not None:
                 before_replace()
-            coypub.replace_file(temporary, target)
+            coypub.replace_file(temporary, target, None if guard is None else guard.check)
         except BaseException:
             coypub.remove_leftovers(temporary)
             raise

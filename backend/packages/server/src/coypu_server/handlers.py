@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
@@ -55,6 +56,7 @@ from coypu_document import (
     coypub,
     definitions,
     design_tables,
+    file_stamp,
     label_rows,
     migrations,
     placement_rows,
@@ -1841,6 +1843,7 @@ def _open_blocking(
     tuple[str, ...],
     bool,
     WorkingCopy,
+    file_stamp.FileStamp,
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
@@ -1852,6 +1855,15 @@ def _open_blocking(
     from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
 
     token = parse_jobs.current_token()
+    # before the copy: a file put in its place from here on is another file at the next save (T-342)
+    try:
+        stamp = file_stamp.take(path)
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
+        ) from exc
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
@@ -1884,7 +1896,7 @@ def _open_blocking(
         if entries[source_id].available
         and isinstance(document.sources[source_id].dataset.origin, ProviderOrigin)
     )  # pinned on the event loop, once the project replaces the session's
-    return document, entries, pinned, open_warnings, changed, working
+    return document, entries, pinned, open_warnings, changed, working, stamp
 
 
 def _memory_keys(
@@ -1968,12 +1980,21 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     lock_warnings: tuple[str, ...] = ()
     input_checks.writable(target)
     linked = reference_saves.links_of(project)  # T-312
+    own = project.path is not None and await _offload(session, _same_file, target, Path(project.path))
+    guard = file_stamp.SaveGuard(target, project.file_stamp if own else None, req.overwrite)
     try:
+        with contextlib.suppress(OSError):  # held by the program that writes it: the rename waits for that
+            await _offload(session, guard.check)  # before the work, and again right before the rename
         new_lock, lock_warnings = await _lock_for_save(session, project, target)
         saved_at = coypub.now_iso()
         # the working copy is copied with the backup API: no re-encode and no rewrite (ADR 0014 §2, T-166 B2)
-        moved = await _offload(session, _publish_working, working, target, saved_at, store, linked)
+        moved = await _offload(session, _publish_working, working, guard, saved_at, store, linked)
         saved = True
+    except file_stamp.FileReplaced as exc:
+        raise refusal(
+            ErrorCode.FILE_REPLACED,
+            keyed(SERVER_MESSAGES, "project.file_replaced", name=target.name, found=exc.found),
+        ) from exc
     except coypub.ProjectFileError as exc:  # the target is in use by another program
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
     except (OSError, sqlite3.Error) as exc:
@@ -1994,6 +2015,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.path = str(target)
     project.name = target.stem
     project.saved_at = saved_at
+    project.file_stamp = guard.written
     project.saved_revision = project.revision  # the file now holds this revision
     # clean until the position moves
     project.saved_position = (project.history_cursor, project.cursor_revision)
@@ -2008,6 +2030,16 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     if moved is not None and moved.warnings:
         reference_saves.say(info, moved)
     return info, {}
+
+
+def _same_file(target: Path, own: Path) -> bool:
+    """Blocking: whether a save to `target` writes the project's own file, by whatever spelling or link."""
+    if os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(own)):
+        return True
+    try:
+        return target.samefile(own)
+    except OSError:  # one of them is not there
+        return False
 
 
 async def _lock_for_save(
@@ -2065,19 +2097,19 @@ def _require_working(project: ProjectState) -> WorkingCopy:
 
 def _publish_working(
     working: WorkingCopy,
-    target: Path,
+    guard: file_stamp.SaveGuard,
     saved_at: str,
     store: ProjectStore | None,
     linked: reference_saves.ProjectLinks | None = None,
 ) -> reference_saves.Moved | None:
-    """Blocking: touch the project's store, then copy the working copy to `target` (ADR 0014 §2). The copy
-    sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the history
-    use. With `linked` files, `reference_saves` also leaves their bytes to the links (T-312)."""
+    """Blocking: touch the project's store, then copy the working copy to its target (ADR 0014 §2). The
+    copy sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the
+    history use. With `linked` files, `reference_saves` also leaves their bytes to the links (T-312)."""
     if store is not None:
         store.touch()
     if linked is not None:
-        return reference_saves.publish(working, target, saved_at, linked)
-    working.publish(target, target.stem, saved_at)
+        return reference_saves.publish(working, guard.target, saved_at, linked, guard)
+    working.publish(guard.target, guard.target.stem, saved_at, guard=guard)
     return None
 
 
@@ -2102,10 +2134,12 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
 @dataclass(frozen=True)
 class Recovered:
     """What an open of a recovery copy knows besides the copy (T-326): the project's name, the path a save
-    writes to (None when a save has to ask) and what the user is told."""
+    writes to (None when a save has to ask), the stamp of the file at that path (T-342) and what the user is
+    told."""
 
     name: str
     path: str | None
+    stamp: file_stamp.FileStamp | None = None
     warnings: tuple[str, ...] = ()
 
 
@@ -2121,7 +2155,7 @@ async def open_file(
     read from the folder of `links_from`. A `recovered` project is editable and unsaved whatever the lock."""
     store = ProjectStore.create()
     try:
-        document, entries, outcomes, open_warnings, changed, working = await _offload(
+        document, entries, outcomes, open_warnings, changed, working, stamp = await _offload(
             session, _open_blocking, path, store, links_from
         )
     except BaseException as exc:
@@ -2198,6 +2232,7 @@ async def open_file(
             # the file's history position; a re-read that changed the project leaves it unsaved (T-166 B1)
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
+            file_stamp=stamp if recovered is None else recovered.stamp,
             recovered=recovered is not None,
             links_from=None if links_from is None else str(links_from),
             working=working,

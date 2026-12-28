@@ -20,6 +20,7 @@ from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
+from coypu_document.file_stamp import FileStamp
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -616,6 +617,8 @@ class ProjectState:
     # position is clean, while the revision still counts every step (T-166 B1). None when a re-read changed
     # the project: it is unsaved until it is saved.
     saved_position: tuple[int, int] | None = (0, 0)
+    # The file at `path` as the session read or wrote it last (T-342): a save replaces no other unasked.
+    file_stamp: FileStamp | None = None
     recovered: bool = False  # opened from a recovery copy and not saved since: unsaved work (T-326)
     # The user's file whose folder the links start from while the project has no `path`: a recovery copy whose
     # own file is not written any more (T-326).

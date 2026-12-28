@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from pathlib import Path
 from typing import Any
 
 import msgspec
 
-from coypu_document import recovery
+from coypu_document import file_stamp, recovery
 from coypu_kernel.messages import keyed
 from coypu_protocol.messages_recovery import (
     ProjectCloseParams,
@@ -79,7 +80,7 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     name = copy.note.name
     original = None if copy.note.path is None else Path(copy.note.path)
     links_from = copy.note.path or copy.note.links_from
-    state = await handlers._offload(session, copy.file_state)
+    state, stamp = await handlers._offload(session, _own_file, copy)
     lock = handlers.NO_LOCK
     warnings: list[str] = []
     if original is not None and state == recovery.SAME:
@@ -92,7 +93,10 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     elif original is not None:
         warnings.append(keyed(MESSAGES, f"recovery.file_{state}", name=name).message)
     recovered = handlers.Recovered(
-        name=name, path=str(original) if lock.held is not None else None, warnings=tuple(warnings)
+        name=name,
+        path=str(original) if lock.held is not None else None,
+        stamp=stamp if lock.held is not None else None,
+        warnings=tuple(warnings),
     )
     reply = await handlers.open_file(
         session,
@@ -105,6 +109,18 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
         if recovery.has_note(session.project.store.root):
             await handlers._offload(session, _delete_quietly, copy.recovery_id)
     return reply
+
+
+def _own_file(copy: recovery.Copy) -> tuple[str, file_stamp.FileStamp | None]:
+    """Blocking: the state of the user's file, and its stamp for the saves to come (T-342). The stamp is taken
+    first, so a file put in its place at any moment is seen here or by the next save. One that cannot be read
+    counts as changed: without a stamp a save would replace it unasked."""
+    stamp = None
+    if copy.note.path is not None:
+        with contextlib.suppress(OSError):
+            stamp = file_stamp.take(Path(copy.note.path))
+    state = copy.file_state()
+    return (recovery.CHANGED if state == recovery.SAME and stamp is None else state), stamp
 
 
 def _delete_quietly(recovery_id: str) -> None:
