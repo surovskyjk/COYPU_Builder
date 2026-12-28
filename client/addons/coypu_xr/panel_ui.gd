@@ -18,7 +18,7 @@ signal slower_pressed()
 signal faster_pressed()
 ## Go was pressed with the chainage `station_m` typed, or a place was pressed, in metres.
 signal station_entered(station_m: float)
-## A viewpoint button: `cab`, `walk` or `table`.
+## A viewpoint button: `cab`, `front`, `walk` or `table`.
 signal viewpoint_pressed(viewpoint: StringName)
 signal recentre_pressed()
 signal leave_pressed()
@@ -43,6 +43,7 @@ signal pressed_any()
 
 const SIZE_PX := XrPanelStyle.SIZE_PX
 const CAB := &"cab"
+const FRONT := &"front"
 const WALK := &"walk"
 const TABLE := &"table"
 const GO := &"go"
@@ -238,16 +239,17 @@ func set_playback_enabled(enabled: bool) -> void:
 		_enable(_buttons[key], enabled, tr("There is no run to play. Load a run on the desktop first."))
 
 
-## Enables the Cab button, or disables it with the sentence `reason`.
+## Enables the Cab and In front buttons, or disables them with the sentence `reason`.
 func set_cab_enabled(enabled: bool, reason: String = "") -> void:
 	_enable(_buttons["Cab"], enabled, reason)
+	_enable(_buttons["Front"], enabled, reason)
 	_guide_pages.set_cab_enabled(enabled, reason)
 
 
-## Marks the viewpoint in use: `cab`, `walk`, `table`, or empty for none.
+## Marks the viewpoint in use: `cab`, `front`, `walk`, `table`, or empty for none.
 func set_viewpoint(viewpoint: StringName) -> void:
 	_viewpoint = viewpoint
-	for key: String in ["Cab", "Walk", "Table"]:
+	for key: String in ["Cab", "Front", "Walk", "Table"]:
 		XrPanelStyle.mark(_buttons[key], StringName(key.to_lower()) == viewpoint)
 
 
@@ -407,6 +409,8 @@ static func mode_title(mode: XrRig.Mode) -> String:
 	match mode:
 		XrRig.Mode.CAB:
 			return TranslationServer.translate("In the cab")
+		XrRig.Mode.FRONT:
+			return TranslationServer.translate("In front of the train")
 		XrRig.Mode.WALK:
 			return TranslationServer.translate("Walking")
 		XrRig.Mode.TABLE:
@@ -527,6 +531,7 @@ func _build_go() -> void:
 	var rows := _add_page(GO, "GoPage")
 	var views := strip_in(rows, "Viewpoints")
 	button_in(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
+	button_in(views, "Front", tr("In front"), viewpoint_pressed.emit.bind(FRONT))
 	button_in(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
 	button_in(views, "Table", tr("Table", "table-top"), viewpoint_pressed.emit.bind(TABLE))
 	var transport := strip_in(rows, "Transport")

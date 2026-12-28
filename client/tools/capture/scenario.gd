@@ -8,7 +8,7 @@ extends RefCounted
 ## loaded run (a `time_s` beyond its duration) are [method check_against_run], called by the driver once
 ## the run is known.
 
-const CAMERAS: Array[String] = ["orbit", "wayside", "cab"]
+const CAMERAS: Array[String] = ["orbit", "wayside", "cab", "front"]
 ## T-140: a shot (or the perf block) can show the UI shell. `ui` is "hidden" (the default: the bare 3D render, as
 ## T-125 captured it) or "visible"; `preset` and `panel_opacity` pose the visible shell; `dialog` opens one.
 const UI_MODES: Array[String] = ["hidden", "visible"]
@@ -544,8 +544,8 @@ func _run_problems(label: String, entry: Dictionary, has_run: bool, duration_s: 
 			found.append("%s: time_s needs a run, but the project has none" % label)
 		elif t > duration_s:
 			found.append("%s: time_s %.3f is beyond the run's duration %.3f" % [label, t, duration_s])
-	if entry.get("camera", "") == "cab" and not has_run:
-		found.append("%s: the cab camera needs a run, but the project has none" % label)
+	if entry.get("camera", "") in ["cab", "front"] and not has_run:
+		found.append("%s: the %s camera needs a run, but the project has none" % [label, entry["camera"]])
 	# The stops and the scrub row exist only with a run; a pointer on the Profile tab does not need one (a click there sets the cursor).
 	if entry.has("between_stops") and not has_run:
 		found.append("%s: between_stops needs a run, but the project has none" % label)

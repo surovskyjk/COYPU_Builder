@@ -343,8 +343,11 @@ func test_update_table_keeps_the_orbit_hold_and_the_wayside_station() -> void:
 # ---------------------------------------------------------------------------------------------------
 
 
-func test_cab_eye_offset_matches_floor_height_plus_1_6m_and_car_dimensions() -> void:
-	var offset := CabCamera.eye_offset(_TRAM_CAR_A)
+## A car with a cab has its driver's eye (T-327, `test_driver_cab.gd`); a wagon that leads keeps the place of T-124.
+func test_cab_eye_offset_of_a_wagon_matches_floor_height_plus_1_6m_and_car_dimensions() -> void:
+	var wagon := _TRAM_CAR_A.duplicate()
+	wagon["look"] = "wagon_flat"
+	var offset := CabCamera.eye_offset(wagon)
 	# length=8.5 -> forward = 8.5/2 - 0.6 = 3.65; width=2.4 -> lateral = 2.4/2 - 0.3 = 0.9;
 	# floor=0.35 -> up = 0.35 + 1.6 = 1.95.
 	assert_vector(offset).is_equal_approx(Vector3(0.9, 1.95, -3.65), Vector3(_TOL, _TOL, _TOL))

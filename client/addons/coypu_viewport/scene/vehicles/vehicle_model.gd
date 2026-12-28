@@ -24,6 +24,8 @@ const FRAME := Color(0.2, 0.2, 0.21)
 const BARE_STEEL := Color(0.55, 0.56, 0.57)
 const INSULATOR := Color(0.42, 0.2, 0.12)
 const AMBER := Color(1.0, 0.62, 0.12)
+## The looks whose cars one walks through from end to end.
+const WALK_THROUGH: Array[StringName] = [VehicleLook.EMU_END, VehicleLook.EMU_MID, VehicleLook.TRAM_LOWFLOOR_END, VehicleLook.TRAM_LOWFLOOR_MID]
 
 static var _models: Dictionary = {}
 static var _builds := 0
@@ -50,6 +52,7 @@ var _body: VehicleShape
 var _under: VehicleShape
 var _near := true
 var _fine := true
+var _opened := false
 var _sign: VehicleShape
 var _bellows: VehicleShape
 var _doors: Array = []
@@ -107,7 +110,61 @@ static func key_of(spec: Dictionary) -> String:
 	].map(func(item: Variant) -> String: return str(item)))
 
 
+## A model whose shell and near body are drawn and kept, for what is built inside them ([CabKit], T-327). Nothing of it is shared or cached here.
+static func opened(spec: Dictionary) -> VehicleModel:
+	var model := VehicleModel.new()
+	model._prepare(spec)
+	model._body = VehicleShape.new()
+	model._under = VehicleShape.new()
+	model._opened = true
+	model._draw()
+	if model._shell != null:
+		model._measure()
+	return model
+
+
+func shell() -> VehicleShell:
+	return _shell
+
+
+func front_nose() -> VehicleShell.Nose:
+	return _front_nose
+
+
+## The near body as it is being collected, while the model is [method opened].
+func body_shape() -> VehicleShape:
+	return _body
+
+
+## The door columns of a side, `[from, to]` each.
+func doors() -> Array:
+	return _doors
+
+
+## Whether the car's end looking to `facing` opens into the next car of its set.
+func walks_through(facing: float) -> bool:
+	return look in WALK_THROUGH and not has_cab(facing) and not (_leads if facing > 0.0 else _trails)
+
+
+## The half width of the bellows, the heights of their foot and top, and the gap they span.
+func gangway_size() -> Vector4:
+	return Vector4(_w * 0.86, _floor + 0.12, lerpf(_shell.ys[VehicleShell.CANT + 1], _roof, 0.5), float(_spec.get("gap_m", 0.0)))
+
+
 func _make(spec: Dictionary) -> void:
+	_prepare(spec)
+	_body = VehicleShape.new()
+	_under = VehicleShape.new()
+	_sign = VehicleShape.new()
+	_bellows = VehicleShape.new()
+	_draw()
+	if _shell != null:
+		_measure()
+		VehicleInterior.draw(self, _body, _shell, _doors)
+	_finish()
+
+
+func _prepare(spec: Dictionary) -> void:
 	_spec = spec
 	look = VehicleLook.of(spec)
 	_cabs = VehicleLook.cabs(spec, look)
@@ -123,14 +180,9 @@ func _make(spec: Dictionary) -> void:
 	_wheelbase = float(spec["bogie_wheelbase_m"])
 	_wheel = float(spec["wheel_diameter_m"]) * 0.5
 	_set_colors(Color(str(spec.get("color", CarMeshBuilder.DEFAULT_BODY_COLOR))))
-	_body = VehicleShape.new()
-	_under = VehicleShape.new()
-	_sign = VehicleShape.new()
-	_bellows = VehicleShape.new()
-	_draw()
-	if _shell != null:
-		_measure()
-		VehicleInterior.draw(self, _body, _shell, _doors)
+
+
+func _finish() -> void:
 	body = _body.build()
 	detail = _under.build()
 	display = _sign.build()
@@ -147,7 +199,7 @@ func _make(spec: Dictionary) -> void:
 	_under = _body
 	_draw()
 	for side: float in [-1.0, 1.0]:
-		VehicleRunningGear.draw_plain_wheels(_body, spec, look, side * _pivot)
+		VehicleRunningGear.draw_plain_wheels(_body, _spec, look, side * _pivot)
 	far = _body.build()
 	_shell = null
 	_front_nose = null
@@ -214,6 +266,7 @@ func _start(gear: float, part: Array, lean: float, tuck: float, roundness: float
 	shell.under = _under
 	shell.near = _near
 	shell.fine = _fine
+	shell.reveals = _opened
 	_body.lined = _fine
 	_body.lining_foot = _floor
 	_doors = []
@@ -251,7 +304,7 @@ func _ends(nose_length: float, power: float, rake: Array, texts: Array, recess: 
 				_front_nose = nose
 			else:
 				_rear_nose = nose
-		else:
+		elif not (_opened and walks_through(facing)):
 			_shell.flat_end(facing, _shell.front if i == 0 else _shell.rear, VehicleShape.MATTE, _dark_main if look == VehicleLook.COACH else Color(0.27, 0.275, 0.285))
 			_gangway(facing, recess)
 	if _near and look not in VehicleLook.ROAD:
@@ -422,7 +475,7 @@ func _draw_emu() -> void:
 		[VehicleShape.PAINT, _shell.mask_color], [VehicleShape.PAINT, _light], [VehicleShape.ROOF, ROOF_GREY]])
 	_shell.door_color = _light
 	_ends(2.5, 2.7, [[0.0, 0.22], [0.12, 0.05], [0.2, 0.0], [0.30, 0.16], [0.6, 0.95], [0.72, 1.3], [1.0, 1.9]],
-		["M", "M", "AAAMMMMM", "MMMmmmmm", "mmmggggg", "LLmmmmmm", "r"], 0.28)
+		["M", "M", "AAAMMMMM", "MMMmmmmm", "gggmgggg", "LLmmmmmm", "r"], 0.28)
 	var doors: Array = []
 	for f: float in ([-0.17, 0.27] if _length > 17.0 else [0.0]):
 		doors.append([f * _length, 1.5, "door"])
@@ -506,7 +559,7 @@ func _draw_loco() -> void:
 	_shell.pane_radius = 0.07
 	_cabs = [true, true]
 	_ends(1.6, 4.2, [[0.0, 0.18], [0.16, 0.02], [0.3, 0.0], [0.42, 0.1], [0.72, 0.62], [0.84, 0.86], [1.0, 1.3]],
-		[".", "M", "AAAAAAAA", "MMMMMMMM", "MMmggggg", "MMMMmmmm", "r"], 0.2)
+		[".", "M", "AAAAAAAA", "MMMMMMMM", "gMmggggg", "MMMMmmmm", "r"], 0.2)
 	var fixed: Array = []
 	for side: float in [-1.0, 1.0]:
 		fixed.append([side * (_half - 2.25), 0.7, "door_high"])

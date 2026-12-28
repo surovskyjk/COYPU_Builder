@@ -2694,8 +2694,8 @@ msgstr "Trolejbus ČR"
 msgid "Cab"
 msgstr "Kabina"
 
-msgid "Cab camera: the driver's view from the lead car."
-msgstr "Kamera v kabině: pohled strojvedoucího z čelního vozu."
+msgid "Cab camera: the driver's seat in the lead car. Drag to look around; click the keys on the desk."
+msgstr "Kamera v kabině: místo strojvedoucího v čelním voze. Tažením se rozhlížíte, klávesy na pultu ovládáte kliknutím."
 
 msgid "Cabinet"
 msgstr "Rozvaděč"
@@ -4930,7 +4930,7 @@ msgid "Export drawings…"
 msgstr "Exportovat výkresy…"
 
 msgid "Export envelope…"
-msgstr "Exportovat obálku…"
+msgstr "Export obálky…"
 
 msgid "Export glTF"
 msgstr "Exportovat glTF"
@@ -6137,6 +6137,15 @@ msgstr "Importovat…"
 
 msgid "In a station (from–to in km)"
 msgstr "Ve stanici (od–do v km)"
+
+msgid "In front"
+msgstr "Čelo"
+
+msgid "In front of the train"
+msgstr "Před vlakem"
+
+msgid "In front of the train: the line ahead with nothing in the way. Drag to look around."
+msgstr "Pohled před vlakem: trať bez čehokoli ve výhledu. Tažením se rozhlížíte."
 
 msgid "In progress"
 msgstr "Řeší se"
@@ -9147,8 +9156,8 @@ msgstr "Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Křiv
 msgid "Press the play button, or the space bar. The curve beside it shows the speed along the way."
 msgstr "Stiskněte tlačítko přehrávání, nebo mezerník. Křivka vedle něj ukazuje rychlost během cesty."
 
-msgid "Presses the button the ray points at."
-msgstr "Stiskne tlačítko, na které míří paprsek."
+msgid "Presses the button or the key on the desk that the ray points at."
+msgstr "Stiskne tlačítko nebo klávesu na pultu, na kterou míří paprsek."
 
 msgid "Preview"
 msgstr "Náhled"
@@ -15962,6 +15971,150 @@ msgstr "Směr"
 msgctxt "bands caption"
 msgid "Str."
 msgstr "Obj."
+
+msgctxt "cab"
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgctxt "cab"
+msgid "Acceleration"
+msgstr "Zrychlení"
+
+msgctxt "cab"
+msgid "Ahead, m"
+msgstr "Výhled, m"
+
+msgctxt "cab"
+msgid "At the stop"
+msgstr "V zastávce"
+
+msgctxt "cab"
+msgid "Cab light"
+msgstr "Světlo"
+
+msgctxt "cab"
+msgid "Display"
+msgstr "Displej"
+
+msgctxt "cab"
+msgid "Down to %s km/h in %s"
+msgstr "Snížení na %s km/h za %s"
+
+msgctxt "cab"
+msgid "Force"
+msgstr "Síla"
+
+msgctxt "cab"
+msgid "Gradient %s ‰"
+msgstr "Sklon %s ‰"
+
+msgctxt "cab"
+msgid "Headlights"
+msgstr "Reflektory"
+
+msgctxt "cab"
+msgid "Illustration, not a certified display"
+msgstr "Ilustrace, nejde o certifikovaný displej"
+
+msgctxt "cab"
+msgid "No forces"
+msgstr "Bez sil"
+
+msgctxt "cab"
+msgid "No permitted speed for this run"
+msgstr "Bez dovolené rychlosti pro tuto jízdu"
+
+msgctxt "cab"
+msgid "No run"
+msgstr "Bez jízdy"
+
+msgctxt "cab"
+msgid "Permitted %s km/h, computed for %s"
+msgstr "Dovoleno %s km/h, výpočet pro %s"
+
+msgctxt "cab"
+msgid "Plan's time %s"
+msgstr "Čas plánu %s"
+
+msgctxt "cab"
+msgid "Radio"
+msgstr "Radiostanice"
+
+msgctxt "cab"
+msgid "Run time %s"
+msgstr "Čas jízdy %s"
+
+msgctxt "cab"
+msgid "Stop"
+msgstr "Zastávka"
+
+msgctxt "cab"
+msgid "Stop %s"
+msgstr "Zastávka %s"
+
+msgctxt "cab"
+msgid "Stop in %s"
+msgstr "Zastávka za %s"
+
+msgctxt "cab"
+msgid "Stops"
+msgstr "Zastávky"
+
+msgctxt "cab"
+msgid "Sun blind"
+msgstr "Roleta"
+
+msgctxt "cab"
+msgid "The run has no stops."
+msgstr "Jízda nemá zastávky."
+
+msgctxt "cab"
+msgid "Wipers"
+msgstr "Stěrače"
+
+msgctxt "cab"
+msgid "a little down"
+msgstr "mírně stažená"
+
+msgctxt "cab"
+msgid "dimmed"
+msgstr "tlumené"
+
+msgctxt "cab"
+msgid "fast"
+msgstr "rychle"
+
+msgctxt "cab"
+msgid "full"
+msgstr "plné"
+
+msgctxt "cab"
+msgid "half down"
+msgstr "napůl stažená"
+
+msgctxt "cab"
+msgid "no connection"
+msgstr "bez spojení"
+
+msgctxt "cab"
+msgid "off"
+msgstr "vypnuto"
+
+msgctxt "cab"
+msgid "on"
+msgstr "zapnuto"
+
+msgctxt "cab"
+msgid "provisional"
+msgstr "předběžně"
+
+msgctxt "cab"
+msgid "slow"
+msgstr "pomalu"
+
+msgctxt "cab"
+msgid "up"
+msgstr "vytažená"
 
 msgctxt "camera path"
 msgid "New"

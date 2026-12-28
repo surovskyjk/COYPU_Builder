@@ -25,12 +25,12 @@ static func draw(model: VehicleModel, shape: VehicleShape, shell: VehicleShell, 
 		_plane(shape, half - 0.05, shell.rear, shell.front, ceiling, Vector3.DOWN, CEILING, VehicleShape.INNER)
 	if loco:
 		for facing: float in [1.0, -1.0]:
-			_wall(shape, half, facing * (shell.half_length - 2.75), floor_y, ceiling, false)
+			draw_wall(shape, half, facing * (shell.half_length - 2.75), floor_y, ceiling, false)
 	else:
 		_saloon(model, shape, shell, doors, half, floor_y, ceiling, small)
 	for facing: float in [1.0, -1.0]:
 		if model.has_cab(facing):
-			_cab(shape, shell, facing, half, floor_y, ceiling, loco, small)
+			draw_cab(shape, shell, facing, half, floor_y, ceiling, loco, small)
 
 
 static func _plane(shape: VehicleShape, half: float, f0: float, f1: float, y: float, up: Vector3, color: Color, slot: int) -> void:
@@ -89,7 +89,7 @@ static func _seat(shape: VehicleShape, x: float, f: float, floor_y: float, wide:
 
 
 ## The wall behind the driver's cab, seen from both sides, with a window in its door.
-static func _wall(shape: VehicleShape, half: float, f: float, floor_y: float, ceiling: float, glazed: bool) -> void:
+static func draw_wall(shape: VehicleShape, half: float, f: float, floor_y: float, ceiling: float, glazed: bool) -> void:
 	var parts: Array = [[-half, half, floor_y, ceiling]]
 	if glazed:
 		var sill := floor_y + 1.0
@@ -103,11 +103,11 @@ static func _wall(shape: VehicleShape, half: float, f: float, floor_y: float, ce
 			shape.quad(VehicleShape.INNER, Vector3(part[0], part[2], z), Vector3(part[1], part[2], z), Vector3(part[1], part[3], z), Vector3(part[0], part[3], z), Vector3(0, 0, facing), color)
 
 
-static func _cab(shape: VehicleShape, shell: VehicleShell, facing: float, half: float, floor_y: float, ceiling: float, loco: bool, small: bool) -> void:
+static func draw_cab(shape: VehicleShape, shell: VehicleShell, facing: float, half: float, floor_y: float, ceiling: float, loco: bool, small: bool) -> void:
 	var start := shell.front if facing > 0.0 else -shell.rear
 	var room := shell.half_length - start
 	if not loco and not small:
-		_wall(shape, half, facing * (start - 0.12), floor_y, ceiling, true)
+		draw_wall(shape, half, facing * (start - 0.12), floor_y, ceiling, true)
 	# The floor and the desk stand clear of the nose's round corners.
 	var reach := start + room * 0.62
 	shape.quad(VehicleShape.INNER, Vector3(-half * 0.8, floor_y, -facing * start), Vector3(half * 0.8, floor_y, -facing * start), Vector3(half * 0.62, floor_y, -facing * reach), Vector3(-half * 0.62, floor_y, -facing * reach), Vector3.UP, FLOOR)

@@ -207,3 +207,55 @@ func test_the_cab_hides_the_lead_cars_body_from_the_headset() -> void:
 	assert_int(_rig.camera().cull_mask & Car.BODY_LAYER).is_equal(0)
 	_rig.set_mode(XrRig.Mode.NONE)
 	assert_int(_rig.camera().cull_mask & Car.BODY_LAYER).is_equal(Car.BODY_LAYER)
+
+
+# --- T-327: the desk's keys and the ride in front of the train -------------------------------------------------------------
+
+
+## The pointing hand's trigger presses the key its ray is on, once a pull, with the ray ending there; a pull that measures elsewhere measures nothing here.
+func test_the_trigger_presses_a_key_of_the_desk() -> void:
+	_bind()
+	_rig.set_mode(XrRig.Mode.CAB)
+	var ride: CabRide = auto_free(CabRide.new())
+	add_child(ride)
+	ride.setup(func() -> Camera3D: return _rig.camera(), func() -> bool: return _rig.mode == XrRig.Mode.CAB, func() -> bool: return false, Callable())
+	ride.bind(_trainset, null, null)
+	_rig.set_desk(ride)
+	_rig.advance(_DT)
+	ride.advance(_DT)
+	var lead := ride.cab()
+	for id in CabSwitches.IDS:
+		var key: Vector3 = lead.global_transform * lead.model().keys[id].origin
+		var to_tracking := _rig.global_transform.affine_inverse()
+		var hand := to_tracking * (lead.global_transform * (lead.model().keys[id].origin + Vector3(0.02, 0.45, 0.35)))
+		var aim := Transform3D(Basis.looking_at(to_tracking * key - hand), hand)
+		_mock.set_hand(XrInput.RIGHT, aim, aim)
+		var before := ride.switches.position(id)
+		_mock.set_button(XrInput.RIGHT, &"trigger_click", false)
+		_rig.advance(_DT)
+		assert_str(String(ride.pointed())).is_equal(String(id))
+		assert_bool(_rig.pointer().on_panel()).is_true()
+		assert_int(ride.switches.position(id)).is_equal(before)
+		_mock.set_button(XrInput.RIGHT, &"trigger_click", true)
+		_rig.advance(_DT)
+		_rig.advance(_DT)
+		assert_int(ride.switches.position(id)).append_failure_message(String(id)).is_equal((before + 1) % int(CabSwitches.POSITIONS[id]))
+	_mock.set_button(XrInput.RIGHT, &"trigger_click", false)
+
+
+## In front of the train the head rides at the front's point, with the whole train behind it, and a run is needed as in the cab.
+func test_the_ride_in_front_has_the_train_behind_it() -> void:
+	assert_bool(_rig.set_mode(XrRig.Mode.FRONT)).is_false()
+	_bind()
+	assert_bool(_rig.set_mode(XrRig.Mode.FRONT)).is_true()
+	_rig.advance(_DT)
+	assert_float(_head_in_body().distance_to(FrontCamera.front_offset(_SPEC))).is_less(0.01)
+	assert_float(rad_to_deg(_head_forward().angle_to(-XrCabMode.body_transform(_trainset).basis.z))).is_less(1.0)
+	assert_float(_head_in_body().z).is_less(-_SPEC["length_m"] * 0.5 - 1.0)
+	assert_int(_rig.camera().cull_mask & Car.BODY_LAYER).is_equal(Car.BODY_LAYER)
+	assert_that(_rig.panel().ui().viewpoint()).is_equal(XrPanelUi.FRONT)
+	_rig.station_jump(500.0)
+	assert_array(_playback.seeks).is_equal([500.0])
+	_rig.set_mode(XrRig.Mode.CAB)
+	_rig.advance(_DT)
+	assert_float(_head_in_body().distance_to(_eye_in_body())).is_less(0.01)
