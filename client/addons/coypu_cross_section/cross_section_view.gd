@@ -118,6 +118,7 @@ var _drawn_planes: Array[PackedVector2Array] = []
 var _drawn_dimensions: Array[Dictionary] = []
 var _drawn_gauge := PackedVector2Array()
 var _drawn_cuts: Array[Dictionary] = []
+var _drawn_drainage: Array[Dictionary] = []  # T-330: `{id, part, points}` per part of the drainage drawn
 var _drawn_cables: Array[Dictionary] = []  # T-282: `{id, part, points}` per part of a cable route drawn
 var _drawn_structures: Array[Dictionary] = []  # T-262: `{id, part, material, points, holes, encloses}` per part drawn
 var _legend: Array[Dictionary] = []  # T-262: `{text, material}` per row of the legend drawn
@@ -536,7 +537,7 @@ func _bounds() -> Rect2:
 			var c := Vector2(float(pair[0]), float(pair[1]) - datum)
 			lo = lo.min(c)
 			hi = hi.max(c)
-	for part: Dictionary in _section.get("structures", []) + _section.get("cables", []):
+	for part: Dictionary in _section.get("structures", []) + _section.get("cables", []) + _section.get("drainage", []):
 		for pair in part.get("polygon", []):
 			var s := Vector2(float(pair[0]), float(pair[1]) - datum)
 			lo = lo.min(s)
@@ -562,6 +563,7 @@ func _draw_canvas() -> void:
 	var font_size := _canvas.get_theme_default_font_size()
 	_draw_hovered_area()
 	_draw_structures()
+	_drawn_drainage = DrainageCuts.draw(_canvas, _section.get("drainage", []) as Array, to_canvas)
 	_drawn_cables = CableCuts.draw(_canvas, _section.get("cables", []) as Array, to_canvas)
 	_draw_ground()
 	_draw_gauge()
@@ -830,6 +832,11 @@ func structure_at(at: Vector2) -> String:
 		elif _in_part(at, points, part["holes"]):
 			return String(part["id"])
 	return ""
+
+
+## The parts of the drainage drawn (T-330), as [method DrainageCuts.draw] gives them.
+func drawn_drainage() -> Array[Dictionary]:
+	return _drawn_drainage
 
 
 ## The parts of the cable routes drawn (T-282), as [method CableCuts.draw] gives them.

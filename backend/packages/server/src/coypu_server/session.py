@@ -583,6 +583,10 @@ class ProjectState:
     )  # T-195
     # The newest ghost `measure.points` sequence number and its lock (T-202), as a structure preview's
     measure_preview: StructurePreviewState = field(default_factory=StructurePreviewState, repr=False)
+    # The newest `drainage.preview` sequence number and its lock, and what the drainage reads of each current
+    # corridor, by design id (T-330)
+    drainage_preview: StructurePreviewState = field(default_factory=StructurePreviewState, repr=False)
+    drainage_corridors: dict[str, Any] = field(default_factory=dict, repr=False)
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)

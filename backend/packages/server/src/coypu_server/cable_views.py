@@ -26,10 +26,10 @@ from coypu_protocol import messages_cable as wire
 from coypu_protocol.spec import MessageRef
 from coypu_server import check_view, handlers
 from coypu_server.cable_scene import CableNetwork, Heights, network_of, routes_of, types_of
+from coypu_server.mesh_tiles import tiles
 from coypu_server.session import ProjectState, Session
 
 HandlerResult = tuple[dict[str, Any], dict[str, Any]]
-TILE_M: Final = 512.0
 EPS_M: Final = 1e-6
 
 
@@ -183,20 +183,6 @@ async def handle_cable_list(session: Session, params: dict[str, Any] | None) -> 
 # --- the 3D scene -----------------------------------------------------------------------------------------
 
 
-def _tiles(points: np.ndarray, corners: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
-    """The faces (or the segments) of `corners`, (n, 3) or (n, 2) indices into `points`, by the tile their
-    middle lies in: each tile's origin and its rows of `corners`. A route kilometres long so keeps its
-    float32 points near an origin."""
-    middle = points[corners].mean(axis=1)
-    tiles, which = np.unique(np.floor(middle[:, [0, 2]] / TILE_M), axis=0, return_inverse=True)
-    out = []
-    for index, (x, z) in enumerate(tiles):
-        origin = np.array([(x + 0.5) * TILE_M, 0.0, (z + 0.5) * TILE_M])
-        origin[1] = np.round(float(points[:, 1].mean()) / TILE_M) * TILE_M
-        out.append((origin, corners[which.reshape(-1) == index]))
-    return out
-
-
 def _segments(line: np.ndarray) -> np.ndarray:
     return np.stack([line[:-1], line[1:]], axis=1).reshape(-1, 3)
 
@@ -213,8 +199,9 @@ def scene_work(network: CableNetwork, base: BasePoint, revision: int) -> Handler
         solid = normals is not None
         # the axis order of Godot turns a face over, so its last two corners change places
         corners = np.asarray(indices, np.int64).reshape(-1, 3)[:, [0, 2, 1]] if solid else None
-        for origin, part in _tiles(points, corners if solid else np.arange(len(points)).reshape(-1, 2)):
-            index = len(groups)
+        faces = corners if solid else np.arange(len(points)).reshape(-1, 2)
+        for origin, rows in tiles(points, faces):
+            index, part = len(groups), faces[rows]
             used, turned = np.unique(part, return_inverse=True) if solid else (part.reshape(-1), part)
             blobs[f"vertices_{index}"] = np.ascontiguousarray(points[used] - origin, dtype=np.float32)
             if solid:

@@ -213,6 +213,10 @@ run on a command's span.
 | `crossing.road_gradient` | alignment | the road's steepest grade within the reach of the axis | the crossing |
 | `crossing.equipment_distance` | clearance | the distance of a crossing's object from the axis | the crossing |
 
+**The drainage (T-330).** The nine checks of `drainage.md` are the family `drainage`. They run once in a full run, never
+live, on the network of the variant, and none reads a limit. `drainage.gradient` is not one of them: it reads the
+ditch of a corridor's section.
+
 **The cables (T-317).** The seven checks of `cables.md` (`cable.shallow`, `cable.too_close`, `cable.near_track`,
 `cable.near_foundation`, `cable.missing_end`, `cable.missing_track`, `cable.across_structure`) are the family
 `cables`. They run once in a full run, never live, on the routes of the variant laid out on the ground. Each limit

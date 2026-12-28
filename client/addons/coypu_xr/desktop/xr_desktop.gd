@@ -232,7 +232,7 @@ func _on_confirmed() -> void:
 		return
 	XrRestart.keep((_hooks["view_state"] as Callable).call())
 	var project := String((_hooks["project_path"] as Callable).call())
-	(_hooks["restart"] as Callable).call(XrRestart.arguments(XrRestart.project_dir(), project, OS.get_cmdline_user_args(),
+	(_hooks["restart"] as Callable).call(XrRestart.arguments(XrRestart.project_dir(), project, XrRestart.own_args(OS.get_cmdline_user_args()),
 			DisplayServer.window_get_current_screen()))
 
 

@@ -27,14 +27,14 @@ const CONTROLS := {
 	TRIGGER: &"trigger_click", GRIP: &"grip_click", STICK: &"primary", LOWER: &"ax_button", UPPER: &"by_button", MENU: &"menu_button",
 }
 
-const _ALL := [XrRig.Mode.NONE, XrRig.Mode.CAB, XrRig.Mode.WALK, XrRig.Mode.TABLE]
+const _ALL := [XrRig.Mode.NONE, XrRig.Mode.CAB, XrRig.Mode.WALK, XrRig.Mode.TABLE, XrRig.Mode.FRONT]
 const TABLE: Array[Dictionary] = [
 	{"id": &"press", "modes": _ALL, "hand": POINTING, "control": TRIGGER, "not_tool": true},
 	{"id": &"measure_point", "modes": _ALL, "hand": POINTING, "control": TRIGGER, "tool": &"measure"},
 	{"id": &"markup_point", "modes": _ALL, "hand": POINTING, "control": TRIGGER, "tool": &"markup"},
 	{"id": &"move", "modes": [XrRig.Mode.WALK], "hand": POINTING, "control": STICK},
 	{"id": &"turn", "modes": _ALL, "hand": POINTING, "control": STICK},
-	{"id": &"play", "modes": [XrRig.Mode.CAB], "hand": POINTING, "control": LOWER},
+	{"id": &"play", "modes": [XrRig.Mode.CAB, XrRig.Mode.FRONT], "hand": POINTING, "control": LOWER},
 	{"id": &"grab", "modes": [XrRig.Mode.TABLE], "hand": BOTH, "control": GRIP},
 	{"id": &"panel", "modes": _ALL, "hand": HOLDING, "control": UPPER},
 	{"id": &"recentre", "modes": _ALL, "hand": HOLDING, "control": UPPER},
@@ -100,7 +100,7 @@ static func label(id: StringName) -> String:
 static func sentence(id: StringName) -> String:
 	match id:
 		&"press":
-			return TranslationServer.translate("Presses the button the ray points at.")
+			return TranslationServer.translate("Presses the button or the key on the desk that the ray points at.")
 		&"measure_point":
 			return TranslationServer.translate("Sets a point of the measurement.")
 		&"markup_point":

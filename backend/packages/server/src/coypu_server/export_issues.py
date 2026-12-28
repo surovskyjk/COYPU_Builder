@@ -11,7 +11,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from coypu_document import cable_rows, junction_rows, label_rows, migrations, placement_rows, structure_rows
+from coypu_document import (
+    cable_rows,
+    drainage_rows,
+    junction_rows,
+    label_rows,
+    migrations,
+    placement_rows,
+    structure_rows,
+)
 from coypu_document.design_tables import DesignRow
 from coypu_kernel.messages import keyed
 from coypu_protocol.spec import ExportIssueDTO, ExportObjectDTO
@@ -38,6 +46,10 @@ def entity_name(project: ProjectState, row: DesignRow) -> str:
         return cable_rows.route_of(row.data).name
     if row.kind == cable_rows.CABLE_KIND:
         return cable_rows.cable_of(row.data).cable.name
+    if row.kind == drainage_rows.NODE_KIND:
+        return drainage_rows.node_of(row.data).node.name
+    if row.kind == drainage_rows.LINK_KIND:
+        return drainage_rows.link_of(row.data).link.name
     if row.kind == label_rows.KIND:
         return label_rows.record_of(row.data).label.text
     if row.kind == junction_rows.JUNCTION_KIND:

@@ -49,6 +49,7 @@ var _section: DesignInspectorSection
 var _session: DesignSession
 var _design_id := ""
 var _active := false
+var _entry := 0  # counts what enters and leaves edit mode, so an entry that waited knows whether it is still the last
 var _table: AlignmentTable
 var _frames: IpcEnvelope
 var _selected := -1
@@ -350,18 +351,24 @@ func ghost_updates() -> int:
 
 
 ## Enters edit mode on the design `design_id`: its session, its frame table, the track drawn for it, and the handles. Returns
-## false, and leaves edit mode as it was, when the backend refuses to read the design.
+## false, and leaves edit mode as it was, when the backend refuses to read the design. It takes some frames, and also returns false when
+## the user leaves or enters another design meanwhile: that one owns the handles then.
 func enter(design_id: String) -> bool:
 	if design_id.is_empty():
 		return false
-	if _active:
-		leave()
+	leave()
+	var entry := _entry
 	_supersede_tail()
 	var session := DesignSession.new(design_id)
-	if not await session.refresh(_request):
+	var was_read: bool = await session.refresh(_request)
+	if entry != _entry:
+		return false
+	if not was_read:
 		EventBus.status_message.emit(tr("The design could not be read."))
 		return false
 	var envelope: IpcEnvelope = await _request.call("alignment.frame_table", _full_params(design_id))
+	if entry != _entry:
+		return false
 	if envelope == null or envelope.type != "res":
 		EventBus.status_message.emit(tr("The design could not be read."))
 		return false
@@ -374,6 +381,8 @@ func enter(design_id: String) -> bool:
 	_active = true
 	_applied_revision = session.revision
 	await _show_design_track()
+	if entry != _entry:
+		return false
 	_apply_lock()
 	_handles.rebuild(_session, _table)
 	_handles.visible = true
@@ -386,8 +395,10 @@ func enter(design_id: String) -> bool:
 	return true
 
 
-## Leaves edit mode: an edit in progress is cancelled, the handles and the ghost go, and nothing is sent.
+## Leaves edit mode: an edit in progress is cancelled, the handles and the ghost go, and nothing is sent. A design that is still being
+## opened is not opened any more.
 func leave() -> void:
+	_entry += 1
 	if not _active:
 		return
 	if _tool.is_active():
@@ -508,8 +519,7 @@ func _on_derived(design_id: String, _result: Dictionary) -> void:
 func start_drawing() -> void:
 	_from_line.cancel()
 	_move_drawing.cancel()
-	if _active:
-		leave()
+	leave()
 	var empty := Session.alignments().is_empty()
 	_draw.begin(tr("Design %s") % Fmt.count(_design_count() + 1))
 	_draw_readout.begin()

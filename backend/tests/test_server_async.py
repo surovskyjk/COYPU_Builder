@@ -443,6 +443,12 @@ def test_the_method_registry_says_what_changes_state_and_what_can_be_busy():
         "cable.set",
         "cable.connect",
         "cable.delete",
+        "drainage.add_path",  # T-330: the drainage commands
+        "drainage.set_node",
+        "drainage.set_link",
+        "drainage.insert_node",
+        "drainage.from_sections",
+        "drainage.delete",
         "generator.create",
         "generator.set",
         "generator.delete",

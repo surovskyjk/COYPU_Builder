@@ -21,7 +21,15 @@ from coypu_server.app import serve
 FIXTURES = Path(__file__).parent / "fixtures"
 KRALUPY_COYPU = FIXTURES / "kralupy" / "kralupy_neratovice_092.coypu"
 
-RUN_GET_BLOBS_WITH_FORCE = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance"}
+RUN_GET_BLOBS_WITH_FORCE = {
+    "station",
+    "speed",
+    "accel",
+    "f_traction",
+    "f_braking",
+    "f_resistance",
+    "cant_deficiency",
+}
 RUN_GET_BLOBS_NO_FORCE = {"station", "speed", "accel"}
 
 _BATCH_HEADER = "stationM,timeS,speedMs,accelMs2,forceTracKN,forceBrakeKN,forceResKN\n"
@@ -135,6 +143,26 @@ async def test_run_get_unknown_run_and_non_positive_dt(server_url):
         negative_dt, _ = await _call(ws, "4", "run.get", {"run_id": run_id, "dt": -1.0})
         assert negative_dt.type == "err"
         assert negative_dt.error.code == "E_BAD_PARAMS"
+
+
+async def test_run_get_bakes_the_column_from_its_own_rows_and_the_track(server_url):
+    async with connect(server_url, max_size=None) as ws:
+        await _hello_and_project(ws)
+        imported, _ = await _call(ws, "1", "import.coypu", {"path": str(KRALUPY_COYPU)})
+        run = imported.result["runs"][0]
+        got, tail = await _call(ws, "2", "run.get", {"run_id": run["run_id"]})
+        blobs = {ref.name: unpack_blob(tail, ref) for ref in got.blobs}
+        frames, tail = await _call(ws, "3", "alignment.frame_table", {"alignment_id": run["alignment_id"]})
+        track = {ref.name: unpack_blob(tail, ref) for ref in frames.blobs}
+
+    # The track's own columns, read between their rows where the curvature does not jump, give the same.
+    curvature = np.interp(blobs["station"], track["station"], np.abs(track["curvature"]))
+    steady = np.interp(blobs["station"], track["station"][1:], np.abs(np.diff(track["curvature"]))) < 1e-5
+    expected = 11.8 * (blobs["speed"] * 3.6) ** 2 * curvature
+    assert blobs["cant_deficiency"].dtype == np.float32
+    assert np.count_nonzero(steady) > 0.9 * len(steady)
+    assert blobs["cant_deficiency"][steady] == pytest.approx(expected[steady], abs=0.5)
+    assert blobs["cant_deficiency"].max() > 20.0  # the line has curves the train feels
 
 
 async def test_import_kinematics_dialects_produce_equivalent_run_summaries(server_url, tmp_path):

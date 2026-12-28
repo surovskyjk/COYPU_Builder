@@ -6,6 +6,7 @@ extends Control
 ##
 ## Pages, one at a time, under a row of tabs:
 ## - **Go**: Cab, Walk and Table; the playback; and the places of the line ([XrPlaces]), six at a time. Chainage opens the number pad;
+## - **Map** (T-328): the map and the live figures ([XrMapPage]), with a page for which figures show;
 ## - **Tools**: Measure and its result, Markup (T-239), and the scale of the model on the table;
 ## - **Look**: the comfort and the reading choices ([constant CHOICES]), and the last second's frame times;
 ## - **Help**: every button of both controllers in the present mode, from [XrActions], Show me how and Take the tour.
@@ -18,7 +19,7 @@ signal slower_pressed()
 signal faster_pressed()
 ## Go was pressed with the chainage `station_m` typed, or a place was pressed, in metres.
 signal station_entered(station_m: float)
-## A viewpoint button: `cab`, `walk` or `table`.
+## A viewpoint button: `cab`, `front`, `walk` or `table`.
 signal viewpoint_pressed(viewpoint: StringName)
 signal recentre_pressed()
 signal leave_pressed()
@@ -43,6 +44,7 @@ signal pressed_any()
 
 const SIZE_PX := XrPanelStyle.SIZE_PX
 const CAB := &"cab"
+const FRONT := &"front"
 const WALK := &"walk"
 const TABLE := &"table"
 const GO := &"go"
@@ -50,7 +52,9 @@ const KEYPAD := &"keypad"
 const TOOLS := &"tools"
 const LOOK := &"look"
 const HELP := &"help"
-const TABS: Array[StringName] = [GO, TOOLS, LOOK, HELP]
+const MAP := &"map"
+const FIGURES := &"figures"  # the choice of the map's figures, reached from the map
+const TABS: Array[StringName] = [GO, MAP, TOOLS, LOOK, HELP]
 ## The longest chainage the pad takes, in characters.
 const ENTRY_MAX := 8
 const PLACES_SHOWN := 6
@@ -61,7 +65,13 @@ const HAND := &"hand"
 const POSTURE := &"posture"
 const TEXT_SIZE := &"text_size"
 const LABELS := &"labels"
+## T-340: how far the present mode draws, the closest scale of the table, and its edge. On Look alone.
+const DISTANCE := &"distance"
+const CLOSEST := &"closest"
+const EDGE := &"edge"
 const CHOICES: Array[StringName] = [TURN, VIGNETTE, HAND, POSTURE, TEXT_SIZE, LABELS]
+const VIEW_CHOICES: Array[StringName] = [DISTANCE, CLOSEST, EDGE]
+const SCALES_IN_ROW := 5
 
 var _entry := ""
 var _buttons := {}  # node name -> Button
@@ -87,11 +97,13 @@ var _choice_buttons := {}  # choice -> the buttons that show it
 var _viewpoint := &""
 var _scale_shown := -1.0
 var _scale_enabled := true
+var _closest := int(TableGesture.MIN_DENOMINATOR)
 var _measuring := false
 var _markup := false
 var _markup_page := XrMarkupPanel.new()
 var _guide_pages: XrGuidePages
 var _hint := Panel.new()
+var _map_page := XrMapPage.new()  # T-328
 
 
 func _init() -> void:
@@ -109,6 +121,9 @@ func _init() -> void:
 	_build_footer()
 	_build_go()
 	_build_keypad()
+	_map_page.build(self)
+	_add_page(MAP, "MapPage").add_child(_map_page)
+	_map_page.build_choice(self, _add_page(FIGURES, "FiguresPage"))
 	_build_tools()
 	_build_look()
 	_build_help()
@@ -162,7 +177,7 @@ func show_page(wanted: StringName) -> void:
 	for key: StringName in _pages:
 		(_pages[key] as Control).visible = key == wanted
 	for tab in TABS:
-		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD)
+		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD or tab == MAP and wanted == FIGURES)
 
 
 ## Shows the page that holds the button `button_name`, as a user who looks for it would.
@@ -202,6 +217,11 @@ func place_button(station_m: float) -> String:
 	return ""
 
 
+## The map and the figures (T-328).
+func map_page() -> XrMapPage:
+	return _map_page
+
+
 ## The pages of the welcome, of Show me how and of the tour's chapters.
 func guide_pages() -> XrGuidePages:
 	return _guide_pages
@@ -231,16 +251,17 @@ func set_playback_enabled(enabled: bool) -> void:
 		_enable(_buttons[key], enabled, tr("There is no run to play. Load a run on the desktop first."))
 
 
-## Enables the Cab button, or disables it with the sentence `reason`.
+## Enables the Cab and In front buttons, or disables them with the sentence `reason`.
 func set_cab_enabled(enabled: bool, reason: String = "") -> void:
 	_enable(_buttons["Cab"], enabled, reason)
+	_enable(_buttons["Front"], enabled, reason)
 	_guide_pages.set_cab_enabled(enabled, reason)
 
 
-## Marks the viewpoint in use: `cab`, `walk`, `table`, or empty for none.
+## Marks the viewpoint in use: `cab`, `front`, `walk`, `table`, or empty for none.
 func set_viewpoint(viewpoint: StringName) -> void:
 	_viewpoint = viewpoint
-	for key: String in ["Cab", "Walk", "Table"]:
+	for key: String in ["Cab", "Front", "Walk", "Table"]:
 		XrPanelStyle.mark(_buttons[key], StringName(key.to_lower()) == viewpoint)
 
 
@@ -260,8 +281,20 @@ func set_table_scale(denominator: float, enabled: bool) -> void:
 		_scale.text = scale_text(denominator)
 	if enabled != _scale_enabled:
 		_scale_enabled = enabled
-		for preset: int in TableGesture.PRESETS:
-			_enable(_buttons["Scale%d" % preset], enabled, tr("The scale is for the table-top. Press Table first."))
+		_enable_scales()
+
+
+## The closest scale the user allows, 1 : `denominator` (T-340): the presets that are closer say so.
+func set_closest_scale(denominator: int) -> void:
+	_closest = denominator
+	_enable_scales()
+
+
+func _enable_scales() -> void:
+	for preset: int in TableGesture.PRESETS:
+		var reason := tr("The scale is for the table-top. Press Table first.") if not _scale_enabled \
+				else tr("Closer than the closest scale chosen in Settings, %s.") % scale_text(_closest)
+		_enable(_buttons["Scale%d" % preset], _scale_enabled and preset >= _closest, reason)
 
 
 func scale_shown() -> String:
@@ -388,6 +421,8 @@ static func mode_title(mode: XrRig.Mode) -> String:
 	match mode:
 		XrRig.Mode.CAB:
 			return TranslationServer.translate("In the cab")
+		XrRig.Mode.FRONT:
+			return TranslationServer.translate("In front of the train")
 		XrRig.Mode.WALK:
 			return TranslationServer.translate("Walking")
 		XrRig.Mode.TABLE:
@@ -467,10 +502,17 @@ static func column_of(page: Control, page_name: String, top_px: float, bottom_px
 
 func _build_header() -> void:
 	_header = _bar("Header", Control.PRESET_TOP_WIDE)
-	var captions := {GO: tr("Go", "the panel's page of places"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
+	var captions := {GO: tr("Go", "the panel's page of places"), MAP: tr("Map"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
 	for tab in TABS:
-		button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab))
-	button_in(_header, "Place", tr("Put it here"), place_pressed.emit, Vector2(230, XrPanelStyle.BUTTON_PX.y))
+		_narrow(button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab)))
+	_narrow(button_in(_header, "Place", tr("Put it here"), place_pressed.emit))
+
+
+## A button of the full header: smaller text, and room by the length of its caption (T-328).
+static func _narrow(button: Button) -> void:
+	button.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
+	button.custom_minimum_size.x = 104.0
+	button.size_flags_stretch_ratio = button.text.length() + 3.0
 
 
 func _build_footer() -> void:
@@ -508,6 +550,7 @@ func _build_go() -> void:
 	var rows := _add_page(GO, "GoPage")
 	var views := strip_in(rows, "Viewpoints")
 	button_in(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
+	button_in(views, "Front", tr("In front"), viewpoint_pressed.emit.bind(FRONT))
 	button_in(views, "Walk", tr("Walk"), viewpoint_pressed.emit.bind(WALK))
 	button_in(views, "Table", tr("Table", "table-top"), viewpoint_pressed.emit.bind(TABLE))
 	var transport := strip_in(rows, "Transport")
@@ -575,8 +618,11 @@ func _build_tools() -> void:
 	_scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scale.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_scale.add_theme_color_override(&"font_color", XrPanelStyle.HIGHLIGHT)
-	var scales := strip_in(rows, "Scales")
-	for preset: int in TableGesture.PRESETS:
+	var scales: HBoxContainer
+	for index in TableGesture.PRESETS.size():
+		var preset := TableGesture.PRESETS[index]
+		if index % SCALES_IN_ROW == 0:
+			scales = strip_in(rows, "Scales%d" % (index / SCALES_IN_ROW))
 		button_in(scales, "Scale%d" % preset, scale_text(preset), scale_chosen.emit.bind(preset))
 
 
@@ -588,7 +634,7 @@ func _build_look() -> void:
 	grid.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
 	grid.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
 	rows.add_child(grid)
-	for choice in CHOICES:
+	for choice in CHOICES + VIEW_CHOICES:
 		choice_in(grid, "Look", choice)
 	note_in(rows, "SeatedNote").text = tr("Sitting raises your eyes to the height of a standing person.")
 	_timing = note_in(rows, "Timing")

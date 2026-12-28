@@ -49,5 +49,6 @@ static func set_evening(value: float, tree: SceneTree) -> void:
 	_evening = value
 	for material: ShaderMaterial in [of(VehicleShape.PAINT), of(VehicleShape.GLASS)]:
 		material.set_shader_parameter("evening", value)
+	CabMaterials.set_evening(value)
 	if tree != null:
 		tree.call_group(SCENE_GROUP, "light_lamps", value)

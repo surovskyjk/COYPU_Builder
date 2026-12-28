@@ -606,7 +606,8 @@ parameters.
 - **Unwritable folder.** When the folder takes no lock file (a permission, or a read-only medium), the project opens
   read-only with no holder: `This folder cannot be written, so '<name>' is open read-only.`
 - **Open for reading.** `project.open` with `read_only` true takes no lock, is clean, and warns
-  `'<name>' was opened for reading`. The assistant's (MCP) opens are of this kind, so they never block the app.
+  `'<name>' was opened for reading`. The assistant's (MCP) opens are of this kind, so they never block the app,
+  and so is a start of the app with `--read-only` (T-343, [launcher.md](launcher.md)).
 - **Order of an open.** The lock is taken before the file is read, so an editable project holds what the file holds.
   A read that fails releases the lock the open took.
 - **Live or stale.** A lock is live when its host is another host, or when its process runs on this host
