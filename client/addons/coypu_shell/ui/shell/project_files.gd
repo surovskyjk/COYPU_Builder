@@ -241,6 +241,11 @@ func is_busy() -> bool:
 	return _busy
 
 
+## Whether the scene that owns this object is being replaced: what is kept for the next scene is not this one's to take.
+func is_reloading() -> bool:
+	return _reloading
+
+
 ## The unsaved-changes prompt, for the capture driver and the tests.
 func prompt() -> UnsavedChangesDialog:
 	return _prompt
