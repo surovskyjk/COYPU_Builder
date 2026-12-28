@@ -25,7 +25,7 @@ static func of_desktop(cameras: CameraManager, bound: bool) -> NavPlace:
 	place.about = cameras.focus_point64()
 	place.yaw = yaw_of(camera.global_basis)
 	match cameras.mode():
-		CameraManager.Mode.CAB:
+		CameraManager.Mode.CAB, CameraManager.Mode.FRONT:
 			place.about = place.eye
 			place.rides = bound
 		CameraManager.Mode.WAYSIDE:

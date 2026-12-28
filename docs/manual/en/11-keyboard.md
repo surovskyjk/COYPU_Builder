@@ -32,8 +32,8 @@ region. Escape returns the focus to the view from any region, and a click on the
 | Ctrl+Left, Ctrl+Right | Goes to the previous or next stop |
 | Home, End | Goes to the start or the end of the run |
 | `[`, `]` | Slows down or speeds up the playback rate |
-| 1, 2, 3 | Orbit, Wayside, Cab camera |
-| F | Follows the train with the camera |
+| 1, 2, 3, 4 | Orbit, Wayside, Cab, In front camera |
+| F | Follows the train with the camera; in the cab and in front of the train, looks ahead again |
 | V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics, Checks) |
 | B | Shows or hides the source boundaries |
 | N | Shows or hides [the map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) |

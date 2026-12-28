@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
 #include "point_cloud_colour.gdshaderinc"
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
 
 uniform float point_scale = 1.0;
 // A scan's points are strewn, not in a grid: discs half as wide again as their mean distance cover nine tenths of a surface.
@@ -24,13 +25,13 @@ varying flat float kept;
 void vertex() {
 	colour = point_colour(CUSTOM0, CUSTOM1, tile_height + VERTEX.y);
 	kept = class_hidden(class_of(CUSTOM0)) ? 0.0 : 1.0;
-	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	if (xray_on) {
 		kept *= mix(0.25, 1.0, smoothstep(0.75 * xray_radius, xray_radius, length(world.xz - xray_focus.xz)));
 	}
 	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 	// a perspective's w is the distance, a parallel projection's is 1; the renderer turns the picture over, so the sign is dropped
-	float px = spacing * COVER * point_scale * abs(PROJECTION_MATRIX[1][1]) * 0.5 * VIEWPORT_SIZE.y / max(clip.w, 0.001);
+	float px = spacing / coypu_metres_per_drawn * COVER * point_scale * abs(PROJECTION_MATRIX[1][1]) * 0.5 * VIEWPORT_SIZE.y / max(clip.w, 0.001);
 	POINT_SIZE = kept > 0.0 ? clamp(px, least_px, most_px) : 0.0;
 }
 

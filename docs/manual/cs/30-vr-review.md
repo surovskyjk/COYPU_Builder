@@ -121,7 +121,7 @@ a místo Y platí B. Jen tlačítko nabídky zůstává na levém ovladači.
 
 | Ruka | Tlačítko | Kdy | Co dělá |
 |---|---|---|---|
-| Pravý ovladač | Spoušť | vždy | Stiskne tlačítko, na které míří paprsek. |
+| Pravý ovladač | Spoušť | vždy | Stiskne tlačítko nebo klávesu na pultu, na kterou míří paprsek. |
 | Pravý ovladač | Spoušť | při zapnutém **Měření** | Zadá bod měření. |
 | Pravý ovladač | Spoušť | při zapnutém příkazu **Poznámka** | Umístí poznámku tam, kam míří paprsek. |
 | Pravý ovladač | Páčka dopředu | při chůzi | Dopředu ukáže, kde budete stát; po puštění se tam přesunete. |
@@ -173,7 +173,7 @@ otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otev�
 vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
 **K zápěstí** ho vrátí. Má pět stránek:
 
-- **Místa**: režimy **Kabina**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
+- **Místa**: režimy **Kabina**, **Čelo**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
   podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
   místa se na něj přenesete. **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například
   13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
@@ -184,12 +184,13 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
   oddalují, otáčejí s pohledem, po posunutí ji vrátí na vaše místo a otevřou výběr údajů. Při chůzi patří údaje
   nejbližšímu místu na koleji.
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
-- **Nastavení**: volby z oddílu [Pro každého](#pro-každého) a doba vykreslování snímků za poslední sekundu,
+- **Nastavení**: volby z oddílu [Pro každého](#pro-každého), dohled v místě, kde právě jste, nejbližší měřítko a
+  okraj [modelu na stole](#model-na-stole) a doba vykreslování snímků za poslední sekundu,
   zvlášť pro grafickou kartu a pro procesor.
 - **Nápověda**: slovní popis tlačítek v právě zapnutém režimu a znovu **Ukažte mi, jak na to** a **Spustit průvodce**.
 
 **Vycentrovat** a **Opustit VR** jsou dole na každé stránce. Šedé tlačítko použít nelze; když na něj namíříte
-paprsek, dozvíte se proč. Například **Kabina** potřebuje jízdu se soupravou načtenou na ploše počítače.
+paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízdu se soupravou načtenou na ploše počítače.
 
 ![Stránka Místa na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
 
@@ -200,8 +201,13 @@ paprsek, dozvíte se proč. Například **Kabina** potřebuje jízdu se soupravo
 **Kabina** vás posadí na místo strojvedoucího v čelním voze soupravy, s očima tam, kde má kamera pohledu z
 kabiny na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon vnímáte ve skutečné velikosti a okraje
 pohledu ztmavnou, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. **Vycentrovat** vás vrátí
-na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Skříň vlastního vozu se kolem vás
-nekreslí, stejně jako v pohledu z kabiny na ploše počítače.
+na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Kabina se kolem
+vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#kabina-3).
+
+Pět kláves na pultu ovládáte paprskem: namiřte na klávesu, nad ní si přečtěte její název a stiskněte spoušť. Jsou to
+reflektory, světlo v kabině, stěrače, roleta a jas displeje. Páka se pohybuje podle jízdy a pohnout s ní nelze.
+
+**Čelo** vás veze 1,5 m před vlakem a mezi vámi a tratí nic není. Ostatní je stejné jako v kabině.
 
 ## Chůze podél trati
 
@@ -227,10 +233,17 @@ počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl může
   po stole.
 - **Měřítko a otočení**: držte obě boční tlačítka. Oddálením rukou model zvětšíte, přiblížením zmenšíte,
   krouživým pohybem rukou kolem sebe ho otočíte. Středem změny je bod mezi vašima rukama. Měřítko lze měnit od
-  1:100 do 1:20 000; tlačítka **1:200** až **1:5 000** na stránce **Nástroje** je nastaví přímo.
+  1:10 do 1:20 000; tlačítka **1:10** až **1:5 000** na stránce **Nástroje** je nastaví přímo. V měřítku 1:10 a
+  1:20 rozeznáte jednotlivé pražce a upevnění. Terén nebo kolej uprostřed stolu zůstává ve výšce jeho desky, i
+  když model posouváte.
+- **Nejbližší měřítko** si zvolíte sami: 1:10, 1:20, 1:50 nebo 1:100, na stránce **Nastavení** panelu nebo na
+  ploše počítače. Vzdálenější zvolte, pokud se vám model nechtěně příliš zvětšuje. Tlačítka bližších měřítek pak
+  zšednou.
 - Model zůstává vodorovný: otáčí se jen kolem svislé osy.
-- Vidět je jen část scény na stole a kolem něj. Vzdálenější části se skrývají po celých dlaždicích. Slunce se
-  otáčí s modelem, takže stíny padají jako ve scéně.
+- **Model končí na hraně stolu**: řez vede rovně terénem, kolejí i vším, co tam stojí, a na jeho bocích je vidět
+  zemina a štěrk. Odříznuté části nevrhají stín a nelze na ně ukázat. Název se zobrazí celý, nebo vůbec. Kde je
+  terén nízko, stojí níž i stůl, takže model leží na něm. Když vypnete **Ukončit model přesně na hraně stolu** (na
+  panelu **Řez na hraně stolu: vypnutý**), pokračuje krajina po celých dlaždicích i kolem stolu. Slunce se otáčí s modelem, takže stíny padají jako ve scéně.
 - Dokud je model na stole, 3D pohled na ploše počítače nepřijímá kliknutí, takže v něm nikdo nic omylem nenakreslí ani
   neposune. Půdorys, podélný profil a panely fungují jako obvykle.
 - **Vycentrovat** postaví stůl znovu před vás, ať jste v místnosti kdekoli.
@@ -293,6 +306,9 @@ oddílu **VR**. Zůstanou uložené pro příště.
 - **Text** (na ploše počítače **Velikost textu**): běžný, velký nebo velmi velký, pro panel, popisky tlačítek
   a popisek oblouku.
 - **Popisky tlačítek**: zpočátku, nebo vždy.
+- **Dohled**: na panelu blízký, střední nebo daleký, zvlášť pro kabinu, chůzi a stůl; mění se ten pro místo, kde
+  právě jste. Kratší dohled počítači ulehčí. V [nastavení](04-viewport-and-navigation.md#dohled) na ploše počítače
+  lze zadat libovolnou vzdálenost.
 
 Na ploše počítače lze navíc zvolit, zda se použijí vlastní modely ovladačů, pokud je brýle nabízejí. Builder
 pohledem nikdy sám neotáčí: otáčí jím jen vaše hlava a páčka.

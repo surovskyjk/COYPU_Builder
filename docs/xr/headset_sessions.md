@@ -160,6 +160,25 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
 - [ ] Record the rate the console line gives and the monitor's numbers from one route run. They are not gated:
       the acceptance stays with the vendor's runtime over the cable, in session 2.
 
+## The table's edge, close scales and the drawing distance (T-340)
+
+Ten minutes, in any session. Nobody has seen this in a headset before; the pictures made without one are the only check.
+
+- [ ] **Table**, **Tools**, **1:10**: rails, sleepers and fastenings are sharp and still when the head moves; the
+      scale feels right.
+- [ ] Hold both grips and turn, move and scale the model slowly, then fast, at 1:10 and at 1:500: it follows the hands and
+      never jumps, trembles or tilts.
+- [ ] Drag the model across an embankment or a cutting: the ground at the middle stays at the table's top, and the change of
+      height is calm.
+- [ ] Walk around the table: the model ends at the edge on all sides, the earth and the ballast close it, both eyes see the
+      same edge, and it does not shimmer.
+- [ ] While the model moves, the cut sides follow without a gap that disturbs.
+- [ ] Point past the edge and at a cut side: nothing is hit. Point at the model from the side, over the edge: it is hit.
+- [ ] **Settings** on the panel: **Cut at the table's edge** off and on again. The first switch is quick, without a long stop.
+- [ ] In the cab and in the walk, change the **Drawing distance** through its three values: the end of the land is haze and
+      no line, the horizon is believable, and the frame time on the same page falls with a shorter distance.
+- [ ] Record the frame time at 1:10, 1:500 and 1:5 000 with the edge on and off.
+
 ## Session 2, the acceptance
 
 - [ ] Each fix from session 1 checked, in the headset, by what was seen then.

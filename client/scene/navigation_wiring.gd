@@ -74,15 +74,16 @@ func _lines() -> Array:
 	return out
 
 
-## Moves the view to the plan's point `at`. A point on a line within `reach_m` is the place on that line. The cab goes along its own track; from anywhere
-## else, and off that track, the view that can look at any place goes there at the distance it has, within the bounds it keeps for a place.
+## Moves the view to the plan's point `at`. A point on a line within `reach_m` is the place on that line. The views that ride
+## with the train, the cab and the one in front, go along its own track; from anywhere else, and off that track, the view that can look at any
+## place goes there at the distance it has, within the bounds it keeps for a place.
 func go_to(at: Vector2, reach_m: float) -> void:
 	var cameras: CameraManager = _main.camera_manager()
 	var driven: PlaybackController = _main.playback()
 	var bound := driven != null and driven.is_bound()
 	var place := _navigation.model.place_at(at, reach_m, driven.alignment_id() if bound else "")
 	var track: NavTrack = place["track"]
-	if cameras.mode() == CameraManager.Mode.CAB and bound and track != null and track.id == driven.alignment_id():
+	if cameras.mode() in [CameraManager.Mode.CAB, CameraManager.Mode.FRONT] and bound and track != null and track.id == driven.alignment_id():
 		driven.seek_station(place["station"])
 		return
 	if cameras.mode() == CameraManager.Mode.PLAN:

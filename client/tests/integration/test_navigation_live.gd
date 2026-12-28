@@ -115,6 +115,15 @@ func test_a_click_on_the_map_takes_the_view_there() -> void:
 	_click(map.get_global_transform() * map.px_of(Vector2(on_line[0], on_line[2])))
 	assert_float(playback.lead_station()).is_equal_approx(goal, 30.0)
 	assert_int(cameras.mode()).is_equal(CameraManager.Mode.CAB)
+	cameras.set_mode(CameraManager.Mode.FRONT)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(_wiring().navigation().place().rides).is_true()
+	goal = playback.lead_station() + 600.0
+	on_line = table.position64_at(goal)
+	_click(map.get_global_transform() * map.px_of(Vector2(on_line[0], on_line[2])))
+	assert_float(playback.lead_station()).is_equal_approx(goal, 30.0)
+	assert_int(cameras.mode()).is_equal(CameraManager.Mode.FRONT)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var beside := map.plan_of(map.size * Vector2(0.15, 0.55))

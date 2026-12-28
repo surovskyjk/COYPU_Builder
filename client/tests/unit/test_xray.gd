@@ -80,7 +80,7 @@ func test_the_boundary_material_uses_the_alpha_hash_drape_shader() -> void:
 ## The shader's zone, written out, and its CPU twin agree: 0.25 inside 0.75 R, one outside R, a smoothstep between.
 func test_the_zone_formula_is_the_one_in_the_shader() -> void:
 	var code := TerrainMaterial.XRAY_CODE
-	assert_bool(code.contains("float d = length(world.xz - xray_focus.xz);")).is_true()
+	assert_bool(code.contains("float d = length(world_place(drawn).xz - xray_focus.xz);")).is_true()
 	assert_bool(code.contains("return mix(0.25, 1.0, smoothstep(0.75 * xray_radius, xray_radius, d));")).is_true()
 	assert_bool(code.contains("if (!xray_on) {\n\t\treturn 1.0;")).is_true()
 
@@ -108,8 +108,8 @@ func test_the_radius_is_six_tenths_of_the_distance_clamped_to_40_and_1500_metres
 func test_the_terrain_alpha_multiplies_the_layer_opacity_into_the_zone() -> void:
 	var code := TerrainMaterial.SHADER_CODE
 	assert_bool(code.contains("global uniform float terrain_opacity;")).is_true()
-	assert_bool(code.contains("ALPHA = terrain_opacity * xray_zone(world);")).is_true()
-	assert_bool(TerrainMaterial.NEUTRAL_SHADER_CODE.contains("ALPHA = terrain_opacity * xray_zone(world);")).is_true()
+	assert_bool(code.contains("ALPHA = terrain_opacity * xray_zone(drawn);")).is_true()
+	assert_bool(TerrainMaterial.NEUTRAL_SHADER_CODE.contains("ALPHA = terrain_opacity * xray_zone(drawn);")).is_true()
 
 
 # --- The global shader parameters (AC2) -----------------------------------------------------------------------------------------------

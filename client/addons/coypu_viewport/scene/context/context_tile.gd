@@ -21,6 +21,9 @@ extends Node3D
 ## between today's and the presentation look's ([method ContextMaterials.drawn_material]: its procedural family, T-250, or else its
 ## opaque variant). It adds and removes no node. A tree of a set that is not drawn is not picked.
 
+## The end range a node was given, before the drawing distance's part in it (T-340).
+const RANGE_META := &"coypu_range"
+
 ## The margin the quick reject box of a surface is grown by: a flat wall or roof must not make its box zero-thick.
 const AABB_MARGIN_M := 0.5
 
@@ -407,11 +410,14 @@ func _tree_mesh(model: String) -> ArrayMesh:
 
 
 ## Sets the visibility range of a context node (T-155 Part C): its end at `range_m` metres, with the hysteresis margin of
-## [constant ContextMaterials.RANGE_MARGIN] of it and no fade. A `range_m` of 0 is no end range.
+## [constant ContextMaterials.RANGE_MARGIN] of it and no fade. A `range_m` of 0 is no end range. The end follows the drawing distance
+## (T-340, [method DrawDistance.limit]), and the node keeps `range_m` itself under [constant RANGE_META].
 static func apply_range(node: GeometryInstance3D, range_m: float) -> void:
+	var end := DrawDistance.limit(range_m)
+	node.set_meta(RANGE_META, range_m)
 	node.visibility_range_begin = 0.0
-	node.visibility_range_end = range_m
-	node.visibility_range_end_margin = range_m * ContextMaterials.RANGE_MARGIN
+	node.visibility_range_end = end
+	node.visibility_range_end_margin = end * ContextMaterials.RANGE_MARGIN
 	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 

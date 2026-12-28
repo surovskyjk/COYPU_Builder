@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
+
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 instance uniform float opacity = 1.0;
 
@@ -14,7 +16,7 @@ global uniform float xray_radius;
 varying vec3 world;
 
 void vertex() {
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {

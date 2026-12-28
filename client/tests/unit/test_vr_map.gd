@@ -191,6 +191,9 @@ func test_a_user_who_moves_on_is_left_alone() -> void:
 func test_in_the_cab_the_train_goes_there_and_off_its_track_one_walks() -> void:
 	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
 	assert_bool(_rig().nav_place().rides).is_true()
+	assert_bool(_rig().set_mode(XrRig.Mode.FRONT)).is_true()
+	assert_bool(_rig().nav_place().rides).is_true()
+	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
 	_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
 	assert_int(_rig().mode).is_equal(XrRig.Mode.CAB)
 	assert_float(_playback.station).is_equal_approx(1200.0, NEAR)

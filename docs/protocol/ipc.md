@@ -3718,6 +3718,230 @@ No fields.
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
 
+### `drainage.add_path`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add nodes to the active variant and links between them or between nodes it has. The parts they name are kept in the project. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `nodes` | `tuple[DrainageNodeSpecDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkSpecDTO, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `node_ids` | `tuple[str, ...]` | required |
+| `link_ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.set_node`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a node's values, checked as `drainage.add_path` checks them. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `node` | `DrainageNodeSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.set_link`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a link's values, checked as `drainage.add_path` checks them. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `link` | `DrainageLinkSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.insert_node`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Split a link by a new node on it, at the link's own place and level there, so that no line and no level changes. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `link_id` | `str` | required |
+| `at_m` | `float` | required |
+| `node` | `DrainageNodeSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `node_id` | `str` | required |
+| `link_id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.from_sections`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Take the ditches a design's current corridor has into the network: a link for each stretch between a high and a low point, with a joint at each. A stretch the network has already is left out, so running it again adds nothing. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `side` | `str` | `''` |
+| `s_from` | `float | None` | `None` |
+| `s_to` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete nodes and links. A node that links use is refused, unless they are deleted with it or `join` makes one link of its two. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `join` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The active variant's drainage: nodes with their levels, links with length, gradient and depths, the parts, the systems with their outlets, and what the checks find.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `parts` | `tuple[DrainagePartDTO, ...]` | required |
+| `nodes` | `tuple[DrainageNodeDTO, ...]` | required |
+| `links` | `tuple[DrainageLinkDTO, ...]` | required |
+| `systems` | `tuple[DrainageSystemDTO, ...]` | required |
+| `ditch_ends` | `tuple[DrainageDitchEndDTO, ...]` | required |
+| `issues` | `tuple[DrainageIssueDTO, ...]` | required |
+| `not_checked` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
+### `drainage.scene`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The meshes of the active variant's drainage for the 3D view, float32 in Godot axes relative to each group's origin near it, wound clockwise seen from outside.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `groups` | `tuple[DrainageSceneGroup, ...]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_{i}` | `<f4` | `(n, 3)` | The points of group i, relative to its origin [m]. |
+| `normals_{i}` | `<f4` | `(n, 3)` | The normals of group i. |
+| `indices_{i}` | `<i4` | `(m,)` | The triangles of group i, element by element. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
+### `drainage.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The ghost of nodes and links as they would be, with their rows and meshes. A preview that a newer one supersedes is answered `superseded`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `nodes` | `tuple[DrainageNodeSpecDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkSpecDTO, ...]` | `()` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `nodes` | `tuple[DrainageNodeDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkDTO, ...]` | `()` |
+| `groups` | `tuple[DrainageSceneGroup, ...]` | `()` |
+| `error` | `MessageRef | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_{i}` | `<f4` | `(n, 3)` | The points of group i, relative to its origin [m]. |
+| `normals_{i}` | `<f4` | `(n, 3)` | The normals of group i. |
+| `indices_{i}` | `<i4` | `(m,)` | The triangles of group i, element by element. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
 ### `render.status`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `process_run`
@@ -6724,6 +6948,7 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 | `structures` | `tuple[SectionStructureDTO, ...]` | `()` |
 | `cables` | `tuple[SectionCableDTO, ...]` | `()` |
+| `drainage` | `tuple[SectionDrainageDTO, ...]` | `()` |
 | `areas` | `tuple[SectionAreaDTO, ...]` | `()` |
 | `curve_radius_m` | `float` | `0.0` |
 

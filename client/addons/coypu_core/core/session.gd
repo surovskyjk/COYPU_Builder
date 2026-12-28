@@ -244,7 +244,7 @@ func project_info() -> Dictionary:
 	return _project_info.duplicate(true)
 
 
-## The project's state: `project_id`, `name`, `path` (null until the project is saved) and `dirty`.
+## The project's state: `project_id`, `name`, `path` (null until the project is saved), `dirty` and `read_only`.
 func project_state() -> Dictionary:
 	return _project_state.duplicate()
 
@@ -262,6 +262,9 @@ func set_project_state(state: Dictionary) -> void:
 		"path": state.get("path"),
 		"dirty": bool(state.get("dirty", false)),
 	}
+	# A `project.state` event does not say it: it holds until the project or its file changes (T-343).
+	var same: bool = next["project_id"] == _project_state.get("project_id") and next["path"] == _project_state.get("path")
+	next["read_only"] = bool(state.get("read_only", same and bool(_project_state.get("read_only", false))))
 	if next == _project_state:
 		return
 	_project_state = next

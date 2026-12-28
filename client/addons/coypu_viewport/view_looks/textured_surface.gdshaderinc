@@ -5,6 +5,8 @@
 // `world_shift` is the render origin modulo the image's size, worked out in float64 on the client, so the image stays on its place in the
 // project when the render origin moves, and no coordinate is ever a large float32.
 
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
+
 uniform vec3 base_colour : source_color = vec3(1.0);
 uniform float roughness : hint_range(0.0, 1.0) = 0.9;
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;
@@ -42,9 +44,9 @@ void vertex() {
 		facing = upright * NORMAL;
 		to_view = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * transpose(upright);
 	} else {
-		place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_shift;
-		facing = MODEL_NORMAL_MATRIX * NORMAL;
-		to_view = mat3(VIEW_MATRIX);
+		place = world_place((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz) + world_shift;
+		facing = world_way(MODEL_NORMAL_MATRIX * NORMAL);
+		to_view = mat3(VIEW_MATRIX) * transpose(mat3(coypu_drawn_to_world)) / coypu_metres_per_drawn;
 	}
 }
 
@@ -62,7 +64,7 @@ void shade(vec2 uv, vec3 view_position, bool front, inout vec3 normal, out vec3 
 	vec3 w = pow(abs(n), vec3(6.0));
 	w /= w.x + w.y + w.z;
 	vec2 along = uv / size_m;
-	float fade = smoothstep(FADE_FROM * size_m, FADE_TO * size_m, length(view_position));
+	float fade = smoothstep(FADE_FROM * size_m, FADE_TO * size_m, length(view_position) * coypu_metres_per_drawn);
 	colour = base_colour;
 	if (has_colour) {
 		vec3 image = mapping == 1 ? texture(colour_image, along).rgb : across(colour_image, p, w).rgb;

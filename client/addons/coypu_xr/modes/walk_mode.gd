@@ -48,7 +48,7 @@ func enter(rig: XrRig, from_mode: int) -> void:
 	_last = {}
 	rig.arc().hide_arc()
 	var playback := rig.playback()
-	if from_mode == XrRig.Mode.CAB and rig.table() != null and playback != null and is_instance_valid(playback) and playback.is_bound():
+	if from_mode in XrRig.RIDES and rig.table() != null and playback != null and is_instance_valid(playback) and playback.is_bound():
 		place_beside_track(rig, playback.lead_station())
 		return
 	var head := rig.head_position64()

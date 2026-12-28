@@ -59,7 +59,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
-   kamery Orbit, U trati a Kabina, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
+   kamery Orbit, U trati, Kabina a Čelo, kabina řidiče, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
 5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, časová osa,
    zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
@@ -134,6 +134,8 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     vytyčovací tabulka
 41. [Průvodce](41-walkthrough.md) — lekce průvodce, který je v aplikaci: rozhlédnutí, vlastní trasa, řez a objemy,
     co stojí podél trasy, vlaky a jízdní řády, výkresy a exporty, VR
+42. [Odvodnění](42-drainage.md) — příkopy koridoru, trubky, trativody, šachty a vyústění, jejich výšky a sklony, tabulka
+    a kontroly
 
 ---
 

@@ -1,0 +1,13 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: ditch_catch
+title: Catch ditch
+description: A shallow ditch above a cutting that keeps the water of the slope away from it.
+form: ditch
+material: grass
+parameters:
+  bottom_width_m: 0.3
+  depth_m: 0.4
+  slope_left: 1.0
+  slope_right: 1.5

@@ -47,15 +47,16 @@ const DIAGNOSTICS_DIM := 0.45
 ## zone is horizontal, in world space: outside 0.75 of the radius the terrain is whole, inside it is 0.25, and it rises across the outer
 ## quarter. Off, it is 1 everywhere. The function returns 1 when `xray_on` is false, so a shot in any other mode is unchanged.
 const XRAY_CODE := """
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
 global uniform bool xray_on;
 global uniform vec3 xray_focus;
 global uniform float xray_radius;
 
-float xray_zone(vec3 world) {
+float xray_zone(vec3 drawn) {
 	if (!xray_on) {
 		return 1.0;
 	}
-	float d = length(world.xz - xray_focus.xz);
+	float d = length(world_place(drawn).xz - xray_focus.xz);
 	return mix(0.25, 1.0, smoothstep(0.75 * xray_radius, xray_radius, d));
 }
 """
@@ -115,9 +116,10 @@ void fragment() {
 	// The derivatives come before the discard: after it, in non-uniform flow, they are undefined for the pixels that stay.
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
-	float footprint = length(fwidth(VERTEX));
-	vec3 place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 facing = ground_facing(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), dFdx(place), dFdy(place));
+	float footprint = length(fwidth(VERTEX)) * coypu_metres_per_drawn;
+	vec3 drawn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 place = world_place(drawn);
+	vec3 facing = ground_facing(normalize(world_way((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), dFdx(place), dFdy(place));
 	float alpha = texture(alpha_tex, UV).r;
 	if (has_alpha && alpha < 0.5) {
 		discard;
@@ -145,8 +147,7 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = 1.0;
 	// Alpha hash, not blending (T-144 B, ADR 0011): the layer's opacity times the x-ray zone, dithered; depth is written as for an opaque surface.
-	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	ALPHA = terrain_opacity * xray_zone(world);
+	ALPHA = terrain_opacity * xray_zone(drawn);
 	ALPHA_HASH_SCALE = 1.0;
 }
 """
@@ -162,17 +163,18 @@ global uniform bool diagnostics_on;
 """ + XRAY_CODE + GROUND_CODE + """
 
 void fragment() {
-	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 drawn = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world = world_place(drawn);
 	vec3 base = neutral_colour;
 	if (diagnostics_on) {
 		base = vec3(dot(base, vec3(0.2126, 0.7152, 0.0722)) * 0.45);
 	} else if (coypu_presentation_ground > 0.5) {
-		vec3 facing = ground_facing(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), dFdx(world), dFdy(world));
-		base = ground_colour(world, facing, length(fwidth(VERTEX)));
+		vec3 facing = ground_facing(normalize(world_way((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)), dFdx(world), dFdy(world));
+		base = ground_colour(world, facing, length(fwidth(VERTEX)) * coypu_metres_per_drawn);
 	}
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
-	ALPHA = terrain_opacity * xray_zone(world);
+	ALPHA = terrain_opacity * xray_zone(drawn);
 	ALPHA_HASH_SCALE = 1.0;
 }
 """

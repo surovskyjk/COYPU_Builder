@@ -8,7 +8,7 @@ extends RefCounted
 ## loaded run (a `time_s` beyond its duration) are [method check_against_run], called by the driver once
 ## the run is known.
 
-const CAMERAS: Array[String] = ["orbit", "wayside", "cab"]
+const CAMERAS: Array[String] = ["orbit", "wayside", "cab", "front"]
 ## T-140: a shot (or the perf block) can show the UI shell. `ui` is "hidden" (the default: the bare 3D render, as
 ## T-125 captured it) or "visible"; `preset` and `panel_opacity` pose the visible shell; `dialog` opens one.
 const UI_MODES: Array[String] = ["hidden", "visible"]
@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
@@ -183,6 +183,8 @@ var signs_signals: Dictionary = {}
 
 ## T-282: the cables' pictures (see [CablesCapture]); empty when the scenario has none.
 var cables: Dictionary = {}
+## T-330: the drainage's pictures (see [DrainageCapture]); empty when the scenario has none.
+var drainage: Dictionary = {}
 ## T-314: the pictures of a scan (see [PointCloudsCapture]); empty when the scenario has none.
 var point_clouds: Dictionary = {}
 ## T-318: the pictures of the ground, the trees, the buildings and the water (see [SurroundingsCapture]); empty when the scenario has none.
@@ -544,8 +546,8 @@ func _run_problems(label: String, entry: Dictionary, has_run: bool, duration_s: 
 			found.append("%s: time_s needs a run, but the project has none" % label)
 		elif t > duration_s:
 			found.append("%s: time_s %.3f is beyond the run's duration %.3f" % [label, t, duration_s])
-	if entry.get("camera", "") == "cab" and not has_run:
-		found.append("%s: the cab camera needs a run, but the project has none" % label)
+	if entry.get("camera", "") in ["cab", "front"] and not has_run:
+		found.append("%s: the %s camera needs a run, but the project has none" % [label, entry["camera"]])
 	# The stops and the scrub row exist only with a run; a pointer on the Profile tab does not need one (a click there sets the cursor).
 	if entry.has("between_stops") and not has_run:
 		found.append("%s: between_stops needs a run, but the project has none" % label)
@@ -695,6 +697,8 @@ func _read(root: Dictionary) -> void:
 			_errors.append("exports must be an object")
 	if root.get("surroundings") is Dictionary:  # T-318
 		surroundings = SurroundingsCapture.read(root["surroundings"], func(text: String) -> void: _errors.append(text))
+	if root.get("drainage") is Dictionary:  # T-330
+		drainage = DrainageCapture.read(root["drainage"], func(text: String) -> void: _errors.append(text))
 	if root.has("cables"):
 		if root["cables"] is Dictionary:
 			_read_cables(root["cables"] as Dictionary)
@@ -2178,7 +2182,8 @@ func _read_tour(raw: Dictionary) -> void:
 ## T-313: `vr_first_use` pictures VR through the scripted headset: the cab at the run's `time_s`, the walk and the table at `station_m`. With
 ## `tour` true (T-325) a scripted user takes the tour from there instead.
 func _read_vr_first_use(raw: Dictionary) -> void:
-	_reject_unknown_keys("vr_first_use", raw, ["time_s", "station_m", "tour"] as Array[String])
+	_reject_unknown_keys("vr_first_use", raw, ["time_s", "station_m", "tour", "table"] as Array[String])
+	vr_first_use["table"] = PackedStringArray(raw.get("table", []) as Array)
 	vr_first_use["tour"] = raw.get("tour", false) == true
 	for key: String in ["time_s", "station_m"]:
 		var value: Variant = _number("vr_first_use: %s" % key, raw.get(key))

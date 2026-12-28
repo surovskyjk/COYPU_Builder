@@ -14,6 +14,9 @@ extends RefCounted
 ## The bands above the box's lower edge, in order; the bands of the roof follow [constant CANT].
 enum { LOW, WAIST, STRIPE, RAIL, WINDOW, CANT, ROOF }
 
+## How far the lining stands behind the glass, a little more than the lining's own inset.
+const REVEAL_M := 0.055
+
 ## The fill of a wall cell: a slot of [VehicleShape] and a colour, per band.
 var slots := PackedInt32Array()
 var colors := PackedColorArray()
@@ -42,6 +45,8 @@ var near := true
 var fine := true
 ## Whether the windows have a tilting part at their top.
 var vents := false
+## Whether the edges of the windows are closed between the pane and the lining, for an eye inside the car (T-327).
+var reveals := false
 ## The rows at which one panel ends and the next begins.
 var joint_rows: Array[int] = [WAIST, ROOF]
 
@@ -60,6 +65,8 @@ class Nose:
 	var rake := PackedFloat64Array()
 	var points: Array[PackedVector3Array] = []
 	var normals: Array[PackedVector3Array] = []
+	## Per strip and column, 1 where the nose is glass ([method draw_nose]).
+	var glass: Array[PackedByteArray] = []
 
 
 ## `levels`: the heights of the body's rows up to the cantrail (LOW's lower edge to CANT's upper edge, seven values), `widths` the half
@@ -255,6 +262,8 @@ func pane(corners: PackedVector3Array, low: Vector3, high: Vector3, slot: int, c
 		var i0 := _on(corners, inner[i] / size) + inward
 		var i1 := _on(corners, inner[j] / size) + inward
 		body.quad_smooth(VehicleShape.RUBBER, o0, o1, i1, i0, no0, no1, no1, no0, frame_color)
+		if reveals:
+			body.quad(VehicleShape.RUBBER, i0, i1, o1 - no1 * REVEAL_M, o0 - no0 * REVEAL_M, middle - (o0 + o1) * 0.5, frame_color.lightened(0.25))
 		_glass(i0, i1, middle, no0, no1, middle_n, corners)
 	if vents and fine and height > 0.6 and width > 0.8:
 		# The frame of the tilting part along the upper third of the pane.
@@ -532,14 +541,20 @@ func _place(nose: Nose, p: Vector3, side: float) -> Vector3:
 ## `m` the black mask, `M` the main colour, `L` the light one, `A` the accent, `r` the roof's colour. A shorter list leaves the bands above as they are.
 func draw_nose(nose: Nose, texts: Array) -> void:
 	var lining := body.lining
-	body.lining = Color(0.20, 0.205, 0.215)
+	# Dark, so that it does not shine in the windscreen; lighter for an eye inside, which looks at it from near.
+	body.lining = Color(0.44, 0.445, 0.45) if reveals else Color(0.20, 0.205, 0.215)
+	nose.glass.clear()
 	for strip in nose.bands.size():
+		var clear := PackedByteArray()
+		clear.resize(nose.columns)
+		nose.glass.append(clear)
 		var band := nose.bands[strip]
 		var text: String = texts[band] if band < texts.size() else "."
 		for k in nose.columns:
 			var letter := text[mini(int((k + 0.5) * text.length() / nose.columns), text.length() - 1)]
 			var slot := _slot(band)
 			var color := _color(band)
+			nose.glass[strip][k] = 1 if letter == "g" else 0
 			match letter:
 				"g":
 					slot = VehicleShape.GLASS
@@ -573,10 +588,34 @@ func draw_nose(nose: Nose, texts: Array) -> void:
 				else:
 					body.wall(slot, p[0], p[1], p[2], p[3], n[0], n[1], n[2], n[3], color)
 	body.lining = lining
+	if reveals:
+		_nose_reveals(nose)
 	for k in nose.columns:
 		var a := _place(nose, nose.points[0][k], 1.0)
 		var b := _place(nose, nose.points[0][k + 1], 1.0)
 		body.quad(VehicleShape.MATTE, a, b, Vector3(-b.x, b.y, b.z), Vector3(-a.x, a.y, a.z), Vector3.DOWN, under_color)
+
+
+## Closes the edges of a nose's windows between the glass and the lining.
+func _nose_reveals(nose: Nose) -> void:
+	for strip in nose.bands.size():
+		for k in nose.columns:
+			if nose.glass[strip][k] == 0:
+				continue
+			var mid := (nose.points[strip][k] + nose.points[strip + 1][k + 1]) * 0.5
+			for edge: Array in [[strip - 1, k, strip, k, strip, k + 1], [strip + 1, k, strip + 1, k, strip + 1, k + 1],
+					[strip, k - 1, strip, k, strip + 1, k], [strip, k + 1, strip, k + 1, strip + 1, k + 1]]:
+				var row: int = edge[0]
+				var column: int = edge[1]
+				if column == nose.columns or row >= 0 and row < nose.bands.size() and column >= 0 and nose.glass[row][column] == 1:
+					continue
+				var a := nose.points[edge[2]][edge[3]]
+				var b := nose.points[edge[4]][edge[5]]
+				var na := nose.normals[edge[2]][edge[3]] * REVEAL_M
+				var nb := nose.normals[edge[4]][edge[5]] * REVEAL_M
+				for side: float in [1.0, -1.0]:
+					body.quad(VehicleShape.RUBBER, _place(nose, a, side), _place(nose, b, side), _place(nose, b - nb, side), _place(nose, a - na, side),
+						_place(nose, mid - (a + b) * 0.5, side), frame_color)
 
 
 ## The point of a nose at height `y` and distance `x` from the middle, `out` metres off its surface; and the surface's normal there.
