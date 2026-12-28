@@ -100,6 +100,7 @@ var _reality_meshes: RealityMeshField  # T-319: the photogrammetric meshes
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
 var _cable_editor: CableEditor  # the cable routes and the cables of the Cables addon (T-282)
+var _drainage_editor: DrainageEditor  # the ditches, pipes and manholes of the Drainage addon (T-330)
 var _corridor_editor: CorridorEditor  # the sections, the corridor and the cross-section of the Cross-section addon (T-180)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
@@ -374,6 +375,10 @@ func _ready() -> void:
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)
 	_context.add_pick_source(_cable_editor.pick)
+	_drainage_editor = DrainageEditor.new()  # T-330
+	add_child(_drainage_editor)
+	_drainage_editor.setup(self, _world as SubViewport, _shell)
+	_context.add_pick_source(_drainage_editor.pick)
 	_systems_editor.set_playback(func() -> PlaybackController: return _playback)
 	_shell.timeline_bar().crossings_toggled.connect(_systems_editor.crossing_playback().set_enabled)
 	_systems_editor.crossing_playback().crossings_found.connect(_shell.timeline_bar().set_crossings_shown)
@@ -399,9 +404,12 @@ func _ready() -> void:
 	wire_livery()
 	wire_radial_menu()
 	wire_tour()
+	wire_draw_distance()
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
+		if args.has("read_only") and CliArgs.project_kind(String(args.get("project", ""))) != "coypub":  # T-343
+			push_warning("main: --read-only has no effect without a .coypub in --project")
 		Backend.start()
 	elif Backend.state() == Backend.State.READY:
 		_bootstrap_session()
@@ -448,7 +456,9 @@ func wire_look() -> void:
 	EventBus.alignments_changed.connect(_on_sun_place_changed)
 	Origin.base_point_changed.connect(_on_sun_base_point_changed)
 	# T-306: the background follows the interface style, and a level grid stands in for a terrain.
-	_shell.preset_changed.connect(func(id: StringName) -> void: BackgroundGradient.set_light(id == UiPreset.ENGINEERING))
+	_shell.preset_changed.connect(func(id: StringName) -> void:
+		BackgroundGradient.set_light(id == UiPreset.ENGINEERING)
+		_apply_look())  # the haze has the background's colour (T-340)
 	BackgroundGradient.set_light(_shell.active_preset_id() == UiPreset.ENGINEERING)
 	_ground_grid = GroundGrid.new()
 	_world_node.add_child(_ground_grid)
@@ -633,7 +643,7 @@ func wire_output() -> void:
 	_view_settle.name = "ViewSettle"
 	add_child(_view_settle)
 	for source: Object in [_terrain, _context, _corridor, _corridor_editor.surfaces(), _library_editor.layer(), _structure_editor.meshes(),
-			_junction_editor.layer(), _systems_editor.swept(), _cable_editor.meshes()]:
+			_junction_editor.layer(), _systems_editor.swept(), _cable_editor.meshes(), _drainage_editor.meshes()]:
 		_view_settle.register(source)
 	_register_settle_sources(self)
 	get_tree().node_added.connect(_on_node_added_for_settle)
@@ -683,6 +693,13 @@ func wire_camera_paths() -> void:
 			_bind_run_for_path, use_path_camera)
 	_output_mode.set_blocked_source(_output_blocked)
 	_measure_editor.set_extra_blocked(_measure_extra_blocked)
+
+
+## How far each mode of looking draws (T-340).
+func wire_draw_distance() -> void:
+	var wiring := DistanceWiring.new()
+	add_child(wiring)
+	wiring.setup(self, _world as SubViewport, _shell.settings(), _world.get_node("WorldEnvironment") as WorldEnvironment)
 
 
 ## The view shows `camera` and its terrain, context and track stream around it (a path's preview or a video's capture camera); null gives
@@ -756,6 +773,7 @@ func _measure_extra_blocked() -> Array[Rect2]:
 func wire_xr_table() -> void:
 	_xr.rig().set_sun(_world.get_node("DirectionalLight3D") as DirectionalLight3D)
 	_xr.rig().mode_changed.connect(func(_mode: XrRig.Mode) -> void: _follow_view_camera())
+	_xr.rig().table_mode().sides().set_sources(_shown_terrain_tiles, _corridor_surface_meshes, _all_track_meshes)  # T-340
 
 
 ## The camera the terrain, the context and the drawn tracks choose their tiles from: the view camera, except in VR's table-top, where it
@@ -1022,6 +1040,17 @@ func _track_meshes() -> Array:
 	var out: Array = []
 	for i in _corridor.chunk_count():
 		out.append({"node": _corridor.wrapper_at(i), "entity_id": _corridor.alignment_id()})
+	return out
+
+
+## The chunks of every drawn track, the ones beside the corridor's too (T-340).
+func _all_track_meshes() -> Array:
+	var out := _track_meshes()
+	for id in _drawn_tracks.ids():
+		var corridor := _drawn_tracks.corridor(id) as TrackCorridor
+		if corridor != null:
+			for i in corridor.chunk_count():
+				out.append({"node": corridor.wrapper_at(i), "entity_id": id})
 	return out
 
 
@@ -1337,6 +1366,10 @@ func structure_editor() -> StructureEditor:
 
 func cable_editor() -> CableEditor:
 	return _cable_editor
+
+
+func drainage_editor() -> DrainageEditor:
+	return _drainage_editor
 
 
 ## The sections and the corridor (T-180): the capture driver builds a corridor through it.
@@ -1907,7 +1940,7 @@ func _bootstrap_session() -> void:
 			if not imported:
 				push_error("main: import.coypu failed for '%s'" % startup)
 		"coypub":
-			await _shell.project_files().open_at_startup(startup)
+			await _shell.project_files().open_at_startup(startup, CliArgs.from_cmdline().has("read_only"))
 	var got := await Backend.request("project.get", {})
 	if got.type == "res":
 		Session.set_project_info(got.result)
@@ -1922,6 +1955,8 @@ func _bootstrap_session() -> void:
 		_on_runs_changed()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()
+	if _shell.project_files().is_reloading():  # a project made meanwhile: its first step is for the scene that shows it
+		return
 	# A New project's start (T-176) asked for its first step: the Draw design tool, or the derived design in edit mode.
 	var start := Session.take_pending_start()
 	if not start.is_empty() and _alignment_editor != null:

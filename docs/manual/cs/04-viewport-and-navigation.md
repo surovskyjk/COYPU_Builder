@@ -31,7 +31,7 @@ název aktuální karty.
 | **Návrh** | Návrhy, varianty, mosty a jiné stavební objekty, koridor a příčný řez | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
 | **Kontrola** | Kontroly, připomínky k revizi, výměry a měření | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
 | **Výhybky** | Umístění výhybek a jiných spojení a kontrola sítě | [21](21-junctions.md) |
-| **Model** | Knihovna, umísťování objektů, štítky a IFC | [18](18-library-and-placement.md), [26](26-ifc.md) |
+| **Model** | Knihovna, umísťování objektů, štítky, odvodnění a IFC | [18](18-library-and-placement.md), [26](26-ifc.md), [42](42-drainage.md) |
 | **Vybavení** | Systémy podle pravidla (nástupiště, stožáry, návěstidla, návěsti a další) a kabely | [20](20-systems.md), [37](37-cables.md) |
 | **Animace** | Výpočet jízd, obrázky a video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Výkresy** | Listy a model jako DXF | [25](25-drawings.md), [9](09-file-formats.md#model-jako-dxf) |
@@ -287,6 +287,7 @@ okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 | **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
 | **Vyhlazování hran** | **Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |
 | **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
+| **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
 | **Datum pro pravidla** | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
 | **Meze diagnostiky** | **Největší převýšení (mm)**, **Nejmenší poloměr (m)** a **Největší sklon (‰)** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
 
@@ -312,6 +313,18 @@ trasy ukazuje **Inspektor** ([kapitola 3](03-projects-and-alignments.md#prohlí�
 Všechna nastavení kromě volby kamery se ukládají do souboru nastavení klienta (viz
 [kapitola 1](01-installation.md#kde-jsou-uložena-nastavení-a-data)), ne do projektu. **Datum pro pravidla** a čas
 slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
+
+### Dohled
+
+Dohled určuje, jak daleko se kreslí krajina, kolej a objekty. Na jeho konci krajina zmizí v oparu, který má barvu
+obzoru, takže nikde není ostrá hrana. Ve 3D pohledu se vzdálenost počítá od místa, na které se díváte, ať pohled
+oddálíte jakkoli; v kabině a při chůzi se počítá od vašich očí. Kamera **U trati** se řídí dohledem pro **Chůzi**.
+Půdorys se kreslí vždy celý.
+
+S kratším dohledem se načte méně krajiny, stačí méně paměti a kreslení je rychlejší. Pokud se obraz na ploše nebo v
+brýlích trhá, zkuste nejdřív **Střední** nebo **Blízký**. Kabely, názvy, stromy a budovy, které končí dřív než
+krajina, se nastavení přizpůsobí. Mění se jen to, co vidíte, a to i na obrázcích a videích: než je začnete tvořit,
+zvolte **Daleký**. Měření, kontroly a exporty dat pracují vždy s celým projektem.
 
 ### Styl Sandbox
 

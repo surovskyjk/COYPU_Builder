@@ -14,18 +14,24 @@ extends RefCounted
 ##   denominator) and turn it by the change in the angle of the horizontal vector between them, both about their midpoint: the world
 ##   point under the old midpoint goes to the new one.
 ## - Only the horizontal parts of the hands are read, and the model is only ever turned about the vertical: pitch and roll never
-##   change, so the model stays level. The focus keeps its height.
+##   change, so the model stays level. The hands never change the focus's height; it follows the ground by itself ([method follow_ground]).
 ##
-## The denominator stays within [constant MIN_DENOMINATOR] and [constant MAX_DENOMINATOR]. A hand whose grip starts in a frame moves
+## The denominator stays within [member min_denominator], the closest scale the user allows, and [constant MAX_DENOMINATOR]. A hand whose grip starts in a frame moves
 ## nothing in that frame; it moves the model from the next one.
 
 const DEFAULT_DENOMINATOR := 500.0
-const MIN_DENOMINATOR := 100.0
+## The closest scale there is; a user can set a farther one (T-340).
+const MIN_DENOMINATOR := 10.0
 const MAX_DENOMINATOR := 20000.0
 ## The panel's scale presets.
-const PRESETS: Array[int] = [200, 500, 1000, 2000, 5000]
+const PRESETS: Array[int] = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 ## Two hands closer than this, horizontally, neither scale nor turn the model: their angle and ratio mean nothing.
-const MIN_SPAN_M := 0.02
+const MIN_SPAN_M := 0.05
+## The focus stays at its height until the ground under it is this far from the table's top, in the room. Then it goes there, by this time
+## constant, until it is this close: near ground neither trembles nor climbs into the user's face (T-340).
+const LEVEL_FROM_M := 0.02
+const LEVEL_TO_M := 0.002
+const LEVEL_TAU_S := 0.15
 
 ## The world point at the table's centre, float64, base-relative (Godot axes).
 var focus := PackedFloat64Array([0.0, 0.0, 0.0])
@@ -35,23 +41,27 @@ var table_top := PackedFloat64Array([0.0, 0.0, 0.0])
 var yaw := 0.0
 ## The scale is 1 : denominator.
 var denominator := DEFAULT_DENOMINATOR
+## The closest scale the hands and the presets reach, 1 : this.
+var min_denominator := MIN_DENOMINATOR
 
+var _levelling := false
 ## Each hand's position in room space on the frame before, or an empty array while its grip was not held.
 var _before := {XrInput.LEFT: PackedFloat64Array(), XrInput.RIGHT: PackedFloat64Array()}
 
 
 func _init(focus_at: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0]),
 		top: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0]), yaw_rad: float = 0.0,
-		scale_denominator: float = DEFAULT_DENOMINATOR) -> void:
+		scale_denominator: float = DEFAULT_DENOMINATOR, closest: float = MIN_DENOMINATOR) -> void:
+	min_denominator = closest
 	focus = focus_at.duplicate()
 	table_top = top.duplicate()
 	yaw = yaw_rad
-	denominator = clamp_denominator(scale_denominator)
+	denominator = clamp_denominator(scale_denominator, min_denominator)
 
 
-## The denominator `value` within the table's range.
-static func clamp_denominator(value: float) -> float:
-	return clampf(value, MIN_DENOMINATOR, MAX_DENOMINATOR)
+## The denominator `value` within the table's range, whose closest scale is 1 : `closest`.
+static func clamp_denominator(value: float, closest: float = MIN_DENOMINATOR) -> float:
+	return clampf(value, closest, MAX_DENOMINATOR)
 
 
 ## The world node's transform for a table centre `top` (room space), a yaw, a scale of 1 : `scale_denominator` and the focus at
@@ -88,7 +98,23 @@ func room_to_world64(room: PackedFloat64Array) -> PackedFloat64Array:
 
 ## Sets the scale to 1 : `value`, clamped, about the table's centre: the focus stays where it is.
 func set_denominator(value: float) -> void:
-	denominator = clamp_denominator(value)
+	denominator = clamp_denominator(value, min_denominator)
+
+
+## The closest scale is 1 : `closest` from now on; a model that is closer goes back to it (T-340).
+func set_closest(closest: float) -> void:
+	min_denominator = closest
+	denominator = clamp_denominator(denominator, closest)
+
+
+## One frame of `delta` seconds over ground that is `height_m` high at the focus (base-relative): the focus goes there once it is far off.
+func follow_ground(height_m: float, delta: float) -> void:
+	var off := absf(height_m - focus[1]) / denominator
+	if not is_finite(off) or off <= (LEVEL_TO_M if _levelling else LEVEL_FROM_M):
+		_levelling = false
+		return
+	_levelling = true
+	focus = PackedFloat64Array([focus[0], focus[1] + (height_m - focus[1]) * (1.0 - exp(-delta / LEVEL_TAU_S)), focus[2]])
 
 
 ## Forgets the hands of the frame before: the next frame's grips move nothing.
@@ -132,7 +158,7 @@ func _two_hands(a: PackedFloat64Array, b: PackedFloat64Array, a_now: PackedFloat
 	var mid_now := PackedFloat64Array([(a_now[0] + b_now[0]) * 0.5, (a_now[1] + b_now[1]) * 0.5, (a_now[2] + b_now[2]) * 0.5])
 	var held := room_to_world64(mid)
 	if span >= MIN_SPAN_M and span_now >= MIN_SPAN_M:
-		denominator = clamp_denominator(denominator * span / span_now)
+		denominator = clamp_denominator(denominator * span / span_now, min_denominator)
 		yaw += atan2(vz * wx - vx * wz, vx * wx + vz * wz)
 	var offset := turned(mid_now[0] - table_top[0], mid_now[2] - table_top[2], -yaw)
 	focus = PackedFloat64Array([held[0] - offset[0] * denominator, focus[1], held[2] - offset[1] * denominator])

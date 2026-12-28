@@ -31,7 +31,7 @@ from typing import Any, Final
 import numpy as np
 
 from coypu_design.placement.item import Item
-from coypu_document import cable_rows, label_rows, placement_rows
+from coypu_document import cable_rows, drainage_rows, label_rows, placement_rows
 from coypu_document.design_tables import DesignRow
 from coypu_io_ifc.guid import global_id
 from coypu_io_mesh import gltf_scene as gltf
@@ -916,13 +916,15 @@ def _system_nodes(
 
 
 def _note_not_written(project: ProjectState, plan: Plan, tiles: Sequence[Any], counts: Counts) -> None:
-    """The issues of what no layer of the file holds: the cables, the place labels, a corridor that is not
-    built, and a terrain asked for in a project that has none."""
+    """The issues of what no layer of the file holds: the cables, the drainage, the place labels, a corridor
+    that is not built, and a terrain asked for in a project that has none."""
     for row_id, row in sorted(project.design.items()):
         if row.variant_id != plan.variant_id:
             continue
         if row.kind in cable_rows.CABLE_KINDS:
             counts.issues.add("gltf.cables", row_id)
+        elif row.kind in drainage_rows.DRAINAGE_KINDS:
+            counts.issues.add("gltf.drainage", row_id)
         elif row.kind == label_rows.KIND:
             counts.issues.add("gltf.labels", row_id)
         elif row.kind == ALIGNMENT_DESIGN_KIND and "corridors" in plan.layers:

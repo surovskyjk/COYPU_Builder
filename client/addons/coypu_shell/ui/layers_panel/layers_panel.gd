@@ -38,7 +38,7 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh", "labels", "cables"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh", "labels", "cables", "drainage"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
@@ -63,6 +63,8 @@ const LABEL_CATEGORY_PREFIX := "labels."
 
 ## The cables in the ground (T-282): the Cables addon defines the layer while the project has a cable route.
 const CABLES_GROUP := "cables"
+## What the drainage has in the ground (T-330): the Drainage addon defines the layer while the project has drainage.
+const DRAINAGE_GROUP := "drainage"
 const CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
 ## The scans (T-314): the Point clouds addon defines the group's layer and one layer per class, `pointcloud.<code>`, each a row under the
 ## scan, or under the group when there are several scans. A scan's eye works as a context source's.
@@ -86,6 +88,8 @@ static func layer_title(layer_id: String, name: String) -> String:
 			return TranslationServer.translate("Road")
 		CABLES_GROUP:
 			return TranslationServer.translate("Cables")
+		DRAINAGE_GROUP:
+			return TranslationServer.translate("Drainage")
 		"terrain":
 			return TranslationServer.translate("Terrain")
 		"imagery":

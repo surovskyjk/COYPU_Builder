@@ -1,0 +1,198 @@
+{
+  "schema": "coypu/drainage_request/1",
+  "app": {
+    "name": "COYPU Builder",
+    "version": "0.1.0"
+  },
+  "project": {
+    "id": "f7b35f3b-86d2-529f-9855-10c952ba868c",
+    "name": "A drain into a soakaway",
+    "variant_id": "531d8459-b845-5e8f-a3b1-2af81a951bc6",
+    "variant": "A"
+  },
+  "request_id": "711d36bf-1efa-599e-a2fa-4f60ef4e263f",
+  "crs": "EPSG:5514",
+  "height_system": "EPSG:5705",
+  "language": "en",
+  "case": {
+    "sha256": "223e6867baf372512334d002e019a1608215f7009bbe2b2879eceecc3cafc92c",
+    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  earth: 0.035\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
+  },
+  "limits": {
+    "drainage.fill.max": {
+      "value": 0.7,
+      "unit": "",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.min": {
+      "value": 0.5,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.max": {
+      "value": 4.0,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    }
+  },
+  "proposals_from": [
+    {
+      "part": "eda4c75d6ba7b87ded2bd2c341c46a888b07b8f426fa6aecf7e40c8d67fbbd68",
+      "form": "pipe",
+      "name": "example_pipe_200",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.2,
+        "wall_m": 0.05,
+        "trench_width_m": 0.9,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "00a847e87398cc019a0bdac4dbc88b320c7a96bb5ca7983d99fc415d38d3bc50",
+      "form": "pipe",
+      "name": "example_pipe_300",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.3,
+        "wall_m": 0.05,
+        "trench_width_m": 1.0,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "03984cea148b229d73ad1777c917d28950c3cf44ec447c571284b11b82acc3b6",
+      "form": "pipe",
+      "name": "example_pipe_400",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.4,
+        "wall_m": 0.05,
+        "trench_width_m": 1.1,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    }
+  ],
+  "systems": [
+    {
+      "token": "273c9538d7cbac54b79dd3e836005b2ab94dd2545295470f76d9d24a965b7e07",
+      "outlet_id": "547d4fa0-cc51-59e8-8bc8-e5b8469a3925",
+      "node_ids": [
+        "7f01ecfa-5c39-587d-bd0f-f37c3042a230",
+        "98ca34a1-3790-591b-91ea-f9efaeb7062a",
+        "547d4fa0-cc51-59e8-8bc8-e5b8469a3925"
+      ],
+      "link_ids": [
+        "a2ba8c6f-a77b-544f-bc25-8634c5b75d39",
+        "c3f2610e-63ba-51ad-afad-efc85d9635dd"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "7f01ecfa-5c39-587d-bd0f-f37c3042a230",
+      "name": "Drain 1, start",
+      "kind": "joint",
+      "e": -745000.0,
+      "n": -1025000.0,
+      "top": 151.2,
+      "invert": 150.0,
+      "part": "",
+      "parameters": {}
+    },
+    {
+      "id": "98ca34a1-3790-591b-91ea-f9efaeb7062a",
+      "name": "Manhole 1",
+      "kind": "manhole",
+      "e": -744920.0,
+      "n": -1025000.0,
+      "top": 151.1,
+      "invert": 149.5,
+      "part": "41799dbc18cb87f6e7214b93bc241171f304018e71a8278bf5acb2761f31da69",
+      "parameters": {
+        "inner_diameter_m": 1.0,
+        "wall_m": 0.12,
+        "base_m": 0.2,
+        "sump_m": 0.0,
+        "cover_m": 0.2
+      }
+    },
+    {
+      "id": "547d4fa0-cc51-59e8-8bc8-e5b8469a3925",
+      "name": "Soakaway 1",
+      "kind": "soakaway",
+      "e": -744920.0,
+      "n": -1024980.0,
+      "top": 151.0,
+      "invert": 148.0,
+      "part": "7ea6dd36845b061f65c5b969fd8ab16a6b5b79cdc25e70b334371e70eca4c1b9",
+      "parameters": {
+        "length_m": 12.0,
+        "width_m": 2.5,
+        "depth_m": 1.5,
+        "porosity": 0.35
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "a2ba8c6f-a77b-544f-bc25-8634c5b75d39",
+      "name": "Drain 1",
+      "kind": "drain",
+      "from": "7f01ecfa-5c39-587d-bd0f-f37c3042a230",
+      "to": "98ca34a1-3790-591b-91ea-f9efaeb7062a",
+      "length_m": 80.0,
+      "invert_from": 150.0,
+      "invert_to": 149.6,
+      "material": "plastic",
+      "profile": {
+        "shape": "circle",
+        "diameter_m": 0.2
+      },
+      "inflow_per_m": true
+    },
+    {
+      "id": "c3f2610e-63ba-51ad-afad-efc85d9635dd",
+      "name": "Pipe 1",
+      "kind": "pipe",
+      "from": "98ca34a1-3790-591b-91ea-f9efaeb7062a",
+      "to": "547d4fa0-cc51-59e8-8bc8-e5b8469a3925",
+      "length_m": 20.0,
+      "invert_from": 149.5,
+      "invert_to": 149.3,
+      "material": "plastic",
+      "profile": {
+        "shape": "circle",
+        "diameter_m": 0.2
+      },
+      "inflow_per_m": false
+    }
+  ],
+  "areas": [
+    {
+      "receiver": "a2ba8c6f-a77b-544f-bc25-8634c5b75d39",
+      "side": "L",
+      "class": "ballast",
+      "area_m2": 360.0,
+      "path_m": 4.5,
+      "drop_m": 0.3,
+      "cut_off": false,
+      "s_from": 500.0,
+      "s_to": 580.0
+    },
+    {
+      "receiver": "a2ba8c6f-a77b-544f-bc25-8634c5b75d39",
+      "side": "L",
+      "class": "formation",
+      "area_m2": 480.0,
+      "path_m": 6.0,
+      "drop_m": 0.24,
+      "cut_off": false,
+      "s_from": 500.0,
+      "s_to": 580.0
+    }
+  ]
+}

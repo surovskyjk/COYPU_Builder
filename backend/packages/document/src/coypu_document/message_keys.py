@@ -30,6 +30,7 @@ MESSAGES: Final[dict[str, str]] = {
     "review.bad_sha": "a snapshot is not a SHA-256",
     # T-235 B: the camera path rows
     "cable.row_shape": "a cable row's '{name}' is not what it must hold",
+    "drainage.row_shape": "a drainage row's '{name}' is not what it must hold",
     "camera_path.row_shape": "a camera path row holds no camera path record",
     # T-275: the place label rows
     "place_label.row_shape": "a place label row holds no place label record",

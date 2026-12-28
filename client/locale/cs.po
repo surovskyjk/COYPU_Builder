@@ -69,6 +69,12 @@ msgstr[0] "%d roh"
 msgstr[1] "%d rohy"
 msgstr[2] "%d rohů"
 
+msgid "%d link added to the drainage."
+msgid_plural "%d links added to the drainage."
+msgstr[0] "Do odvodnění byl přidán %d úsek."
+msgstr[1] "Do odvodnění byly přidány %d úseky."
+msgstr[2] "Do odvodnění bylo přidáno %d úseků."
+
 msgid "%d object on the range."
 msgid_plural "%d objects on the range."
 msgstr[0] "%d objekt v rozsahu."
@@ -161,6 +167,9 @@ msgstr "%s (preferovaná)"
 
 msgid "%s (provisional)"
 msgstr "%s (předběžně)"
+
+msgid "%s (read-only)"
+msgstr "%s (jen pro čtení)"
 
 msgid "%s (recommended for this size)"
 msgstr "%s (doporučeno pro tuto velikost)"
@@ -1002,6 +1011,9 @@ msgstr "%s, odsazení %s, výška %s"
 msgid "%s, right"
 msgstr "%s, vpravo"
 
+msgid "%s, set as"
+msgstr "%s, zadáno jako"
+
 msgid "%s, since the curve's radius is %s, below %s"
 msgstr "%s, protože poloměr oblouku je %s, méně než %s"
 
@@ -1010,6 +1022,9 @@ msgstr "%s, krok %s z %s"
 
 msgid "%s, train %s"
 msgstr "%s, vlak %s"
+
+msgid "%s, value [m]"
+msgstr "%s, hodnota [m]"
 
 msgid "%s. %s"
 msgstr "%s. %s"
@@ -1266,6 +1281,9 @@ msgstr "Kamerová dráha má alespoň dva klíčové snímky."
 msgid "A change of the language shows after the next start."
 msgstr "Změna jazyka se projeví po příštím spuštění."
 
+msgid "A click puts a point on %s here."
+msgstr "Kliknutí sem vloží bod na %s."
+
 msgid "A code that does not end with a number keeps its place: rename it instead"
 msgstr "Kód, který nekončí číslem, si drží své místo: místo přesunu ho přejmenujte"
 
@@ -1424,6 +1442,9 @@ msgstr "Podél návrhu {design} leží ve staničení {station} nástupiště: s
 
 msgid "A platform stands along a design. Make an editable design from this track first."
 msgstr "Nástupiště stojí podél návrhu. Nejdřív z této koleje vytvořte upravitelný návrh."
+
+msgid "A point was put on the link. Go on from it, or press Esc."
+msgstr "Na úsek byl vložen bod. Pokračujte z něj, nebo stiskněte Esc."
 
 msgid "A program's path must be a full path, such as the one Choose… gives."
 msgstr "Cesta k programu musí být úplná, jakou dává Zvolit…."
@@ -2037,6 +2058,9 @@ msgstr "Původní vzhled"
 msgid "As the format says (Z for OBJ, Y for GLB)"
 msgstr "Podle formátu (Z pro OBJ, Y pro GLB)"
 
+msgid "As the others"
+msgstr "Jako ostatní"
+
 msgid "As the project CRS"
 msgstr "Podle systému projektu"
 
@@ -2094,6 +2118,9 @@ msgstr "Řešitel"
 msgid "Assistant"
 msgstr "Asistent"
 
+msgid "At %s"
+msgstr "V bodě %s"
+
 msgid "At %s on its design, which it follows."
 msgstr "Ve staničení %s svého návrhu, který sleduje."
 
@@ -2138,6 +2165,9 @@ msgstr "U kurzoru: lože jsou oddělená na %s %%"
 
 msgid "At the cursor: two beds"
 msgstr "U kurzoru: dvě lože"
+
+msgid "At the end of a ditch, %s"
+msgstr "Na konci příkopu, %s"
 
 msgid "At the pointer"
 msgstr "U ukazatele"
@@ -2307,6 +2337,9 @@ msgstr "Základní bod"
 msgid "Base point, precise"
 msgstr "Základní bod, přesně"
 
+msgid "Base thickness [m]"
+msgstr "Tloušťka dna [m]"
+
 msgid "Basic bed from radius"
 msgstr "Základní tvar od poloměru"
 
@@ -2324,6 +2357,9 @@ msgstr "Pata lože pod TK"
 
 msgid "Bed foot from axis"
 msgstr "Pata lože od osy"
+
+msgid "Bed under it [m]"
+msgstr "Lože pod trubkou [m]"
 
 msgid "Bed wider in curves by"
 msgstr "Rozšíření lože v obloucích"
@@ -2363,6 +2399,9 @@ msgstr "Vedle projektu"
 
 msgid "Beside the project: %s"
 msgstr "Vedle projektu: %s"
+
+msgid "Beside the track"
+msgstr "Podél koleje"
 
 msgid "Beside the track, %s, %s from its centre"
 msgstr "Vedle koleje, %s, %s od její osy"
@@ -2420,6 +2459,9 @@ msgstr "Oba směry"
 
 msgid "Both timetables"
 msgstr "Oba jízdní řády"
+
+msgid "Bottom width [m]"
+msgstr "Šířka dna [m]"
 
 msgid "Bounding box"
 msgstr "Ohraničující obdélník"
@@ -2795,6 +2837,9 @@ msgstr "Vozovka"
 
 msgid "Cast iron"
 msgstr "Litina"
+
+msgid "Catch ditch"
+msgstr "Záchytný příkop"
 
 msgid "Category"
 msgstr "Kategorie"
@@ -3246,11 +3291,17 @@ msgstr "Klikněte alespoň na tři rohy plochy."
 msgid "Click at least two points of the route."
 msgstr "Klikněte alespoň na dva body trasy."
 
+msgid "Click at least two points, from the upper end to the lower one."
+msgstr "Klikněte aspoň na dva body, od horního konce k dolnímu."
+
 msgid "Click at least two points: the start and the end of the design."
 msgstr "Klikněte alespoň na dva body: začátek a konec návrhu."
 
 msgid "Click four points in the view, from left to right, so that the line bends twice. Double-click where it ends. Backspace takes the last point back."
 msgstr "Klikněte v pohledu na čtyři místa zleva doprava tak, aby se trasa dvakrát zalomila. Na konci klikněte dvakrát. Backspace vrátí poslední bod."
+
+msgid "Click its points in the direction of flow, from the upper end to the lower one."
+msgstr "Klikejte na body ve směru toku, od horního konce k dolnímu."
 
 msgid "Click on a mark: a road crosses a track there."
 msgstr "Klikněte na značku: tam komunikace kříží kolej."
@@ -3284,6 +3335,9 @@ msgstr "Klikněte na další bod v témže výřezu."
 
 msgid "Click the point to measure."
 msgstr "Klikněte na bod, který se má změřit."
+
+msgid "Click the points in the direction of flow. Enter finishes, Backspace removes the last point, Esc cancels."
+msgstr "Klikejte na body ve směru toku. Enter dokončí, Backspace odebere poslední bod, Esc zruší."
 
 msgid "Click the points of the design; double-click or press Enter to finish."
 msgstr "Klikejte na body návrhu; dvojklikem nebo klávesou Enter skončíte."
@@ -3353,6 +3407,15 @@ msgstr "Zavřít bez uložení"
 
 msgid "Closed"
 msgstr "Uzavřená"
+
+msgid "Closer than the closest scale chosen in Settings, %s."
+msgstr "Blíž, než dovoluje nejbližší měřítko zvolené v Nastavení, %s."
+
+msgid "Closest scale of the model on the table"
+msgstr "Nejbližší měřítko modelu na stole"
+
+msgid "Closest scale: %s"
+msgstr "Nejbližší měřítko: %s"
 
 msgid "Closing when the save finishes"
 msgstr "Zavře se, až se uložení dokončí"
@@ -3681,11 +3744,20 @@ msgstr "Spočítejte materiál"
 msgid "Counts"
 msgstr "Počty"
 
+msgid "Course"
+msgstr "Vedení"
+
 msgid "Cover needed"
 msgstr "Potřebné krytí"
 
 msgid "Cover of the cables"
 msgstr "Krytí kabelů"
+
+msgid "Cover thickness [m]"
+msgstr "Tloušťka poklopu [m]"
+
+msgid "Covered channel"
+msgstr "Krytý žlab"
 
 msgid "Create"
 msgstr "Vytvořit"
@@ -3788,6 +3860,12 @@ msgstr "Výkop %s m²"
 
 msgid "Cut %s m² · Fill %s m²"
 msgstr "Výkop %s m² · Násyp %s m²"
+
+msgid "Cut at the table's edge: off"
+msgstr "Řez na hraně stolu: vypnutý"
+
+msgid "Cut at the table's edge: on"
+msgstr "Řez na hraně stolu: zapnutý"
 
 msgid "Cut slope"
 msgstr "Sklon svahu zářezu"
@@ -3906,6 +3984,9 @@ msgstr "Smazat výkon, spoje ponechat"
 msgid "Delete the line…"
 msgstr "Smazat linku…"
 
+msgid "Delete the links that end here first."
+msgstr "Nejdřív smažte úseky, které tu končí."
+
 msgid "Delete the markup"
 msgstr "Smazat poznámku"
 
@@ -3960,8 +4041,17 @@ msgstr "Smazat z tohoto listu výřez %s? Příkaz Zpět ho vrátí."
 msgid "Delete this cable. Undo brings it back."
 msgstr "Smaže tento kabel. Příkaz Zpět ho vrátí."
 
+msgid "Delete this link. Its points stay. Undo brings it back."
+msgstr "Smaže tento úsek. Jeho body zůstanou. Příkaz Zpět ho vrátí."
+
+msgid "Delete this point and join its two links into one. Undo brings it back."
+msgstr "Smaže tento bod a spojí jeho dva úseky v jeden. Příkaz Zpět ho vrátí."
+
 msgid "Delete this point."
 msgstr "Smaže tento bod."
+
+msgid "Delete this point. Undo brings it back."
+msgstr "Smaže tento bod. Příkaz Zpět ho vrátí."
 
 msgid "Delete this point: the value comes from the section again."
 msgstr "Smaže tento bod: hodnota se zase bere z řezu."
@@ -4007,6 +4097,12 @@ msgstr "Odjezd"
 
 msgid "Departures from"
 msgstr "Odjezdy od"
+
+msgid "Depth"
+msgstr "Hloubka"
+
+msgid "Depth [m]"
+msgstr "Hloubka [m]"
 
 msgid "Depth below the rail"
 msgstr "Hloubka pod kolejnicí"
@@ -4158,11 +4254,17 @@ msgstr "Vzdálenost: klikněte na první bod. Esc nástroj ukončí."
 msgid "Distance: click the second point, or type a length (Tab: an angle) and press Enter. Esc cancels."
 msgstr "Vzdálenost: klikněte na druhý bod, nebo napište délku (Tab: úhel) a stiskněte Enter. Esc zruší."
 
+msgid "Ditch"
+msgstr "Příkop"
+
 msgid "Ditch bottom width"
 msgstr "Šířka dna příkopu"
 
 msgid "Ditch depth"
 msgstr "Hloubka příkopu"
+
+msgid "Ditch of the sections"
+msgstr "Příkop z řezů"
 
 msgid "Ditch side slope"
 msgstr "Sklon svahů příkopu"
@@ -4175,6 +4277,9 @@ msgstr "Svah příkopu u koleje"
 
 msgid "Ditches"
 msgstr "Příkopy"
+
+msgid "Ditches without a corridor"
+msgstr "Příkopy bez koridoru"
 
 msgid "Do step 1 first. What to press then stands here."
 msgstr "Nejdřív udělejte krok 1. Potom tu bude, co stisknout."
@@ -4257,8 +4362,38 @@ msgstr "Tažení PI %d"
 msgid "Dragging VPI %d"
 msgstr "Tažení VPI %d"
 
+msgid "Drain 150"
+msgstr "Trativod 150"
+
+msgid "Drainage"
+msgstr "Odvodnění"
+
+msgid "Drainage\nDraw pipes, drains, ditches and manholes, or take the ditches of a corridor."
+msgstr "Odvodnění\nKreslí trubky, trativody, příkopy a šachty, nebo převezme příkopy koridoru."
+
 msgid "Drainage gradient"
 msgstr "Sklon odvodnění"
+
+msgid "Drainage network"
+msgstr "Síť odvodnění"
+
+msgid "Drainage table"
+msgstr "Tabulka odvodnění"
+
+msgid "Drainage that lost its track"
+msgstr "Odvodnění, které ztratilo kolej"
+
+msgid "Drainage that rises in the direction of flow"
+msgstr "Odvodnění stoupající ve směru toku"
+
+msgid "Drainage that runs in a circle"
+msgstr "Odvodnění tekoucí v kruhu"
+
+msgid "Drainage through a structure"
+msgstr "Odvodnění skrz stavební objekt"
+
+msgid "Drainage without an outlet"
+msgstr "Odvodnění bez vyústění"
 
 msgid "Drape on the terrain"
 msgstr "Položit na terén"
@@ -4281,8 +4416,14 @@ msgstr "Nakreslí kabelovou trasu: klikejte vedle koleje, přes ni, nebo ve voln
 msgid "Draw a new design: click its points in the 3D view, double-click or press Enter to finish. Backspace removes the last point, Esc cancels."
 msgstr "Nakreslí nový návrh: klikejte na jeho body ve 3D pohledu, dvojklikem nebo klávesou Enter skončíte. Backspace odebere poslední bod, Esc zruší."
 
+msgid "Draw a pipe, a drain, a ditch or a channel in the direction of flow. The points snap to tracks, manholes and ditch ends. Enter finishes."
+msgstr "Nakreslí trubku, trativod, příkop nebo žlab ve směru toku. Body se přichytí ke kolejím, šachtám a koncům příkopů. Enter kreslení dokončí."
+
 msgid "Draw design"
 msgstr "Nakreslit návrh"
+
+msgid "Draw drainage"
+msgstr "Kreslit odvodnění"
 
 msgid "Draw route"
 msgstr "Nakreslit trasu"
@@ -4304,6 +4445,12 @@ msgstr "Kreslit tímto materiálem to, co projekt dělá z jiného."
 
 msgid "Drawing"
 msgstr "Výkres"
+
+msgid "Drawing distance"
+msgstr "Dohled"
+
+msgid "Drawing distance: %s km"
+msgstr "Dohled: %s km"
 
 msgid "Drawing set"
 msgstr "Sada výkresů"
@@ -4334,6 +4481,12 @@ msgstr "Pusťte díl na bod připojení: do {radius} od některého ze zobrazen�
 
 msgid "Drop to make it the first part"
 msgstr "Pusťte, a bude to první díl"
+
+msgid "Drop, lower end [m]"
+msgstr "Výška nade dnem, dolní konec [m]"
+
+msgid "Drop, upper end [m]"
+msgstr "Výška nade dnem, horní konec [m]"
 
 msgid "Ducts"
 msgstr "Chráničky"
@@ -4424,6 +4577,9 @@ msgstr "Východ–sever"
 
 msgid "Easting"
 msgstr "Souřadnice E"
+
+msgid "Easting [m]"
+msgstr "Souřadnice E [m]"
 
 msgid "Edit"
 msgstr "Upravit"
@@ -4523,6 +4679,9 @@ msgstr "Kóduje se…"
 
 msgid "End"
 msgstr "Konec"
+
+msgid "End the model exactly at the table's edge"
+msgstr "Ukončit model přesně na hraně stolu"
 
 msgid "End the range where the composer says the content still fits the frame."
 msgstr "Ukončí rozsah tam, kde se podle skládání listu obsah ještě vejde do rámečku."
@@ -4854,6 +5013,12 @@ msgstr "Soubor programu FFmpeg"
 msgid "Facts:"
 msgstr "Údaje:"
 
+msgid "Fall"
+msgstr "Sklon"
+
+msgid "Fall [‰]"
+msgstr "Sklon [‰]"
+
 msgid "Fall at this station"
 msgstr "Sklon v tomto místě"
 
@@ -4955,6 +5120,9 @@ msgstr "Filtr"
 
 msgid "Filter (%s)"
 msgstr "Filtr (%s)"
+
+msgid "Filter below the surface [m]"
+msgstr "Filtr pod povrchem [m]"
 
 msgid "Filtered"
 msgstr "Filtrováno"
@@ -5121,6 +5289,9 @@ msgstr "Volný prostor vedle koleje"
 msgid "Free text, such as the conductors and their section."
 msgstr "Volný text, například vodiče a jejich průřez."
 
+msgid "Free text, such as the name of a stream."
+msgstr "Volný text, například název potoka."
+
 msgid "Freeboard"
 msgstr "Převýšení nad terénem"
 
@@ -5187,6 +5358,9 @@ msgstr "Od původního terénu"
 msgid "From the section"
 msgstr "Z řezu"
 
+msgid "From the sections"
+msgstr "Z řezů"
+
 msgid "From the track's centre, positive to the left."
 msgstr "Od osy koleje, kladné vlevo."
 
@@ -5195,6 +5369,9 @@ msgstr "Od kterého terénu se násyp měří?"
 
 msgid "From, to"
 msgstr "Od, do"
+
+msgid "From: %s"
+msgstr "Z: %s"
 
 msgid "Furniture"
 msgstr "Mobiliář"
@@ -5508,11 +5685,20 @@ msgstr "Brýle: zapněte %s, vyberte tento počítač a spárujte ho. Napoprvé 
 msgid "Headwall height"
 msgstr "Výška čelní zdi"
 
+msgid "Headwall height [m]"
+msgstr "Výška čela [m]"
+
 msgid "Headwall thickness"
 msgstr "Tloušťka čelní zdi"
 
+msgid "Headwall thickness [m]"
+msgstr "Tloušťka čela [m]"
+
 msgid "Headwall width"
 msgstr "Šířka čelní zdi"
+
+msgid "Headwall width [m]"
+msgstr "Šířka čela [m]"
 
 msgid "Heavy rail"
 msgstr "Železnice"
@@ -5534,6 +5720,9 @@ msgstr "Výška (m)"
 
 msgid "Height [m]"
 msgstr "Výška [m]"
+
+msgid "Height above sea level"
+msgstr "Nadmořská výška"
 
 msgid "Height attribute"
 msgstr "Atribut výšky"
@@ -5684,6 +5873,12 @@ msgstr "Jak daleko smí přímá nebo oblouk ležet od vrcholů čáry. Čára k
 
 msgid "How far before and after the section a point may be to be drawn."
 msgstr "Jak daleko před řezem a za ním smí bod ležet, aby se vykreslil."
+
+msgid "How far the land, the track and the objects are drawn before they fade into haze, from %s to %s m. A shorter distance is easier on the computer. Cables, names, trees and buildings follow it."
+msgstr "Jak daleko se kreslí krajina, kolej a objekty, než zmizí v oparu, od %s do %s m. Kratší dohled počítači ulehčí. Řídí se jím i kabely, názvy, stromy a budovy."
+
+msgid "How far this end lies above the invert of its manhole."
+msgstr "O kolik leží tento konec výš než dno jeho šachty."
 
 msgid "How high the label's leader ends above its place."
 msgstr "Jak vysoko nad místem končí odkazová čára štítku."
@@ -5967,6 +6162,9 @@ msgstr "V legendě listu"
 msgid "In this project %s."
 msgstr "V tomto projektu: %s."
 
+msgid "In: %s"
+msgstr "Přítok: %s"
+
 msgid "Inches"
 msgstr "Palce"
 
@@ -5982,6 +6180,12 @@ msgstr "Zdůrazněné vrstevnice"
 msgid "Info"
 msgstr "Informace"
 
+msgid "Inlet"
+msgstr "Vpust"
+
+msgid "Inlet 500 × 500"
+msgstr "Vpust 500 × 500"
+
 msgid "Inner crown from axis"
 msgstr "Vnitřní koruna od osy"
 
@@ -5993,6 +6197,12 @@ msgstr "Vnitřní koruna širší, tato kolej"
 
 msgid "Inner crowns drawn back"
 msgstr "Ústup vnitřních korun"
+
+msgid "Inner depth [m]"
+msgstr "Vnitřní hloubka [m]"
+
+msgid "Inner diameter [m]"
+msgstr "Vnitřní průměr [m]"
 
 msgid "Inner edge raised, second track"
 msgstr "Vnitřní hrana výše, 2. kolej"
@@ -6009,11 +6219,17 @@ msgstr "Vnitřní hrana této koleje"
 msgid "Inner height"
 msgstr "Vnitřní výška"
 
+msgid "Inner length [m]"
+msgstr "Vnitřní délka [m]"
+
 msgid "Inner slopes drawn over"
 msgstr "Délka vnitřních svahů"
 
 msgid "Inner width"
 msgstr "Vnitřní šířka"
+
+msgid "Inner width [m]"
+msgstr "Vnitřní šířka [m]"
 
 msgid "Inputs"
 msgstr "Vstupy"
@@ -6036,6 +6252,9 @@ msgstr "Prohlížejí se soubory…"
 msgid "Inspecting the online source…"
 msgstr "Prohlíží se online zdroj…"
 
+msgid "Inspection chamber 600"
+msgstr "Revizní šachta 600"
+
 msgid "Inspector"
 msgstr "Inspektor"
 
@@ -6044,6 +6263,24 @@ msgstr "Styl rozhraní"
 
 msgid "Interval, m"
 msgstr "Krok, m"
+
+msgid "Invert"
+msgstr "Dno"
+
+msgid "Invert [m]"
+msgstr "Dno [m]"
+
+msgid "Invert from [m]"
+msgstr "Dno nahoře [m]"
+
+msgid "Invert to [m]"
+msgstr "Dno dole [m]"
+
+msgid "Invert, lower end"
+msgstr "Dno, dolní konec"
+
+msgid "Invert, upper end"
+msgstr "Dno, horní konec"
 
 msgid "Is this a number or %s? Type the difference with its unit, such as +1 %s."
 msgstr "Je to číslo, nebo %s? Napište rozdíl i s jednotkou, například +1 %s."
@@ -6099,6 +6336,9 @@ msgstr[2] "Jejích %s řádků rozšíření zůstává."
 msgid "Its colour in the source boundaries overlay"
 msgstr "Jeho barva v zobrazení hranic zdrojů"
 
+msgid "Its culvert is gone."
+msgstr "Jeho propustek už neexistuje."
+
 msgid "Its data is in the project, so there is no file to show."
 msgstr "Data jsou v projektu, žádný soubor k zobrazení není."
 
@@ -6129,6 +6369,15 @@ msgstr "Jeho soubory v tomto projektu nejsou. Chcete-li ho použít, importujte 
 msgid "Its folder or its drive cannot be reached now."
 msgstr "Jeho složka nebo disk teď nejsou dostupné."
 
+msgid "Its level comes from the section's ditch. Build the corridor to see it."
+msgstr "Jeho výška se bere z příkopu v řezu. Ukáže se po sestavení koridoru."
+
+msgid "Its line and its levels are those of the culvert."
+msgstr "Jeho trasa a výšky jsou trasa a výšky propustku."
+
+msgid "Its line and its levels are those of the section's ditch."
+msgstr "Jeho trasa a výšky jsou trasa a výšky příkopu v řezu."
+
 msgid "Its named folder has no place on this computer."
 msgstr "Jeho pojmenovaná složka nemá v tomto počítači umístění."
 
@@ -6152,6 +6401,9 @@ msgstr "Jeho kolej byla smazána, proto se nekreslí. Přesuňte ho na jinou kol
 
 msgid "Its track was deleted: it is kept, and not shown."
 msgstr "Jeho kolej byla smazána: zůstává v projektu, ale neukazuje se."
+
+msgid "Its track, or its station on it, is gone."
+msgstr "Jeho kolej nebo staničení na ní už neexistuje."
 
 msgid "Its view"
 msgstr "Pohled"
@@ -6348,11 +6600,17 @@ msgstr "Největší vychýlení troleje"
 msgid "Last departure"
 msgstr "Poslední odjezd"
 
+msgid "Last point"
+msgstr "Poslední bod"
+
 msgid "Last second, p99: GPU %s ms, CPU %s ms"
 msgstr "Poslední sekunda, p99: GPU %s ms, CPU %s ms"
 
 msgid "Last side %s, %s"
 msgstr "Poslední strana %s, %s"
+
+msgid "Last stretch: %s, fall %s"
+msgstr "Poslední úsek: %s, sklon %s"
 
 msgid "Layer"
 msgstr "Vrstva"
@@ -6452,6 +6710,9 @@ msgstr "Vynecháno nebo změněno"
 
 msgid "Left rail"
 msgstr "Levá kolejnice"
+
+msgid "Left slope, 1 : n"
+msgstr "Levý svah, 1 : n"
 
 msgid "Legend"
 msgstr "Legenda"
@@ -6576,8 +6837,14 @@ msgstr "Lineární"
 msgid "Linear unit"
 msgstr "Délková jednotka"
 
+msgid "Lined ditch"
+msgstr "Zpevněný příkop"
+
 msgid "Lines"
 msgstr "Linky"
+
+msgid "Lining thickness [m]"
+msgstr "Tloušťka zpevnění [m]"
 
 msgid "Link"
 msgstr "Spojnice"
@@ -6599,6 +6866,9 @@ msgstr "Připojit odkazem…"
 
 msgid "List the cable routes and the cables, with their lengths and what the checks find."
 msgstr "Vypíše kabelové trasy a kabely s délkami a s tím, co našly kontroly."
+
+msgid "List the pipes, ditches and manholes with their levels, falls and depths, and what the checks find."
+msgstr "Vypíše trubky, příkopy a šachty s výškami, sklony a hloubkami a to, co našly kontroly."
 
 msgid "List truncated at %s"
 msgstr "Seznam je zkrácen na %s"
@@ -6680,6 +6950,9 @@ msgstr "Nízký bod (šum)"
 
 msgid "Low Vegetation"
 msgstr "Nízká vegetace"
+
+msgid "Low points of the ditches"
+msgstr "Nejnižší místa příkopů"
 
 msgid "Low-voltage power"
 msgstr "Silnoproud NN"
@@ -6782,6 +7055,15 @@ msgstr "Nastaví tento ukázkový balíček jako aktivní pro: %s. Jeho hodnoty 
 
 msgid "Make this track an independent design: it keeps its geometry, its PIs can be dragged, and it no longer follows its reference."
 msgstr "Udělá z této koleje samostatný návrh: geometrie zůstane, její PI půjdou táhnout a přestane sledovat výchozí kolej."
+
+msgid "Manhole"
+msgstr "Šachta"
+
+msgid "Manhole 1000"
+msgstr "Šachta 1000"
+
+msgid "Manholes and other points"
+msgstr "Šachty a další body"
 
 msgid "Manual (F1)"
 msgstr "Příručka (F1)"
@@ -7365,6 +7647,9 @@ msgstr "Bez dat"
 msgid "No design within reach"
 msgstr "V dosahu není žádný návrh"
 
+msgid "No drainage yet. Draw it with Draw…, or take the ditches of a corridor with From the sections, on the Model tab."
+msgstr "Zatím tu není žádné odvodnění. Nakreslete ho příkazem Kreslit…, nebo převezměte příkopy koridoru příkazem Z řezů na kartě Model."
+
 msgid "No earlier source of this kind and format"
 msgstr "Žádný starší zdroj tohoto druhu a formátu"
 
@@ -7628,6 +7913,9 @@ msgstr "Sever–východ"
 
 msgid "Northing"
 msgstr "Souřadnice N"
+
+msgid "Northing [m]"
+msgstr "Souřadnice N [m]"
 
 msgid "Not a place to stand"
 msgstr "Tady se stát nedá"
@@ -8070,6 +8358,9 @@ msgstr "Nejdřív otevřete nebo vytvořte projekt – importovaná data patří
 msgid "Open or create a project first."
 msgstr "Nejdřív otevřete nebo vytvořte projekt."
 
+msgid "Open outfall"
+msgstr "Volné vyústění"
+
 msgid "Open run…"
 msgstr "Otevřít jízdu…"
 
@@ -8205,6 +8496,9 @@ msgstr "Jiná…"
 msgid "Out of date: %s changed since the rule ran."
 msgstr "Zastaralé. Od posledního spuštění pravidla se změnilo: %s."
 
+msgid "Out: %s"
+msgstr "Odtok: %s"
+
 msgid "Outer edge from axis"
 msgstr "Vnější hrana od osy"
 
@@ -8220,6 +8514,12 @@ msgstr "Vnější pata od osy"
 msgid "Outer foot, second track"
 msgstr "Vnější pata u druhé koleje"
 
+msgid "Outfall"
+msgstr "Vyústění"
+
+msgid "Outfall with a headwall"
+msgstr "Vyústění s čelem"
+
 msgid "Outline file"
 msgstr "Soubor obrysu"
 
@@ -8231,6 +8531,15 @@ msgstr "Výstupní souřadnicový systém"
 
 msgid "Over"
 msgstr "Na délce"
+
+msgid "Over the ground"
+msgstr "Nad terénem"
+
+msgid "Over the section's ditch"
+msgstr "Nade dnem příkopu v řezu"
+
+msgid "Over the track's level"
+msgstr "Nad výškou koleje"
 
 msgid "Over this length at the region's start the section before blends into this one."
 msgstr "Na této délce od začátku úseku přechází předchozí řez do tohoto."
@@ -8246,6 +8555,9 @@ msgstr "Změnit výšku…"
 
 msgid "Override the class"
 msgstr "Přepsat třídu"
+
+msgid "Own distance"
+msgstr "Vlastní vzdálenost"
 
 msgid "Own window"
 msgstr "Vlastní okno"
@@ -8370,6 +8682,12 @@ msgstr "Parcely"
 msgid "Part"
 msgstr "Díl"
 
+msgid "Part of the last point"
+msgstr "Díl posledního bodu"
+
+msgid "Part of the points"
+msgstr "Díl bodů"
+
 msgid "Parts"
 msgstr "Díly"
 
@@ -8465,6 +8783,21 @@ msgstr "Snímky"
 
 msgid "Piece {piece} of {route} has lost its track or its stations"
 msgstr "Úsek {piece} trasy {route} ztratil svou kolej nebo svá staničení"
+
+msgid "Pipe 200"
+msgstr "Trubka 200"
+
+msgid "Pipe 300"
+msgstr "Trubka 300"
+
+msgid "Pipe 500"
+msgstr "Trubka 500"
+
+msgid "Pipes and manholes out of the ground"
+msgstr "Trubky a šachty vystupující z terénu"
+
+msgid "Pipes, drains and ditches"
+msgstr "Trubky, trativody a příkopy"
 
 msgid "Place"
 msgstr "Umístit"
@@ -8687,6 +9020,9 @@ msgstr "Body"
 
 msgid "Points drawn"
 msgstr "Kreslené body"
+
+msgid "Points where the section has no ditch"
+msgstr "Body, kde řez nemá příkop"
 
 msgid "Points' colour"
 msgstr "Barva bodů"
@@ -9226,7 +9562,7 @@ msgid "Remove from the favourites"
 msgstr "Odebrat z oblíbených"
 
 msgid "Remove last point"
-msgstr "Odebrat poslední bod"
+msgstr "Odebrat bod"
 
 msgid "Remove part"
 msgstr "Odebrat díl"
@@ -9528,6 +9864,9 @@ msgstr "Vpravo ve směru jízdy"
 msgid "Right rail"
 msgstr "Pravá kolejnice"
 
+msgid "Right slope, 1 : n"
+msgstr "Pravý svah, 1 : n"
+
 msgid "Rise in the curve, second track"
 msgstr "Zvýšení v oblouku, druhá kolej"
 
@@ -9641,6 +9980,9 @@ msgstr "Jízda tam"
 
 msgid "Run to play"
 msgstr "Jízda k přehrání"
+
+msgid "Runs into"
+msgstr "Ústí do"
 
 msgid "Runs its own speed profile on every tier."
 msgstr "V každém stupni jede podle vlastního průběhu rychlosti."
@@ -9906,6 +10248,9 @@ msgstr "Vyberte trasu a stiskněte [Edit design]: objeví se její úchyty."
 msgid "Select the sheets to export in the list, or export the whole set."
 msgstr "Vyberte listy k exportu v seznamu, nebo exportujte celou sadu."
 
+msgid "Select the track whose ditches you want first."
+msgstr "Nejdřív vyberte kolej, jejíž příkopy chcete převzít."
+
 msgid "Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."
 msgstr "Vybírejte, posouvejte a zvětšujte výřezy na papíře, táhněte popisky a upravujte kóty. Posun a zvětšení pohledu fungují jako dřív."
 
@@ -9989,6 +10334,9 @@ msgstr "Shapefile"
 
 msgid "Share of the sampled points"
 msgstr "Podíl bodů ve vzorku"
+
+msgid "Share of voids"
+msgstr "Podíl dutin"
 
 msgid "Sheet menu ▾"
 msgstr "Nabídka listu ▾"
@@ -10356,6 +10704,9 @@ msgstr "Přichyceno k bodu připojení"
 msgid "Snapshot"
 msgstr "Snímek"
 
+msgid "Soakaway"
+msgstr "Vsakovací objekt"
+
 msgid "Solid"
 msgstr "Těleso"
 
@@ -10503,6 +10854,9 @@ msgstr "Staničení"
 msgid "Station %s"
 msgstr "Staničení %s"
 
+msgid "Station [m]"
+msgstr "Staničení [m]"
+
 msgid "Station end"
 msgstr "Konec staničení"
 
@@ -10644,6 +10998,12 @@ msgstr "Uložení"
 msgid "Storing the model in the project…"
 msgstr "Model se ukládá do projektu…"
 
+msgid "Straight"
+msgstr "Přímo"
+
+msgid "Straight between its two points, or at their offsets beside the track."
+msgstr "Přímo mezi oběma body, nebo podél koleje v jejich vzdálenostech od osy."
+
 msgid "Straight, %s m"
 msgstr "Přímá, %s m"
 
@@ -10713,6 +11073,9 @@ msgstr "Souhrn"
 msgid "Summed to level"
 msgstr "Sečteno do úrovně"
 
+msgid "Sump below the invert [m]"
+msgstr "Kalový prostor pode dnem [m]"
+
 msgid "Sun"
 msgstr "Slunce"
 
@@ -10733,6 +11096,9 @@ msgstr "Povrch %s, plocha"
 
 msgid "Surface model"
 msgstr "Model povrchu"
+
+msgid "Surround over it [m]"
+msgstr "Obsyp nad trubkou [m]"
 
 msgid "Surroundings"
 msgstr "Okolí"
@@ -10776,11 +11142,17 @@ msgstr "Tabulka\nUkáže výměry a rozpočet, seskupené podle vaší volby."
 msgid "Table (CSV)"
 msgstr "Tabulka (CSV)"
 
+msgid "Table in VR"
+msgstr "Stůl ve VR"
+
 msgid "Table of"
 msgstr "Tabulka"
 
 msgid "Take me there"
 msgstr "Přesunout mě tam"
+
+msgid "Take the ditches of the selected track's corridor into the drainage. Running it again adds only what is new."
+msgstr "Převezme příkopy koridoru vybrané koleje do odvodnění. Další spuštění přidá jen to, co je nové."
 
 msgid "Take the middle of a terrain, imagery or drawing file"
 msgstr "Převzít střed souboru s terénem, snímky nebo výkresem"
@@ -11259,11 +11631,17 @@ msgstr "Koridor je zastaralý: od jeho sestavení se změnil návrh, jeho řezy 
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr "Plochy koridoru se nepodařilo načíst; zobrazený koridor zůstává, jak byl."
 
+msgid "The cover over the pipes was not checked: no ground is known."
+msgstr "Krytí trubek se nekontrolovalo: terén není znám."
+
 msgid "The crossing ratio 1:{ratio} must be above 1:1."
 msgstr "Úhel křížení 1:{ratio} musí být větší než 1:1."
 
 msgid "The crossing with {road} at {at} needs lights or barriers at this line speed"
 msgstr "Přejezd s komunikací {road} v {at} potřebuje při této traťové rychlosti světla nebo závory"
+
+msgid "The culvert that carries the water under the track."
+msgstr "Propustek, který převádí vodu pod kolejí."
 
 msgid "The cursor is outside this region"
 msgstr "Kurzor je mimo tento úsek"
@@ -11364,8 +11742,23 @@ msgstr "Vzdálenost os obou kolejí v přímé, v metrech."
 msgid "The distance between two points: its length, horizontal length, rise and grade."
 msgstr "Vzdálenost dvou bodů: délka, vodorovná délka, výškový rozdíl a sklon."
 
+msgid "The ditches could not be taken."
+msgstr "Příkopy se nepodařilo převzít."
+
+msgid "The ditches of the corridor are in the drainage now."
+msgstr "Příkopy koridoru jsou teď v odvodnění."
+
 msgid "The download limit must be above 0 MB"
 msgstr "Limit stahování musí být větší než 0 MB"
+
+msgid "The drainage could not be added."
+msgstr "Odvodnění se nepodařilo přidat."
+
+msgid "The drainage has every ditch of this corridor already."
+msgstr "Odvodnění už má všechny příkopy tohoto koridoru."
+
+msgid "The drainage was copied as a table."
+msgstr "Odvodnění bylo zkopírováno jako tabulka."
 
 msgid "The drawing lies %s from the project's alignments. Check the coordinate system, the axis order and the unit."
 msgstr "Výkres leží %s od tras projektu. Zkontrolujte souřadnicový systém, pořadí os a jednotku."
@@ -11637,6 +12030,9 @@ msgstr "Terén leží nad kolejí %s od %s do %s, až %s nad kolejnicemi. Korido
 msgid "The ground profile could not be computed"
 msgstr "Podélný řez terénem se nepodařilo vypočítat"
 
+msgid "The ground under a point is not known yet. Try again."
+msgstr "Výška terénu pod bodem ještě není známa. Zkuste to znovu."
+
 msgid "The hand “{hand}” is neither left nor right."
 msgstr "Strana „{hand}“ není vlevo ani vpravo."
 
@@ -11747,6 +12143,9 @@ msgstr "Import byl zastaven; nic se neimportovalo"
 
 msgid "The inputs are incomplete: name a track range, a side, and for a crossing its road, one range per track."
 msgstr "Vstupy nejsou úplné: uveďte úsek koleje, stranu a u přejezdu komunikaci, jeden úsek na každé koleji."
+
+msgid "The inside bottom below the track's level, or below the ground away from a track. It counts for the points you click next."
+msgstr "Hloubka vnitřního dna pod výškou koleje, mimo kolej pod terénem. Platí pro body, na které kliknete potom."
 
 msgid "The inspection did not count the download."
 msgstr "Kontrola velikost stahování nespočítala."
@@ -11867,6 +12266,9 @@ msgstr "Délka, na které hodnota přejde z jedné na druhou."
 
 msgid "The level of the work breakdown the quantities are summed to; 0 keeps every level."
 msgstr "Úroveň členění WBS, do které se výměry sčítají; 0 ponechá všechny úrovně."
+
+msgid "The levels of the ditches of {track} are not known, since its corridor is not built"
+msgstr "Výšky příkopů u {track} nejsou známy, protože koridor není sestaven"
 
 msgid "The library has no tree."
 msgstr "Knihovna nemá žádný strom."
@@ -12219,6 +12621,9 @@ msgstr "Mračno bodů „%s“ je připraveno."
 msgid "The point could not be measured."
 msgstr "Bod se nepodařilo změřit."
 
+msgid "The point could not be put there."
+msgstr "Bod se tam nepodařilo vložit."
+
 msgid "The pointer meets no ground here."
 msgstr "Pod ukazatelem tu není terén."
 
@@ -12275,6 +12680,9 @@ msgstr "Projekt zatím nemá souřadnicový systém – nejdřív importujte tra
 
 msgid "The project has no coordinate system. Import an alignment that defines one, then try again."
 msgstr "Projekt nemá souřadnicový systém. Importujte trasu, která ho určuje, a zkuste to znovu."
+
+msgid "The project has no culvert. Place one with Structure… on the Construct tab."
+msgstr "Projekt nemá žádný propustek. Umístíte ho příkazem Stavební objekt… na kartě Návrh."
 
 msgid "The project has no materials yet. Import a texture here, or the example materials with Import pack… on the Items page."
 msgstr "Projekt zatím nemá materiály. Importujte texturu tady, nebo ukázkové materiály příkazem Importovat balíček… na stránce Položky."
@@ -12488,6 +12896,12 @@ msgstr "Měřítko platí pro stůl. Nejdřív stiskněte Stůl."
 
 msgid "The section could not be added."
 msgstr "Řez se nepodařilo přidat."
+
+msgid "The section has no ditch at {name}"
+msgstr "Řez nemá v místě {name} příkop"
+
+msgid "The section has no ditch here."
+msgstr "Řez tu nemá příkop."
 
 msgid "The section line misses the target {target} of region {region} here"
 msgstr "Spojnice řezu tu míjí cíl {target} úseku {region}"
@@ -12884,6 +13298,12 @@ msgstr "Objemy jsou zkopírovány jako tabulka."
 
 msgid "The warning distance before every place where the speed falls."
 msgstr "V předvěstní vzdálenosti před každým místem, kde rychlost klesá."
+
+msgid "The water of {name} has no way out"
+msgstr "Voda z {name} nemá kam odtéct"
+
+msgid "The water of {name} runs round in a circle"
+msgstr "Voda z {name} teče v kruhu"
 
 msgid "The whole set"
 msgstr "Celá sada"
@@ -13314,6 +13734,9 @@ msgstr "K zápěstí"
 msgid "To wake a controller, press any button on it and hold it in front of the headset. If it stays dark, change its battery."
 msgstr "Ovladač probudíte stisknutím kteréhokoli tlačítka; pak ho podržte před brýlemi. Když se nerozsvítí, vyměňte baterii."
 
+msgid "To: %s"
+msgstr "Do: %s"
+
 msgid "Tolerance (mm)"
 msgstr "Tolerance (mm)"
 
@@ -13331,6 +13754,12 @@ msgstr "Verze nástroje"
 
 msgid "Tools"
 msgstr "Nástroje"
+
+msgid "Top"
+msgstr "Vrch"
+
+msgid "Top [m]"
+msgstr "Vrch [m]"
 
 msgid "Top of rail"
 msgstr "Temeno kolejnice"
@@ -13440,6 +13869,9 @@ msgstr "Přechod %s %%"
 msgid "Transmission Tower"
 msgstr "Stožár vedení"
 
+msgid "Trapezoidal ditch"
+msgstr "Lichoběžníkový příkop"
+
 msgid "Treat a value as no data"
 msgstr "Považovat hodnotu za chybějící data"
 
@@ -13457,6 +13889,9 @@ msgstr "Vrcholky stromů a střech, ne terén. Zemní práce ho nepoužijí."
 
 msgid "Trench"
 msgstr "Výkop"
+
+msgid "Trench width [m]"
+msgstr "Šířka rýhy [m]"
 
 msgid "Trigger"
 msgstr "Spoušť"
@@ -13679,6 +14114,9 @@ msgstr "Nepojmenovaná trasa"
 
 msgid "Unnamed cable"
 msgstr "Nepojmenovaný kabel"
+
+msgid "Unnamed drainage"
+msgstr "Odvodnění bez názvu"
 
 msgid "Unnamed junction"
 msgstr "Nepojmenované spojení"
@@ -13938,6 +14376,9 @@ msgstr "Pohledová plocha zdí"
 msgid "Wall thickness"
 msgstr "Tloušťka stěny"
 
+msgid "Wall thickness [m]"
+msgstr "Tloušťka stěny [m]"
+
 msgid "Warn from a drop of"
 msgstr "Předvěstit pokles od"
 
@@ -13977,6 +14418,9 @@ msgstr "Voda"
 msgid "Water names"
 msgstr "Názvy vod"
 
+msgid "Water stands at {name}"
+msgstr "V místě {name} stojí voda"
+
 msgid "Wayside"
 msgstr "U trati"
 
@@ -14013,6 +14457,12 @@ msgstr "Co určuje její tvar"
 msgid "What should be looked at"
 msgstr "Na co se má někdo podívat"
 
+msgid "What stands at each point you click."
+msgstr "Co stojí v každém bodě, na který kliknete."
+
+msgid "What stands here. An inlet or an outfall at a low point takes its water."
+msgstr "Co zde stojí. Vpust nebo vyústění v nejnižším místě odvede jeho vodu."
+
 msgid "What the check found, beside the table"
 msgstr "Co našla kontrola, vedle tabulky"
 
@@ -14039,6 +14489,9 @@ msgstr "Čeho se připomínka týká"
 
 msgid "What the trench's depth is measured from."
 msgstr "Odkud se měří hloubka výkopu."
+
+msgid "What the value below is measured from."
+msgstr "Od čeho se měří hodnota níže."
 
 msgid "What to press"
 msgstr "Co stisknout"
@@ -14090,6 +14543,9 @@ msgstr "Kde projekt leží, v jeho souřadnicovém systému. Model se kreslí ko
 
 msgid "Where the terrain, imagery, buildings, vegetation and water on screen come from."
 msgstr "Odkud pochází terén, snímky, budovy, vegetace a voda na obrazovce."
+
+msgid "Where the water ends. A point of the drainage that is there already stays as it is."
+msgstr "Kam voda ústí. Bod odvodnění, který už existuje, zůstane, jak je."
 
 msgid "Where this parameter's value comes from in this region."
 msgstr "Odkud se v tomto úseku bere hodnota parametru."
@@ -14168,6 +14624,9 @@ msgstr "Šířka"
 
 msgid "Width %s"
 msgstr "Šířka %s"
+
+msgid "Width [m]"
+msgstr "Šířka [m]"
 
 msgid "Window width"
 msgstr "Šířka okna"
@@ -15183,14 +15642,26 @@ msgstr "{job}: {step}"
 msgid "{name} ({duration} s)"
 msgstr "{name} ({duration} s)"
 
+msgid "{name} comes out of the ground"
+msgstr "{name} vystupuje z terénu"
+
+msgid "{name} has lost its track, its station or its structure"
+msgstr "{name} ztratilo svou kolej, staničení nebo stavební objekt"
+
 msgid "{name} has no attach point, so it cannot be attached."
 msgstr "{name} nemá bod připojení, proto ho nelze připojit."
 
 msgid "{name} holds no definitions: a pack keeps them in sections/, items/, assemblies/, layouts/, rules/ or materials/."
 msgstr "{name} neobsahuje žádné definice: balíček je má ve složkách sections/, items/, assemblies/, layouts/, rules/ nebo materials/."
 
+msgid "{name} is cut by {structure}"
+msgstr "{name} protíná stavební objekt {structure}"
+
 msgid "{name} is neither a folder nor a ZIP. Choose the pack's folder or its ZIP."
 msgstr "{name} není složka ani ZIP. Zvolte složku balíčku nebo jeho ZIP."
+
+msgid "{name} rises in the direction of flow"
+msgstr "{name} stoupá ve směru toku"
 
 msgid "{object} comes too close to the gauge of {design} at {at}"
 msgstr "{object} zasahuje příliš blízko k průjezdnému průřezu návrhu {design} v {at}"
@@ -15416,6 +15887,10 @@ msgstr "%d:%d: %s"
 msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
+
+msgctxt "a short head of a table's column"
+msgid "Depth [m]"
+msgstr "Hl. [m]"
 
 msgctxt "a station range"
 msgid "From"
@@ -15696,6 +16171,34 @@ msgstr "Vodorovná"
 msgctxt "document status"
 msgid "Status"
 msgstr "Status"
+
+msgctxt "drainage pipe with a filter"
+msgid "Drain"
+msgstr "Trativod"
+
+msgctxt "drainage"
+msgid "Draw…"
+msgstr "Kreslit…"
+
+msgctxt "drainage"
+msgid "Joint"
+msgstr "Spoj"
+
+msgctxt "drainage"
+msgid "Pipe"
+msgstr "Trubka"
+
+msgctxt "drawing distance"
+msgid "Far"
+msgstr "Daleký"
+
+msgctxt "drawing distance"
+msgid "Medium"
+msgstr "Střední"
+
+msgctxt "drawing distance"
+msgid "Near"
+msgstr "Blízký"
 
 msgctxt "earthworks"
 msgid "Cut"
@@ -16028,6 +16531,14 @@ msgstr "Změnit"
 msgctxt "the headset that answered"
 msgid "Headset: %s"
 msgstr "Brýle: %s"
+
+msgctxt "the level of the lower end"
+msgid "To [m]"
+msgstr "Do [m]"
+
+msgctxt "the level of the upper end"
+msgid "From [m]"
+msgstr "Od [m]"
 
 msgctxt "the panel's page of places"
 msgid "Go"

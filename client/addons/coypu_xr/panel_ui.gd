@@ -62,7 +62,13 @@ const HAND := &"hand"
 const POSTURE := &"posture"
 const TEXT_SIZE := &"text_size"
 const LABELS := &"labels"
+## T-340: how far the present mode draws, the closest scale of the table, and its edge. On Look alone.
+const DISTANCE := &"distance"
+const CLOSEST := &"closest"
+const EDGE := &"edge"
 const CHOICES: Array[StringName] = [TURN, VIGNETTE, HAND, POSTURE, TEXT_SIZE, LABELS]
+const VIEW_CHOICES: Array[StringName] = [DISTANCE, CLOSEST, EDGE]
+const SCALES_IN_ROW := 5
 
 var _entry := ""
 var _buttons := {}  # node name -> Button
@@ -88,6 +94,7 @@ var _choice_buttons := {}  # choice -> the buttons that show it
 var _viewpoint := &""
 var _scale_shown := -1.0
 var _scale_enabled := true
+var _closest := int(TableGesture.MIN_DENOMINATOR)
 var _measuring := false
 var _markup := false
 var _markup_page := XrMarkupPanel.new()
@@ -262,8 +269,20 @@ func set_table_scale(denominator: float, enabled: bool) -> void:
 		_scale.text = scale_text(denominator)
 	if enabled != _scale_enabled:
 		_scale_enabled = enabled
-		for preset: int in TableGesture.PRESETS:
-			_enable(_buttons["Scale%d" % preset], enabled, tr("The scale is for the table-top. Press Table first."))
+		_enable_scales()
+
+
+## The closest scale the user allows, 1 : `denominator` (T-340): the presets that are closer say so.
+func set_closest_scale(denominator: int) -> void:
+	_closest = denominator
+	_enable_scales()
+
+
+func _enable_scales() -> void:
+	for preset: int in TableGesture.PRESETS:
+		var reason := tr("The scale is for the table-top. Press Table first.") if not _scale_enabled \
+				else tr("Closer than the closest scale chosen in Settings, %s.") % scale_text(_closest)
+		_enable(_buttons["Scale%d" % preset], _scale_enabled and preset >= _closest, reason)
 
 
 func scale_shown() -> String:
@@ -580,8 +599,11 @@ func _build_tools() -> void:
 	_scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scale.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_scale.add_theme_color_override(&"font_color", XrPanelStyle.HIGHLIGHT)
-	var scales := strip_in(rows, "Scales")
-	for preset: int in TableGesture.PRESETS:
+	var scales: HBoxContainer
+	for index in TableGesture.PRESETS.size():
+		var preset := TableGesture.PRESETS[index]
+		if index % SCALES_IN_ROW == 0:
+			scales = strip_in(rows, "Scales%d" % (index / SCALES_IN_ROW))
 		button_in(scales, "Scale%d" % preset, scale_text(preset), scale_chosen.emit.bind(preset))
 
 
@@ -593,7 +615,7 @@ func _build_look() -> void:
 	grid.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
 	grid.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
 	rows.add_child(grid)
-	for choice in CHOICES:
+	for choice in CHOICES + VIEW_CHOICES:
 		choice_in(grid, "Look", choice)
 	note_in(rows, "SeatedNote").text = tr("Sitting raises your eyes to the height of a standing person.")
 	_timing = note_in(rows, "Timing")

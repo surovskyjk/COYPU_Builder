@@ -127,6 +127,7 @@ The file may be a COYPU Builder project (`.coypub`), a COYPU run (`.coypu`) or a
 | Client option (after `--`) | Meaning |
 |---|---|
 | `--project <file>` | Open this `.coypub`, `.coypu` or `.xml` file at start. |
+| `--read-only` | With `--project` and a `.coypub`: open it only for reading. Nothing can be changed in it, and other people can edit it meanwhile. **Save As…** makes a copy you can edit. It applies to this start only: a project you open later opens for editing. |
 | `--attach` | Do not start a backend; attach to one that is already running on this computer. |
 | `--backend-url ws://127.0.0.1:<port>` | With `--attach`: choose the backend on this port. Only the local address `127.0.0.1` is accepted. |
 | `--profile-idealised` | Mark the vertical profile of the alignment opened with `--project` as idealised (see chapter 3). |
@@ -143,6 +144,7 @@ Nothing is written into `<checkout>` except the two folders the set-up creates (
 | What | Windows | Linux |
 |---|---|---|
 | Client settings (interface style, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| The list of recent projects for other programs, such as COYPU Launcher | `%LOCALAPPDATA%\COYPU Builder\recent-projects.json` | `$XDG_DATA_HOME/coypu-builder/recent-projects.json`, by default `~/.local/share/coypu-builder/recent-projects.json` |
 | Backend configuration (optional, read only; lists allowed reader plug-ins) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, by default `~/.config/coypu-builder/config.toml` |
 | Record of the running backend (port, process, session token) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, else `~/.cache/coypu-builder/runtime/` |
 | Cache of downloaded online data, one folder per source | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |

@@ -30,7 +30,7 @@ Click a tab to see its commands. In the Sandbox style the tabs are one menu butt
 | **Construct** | Designs, variants, structures, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
 | **Review** | Checks, review topics, quantities and measuring | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
 | **Junctions** | Placing turnouts and other junctions, and checking the network | [21](21-junctions.md) |
-| **Model** | The library, placing objects, labels and IFC | [18](18-library-and-placement.md), [26](26-ifc.md) |
+| **Model** | The library, placing objects, labels, drainage and IFC | [18](18-library-and-placement.md), [26](26-ifc.md), [42](42-drainage.md) |
 | **Equip** | Systems by rule (platforms, masts, signals, signs and more) and cables | [20](20-systems.md), [37](37-cables.md) |
 | **Animate** | Computing runs, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Drawings** | Sheets, and the model as a DXF | [25](25-drawings.md), [9](09-file-formats.md#the-model-as-a-dxf) |
@@ -288,6 +288,7 @@ excepted; **Close** closes the window.
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
+| **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
 | **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
 | **Diagnostics limits** | **Max cant (mm)**, **Min radius (m)** and **Max gradient (‰)** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
@@ -312,6 +313,18 @@ is shown in the **Inspector** ([chapter 3](03-projects-and-alignments.md#looking
 All settings, the camera choice excepted, are kept in the client's settings file (see
 [chapter 1](01-installation.md#where-settings-and-data-live)), not in the project. **Date for rules** and the sun
 time are the project's own: they are kept in it and can be undone.
+
+### The drawing distance
+
+The drawing distance says how far the land, the track and the objects are drawn. At its end the land fades into haze,
+which has the colour of the horizon, so there is no hard edge. In the 3D view the distance counts from the point you
+look at, however far out you zoom; in the cab and in the walk it counts from your eyes. The camera beside the track
+(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole.
+
+A shorter distance loads less land, needs less memory and draws faster; if the view or the headset stutters, try
+**Medium** or **Near** first. Cables, names, trees and buildings, which end sooner than the land, follow the setting.
+It changes only what you see, in pictures and videos too: choose **Far** before you make those. Measuring, checks and
+the exports of data always use the whole project.
 
 ### The Sandbox style
 
