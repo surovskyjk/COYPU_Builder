@@ -53,7 +53,7 @@ func test_a_project_opened_while_the_practice_project_is_made_is_left_alone(time
 	await _start_clean()
 	tour().start("section_and_volumes")
 	await frames(10)
-	await press(tour().card().button(TourCard.PREPARE))
+	await press_card(TourCard.PREPARE)
 	assert_bool(await until(func() -> bool: return reloads == _opened and _opened > 0 and not String(GuidedTour.making().get("project", "")).is_empty() \
 		and main.alignment_editor().draw_tool().is_active())).is_true()
 	assert_bool(GuidedTour.is_practice(Session.project_id())).is_false()
@@ -67,7 +67,7 @@ func test_an_own_project_opened_at_the_step_that_makes_one_is_left_alone(timeout
 	await _start_clean()
 	tour().start("own_line")
 	await frames(10)
-	await press(tour().card().button(TourCard.SHOW_ME))
+	await press_card(TourCard.SHOW_ME)
 	assert_bool(await until(func() -> bool: return GuidedTour.step_index() == 1)).is_true()
 	await press(shell().project_files().new_project_dialog().get_cancel_button())
 	assert_bool(await until(func() -> bool: return not shell().project_files().is_busy())).is_true()
@@ -75,7 +75,7 @@ func test_an_own_project_opened_at_the_step_that_makes_one_is_left_alone(timeout
 	await _stays_the_users(await _revision())
 	assert_int(GuidedTour.step_index()).is_equal(1)
 	# The step then makes a project of its own, which is the one that is used.
-	await press(tour().card().button(TourCard.SHOW_ME))
+	await press_card(TourCard.SHOW_ME)
 	assert_bool(await until(func() -> bool: return GuidedTour.step_index() == 2)).append_failure_message(str(tour().card().shown_model())).is_true()
 	assert_str(Session.project_id()).is_not_equal(_own_id)
 	assert_bool(GuidedTour.is_practice(Session.project_id())).is_true()
@@ -137,7 +137,7 @@ func test_ending_the_tour_stops_the_making(timeout := 300000) -> void:
 	await _start_clean()
 	tour().start("section_and_volumes")
 	await frames(10)
-	await press(tour().card().button(TourCard.PREPARE))
+	await press_card(TourCard.PREPARE)
 	assert_bool(await until(func() -> bool: return reloads == _opened and not String(GuidedTour.making().get("project", "")).is_empty() \
 		and main.alignment_editor().draw_tool().is_active())).is_true()
 	tour().end()
@@ -157,7 +157,7 @@ func test_staying_with_the_open_project_frees_the_tour_at_once(timeout := 300000
 	tour().next()
 	await frames(10)
 	stays = true
-	await press(tour().card().button(TourCard.SHOW_ME))
+	await press_card(TourCard.SHOW_ME)
 	await frames(20)
 	assert_bool(await until(func() -> bool: return not tour().is_busy(), 5.0)).append_failure_message("Show me still waits").is_true()
 	stays = false

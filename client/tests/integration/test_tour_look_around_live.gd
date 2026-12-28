@@ -22,7 +22,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 600000) -
 			await choose(shell().ribbon().view_mode_popup(), "Presentation"),
 	})
 	assert_str(Session.view().look()).is_equal(ViewState.PRESENTATION)
-	await press(tour().card().button(TourCard.END))
+	await press_card(TourCard.END)
 	assert_str(Session.view().look()).append_failure_message("the look was not put back").is_equal(ViewState.ENGINEERING)
 
 
