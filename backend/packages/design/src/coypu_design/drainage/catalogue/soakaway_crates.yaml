@@ -1,0 +1,13 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: soakaway_crates
+title: Soakaway
+description: A body of plastic crates that lets the water into the ground.
+form: soakaway
+material: plastic
+parameters:
+  length_m: 6.0
+  width_m: 2.0
+  depth_m: 1.0
+  porosity: 0.9

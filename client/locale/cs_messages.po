@@ -1038,6 +1038,190 @@ msgstr "Výřez {viewport_id} má prázdný rám"
 msgid "drafting.viewport_kind"
 msgstr "Druh výřezu {kind} není žádný z: {allowed}"
 
+#. '{name}' comes {value:.2f} m out of the ground
+msgid "drainage.above_ground"
+msgstr "„{name}“ vystupuje {value:.2f} m z terénu"
+
+#. '{course}' is not a course this link can take: straight or along
+msgid "drainage.bad_course"
+msgstr "„{course}“ není vedení, které tento úsek může mít: přímé (straight) nebo podél koleje (along)"
+
+#. '{kind}' is not a kind of drainage node or link
+msgid "drainage.bad_kind"
+msgstr "„{kind}“ není druh bodu ani úseku odvodnění"
+
+#. '{level}' is not a way to give the level '{name}'
+msgid "drainage.bad_level"
+msgstr "„{level}“ není způsob, jak zadat výšku „{name}“"
+
+#. a name has at most {limit} characters and no control character
+msgid "drainage.bad_name"
+msgstr "Název má nejvýš {limit} znaků a žádný řídicí znak"
+
+#. the drainage value '{name}' is out of range
+msgid "drainage.bad_number"
+msgstr "Hodnota odvodnění „{name}“ je mimo rozsah"
+
+#. '{side}' is not a side of the track: L or R
+msgid "drainage.bad_side"
+msgstr "„{side}“ není strana koleje: L nebo R"
+
+#. build the corridor of '{track}' first: its sections hold the ditches
+msgid "drainage.build_corridor"
+msgstr "Nejdřív sestavte koridor „{track}“: příkopy jsou v jeho řezech"
+
+#. the links at '{name}' cannot be joined: it takes one that runs in and one of the same kind that runs out
+msgid "drainage.cannot_join"
+msgstr "Úseky v bodě „{name}“ nelze spojit: je potřeba jeden přitékající a jeden odtékající stejného druhu"
+
+#. '{name}' cannot be split: its levels are not known, or it is a culvert
+msgid "drainage.cannot_split"
+msgstr "„{name}“ nelze rozdělit: jeho výšky nejsou známy, nebo jde o propustek"
+
+#. '{name}' is cut by the structure '{structure}'
+msgid "drainage.cut_by_structure"
+msgstr "„{name}“ protíná stavební objekt „{structure}“"
+
+#. {source}:{line}:{column}: {detail}
+msgid "drainage.definition"
+msgstr "{source}:{line}:{column}: {detail}"
+
+#. one step adds 1 to {limit} nodes and links
+msgid "drainage.element_count"
+msgstr "Jeden krok přidá 1 až {limit} bodů a úseků"
+
+#. the id {id} names more than one node
+msgid "drainage.id_taken"
+msgstr "Id {id} označuje víc než jeden bod"
+
+#. the level '{level}' needs a node on a track
+msgid "drainage.level_needs_track"
+msgstr "Výška „{level}“ potřebuje bod na koleji"
+
+#. the water of '{name}' runs round in a circle: turn a link round or delete one
+msgid "drainage.loop"
+msgstr "Voda z „{name}“ teče v kruhu: otočte některý úsek, nebo ho smažte"
+
+#. '{name}' has lost its track, its station or its structure
+msgid "drainage.lost_track"
+msgstr "„{name}“ ztratilo svou kolej, staničení nebo stavební objekt"
+
+#. water stands at '{name}', {value:.3f} m deep: put an inlet or an outfall there
+msgid "drainage.low_point"
+msgstr "V místě „{name}“ stojí voda do hloubky {value:.3f} m: umístěte tam vpust nebo vyústění"
+
+#. the levels of the ditches of '{track}' are not known: build the corridor of this track
+msgid "drainage.no_corridor"
+msgstr "Výšky příkopů u „{track}“ nejsou známy: sestavte koridor této koleje"
+
+#. there is no ditch at '{name}' on its side of the track
+msgid "drainage.no_ditch"
+msgstr "V místě „{name}“ není na jeho straně koleje příkop"
+
+#. no ground is known at the point to measure its depth from: put it beside a track
+msgid "drainage.no_ground"
+msgstr "V bodě není známa výška terénu, od které se hloubka měří. Umístěte ho vedle koleje"
+
+#. the water of '{name}' has no way out: lead its system to an outfall or a soakaway
+msgid "drainage.no_outlet"
+msgstr "Voda z „{name}“ nemá kam odtéct: přiveďte její síť k vyústění nebo ke vsakovacímu objektu"
+
+#. a {kind} cannot run through points here: only a straight ditch or channel can
+msgid "drainage.no_points"
+msgstr "Úsek ({kind:word}) tu nemůže vést přes body: může to jen přímý příkop nebo žlab"
+
+#. the sections of '{track}' have no ditch
+msgid "drainage.no_section_ditch"
+msgstr "Řezy „{track}“ nemají příkop"
+
+#. the active variant has no design with the id {id}
+msgid "drainage.no_track"
+msgstr "Aktivní varianta nemá návrh s id {id}"
+
+#. links use the node '{name}': delete them with it, or join the two into one
+msgid "drainage.node_in_use"
+msgstr "Bod „{name}“ používají úseky: smažte je s ním, nebo je spojte v jeden"
+
+#. '{name}' runs beside a track, so both its nodes must stand on that track
+msgid "drainage.not_on_one_track"
+msgstr "„{name}“ vede podél koleje, takže oba jeho body musí stát na této koleji"
+
+#. choose a node or a link to delete
+msgid "drainage.nothing_to_delete"
+msgstr "Zvolte bod nebo úsek, který chcete smazat"
+
+#. {at:.3f} m does not lie on '{name}', which is {length:.3f} m long
+msgid "drainage.off_the_link"
+msgstr "{at:.3f} m neleží na „{name}“, který je dlouhý {length:.3f} m"
+
+#. '{name}' cannot be {value} for a {form}
+msgid "drainage.parameter"
+msgstr "„{name}“ nemůže mít u dílu {form:word} hodnotu {value}"
+
+#. a {form} needs the parameter '{name}'
+msgid "drainage.parameter_missing"
+msgstr "Díl {form:word} potřebuje parametr „{name}“"
+
+#. a {form} has no parameter '{name}'
+msgid "drainage.parameter_unknown"
+msgstr "Díl {form:word} nemá parametr „{name}“"
+
+#. a {kind} needs a part
+msgid "drainage.part_needed"
+msgstr "Vyberte díl: {kind:word} se bez něj neobejde"
+
+#. the parts of the {form} do not fit in it: make it wider or deeper
+msgid "drainage.parts_too_large"
+msgstr "Části dílu {form:word} se do něj nevejdou: rozšiřte ho nebo prohlubte"
+
+#. a drainage row's '{name}' is not what it must hold
+msgid "drainage.row_shape"
+msgstr "Hodnota „{name}“ v řádku odvodnění není to, co tam má být"
+
+#. '{name}' rises {value:.3f} m in the direction of flow
+msgid "drainage.runs_back"
+msgstr "„{name}“ stoupá ve směru toku o {value:.3f} m"
+
+#. a link cannot start and end at the same node
+msgid "drainage.same_ends"
+msgstr "Úsek nemůže začínat a končit ve stejném bodě"
+
+#. '{name}' would start and end at one station of its track
+msgid "drainage.same_station"
+msgstr "„{name}“ by začínal a končil ve stejném staničení své koleje"
+
+#. a {form} needs either a diameter, or a width and a length
+msgid "drainage.shaft_plan"
+msgstr "Díl {form:word} potřebuje buď průměr, nebo šířku a délku"
+
+#. station {station:.3f} m lies outside the design ({start:.3f} m to {end:.3f} m)
+msgid "drainage.station_outside"
+msgstr "{station:km} leží mimo návrh ({start:km} až {end:km})"
+
+#. a link has at most {limit} points
+msgid "drainage.too_many_points"
+msgstr "Úsek má nejvýš {limit} bodů"
+
+#. the active variant has no drainage node or link with the id {id}
+msgid "drainage.unknown"
+msgstr "Aktivní varianta nemá bod ani úsek odvodnění s id {id}"
+
+#. the active variant has no culvert with the id {id}
+msgid "drainage.unknown_culvert"
+msgstr "Aktivní varianta nemá propustek s id {id}"
+
+#. there is no drainage node with the id {id}
+msgid "drainage.unknown_node"
+msgstr "Bod odvodnění s id {id} neexistuje"
+
+#. there is no drainage part '{ref}'
+msgid "drainage.unknown_part"
+msgstr "Díl odvodnění „{ref}“ neexistuje"
+
+#. a {kind} cannot take the part '{part}', which is a {form}
+msgid "drainage.wrong_part"
+msgstr "Díl „{part}“ ({form:word}) sem nepatří: {kind:word} potřebuje jiný"
+
 #. the base map is drawn at {px} pixels a side, the most it takes
 msgid "drawing.basemap_capped"
 msgstr "Podkladová mapa se kreslí s {px} px na straně, víc nemůže mít"
@@ -2181,6 +2365,10 @@ msgstr "Soubor {path} nelze zapsat: {reason}"
 #. the corridor is not built, so it is not written: build it, then export again
 msgid "gltf.corridor_not_built"
 msgstr "Koridor není sestaven, proto se nezapisuje: sestavte ho a exportujte znovu"
+
+#. the drainage is not written to a glTF file
+msgid "gltf.drainage"
+msgstr "Odvodnění se do souboru glTF nezapisuje"
 
 #. mesh {key} has an index outside its {count} vertices
 msgid "gltf.index_range"
@@ -6282,6 +6470,30 @@ msgstr "Změnit osovou vzdálenost koleje"
 msgid "step.design.set_track_use"
 msgstr "Nastavit kategorii koleje"
 
+#. Add drainage
+msgid "step.drainage.add_path"
+msgstr "Přidat odvodnění"
+
+#. Delete drainage
+msgid "step.drainage.delete"
+msgstr "Smazat odvodnění"
+
+#. Take the sections' ditches into the drainage
+msgid "step.drainage.from_sections"
+msgstr "Převzít příkopy z řezů do odvodnění"
+
+#. Insert a drainage node
+msgid "step.drainage.insert_node"
+msgstr "Vložit bod odvodnění"
+
+#. Change a drainage link
+msgid "step.drainage.set_link"
+msgstr "Změnit úsek odvodnění"
+
+#. Change a drainage node
+msgid "step.drainage.set_node"
+msgstr "Změnit bod odvodnění"
+
 #. Generate the drawing set '{name}'
 msgid "step.drawing.generate_set"
 msgstr "Vytvořit sadu výkresů „{name}“"
@@ -7639,6 +7851,10 @@ msgid "centimetres"
 msgstr "centimetry"
 
 msgctxt "word"
+msgid "channel"
+msgstr "žlab"
+
+msgctxt "word"
 msgid "corridor"
 msgstr "koridor"
 
@@ -7669,6 +7885,14 @@ msgstr "detail"
 msgctxt "word"
 msgid "direction"
 msgstr "směr"
+
+msgctxt "word"
+msgid "ditch"
+msgstr "příkop"
+
+msgctxt "word"
+msgid "drain"
+msgstr "trativod"
 
 msgctxt "word"
 msgid "drawing_set"
@@ -7787,6 +8011,10 @@ msgid "inches"
 msgstr "palce"
 
 msgctxt "word"
+msgid "inlet"
+msgstr "vpust"
+
+msgctxt "word"
 msgid "is not a CityObject object"
 msgstr "není to objekt CityObject"
 
@@ -7807,6 +8035,10 @@ msgid "it lies outside every outer ring"
 msgstr "leží mimo všechny vnější obrysy"
 
 msgctxt "word"
+msgid "joint"
+msgstr "spoj"
+
+msgctxt "word"
 msgid "junction"
 msgstr "kolejové spojení"
 
@@ -7825,6 +8057,10 @@ msgstr "délka"
 msgctxt "word"
 msgid "light_rail_tram"
 msgstr "tramvaj"
+
+msgctxt "word"
+msgid "manhole"
+msgstr "šachta"
 
 msgctxt "word"
 msgid "mass"
@@ -7853,6 +8089,14 @@ msgstr "poznámky"
 msgctxt "word"
 msgid "object"
 msgstr "objekt"
+
+msgctxt "word"
+msgid "outfall"
+msgstr "vyústění"
+
+msgctxt "word"
+msgid "pipe"
+msgstr "trubka"
 
 msgctxt "word"
 msgid "plan"
@@ -7895,12 +8139,20 @@ msgid "section"
 msgstr "řez"
 
 msgctxt "word"
+msgid "section_ditch"
+msgstr "příkop z řezů"
+
+msgctxt "word"
 msgid "sheet"
 msgstr "list"
 
 msgctxt "word"
 msgid "sheet_set"
 msgstr "sada listů"
+
+msgctxt "word"
+msgid "soakaway"
+msgstr "vsakovací objekt"
 
 msgctxt "word"
 msgid "structure"

@@ -145,6 +145,16 @@ func test_enter_vr_from_a_normal_start_restarts_in_vr_mode() -> void:
 	assert_str(XrDesktop.restart_text("")).is_not_equal(XrDesktop.restart_text("x"))
 
 
+## T-343: a project that `--read-only` opened stays read-only through the restart.
+func test_enter_vr_keeps_a_read_only_start() -> void:
+	ProjectFiles._read_only_start = "/projects/Trať 1.coypub"
+	Session.set_project_state({"project_id": "p", "name": "Trať 1", "path": "/projects/Trať 1.coypub", "read_only": true})
+	await _desktop._on_confirmed()
+	assert_array(Array(_calls[1][1])).contains(["--read-only"])
+	ProjectFiles._read_only_start = ""
+	Session.replace_project({}, PackedStringArray())
+
+
 func test_enter_vr_says_what_is_missing() -> void:
 	_session.set_runtime_seam(false)
 	_desktop.request_enter()

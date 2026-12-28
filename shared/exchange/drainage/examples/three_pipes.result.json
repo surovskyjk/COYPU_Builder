@@ -1,0 +1,85 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "99ca098b-512c-5be9-899e-86947851ebc2",
+  "project": {
+    "id": "f10de32b-be20-5da3-a10b-163673d58ff2",
+    "variant_id": "a0ebb269-d8ff-568f-80e4-f1f9317a9867"
+  },
+  "calculation": {
+    "id": "06758019-16ef-5d73-bb8f-bfc58c5ea699",
+    "name": "Tři potrubí a dvě plochy",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "263e33f070dda317587efb7115be35a3a8f84e328e32973165d3f1b802dd4b53",
+      "state": "done",
+      "messages": []
+    }
+  ],
+  "links": [
+    {
+      "id": "d25cbbdd-7728-5a83-a6be-94490f2d9c67",
+      "flow_m3_s": 0.081,
+      "capacity_m3_s": 0.208257,
+      "velocity_m_s": 1.55345,
+      "depth_m": 0.173195,
+      "fill": 0.432987,
+      "full": false,
+      "duration_min": 5.0
+    },
+    {
+      "id": "cc256b4a-a866-5bc3-a508-7e58893ef360",
+      "flow_m3_s": 0.0412662,
+      "capacity_m3_s": 0.114283,
+      "velocity_m_s": 1.48589,
+      "depth_m": 0.124642,
+      "fill": 0.415475,
+      "full": false,
+      "duration_min": 7.1043
+    },
+    {
+      "id": "57a6ba5c-992e-5487-b22b-217d5c3097d6",
+      "flow_m3_s": 0.106562,
+      "capacity_m3_s": 0.267,
+      "velocity_m_s": 1.28334,
+      "depth_m": 0.219646,
+      "fill": 0.439292,
+      "full": false,
+      "duration_min": 7.60905
+    }
+  ],
+  "nodes": [
+    {
+      "id": "62542c3e-d553-5836-b8fa-684f9be92cdb",
+      "water_level": 210.1732
+    },
+    {
+      "id": "9453a27c-4c82-5e1e-8630-785077df2061",
+      "water_level": 210.0246
+    },
+    {
+      "id": "1d3a42c4-55f3-5f68-8df1-4172138c5af3",
+      "water_level": 209.6196
+    },
+    {
+      "id": "24d1afc2-842b-5243-a01a-125785a3e19f",
+      "water_level": 209.2196
+    }
+  ],
+  "messages": [],
+  "proposals": []
+}

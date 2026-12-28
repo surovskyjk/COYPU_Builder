@@ -15,6 +15,7 @@ signal finished(lesson: String)
 
 const REGION := &"tour"
 const PILL_EDGE_PX := 12.0
+const REST_MS := 300
 
 ## The lesson in progress: `lesson`, `step`, `base` (what the step's condition compares with), `armed` (the condition has been seen not to
 ## hold, so it ends the step when it does), `project` (the id of the project the lesson works in), `hidden`, `done` (all steps are),
@@ -34,6 +35,9 @@ var _dialogs: Array[Window] = []
 var _opened_up: Window  # the dialog a step points into: the card beside it stays usable meanwhile
 var _shifted: Window
 var _scrolled_to: Control
+var _placed_for := ""  # the lesson and step the card was last placed for
+var _wanted_place := Vector2.INF
+var _wanted_since := 0
 
 
 func setup(shell: UiShell, registry: TourRegistry) -> void:
@@ -433,10 +437,26 @@ func _update() -> void:
 	_point(target, window)
 	var here: Rect2 = target["rect"] if target["window"] == get_window() else Rect2()
 	var needed := _card.needed_size()
-	var blocked := _open_dialogs(needed)
-	blocked.append_array(_registry.clear_places())
+	var dialogs := _open_dialogs(needed)
+	var blocked := dialogs + _registry.clear_places()
 	_card.size = needed
-	_card.position = TourPlacement.place(window, here, needed, blocked)
+	_place_card(TourPlacement.place(window, here, needed, blocked), window, here, dialogs)
+
+
+## The card goes to its place at once in a new step, and when it would cover the target or lie under a dialog. Otherwise it waits until the
+## view has come to rest and the pointer is off it: a button must not go away from under a click.
+func _place_card(place: Vector2, window: Vector2, here: Rect2, dialogs: Array[Rect2]) -> void:
+	var now := Time.get_ticks_msec()
+	if place != _wanted_place:
+		_wanted_place = place
+		_wanted_since = now
+	var at := "%s:%s" % [lesson_id(), step_index()]
+	var stays := at == _placed_for and Rect2(Vector2.ZERO, window).encloses(_card.get_rect()) \
+		and TourPlacement.is_clear(_card.position, _card.size, here, dialogs)
+	if stays and (now - _wanted_since < REST_MS or _card.is_pointed_at()):
+		return
+	_placed_for = at
+	_card.position = place
 
 
 ## Everything the card says, from the state alone.

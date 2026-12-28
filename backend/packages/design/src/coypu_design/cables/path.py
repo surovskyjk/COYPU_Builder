@@ -27,7 +27,7 @@ or a clothoid is that of the offset curve, not of its chords.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -36,6 +36,14 @@ import numpy as np
 from coypu_design.cables.route_type import RouteType, cable_level, resolve
 from coypu_design.cables.schema import UNDER_TRACK
 from coypu_design.earthworks import section_line
+from coypu_design.trenches import (
+    JOINT_EPS_M,
+    STEP_M,
+    Ground,
+    dense,
+    sampled,
+    stations_between,
+)
 from coypu_kernel.geometry.alignment import Alignment
 
 ALONG: Final = "along"
@@ -45,13 +53,7 @@ PIECE_KINDS: Final = (ALONG, CROSS, POINTS)
 TRACK_LEVEL: Final = "track"
 GROUND_LEVEL: Final = "ground"
 LEVELS: Final = (TRACK_LEVEL, GROUND_LEVEL)
-STEP_M: Final = 1.0
-GROUND_STEP_M: Final = 5.0
-JOINT_EPS_M: Final = 1e-6
 DEFAULT_SURFACE_Z: Final = -0.7
-
-Ground = Callable[[np.ndarray, np.ndarray], np.ndarray]
-"""The bare ground's height at plan points: NaN where there is none."""
 
 
 @dataclass(frozen=True)
@@ -160,27 +162,6 @@ class RoutePath:
         return float(along[k] + t[k] * (along[k + 1] - along[k])), float(distance[k])
 
 
-def _stations(alignment: Alignment, lo: float, hi: float) -> np.ndarray:
-    """The steps along a design from `lo` to `hi`: at most `STEP_M`, and every element's end between them."""
-    steps = max(1, math.ceil((hi - lo) / STEP_M))
-    elements = np.asarray(alignment.horizontal.stations, dtype=np.float64)
-    inside = elements[(elements > lo) & (elements < hi)]
-    grid = np.unique(np.concatenate([np.linspace(lo, hi, steps + 1), inside]))
-    keep = np.concatenate([[True], np.diff(grid) > JOINT_EPS_M])
-    return grid[keep]
-
-
-def _sampled(ground: Ground | None, line: np.ndarray) -> np.ndarray:
-    """The ground along a plan line, sampled every `GROUND_STEP_M` and linear between the samples."""
-    if ground is None:
-        return np.full(len(line), np.nan)
-    along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-    count = max(2, math.ceil(along[-1] / GROUND_STEP_M) + 1)
-    at = np.linspace(0.0, along[-1], count)
-    e, n = np.interp(at, along, line[:, 0]), np.interp(at, along, line[:, 1])
-    return np.interp(along, at, np.asarray(ground(e, n), dtype=np.float64))
-
-
 @dataclass(frozen=True, eq=False)
 class _OnDesign:
     """An `along` or a `cross` piece on its design, before its type's level."""
@@ -214,7 +195,7 @@ def _on_design(piece: Piece, alignment: Alignment, ground: Ground | None) -> _On
         if b - a <= JOINT_EPS_M:
             return None
         clipped = a > lo + 1e-3 or b < hi - 1e-3
-        station = _stations(alignment, a, b)
+        station = stations_between(alignment, a, b)
         e, n, ae, an, rail_h = section_line(alignment, station)
         plan = np.column_stack([e + piece.offset * ae, n + piece.offset * an])
         middle = 0.5 * (station[:-1] + station[1:])
@@ -225,20 +206,10 @@ def _on_design(piece: Piece, alignment: Alignment, ground: Ground | None) -> _On
     surface = rail_h + piece.surface_z
     no_ground = False
     if piece.level == GROUND_LEVEL:
-        found = _sampled(ground, plan)
+        found = sampled(ground, plan)
         no_ground = not bool(np.isfinite(found).all())
         surface = np.where(np.isfinite(found), found, surface)
     return _OnDesign(plan, surface, rail_h, station, advance, clipped, no_ground)
-
-
-def _dense(points: Sequence[tuple[float, float]]) -> np.ndarray:
-    corners = np.asarray(points, dtype=np.float64).reshape(-1, 2)
-    out = [corners[:1]]
-    for a, b in zip(corners[:-1], corners[1:], strict=True):
-        steps = max(1, math.ceil(float(np.linalg.norm(b - a)) / GROUND_STEP_M))
-        t = np.arange(1, steps + 1)[:, None] / steps
-        out.append(a + t * (b - a))
-    return np.vstack(out)
 
 
 def _next_surface(
@@ -270,10 +241,10 @@ def lay_out(
         values = resolve(kind, dict(piece.parameters))
         no_ground = clipped = False
         if piece.kind == POINTS:
-            plan = _dense(piece.points)
+            plan = dense(piece.points)
             advance = np.linalg.norm(np.diff(plan, axis=0), axis=1)
             station = np.full(len(plan), np.nan)
-            surface = _sampled(ground, plan)
+            surface = sampled(ground, plan)
             if not np.isfinite(surface).all():
                 no_ground = True
                 held = (

@@ -21,6 +21,7 @@ from coypu_protocol.messages_check_report import CHECK_REPORT_METHODS  # T-293: 
 from coypu_protocol.messages_cost import COST_METHODS, REPORT_METHODS  # T-212 cost and T-213 reports
 from coypu_protocol.messages_coypu import COYPU_METHODS  # T-255: the COYPU archive's scenarios
 from coypu_protocol.messages_crossings import CROSSING_METHODS  # T-280: the level crossings' reads
+from coypu_protocol.messages_drainage import DRAINAGE_METHODS  # T-330: the drainage network
 from coypu_protocol.messages_draw import DRAW_METHODS  # T-299: what a drawing makes, a read
 from coypu_protocol.messages_drawings import DRAWINGS_METHODS  # T-215 B: the sheets and the drawings
 from coypu_protocol.messages_dxf import DXF_METHODS  # T-283: DXF both ways
@@ -2325,6 +2326,19 @@ class SectionCableDTO(msgspec.Struct, frozen=True):
     system: str = ""
 
 
+class SectionDrainageDTO(msgspec.Struct, frozen=True):
+    """A part of the drainage the section cuts (T-330): the id and name of its node or link, its part
+    (`ditch`, `lining`, `channel`, `cover`, `trench`, `filter`, `surround`, `pipe`, `bore`, `shaft`,
+    `soakaway` or `headwall`), its material code, and its closed polygon as `(offset, height)` points, left
+    positive."""
+
+    id: str
+    name: str
+    part: str
+    material: str
+    polygon: tuple[tuple[float, float], ...]
+
+
 class SectionAreaDTO(msgspec.Struct, frozen=True):
     """An area the section's file names (T-321), such as `ballast`: its code, its size at the station and its
     closed polygon as `(offset, height)` points, left positive, the first point not repeated."""
@@ -2375,6 +2389,8 @@ class CorridorSectionResult(msgspec.Struct, frozen=True):
     structures: tuple[SectionStructureDTO, ...] = ()
     # T-282: the cable routes and the cables the section cuts, back to front
     cables: tuple[SectionCableDTO, ...] = ()
+    # T-330: the drainage's nodes and links the section cuts, back to front
+    drainage: tuple[SectionDrainageDTO, ...] = ()
     # T-321: the areas the section's file names, each with its size at this station, in the file's order
     areas: tuple[SectionAreaDTO, ...] = ()
     curve_radius_m: float = 0.0  # the axis's radius at the station, 0 on a straight
@@ -4674,6 +4690,8 @@ FEATURE_METHODS: tuple[tuple[MethodSpec, ...], ...] = (
     CAMERA_PATH_METHODS,
     # T-282: the cable routes, the cables and their scene (ADR 0031)
     CABLE_METHODS,
+    # T-330: the drainage network, its scene and its preview (ADR 0033)
+    DRAINAGE_METHODS,
     # T-236 A: the Blender bridge: its status, the offline render and the encode (ADR 0025 §7)
     RENDER_METHODS,
     # T-255: the COYPU archive's scenarios, a read

@@ -1,0 +1,74 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "436b022b-ec24-5f50-9395-0bf07bd8ca8c",
+  "project": {
+    "id": "0a37d1d0-0361-5eec-88cb-40c407cd6347",
+    "variant_id": "4d0d8ed2-8931-5f3e-8057-1f71a19a0be7"
+  },
+  "calculation": {
+    "id": "2433ca7a-b268-5296-be14-d96233171df0",
+    "name": "An overloaded pipe",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "65186fd5fe4f1ec4370efcce4e1e32d1e557dcc4e4c56fa635505109b7b73dd2",
+      "state": "done",
+      "messages": [
+        {
+          "level": "warning",
+          "ids": [
+            "e8fc3cfd-7f41-587a-a265-5f1fe484b4d7",
+            "3cae9e2c-eb23-5604-adee-ea031ef48dde"
+          ],
+          "text": "The pipe is overloaded: water spills at its upper end."
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "e8fc3cfd-7f41-587a-a265-5f1fe484b4d7",
+      "flow_m3_s": 0.0405,
+      "capacity_m3_s": 0.0152294,
+      "velocity_m_s": 1.64083,
+      "depth_m": 0.15,
+      "fill": 1.0,
+      "full": true,
+      "duration_min": 5.0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "3cae9e2c-eb23-5604-adee-ea031ef48dde",
+      "water_level": 101.2,
+      "spilled_m3": 0.980321
+    },
+    {
+      "id": "7ba5ae0d-638a-5c0a-851b-6c80a16db5f4",
+      "water_level": 99.75
+    }
+  ],
+  "messages": [],
+  "proposals": [
+    {
+      "link_id": "e8fc3cfd-7f41-587a-a265-5f1fe484b4d7",
+      "part": "00a847e87398cc019a0bdac4dbc88b320c7a96bb5ca7983d99fc415d38d3bc50",
+      "parameters": {},
+      "reason": "Carries the flow at a fill of 0.45."
+    }
+  ]
+}

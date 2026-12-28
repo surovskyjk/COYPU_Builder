@@ -100,6 +100,7 @@ var _reality_meshes: RealityMeshField  # T-319: the photogrammetric meshes
 var _alignment_editor: AlignmentEditor  # the design editing of the Alignment addon (T-174)
 var _structure_editor: StructureEditor  # the structures of the Structures addon (T-195)
 var _cable_editor: CableEditor  # the cable routes and the cables of the Cables addon (T-282)
+var _drainage_editor: DrainageEditor  # the ditches, pipes and manholes of the Drainage addon (T-330)
 var _corridor_editor: CorridorEditor  # the sections, the corridor and the cross-section of the Cross-section addon (T-180)
 var _plan_view: PlanViewMode  # the plan view's camera (T-175)
 var _plan_annotations: PlanAnnotations  # the plan view's overlay and the shared cursor on the track (T-175)
@@ -373,6 +374,10 @@ func _ready() -> void:
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)
 	_context.add_pick_source(_cable_editor.pick)
+	_drainage_editor = DrainageEditor.new()  # T-330
+	add_child(_drainage_editor)
+	_drainage_editor.setup(self, _world as SubViewport, _shell)
+	_context.add_pick_source(_drainage_editor.pick)
 	_systems_editor.set_playback(func() -> PlaybackController: return _playback)
 	_shell.timeline_bar().crossings_toggled.connect(_systems_editor.crossing_playback().set_enabled)
 	_systems_editor.crossing_playback().crossings_found.connect(_shell.timeline_bar().set_crossings_shown)
@@ -402,6 +407,8 @@ func _ready() -> void:
 
 	# A scene reload (T-145 B) finds the backend up already: it starts nothing, and bootstraps from the backend's project.
 	if Backend.state() == Backend.State.DISCONNECTED:
+		if args.has("read_only") and CliArgs.project_kind(String(args.get("project", ""))) != "coypub":  # T-343
+			push_warning("main: --read-only has no effect without a .coypub in --project")
 		Backend.start()
 	elif Backend.state() == Backend.State.READY:
 		_bootstrap_session()
@@ -612,7 +619,7 @@ func wire_output() -> void:
 	_view_settle.name = "ViewSettle"
 	add_child(_view_settle)
 	for source: Object in [_terrain, _context, _corridor, _corridor_editor.surfaces(), _library_editor.layer(), _structure_editor.meshes(),
-			_junction_editor.layer(), _systems_editor.swept(), _cable_editor.meshes()]:
+			_junction_editor.layer(), _systems_editor.swept(), _cable_editor.meshes(), _drainage_editor.meshes()]:
 		_view_settle.register(source)
 	_register_settle_sources(self)
 	get_tree().node_added.connect(_on_node_added_for_settle)
@@ -1337,6 +1344,10 @@ func cable_editor() -> CableEditor:
 	return _cable_editor
 
 
+func drainage_editor() -> DrainageEditor:
+	return _drainage_editor
+
+
 ## The sections and the corridor (T-180): the capture driver builds a corridor through it.
 func corridor_editor() -> CorridorEditor:
 	return _corridor_editor
@@ -1905,7 +1916,7 @@ func _bootstrap_session() -> void:
 			if not imported:
 				push_error("main: import.coypu failed for '%s'" % startup)
 		"coypub":
-			await _shell.project_files().open_at_startup(startup)
+			await _shell.project_files().open_at_startup(startup, CliArgs.from_cmdline().has("read_only"))
 	var got := await Backend.request("project.get", {})
 	if got.type == "res":
 		Session.set_project_info(got.result)
@@ -1920,6 +1931,8 @@ func _bootstrap_session() -> void:
 		_on_runs_changed()
 	# A reloaded scene finds the sources dropped with its project (T-142), so it lists them itself.
 	await Session.fetch_sources()
+	if _shell.project_files().is_reloading():  # a project made meanwhile: its first step is for the scene that shows it
+		return
 	# A New project's start (T-176) asked for its first step: the Draw design tool, or the derived design in edit mode.
 	var start := Session.take_pending_start()
 	if not start.is_empty() and _alignment_editor != null:

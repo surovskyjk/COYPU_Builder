@@ -136,6 +136,8 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     the setting-out table
 41. [Walkthrough](41-walkthrough.md) — the lessons of the tutorial inside the app: looking around, a line of your
     own, section and volumes, things along the line, trains and timetables, drawings and exports, VR
+42. [Drainage](42-drainage.md) — the ditches of a corridor, pipes, drains, manholes and outfalls, their levels and falls, the
+    table and the checks
 
 ---
 
