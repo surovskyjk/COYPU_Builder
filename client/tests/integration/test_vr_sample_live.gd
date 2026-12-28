@@ -36,6 +36,7 @@ func test_vr_begins_beside_the_train_and_jumps_and_remarks_land(timeout := 30000
 	var before := await _state()
 	assert_bool(main.xr_session().enter()).is_true()
 	await frames(10)
+	await _still()  # what a ray can hit is built a few milliseconds a frame
 	var rig := _rig()
 	var head := rig.head_position64()
 	assert_bool(XrWalkMode.is_in_train(rig, Origin.local(head[0], head[1] - 0.7, head[2]), 0.5)).is_false()
@@ -53,8 +54,8 @@ func test_vr_begins_beside_the_train_and_jumps_and_remarks_land(timeout := 30000
 	await frames(5)
 	assert_dict(await _state()).is_equal(before)
 	main.xr_markup()._snapshot.use_seams(func(_layer: int) -> Image: return LiveMarkup.noise(64, 64), func() -> Image: return null)
-	# A remark where the ray meets the ground.
-	var hit: Dictionary = main.pick_ray(rig.head_render(), Vector3(-0.8, -0.5, 0.6))
+	# A remark where the ray meets the ground, a good way beyond the track's body.
+	var hit: Dictionary = main.pick_ray(rig.head_render(), Vector3(-0.8, -0.06, 0.6))
 	assert_str(hit["kind"]).is_equal("level")
 	rig.panel().ui().button("Markup").pressed.emit()
 	assert_bool(main.xr_markup().press(hit)).is_true()
@@ -67,16 +68,19 @@ func test_vr_begins_beside_the_train_and_jumps_and_remarks_land(timeout := 30000
 	main.xr_session().leave()
 
 
-## Waits until the scene has built what it streams in: the same number of nodes for a second's frames.
+## Waits until the scene has built what it streams in: the same number of nodes for three seconds, at most two minutes. Counted in time and not
+## in frames, since frames pass quickly without a screen and the backend's answers do not.
 func _still() -> void:
 	var nodes := 0
-	var same := 0
-	for _frame in 3000:
+	var since := Time.get_ticks_msec()
+	var limit := since + 120000
+	while Time.get_ticks_msec() < limit:
 		await get_tree().process_frame
 		var now := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
-		same = same + 1 if now == nodes else 0
-		nodes = now
-		if same >= 60:
+		if now != nodes:
+			nodes = now
+			since = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - since >= 3000:
 			return
 
 
@@ -90,11 +94,13 @@ func test_entering_and_leaving_leaves_nothing_behind(timeout := 300000) -> void:
 		_rig().set_mode([XrRig.Mode.CAB, XrRig.Mode.WALK, XrRig.Mode.TABLE][round_ % 3])
 		_rig().tour().start(_rig(), XrTourChapters.Chapter.TRACK)
 		await frames(6)
+		if round_ < 3:  # the first round of each mode builds, a few milliseconds a frame, what the next ones find
+			await _still()
 		session.leave()
 		await frames(6)
 		counts.append(Vector3i(int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))))
-	# The first two rounds make what is kept for the next.
+	# The first three rounds make what is kept for the next.
 	print("T-326 live: objects, nodes and orphans after each round of VR: %s" % str(counts))
 	assert_int(counts[-1].x - counts[2].x).is_less(ROUNDS * 3)
 	assert_int(counts[-1].y).is_equal(counts[3].y)
