@@ -22,7 +22,7 @@ change does the same, and so do the warnings of the open, which stand under *Pro
 - `client/addons/coypu_core/core/messages.gd`, `session.gd`; `client/addons/coypu_shell/ui/shell/project_files.gd`
 - `client/locale/cs_messages.po`, `client/locale/coypu.pot`, `docs/protocol/messages.md`
 - Tests: `backend/tests/test_project_open_lock.py`, `test_input_refusals.py`, `test_references.py`, `test_imagery_providers.py`,
-  `test_recovery.py`;
+  `test_recovery.py`, `test_items_assemblies.py`;
   `client/tests/unit/test_messages.gd`, `test_station_field.gd`, `test_project_follow.gd`,
   `test_layers_basemap.gd`; `client/tests/integration/test_read_only_start_live.gd`,
   `test_supervisor_pipes.gd`
@@ -44,7 +44,9 @@ change does the same, and so do the warnings of the open, which stand under *Pro
    - F584: three cases of `test_references` and one of `test_input_refusals` failed for a user called `root`, and
      `test_supervisor_pipes` where `uv` prints a warning about `UV_NATIVE_TLS`.
    - F596, found by this pull request's first run on GitHub: `test_layers_basemap` left its base map in the project, so the sheet dialog of
-     `test_viewport_inspector` was 88 px higher when it ran later. The order of the suites differs from run to run.
+     `test_viewport_inspector` was 88 px higher when it ran later. The order of the suites differs from run to run;
+   - F597, found the same way: `test_the_starter_mast_assembly_stands_on_its_foundation` took the first assembly that the file system
+     listed, which is not always the mast.
 
 ## Invariants
 
