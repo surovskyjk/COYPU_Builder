@@ -752,7 +752,7 @@ func follow_switch() -> void:
 		return
 	var got := await _call("project.get", {})
 	if got.type == "res":
-		var warnings := PackedStringArray(got.result.get("warnings", []))
+		var warnings := Messages.warnings_of(got.result)
 		Session.stage_project_switch(got.result, warnings)
 		Session.set_pending_status(assistant_switch_note(got.result))
 		_reload()
@@ -968,7 +968,7 @@ func _opened(envelope: IpcEnvelope, reload: bool, asked_path: String = "") -> bo
 		await _after_failure(envelope, reload, true)
 		return false
 	_noticed = ""
-	var warnings := PackedStringArray(envelope.result.get("warnings", []))
+	var warnings := Messages.warnings_of(envelope.result)
 	if reload:
 		Session.stage_project_switch(envelope.result, warnings)
 	else:

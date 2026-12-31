@@ -1608,10 +1608,7 @@ func refresh_project_warnings() -> void:
 	var envelope := await _source_request("project.get", {})
 	if envelope.type != "res":
 		return
-	var warnings := PackedStringArray()
-	for warning: Variant in envelope.result.get("warnings", []):
-		warnings.append(String(warning))
-	_project_warnings = warnings
+	_project_warnings = Messages.warnings_of(envelope.result)
 	EventBus.project_warnings_changed.emit()
 
 

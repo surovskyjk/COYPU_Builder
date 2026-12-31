@@ -111,6 +111,63 @@ MESSAGES: Final[dict[str, str]] = {
         "cannot be compared"
     ),
     "map_scale.no_place": "the project has no track and no base point yet; give a point",
+    # T-344: a project that is open read-only: the refusal of a change or a save, by its reason
+    "project.read_only_for_reading": (
+        "'{name}' was opened for reading, so it cannot be changed or saved: save it under another name "
+        "to work in a copy"
+    ),
+    "project.read_only_file": (
+        "the file of '{name}' is marked read-only, so it cannot be changed or saved: save it under "
+        "another name to work in a copy"
+    ),
+    "project.read_only_folder": (
+        "the folder of '{name}' cannot be written, so the project cannot be changed or saved: save it "
+        "under another name to work in a copy"
+    ),
+    "project.read_only_lock_busy": (
+        "another program was opening '{name}' at the same time, so it cannot be changed or saved: save "
+        "it under another name to work in a copy"
+    ),
+    "project.read_only_locked": (
+        "'{name}' is open for editing elsewhere (process {pid} on {host}, user {user}, since {since}), "
+        "so it cannot be changed or saved: save it under another name to work in a copy"
+    ),
+    "project.read_only_locked_unknown": (
+        "'{name}' is open for editing in another program, so it cannot be changed or saved: save it "
+        "under another name to work in a copy"
+    ),
+    # T-344: what an open says about the lock of the file
+    "open.read_only_for_reading": (
+        "'{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again "
+        "without reading only to edit it."
+    ),
+    "open.read_only_file": (
+        "The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under "
+        "another name."
+    ),
+    "open.read_only_folder": "This folder cannot be written, so '{name}' is open read-only.",
+    "open.read_only_lock_busy": (
+        "'{name}' is open read-only: its lock is being written by another process. Changes are refused;"
+        " reopen the file to edit it once that process has finished."
+    ),
+    "open.read_only_locked": (
+        "'{name}' is open read-only: pid {pid} on {host} (user {user}) since {since} holds its lock. "
+        "Changes are refused; reopen the file to edit it once that process has closed it. If that "
+        "process is gone, delete the lock file '{lock}' by hand."
+    ),
+    "open.read_only_locked_unknown": (
+        "'{name}' is open read-only: a process whose lock record is unreadable holds its lock. Changes "
+        "are refused; reopen the file to edit it once that process has closed it. If that process is "
+        "gone, delete the lock file '{lock}' by hand."
+    ),
+    "open.stale_lock": (
+        "'{name}': its lock was left by pid {pid} on {host} (user {user}) since {since}, which has "
+        "stopped; the lock is taken over"
+    ),
+    "open.stale_lock_unknown": (
+        "'{name}': its lock was left by a process whose lock record is unreadable, which has stopped; "
+        "the lock is taken over"
+    ),
     "open.parallel_outdated": (
         "the parallel track '{name}' was derived by an earlier version of Builder: on grades in curves its "
         "heights are up to {mm:.0f} mm from those of its reference; edit it and press Derive again"

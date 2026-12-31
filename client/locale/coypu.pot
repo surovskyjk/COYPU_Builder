@@ -370,7 +370,7 @@ msgstr[1] ""
 msgid "%s could not be read"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1685
+#: client/addons/coypu_core/core/session.gd:1682
 msgid "%s data of %s"
 msgstr ""
 
@@ -18010,7 +18010,7 @@ msgstr ""
 msgid "This project has no place, so the design lies at E 0, N 0, not on the map. To give one, make a new project with a place."
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1755
+#: client/addons/coypu_core/core/session.gd:1752
 msgid "This project holds OpenStreetMap data (ODbL 1.0): if you share it, that part stays under the ODbL."
 msgstr ""
 
@@ -20060,7 +20060,7 @@ msgstr ""
 msgid "failed to spawn '%s'"
 msgstr ""
 
-#: client/addons/coypu_core/core/session.gd:1693
+#: client/addons/coypu_core/core/session.gd:1690
 msgid "fetched at %s UTC"
 msgstr ""
 
