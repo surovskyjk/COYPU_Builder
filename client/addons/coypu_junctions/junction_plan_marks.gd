@@ -12,8 +12,8 @@ const SYMBOL_PX := 12.0
 const LABEL_GAP_PX := 4.0
 const SYMBOL_COLOUR := Color(0.2, 0.86, 1.0)
 const FLAGGED_COLOUR := Color(1.0, 0.62, 0.12)
-const TEXT_COLOUR := Color(1.0, 1.0, 1.0)
-const PLATE_COLOUR := Color(0.08, 0.09, 0.11, 0.72)
+static var TEXT_COLOUR := CoypuLook.dark(&"ink")
+static var PLATE_COLOUR := CoypuLook.dark(&"surface", 0.85)
 
 var _layer: JunctionLayer
 var _camera := Callable()

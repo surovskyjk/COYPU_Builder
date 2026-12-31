@@ -62,12 +62,12 @@ const FLAG_NO_GROUND := 1
 ## The areas of a double track's ballast: the part under this track and the one under the second.
 const BEDS: Array[String] = ["ballast", "ballast_2"]
 const FLAG_STRUCTURE := 32
-const COLOURS := {
+static var COLOURS := {
 	"ground": Color(0.45, 0.32, 0.18),
-	"point": Color(0.12, 0.13, 0.16),
+	"point": CoypuLook.light(&"ink"),
 	"daylight": Color(0.70, 0.14, 0.09),
-	"plane": Color(0.16, 0.42, 0.75),
-	"dimension": Color(0.3569, 0.4039, 0.451),
+	"plane": CoypuLook.light(&"accent"),
+	"dimension": CoypuLook.light(&"ink_soft"),
 	"top": Color(0.33, 0.45, 0.22),
 	"slope": Color(0.58, 0.40, 0.20),
 	"formation": Color(0.80, 0.60, 0.20),
@@ -76,9 +76,9 @@ const COLOURS := {
 	"other": Color(0.35, 0.35, 0.40),
 	"gauge": Color(0.45, 0.20, 0.55),
 	"object": Color(0.40, 0.42, 0.47),
-	"selected": Color(0.16, 0.55, 1.0),
+	"selected": CoypuLook.light(&"accent"),
 	"structure": Color(0.28, 0.29, 0.32),
-	"area": Color(0.16, 0.55, 1.0, 0.22),
+	"area": CoypuLook.light(&"accent", 0.2),
 }
 ## The fill of a structure part by its material code (T-262); a code not listed takes "other".
 const MATERIAL_TINTS := {
@@ -603,7 +603,7 @@ func _draw_name(font: Font, font_size: int, at: Vector2, text: String) -> void:
 	at.x = maxf(minf(at.x, _canvas.size.x - w - 4.0), 4.0)
 	at.y = clampf(at.y, font.get_ascent(font_size) + 2.0, maxf(_canvas.size.y - font.get_descent(font_size) - 2.0, 0.0))
 	_canvas.draw_rect(Rect2(at - Vector2(2.0, font.get_ascent(font_size) + 1.0), Vector2(w + 4.0, font.get_height(font_size) + 2.0)),
-		Color(1.0, 1.0, 1.0, 0.92))
+		CoypuLook.light(&"surface", 0.92))
 	_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOURS["point"])
 
 
@@ -775,7 +775,7 @@ func _draw_legend(font: Font, font_size: int) -> void:
 	var width := _canvas.size.x - 2.0 * LEGEND_PAD_PX - LEGEND_SWATCH_PX - 6.0
 	var y := _canvas.size.y - LEGEND_PAD_PX - row_h * _legend.size()
 	_canvas.draw_rect(Rect2(Vector2(LEGEND_PAD_PX - 2.0, y - 2.0), Vector2(_canvas.size.x - 2.0 * LEGEND_PAD_PX + 4.0,
-		row_h * _legend.size() + 4.0)), Color(1.0, 1.0, 1.0, 0.8))
+		row_h * _legend.size() + 4.0)), CoypuLook.light(&"surface", 0.8))
 	for row: Dictionary in _legend:
 		var swatch := Rect2(Vector2(LEGEND_PAD_PX, y + (row_h - LEGEND_SWATCH_PX) * 0.5), Vector2.ONE * LEGEND_SWATCH_PX)
 		_canvas.draw_rect(swatch, MATERIAL_TINTS.get(String(row["material"]), MATERIAL_TINTS["other"]))

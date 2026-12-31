@@ -87,21 +87,8 @@ const BANDS_SETTINGS_PATH := "user://profile_panel.cfg"
 const HOVER_SOURCE := &"profile"
 const MINUS := "−"
 
-## Theme colours of the ProfilePanel type; the fallbacks are used when a theme lacks one. The no-ground colour reaches 4.5:1
-## against the light panel background.
-const _COLOURS := {
-	"rail": Color(0.12, 0.16, 0.2),
-	"ground": Color(0.6, 0.36, 0.1),
-	"cut": Color(0.89, 0.42, 0.18, 0.42),
-	"fill": Color(0.18, 0.42, 0.89, 0.42),
-	"no_ground": Color(0.3725, 0.4118, 0.4667),
-	"grid": Color(0.5, 0.5, 0.5, 0.22),
-	"cursor": Color(0.15, 0.39, 0.92),
-	"hover": Color(0.3725, 0.4118, 0.4667, 0.9),
-	"formation": Color(0.3, 0.55, 0.35),
-	"background": Color(1.0, 1.0, 1.0),
-	"structure": Color(0.36, 0.38, 0.44),
-}
+## Theme colours of the ProfilePanel type; the light look is used when a theme lacks one.
+static var _COLOURS := CoypuLook.profile()
 
 var _controller: PlaybackController
 var _has_cursor := false

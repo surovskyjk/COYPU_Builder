@@ -11,11 +11,7 @@ const BAR_HEIGHT := 14.0
 const BAR_STOPS := 9
 const SCALE_ROW_HEIGHT := 16.0
 
-const FALLBACK_COLOURS := {
-	&"card": Color(0.98, 0.98, 0.97, 0.94),
-	&"ink": Color(0.13, 0.15, 0.18, 1.0),
-	&"caption": Color(0.36, 0.40, 0.45, 1.0),
-}
+static var FALLBACK_COLOURS := {&"card": CoypuLook.light(&"surface", 0.94), &"ink": CoypuLook.light(&"ink"), &"caption": CoypuLook.light(&"ink_soft")}
 
 var _content: VBoxContainer
 var _shown_key: Array = []

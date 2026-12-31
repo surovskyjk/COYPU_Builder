@@ -3072,12 +3072,12 @@ func _status_label(expand: bool) -> Label:
 ## content margins and empty flat style boxes for the normal, hover, pressed and disabled states, so the button is no
 ## taller than the label and the status bar keeps its height when the button appears. The focus style is the theme's own,
 ## so keyboard focus shows; a focus style does not change the minimum size. On hover the text takes the accent the ribbon's
-## active buttons use (`RibbonButton`'s pressed font colour), since the theme gives no separate hover colour to them.
+## active buttons use (the accent of the look), since the theme gives no separate hover colour to them.
 static func _apply_status_label_metrics(button: Button, label: Label) -> void:
 	button.add_theme_font_override(&"font", label.get_theme_font(&"font"))
 	button.add_theme_font_size_override(&"font_size", label.get_theme_font_size(&"font_size"))
 	var colour := label.get_theme_color(&"font_color")
-	var accent := label.get_theme_color(&"font_pressed_color", &"RibbonButton")
+	var accent := CoypuLook.of(label, &"accent")
 	button.add_theme_color_override(&"font_color", colour)
 	button.add_theme_color_override(&"font_pressed_color", colour)
 	button.add_theme_color_override(&"font_focus_color", colour)

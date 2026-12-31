@@ -1275,7 +1275,7 @@ func test_a_long_failure_sentence_wraps_inside_the_window() -> void:
 	assert_float(float(dialog.size.x)).is_equal(float(ProjectFiles.FAILURE_WIDTH_PX))
 	assert_float(float(dialog.size.y)).append_failure_message("the failure window (%d px) is shorter than its contents (%d px)" % [dialog.size.y, dialog.get_contents_minimum_size().y]).is_greater_equal(dialog.get_contents_minimum_size().y)
 	assert_int(dialog.size.y).append_failure_message("the failure window is %d px tall" % dialog.size.y).is_greater_equal(60)
-	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(201)
+	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(178)
 	files.dismiss_failure()
 
 

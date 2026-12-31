@@ -210,11 +210,7 @@ const OPAQUE_PERCENT := 100.0
 ## The longest a shown change waits for the terrain field to list the new revision (T-142). A test shortens it.
 const PENDING_TIMEOUT_S := 120.0
 ## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
-const FALLBACK_COLOURS := {
-	&"dimmed": Color(0.3098, 0.3608, 0.4, 1.0),
-	&"warning": Color(0.7059, 0.1373, 0.0941, 1.0),
-	&"swatch_outline": Color(0.3098, 0.3608, 0.4, 1.0),
-}
+static var FALLBACK_COLOURS := {&"dimmed": CoypuLook.light(&"ink_soft"), &"warning": CoypuLook.light(&"error"), &"swatch_outline": CoypuLook.light(&"line_strong")}
 ## A DXF colour swatch: a square of this many pixels, with a one-pixel border in the theme's outline colour (T-183 round 2).
 const SWATCH_PX := 12
 

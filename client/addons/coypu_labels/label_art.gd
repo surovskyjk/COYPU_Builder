@@ -13,10 +13,10 @@ const PLATE_MARGIN := Vector2(9.0, 9.0)
 const SIZE := Vector2i(64, 24)
 
 const _RADIUS := 6.0
-const _PLATE_FILL := Color(0.075, 0.09, 0.115, 0.86)
-const _PLATE_EDGE := Color(1.0, 1.0, 1.0, 0.16)
-const _SELECTED_FILL := Color(0.1, 0.17, 0.28, 0.95)
-const _SELECTED_EDGE := Color(0.42, 0.7, 1.0, 1.0)
+static var _PLATE_FILL := CoypuLook.dark(&"surface", 0.9)
+static var _PLATE_EDGE := CoypuLook.dark(&"line")
+static var _SELECTED_FILL := CoypuLook.dark(&"soft", 0.95)
+static var _SELECTED_EDGE := CoypuLook.dark(&"accent")
 const _RIM := Color(0.05, 0.06, 0.08, 0.9)
 
 static var _texture: ImageTexture

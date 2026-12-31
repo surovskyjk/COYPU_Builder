@@ -20,7 +20,6 @@ signal rules_requested()
 
 const LIST_W := 150.0
 const DOT_PX := 9.0
-const DOT_COLOUR := Color(0.95, 0.62, 0.1)
 const NONE_ID := 0
 const IMPORT_ID := 1
 const FIRST_LIST_ID := 10
@@ -218,4 +217,4 @@ func _on_list_selected(index: int) -> void:
 ## The stale marker: a filled dot.
 class _Dot extends Control:
 	func _draw() -> void:
-		draw_circle(size * 0.5, minf(size.x, size.y) * 0.5, QuantitiesGroup.DOT_COLOUR)
+		draw_circle(size * 0.5, minf(size.x, size.y) * 0.5, CoypuLook.of(self, &"warning"))
