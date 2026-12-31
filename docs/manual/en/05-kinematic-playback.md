@@ -12,7 +12,7 @@ Runs come from two places:
   ([chapter 3](03-projects-and-alignments.md#opening-a-coypu-run-coypu));
 - **Compute runs** computes them in Builder, with the same engines ([below](#computing-runs)).
 
-Until the project has a run, the **Timeline** tab says *Compute runs on the Animate tab, or open a COYPU run, to play
+Until the project has a run, the **Timeline** tab says *Compute runs on the Run tab, or open a COYPU run, to play
 a train here*.
 
 ## Which run is played
@@ -47,7 +47,7 @@ width and height come from the catalogue, so a body never takes more room than t
 drawn in full detail within 30 m of the camera, more simply within 150 m and as a plain shape beyond. The VR look
 starts with the second step.
 
-**Livery**, in the **Runs** group of the **Animate** tab, paints the train you see in one of six patterns: **Band**,
+**Livery ▾** on the **Run** tab paints the train you see in one of six patterns: **Band**,
 **Sweep**, **Halves**, **Ribbon**, **Lined** or **Slats**. The pattern keeps the vehicle's own colour, and **Usual for
 the vehicle** brings back the one Builder chose. The choice is saved with the vehicle in the project, and **Undo**
 takes it back.
@@ -60,8 +60,8 @@ with Compute runs*. A project that saved only part of a run is refused, because 
 
 ## Computing runs
 
-Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** in
-the **Runs** group of the ribbon's **Animate** tab (in the Sandbox style it reads **Compute**).
+Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** on
+the ribbon's **Run** tab (in the Sandbox style it reads **Compute**).
 
 1. Select an alignment in the **Layers** panel. A project with one alignment needs no selection.
 2. Click **Compute runs**. The **Compute runs** dialog opens with the alignment's name and what to compute:

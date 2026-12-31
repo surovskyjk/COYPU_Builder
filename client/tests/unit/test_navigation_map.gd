@@ -210,7 +210,7 @@ func test_the_card_in_the_shell() -> void:
 			var card := NavigationCard.new()
 			card.setup(navigation, shell, func() -> float: return above[0])
 			shell.set_corner_card(card)
-			for room_above: float in [0.0, 110.0]:
+			for room_above: float in [0.0, 110.0 - shell.view_bar_px()]:  # the plan view's own furniture is beside the cameras
 				above[0] = room_above
 				shell.place_corner_card()
 				await get_tree().process_frame

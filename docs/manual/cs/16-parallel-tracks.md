@@ -10,7 +10,7 @@ jako každý jiný návrh.
 ## Přidání souběžné koleje
 
 Vyberte návrh nebo jej otevřete v režimu úprav (viz [Úprava trasy](12-editing-an-alignment.md)). Na kartě
-**Návrh** (Construct) ve skupině **Trasa** stiskněte **Souběžná kolej…**. Dialog se ptá na:
+**Osa a výhybky** (Track and junctions) stiskněte **Souběžná kolej…**. Dialog se ptá na:
 
 | Pole | Význam |
 |---|---|

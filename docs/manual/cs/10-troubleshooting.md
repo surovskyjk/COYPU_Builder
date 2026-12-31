@@ -56,10 +56,10 @@ Po neúspěšném **Otevřít jízdu…** Builder ponechá nový prázdný proje
 
 ### Po příkazu Otevřít jízdu zůstane časová osa prázdná
 
-Karta **Časová osa** (Timeline) stále uvádí *Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Animace, nebo
+Karta **Časová osa** (Timeline) stále uvádí *Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Jízda, nebo
 otevřete jízdu COYPU*, přestože se soubor otevřel a kolej je vykreslena: projekt programu COYPU byl uložen bez
 jízd a stavový řádek to při otevření oznámil. Vypočtěte je v Builderu: vyberte trasu a klikněte na **Vypočítat
-jízdy** na kartě **Animace** ([kapitola 5](05-kinematic-playback.md#výpočet-jízd)).
+jízdy** na kartě **Jízda** ([kapitola 5](05-kinematic-playback.md#výpočet-jízd)).
 
 Jízdy vypočtené v Builderu se neukládají do projektového souboru. Po dalším otevření projektu je vypočtěte znovu.
 

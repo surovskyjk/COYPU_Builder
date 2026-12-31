@@ -38,7 +38,7 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.
 2. Počkejte, až bude ve stavovém řádku **Připraveno**. Dokud není otevřen žádný projekt, jsou příkazy,
    které ho potřebují, zašedlé a důvod uvádí jejich nápověda.
-3. Klikněte na **Otevřít jízdu…** ve skupině **Soubor** na pásu karet.
+3. Na kartě **Projekt** klikněte na šipku vedle **Otevřít…** a zvolte **Otevřít jízdu…**.
 4. V souborovém dialogu **Otevřít jízdu COYPU** přejděte do složky `<checkout>\backend\tests\fixtures\kralupy`.
 5. Vyberte soubor `kralupy_neratovice_092.coypu` a potvrďte.
 6. Počkejte, dokud je zobrazeno okno *Otevírá se kralupy_neratovice_092…*. Potom 3D pohled ukáže kolej a na ní
@@ -73,15 +73,15 @@ Zkontrolujte, co okno ukazuje:
 1. Táhněte ve 3D pohledu levým tlačítkem myši; kamera se otáčí kolem vlaku.
 2. Kolečkem myši pohled přibližujete a oddalujete.
 3. Tažením prostředním tlačítkem myši posunete pohled do strany.
-4. Klikněte na **U trati** ve skupině **Zobrazení** nebo stiskněte `2`. Stojíte teď vedle koleje a
+4. Klikněte na **Od trati** vlevo nahoře ve 3D pohledu nebo stiskněte `2`. Stojíte teď vedle koleje a
    sledujete projíždějící vlak.
-5. Klikněte na **Kabina** nebo stiskněte `3`; sedíte na místě řidiče čelního vozidla. **Čelo**
+5. Klikněte na **Z kabiny** nebo stiskněte `3`; sedíte na místě řidiče čelního vozidla. **Čelo**
    (`4`) ukáže tutéž trať bez čehokoli ve výhledu.
-6. Klikněte na **Orbit** nebo stiskněte `1` a vrátíte se ke kameře, která se otáčí kolem vlaku.
+6. Klikněte na **Volně** nebo stiskněte `1` a vrátíte se ke kameře, která se otáčí kolem vlaku.
 
 ## Barevné zobrazení geometrie
 
-1. Klikněte na tlačítko režimu ve skupině **Zobrazení**; ukazuje aktuální režim, **Realistický ▾**.
+1. Otevřete nabídku **Zobrazení ▾** vedle kamer.
 2. V seznamu zvolte **Diagnostika**. Kolej je nyní obarvena podle křivosti a vlevo dole ve 3D pohledu se objeví
    legenda.
 3. Otevřete seznam znovu a zvolte **Sklon**; kolej se obarví podle sklonu. (Ukázková trať nemá převýšení,
@@ -90,7 +90,7 @@ Zkontrolujte, co okno ukazuje:
 
 ## Uložení projektu
 
-1. Klikněte na **Uložit jako…** ve skupině **Soubor** nebo stiskněte `Ctrl+Shift+S`.
+1. Na kartě **Projekt** klikněte na šipku vedle **Uložit** a zvolte **Uložit jako…**, nebo stiskněte `Ctrl+Shift+S`.
 2. V dialogu **Uložit projekt jako** přejděte do své datové složky, například `${COYPU_DATA}\Projects`. Nevolte
    složku uvnitř `<checkout>`.
 3. Zadejte název souboru, například `kralupy`, a potvrďte. Přípona `.coypub` se doplní sama.

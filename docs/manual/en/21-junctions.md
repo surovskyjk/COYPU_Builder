@@ -11,25 +11,21 @@ Each junction is of a **family**: a junction type with its radius, crossing angl
 synthetic families with round textbook values for heavy rail and trams. They are examples, not taken from
 any standard or rule book; your own junction types come from your own family files.
 
-All of it is on the ribbon's **Junctions** tab:
+All of it is on the ribbon's **Track and junctions** tab:
 
-| Group | Control | Does |
+| Button | Does | Beside it |
 |---|---|---|
-| Family | the family list | Chooses the family the tools place |
-| | **Import family…** | Reads a family file into the project |
-| Place | **Turnout** | Places a turnout or a symmetrical turnout |
-| | **Crossover** | Places a crossover between two tracks |
-| | **Scissors** | Places a scissors crossover between two tracks |
-| | **Diamond** | Places a diamond where two tracks cross |
-| | **Slip** | Places a single or double slip where two tracks cross |
-| Network | **Validate topology** | Checks the network of tracks and junctions and lists what is wrong |
+| **Turnout** | Places a turnout or a symmetrical turnout | the turnout families, **Import family…** |
+| **Crossover** | Places a crossover between two tracks | **Scissors**, a scissors crossover between two tracks, and the families of both |
+| **Diamond** | Places a diamond where two tracks cross | **Slip**, a single or double slip where two tracks cross, and the families of both |
+| **Validate topology** | Checks the network of tracks and junctions and lists what is wrong | — |
 
-Only the tool of the chosen family's kind is available: choose a crossover family, and **Crossover** is the
-tool you can use.
+A tool can be used once a family of its kind is in the list. It takes the family you chose, and when that one is of another kind,
+the first of its own.
 
 ## Choosing a family
 
-The family list shows the families of the selected track's mode, or of every mode when no track is selected.
+The menu beside each tool lists the families of its kind, of the selected track's mode, or of every mode when no track is selected.
 They are grouped by kind (turnouts, symmetrical turnouts, crossovers, scissors, diamonds, single slips,
 double slips), and each line gives the family's name, its radius **R** and its crossing angle **1:n**. The
 tooltip adds the lengths a and b, whether the family was imported into the project, and its description. The family you choose is kept in your settings,

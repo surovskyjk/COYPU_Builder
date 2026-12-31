@@ -1476,7 +1476,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
 ## integration 7 Review; T-188 Junctions).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "equip", "animate", "drawings"]
+const RIBBON_TABS: Array[String] = ["home", "construct", "model", "review", "animate", "drawings"]
 ## The tabs of the Output panel a shot's `output_tab` may name, in the panel's order (T-254).
 const OUTPUT_TABS: Array[String] = ["pictures", "video", "offline"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
@@ -2004,7 +2004,7 @@ func _read_level_crossing(raw: Dictionary) -> void:
 
 
 ## T-188: the junction pictures, in each preset, on a design derived from the first import with a parallel track `spacing_m` to its
-## left: the Junctions tab, the turnout tool's ghost and card at `station_m`, the placed turnout selected with its Inspector section,
+## left: the Track and junctions tab, the turnout tool's ghost and card at `station_m`, the placed turnout selected with its Inspector section,
 ## the crossover tool's ghost to the parallel track, the plan view's symbols and labels, and a turnout at `flag_station_m` flagged by
 ## lengthening the transition into PI `flag_pi`'s curve to `flag_transition_m` (its marker, the Layers warning, the Inspector's reason
 ## and the topology dialog). Every change is undone after the preset's pictures.

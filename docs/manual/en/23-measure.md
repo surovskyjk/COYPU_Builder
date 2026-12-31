@@ -9,7 +9,7 @@ changes nothing in the project, and the results are not saved with it.
 
 ## Starting the tool
 
-Press **M**, or **Measure** on the **Review** tab. A panel opens in a free corner of the 3D view, and the status
+Press **M**, or **Measure** on the **Model** or the **Review** tab. A panel opens in a free corner of the 3D view, and the status
 bar says what to click. Press **Measure** again, or Esc twice, to leave the tool. M works wherever the file
 shortcuts do (see [Keyboard](11-keyboard.md)).
 

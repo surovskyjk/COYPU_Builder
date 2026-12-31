@@ -11,25 +11,21 @@ Každé spojení patří do **rodiny**: ta určuje typ spojení, poloměr, úhel
 vymyšlené rodiny pro železnici a tramvaj se zaokrouhlenými hodnotami. Jsou to příklady, které nepocházejí z
 žádné normy ani předpisu; skutečné typy spojení načtete z vlastních souborů rodin.
 
-Vše najdete na kartě pásu karet **Výhybky** (Junctions):
+Vše najdete na kartě pásu karet **Osa a výhybky** (Track and junctions):
 
-| Skupina | Ovládací prvek | Co dělá |
+| Tlačítko | Co dělá | Vedle něj |
 |---|---|---|
-| **Rodina** | seznam rodin | Vybere rodinu, kterou nástroje umísťují |
-| | **Importovat rodinu…** | Načte soubor rodiny do projektu |
-| **Umístit** | **Výhybka** | Umístí výhybku nebo souměrnou výhybku |
-| | **Kolejová spojka** | Umístí kolejovou spojku mezi dvěma kolejemi |
-| | **Dvojitá kolejová spojka** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
-| | **Křížení** | Umístí křížení tam, kde se dvě koleje kříží |
-| | **Křižovatková** | Umístí jednoduchou nebo dvojitou křižovatkovou výhybku tam, kde se dvě koleje kříží |
-| **Síť** | **Zkontrolovat topologii** | Zkontroluje síť kolejí a spojení a vypíše závady |
+| **Výhybka** | Umístí výhybku nebo souměrnou výhybku | rodiny výhybek, **Importovat rodinu…** |
+| **Spojka** | Umístí kolejovou spojku mezi dvěma kolejemi | **Dvojitá kolejová spojka**, dvojitá (křižná) kolejová spojka mezi dvěma kolejemi, a rodiny obou |
+| **Křížení** | Umístí křížení tam, kde se dvě koleje kříží | **Křižovatková**, jednoduchá nebo dvojitá křižovatková výhybka tam, kde se dvě koleje kříží, a rodiny obou |
+| **Ověřit napojení** | Zkontroluje síť kolejí a spojení a vypíše závady | — |
 
-Použít lze jen nástroj, který odpovídá druhu vybrané rodiny: vyberete-li rodinu kolejové spojky, můžete použít nástroj
-**Kolejová spojka**.
+Nástroj lze použít, jakmile je v seznamu rodina jeho druhu. Vezme rodinu, kterou jste vybrali, a je-li jiného druhu, první rodinu
+svého druhu.
 
 ## Výběr rodiny
 
-Seznam rodin ukazuje rodiny druhu dopravy vybrané koleje, nebo všech druhů dopravy, když není vybraná žádná
+Nabídka vedle každého nástroje uvádí rodiny jeho druhu, a to druhu dopravy vybrané koleje, nebo všech druhů dopravy, když není vybraná žádná
 kolej. Rodiny jsou seskupené podle druhu (výhybky, souměrné výhybky, kolejové spojky, dvojité kolejové spojky,
 křížení, jednoduché a dvojité křižovatkové výhybky) a každý řádek uvádí název rodiny, její poloměr **R** a
 úhel křížení **1:n**. Nápověda k tomu přidá délky *a* a *b*, popis rodiny a údaj, zda byla importována do projektu.

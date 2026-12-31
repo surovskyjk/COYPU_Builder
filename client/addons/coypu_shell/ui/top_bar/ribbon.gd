@@ -1,27 +1,21 @@
 class_name Ribbon
 extends PanelContainer
-## The command strip of the shell (T-140): a ribbon in the Engineering style, one floating top bar in the
-## Sandbox style. Both are this one node built from one command list ([method default_commands]); only
-## [method set_compact] differs (icon beside a short label, no group captions, and the tab headers as one menu button that names
-## the current tab, [method tab_menu], T-188).
+## The command strip of the shell (T-140): a header with the tabs over one row of commands in the Engineering style, one floating row in the
+## Sandbox style. Both are this one node built from one command list ([method default_commands]) and one arrangement ([RibbonRows], T-347);
+## only [method set_compact] differs.
 ##
-## A group appears only once a task has put a command in it. The File group (T-145 B) is the first: New, Open, Save, Save As,
-## Open run and Recent, labelled in the Engineering ribbon, which must fit 1280 px with 24 px to spare. A label's tooltip carries
-## its full name (`full`). Adding a command is adding one dictionary to the list.
-##
-## T-264: the Engineering File group also holds Import pack… (which stays on the Model tab as well), and it takes a "More ▾" menu at the
-## widths where its commands do not fit: the ribbon's parent width less [constant FIT_SPARE_PX]. The commands leave the row for the menu
-## in the order of [constant FILE_OVERFLOW], and come back as the width allows; Recent never leaves, because its menu opens under it.
+## Adding a command is adding one dictionary to the list and its id to [RibbonRows]. Another addon brings its commands with [method
+## add_group]. A command in a menu keeps its button, parked out of sight: the button holds the command's state, and the menu reads it
+## ([RibbonMenu]). A row wider than the window moves its last entries into "More ▾".
 ##
 ## A command with `"route": &"shell"` takes its shortcut from [UiShell], which decides when it may fire (not while a text
-## field or a dialog has the focus); its button carries no [Shortcut] of its own. `"icon_only"` commands show only their icon
-## in the compact (Sandbox) style, with the tooltip.
+## field or a dialog has the focus). `"icon_only"` commands show only their icon in the compact (Sandbox) style, with the tooltip.
 ##
 ## Every command carries a tooltip and a keyboard shortcut taken from an input action in `project.godot`
 ## (rebindable there); the tooltip prints the key. The ribbon owns no behaviour: pressing a button emits
 ## [signal command_invoked] and [UiShell] routes it. The camera buttons are a toggle group that follows
 ## [method set_camera_mode] (the shell calls it from [signal EventBus.camera_changed], so a key press shows
-## up here too).
+## up here too). They stand in [method view_bar], which the shell puts over the 3D view.
 
 signal command_invoked(id: StringName)
 ## The Mode menu chose `mode` (a [ViewState] mode). The shell sets [Session.view] and keeps the user's choice (T-144 A).
@@ -38,85 +32,51 @@ signal ground_grid_chosen(on: bool)
 ## The variant switcher's "Variants…" was pressed (T-182): the shell opens the Variants dialog.
 signal variants_requested()
 
+const LOGO := preload("res://addons/coypu_core/look/logo/builder.svg")
+const LOGO_PX := 28.0
+const PROJECT_NAME_PX := 160.0
+## Marks a control that stands in a row, a menu bar or the header, and goes back to where it is parked when the ribbon is arranged again.
+const PLACED := &"placed"
+## The room the floating ribbon keeps at each side of the window.
+const COMPACT_SPARE_PX := 12.0
 const ICON_DIR := "res://addons/coypu_shell/assets/icons/"
 
-## The File group (T-145 B) is the first group. Its id is [constant FILE_GROUP], so that T-143 can add a Project group.
+## The groups of commands: a name for what an addon brings, and for the File commands, which wait together while a project opens.
 const FILE_GROUP := &"file"
 const ALIGNMENT_GROUP := &"alignment"
-## The variant switcher's group (T-182): it holds the [VariantPicker], not command buttons, on Construct after the Alignment group.
-const VARIANT_GROUP := &"variant"
 const RUNS_GROUP := &"runs"
-## The Checks group (T-190): the [ChecksGroup] (the active pack, "Run checks", the open issues), on the Review tab (integration 7: on
-## Construct it took the compact ribbon past 1280 px).
-const CHECKS_GROUP := &"checks"
-## The Topics group (T-230): a control the Review addon brings ([method add_group]), on the Review tab after the Checks group: Add topic,
-## Topics, Import BCF… and Export BCF….
 const REVIEW_TOPICS_GROUP := &"review_topics"
-## The Quantities group (T-214 A): a control the Quantities addon brings ([method add_group]), on the Review tab after the Topics group:
-## the price list, Compute quantities with the stale marker, and Table.
 const QUANTITIES_GROUP := &"quantities"
-## The Measure group (T-202): the measure tool, on the Review tab after the Checks group.
 const MEASURE_GROUP := &"measure"
-## The Model tab's groups (T-193): the library and its placement tools, then the snap toggles.
 const LIBRARY_GROUP := &"library"
 const SNAP_GROUP := &"snap"
-## The Structures group (T-195): bridges, tunnels, culverts and walls over station ranges, on Construct after the Variant group.
 const STRUCTURES_GROUP := &"structures"
-## The Sections group (T-180): Build corridor and the cross-section view, on Construct after the Structures group. The Home tab's
-## Corridor group keeps only Export envelope: the Engineering Home tab has 33 px to spare at 1280 px.
 const SECTIONS_GROUP := &"sections"
-## The Systems group (T-198): a control another addon brings ([method add_group]), on the Equip tab.
 const SYSTEMS_GROUP := &"systems"
-## T-282: the cable routes, the cables and their wiring scheme, on the Equip tab before the systems.
 const CABLES_GROUP := &"cables"
-## T-330: the ditches, the pipes and the manholes, on the Model tab after the snap toggles.
 const DRAINAGE_GROUP := &"drainage"
-## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
 const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
 const TOPOLOGY_GROUP := &"topology"
-## The Output group (T-235): the Output mode's entry, on the Animate tab after the Runs group (the Home tab has no room at 1280 px, F187).
 const OUTPUT_GROUP := &"output"
-## The IFC group (T-227): one IFC menu button on the Model tab after the snap toggles, whose menu holds Export IFC… and Import IFC
-## alignments… (the Home tab has no room at 1280 px, F187, and two labelled buttons took the Model tab past it). [UiShell] owns the
-## menu, as it owns the Recent menu.
 const IFC_GROUP := &"ifc"
-## The Sheets group (T-221 A): the Sheets page's toggle, Generate set…, New sheet, Export… and Import template…, on the Drawings tab.
 const SHEETS_GROUP := &"sheets"
-const GROUP_ORDER: Array[StringName] = [
-	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
-	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, DRAINAGE_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP,
-	RUNS_GROUP, OUTPUT_GROUP, SHEETS_GROUP,
-	&"view", &"app",
-]
-## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
-## without it, and the tests of the shell alone measure it.
-const FAMILY_SLOT_PX := 190.0
-const FAMILY_SLOT_COMPACT_PX := 150.0
+const XR_GROUP := &"xr"
 
-## The tabs of the ribbon (T-174 round 2): Home holds the groups the shell shipped with, Construct holds the alignment design and the
-## variant switcher (T-182), Review the checks (T-190, integration 7), Junctions the junction tools (T-188), Model the library and the
-## placement tools (T-193), Equip the cables and the systems (T-289), Animate the runs the shared engines compute (T-170 B2).
+## The tabs (T-347): the project and its files, the alignment with its junctions and its corridor, the model, the checks with the quantities,
+## the runs, and the drawings.
 const TAB_HOME := &"home"
 const TAB_CONSTRUCT := &"construct"
-const TAB_REVIEW := &"review"
-## The Model tab (T-193, D14): the library browser, the placement tools and their snap toggles.
 const TAB_MODEL := &"model"
-## The Equip tab (T-289): the cables and the systems by rule, which took the Model tab past 1280 px. It shows once an addon brings a group.
-const TAB_EQUIP := &"equip"
-## The Junctions tab (T-188, D25): the family picker, the placement tools and the topology check.
-const TAB_JUNCTIONS := &"junctions"
+const TAB_REVIEW := &"review"
 const TAB_ANIMATE := &"animate"
-## The Drawings tab (T-221 A): the sheets of the project, last in the ribbon.
 const TAB_DRAWINGS := &"drawings"
-const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_REVIEW, TAB_JUNCTIONS, TAB_MODEL, TAB_EQUIP, TAB_ANIMATE, TAB_DRAWINGS]
-## The groups that hold a control instead of commands, each with its tab. Such a group is built only when its tab is: a tab with
-## commands, or a tab of [constant CONTROL_TABS] whose partner tab holds commands.
-const CONTROL_GROUPS := {VARIANT_GROUP: TAB_CONSTRUCT, CHECKS_GROUP: TAB_REVIEW}
-## The tabs that hold only control groups, each with the tab whose commands bring it: Review comes with Construct, as the designs it
-## checks do, and Equip with Model.
-const CONTROL_TABS := {TAB_REVIEW: TAB_CONSTRUCT, TAB_EQUIP: TAB_MODEL}
+const TAB_ORDER: Array[StringName] = [TAB_HOME, TAB_CONSTRUCT, TAB_MODEL, TAB_REVIEW, TAB_ANIMATE, TAB_DRAWINGS]
 
+const CMD_UNDO := &"edit.undo"
+const CMD_REDO := &"edit.redo"
+const CMD_SELECT := &"tool.select"
+const CMD_STAGES := &"variant.stages"
 const CMD_FILE_NEW := &"file.new"
 const CMD_FILE_OPEN := &"file.open"
 const CMD_FILE_SAVE := &"file.save"
@@ -148,12 +108,12 @@ const CMD_ADD_LABEL := &"model.add_label"
 const CMD_SNAP_TRACK := &"model.snap_track"
 const CMD_SNAP_HEIGHT := &"model.snap_height"
 const CMD_SNAP_ATTACH := &"model.snap_attach"
-const CMD_IFC_MENU := &"ifc.menu"
 ## The IFC menu's entries. They are not ribbon buttons: [UiShell]'s IFC menu routes them as commands.
 const CMD_IFC_EXPORT := &"ifc.export"
 const CMD_GLTF_EXPORT := &"gltf.export"
 const CMD_IFC_IMPORT_ALIGNMENTS := &"ifc.import_alignments"
 ## The Drawings group's commands (T-221 A). [SheetsEditor] routes them; Sheets is a check button that shows or hides the Sheets page.
+const CMD_SETTING_OUT := &"model.setting_out"
 const CMD_SHEETS := &"sheets.page"
 const CMD_SHEETS_GENERATE := &"sheets.generate_set"
 const CMD_SHEETS_NEW_SHEET := &"sheets.new_sheet"
@@ -189,15 +149,12 @@ const QUANTITY_ITEMS: Array[StringName] = [ViewState.CURVATURE, ViewState.CANT, 
 const SCALE_ITEMS: Array[StringName] = [ViewState.RAMP, ViewState.LIMITS]
 ## What follows a Mode label on the button, to show that it opens a menu.
 const MENU_MARK := " ▾"
-## The room the Engineering ribbon keeps beside its widest tab (review item 4 of T-174).
-const FIT_SPARE_PX := 24.0
-## The File commands that leave the row for the "More ▾" menu when the group does not fit, first to leave first (T-264).
-const FILE_OVERFLOW: Array[StringName] = [CMD_IMPORT_PACK, CMD_FILE_PACK, CMD_FILE_OPEN_RUN, CMD_REFERENCES, CMD_FILE_SAVE_AS]
-## The Home commands the compact ribbon has no room for (T-312). The Data sources popover, the Layers menu and the status bar lead to the
-## References window there, and that window has "Pack project…".
-const NOT_IN_COMPACT: Array[StringName] = [CMD_FILE_PACK, CMD_REFERENCES]
-## The icon of the File group's "More ▾" menu button (T-268).
-const FILE_MORE_ICON := "file_more"
+const MORE_ICON := "file_more"
+## The tools of which one is on at a time: Select is on while none of them is, and ends the one that is.
+const TOOLS: Array[StringName] = [
+	CMD_EDIT_DESIGN, CMD_DRAW_DESIGN, CMD_MEASURE, CMD_PLACE, CMD_ARRAY, CMD_SCATTER, CMD_ADD_LABEL, CMD_PLACE_STRUCTURE, CMD_JUNCTION_TURNOUT,
+	CMD_JUNCTION_CROSSOVER, CMD_JUNCTION_SCISSORS, CMD_JUNCTION_DIAMOND, CMD_JUNCTION_SLIP, &"cables.route", &"drainage.draw",
+]
 
 ## camera command id -> CameraManager.Mode value
 const CAMERA_COMMANDS := {
@@ -213,26 +170,29 @@ const CAMERA_COMMANDS := {
 const WITHOUT_PROJECT: Array[StringName] = [
 	CMD_FILE_NEW, CMD_FILE_OPEN, CMD_FILE_OPEN_RUN, CMD_FILE_RECENT, CMD_DRAW_DESIGN, CMD_SNAP_TRACK, CMD_SNAP_HEIGHT, CMD_SNAP_ATTACH,
 	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_FRONT, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES,
-	CMD_SETTINGS,
-]
-## The groups that hold controls instead of commands and need a project, as the commands above do.
-const PROJECT_GROUPS: Array[StringName] = [
-	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, DRAINAGE_GROUP, JUNCTION_FAMILY_GROUP,
+	CMD_SETTINGS, CMD_SELECT, &"app.help", &"vr.enter", &"vr.leave", &"vr.connect",
 ]
 const NO_PROJECT_ALPHA := 0.5
 
 var _commands: Array[Dictionary] = []
 var _project_open := true
 var _switched_off := {}             # command id -> true: disabled by its owner, whether a project is open or not
-var _buttons := {}                  # command id -> Button
-var _captions: Array[Label] = []
-var _separators: Array[Control] = []
+var _buttons := {}                  # command id -> Button: the commands of [method default_commands]
+var _controls := {}                 # id -> Control: every command, those of other addons included
+var _holders := {}                  # group id -> Control: what another addon brought
+var _park := Control.new()          # the controls that stand in a menu
 var _camera_group := ButtonGroup.new()
-var _tab_bar: HBoxContainer
 var _layout: BoxContainer
+var _header: PanelContainer
+var _header_parts: Array[Control] = []  # what the compact ribbon leaves out of the header
+var _project_name: Label
+var _line: HBoxContainer            # the rows, then what stands at the right end of every tab
+var _line_margin: MarginContainer
+var _end: HBoxContainer
 var _tab_group := ButtonGroup.new()
 var _tab_buttons := {}              # tab id -> Button
-var _tab_rows := {}                 # tab id -> HBoxContainer of its groups
+var _tab_rows := {}                 # tab id -> HBoxContainer of its entries
+var _more := {}                     # tab id -> RibbonMenu: what the row has no room for
 var _active_tab: StringName = TAB_HOME
 var _compact := false
 var _icon_px := 18
@@ -241,16 +201,12 @@ var _look: StringName = ViewState.ENGINEERING
 var _show_overlays := false
 var _view_quantity: StringName = ViewState.CURVATURE
 var _view_scale: StringName = ViewState.RAMP
+var _view_bar := HBoxContainer.new()
 var _variant_picker: VariantPicker
 var _checks_group: ChecksGroup
-var _added_groups := {}             # group id -> {tab, control}: the groups other addons bring (T-198)
-var _family_slot: HBoxContainer
 ## The compact ribbon's tab headers as one menu (T-188, contract 9): it names the current tab and lists the tabs.
 var _tab_menu: MenuButton
 var _help := HelpMenu.new()  # T-323; one for the ribbon's life, so a rebuild keeps its sources
-var _file_more: MenuButton
-var _file_import_pack: Button
-var _overflowed: Array[StringName] = []
 var _fit_queued := false
 
 
@@ -312,210 +268,236 @@ static func default_commands() -> Array[Dictionary]:
 			"tip": TranslationServer.translate("Write the corridor buffer as GeoJSON or Shapefile, to find terrain and imagery sheets."),
 		},
 		{
-			"id": CMD_EDIT_DESIGN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Edit design"), "short": TranslationServer.translate("Edit"),
+			"id": CMD_EDIT_DESIGN, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Edit design"), "short": TranslationServer.translate("Edit"),
 			"icon": "alignment_design", "check": true,
 			"tip": TranslationServer.translate("Edit the selected alignment design: drag a PI in the 3D view, or type its values in the Inspector. Esc leaves."),
 		},
 		{
-			"id": CMD_DRAW_DESIGN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Draw design"), "short": TranslationServer.translate("Draw"),
+			"id": CMD_DRAW_DESIGN, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Draw design"), "short": TranslationServer.translate("Draw"),
 			"icon": "draw_design", "check": true,
 			"tip": TranslationServer.translate("Draw a new design: click its points in the 3D view, double-click or press Enter to finish. Backspace removes the last point, Esc cancels."),
 		},
 		{
-			"id": CMD_IMPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Import CSV…"), "full": TranslationServer.translate("Import PIs and VPIs from CSV…"),
+			"id": CMD_IMPORT_CSV, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Import CSV…"), "full": TranslationServer.translate("Import PIs and VPIs from CSV…"),
 			"short": TranslationServer.translate("CSV in"), "icon": "csv_import",
 			"tip": TranslationServer.translate("Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."),
 		},
 		{
-			"id": CMD_EXPORT_CSV, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Export CSV…"), "full": TranslationServer.translate("Export PIs and VPIs to CSV…"),
+			"id": CMD_EXPORT_CSV, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Export CSV…"), "full": TranslationServer.translate("Export PIs and VPIs to CSV…"),
 			"short": TranslationServer.translate("CSV out"), "icon": "csv_export",
 			"tip": TranslationServer.translate("Write the PIs and VPIs of the selected design to CSV files."),
 		},
 		{
-			"id": CMD_ADD_PARALLEL, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Parallel track…"),
+			"id": CMD_ADD_PARALLEL, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Parallel track…"),
 			"full": TranslationServer.translate("Add parallel track…"), "short": TranslationServer.translate("Parallel"), "icon": "parallel_track",
 			"tip": TranslationServer.translate("Add a track derived from the selected design, on its left or right at a spacing: it follows every edit of the design until it is detached."),
 		},
 		{
-			"id": CMD_CAMERA_PLAN, "group": ALIGNMENT_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Plan view"), "short": TranslationServer.translate("Plan"),
+			"id": CMD_CAMERA_PLAN, "group": ALIGNMENT_GROUP, "label": TranslationServer.translate("Plan view"), "short": TranslationServer.translate("Plan"),
 			"icon": "camera_plan", "toggle": true,
 			"tip": TranslationServer.translate("Look straight down, north up, with the chainage and the curves labelled. Middle-drag or Space+drag pans, the wheel zooms. Orbit returns to 3D."),
 		},
 		{
-			"id": CMD_PLACE_STRUCTURE, "group": STRUCTURES_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Structure…"),
+			"id": CMD_PLACE_STRUCTURE, "group": STRUCTURES_GROUP, "label": TranslationServer.translate("Structure…"),
 			"full": TranslationServer.translate("Place a structure…"), "short": TranslationServer.translate("Structure", "compact ribbon"), "icon": "structure_bridge",
 			"check": true,
 			"tip": TranslationServer.translate("Place a bridge, tunnel, culvert or wall on the selected design: pick its family, then click its start and its end on the track. Esc cancels."),
 		},
 		{
-			"id": CMD_BUILD_CORRIDOR, "group": SECTIONS_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Build corridor"),
+			"id": CMD_BUILD_CORRIDOR, "group": SECTIONS_GROUP, "label": TranslationServer.translate("Build corridor"),
 			"short": TranslationServer.translate("Build"), "icon": "corridor_build", "icon_only": true,
 			"tip": TranslationServer.translate("Build the corridor of the selected design from its sections: its surfaces in 3D and its volumes. Press again to cancel."),
 		},
 		{
-			"id": CMD_CROSS_SECTION, "group": SECTIONS_GROUP, "tab": TAB_CONSTRUCT, "label": TranslationServer.translate("Cross-section"),
+			"id": CMD_CROSS_SECTION, "group": SECTIONS_GROUP, "label": TranslationServer.translate("Cross-section"),
 			"short": TranslationServer.translate("Section"), "icon": "cross_section", "check": true, "icon_only": true,
 			"tip": TranslationServer.translate("Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."),
 		},
 		{
-			"id": CMD_MEASURE, "group": MEASURE_GROUP, "tab": TAB_REVIEW, "label": TranslationServer.translate("Measure"),
-			"short": TranslationServer.translate("Measure"), "icon": "measure", "action": "tool_measure", "check": true,
+			"id": CMD_MEASURE, "group": MEASURE_GROUP, "label": TranslationServer.translate("Measure", "ribbon command"),
+			"short": TranslationServer.translate("Measure", "ribbon command"), "icon": "measure", "action": "tool_measure", "check": true,
 			"tip": TranslationServer.translate("Measure distances, paths, areas and offsets in the 3D or the plan view, snapped to tracks, structure ends and objects. Esc cancels, a second Esc leaves."),
 		},
 		{
-			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Compute runs"),
+			"id": CMD_RUNS_COMPUTE, "group": RUNS_GROUP, "label": TranslationServer.translate("Compute runs"),
 			"short": TranslationServer.translate("Compute"), "icon": "runs_compute",
 			"tip": TranslationServer.translate("Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."),
 		},
 		{
-			"id": CMD_OUTPUT, "group": OUTPUT_GROUP, "tab": TAB_ANIMATE, "label": TranslationServer.translate("Output"),
+			"id": CMD_OUTPUT, "group": OUTPUT_GROUP, "label": TranslationServer.translate("Output"),
 			"short": TranslationServer.translate("Output"), "icon": "output_render", "check": true,
 			"tip": TranslationServer.translate("Render stills, 360° panoramas and camera-path videos of the view, once the view has settled."),
 		},
 		{
-			"id": CMD_LIBRARY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Library"),
+			"id": CMD_LIBRARY, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Library"),
 			"short": TranslationServer.translate("Library"), "icon": "library", "check": true,
 			"tip": TranslationServer.translate("Show the library: search the items and assemblies, filter them by kind and mode, and mark favourites."),
 		},
 		{
-			"id": CMD_PLACE, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Place"),
+			"id": CMD_PLACE, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Place"),
 			"full": TranslationServer.translate("Place an object"), "short": TranslationServer.translate("Place"), "icon": "place_object", "check": true,
 			"tip": TranslationServer.translate("Place the chosen library item: click to place it, Ctrl+click to place another. R turns it, H changes the height reference, Esc ends."),
 		},
 		{
-			"id": CMD_ARRAY, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Array"),
+			"id": CMD_ARRAY, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Array"),
 			"full": TranslationServer.translate("Array along a track"), "short": TranslationServer.translate("Array"), "icon": "array_objects", "check": true,
 			"tip": TranslationServer.translate("Place the chosen item along a track: click the start and the end, set the side, offset and spacing, then press Enter."),
 		},
 		{
-			"id": CMD_SCATTER, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Scatter"),
+			"id": CMD_SCATTER, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Scatter"),
 			"full": TranslationServer.translate("Scatter in an area"), "short": TranslationServer.translate("Scatter"), "icon": "scatter_objects", "check": true,
 			"tip": TranslationServer.translate("Scatter the chosen item in an area: click its corners, press Enter to close it, set the density, then press Enter again."),
 		},
 		{
-			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import…"),
+			"id": CMD_IMPORT_MODEL, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Import…"), "in_menu": TranslationServer.translate("Import a model…"),
 			"full": TranslationServer.translate("Import a model…"), "short": TranslationServer.translate("Import"), "icon": "import_model",
 			"icon_only": true,
 			"tip": TranslationServer.translate("Import a 3D model (glTF, GLB, OBJ or IFC) into the library, with its licence and attribution."),
 		},
 		{
-			"id": CMD_IMPORT_PACK, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Import pack…"),
+			"id": CMD_IMPORT_PACK, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Import pack…"),
 			"short": TranslationServer.translate("Pack"), "icon": "import_pack",
 			"tip": TranslationServer.translate("Import a catalogue pack, a folder or a ZIP of sections, items, assemblies, layout rules and rule packs, into the project."),
 		},
 		{
-			"id": CMD_ADD_LABEL, "group": LIBRARY_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Label"),
+			"id": CMD_ADD_LABEL, "group": LIBRARY_GROUP, "label": TranslationServer.translate("Label"),
 			"full": TranslationServer.translate("Add a place label"), "short": TranslationServer.translate("Label"), "icon": "add_label", "check": true,
 			"icon_only": true,
 			"tip": TranslationServer.translate("Name a place in the 3D view: click it, then type its name. On a track the label follows the design. Esc ends."),
 		},
 		{
-			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Track"),
+			"id": CMD_SNAP_TRACK, "group": SNAP_GROUP, "label": TranslationServer.translate("Track"),
 			"full": TranslationServer.translate("Snap to tracks"), "short": TranslationServer.translate("Track"), "icon": "snap_track", "check": true,
 			"tip": TranslationServer.translate("Snap the pointer to the nearest track within 20 m."),
 		},
 		{
-			"id": CMD_SNAP_HEIGHT, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Height"),
+			"id": CMD_SNAP_HEIGHT, "group": SNAP_GROUP, "label": TranslationServer.translate("Height"),
 			"full": TranslationServer.translate("Height reference"), "short": TranslationServer.translate("Height"), "icon": "snap_height",
 			"tip": TranslationServer.translate("The height an object is placed at: the item's own, the top of rail, the formation, the ground, or the pointer's. H changes it."),
 		},
 		{
-			"id": CMD_SNAP_ATTACH, "group": SNAP_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("Attach"),
+			"id": CMD_SNAP_ATTACH, "group": SNAP_GROUP, "label": TranslationServer.translate("Attach"),
 			"full": TranslationServer.translate("Snap to attach points"), "short": TranslationServer.translate("Attach"), "icon": "snap_attach", "check": true,
 			"tip": TranslationServer.translate("Snap to an attach point of a placed object within 0.5 m, such as a mast's bracket."),
 		},
 		{
-			"id": CMD_IFC_MENU, "group": IFC_GROUP, "tab": TAB_MODEL, "label": TranslationServer.translate("IFC"),
-			"full": TranslationServer.translate("IFC 4.3 ▸"), "short": TranslationServer.translate("IFC"), "icon": "ifc_export", "opens_menu": true,
-			"tip": TranslationServer.translate("Export the project as an IFC 4.3 or a glTF file, write a setting-out table, or import the alignments of an IFC file."),
+			"id": CMD_IFC_EXPORT, "group": IFC_GROUP, "label": TranslationServer.translate("Export IFC…"), "short": TranslationServer.translate("IFC"), "icon": "ifc_export",
+			"tip": TranslationServer.translate("Write the IFC 4.3 file of a variant, then check it offline: its products, the kinds left unmapped and the findings."),
 		},
 		{
-			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Import family…"),
+			"id": CMD_GLTF_EXPORT, "group": IFC_GROUP, "label": TranslationServer.translate("Export glTF…"), "short": "glTF", "icon": "drawing_export",
+			"tip": TranslationServer.translate("Write the 3D model with its colours as one .glb file, whole or along a stretch, for a viewer or another 3D program."),
+		},
+		{
+			"id": CMD_SETTING_OUT, "group": IFC_GROUP, "label": TranslationServer.translate("Setting-out table…"), "short": TranslationServer.translate("Setting-out table…"), "icon": "csv_export",
+			"tip": TranslationServer.translate("Write the coordinates and heights of a track's main points, or of points at an interval, as a table for the surveyor."),
+		},
+		{
+			"id": CMD_IFC_IMPORT_ALIGNMENTS, "group": IFC_GROUP, "label": TranslationServer.translate("Import IFC alignments…"), "short": TranslationServer.translate("Import IFC alignments…"), "icon": "import_model",
+			"tip": TranslationServer.translate("Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."),
+		},
+		{
+			"id": CMD_STAGES, "group": &"variant", "label": TranslationServer.translate("Stages…"), "short": TranslationServer.translate("Stages…"), "icon": "variants",
+			"tip": TranslationServer.translate("Create, rename, order and delete the project's construction stages."),
+		},
+		{
+			"id": CMD_SELECT, "group": &"tools", "label": TranslationServer.translate("Select", "ribbon command"), "short": TranslationServer.translate("Select", "ribbon command"),
+			"icon": "select", "icon_only": true,
+			"tip": TranslationServer.translate("Click an object to select it. Ends the tool that is on, as Esc does."),
+		},
+		{
+			"id": CMD_UNDO, "group": &"history", "label": TranslationServer.translate("Undo"), "short": TranslationServer.translate("Undo"), "icon": "undo", "keys": "Ctrl+Z",
+			"tip": TranslationServer.translate("Takes the last change of the project back. The tab History lists all of them."),
+		},
+		{
+			"id": CMD_REDO, "group": &"history", "label": TranslationServer.translate("Redo"), "short": TranslationServer.translate("Redo"), "icon": "redo", "keys": "Ctrl+Y",
+			"tip": TranslationServer.translate("Makes the change again that was taken back."),
+		},
+		{
+			"id": CMD_JUNCTION_IMPORT_FAMILY, "group": JUNCTION_FAMILY_GROUP, "label": TranslationServer.translate("Import family…"),
 			"full": TranslationServer.translate("Import a junction family…"), "short": TranslationServer.translate("Import"), "icon": "junction_family_import",
 			"icon_only": true,
 			"tip": TranslationServer.translate("Read a junction family file (coypu/junction/1) into the project, so that it can be placed."),
 		},
 		{
-			"id": CMD_JUNCTION_TURNOUT, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Turnout"),
+			"id": CMD_JUNCTION_TURNOUT, "group": JUNCTION_TOOLS_GROUP, "label": TranslationServer.translate("Turnout"),
 			"short": TranslationServer.translate("Turnout"), "icon": "junction_turnout", "check": true,
 			"tip": TranslationServer.translate("Place a turnout of the chosen family: point at a track, and the side you point at gives the hand. Tab turns the direction, Shift snaps to 0.1 m, Alt does not snap. Click to place, Esc ends."),
 		},
 		{
-			"id": CMD_JUNCTION_CROSSOVER, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Crossover"),
-			"short": TranslationServer.translate("Crossover"), "icon": "junction_crossover", "check": true,
+			"id": CMD_JUNCTION_CROSSOVER, "group": JUNCTION_TOOLS_GROUP, "label": TranslationServer.translate("Crossover", "ribbon command"),
+			"short": TranslationServer.translate("Crossover", "ribbon command"), "icon": "junction_crossover", "check": true,
 			"tip": TranslationServer.translate("Place a crossover: click the first track at the station, then point at the second track and click. Esc ends."),
 		},
 		{
-			"id": CMD_JUNCTION_SCISSORS, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Scissors"),
+			"id": CMD_JUNCTION_SCISSORS, "group": JUNCTION_TOOLS_GROUP, "label": TranslationServer.translate("Scissors"),
 			"short": TranslationServer.translate("Scissors"), "icon": "junction_scissors", "check": true,
 			"tip": TranslationServer.translate("Place a scissors crossover: click the first track at the station, then point at the second track and click. Esc ends."),
 		},
 		{
-			"id": CMD_JUNCTION_DIAMOND, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Diamond"),
+			"id": CMD_JUNCTION_DIAMOND, "group": JUNCTION_TOOLS_GROUP, "label": TranslationServer.translate("Diamond"),
 			"short": TranslationServer.translate("Diamond"), "icon": "junction_diamond", "check": true,
 			"tip": TranslationServer.translate("Place a diamond where two tracks cross: the tool snaps to the crossing nearest the pointer, within 20 m. Click to place, Esc ends."),
 		},
 		{
-			"id": CMD_JUNCTION_SLIP, "group": JUNCTION_TOOLS_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Slip"),
+			"id": CMD_JUNCTION_SLIP, "group": JUNCTION_TOOLS_GROUP, "label": TranslationServer.translate("Slip"),
 			"short": TranslationServer.translate("Slip"), "icon": "junction_slip", "check": true,
 			"tip": TranslationServer.translate("Place a single or double slip where two straight tracks cross, within 20 m of the pointer. Tab turns a single slip. Click to place, Esc ends."),
 		},
 		{
-			"id": CMD_TOPOLOGY_VALIDATE, "group": TOPOLOGY_GROUP, "tab": TAB_JUNCTIONS, "label": TranslationServer.translate("Validate topology"),
+			"id": CMD_TOPOLOGY_VALIDATE, "group": TOPOLOGY_GROUP, "label": TranslationServer.translate("Validate topology"),
 			"full": TranslationServer.translate("Validate the topology"), "short": TranslationServer.translate("Validate"), "icon": "topology_validate",
 			"tip": TranslationServer.translate("Check the network of the active mode, derived from its tracks and junctions, and list what is wrong."),
 		},
 		{
-			"id": CMD_SHEETS, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Sheets"),
+			"id": CMD_SHEETS, "group": SHEETS_GROUP, "label": TranslationServer.translate("Sheets"),
 			"short": TranslationServer.translate("Sheets"), "icon": "sheets_page", "action": "sheets_toggle", "check": true,
 			"tip": TranslationServer.translate("Show the project's drawing sheets in place of the 3D view, or go back to the view."),
 		},
 		{
-			"id": CMD_SHEETS_GENERATE, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Generate set…"),
+			"id": CMD_SHEETS_GENERATE, "group": SHEETS_GROUP, "label": TranslationServer.translate("Generate set…"),
 			"short": TranslationServer.translate("Generate"), "icon": "sheets_generate", "action": "sheets_generate_set",
 			"tip": TranslationServer.translate("Generate a sheet set of an alignment's drawings from a drawing set definition."),
 		},
 		{
-			"id": CMD_SHEETS_NEW_SHEET, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("New sheet"),
+			"id": CMD_SHEETS_NEW_SHEET, "group": SHEETS_GROUP, "label": TranslationServer.translate("New sheet"),
 			"short": TranslationServer.translate("New sheet"), "icon": "sheet_new", "action": "sheets_new_sheet",
 			"tip": TranslationServer.translate("Add an empty sheet to the selected sheet set, with a template and a style."),
 		},
 		{
-			"id": CMD_SHEETS_EXPORT, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Export…"),
+			"id": CMD_SHEETS_EXPORT, "group": SHEETS_GROUP, "label": TranslationServer.translate("Export…"), "in_menu": TranslationServer.translate("Export drawings…"),
 			"full": TranslationServer.translate("Export drawings…"), "short": TranslationServer.translate("Export"), "icon": "drawing_export",
 			"action": "sheets_export",
 			"tip": TranslationServer.translate("Export the selected sheets or the whole set as PDF, DXF or SVG files."),
 		},
 		{
-			"id": CMD_MODEL_DXF, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Model as DXF…"),
+			"id": CMD_MODEL_DXF, "group": SHEETS_GROUP, "label": TranslationServer.translate("Model as DXF…"),
 			"full": TranslationServer.translate("Export the model as DXF…"), "short": TranslationServer.translate("Model DXF"), "icon": "model_dxf_export",
 			"tip": TranslationServer.translate("Export the model in true coordinates as one DXF: alignments, rails, break lines, structures and objects."),
 		},
 		{
-			"id": CMD_SHEETS_IMPORT_TEMPLATE, "group": SHEETS_GROUP, "tab": TAB_DRAWINGS, "label": TranslationServer.translate("Import template…"),
+			"id": CMD_SHEETS_IMPORT_TEMPLATE, "group": SHEETS_GROUP, "label": TranslationServer.translate("Import template…"),
 			"short": TranslationServer.translate("Template"), "icon": "template_import", "action": "sheets_import_template",
 			"tip": TranslationServer.translate("Import a sheet template, a drawing style or a drawing set definition from a file."),
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
-			# Integration 7: the compact (Sandbox) ribbon shows the camera toggles as icons, their names in the tooltips, so the Home row
-			# keeps inside 1280 px beside the Review tab's header.
-			"action": "camera_mode_orbit", "toggle": true, "icon_only": true,
+			"action": "camera_mode_orbit", "toggle": true,
 			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
 		},
 		{
 			"id": CMD_CAMERA_WAYSIDE, "group": &"view", "label": TranslationServer.translate("Wayside"), "short": TranslationServer.translate("Wayside"),
-			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true, "icon_only": true,
+			"icon": "camera_wayside", "action": "camera_mode_wayside", "toggle": true,
 			"tip": TranslationServer.translate("Wayside camera: a fixed observer beside the track that watches the train pass."),
 		},
 		{
-			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab"), "short": TranslationServer.translate("Cab"), "icon": "camera_cab",
-			"action": "camera_mode_cab", "toggle": true, "icon_only": true,
+			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab", "ribbon command"), "short": TranslationServer.translate("Cab", "ribbon command"), "icon": "camera_cab",
+			"action": "camera_mode_cab", "toggle": true,
 			"tip": TranslationServer.translate("Cab camera: the driver's seat in the lead car. Drag to look around; click the keys on the desk."),
 		},
 		{
 			"id": CMD_CAMERA_FRONT, "group": &"view", "label": TranslationServer.translate("In front"), "short": TranslationServer.translate("In front"), "icon": "camera_front",
-			"action": "camera_mode_front", "toggle": true, "icon_only": true,
+			"action": "camera_mode_front", "toggle": true,
 			"tip": TranslationServer.translate("In front of the train: the line ahead with nothing in the way. Drag to look around."),
 		},
 		{
@@ -582,8 +564,9 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_PREDELETE:
-			if is_instance_valid(_help) and _help.get_parent() == null:
-				_help.free()
+			for loose: Variant in [_help, _park, _view_bar]:  # each may be gone already
+				if is_instance_valid(loose) and loose.get_parent() == null:
+					loose.free()
 		NOTIFICATION_RESIZED:
 			_queue_fit()
 		NOTIFICATION_PARENTED:
@@ -592,41 +575,120 @@ func _notification(what: int) -> void:
 				parent.resized.connect(_queue_fit)
 
 
-## (Re)builds the groups from `commands`. Groups with no command are not created.
+## (Re)builds the ribbon from `commands`. What other addons brought stays.
 func build(commands: Array[Dictionary]) -> void:
-	if _help.get_parent() != null:
-		_help.get_parent().remove_child(_help)
+	_release()
 	for child in get_children():
-		child.queue_free()
+		if child != _park:
+			remove_child(child)
+			child.free()
+	var brought: Array = _holders.values() + [_help]
+	for holder: Control in _holders.values():
+		brought.append_array((holder.call(&"ribbon_controls") as Dictionary).values())
+	for child in _park.get_children():
+		if not brought.has(child):
+			_park.remove_child(child)
+			child.free()
+	if _park.get_parent() == null:
+		_park.name = "Parked"
+		_park.visible = false
+		add_child(_park)
+	if _help.get_parent() == null:
+		_park.add_child(_help)
 	_buttons.clear()
-	_captions.clear()
-	_separators.clear()
+	_controls.clear()
 	_tab_buttons.clear()
 	_tab_rows.clear()
-	_variant_picker = null
-	_checks_group = null
-	_family_slot = null
-	_tab_menu = null
-	_file_more = null
-	_file_import_pack = null
-	_overflowed.clear()
+	_more.clear()
+	_header_parts.clear()
 	_switched_off.clear()
 	_commands = commands
-	for entry: Dictionary in _added_groups.values():
-		var added: Control = entry["control"]
-		if added.get_parent() != null:
-			added.get_parent().remove_child(added)
+	for command in commands:
+		var made := _build_button(command)
+		_buttons[command["id"]] = made
+		_controls[command["id"]] = made
+		_park.add_child(made)
+	_controls[&"app.help"] = _help
+	_build_own_groups()
+	for holder: Control in _holders.values():
+		_controls.merge(holder.call(&"ribbon_controls"), true)
 
-	var layout := BoxContainer.new()
-	layout.name = "Layout"
-	layout.vertical = true
-	_layout = layout
-	layout.add_theme_constant_override(&"separation", 2)
-	add_child(layout)
-	_tab_bar = HBoxContainer.new()
-	_tab_bar.name = "Tabs"
-	_tab_bar.add_theme_constant_override(&"separation", 4)
-	layout.add_child(_tab_bar)
+	_layout = BoxContainer.new()
+	_layout.name = "Layout"
+	_layout.vertical = true
+	_layout.add_theme_constant_override(&"separation", 0)
+	add_child(_layout)
+	_build_header()
+	_line_margin = MarginContainer.new()
+	_line_margin.name = "Commands"
+	_layout.add_child(_line_margin)
+	_line = HBoxContainer.new()
+	_line.add_theme_constant_override(&"separation", 0)
+	_line_margin.add_child(_line)
+	for tab in TAB_ORDER:
+		var row := HBoxContainer.new()
+		row.name = "Row_" + String(tab)
+		row.add_theme_constant_override(&"separation", 1)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_line.add_child(row)
+		_tab_rows[tab] = row
+	_end = HBoxContainer.new()
+	_end.name = "End"
+	_end.add_theme_constant_override(&"separation", 1)
+	_line.add_child(_end)
+	_arrange()
+	_apply_compact()
+	set_project_open(_project_open)
+
+
+## The controls the ribbon makes itself (T-182, T-190): the variant switcher and the checks. They take no keyboard focus, as the ribbon's
+## buttons do not (T-162).
+func _build_own_groups() -> void:
+	_variant_picker = VariantPicker.create()
+	_variant_picker.manage_requested.connect(variants_requested.emit)
+	_park.add_child(_variant_picker)
+	for control: Control in [_variant_picker.dropdown(), _variant_picker.manage_button()]:
+		control.focus_mode = Control.FOCUS_NONE
+	_controls[&"variant.choose"] = _variant_picker.dropdown()
+	_controls[&"variant.manage"] = _variant_picker.manage_button()
+	_checks_group = ChecksGroup.new()
+	_park.add_child(_checks_group)
+	_checks_group.run_button().icon = load_icon("check")
+	_checks_group.count_button().icon = load_icon("issues")
+	_controls.merge(_checks_group.ribbon_controls())
+
+
+## The header (T-347): Builder's sign and name, the tabs, the project's name, Undo and Redo.
+func _build_header() -> void:
+	_header = PanelContainer.new()
+	_header.name = "Header"
+	_header.theme_type_variation = &"HeaderBar"
+	_layout.add_child(_header)
+	var bar := HBoxContainer.new()
+	bar.name = "Tabs"
+	bar.add_theme_constant_override(&"separation", 2)
+	_header.add_child(bar)
+	var sign_of_app := TextureRect.new()
+	sign_of_app.name = "Logo"
+	sign_of_app.texture = LOGO
+	sign_of_app.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sign_of_app.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sign_of_app.custom_minimum_size = Vector2(LOGO_PX, LOGO_PX)
+	bar.add_child(sign_of_app)
+	var close := Control.new()
+	close.custom_minimum_size.x = 4.0
+	bar.add_child(close)
+	var strong := Label.new()
+	strong.text = "COYPU"
+	strong.theme_type_variation = &"AppName"
+	bar.add_child(strong)
+	var app := Label.new()
+	app.text = "Builder"
+	app.theme_type_variation = &"AppNameLight"
+	bar.add_child(app)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 14.0
+	bar.add_child(gap)
 	_tab_menu = MenuButton.new()
 	_tab_menu.name = "TabMenu"
 	# As the tab headers it stands for, the menu takes no keyboard focus: the focus moves only between the shell's regions (T-162).
@@ -634,121 +696,222 @@ func build(commands: Array[Dictionary]) -> void:
 	_tab_menu.theme_type_variation = &"RibbonButton"
 	_tab_menu.tooltip_text = tr("The ribbon's tabs")
 	_tab_menu.get_popup().id_pressed.connect(_on_tab_menu_pressed)
-	_tab_bar.add_child(_tab_menu)
-
+	bar.add_child(_tab_menu)
 	for tab in TAB_ORDER:
-		if _tab_has_commands(tab, commands) or _tab_has_commands(CONTROL_TABS.get(tab, &""), commands):
-			_add_tab(tab, layout)
-
-	_tab_bar.add_child(_help)
-
-	for group in GROUP_ORDER:
-		var members: Array[Dictionary] = []
-		for command in commands:
-			if command["group"] == group:
-				members.append(command)
-		var tab: StringName = CONTROL_GROUPS.get(group, &"") if members.is_empty() else _tab_of_members(members)
-		if not _tab_rows.has(tab):
+		var header := Button.new()
+		header.name = "Tab_" + String(tab)
+		header.text = tab_title(tab)
+		header.toggle_mode = true
+		header.button_group = _tab_group
+		header.theme_type_variation = &"RibbonTab"
+		# Like every ribbon command, a tab header takes no keyboard focus: the focus moves only between the shell's regions (T-162).
+		header.focus_mode = Control.FOCUS_NONE
+		header.pressed.connect(_on_tab_pressed.bind(tab))
+		bar.add_child(header)
+		_tab_buttons[tab] = header
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(space)
+	_project_name = Label.new()
+	_project_name.name = "ProjectName"
+	_project_name.theme_type_variation = &"MutedLabel"
+	_project_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_project_name.custom_minimum_size.x = PROJECT_NAME_PX
+	_project_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_project_name.mouse_filter = Control.MOUSE_FILTER_PASS
+	bar.add_child(_project_name)
+	var after := Control.new()
+	after.custom_minimum_size.x = 8.0
+	bar.add_child(after)
+	_header_parts.assign([sign_of_app, close, strong, app, gap, space, _project_name, after])
+	for id: StringName in [CMD_UNDO, CMD_REDO]:
+		if not _buttons.has(id):
 			continue
+		var step: Button = _buttons[id]
+		step.reparent(bar, false)
+		step.theme_type_variation = &"HeaderButton"
+		step.text = ""
+		step.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		step.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_header_parts.append(step)
+
+
+## Takes every command out of its row, back to where it is parked.
+func _release() -> void:
+	if _park.get_parent() == null:
+		return
+	for id: StringName in _controls:
+		var control: Control = _controls[id]
+		if not is_instance_valid(control) or not control.has_meta(PLACED):
+			continue
+		control.remove_meta(PLACED)
+		if control.get_parent() != null:
+			control.get_parent().remove_child(control)
+		_park.add_child(control)
+
+
+## Puts every command where [RibbonRows] says.
+## What stood here goes at once: no press leads here, so none of it is in use.
+func _arrange() -> void:
+	_release()
+	_more.clear()
+	for row: HBoxContainer in _tab_rows.values():
+		for child in row.get_children():
+			row.remove_child(child)
+			child.free()
+	var found := RibbonRows.tabs()
+	for tab in TAB_ORDER:
 		var row: HBoxContainer = _tab_rows[tab]
+		for group: Array in found[tab]:
+			var divided := row.get_child_count() == 0
+			for entry: Variant in group:
+				var slot := _slot_of(entry)
+				if slot == null:
+					continue
+				if not divided:
+					row.add_child(VSeparator.new())
+					divided = true
+				row.add_child(slot)
 		if row.get_child_count() > 0:
-			var divider := VSeparator.new()
-			row.add_child(divider)
-			_separators.append(divider)
-		if group == JUNCTION_FAMILY_GROUP:
-			row.add_child(_build_family_group(members))
-		else:
-			row.add_child(_build_group(group, members) if not members.is_empty() else _build_control_group(group))
-	for group: StringName in _added_groups:
-		_insert_added(group)
+			var more := _new_menu(tr("More"), MORE_ICON, tr("The commands this row has no room for at this width."))
+			more.name = "More"
+			more.visible = false
+			row.add_child(more)
+			_more[tab] = more
+	for id in RibbonRows.END:
+		if _controls.has(id):
+			_place(_controls[id], _end)
+	if _buttons.has(CMD_VIEW_MODE):
+		_fill_view_bar()
 	_fill_tab_menu()
 	_set_active_tab(_active_tab)
+
+
+## The place of one entry of [RibbonRows] in a row, or null when none of its commands is there.
+func _slot_of(entry: Variant) -> HBoxContainer:
+	var slot := HBoxContainer.new()
+	slot.add_theme_constant_override(&"separation", 0)
+	var held: Array[Dictionary] = []
+	if not entry is Dictionary:
+		if _controls.has(entry):
+			_place(_controls[entry], slot)
+			held.append({"source": _controls[entry]})
+	elif entry.has("copy"):
+		if _buttons.has(entry["copy"]):
+			slot.add_child(RibbonCopy.new(_buttons[entry["copy"]]))
+			held.append({"source": _buttons[entry["copy"]]})
+	elif entry.has("front"):
+		if _controls.has(entry["front"]):
+			_place(_controls[entry["front"]], slot)
+			held.append({"source": _controls[entry["front"]]})
+			var rest := _menu_entries(entry["more"])
+			if not rest.is_empty():
+				var arrow := _new_menu("", "", tr("More of this command"))
+				arrow.name = "Arrow"
+				arrow.theme_type_variation = &"RibbonArrow"
+				arrow.entries = rest
+				slot.add_child(arrow)
+				held.append_array(rest)
+	else:
+		var about: Dictionary = RibbonRows.menus()[entry["menu"]]
+		held = _menu_entries(entry["of"])
+		if not held.is_empty():
+			var picture := String(about["icon"])
+			var menu := _new_menu(about["title"], picture, about["tip"])
+			menu.name = "Menu_" + String(entry["menu"])
+			menu.entries = held
+			menu.follows = entry["menu"] != &"snap"
+			if picture.is_empty():
+				menu.icon = held[0]["source"].icon
+			slot.add_child(menu)
+	if held.is_empty():
+		slot.free()
+		return null
+	slot.set_meta(&"entries", held)
+	return slot
+
+
+## The entries of a [RibbonMenu] for a list of [RibbonRows], without the commands that are not there.
+func _menu_entries(list: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for item: Variant in list:
+		if item is Dictionary and item.has("heading"):
+			if not out.is_empty():
+				out.append(item)
+		elif item is Dictionary:
+			if _controls.has(item["options"]):
+				var choice: OptionButton = _controls[item["options"]]
+				out.append({"source": choice, "keep": Callable(choice, &"is_of_kinds").bind(item["kinds"]) if item.has("kinds") else Callable()})
+		elif _controls.has(item):
+			out.append({"source": _controls[item]})
+	while not out.is_empty() and out.back().has("heading"):
+		out.pop_back()
+	return out
+
+
+func _new_menu(title: String, icon_name: String, tip: String) -> RibbonMenu:
+	var menu := RibbonMenu.new()
+	menu.text = title + MENU_MARK if not title.is_empty() else MENU_MARK.strip_edges()
+	menu.icon = load_icon(icon_name)
+	menu.tooltip_text = tr("%s\n%s") % [title, tip] if not title.is_empty() else tip
+	menu.allowed = is_allowed
+	menu.set_meta(&"title", title)
+	return menu
+
+
+func _place(control: Control, parent: Control) -> void:
+	if control.get_parent() != null:
+		control.get_parent().remove_child(control)
+	parent.add_child(control)
+	control.set_meta(PLACED, true)
+
+
+## The cameras side by side and the menu of the view (T-347). The shell puts this bar over the 3D view.
+func view_bar() -> HBoxContainer:
+	return _view_bar
+
+
+func _fill_view_bar() -> void:
+	for child in _view_bar.get_children():
+		if not child.has_meta(PLACED):
+			_view_bar.remove_child(child)
+			child.free()
+	_view_bar.name = "ViewBar"
+	_view_bar.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_view_bar.add_theme_constant_override(&"separation", 8)
+	var row := HBoxContainer.new()
+	row.name = "Cameras"
+	row.add_theme_constant_override(&"separation", -1)
+	_view_bar.add_child(row)
+	for id: StringName in [CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_FRONT]:
+		if _buttons.has(id):
+			_place(_buttons[id], row)
+			(_buttons[id] as Button).theme_type_variation = &"SegmentButton"
+			(_buttons[id] as Button).icon = null
+	_place(_buttons[CMD_VIEW_MODE], _view_bar)
+	(_buttons[CMD_VIEW_MODE] as MenuButton).theme_type_variation = &"SegmentButton"
+	(_buttons[CMD_VIEW_MODE] as MenuButton).flat = false
+	(_buttons[CMD_VIEW_MODE] as MenuButton).icon = null
+
+
+## Adds the commands another addon brings: `holder.ribbon_controls()` gives them by id, and [RibbonRows] says where each stands. The ribbon
+## keeps `holder` out of sight; it still owns what its commands do.
+func add_group(group: StringName, holder: Control) -> void:
+	_holders[group] = holder
+	if holder.get_parent() != null:
+		holder.get_parent().remove_child(holder)
+	_park.add_child(holder)
+	if _layout == null:
+		return
+	_controls.merge(holder.call(&"ribbon_controls"), true)
+	_arrange()
 	_apply_compact()
 	set_project_open(_project_open)
 
 
-## Adds a group another addon builds (T-198: the Systems group): `control` sits in `tab`'s row at the group's place in
-## [constant GROUP_ORDER], with its caption. A control with `set_compact(bool)` follows the compact style. A rebuild keeps it; a tab the
-## ribbon does not hold keeps it parked until a rebuild brings the tab. A group the tab already shows with commands of its own (T-237:
-## Enter VR in the View group) takes the control at the end of its command row, under its one caption.
-func add_group(group: StringName, tab: StringName, control: Control) -> void:
-	_added_groups[group] = {"tab": tab, "control": control}
-	_insert_added(group)
-	_fill_tab_menu()
-	_apply_compact()
-	if PROJECT_GROUPS.has(group):
-		_apply_group_open(group)
-
-
-## The control another addon added as `group`, or null.
+## What another addon added as `group`, or null.
 func added_group(group: StringName) -> Control:
-	var entry: Dictionary = _added_groups.get(group, {})
-	return entry.get("control")
-
-
-func _insert_added(group: StringName) -> void:
-	var entry: Dictionary = _added_groups[group]
-	var row: HBoxContainer = _tab_rows.get(entry["tab"])
-	if row == null:
-		return
-	for child: Node in row.get_children():
-		if child.has_meta(&"group") and child.get_meta(&"group") == group and child.has_node(^"Commands"):
-			child.get_node(^"Commands").add_child(entry["control"] as Control)
-			return
-	var column := _group_column(group)
-	column.add_child(entry["control"] as Control)
-	_add_caption(column, group)
-	var at := row.get_child_count()
-	for child: Node in row.get_children():
-		if child.has_meta(&"group") and GROUP_ORDER.find(child.get_meta(&"group")) > GROUP_ORDER.find(group):
-			at = child.get_index()
-			break
-	if at == row.get_child_count():
-		if at > 0:
-			row.add_child(_added_divider())
-		row.add_child(column)
-	else:
-		row.add_child(column)
-		row.move_child(column, at)
-		var divider := _added_divider()
-		row.add_child(divider)
-		row.move_child(divider, at + 1)
-
-
-func _added_divider() -> VSeparator:
-	var divider := VSeparator.new()
-	_separators.append(divider)
-	return divider
-
-
-## A tab of the ribbon (ribbon.gd, T-174 round 2): Home holds the groups of the commands the shell shipped before, Construct
-## the alignment design, Review the checks, Model the placement tools (T-193), Animate the computed runs (T-170 B2). Only the active
-## tab's row is shown; a command keeps its id on any tab.
-func _tab_has_commands(tab: StringName, commands: Array[Dictionary]) -> bool:
-	for command in commands:
-		if _tab_of_command(command) == tab:
-			return true
-	return false
-
-
-func _add_tab(tab: StringName, layout: BoxContainer) -> void:
-	var header := Button.new()
-	header.name = "Tab_" + String(tab)
-	header.text = tab_title(tab)
-	header.toggle_mode = true
-	header.button_group = _tab_group
-	# Like every ribbon command, a tab header takes no keyboard focus: the focus moves only between the shell's regions (T-162).
-	header.focus_mode = Control.FOCUS_NONE
-	header.tooltip_text = tab_title(tab)
-	header.pressed.connect(_on_tab_pressed.bind(tab))
-	_tab_bar.add_child(header)
-	_tab_buttons[tab] = header
-
-	var row := HBoxContainer.new()
-	row.name = "Groups" if tab == TAB_HOME else "Groups_" + String(tab)
-	row.add_theme_constant_override(&"separation", 6)
-	layout.add_child(row)
-	_tab_rows[tab] = row
+	return _holders.get(group)
 
 
 func _on_tab_pressed(tab: StringName) -> void:
@@ -757,7 +920,7 @@ func _on_tab_pressed(tab: StringName) -> void:
 
 ## Shows the tab `tab` and hides the others. A tab the ribbon does not hold leaves the active tab as it is.
 func set_active_tab(tab: StringName) -> void:
-	if _tab_rows.has(tab):
+	if tab_ids().has(tab):
 		_set_active_tab(tab)
 
 
@@ -765,7 +928,7 @@ func active_tab() -> StringName:
 	return _active_tab
 
 
-## The tabs the ribbon holds, in order. A tab with no command and no group is not in it.
+## The tabs the ribbon holds, in order. A tab with no command is not in it.
 func tab_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for tab in TAB_ORDER:
@@ -778,50 +941,71 @@ func tab_button(tab: StringName) -> Button:
 	return _tab_buttons.get(tab)
 
 
-## The tab that holds the command `id`, or &"" for a command the ribbon does not hold.
+## The tab where the command `id` has its place, or &"" for a command the ribbon does not hold and for those over the 3D view.
 func tab_of(id: StringName) -> StringName:
-	for command in _commands:
-		if command["id"] == id:
-			return _tab_of_command(command)
-	return &""
+	return RibbonRows.tab_of(id) if _controls.has(id) else &""
+
+
+## The control the user sees for `control`, a command of the ribbon: itself, the menu that holds it, or "More ▾". Null while its tab is not
+## the open one.
+func stand_in(control: Control) -> Control:
+	if control == null or control.is_visible_in_tree():
+		return control
+	var row: HBoxContainer = _tab_rows.get(_active_tab)
+	if row == null:
+		return null
+	for menu: Node in row.find_children("*", "RibbonMenu", true, false):
+		if (menu as RibbonMenu).is_visible_in_tree() and (menu as RibbonMenu).holds(control):
+			return menu
+	return null
+
+
+## Where a menu that belongs to the command `id` opens: at the control that stands for it, else at the ribbon.
+func anchor_of(id: StringName) -> Control:
+	var shown := stand_in(button(id))
+	return shown if shown != null else self as Control
+
+
+## Whether a menu of the ribbon or of the view is open: it holds the keyboard as a dialog does.
+func has_open_menu() -> bool:
+	for root: Node in [self, _view_bar]:
+		for found: Node in root.find_children("*", "MenuButton", true, false):
+			if (found as MenuButton).get_popup().visible:
+				return true
+	return false
 
 
 static func tab_title(tab: StringName) -> String:
 	match tab:
 		TAB_CONSTRUCT:
-			return TranslationServer.translate("Construct")
+			return TranslationServer.translate("Track and junctions")
 		TAB_REVIEW:
 			return TranslationServer.translate("Review")
 		TAB_MODEL:
 			return TranslationServer.translate("Model")
-		TAB_EQUIP:
-			return TranslationServer.translate("Equip")
-		TAB_JUNCTIONS:
-			return TranslationServer.translate("Junctions", "ribbon tab")
 		TAB_ANIMATE:
-			return TranslationServer.translate("Animate")
+			return TranslationServer.translate("Run", "ribbon tab")
 		TAB_DRAWINGS:
 			return TranslationServer.translate("Drawings")
 		_:
-			return TranslationServer.translate("Home")
-
-
-static func _tab_of_command(command: Dictionary) -> StringName:
-	return command.get("tab", TAB_HOME)
-
-
-func _tab_of_members(members: Array[Dictionary]) -> StringName:
-	return _tab_of_command(members[0])
+			return TranslationServer.translate("Project", "ribbon tab")
 
 
 func _set_active_tab(tab: StringName) -> void:
-	if not _tab_rows.has(tab):
-		tab = _first_tab()
+	var held := tab_ids()
+	if not held.has(tab):
+		tab = held[0] if not held.is_empty() else TAB_HOME
 	_active_tab = tab
 	for id: StringName in _tab_rows:
 		(_tab_rows[id] as Control).visible = id == tab
-		(_tab_buttons[id] as Button).set_pressed_no_signal(id == tab)
+		var header: Button = _tab_buttons[id]
+		header.set_pressed_no_signal(id == tab)
+		if id == tab:
+			header.add_theme_font_override(&"font", CoypuLook.font(true))
+		else:
+			header.remove_theme_font_override(&"font")
 	_sync_tab_menu()
+	fit_row()
 
 
 ## The compact ribbon's tab menu (T-188, contract 9): one radio item per tab, in order, its metadata the tab's id.
@@ -871,35 +1055,40 @@ func tab_menu() -> MenuButton:
 	return _tab_menu
 
 
-## The Help menu at the end of the tab headers (T-323).
+## The Help menu, the last command of the tab Project (T-323).
 func help_menu() -> HelpMenu:
 	return _help
 
 
-func _first_tab() -> StringName:
-	for id in tab_ids():
-		return id
-	return TAB_HOME
-
-
+## The button of a command, of another addon's too; it is parked out of sight while the command stands in a menu ([method stand_in]).
 func button(id: StringName) -> Button:
-	return _buttons.get(id)
+	return _controls.get(id) as Button
 
 
-## The variant switcher on the Construct tab (T-182), or null when the ribbon holds no Construct tab.
+## The menu `name` of [method RibbonRows.menus] as it stands in its row, or null.
+func menu(name_of_menu: StringName) -> RibbonMenu:
+	return _line.find_child("Menu_" + String(name_of_menu), true, false) as RibbonMenu if _line != null else null
+
+
+## The "More ▾" of the open tab.
+func more_button() -> RibbonMenu:
+	return _more.get(_active_tab)
+
+
+## Shows the name of the open project in the header.
+func set_project_name(text: String) -> void:
+	_project_name.text = text
+	_project_name.tooltip_text = text
+
+
+## The variant switcher (T-182), whose choices the menu Variants ▾ lists.
 func variant_picker() -> VariantPicker:
 	return _variant_picker
 
 
-## The Checks group on the Construct tab (T-190), or null when the ribbon holds no Construct tab.
+## The controls of the checks (T-190).
 func checks_group() -> ChecksGroup:
 	return _checks_group
-
-
-## The slot of the Junctions tab's family picker (T-188): the Junctions addon adds its picker here. Null when the ribbon holds no
-## Junctions tab.
-func family_slot() -> HBoxContainer:
-	return _family_slot
 
 
 ## Enables or disables the button of one command (T-188: a junction tool is enabled only for a family of its kind).
@@ -916,13 +1105,20 @@ func set_project_open(open: bool) -> void:
 	_project_open = open
 	for id: StringName in _buttons:
 		_apply_enabled(id)
-	for group: StringName in PROJECT_GROUPS:
-		_apply_group_open(group)
-	_fill_file_more()
+	for row: HBoxContainer in _tab_rows.values():
+		for slot: Control in row.get_children():
+			if slot.has_meta(&"entries"):
+				_apply_slot_open(slot)
+	_queue_fit()
 
 
 func is_project_open() -> bool:
 	return _project_open
+
+
+## Whether `control`, a command of the ribbon, may be used now: with a project always, else only those that work without one.
+func is_allowed(control: Control) -> bool:
+	return _project_open or WITHOUT_PROJECT.any(func(id: StringName) -> bool: return _controls.get(id) == control)
 
 
 static func no_project_text() -> String:
@@ -938,50 +1134,27 @@ func _apply_enabled(id: StringName) -> void:
 	var tip := String(command_button.get_meta(&"tip", command_button.tooltip_text))
 	command_button.set_meta(&"tip", tip)
 	command_button.tooltip_text = tr("%s\n%s") % [tip, no_project_text()] if waits else tip
-	if id == CMD_IMPORT_PACK and _file_import_pack != null and is_instance_valid(_file_import_pack):
-		_file_import_pack.disabled = command_button.disabled
-		_file_import_pack.tooltip_text = command_button.tooltip_text
 
 
-## A group of controls takes no press and no focus without a project; each control keeps its own state for when there is one.
-func _apply_group_open(group: StringName) -> void:
-	for row: Node in _tab_rows.values():
-		var column := row.get_node_or_null(NodePath(_group_node_name(group))) as Control
-		if column == null:
-			continue
-		column.modulate.a = 1.0 if _project_open else NO_PROJECT_ALPHA
-		column.mouse_filter = Control.MOUSE_FILTER_PASS if _project_open else Control.MOUSE_FILTER_STOP
-		column.tooltip_text = "" if _project_open else no_project_text()
-		for child: Node in column.get_children():
-			if child is Control:
-				var state := Control.MOUSE_BEHAVIOR_INHERITED if _project_open else Control.MOUSE_BEHAVIOR_DISABLED
-				(child as Control).mouse_behavior_recursive = state
-				(child as Control).focus_behavior_recursive = (
-					Control.FOCUS_BEHAVIOR_INHERITED if _project_open else Control.FOCUS_BEHAVIOR_DISABLED
-				)
+## What another addon brings takes no press without a project, and a menu none when nothing in it can be used; each control keeps its own
+## state for when there is a project.
+func _apply_slot_open(slot: Control) -> void:
+	for control: Control in slot.get_children():
+		if control is RibbonMenu:
+			var menu := control as RibbonMenu
+			menu.disabled = not menu.sources().any(is_allowed)
+			var tip := String(menu.get_meta(&"tip", menu.tooltip_text))
+			menu.set_meta(&"tip", tip)
+			menu.tooltip_text = tr("%s\n%s") % [tip, no_project_text()] if menu.disabled else tip
+		elif not _buttons.values().has(control) and not control is RibbonCopy:
+			var open := is_allowed(control)
+			control.modulate.a = 1.0 if open else NO_PROJECT_ALPHA
+			control.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED if open else Control.MOUSE_BEHAVIOR_DISABLED
+	slot.tooltip_text = "" if _project_open else no_project_text()
 
 
 func is_command_enabled(id: StringName) -> bool:
-	return _buttons.has(id) and not (_buttons[id] as Button).disabled
-
-
-## The tab that holds the group `group`, or &"" for a group the ribbon does not hold.
-func tab_of_group(group: StringName) -> StringName:
-	for tab: StringName in _tab_rows:
-		if (_tab_rows[tab] as Node).has_node(NodePath(_group_node_name(group))):
-			return tab
-	return &""
-
-
-## The groups of the tab `tab`, in the order the row shows them.
-func groups_of(tab: StringName) -> Array[StringName]:
-	var found: Array[StringName] = []
-	if not _tab_rows.has(tab):
-		return found
-	for child: Node in (_tab_rows[tab] as Node).get_children():
-		if child.has_meta(&"group"):
-			found.append(child.get_meta(&"group"))
-	return found
+	return button(id) != null and not button(id).disabled
 
 
 ## The command whose input action `event` presses, or &"" (T-162). The buttons carry no Godot [Shortcut]: [UiShell] matches the key
@@ -1040,6 +1213,8 @@ func relabel(id: StringName, label: String, tip: String) -> void:
 func set_checked(id: StringName, on: bool) -> void:
 	if _buttons.has(id):
 		(_buttons[id] as Button).set_pressed_no_signal(on)
+	if id == CMD_SOURCE_BOUNDARIES:
+		_sync_view_checks()
 
 
 ## Whether a check command is shown as on.
@@ -1055,76 +1230,11 @@ func set_compact(compact: bool) -> void:
 
 func set_icon_size(px: int) -> void:
 	_icon_px = px
-	for id: StringName in _buttons:
-		(_buttons[id] as Button).add_theme_constant_override(&"icon_max_width", px)
-	for extra: Button in [_file_more, _file_import_pack]:
-		if extra != null and is_instance_valid(extra):
-			extra.add_theme_constant_override(&"icon_max_width", px)
+	_dress()
 
 
 func is_compact() -> bool:
 	return _compact
-
-
-func _build_group(group: StringName, members: Array[Dictionary]) -> Control:
-	var column := _group_column(group)
-	var row := HBoxContainer.new()
-	row.name = "Commands"
-	row.add_theme_constant_override(&"separation", 2)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(row)
-
-	for command in members:
-		var command_button := _build_button(command)
-		row.add_child(command_button)
-		_buttons[command["id"]] = command_button
-	if group == FILE_GROUP:
-		_add_file_overflow(row)
-
-	_add_caption(column, group)
-	return column
-
-
-## The File group's own Import pack… button and its "More ▾" menu (T-264).
-func _add_file_overflow(row: HBoxContainer) -> void:
-	for command in _commands:
-		if command["id"] == CMD_IMPORT_PACK:
-			_file_import_pack = _build_button(command)
-			_file_import_pack.name = "file_import_pack_file"
-			_file_import_pack.text = _text_of(command, false)
-			_file_import_pack.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_file_import_pack.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			row.add_child(_file_import_pack)
-	_file_more = MenuButton.new()
-	_file_more.name = "FileMore"
-	_file_more.theme_type_variation = &"RibbonButton"
-	_file_more.focus_mode = Control.FOCUS_NONE
-	_file_more.text = tr("More") + MENU_MARK
-	# T-268 (F368): an icon over its text, as its neighbours have, so the button lines up with them.
-	_file_more.icon = load_icon(FILE_MORE_ICON)
-	_file_more.add_theme_constant_override(&"icon_max_width", _icon_px)
-	_file_more.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_file_more.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	_file_more.tooltip_text = tr("More File commands\nThe File commands the ribbon has no room for at this width.")
-	_file_more.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_file_more.visible = false
-	_file_more.get_popup().id_pressed.connect(_on_file_more_pressed)
-	row.add_child(_file_more)
-
-
-## The File group's "More ▾" menu button, or null before the ribbon is built.
-func file_more_button() -> MenuButton:
-	return _file_more
-
-
-## The File group's own Import pack… button (the Model tab keeps [method button]'s), or null.
-func file_import_pack_button() -> Button:
-	return _file_import_pack
-
-
-## The File commands the "More ▾" menu holds, in its order.
-func file_overflow() -> Array[StringName]:
-	return _overflowed.duplicate()
 
 
 ## The width the ribbon may take: its parent's, else the window's.
@@ -1139,191 +1249,66 @@ func _queue_fit() -> void:
 	if _fit_queued:
 		return
 	_fit_queued = true
-	fit_file_group.call_deferred()
+	fit_row.call_deferred()
 
 
-## Moves the File commands that do not fit [method available_width] into the "More ▾" menu, and back as the width allows (T-264). The
-## compact (Sandbox) ribbon shows every File command as an icon and has no menu.
-func fit_file_group() -> void:
+## Makes the open tab fit [method available_width] (T-264, T-347): first what stands at the right end takes its short form, then the last
+## entries of the row leave for "More ▾", and all come back as the width allows.
+func fit_row() -> void:
 	_fit_queued = false
-	_fit_added_groups()
-	if _file_more == null or not is_instance_valid(_file_more):
+	var row: HBoxContainer = _tab_rows.get(_active_tab)
+	var more: RibbonMenu = _more.get(_active_tab)
+	if row == null or more == null or not is_inside_tree():
 		return
-	var home: HBoxContainer = _tab_rows.get(TAB_HOME)
-	var file_buttons: Array[Button] = []
-	for id: StringName in FILE_OVERFLOW:
-		var shown := _file_button(id)
-		if shown != null:
-			shown.visible = true
-			file_buttons.append(shown)
-	if _file_import_pack != null:
-		_file_import_pack.visible = not _compact
-	for id: StringName in NOT_IN_COMPACT:
-		if _buttons.has(id):
-			(_buttons[id] as Button).visible = not _compact
-	_overflowed.clear()
-	_file_more.visible = false
-	if not _compact and home != null:
-		var limit := available_width() - FIT_SPARE_PX
-		for id: StringName in FILE_OVERFLOW:
-			if _row_width(home) <= limit:
-				break
-			var leaving := _file_button(id)
-			if leaving == null:
-				continue
-			leaving.visible = false
-			_overflowed.append(id)
-			_file_more.visible = true
-	_fill_file_more()
+	var slots: Array[Control] = []
+	for child: Control in row.get_children():
+		if child.has_meta(&"entries"):
+			child.visible = true
+			slots.append(child)
+	more.visible = false
+	more.entries = []
+	var limit := available_width() - (2.0 * COMPACT_SPARE_PX if _compact else 0.0)
+	for narrow: bool in [false, true]:
+		for holder: Control in _holders.values():
+			if holder.has_method(&"set_narrow"):
+				holder.call(&"set_narrow", narrow or _compact)
+		if _row_width() <= limit:
+			break
+	while _row_width() > limit and slots.size() > 1:
+		var leaving: Control = slots.pop_back()
+		leaving.visible = false
+		more.visible = true
+		var list: Array[Dictionary] = []
+		list.assign(leaving.get_meta(&"entries"))
+		if not more.entries.is_empty():
+			list.append({"heading": ""})
+		list.append_array(more.entries)
+		more.entries = list
+	var last_shown := false
+	for index in range(row.get_child_count() - 1, -1, -1):
+		var child := row.get_child(index) as Control
+		if child is VSeparator:
+			child.visible = last_shown
+		else:
+			last_shown = last_shown or child.visible
+	more.disabled = not more.sources().any(is_allowed)
 
 
-## T-282: the groups other addons add (`set_compact(bool)`) show their menu in the labelled ribbon too where their tab's row does not fit
-## [method available_width], the one added last first, and their buttons again as the width allows. The Home tab has its "More ▾" menu.
-func _fit_added_groups() -> void:
-	if _compact:
-		return
-	var limit := available_width() - FIT_SPARE_PX
-	var groups := _added_groups.values()
-	groups.reverse()
-	for tab: StringName in _tab_rows:
-		var own := groups.filter(func(entry: Dictionary) -> bool:
-			return entry["tab"] == tab and (entry["control"] as Control).has_method(&"set_compact"))
-		if tab == TAB_HOME or own.is_empty():
-			continue
-		for entry: Dictionary in own:
-			(entry["control"] as Control).call(&"set_compact", false)
-		for entry: Dictionary in own:
-			if _row_width(_tab_rows[tab]) <= limit:
-				break
-			(entry["control"] as Control).call(&"set_compact", true)
+## The commands of the open tab that are in "More ▾", as their controls.
+func overflow() -> Array[Control]:
+	return more_button().sources() if more_button() != null else [] as Array[Control]
 
 
-func _file_button(id: StringName) -> Button:
-	return _file_import_pack if id == CMD_IMPORT_PACK else _buttons.get(id) as Button
+## The least width of the ribbon with the open tab.
+func _row_width() -> float:
+	return get_combined_minimum_size().x
 
 
-## The ribbon's least width with `row` as its tab: the row or the tab strip, whichever is wider, inside the ribbon's panel.
-func _row_width(row: Control) -> float:
-	var tabs := _tab_bar.get_combined_minimum_size().x if _tab_bar != null else 0.0
-	var panel := get_theme_stylebox(&"panel")
-	var margins := panel.get_minimum_size().x if panel != null else 0.0
-	return maxf(row.get_combined_minimum_size().x, tabs) + margins
-
-
-func _fill_file_more() -> void:
-	if _file_more == null:
-		return
-	var popup := _file_more.get_popup()
-	popup.clear()
-	for index in _overflowed.size():
-		var id := _overflowed[index]
-		var command := _command_of(id)
-		popup.add_icon_item(load_icon(command.get("icon", "")), String(command.get("label", id)), index)
-		popup.set_item_icon_max_width(index, _icon_px)
-		popup.set_item_tooltip(index, String(command.get("tip", "")))
-		var source := _buttons.get(id) as Button
-		popup.set_item_disabled(index, source != null and source.disabled)
-
-
-func _command_of(id: StringName) -> Dictionary:
-	for command in _commands:
-		if command["id"] == id:
-			return command
-	return {}
-
-
-func _on_file_more_pressed(index: int) -> void:
-	if index >= 0 and index < _overflowed.size():
-		command_invoked.emit(_overflowed[index])
-
-
-## The Variant group: the variant switcher, centred in the row's height. Like the ribbon's buttons, its dropdown and its "Variants…"
-## take no keyboard focus (T-162): the focus moves only between the shell's regions.
-func _build_variant_group() -> Control:
-	var column := _group_column(VARIANT_GROUP)
-	var picker := VariantPicker.create()
-	picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
-	picker.manage_requested.connect(variants_requested.emit)
-	picker.ready.connect(_unfocus_picker.bind(picker), CONNECT_ONE_SHOT)
-	column.add_child(picker)
-	_variant_picker = picker
-	_add_caption(column, VARIANT_GROUP)
-	return column
-
-
-## A group that holds a control (T-182, T-190): the variant switcher or the checks' controls.
-func _build_control_group(group: StringName) -> Control:
-	if group == CHECKS_GROUP:
-		return _build_checks_group()
-	return _build_variant_group()
-
-
-## The Checks group (T-190): its controls take no keyboard focus, as the ribbon's buttons do not (T-162).
-func _build_checks_group() -> Control:
-	var column := _group_column(CHECKS_GROUP)
-	_checks_group = ChecksGroup.new()
-	_checks_group.set_compact(_compact)
-	column.add_child(_checks_group)
-	_add_caption(column, CHECKS_GROUP)
-	return column
-
-
-## The Family group (T-188): the slot the Junctions addon puts its family picker in, at a fixed width, and Import family… beside it.
-func _build_family_group(members: Array[Dictionary]) -> Control:
-	var column := _group_column(JUNCTION_FAMILY_GROUP)
-	var row := HBoxContainer.new()
-	row.name = "Commands"
-	row.add_theme_constant_override(&"separation", 2)
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(row)
-	_family_slot = HBoxContainer.new()
-	_family_slot.name = "FamilySlot"
-	_family_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
-	_family_slot.custom_minimum_size.x = FAMILY_SLOT_COMPACT_PX if _compact else FAMILY_SLOT_PX
-	row.add_child(_family_slot)
-	for command in members:
-		var command_button := _build_button(command)
-		row.add_child(command_button)
-		_buttons[command["id"]] = command_button
-	_add_caption(column, JUNCTION_FAMILY_GROUP)
-	return column
-
-
-func _unfocus_picker(picker: VariantPicker) -> void:
-	picker.dropdown().focus_mode = Control.FOCUS_NONE
-	picker.manage_button().focus_mode = Control.FOCUS_NONE
-
-
-func _group_column(group: StringName) -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.name = _group_node_name(group)
-	column.set_meta(&"group", group)
-	column.add_theme_constant_override(&"separation", 0)
-	return column
-
-
-static func _group_node_name(group: StringName) -> String:
-	return String(group).capitalize() + "Group"
-
-
-func _add_caption(column: VBoxContainer, group: StringName) -> void:
-	var caption := Label.new()
-	caption.name = "Caption"
-	caption.text = group_titles().get(group, String(group).capitalize())
-	caption.theme_type_variation = &"GroupCaption"
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(caption)
-	_captions.append(caption)
-
-
-## The text a command's button shows: the view's current mode for the Mode menu, else its full or short label. A button that
-## opens a menu the shell owns (the IFC menu) carries the menu mark, as the Mode and Systems menus do.
+## The text a command's button shows: its full or its short label, and for the menu of the view also the mode when it is not the usual one.
 func _text_of(command: Dictionary, short: bool) -> String:
 	if command.get("menu", false):
-		return view_mode_label(_view_mode) + MENU_MARK
-	var text: String = command["short"] if short else command["label"]
-	return text + MENU_MARK if command.get("opens_menu", false) else text
+		return (tr("View") if _view_mode == ViewState.REALISTIC else tr("View: %s") % view_mode_label(_view_mode)) + MENU_MARK
+	return command["short"] if short else command["label"]
 
 
 ## The name of a [ViewState] mode as the Mode menu and its button show it.
@@ -1338,30 +1323,6 @@ static func view_mode_label(mode: StringName) -> String:
 		ViewState.CHECKS:
 			return TranslationServer.translate("Checks")
 	return TranslationServer.translate("Realistic")
-
-
-static func group_titles() -> Dictionary:
-	return {
-		FILE_GROUP: TranslationServer.translate("File"), &"import": TranslationServer.translate("Import", "ribbon group"), &"corridor": TranslationServer.translate("Corridor"),
-		ALIGNMENT_GROUP: TranslationServer.translate("Alignment"), STRUCTURES_GROUP: TranslationServer.translate("Structures"),
-		SECTIONS_GROUP: TranslationServer.translate("Sections"),
-		VARIANT_GROUP: TranslationServer.translate("Variant"),
-		RUNS_GROUP: TranslationServer.translate("Runs", "ribbon group"),
-		OUTPUT_GROUP: TranslationServer.translate("Output", "ribbon group"),
-		CHECKS_GROUP: TranslationServer.translate("Checks"),
-		REVIEW_TOPICS_GROUP: TranslationServer.translate("Topics", "ribbon group"),
-		QUANTITIES_GROUP: TranslationServer.translate("Quantities", "ribbon group"),
-		MEASURE_GROUP: TranslationServer.translate("Measure"),
-		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
-		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
-		CABLES_GROUP: TranslationServer.translate("Cables"),
-		DRAINAGE_GROUP: TranslationServer.translate("Drainage"),
-		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
-		SHEETS_GROUP: TranslationServer.translate("Sheets", "ribbon group"),
-		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),
-		TOPOLOGY_GROUP: TranslationServer.translate("Network"),
-		&"view": TranslationServer.translate("View"), &"app": TranslationServer.translate("Application"),
-	}
 
 
 static func quantity_labels() -> Dictionary:
@@ -1402,6 +1363,8 @@ func _check_view_items(popup: PopupMenu) -> void:
 			popup.set_item_checked(index, _show_overlays)
 		elif value == GROUND_GRID_ITEM:
 			popup.set_item_checked(index, Session.view().ground_grid())
+		elif value == CMD_SOURCE_BOUNDARIES:
+			popup.set_item_checked(index, is_checked(CMD_SOURCE_BOUNDARIES))
 		else:
 			popup.set_item_checked(index, value == _view_mode or value == _view_quantity or value == _view_scale or value == _look)
 
@@ -1426,22 +1389,6 @@ func close_view_mode_menu() -> void:
 		popup.hide()
 
 
-## Gives the Mode button one width: that of its widest label, of all four modes (T-144 A, review item 5). The labels are measured with
-## the button's own font, icon and padding, so the neighbouring buttons do not move when the mode changes.
-func _fit_view_mode_button() -> void:
-	var menu := _buttons.get(CMD_VIEW_MODE) as MenuButton
-	if menu == null:
-		return
-	menu.custom_minimum_size.x = 0.0
-	var shown := menu.text
-	var widest := 0.0
-	for mode in ViewState.MODES:
-		menu.text = view_mode_label(mode) + MENU_MARK
-		widest = maxf(widest, menu.get_combined_minimum_size().x)
-	menu.text = shown
-	menu.custom_minimum_size.x = widest
-
-
 ## The Mode menu: the mode radio items, a separator, the Diagnostics quantity and scale radio groups (T-144 C), with a separator between
 ## the two groups. Each radio item's id is its item index, and its metadata is the value it chooses.
 func _fill_view_mode_menu(menu: MenuButton) -> void:
@@ -1463,6 +1410,9 @@ func _fill_view_mode_menu(menu: MenuButton) -> void:
 	popup.set_item_metadata(index, OVERLAYS_ITEM)
 	popup.add_check_item(TranslationServer.translate("Show ground grid"), index + 1)
 	popup.set_item_metadata(index + 1, GROUND_GRID_ITEM)
+	popup.add_check_item(TranslationServer.translate("Source boundaries"), index + 2)
+	popup.set_item_metadata(index + 2, CMD_SOURCE_BOUNDARIES)
+	popup.set_item_tooltip(index + 2, TranslationServer.translate("Tint each terrain source (ČÚZK DMR 5G, Copernicus, imported files) and draw its edges on the imagery."))
 	popup.id_pressed.connect(_on_view_menu_pressed)
 	_check_view_items(popup)
 
@@ -1502,6 +1452,8 @@ func _on_view_menu_pressed(id: int) -> void:
 		overlays_chosen.emit(not _show_overlays)
 	elif value == GROUND_GRID_ITEM:
 		ground_grid_chosen.emit(not Session.view().ground_grid())
+	elif value == CMD_SOURCE_BOUNDARIES:
+		RibbonMenu.press(button(CMD_SOURCE_BOUNDARIES))
 	elif LOOK_ITEMS.has(value):
 		look_chosen.emit(value)
 	elif QUANTITY_ITEMS.has(value):
@@ -1522,7 +1474,7 @@ func _build_button(command: Dictionary) -> Button:
 	command_button.set_meta(&"command", command["id"])
 
 	var action: String = command.get("action", "")
-	var key_text := shortcut_text(action)
+	var key_text: String = command.get("keys", shortcut_text(action))
 	var tip: String = command.get("tip", "")
 	var heading: String = command.get("full", command["label"])
 	command_button.tooltip_text = tr("%s%s\n%s") % [heading, tr("  (%s)") % key_text if not key_text.is_empty() else "", tip]
@@ -1537,6 +1489,10 @@ func _build_button(command: Dictionary) -> Button:
 		command_button.toggled.connect(_on_checked.bind(command["id"]))
 	else:
 		command_button.pressed.connect(_on_pressed.bind(command["id"]))
+	if command["id"] == CMD_SELECT:
+		command_button.toggle_mode = true
+	# In a menu a command always has its name, also where its button is an icon alone, and one that tells it from its neighbours.
+	command_button.set_meta(&"title", String(command.get("in_menu", command["label"])))
 	# A command a later task brings is shown disabled, and its tooltip says so.
 	if bool(command.get("disabled", false)):
 		_switched_off[command["id"]] = true
@@ -1545,6 +1501,9 @@ func _build_button(command: Dictionary) -> Button:
 
 
 func _on_pressed(id: StringName) -> void:
+	if id == CMD_SELECT:
+		end_tools()
+		return
 	command_invoked.emit(id)
 
 
@@ -1565,46 +1524,84 @@ func set_group_enabled(group: StringName, enabled: bool) -> void:
 			set_command_enabled(command["id"], enabled)
 
 
+## Ends the tool that is on, as the start of another does, and what has no such rule as a second press of its command does.
+func end_tools() -> void:
+	EventBus.tool_started.emit(self)
+	for id in TOOLS:
+		var tool_button := button(id)
+		if tool_button != null and tool_button.button_pressed:
+			RibbonMenu.press(tool_button)
+	_show_select()
+
+
+## Select is on while no tool is (T-347).
+func _process(_delta: float) -> void:
+	_show_select()
+
+
+func _show_select() -> void:
+	var select: Button = _buttons.get(CMD_SELECT)
+	if select == null:
+		return
+	var free := not TOOLS.any(func(id: StringName) -> bool: return button(id) != null and button(id).button_pressed)
+	if select.button_pressed != free:
+		select.set_pressed_no_signal(free)
+
+
+## The compact (Sandbox) ribbon is one row: the tab headers sit left of the commands, so the floating ribbon is no taller than before the
+## tabs, and the windows placed under it keep their room (T-174 round 3). It shows its tab headers as one menu (T-188, contract 9).
 func _apply_compact() -> void:
-	# The compact (Sandbox) ribbon is one row: the tab headers sit left of the commands, so the floating ribbon is no taller than before the
-	# tabs, and the windows placed under it keep their room (T-174 round 3).
-	if _layout != null:
-		_layout.vertical = not _compact
-		_layout.add_theme_constant_override(&"separation", 0 if _compact else 2)
-		_tab_bar.add_theme_constant_override(&"separation", 0 if _compact else 4)
-		var held := tab_ids()
-		for tab: StringName in _tab_buttons:
-			var header: Button = _tab_buttons[tab]
-			header.theme_type_variation = &"RibbonButton" if _compact else &""
-			# The compact ribbon shows its tab headers as one menu (T-188, contract 9); the labelled ribbon keeps its tab strip.
-			header.visible = not _compact and held.has(tab)
-		if _tab_menu != null:
-			_tab_menu.visible = _compact
-			_fit_tab_menu()
-		_help.set_compact(_compact)
-	if _family_slot != null:
-		_family_slot.custom_minimum_size.x = FAMILY_SLOT_COMPACT_PX if _compact else FAMILY_SLOT_PX
-	for caption in _captions:
-		caption.visible = not _compact
-	if _checks_group != null:
-		_checks_group.set_compact(_compact)
-	for entry: Dictionary in _added_groups.values():
-		var added: Control = entry["control"]
-		if added.has_method(&"set_compact"):
-			added.call(&"set_compact", _compact)
-	for divider in _separators:
-		divider.visible = true
+	if _layout == null:
+		return
+	_layout.vertical = not _compact
+	_header.theme_type_variation = &"HeaderBarCompact" if _compact else &"HeaderBar"
+	for part in _header_parts:
+		part.visible = not _compact
+	var held := tab_ids()
+	for tab: StringName in _tab_buttons:
+		(_tab_buttons[tab] as Button).visible = not _compact and held.has(tab)
+	_tab_menu.visible = _compact
+	_line_margin.theme_type_variation = &"" if _compact else &"RibbonLine"
 	for command in _commands:
-		var command_button: Button = _buttons.get(command["id"])
-		if command_button == null:
+		if [CMD_UNDO, CMD_REDO].has(command["id"]):
 			continue
-		if _compact:
-			command_button.text = "" if command.get("icon_only", false) else _text_of(command, true)
-			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if command.get("icon_only", false) else HORIZONTAL_ALIGNMENT_LEFT
-			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-		else:
-			command_button.text = _text_of(command, false)
-			command_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			command_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	_fit_view_mode_button()
-	fit_file_group()
+		(_buttons[command["id"]] as Button).text = "" if _compact and command.get("icon_only", false) else _text_of(command, _compact)
+	_dress()
+	_fit_tab_menu()
+	_fit_tab_headers()
+	fit_row()
+
+
+## Each header keeps the width of its name in the strong letters of the open tab, so the others do not move when the tab changes.
+func _fit_tab_headers() -> void:
+	for tab: StringName in _tab_buttons:
+		var header: Button = _tab_buttons[tab]
+		var strong := CoypuLook.font(true).get_string_size(header.text, HORIZONTAL_ALIGNMENT_LEFT, -1, header.get_theme_font_size(&"font_size")).x
+		header.custom_minimum_size.x = ceilf(strong + header.get_theme_stylebox(&"normal").get_minimum_size().x)
+
+
+## One look for every command, whoever brought it: the icon over the name, or beside it in the compact ribbon.
+func _dress() -> void:
+	for tab: StringName in _tab_rows:
+		for found: Node in (_tab_rows[tab] as Node).find_children("*", "Button", true, false):
+			_dress_button(found as Button)
+	if _end != null:
+		for found: Node in _end.get_children():
+			_dress_button(found as Button)
+
+
+func _dress_button(control: Button) -> void:
+	control.add_theme_constant_override(&"icon_max_width", _icon_px)
+	control.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var beside := _compact and not control.text.is_empty()
+	control.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if beside else HORIZONTAL_ALIGNMENT_CENTER
+	control.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if _compact else VERTICAL_ALIGNMENT_TOP
+	if control.theme_type_variation == &"RibbonArrow":
+		control.icon = null if _compact else _blank(_icon_px)
+
+
+## A picture of nothing, which puts the arrow of a split button on the line of the names.
+static func _blank(px: int) -> Texture2D:
+	var nothing := ImageTexture.create_from_image(Image.create_empty(1, px, false, Image.FORMAT_RGBA8))
+	nothing.set_size_override(Vector2i(1, px))
+	return nothing

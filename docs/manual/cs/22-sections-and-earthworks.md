@@ -10,7 +10,7 @@ a kubatury výkopů a násypů.
 Builder obsahuje vymyšlené ukázkové řezy pro železnici, tramvaj a trolejbus. Jejich rozměry jsou zaokrouhlené a
 nepocházejí z žádné normy ani předpisu; než se na kubatury spolehnete, nastavte je podle svých pravidel.
 
-Příkazy jsou ve skupině **Řezy** na kartě **Návrh** (Construct) pásu karet:
+Příkazy jsou na konci karty **Osa a výhybky** (Track and junctions) pásu karet:
 
 | Příkaz | Co dělá |
 |---|---|
@@ -259,7 +259,7 @@ kladné) a výšky nad temenem kolejnice, v metrech. Kontrola průjezdného prů
 balíček pravidel. **Importovat průřez…** vytvoří takový průřez z nakresleného obrysu:
 
 1. Aktivujte balíček pravidel pro druh dopravy návrhu (viz [Kontroly](17-checks.md)).
-2. Na kartě **Kontrola** (Review) otevřete ve skupině **Kontroly** seznam balíčků pravidel a zvolte
+2. Na kartě **Kontrola** (Review) otevřete nabídku **Pravidla ▾** a zvolte
    **Importovat průřez…**. Položka tam je, jen když je aktivní balíček pravidel.
 3. **Soubor obrysu** je výkres: DXF s obrysem jako uzavřenou křivkou LWPOLYLINE nebo POLYLINE, nebo CSV s
    dvojicemi `odsazení,výška`, jeden bod na řádek. **Zvolit…** ho vybere.

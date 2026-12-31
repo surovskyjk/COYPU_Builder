@@ -213,16 +213,15 @@ func _contrast(a: Color, b: Color) -> float:
 
 # --- the File group and its shortcuts -------------------------------------------------------------------------
 
-func test_the_file_group_comes_first_in_both_presets() -> void:
+func test_the_file_commands_come_first_in_both_presets() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
 	ribbon.set_project_open(true)
-	var row := ribbon.find_child("Groups", true, false)
-	assert_object(row).is_not_null()
 	for preset in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
 		await get_tree().process_frame
-		assert_str((row.get_child(0) as Node).name).is_equal("FileGroup")
+		assert_str(String(ribbon.tab_ids()[0])).is_equal(String(Ribbon.TAB_HOME))
+		assert_bool(ribbon.button(Ribbon.CMD_FILE_NEW).is_visible_in_tree()).is_true()
 		for id in [Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 				Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT]:
 			var button := ribbon.button(id)

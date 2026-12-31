@@ -8,10 +8,11 @@ etapami a vlastnostmi. Soubor zkontroluje bez připojení k síti, takže víte,
 Trasy ze souboru IFC 4.3 umí také načíst jako trasy, ze kterých lze navrhovat, a cizí model IFC ukáže v pohledu
 jako okolí.
 
-## Skupina IFC
+## Nabídka IFC
 
-Karta pásu karet **Model** má za skupinou **Přichycení** skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se čtyřmi příkazy:
+Nabídka **IFC ▾** je na konci karty **Model**. Má čtyři příkazy, které jsou také na kartě **Projekt**: exporty v nabídce
+**Export ▾** a import vedle **Importovat…**.
+
 
 - **Exportovat IFC…** otevře dialog exportu.
 - **Exportovat glTF…** zapíše 3D model pro prohlížeč nebo jiný 3D program (viz [Export glTF](#export-gltf)).

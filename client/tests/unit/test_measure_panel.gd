@@ -149,7 +149,7 @@ func test_results_stay_until_cleared_and_copy_as_text() -> void:
 	assert_str(panel.all_text()).is_empty()
 
 
-func test_the_review_tab_holds_measure_and_m_invokes_it() -> void:
+func test_the_ribbon_holds_measure_and_m_invokes_it() -> void:
 	var host := Control.new()
 	host.size = Vector2(1600.0, 900.0)
 	add_child(host)
@@ -159,7 +159,7 @@ func test_the_review_tab_holds_measure_and_m_invokes_it() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ribbon := shell.ribbon()
-	assert_str(String(ribbon.tab_of(Ribbon.CMD_MEASURE))).is_equal(String(Ribbon.TAB_REVIEW))
+	assert_str(String(ribbon.tab_of(Ribbon.CMD_MEASURE))).is_equal(String(Ribbon.TAB_MODEL))
 	assert_object(ribbon.button(Ribbon.CMD_MEASURE).icon).is_not_null()
 	ribbon.set_project_open(true)
 	var key := InputEventKey.new()

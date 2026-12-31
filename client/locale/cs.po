@@ -1672,7 +1672,7 @@ msgid "Add a parameter of the assembly, which its parts can pass down by its nam
 msgstr "Přidá parametr sestavy, který její díly mohou převzít podle názvu."
 
 msgid "Add a place label"
-msgstr "Přidat štítek místa"
+msgstr "Přidat popisek místa"
 
 msgid "Add a point"
 msgstr "Přidat bod"
@@ -1723,7 +1723,7 @@ msgid "Add keyframe"
 msgstr "Přidat klíčový snímek"
 
 msgid "Add label: click the place. On a track the label follows the design, with Alt it stays on the ground. Esc ends."
-msgstr "Přidání štítku: klikněte na místo. Na koleji štítek sleduje návrh, s klávesou Alt zůstane na terénu. Esc ukončí."
+msgstr "Přidání popisku: klikněte na místo. Na koleji popisek sleduje návrh, s klávesou Alt zůstane na terénu. Esc ukončí."
 
 msgid "Add parallel track…"
 msgstr "Přidat souběžnou kolej…"
@@ -1974,9 +1974,6 @@ msgstr "Úhel"
 msgid "Angle of a level crossing"
 msgstr "Úhel křížení přejezdu"
 
-msgid "Animate"
-msgstr "Animace"
-
 msgid "Another folder"
 msgstr "Jiná složka"
 
@@ -1993,7 +1990,7 @@ msgid "Any"
 msgstr "Libovolné"
 
 msgid "Any label"
-msgstr "Štítek"
+msgstr "Popisek"
 
 msgid "Any status"
 msgstr "Stav"
@@ -2003,9 +2000,6 @@ msgstr "Kdekoli"
 
 msgid "Anywhere keeps the object where it is placed. Along a track keeps its station and offset, so it follows the track."
 msgstr "Kdekoli nechá objekt tam, kam ho umístíte. Podél koleje zachová jeho staničení a odsazení, takže kolej sleduje."
-
-msgid "Application"
-msgstr "Aplikace"
 
 msgid "Apply"
 msgstr "Použít"
@@ -2793,9 +2787,6 @@ msgstr "Typ kabelu"
 msgid "Cables"
 msgstr "Kabely"
 
-msgid "Cables\nDraw cable routes, connect objects to a cabinet, and show the wiring scheme."
-msgstr "Kabely\nNakreslete kabelové trasy, připojte objekty k rozvaděči a ukažte schéma zapojení."
-
 msgid "Cables laid: %s"
 msgstr "Uložené kabely: %s"
 
@@ -3219,6 +3210,9 @@ msgstr "Vyberte začátek ze šablony a šablonu jménem tram, která má polom�
 msgid "Choose the track first."
 msgstr "Nejdřív vyberte kolej."
 
+msgid "Choose the variant you edit, or create, compare and delete variants and stages."
+msgstr "Vyberte variantu, ve které pracujete, nebo varianty a etapy založte, porovnejte a smažte."
+
 msgid "Choose the vehicles, tiers, pattern and directions of the archive's scenario matrix"
 msgstr "Zvolit vozidla, stupně, vzor a směry podle scénářů archivu"
 
@@ -3326,6 +3320,9 @@ msgstr "Klikněte na druhý bod výkresu, nebo stiskněte Enter a výkres se jen
 
 msgid "Click an issue in the list: under it you read what is wrong and by how much. [Go to] flies to the place."
 msgstr "Klikněte v seznamu na vadu: pod ním si přečtete, co je špatně a o kolik. [Go to] vás na to místo přenese."
+
+msgid "Click an object to select it. Ends the tool that is on, as Esc does."
+msgstr "Kliknutím vyberete objekt. Ukončí zapnutý nástroj, stejně jako Esc."
 
 msgid "Click at least three corners of the area."
 msgstr "Klikněte alespoň na tři rohy plochy."
@@ -3543,8 +3540,8 @@ msgstr "Vypočítat jízdy"
 msgid "Compute runs failed: %s"
 msgstr "Výpočet jízd se nezdařil: %s"
 
-msgid "Compute runs on the Animate tab, or open a COYPU run, to play a train here"
-msgstr "Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Animace, nebo otevřete jízdu COYPU"
+msgid "Compute runs on the Run tab, or open a COYPU run, to play a train here"
+msgstr "Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Jízda, nebo otevřete jízdu COYPU"
 
 msgid "Compute speeds"
 msgstr "Vypočítat rychlosti"
@@ -3621,17 +3618,14 @@ msgstr "Připojte brýle do portu USB 3 počítače a jejich Wi-Fi nechte zapnut
 msgid "Connect the headset to a USB 3 port of the PC."
 msgstr "Připojte brýle do portu USB 3 počítače."
 
-msgid "Connect the headset to this computer, start its streaming if it is wireless, and switch it on. The button beside [VR] helps you get it ready. Without a headset you can stop here and come back later."
-msgstr "Zapněte brýle a připojte je k počítači, u bezdrátových spusťte přenos obrazu. S přípravou vám pomůže tlačítko vedle [VR]. Bez brýlí můžete tady skončit a vrátit se později."
+msgid "Connect the headset to this computer, start its streaming if it is wireless, and switch it on. [Connect a headset…] in the menu [Help] helps you get it ready. Without a headset you can stop here and come back later."
+msgstr "Zapněte brýle a připojte je k počítači, u bezdrátových spusťte přenos obrazu. S přípravou vám pomůže [Connect a headset…] v nabídce [Help]. Bez brýlí můžete tady skončit a vrátit se později."
 
 msgid "Connected:"
 msgstr "Připojení:"
 
 msgid "Connect…"
 msgstr "Připojit…"
-
-msgid "Construct"
-msgstr "Návrh"
 
 msgid "Construction stages"
 msgstr "Etapy výstavby"
@@ -3809,6 +3803,9 @@ msgstr "Vytvoří projekt, ke kterému budou importovaná data patřit"
 
 msgid "Create, rename, compare and delete the project's variants."
 msgstr "Vytvořit, přejmenovat, porovnat a smazat varianty projektu."
+
+msgid "Create, rename, order and delete the project's construction stages."
+msgstr "Založte, přejmenujte, seřaďte a smažte stavební etapy projektu."
 
 msgid "Create, rename, reorder and delete the construction stages."
 msgstr "Vytvořit, přejmenovat, přeřadit a smazat etapy výstavby."
@@ -4009,7 +4006,7 @@ msgid "Delete junction"
 msgstr "Smazat spojení"
 
 msgid "Delete label"
-msgstr "Smazat štítek"
+msgstr "Smazat popisek"
 
 msgid "Delete line %s with its trips? An undo brings it back."
 msgstr "Smazat linku %s i s jejími spoji? Příkaz Zpět ji vrátí."
@@ -4416,9 +4413,6 @@ msgstr "Trativod 150"
 msgid "Drainage"
 msgstr "Odvodnění"
 
-msgid "Drainage\nDraw pipes, drains, ditches and manholes, or take the ditches of a corridor."
-msgstr "Odvodnění\nKreslí trubky, trativody, příkopy a šachty, nebo převezme příkopy koridoru."
-
 msgid "Drainage gradient"
 msgstr "Sklon odvodnění"
 
@@ -4467,11 +4461,17 @@ msgstr "Nakreslí nový návrh: klikejte na jeho body ve 3D pohledu, dvojklikem 
 msgid "Draw a pipe, a drain, a ditch or a channel in the direction of flow. The points snap to tracks, manholes and ditch ends. Enter finishes."
 msgstr "Nakreslí trubku, trativod, příkop nebo žlab ve směru toku. Body se přichytí ke kolejím, šachtám a koncům příkopů. Enter kreslení dokončí."
 
+msgid "Draw cable routes, connect objects to a cabinet, and show the wiring scheme."
+msgstr "Nakreslete kabelové trasy, připojte objekty ke skříni a zobrazte schéma zapojení."
+
 msgid "Draw design"
-msgstr "Nakreslit návrh"
+msgstr "Nakreslit osu"
 
 msgid "Draw drainage"
 msgstr "Kreslit odvodnění"
+
+msgid "Draw pipes, drains, ditches and manholes, or take the ditches of a corridor."
+msgstr "Nakreslete potrubí, trativody, příkopy a šachty, nebo převezměte příkopy koridoru."
 
 msgid "Draw route"
 msgstr "Nakreslit trasu"
@@ -4645,7 +4645,7 @@ msgid "Edit assembly…"
 msgstr "Upravit sestavu…"
 
 msgid "Edit design"
-msgstr "Upravit návrh"
+msgstr "Upravit osu"
 
 msgid "Edit its values"
 msgstr "Upravit hodnoty"
@@ -4749,6 +4749,9 @@ msgstr "Technický vzhled"
 msgid "Enter VR"
 msgstr "Vstoupit do VR"
 
+msgid "Enter VR…"
+msgstr "Vstoupit do VR…"
+
 msgid "Enter a box whose minimum is below its maximum"
 msgstr "Zadejte obdélník, jehož minimum je menší než maximum"
 
@@ -4829,9 +4832,6 @@ msgstr "Obálka"
 
 msgid "Envelope written: %s (%s) | %s km² | %s"
 msgstr "Obálka je zapsána: %s (%s) | %s km² | %s"
-
-msgid "Equip"
-msgstr "Vybavení"
 
 msgid "Equipment"
 msgstr "Vybavení"
@@ -4995,6 +4995,9 @@ msgstr "Exportovat protokol…"
 msgid "Export report…\nWrite the quantities and the estimate to a CSV file or an Excel workbook."
 msgstr "Exportovat sestavu…\nZapíše výměry a rozpočet do souboru CSV nebo do sešitu Excelu."
 
+msgid "Export report…\nWrite the quantities and the estimate to a file."
+msgstr "Exportovat výkaz…\nZapíše výměry a rozpočet do souboru."
+
 msgid "Export the check report"
 msgstr "Exportovat protokol o kontrolách"
 
@@ -5072,9 +5075,6 @@ msgstr "Sklon v tomto místě"
 
 msgid "Falls to (1 right, −1 left)"
 msgstr "Klesá k (1 vpravo, −1 vlevo)"
-
-msgid "Family"
-msgstr "Rodina"
 
 msgid "Family: %s"
 msgstr "Rodina: %s"
@@ -5892,9 +5892,6 @@ msgstr "Podržet: posun modelu"
 msgid "Hold: recentre"
 msgstr "Podržet: vycentrovat"
 
-msgid "Home"
-msgstr "Domů"
-
 msgid "Horizontal"
 msgstr "Směrové poměry"
 
@@ -5932,7 +5929,7 @@ msgid "How far this end lies above the invert of its manhole."
 msgstr "O kolik leží tento konec výš než dno jeho šachty."
 
 msgid "How high the label's leader ends above its place."
-msgstr "Jak vysoko nad místem končí odkazová čára štítku."
+msgstr "Jak vysoko nad místem končí odkazová čára popisku."
 
 msgid "How large the points are drawn. A larger size closes the gaps of a surface, a smaller one shows its edges."
 msgstr "Jak velké se body kreslí. Větší body zaplní mezery v ploše, menší ukážou její hrany."
@@ -5982,14 +5979,11 @@ msgstr "Způsob otáčení"
 msgid "IFC"
 msgstr "IFC"
 
-msgid "IFC 4.3 ▸"
-msgstr "IFC 4.3 ▸"
-
 msgid "IFC file"
 msgstr "Soubor IFC"
 
-msgid "IFC is the format in which building programs exchange models. Press [IFC] and choose [Export IFC…]."
-msgstr "IFC je formát, ve kterém si stavební programy předávají modely. Stiskněte [IFC] a vyberte [Export IFC…]."
+msgid "IFC is the format in which building programs exchange models. On the tab [Model] open the menu [IFC] and choose [Export IFC…]."
+msgstr "IFC je formát, ve kterém si stavební programy předávají modely. Na kartě [Model] otevřete nabídku [IFC] a vyberte [Export IFC…]."
 
 msgid "IFC model"
 msgstr "Model IFC"
@@ -6351,6 +6345,12 @@ msgstr "Pochází z online služby. Projekt uchovává dotaz a jiný počítač 
 msgid "It could not be deleted."
 msgstr "Smazání se nepodařilo."
 
+msgid "It is in the menu of the arrow."
+msgstr "Je v nabídce pod šipkou."
+
+msgid "It is in the menu “%s”."
+msgstr "Je v nabídce „%s“."
+
 msgid "It is in the named folder “%s”: %s. Others see it once they set that folder on their computer, in Settings."
 msgstr "Leží v pojmenované složce „%s“: %s. Ostatní jej uvidí, jakmile tuto složku nastaví ve svém počítači v okně Nastavení."
 
@@ -6595,19 +6595,19 @@ msgid "LAS point cloud"
 msgstr "Mračno bodů LAS"
 
 msgid "Label"
-msgstr "Štítek"
+msgstr "Popisek"
 
 msgid "Label attribute"
 msgstr "Atribut popisu"
 
 msgid "Label here"
-msgstr "Štítek zde"
+msgstr "Popisek zde"
 
 msgid "Labels"
-msgstr "Štítky"
+msgstr "Popisky"
 
 msgid "Labels, separated by commas"
-msgstr "Štítky oddělené čárkami"
+msgstr "Popisky oddělené čárkami"
 
 msgid "Lamps"
 msgstr "Svítidla"
@@ -7113,6 +7113,9 @@ msgstr "Nastaví tento ukázkový balíček jako aktivní pro: %s. Jeho hodnoty 
 msgid "Make this track an independent design: it keeps its geometry, its PIs can be dragged, and it no longer follows its reference."
 msgstr "Udělá z této koleje samostatný návrh: geometrie zůstane, její PI půjdou táhnout a přestane sledovat výchozí kolej."
 
+msgid "Makes the change again that was taken back."
+msgstr "Provede znovu změnu, která byla vrácena."
+
 msgid "Manhole"
 msgstr "Šachta"
 
@@ -7248,6 +7251,9 @@ msgstr "Měření je ukončeno."
 msgid "Measure from here"
 msgstr "Měřit odsud"
 
+msgid "Measure the active variant, show its table and export it."
+msgstr "Změřte aktivní variantu, zobrazte její tabulku a exportujte ji."
+
 msgid "Measured"
 msgstr "Měřeno"
 
@@ -7265,6 +7271,9 @@ msgstr "Pravidla měření změněna. Vrátíte je klávesami Ctrl+Z."
 
 msgid "Measuring rules…"
 msgstr "Pravidla měření…"
+
+msgid "Measuring rules…\nHow the volumes are measured."
+msgstr "Pravidla měření…\nJak se měří objemy."
 
 msgid "Medium Vegetation"
 msgstr "Střední vegetace"
@@ -7440,11 +7449,8 @@ msgstr "Upravený"
 msgid "More"
 msgstr "Další"
 
-msgid "More\nHow volumes are measured, the work breakdown structure and the report export."
-msgstr "Další\nJak se měří objemy, struktura členění prací a export výkazu."
-
-msgid "More File commands\nThe File commands the ribbon has no room for at this width."
-msgstr "Další příkazy Soubor\nPříkazy skupiny Soubor, které se při této šířce na pás karet nevejdou."
+msgid "More of this command"
+msgstr "Další možnosti příkazu"
 
 msgid "More than %s; the family's value is %s."
 msgstr "Víc než %s; hodnota rodiny je %s."
@@ -7525,7 +7531,7 @@ msgid "Name"
 msgstr "Název"
 
 msgid "Name a place in the 3D view: click it, then type its name. On a track the label follows the design. Esc ends."
-msgstr "Pojmenuje místo ve 3D pohledu: klikněte na něj a napište název. Na koleji štítek sleduje návrh. Esc ukončí."
+msgstr "Pojmenuje místo ve 3D pohledu: klikněte na něj a napište název. Na koleji popisek sleduje návrh. Esc ukončí."
 
 msgid "Name board inset"
 msgstr "Tabule s názvem od konce"
@@ -7565,9 +7571,6 @@ msgstr "Potřebuje kotvu na každém pražci."
 
 msgid "Needs an anchor on every third sleeper."
 msgstr "Potřebuje kotvu na každém třetím pražci."
-
-msgid "Network"
-msgstr "Síť"
 
 msgid "New"
 msgstr "Nový"
@@ -7689,8 +7692,8 @@ msgstr "Bez zlomových bodů: každá výměra má svůj vlastní úsek"
 msgid "No cable lies in this route yet."
 msgstr "V této trase zatím neleží žádný kabel."
 
-msgid "No cable route yet. Draw one with Draw route on the Equip tab."
-msgstr "Zatím žádná kabelová trasa. Nakreslete ji příkazem Nakreslit trasu na kartě Vybavení."
+msgid "No cable route yet. Draw one with Draw route on the Model tab."
+msgstr "Zatím žádná kabelová trasa. Nakreslete ji příkazem Nakreslit trasu na kartě Model."
 
 msgid "No changes yet. Each change to the project lists here and can be undone."
 msgstr "Zatím žádné změny. Každá změna projektu se sem zapíše a lze ji vrátit."
@@ -7896,8 +7899,8 @@ msgstr "Druhu dopravy tohoto návrhu neslouží žádná rodina stavebních obje
 msgid "No structure family serves this kind of track."
 msgstr "Tomuto druhu koleje neslouží žádná rodina stavebních objektů."
 
-msgid "No structure on this track. Place one with Structure… on the Construct tab."
-msgstr "Na této koleji není stavební objekt. Umístíte ho příkazem Stavební objekt… na kartě Návrh."
+msgid "No structure on this track. Place one with Structure… on the Model tab."
+msgstr "Na této koleji není stavební objekt. Umístíte ho příkazem Stavba… na kartě Model."
 
 msgid "No such day type. The timetable has: %s"
 msgstr "Takový typ dne tu není. Jízdní řád má: %s"
@@ -8109,6 +8112,9 @@ msgstr "Poznámka: %s"
 msgid "Notes"
 msgstr "Poznámky"
 
+msgid "Notes on the model with a view and a picture, and their exchange as BCF."
+msgstr "Poznámky k modelu s pohledem a obrázkem a jejich výměna v BCF."
+
 msgid "Notes: paragraphs on blank lines, lists on lines that start with \"- \" or \"1. \""
 msgstr "Poznámky: odstavce oddělují prázdné řádky, seznamy jsou řádky začínající „- “ nebo „1. “"
 
@@ -8130,8 +8136,8 @@ msgstr "Nic zde nepatří do žádné vrstvy."
 msgid "Nothing imported is shown, so there are no sources to list."
 msgstr "Neukazuje se nic importovaného, proto není co uvést."
 
-msgid "Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the Checks group."
-msgstr "Dokud není aktivní balíček pravidel, nic se nekontroluje. Balíčky níže jsou ukázky se smyšlenými hodnotami na vyzkoušení kontrol; rozhoduje vlastní balíček projektu. Importujte ho příkazem „Importovat balíček pravidel…“ ve skupině Kontroly."
+msgid "Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the menu Rules on the Review tab."
+msgstr "Dokud není aktivní balíček pravidel, nic se nekontroluje. Balíčky níže jsou ukázky se smyšlenými hodnotami na vyzkoušení kontrol; rozhoduje vlastní balíček projektu. Importujte ho příkazem „Importovat balíček pravidel…“ v nabídce Pravidla na kartě Kontrola."
 
 msgid "Nothing is chosen in the library yet. Press [Back] and click an item in the list."
 msgstr "V knihovně zatím není nic vybráno. Stiskněte [Back] a klikněte na položku v seznamu."
@@ -8145,8 +8151,8 @@ msgstr "V ořezu neleží žádná část těchto dat – zvětšete ořez, nebo
 msgid "Nothing to mark: no trains meet on one track, and none follows too closely."
 msgstr "Není co vyznačit: žádné vlaky se nepotkají na jedné koleji a žádný nejede příliš blízko za jiným."
 
-msgid "Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group."
-msgstr "Zatím není co ukázat. Otevřete jízdu COYPU, nebo importujte terén a snímky ze skupiny Import."
+msgid "Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab."
+msgstr "Zatím není co ukázat. Otevřete jízdu COYPU, nebo importujte terén a snímky tlačítkem Importovat… na kartě Projekt."
 
 msgid "Nothing was changed: the source is as it was."
 msgstr "Nic se nezměnilo: zdroj je, jaký byl."
@@ -8313,8 +8319,8 @@ msgstr "Online zdroj"
 msgid "Online source: %s"
 msgstr "Online zdroj: %s"
 
-msgid "Only a DXF drawing can be dropped here. Open other files from the Import group."
-msgstr "Sem lze přetáhnout jen výkres DXF. Ostatní soubory otevřete ze skupiny Import."
+msgid "Only a DXF drawing can be dropped here. Open other files with Import… on the Project tab."
+msgstr "Sem lze přetáhnout jen výkres DXF. Ostatní soubory otevřete tlačítkem Importovat… na kartě Projekt."
 
 msgid "Only a building's height can be overridden."
 msgstr "Změnit výšku lze jen u budovy."
@@ -8359,7 +8365,7 @@ msgid "Only the records along this track"
 msgstr "Jen výměry podél této koleje"
 
 msgid "Only the records with this %s; with no chip of a kind on, all of them"
-msgstr "Jen výměry s touto hodnotou (%s); není-li zapnutý žádný štítek druhu, všechny"
+msgstr "Jen výměry s touto hodnotou (%s); není-li zapnutý žádný popisek druhu, všechny"
 
 msgid "Only the right controller is seen. %s"
 msgstr "Je vidět jen pravý ovladač. %s"
@@ -8371,7 +8377,7 @@ msgid "Only this stage"
 msgstr "Jen tato etapa"
 
 msgid "Only topics with this label"
-msgstr "Jen připomínky s tímto štítkem"
+msgstr "Jen připomínky s tímto popiskem"
 
 msgid "Only topics with this status"
 msgstr "Jen připomínky v tomto stavu"
@@ -8457,8 +8463,8 @@ msgstr "Otevře složku, do které se protokol zapsal"
 msgid "Open the library"
 msgstr "Otevřete knihovnu"
 
-msgid "Open the menu beside the cameras, on the tab [Home], and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast."
-msgstr "Na kartě [Home] otevřete nabídku vedle kamer a pod nadpisem [Look] vyberte [Presentation]. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě [Engineering], která je jednoduchá a rychlá."
+msgid "Open the menu beside the cameras and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast."
+msgstr "Otevřete nabídku vedle kamer a pod nadpisem [Look] vyberte [Presentation]. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě [Engineering], která je jednoduchá a rychlá."
 
 msgid "Open the new file"
 msgstr "Otevřít nový soubor"
@@ -8548,7 +8554,7 @@ msgid "Open…"
 msgstr "Otevřít…"
 
 msgid "Orbit"
-msgstr "Orbit"
+msgstr "Volně"
 
 msgid "Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."
 msgstr "Kamera Orbit: tažením otáčíte, kolečkem přibližujete, prostředním tlačítkem posouváte."
@@ -8938,7 +8944,7 @@ msgid "Place it"
 msgstr "Umístěte ji"
 
 msgid "Place label"
-msgstr "Štítek místa"
+msgstr "Popisek místa"
 
 msgid "Place not known"
 msgstr "Umístění neznámé"
@@ -9192,14 +9198,17 @@ msgstr "Stiskněte Vyzkoušet připojení a do %s sekund si nasaďte brýle."
 msgid "Press [Add trips…]. The app offers a trip every ten minutes from 6:00 to 8:00. Press [Add], and the table fills."
 msgstr "Stiskněte [Add trips…]. Aplikace nabídne spoj každých deset minut od 6:00 do 8:00. Stiskněte [Add] a tabulka se vyplní."
 
-msgid "Press [Cab]. You see the line as the driver does."
-msgstr "Stiskněte [Cab]. Trať vidíte jako strojvedoucí."
+msgid "Press [Cab|ribbon command]. You see the line as the driver does."
+msgstr "Stiskněte [Cab|ribbon command]. Trať vidíte jako strojvedoucí."
 
 msgid "Press [Compute quantities]. The app measures the whole line: cut and fill, the slab, the rails."
 msgstr "Stiskněte [Compute quantities]. Aplikace změří celou trasu: výkopy a násypy, desku i kolejnice."
 
 msgid "Press [Draw design] and draw in the 3D view."
 msgstr "Stiskněte [Draw design] a kreslete ve 3D pohledu."
+
+msgid "Press [Enter VR…] at the right end of the ribbon: the app starts again for VR, and asks about unsaved changes first. Then put the headset on. Choose [Show me how] the first time, and [Leave VR] when you have seen enough."
+msgstr "Na pravém konci pásu karet stiskněte [Enter VR…]: aplikace se spustí znovu pro VR a předtím se zeptá na neuložené změny. Pak si nasaďte brýle. Poprvé vyberte [Show me how], a až budete chtít skončit, [Leave VR]."
 
 msgid "Press [Export…]. It writes PDF, DXF or SVG."
 msgstr "Stiskněte [Export…]. Umí zapsat PDF, DXF nebo SVG."
@@ -9221,9 +9230,6 @@ msgstr "Nejdřív stiskněte [Sheets] a dvakrát klikněte na výkres."
 
 msgid "Press [Sheets] to see the list of the sheets."
 msgstr "Seznam výkresů ukáže tlačítko [Sheets]."
-
-msgid "Press [VR] on the tab [Home]: the app starts again for VR, and asks about unsaved changes first. Then put the headset on. Choose [Show me how] the first time, and [Leave VR] when you have seen enough."
-msgstr "Na kartě [Home] stiskněte [VR]: aplikace se spustí znovu pro VR a předtím se zeptá na neuložené změny. Pak si nasaďte brýle. Poprvé vyberte [Show me how], a až budete chtít skončit, [Leave VR]."
 
 msgid "Press at the point the note is about and drag to where its text stands. Esc cancels."
 msgstr "Stiskněte v bodě, kterého se poznámka týká, a táhněte tam, kde má stát text. Esc zruší."
@@ -9497,6 +9503,9 @@ msgstr "Načteno do jízdního řádu %s. %s"
 
 msgid "Read it into the open timetable"
 msgstr "Načíst do otevřeného jízdního řádu"
+
+msgid "Read or write the points of a design as a CSV table."
+msgstr "Načtěte nebo zapište body návrhu jako tabulku CSV."
 
 msgid "Read the PIs and VPIs of a design from CSV files: a new design, or the selected design's replaced."
 msgstr "Načte PI a VPI návrhu ze souborů CSV: jako nový návrh, nebo místo bodů vybraného návrhu."
@@ -10051,7 +10060,7 @@ msgid "Run back"
 msgstr "Jízda zpět"
 
 msgid "Run checks"
-msgstr "Spustit kontroly"
+msgstr "Zkontrolovat"
 
 msgid "Run every rule whose surroundings changed again, in one undo step. Objects you moved by hand keep their place."
 msgstr "Znovu spustí všechna pravidla, jejichž okolí se změnilo, jako jeden krok zpět. Ručně posunuté objekty zůstanou na svém místě."
@@ -10280,9 +10289,6 @@ msgstr "Množství z řezu %s"
 
 msgid "Section regions"
 msgstr "Úseky řezů"
-
-msgid "Sections"
-msgstr "Řezy"
 
 msgid "See what was found"
 msgstr "Podívejte se, co se našlo"
@@ -10773,9 +10779,6 @@ msgstr "Vyhladí zubaté hrany ve 3D pohledu, například u vzdálené koleje. P
 msgid "Smooths shimmering edges further. It can blur motion."
 msgstr "Dále vyhladí mihotající se hrany. Pohyb může rozmazat."
 
-msgid "Snap"
-msgstr "Přichycení"
-
 msgid "Snap the pointer to the nearest track within 20 m."
 msgstr "Přichytí ukazatel k nejbližší koleji do 20 m."
 
@@ -11149,7 +11152,7 @@ msgid "Structures"
 msgstr "Stavební objekty"
 
 msgid "Structure…"
-msgstr "Stavební objekt…"
+msgstr "Stavba…"
 
 msgid "Style"
 msgstr "Styl"
@@ -11232,9 +11235,6 @@ msgstr "Soustava"
 msgid "Systems"
 msgstr "Systémy"
 
-msgid "Systems\nPlace catenary, platforms and their furniture, trolleybus wires, signals, level crossings, posts and signs by rule along a track."
-msgstr "Systémy\nUmístí podél koleje podle pravidla trakční vedení, nástupiště a jejich vybavení, trolejbusové vedení, návěstidla, přejezdy, sloupky a návěsti."
-
 msgid "Systems: %s"
 msgstr "Systémy: %s"
 
@@ -11285,6 +11285,9 @@ msgstr "Spustit průvodce"
 
 msgid "Take the trips out of their duty"
 msgstr "Vyjmout spoje z výkonu"
+
+msgid "Takes the last change of the project back. The tab History lists all of them."
+msgstr "Vrátí poslední změnu projektu. Všechny změny jsou na kartě Historie."
 
 msgid "Tangent length"
 msgstr "Délka tečny"
@@ -11544,9 +11547,6 @@ msgstr "Výpočet byl zastaven; zobrazený koridor zůstává, jak byl."
 msgid "The button %s, or the menu button, opens and closes this panel. Held, it brings you back to a good position."
 msgstr "Tlačítko %s nebo tlačítko nabídky otevírá a zavírá tento panel. Podržením se vrátíte na dobré místo."
 
-msgid "The button beside [Run checks] counts the issues: errors in red, warnings in amber. Press it to open the list."
-msgstr "Tlačítko vedle [Run checks] počítá vady: chyby červeně, varování oranžově. Stiskněte ho a otevře se seznam."
-
 msgid "The cab needs a run. Load a run with a trainset on the desktop first."
 msgstr "Kabina potřebuje jízdu. Nejdřív na ploše načtěte jízdu se soupravou."
 
@@ -11688,6 +11688,9 @@ msgstr "Barva hladiny DXF."
 msgid "The colours of the drawings on this sheet."
 msgstr "Barvy výkresů na tomto listu."
 
+msgid "The commands this row has no room for at this width."
+msgstr "Příkazy, které se při této šířce do řádku nevešly."
+
 msgid "The comparison with the variant the panel compares with"
 msgstr "Porovnání s variantou, se kterou porovnává panel"
 
@@ -11817,6 +11820,9 @@ msgstr "V okně je vaše trasa od začátku do konce: situace, podélný profil 
 msgid "The dialog is closed. Choose [Change from here to there…] in the small menu to open it again."
 msgstr "Okno je zavřené. Znovu ho otevřete volbou [Change from here to there…] v malé nabídce."
 
+msgid "The dialog is closed. Open the menu [IFC] on the tab [Model] and choose [Export IFC…] again."
+msgstr "Okno je zavřené. Na kartě [Model] otevřete znovu nabídku [IFC] a vyberte [Export IFC…]."
+
 msgid "The dialog is closed. Press [Catenary] to open it again."
 msgstr "Okno je zavřené. Znovu ho otevře [Catenary]."
 
@@ -11828,9 +11834,6 @@ msgstr "Okno je zavřené. Znovu ho otevře [Export…]."
 
 msgid "The dialog is closed. Press [Generate set…] to open it again."
 msgstr "Okno je zavřené. Znovu ho otevře [Generate set…]."
-
-msgid "The dialog is closed. Press [IFC] and choose [Export IFC…] again."
-msgstr "Okno je zavřené. Stiskněte znovu [IFC] a vyberte [Export IFC…]."
 
 msgid "The dialog is closed. Press [New line…] to open it again."
 msgstr "Okno je zavřené. Znovu ho otevře [New line…]."
@@ -12408,8 +12411,8 @@ msgstr "Světlo, které materiál sám vydává, 0 pro žádné."
 msgid "The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit."
 msgstr "Meze, podle kterých diagnostika obarvuje, pro druh dopravy vykreslované trasy. 0 znamená bez omezení."
 
-msgid "The line has no body yet. Press [Build corridor] on the tab [Construct] first."
-msgstr "Trasa ještě nemá těleso. Nejdřív stiskněte [Build corridor] na kartě [Construct]."
+msgid "The line has no body yet. Press [Build corridor] on the tab [Track and junctions] first."
+msgstr "Trasa ještě nemá těleso. Nejdřív stiskněte [Build corridor] na kartě [Track and junctions]."
 
 msgid "The line has no stop called %s, so nothing was pasted."
 msgstr "Linka nemá zastávku %s, takže se nic nevložilo."
@@ -12759,6 +12762,9 @@ msgstr "Preferovaná varianta"
 msgid "The price list the estimate is priced with"
 msgstr "Ceník, kterým se oceňuje rozpočet"
 
+msgid "The price list the estimate is priced with."
+msgstr "Ceník, podle kterého se oceňuje rozpočet."
+
 msgid "The priced total and the adjustments, as the program sums them"
 msgstr "Oceněný součet a přirážky, jak je sečetl program"
 
@@ -12798,14 +12804,14 @@ msgstr "Projekt zatím nemá souřadnicový systém – nejdřív importujte tra
 msgid "The project has no coordinate system. Import an alignment that defines one, then try again."
 msgstr "Projekt nemá souřadnicový systém. Importujte trasu, která ho určuje, a zkuste to znovu."
 
-msgid "The project has no culvert. Place one with Structure… on the Construct tab."
-msgstr "Projekt nemá žádný propustek. Umístíte ho příkazem Stavební objekt… na kartě Návrh."
+msgid "The project has no culvert. Place one with Structure… on the Model tab."
+msgstr "Projekt nemá žádný propustek. Umístíte ho příkazem Stavba… na kartě Model."
 
 msgid "The project has no materials yet. Import a texture here, or the example materials with Import pack… on the Items page."
 msgstr "Projekt zatím nemá materiály. Importujte texturu tady, nebo ukázkové materiály příkazem Importovat balíček… na stránce Položky."
 
-msgid "The project has no run. Compute one first, in the Animate tab."
-msgstr "Projekt nemá žádnou jízdu. Nejdřív ji vypočítejte na kartě Animace."
+msgid "The project has no run. Compute one first, on the Run tab."
+msgstr "Projekt nemá žádnou jízdu. Nejdřív ji vypočítejte na kartě Jízda."
 
 msgid "The project has no section for this kind of line. Import a pack that has one."
 msgstr "Projekt nemá řez pro tento druh dopravy. Importujte balíček, který ho má."
@@ -12974,6 +12980,9 @@ msgstr "Balíček pravidel se nepodařilo načíst: %s"
 
 msgid "The rule pack the %s designs are checked against"
 msgstr "Balíček pravidel, podle kterého se kontrolují návrhy: %s"
+
+msgid "The rule pack the designs are checked against."
+msgstr "Balíček pravidel, podle kterého se návrhy kontrolují."
 
 msgid "The rule pack's limits contradict each other: the wire offset must exceed the stagger, and the shortest span must not exceed the longest."
 msgstr "Meze balíčku pravidel si odporují: vychýlení troleje musí být větší než klikatost a nejmenší rozpětí nesmí být větší než největší."
@@ -13203,8 +13212,8 @@ msgstr "Povrch, ke kterému sahají svahy tohoto úseku: terén, jeden zdroj ter
 msgid "The system the project's heights are in. The name goes to LandXML, IFC, the sheets and the setting-out table; no height is changed. Empty: the name that goes with the coordinate system."
 msgstr "Systém, ve kterém jsou výšky projektu. Název se zapíše do LandXML, IFC, výkresů a vytyčovací tabulky; žádná výška se nemění. Prázdné pole: název, který patří k souřadnicovému systému."
 
-msgid "The table is closed. Press [Table] on the tab [Review]."
-msgstr "Tabulka je zavřená. Stiskněte [Table] na kartě [Review]."
+msgid "The table is closed. Open the menu [Quantities] on the tab [Review] and choose [Table]."
+msgstr "Tabulka je zavřená. Na kartě [Review] otevřete nabídku [Quantities] a vyberte [Table]."
 
 msgid "The table's own heading"
 msgstr "Vlastní nadpis tabulky"
@@ -13938,6 +13947,9 @@ msgstr "Průvodce, %s: hotovo"
 msgid "Track"
 msgstr "Kolej"
 
+msgid "Track and junctions"
+msgstr "Osa a výhybky"
+
 msgid "Track category"
 msgstr "Kategorie koleje"
 
@@ -14355,6 +14367,9 @@ msgstr "VR potřebuje aplikaci spuštěnou v režimu VR. Stiskněte Vstoupit do 
 msgid "VR needs the app started in VR mode. The app closes and starts again with this project and this view, and VR begins as soon as the headset is ready.\n\nConnect the headset first, and start its streaming if it is wireless. You are asked about unsaved changes next."
 msgstr "VR potřebuje aplikaci spuštěnou v režimu VR. Aplikace se zavře a znovu spustí s tímto projektem a pohledem a VR začne, jakmile budou brýle připravené.\n\nNejdřív brýle pro VR připojte a u bezdrátových spusťte přenos obrazu. Teď se aplikace zeptá na neuložené změny."
 
+msgid "VR…"
+msgstr "VR…"
+
 msgid "Validate"
 msgstr "Zkontrolovat"
 
@@ -14365,7 +14380,7 @@ msgid "Validate the topology"
 msgstr "Zkontrolovat topologii"
 
 msgid "Validate topology"
-msgstr "Zkontrolovat topologii"
+msgstr "Ověřit napojení"
 
 msgid "Validating…"
 msgstr "Soubor se ověřuje…"
@@ -14456,6 +14471,9 @@ msgstr "Pohled odsud"
 
 msgid "View mode and look"
 msgstr "Režim zobrazení a vzhled"
+
+msgid "View: %s"
+msgstr "Zobrazení: %s"
 
 msgid "Viewpoints"
 msgstr "Uložené pohledy"
@@ -14560,7 +14578,7 @@ msgid "Water stands at {name}"
 msgstr "V místě {name} stojí voda"
 
 msgid "Wayside"
-msgstr "U trati"
+msgstr "Od trati"
 
 msgid "Wayside camera: a fixed observer beside the track that watches the train pass."
 msgstr "Kamera u trati: stojí vedle koleje a sleduje projíždějící vlak."
@@ -14609,6 +14627,9 @@ msgstr "Co barva bodů ukazuje: jejich vlastní barvu, výšku, intenzitu nebo t
 
 msgid "What the images may be used for. It goes with the project."
 msgstr "K čemu se obrázky smějí používat. Zůstává u projektu."
+
+msgid "What the pointer snaps to, and the height an object is placed at."
+msgstr "K čemu se ukazatel přichytí a v jaké výšce se objekt umístí."
 
 msgid "What the road lies on between and beside the rails."
 msgstr "Na čem vede komunikace mezi kolejnicemi a vedle nich."
@@ -14829,6 +14850,9 @@ msgstr "Členění WBS"
 msgid "Work breakdown…"
 msgstr "Členění WBS…"
 
+msgid "Work breakdown…\nThe items the quantities are sorted into."
+msgstr "Členění WBS…\nPoložky, do kterých se výměry třídí."
+
 msgid "Work in progress"
 msgstr "Rozpracováno"
 
@@ -14898,6 +14922,9 @@ msgstr "Zapíše obálku koridoru jako GeoJSON nebo Shapefile, k vyhledání map
 msgid "Write the project with its linked files as a ZIP file, a folder or one project file, to send to someone else."
 msgstr "Zapíše projekt s připojenými soubory jako soubor ZIP, složku nebo jeden soubor projektu, k odeslání někomu dalšímu."
 
+msgid "Write the project, its model, its drawings or its tables to files for other programs."
+msgstr "Zapíše projekt, jeho model, výkresy nebo tabulky do souborů pro jiné programy."
+
 msgid "Write the report to"
 msgstr "Zapsat protokol do"
 
@@ -14911,7 +14938,7 @@ msgid "Writes a copy of the project together with the files it links. Your own p
 msgstr "Zapíše kopii projektu spolu s připojenými soubory. Váš vlastní projekt se nezmění."
 
 msgid "Writes the 3D model with the colours of the app, for a viewer or another 3D program. Cables, place labels, trees and shrubs, and the imagery on the ground are never in the file."
-msgstr "Zapíše 3D model s barvami aplikace pro prohlížeč nebo jiný 3D program. Kabely, štítky míst, stromy a keře a snímky na terénu v souboru nikdy nejsou."
+msgstr "Zapíše 3D model s barvami aplikace pro prohlížeč nebo jiný 3D program. Kabely, popisky míst, stromy a keře a snímky na terénu v souboru nikdy nejsou."
 
 msgid "Writes the IFC 4.3 file of a variant: its georeferencing, its spatial structure, the alignments, the track, the structures and the placed objects. The file is then checked offline."
 msgstr "Zapíše soubor IFC 4.3 jedné varianty: umístění v souřadnicích, prostorové členění, trasy, kolej, stavební objekty a umístěné objekty. Soubor se pak ověří offline."
@@ -15053,6 +15080,9 @@ msgstr "Oddálit (Ctrl+-)."
 
 msgid "[Cross-section] shows the line cut across at one place: the rails, the slab they lie in and the ground, which the slopes meet on both sides. Press it."
 msgstr "[Cross-section] ukáže trasu v jednom místě rozříznutou napříč: kolejnice, desku, ve které leží, a terén, ke kterému po obou stranách vedou svahy. Stiskněte ho."
+
+msgid "[Issues] counts what was found. Press it to open the list: errors are red, warnings are amber."
+msgstr "[Issues] počítá, co se našlo. Stiskněte tlačítko a otevře se seznam: chyby jsou červené, varování oranžová."
 
 msgid "[Library] holds what stands along a line: lamps, signs, shelters, benches, trees. Press it."
 msgstr "[Library] obsahuje to, co podél trati stojí: lampy, návěsti, přístřešky, lavičky, stromy. Stiskněte ji."
@@ -16273,24 +16303,8 @@ msgid "None"
 msgstr "Žádný"
 
 msgctxt "compact ribbon"
-msgid "Add topic"
-msgstr "Přidat"
-
-msgctxt "compact ribbon"
-msgid "Export"
-msgstr "Export"
-
-msgctxt "compact ribbon"
-msgid "Import"
-msgstr "Import"
-
-msgctxt "compact ribbon"
-msgid "Run checks"
-msgstr "Ověřit"
-
-msgctxt "compact ribbon"
 msgid "Structure"
-msgstr "Objekt"
+msgstr "Stavba"
 
 msgctxt "cross-section"
 msgid "Fit"
@@ -16526,7 +16540,7 @@ msgstr "Poloha"
 
 msgctxt "quantities"
 msgid "Export report…"
-msgstr "Exportovat…"
+msgstr "Exportovat výkaz…"
 
 msgctxt "reference state"
 msgid "Nothing to do"
@@ -16568,45 +16582,53 @@ msgctxt "review topic type"
 msgid "Question"
 msgstr "Dotaz"
 
-msgctxt "ribbon group"
-msgid "IFC"
-msgstr "IFC"
+msgctxt "ribbon command"
+msgid "Cab"
+msgstr "Z kabiny"
 
-msgctxt "ribbon group"
-msgid "Import"
-msgstr "Import"
+msgctxt "ribbon command"
+msgid "Crossover"
+msgstr "Spojka"
 
-msgctxt "ribbon group"
-msgid "Library"
-msgstr "Knihovna"
+msgctxt "ribbon command"
+msgid "Measure"
+msgstr "Změřit"
 
-msgctxt "ribbon group"
-msgid "Output"
-msgstr "Výstup"
+msgctxt "ribbon command"
+msgid "Select"
+msgstr "Vybrat"
 
-msgctxt "ribbon group"
-msgid "Place"
-msgstr "Umístění"
+msgctxt "ribbon menu"
+msgid "Export"
+msgstr "Export"
 
-msgctxt "ribbon group"
-msgid "Quantities"
-msgstr "Výměry"
+msgctxt "ribbon menu"
+msgid "Price list"
+msgstr "Ceník"
 
-msgctxt "ribbon group"
-msgid "Runs"
-msgstr "Jízdy"
+msgctxt "ribbon menu"
+msgid "Rules"
+msgstr "Pravidla"
 
-msgctxt "ribbon group"
-msgid "Sheets"
-msgstr "Listy"
+msgctxt "ribbon menu"
+msgid "Snap"
+msgstr "Přichytit"
 
-msgctxt "ribbon group"
+msgctxt "ribbon menu"
+msgid "Table"
+msgstr "Tabulka"
+
+msgctxt "ribbon menu"
 msgid "Topics"
 msgstr "Připomínky"
 
 msgctxt "ribbon tab"
-msgid "Junctions"
-msgstr "Výhybky"
+msgid "Project"
+msgstr "Projekt"
+
+msgctxt "ribbon tab"
+msgid "Run"
+msgstr "Jízda"
 
 msgctxt "run"
 msgid "None"

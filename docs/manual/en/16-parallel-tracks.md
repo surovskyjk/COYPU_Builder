@@ -10,7 +10,7 @@ be exported like any design.
 ## Adding a parallel track
 
 Select a design, or open it in edit mode (see [Editing an alignment](12-editing-an-alignment.md)). On the
-**Construct** tab, in the Alignment group, press **Parallel track…**. The dialog asks for:
+**Track and junctions** tab, press **Parallel track…**. The dialog asks for:
 
 | Field | Meaning |
 |---|---|

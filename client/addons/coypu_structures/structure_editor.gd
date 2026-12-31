@@ -1,6 +1,6 @@
 class_name StructureEditor
 extends Node
-## The structures of the Construct tab (T-195): the Structure… command, its family menu and [StructureTool], the placed structures'
+## The structures of the Model tab (T-195): the Structure… command, its family menu and [StructureTool], the placed structures'
 ## meshes ([StructureMeshes]) and the Inspector's Structures section under a design ([StructureInspectorSection]).
 ##
 ## The rows come from `structure.list`, read again after every `document.changed`: a placement, a change, a deletion, an undo, and a

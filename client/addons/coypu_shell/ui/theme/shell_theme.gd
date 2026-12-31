@@ -56,24 +56,32 @@ func _labels() -> void:
 		[&"MutedLabel", _c.ink_soft, 0], [&"HintLabel", _c.ink_soft, CoypuTokens.SIZE_LABEL], [&"ErrorLabel", _c.error, 0],
 		[&"WarningLabel", _c.warning, 0], [&"SuccessLabel", _c.ok, 0], [&"GroupCaption", _c.ink_soft, CoypuTokens.SIZE_NOTE],
 		[&"PanelTitle", _c.ink, CoypuTokens.SIZE_TEXT], [&"StatusLabel", _c.ink_soft, CoypuTokens.SIZE_LABEL],
+		[&"AppName", _c.ink, CoypuTokens.SIZE_VALUE], [&"AppNameLight", _c.ink, CoypuTokens.SIZE_VALUE],
 	]:
 		set_type_variation(kind[0], &"Label")
 		set_color(&"font_color", kind[0], kind[1])
 		if kind[2] > 0:
 			set_font_size(&"font_size", kind[0], kind[2])
-	set_font(&"font", &"PanelTitle", CoypuLook.font(true))
+	for name: StringName in [&"PanelTitle", &"AppName"]:
+		set_font(&"font", name, CoypuLook.font(true))
 
 
 func _panels() -> void:
 	set_stylebox(&"panel", &"PanelContainer", _box(_c.surface, _c.line, [1, 1, 1, 1], [10, 8]))
 	for kind: Array in [
 		[&"DockPanel", _c.surface, _c.line_strong, [1, 1, 1, 1], [0, 0], 0], [&"DockHeader", _c.surface, _c.line, [0, 0, 0, 1], [12, 6], 0],
-		[&"RibbonBar", _c.sunken, _c.line_strong, [0, 0, 0, 1], [8, 4], 0], [&"StatusBar", _c.sunken, _c.line_strong, [0, 1, 0, 0], [12, 3], 0],
+		[&"RibbonBar", _c.sunken, _c.line_strong, [0, 0, 0, 1], [8, 4] if floating else [0, 0], 0], [&"StatusBar", _c.sunken, _c.line_strong, [0, 1, 0, 0], [12, 3], 0],
+		[&"HeaderBar", _c.surface, _c.line, [0, 0, 0, 1], [14, 0], 0],
 		[&"TimelinePill", _c.surface, _c.line_strong, [1, 1, 1, 1], [0, 0], 0],
 		[&"FieldPanel", _c.surface, _c.line_strong, [1, 1, 1, 1], [8, 6], CoypuTokens.RADIUS_CONTROL],
 	]:
 		set_type_variation(kind[0], &"PanelContainer")
 		set_stylebox(&"panel", kind[0], _box(kind[1], kind[2], kind[3], kind[4], kind[5]))
+	set_type_variation(&"HeaderBarCompact", &"PanelContainer")
+	set_stylebox(&"panel", &"HeaderBarCompact", StyleBoxEmpty.new())
+	set_type_variation(&"RibbonLine", &"MarginContainer")
+	for side: Array in [["left", 12], ["right", 12], ["top", 4], ["bottom", 4]]:
+		set_constant("margin_" + side[0], &"RibbonLine", side[1])
 	if floating:
 		for kind: Array in [[&"DockPanel", 12], [&"RibbonBar", 12], [&"TimelinePill", 16]]:
 			var card := get_stylebox(&"panel", kind[0]) as StyleBoxFlat
@@ -98,16 +106,18 @@ func _buttons() -> void:
 
 	set_type_variation(&"RibbonButton", &"Button")
 	for state: StringName in [&"normal", &"disabled"]:
-		set_stylebox(state, &"RibbonButton", _box(Color.TRANSPARENT, Color.TRANSPARENT, [], [10, 6]))
-	set_stylebox(&"hover", &"RibbonButton", _box(_c.hover, _c.hover, [], [10, 6]))
+		set_stylebox(state, &"RibbonButton", _box(Color.TRANSPARENT, Color.TRANSPARENT, [], [7, 5]))
+	set_stylebox(&"hover", &"RibbonButton", _box(_c.hover, _c.hover, [], [7, 5]))
 	for state: StringName in [&"pressed", &"hover_pressed"]:
-		set_stylebox(state, &"RibbonButton", _box(_c.soft, _c.accent, [1, 1, 1, 1], [10, 6]))
+		set_stylebox(state, &"RibbonButton", _box(_c.soft, _c.accent, [1, 1, 1, 1], [7, 5]))
 		for part: String in ["font", "icon"]:
 			set_color("%s_%s_color" % [part, state], &"RibbonButton", _c.ink)
 	set_stylebox(&"focus", &"RibbonButton", _focus())
 	set_constant(&"h_separation", &"RibbonButton", 4)
 	set_constant(&"icon_max_width", &"RibbonButton", 20 if floating else 18)
 	set_font_size(&"font_size", &"RibbonButton", CoypuTokens.SIZE_LABEL)
+
+	_ribbon_parts()
 
 	set_type_variation(&"PrimaryButton", &"Button")
 	_ink(&"PrimaryButton", _c.on_fill)
@@ -121,6 +131,41 @@ func _buttons() -> void:
 	set_color(&"font_color", &"LinkButton", _c.accent)
 	for state: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
 		set_color(state, &"LinkButton", _c.accent)
+
+
+## The header's tabs and buttons, the arrow of a split command, and the cameras side by side over the 3D view (T-347).
+func _ribbon_parts() -> void:
+	set_type_variation(&"RibbonTab", &"Button")
+	_ink(&"RibbonTab", _c.ink_soft)
+	set_color(&"font_hover_color", &"RibbonTab", _c.ink)
+	for state: StringName in [&"normal", &"hover", &"disabled"]:
+		set_stylebox(state, &"RibbonTab", _box(Color.TRANSPARENT, Color.TRANSPARENT, [0, 3, 0, 3], [12, 11], 0))
+	for state: StringName in [&"pressed", &"hover_pressed"]:
+		set_stylebox(state, &"RibbonTab", _box(Color.TRANSPARENT, _c.accent, [0, 0, 0, 3], [12, 11], 0))
+		set_color("font_%s_color" % state, &"RibbonTab", _c.ink)
+	set_stylebox(&"focus", &"RibbonTab", _focus())
+
+	set_type_variation(&"RibbonArrow", &"RibbonButton")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var narrow := get_stylebox(state, &"RibbonButton").duplicate() as StyleBoxFlat
+		narrow.content_margin_left = 2
+		narrow.content_margin_right = 4
+		set_stylebox(state, &"RibbonArrow", narrow)
+
+	set_type_variation(&"HeaderButton", &"Button")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var square := get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
+		square.set_content_margin_all(6)
+		set_stylebox(state, &"HeaderButton", square)
+
+	set_type_variation(&"SegmentButton", &"Button")
+	set_font_size(&"font_size", &"SegmentButton", CoypuTokens.SIZE_LABEL)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		var part := get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
+		part.content_margin_left = 10
+		part.content_margin_right = 10
+		part.set_corner_radius_all(0)
+		set_stylebox(state, &"SegmentButton", part)
 
 
 func _ticks() -> void:
@@ -192,8 +237,9 @@ func _sliders() -> void:
 		]:
 			set_stylebox(part[0], kind, _box(part[1], part[1], [], [4, 4]))
 	for kind: StringName in [&"HSeparator", &"VSeparator"]:
-		var line := _plain(_c.line)
-		line.set_content_margin_all(0)
+		var line := StyleBoxLine.new()
+		line.color = _c.line
+		line.vertical = kind == &"VSeparator"
 		set_stylebox(&"separator", kind, line)
 	set_constant(&"separation", &"HSeparator", 8)
 	set_constant(&"separation", &"VSeparator", 10)

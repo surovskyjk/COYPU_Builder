@@ -59,7 +59,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 3. [Projekty, trasy a základní bod projektu](03-projects-and-alignments.md) — otevírání `.coypub`, `.coypu` a
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
-   kamery Orbit, U trati, Kabina a Čelo, kabina řidiče, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
+   kamery Volně, Od trati, Z kabiny a Čelo, kabina řidiče, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
 5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, časová osa,
    zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
@@ -86,7 +86,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     objektu, řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
 19. [Stavební objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na
     zemní práce, profil a pásy, jak objekty sledují úpravu návrhu
-20. [Systémy podle pravidla](20-systems.md) — skupina Systémy, umístění trakčního vedení, nástupiště,
+20. [Systémy podle pravidla](20-systems.md) — příkazy, umístění trakčního vedení, nástupiště,
     trolejbusových vodičů nebo přejezdu podle pravidla, náhled, tažené nástupiště, oddíl pravidla v Inspektoru
 21. [Výhybky a křížení](21-junctions.md) — rodiny spojení a jejich import, umístění výhybek, kolejových spojek,
     křížení a křižovatkových výhybek, Inspektor, označená spojení, značky v půdorysu, kontrola topologie

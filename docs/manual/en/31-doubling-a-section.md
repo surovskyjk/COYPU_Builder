@@ -39,10 +39,10 @@ are examples, not standards.
 2. Import the ground: `<folder>/scenario_1/synthetic_ground.xml`, a LandXML surface, with EPSG:5514 as its
    horizontal system (see [Terrain, imagery and the ground profile](06-terrain-and-imagery.md)).
 3. The two items of the recipe, a buffer stop and a platform shelter, are item files of the catalogue
-   (`items/*.yaml`). Press **Import pack…** on the **Model** tab and choose the folder `<folder>/scenario_1/`: it
+   (`items/*.yaml`). Press **Import pack…** beside **Import…** on the **Project** tab and choose the folder `<folder>/scenario_1/`: it
    takes the two items and leaves the folder's other files out (see
    [Catalogue packs and layout rules](33-catalogue-packs.md)).
-4. On the **Review** tab, in the **Checks** group, choose the example pack of heavy rail. Its limits are the
+4. On the **Review** tab, in **Rules ▾**, choose the example pack of heavy rail. Its limits are the
    ones the platform and catenary rules read in steps 5 and 6 (see [Checks](17-checks.md)).
 
 ## 2. The existing line
@@ -69,7 +69,7 @@ The existing track is the reference of the new one, so its own inputs come first
 
 ![The Profile tab of Track 1 at 16 696 m, on the bridge: the rail over the synthetic ground, with its cut and fill](../img/31-profile.png)
 
-6. Place the existing bridge: on the **Construct** tab, **Structure…**, the family *Bridge —
+6. Place the existing bridge: on the **Model** tab, **Structure…**, the family *Bridge —
    bridge_beam_spans_max30*, then click the track at 16 640 m and at 16 760 m (see
    [Structures](19-structures.md)). Give this deck a reach of 1.975 m towards the second track, so that the two
    decks stay 50 mm apart: press **Edit** in the Inspector's **Structures** list and set `deck_left_m`. The recipe
@@ -78,7 +78,7 @@ The existing track is the reference of the new one, so its own inputs come first
 
 ## 3. The second track
 
-1. With Track 1 selected, **Parallel track…** on the **Construct** tab (see [Parallel
+1. With Track 1 selected, **Parallel track…** on the **Track and junctions** tab (see [Parallel
    tracks](16-parallel-tracks.md)): **Side** left of the direction of travel, **Spacing** 4.0 m, **From
    station** 13 200 and **To station** 17 400. Both ends lie on straights, so the new track starts and ends
    with no curve to offset. The recipe names it **Track 2**; its own stations run from 13 200 m to 17 400.111
@@ -95,7 +95,7 @@ The existing track is the reference of the new one, so its own inputs come first
 
 ## 4. The junctions
 
-On the **Junctions** tab (see [Junctions](21-junctions.md)):
+On the **Track and junctions** tab (see [Junctions](21-junctions.md)):
 
 1. Choose the family *heavy_rail_crossover_r300_1in9* and click **Crossover**. Click Track 1 at 13 300 m, then
    Track 2: the crossover leads towards rising stations. Place the second one at 17 300 m, leading towards
@@ -108,11 +108,11 @@ On the **Junctions** tab (see [Junctions](21-junctions.md)):
    stop is the item of step 1.3, placed at the siding's end with the library's **Place** (see [Library and
    placement](18-library-and-placement.md)).
 
-![The two tracks at the crossover near 13 300 m, with the Junctions tab open](../img/31-crossover.png)
+![The two tracks at the crossover near 13 300 m, with the Track and junctions tab open](../img/31-crossover.png)
 
 ## 5. The station
 
-1. On the **Equip** tab, in the **Systems** group, choose **Platform ▾** and **Platform** (see
+1. On the **Model** tab, press **Platform** (see
    [Systems by rule](20-systems.md)).
    With the rule *example_platform*, pick 15 678 to 15 838 m on Track 1, on its right, and place **Platform
    1**. Then 15 669.015 to 15 829.015 m on Track 2, on its left, for **Platform 2**. Both are 160 m long and
@@ -125,7 +125,7 @@ On the **Junctions** tab (see [Junctions](21-junctions.md)):
 
 ## 6. The systems
 
-In the same **Systems** group:
+On the same tab:
 
 1. **Catenary** with *example_catenary* on Track 1 from 13 000 to 17 600 m, on its right, and on Track 2 from
    13 200 to 17 400.111 m, on its left. Set the **mast offset** parameter to 7 m for each, so the masts stand
@@ -162,7 +162,7 @@ signals in Stage 2.
 
 ## 10. The WBS, the prices and the drawings
 
-1. On the **Review** tab, in the **Quantities** group, **▾ › Work breakdown…**, then **Apply template ▾** with
+1. On the **Review** tab, **Quantities ▾ › Work breakdown…**, then **Apply template ▾** with
    `example_wbs.yaml` (see [Quantities and cost](24-quantities-and-cost.md)).
 2. **Price list › Import price list…** with `prices.yaml`. It becomes the active list.
 3. On the **Drawings** tab, **Import template…** with `drawing_set.yaml`, then **Generate set…** with that
@@ -184,14 +184,14 @@ signals in Stage 2.
 
 ## 12. The runs
 
-On the **Animate** tab, **Compute runs** with Track 1 selected, then with Track 2 (see [Playing a train
+On the **Run** tab, **Compute runs** with Track 1 selected, then with Track 2 (see [Playing a train
 run](05-kinematic-playback.md)). The recipe gives Track 2's run a stop of its own at 15 749.015 m with a dwell
 of 30 s. **A design's own stops have no tool yet**: **Compute runs** takes the stops of the project. The
 recipe passes them in `kinematics.compute`.
 
 ## 13. The results and the checks
 
-1. Compute the quantities in each variant: **Compute quantities** in the **Quantities** group, in Variant B
+1. Compute the quantities in each variant: **Compute quantities** in **Quantities ▾**, in Variant B
    and then in Base.
 2. **Run checks**. The result has four warnings, no error and no information, each marked as a condition of
    the existing line: its straights of 16.41 m (PIs 2 to 3) and 4.54 m (PIs 5 to 6) and its arc of 3.51 m at
@@ -205,7 +205,7 @@ tutorial.
 
 - **IFC ▾ › Export IFC…** on the **Model** tab: the Base variant, terrain off, validated (see
   [IFC](26-ifc.md)).
-- **Export report…** in the **Quantities** group: CSV and XLSX with the summary, the quantities, the estimate
+- **Export report…** in **Quantities ▾**: CSV and XLSX with the summary, the quantities, the estimate
   and the unpriced codes, and a CSV with the comparison, **Compare with** Variant B.
 - **Export…** on the **Drawings** tab: the set as PDF, DXF and SVG.
 - **Export BCF…** on the **Review** tab, with **Include open check issues** (see [Review

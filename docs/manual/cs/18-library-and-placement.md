@@ -9,18 +9,20 @@ koleje nebo rozptýleně v ploše. Objekt umístěný na koleji si pamatuje stan
 
 Vše najdete na kartě pásu karet **Model**:
 
-| Skupina | Tlačítko | Co dělá |
-|---|---|---|
-| **Knihovna** (Library) | **Knihovna** | Zobrazí nebo skryje panel knihovny |
-| | **Umístit** | Umístí vybranou položku, jeden objekt po druhém |
-| | **Řada** | Umístí vybranou položku podél koleje s danou roztečí |
-| | **Rozptýlit** | Rozptýlí vybranou položku v ploše |
-| | **Importovat…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
-| | **Importovat balíček…** | Načte balíček položek, pravidel a řezů (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)) |
-| | **Štítek** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
-| **Přichycení** | **Kolej** | Přichytí ukazatel k nejbližší koleji do 20 m |
-| | **Výška** | Výška, do které se objekt umístí; aktuální volbu uvádí nápis na tlačítku |
-| | **Připojení** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
+| Tlačítko | Co dělá |
+|---|---|
+| **Knihovna** (Library) | Zobrazí nebo skryje panel knihovny |
+| **Umístit** | Umístí vybranou položku, jeden objekt po druhém |
+| vedle **Umístit**: **Řada** | Umístí vybranou položku podél koleje s danou roztečí |
+| **Rozptýlit** | Rozptýlí vybranou položku v ploše |
+| **Importovat…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
+| **Popisek** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
+| **Přichytit ▾**: **Kolej** | Přichytí ukazatel k nejbližší koleji do 20 m |
+| **Připojení** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
+| **Výška** | Výška, do které se objekt umístí; aktuální volbu uvádí nápověda |
+
+Balíček položek, pravidel a řezů načtete příkazem **Importovat balíček…** na kartě **Projekt** (viz [Katalogové balíčky a pravidla
+rozmístění](33-catalogue-packs.md)).
 
 ## Panel knihovny
 

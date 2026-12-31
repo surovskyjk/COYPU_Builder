@@ -1,6 +1,6 @@
 class_name ParallelTrackDialog
 extends ConfirmationDialog
-## "Add parallel track…" of the Construct tab (T-178, ADR 0015 §8): the side of the new track and its spacing. The spacing starts at the
+## "Add parallel track…" of the Track and junctions tab (T-178, ADR 0015 §8): the side of the new track and its spacing. The spacing starts at the
 ## project template's, which the backend gives (`design.parallel_default`); the client never reads the template. Left as it is, the
 ## request names no rule, and the backend takes the template's spacing with its widening table. A changed spacing is sent with the
 ## template's widening rows. Without a template the field starts empty and says why. A refusal shows the backend's sentence and keeps

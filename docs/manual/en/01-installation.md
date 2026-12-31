@@ -88,7 +88,7 @@ listed below, but the repository ships no Linux start script.
    waits until the backend is ready (at most 60 seconds), and then opens the COYPU Builder window.
 3. Look at the left end of the status bar at the bottom of the window. When it reads **Ready**,
    the application is ready to use. The **Layers** panel shows the hint *Nothing to show yet. Open a COYPU
-   run, or import terrain and imagery from the Import group.*
+   run, or import terrain and imagery with Import… on the Project tab.*
 4. Continue with the [Quick start](02-quick-start.md).
 
 When you close the COYPU Builder window, the script stops the backend it started and prints the path of its

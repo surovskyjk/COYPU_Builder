@@ -276,7 +276,7 @@ func _ready() -> void:
 	_hint.name = "Hint"
 	_hint.theme_type_variation = &"HintLabel"
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.text = tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
+	_hint.text = tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab.")
 	add_child(_hint)
 
 	_tree = Tree.new()

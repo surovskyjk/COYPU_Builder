@@ -1,48 +1,39 @@
 class_name QuantitiesGroup
-extends BoxContainer
-## The Quantities group of the ribbon's Review tab (T-214 A, contract 2), added through [method Ribbon.add_group] after the Topics group:
-## the **Price list** dropdown (the project's lists, the examples, "Import price list…" and "None"), **Compute quantities** (Cancel with
-## the run's progress while it goes), the stale marker (a dot, shown while the held result is out of date), **Table**, which shows
-## the panel, and the menu **▾** with **Work breakdown…** and **Export report…** (T-214 B) and **Measuring rules…** (T-322). In the docked ribbon the dropdown sits above the buttons; in the compact one all sit in one row. None of its controls takes
-## the keyboard focus, as the ribbon's do not (T-162). The group owns no behaviour: each control emits its signal, and the editor acts.
+extends HBoxContainer
+## The commands of the ribbon's menus Quantities ▾ and Price list ▾ (T-214 A, contract 2; two menus since T-347): the price list (the
+## project's lists, the examples, "Import price list…" and "None"), **Compute quantities** (Cancel with the run's progress while it goes),
+## **Table**, which shows the panel, **Measuring rules…** (T-322), **Work breakdown…** and **Export report…** (T-214 B). While the held result
+## is out of date the menu carries a dot. The group owns no behaviour: each control emits its signal, and the editor acts.
 
 signal compute_requested()
 signal panel_requested()
 ## A list was chosen: its hash, or "" for None.
 signal pricelist_chosen(digest: String)
 signal import_requested()
-## The menu's **Work breakdown…** (T-214 B).
+## **Work breakdown…** (T-214 B).
 signal wbs_requested()
-## The menu's **Export report…** (T-214 B).
+## **Export report…** (T-214 B).
 signal export_requested()
-## The menu's **Measuring rules…** (T-322).
+## **Measuring rules…** (T-322).
 signal rules_requested()
 
 const LIST_W := 150.0
-const DOT_PX := 9.0
 const NONE_ID := 0
 const IMPORT_ID := 1
 const FIRST_LIST_ID := 10
-const MENU_WBS := 0
-const MENU_EXPORT := 1
-const MENU_RULES := 2
 
 var _session: QuantitiesSession
 var _list := OptionButton.new()
 var _compute := Button.new()
 var _table := Button.new()
-var _menu := MenuButton.new()
-var _dot := _Dot.new()
-var _buttons := HBoxContainer.new()
+var _rules := Button.new()
+var _wbs := Button.new()
+var _export := Button.new()
 var _list_ids := {}
-var _compact := false
 
 
 func _init() -> void:
 	name = "QuantitiesGroup"
-	vertical = true
-	add_theme_constant_override(&"separation", 2)
-	size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	_build()
 
 
@@ -56,15 +47,10 @@ func setup(session: QuantitiesSession) -> void:
 	refresh()
 
 
-## One row (the compact ribbon) or two (the docked one).
-func set_compact(compact: bool) -> void:
-	_compact = compact
-	vertical = not compact
-	_refresh_compute()
-
-
-func is_compact() -> bool:
-	return _compact
+## The controls by the ids of [RibbonRows].
+func ribbon_controls() -> Dictionary:
+	return {&"quantities.prices": _list, &"quantities.compute": _compute, &"quantities.table": _table, &"quantities.rules": _rules,
+		&"quantities.wbs": _wbs, &"quantities.export": _export}
 
 
 func pricelist_choice() -> OptionButton:
@@ -79,18 +65,26 @@ func table_button() -> Button:
 	return _table
 
 
-func stale_marker() -> Control:
-	return _dot
+## Whether the held result is out of date, which the menu shows as a dot.
+func is_marked_stale() -> bool:
+	return bool(_compute.get_meta(&"warn", false))
 
 
-## The menu **▾**: Measuring rules…, Work breakdown… and Export report….
-func menu_button() -> MenuButton:
-	return _menu
+func rules_button() -> Button:
+	return _rules
+
+
+func wbs_button() -> Button:
+	return _wbs
+
+
+func export_button() -> Button:
+	return _export
 
 
 ## The windows the group opens: the shell counts them as open dialogs.
 func windows() -> Array[Window]:
-	return [_list.get_popup(), _menu.get_popup()]
+	return [_list.get_popup()]
 
 
 ## Whether the panel is shown: Table is pressed while it is.
@@ -144,14 +138,18 @@ func _refresh_compute() -> void:
 		_compute.text = tr("Cancel %s/%s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Cancel")
 		_compute.tooltip_text = tr("The quantities are being computed; cancel keeps the previous result")
 	else:
-		_compute.text = tr("Compute") if _compact else tr("Compute quantities")
+		_compute.text = tr("Compute quantities")
 		_compute.tooltip_text = tr("Compute quantities\nMeasure every track, corridor, junction, structure and item of the active variant.")
+		if is_marked_stale():
+			_compute.tooltip_text = "\n".join([_compute.tooltip_text, tr("Quantities are out of date: compute again")])
 	_table.text = tr("Table")
 	_table.tooltip_text = tr("Table\nShow the quantities and the estimate, by the grouping you choose.")
 
 
 func _refresh_stale() -> void:
-	_dot.visible = _session != null and _session.has_result() and _session.is_stale()
+	var stale := _session != null and _session.has_result() and _session.is_stale()
+	_compute.set_meta(&"warn", stale)
+	_refresh_compute()
 
 
 func _build() -> void:
@@ -162,43 +160,22 @@ func _build() -> void:
 	_list.custom_minimum_size.x = LIST_W
 	_list.item_selected.connect(_on_list_selected)
 	add_child(_list)
-	_buttons.name = "Buttons"
-	_buttons.add_theme_constant_override(&"separation", 2)
-	add_child(_buttons)
-	_compute.name = "Compute"
-	_table.name = "Table"
 	_table.toggle_mode = true
-	for button: Button in [_compute, _table]:
+	_rules.text = tr("Measuring rules…")
+	_rules.tooltip_text = tr("Measuring rules…\nHow the volumes are measured.")
+	_wbs.text = tr("Work breakdown…")
+	_wbs.tooltip_text = tr("Work breakdown…\nThe items the quantities are sorted into.")
+	_export.text = tr("Export report…", "quantities")
+	_export.tooltip_text = tr("Export report…\nWrite the quantities and the estimate to a file.")
+	for entry: Array in [[_compute, "Compute", compute_requested, "quantities"], [_table, "Table", panel_requested, "table"],
+			[_rules, "Rules", rules_requested, ""], [_wbs, "Wbs", wbs_requested, ""], [_export, "Export", export_requested, "csv_export"]]:
+		var button: Button = entry[0]
+		button.name = entry[1]
 		button.theme_type_variation = &"RibbonButton"
 		button.focus_mode = Control.FOCUS_NONE
-		_buttons.add_child(button)
-	_compute.pressed.connect(compute_requested.emit)
-	_table.pressed.connect(panel_requested.emit)
-	_dot.name = "Stale"
-	_dot.custom_minimum_size = Vector2(DOT_PX, DOT_PX)
-	_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_dot.tooltip_text = tr("Quantities are out of date: compute again")
-	_dot.mouse_filter = Control.MOUSE_FILTER_PASS
-	_dot.visible = false
-	_buttons.add_child(_dot)
-	_buttons.move_child(_dot, 1)
-	_menu.name = "Menu"
-	_menu.text = "▾"
-	_menu.flat = false
-	_menu.theme_type_variation = &"RibbonButton"
-	_menu.focus_mode = Control.FOCUS_NONE
-	_menu.tooltip_text = tr("More\nHow volumes are measured, the work breakdown structure and the report export.")
-	_menu.get_popup().add_item(tr("Measuring rules…"), MENU_RULES)
-	_menu.get_popup().add_item(tr("Work breakdown…"), MENU_WBS)
-	_menu.get_popup().add_item(tr("Export report…", "quantities"), MENU_EXPORT)
-	_menu.get_popup().id_pressed.connect(func(id: int) -> void:
-		if id == MENU_RULES:
-			rules_requested.emit()
-		elif id == MENU_WBS:
-			wbs_requested.emit()
-		elif id == MENU_EXPORT:
-			export_requested.emit())
-	_buttons.add_child(_menu)
+		button.icon = Ribbon.load_icon(entry[3]) if not String(entry[3]).is_empty() else null
+		button.pressed.connect((entry[2] as Signal).emit)
+		add_child(button)
 	_refresh_compute()
 
 
@@ -212,9 +189,3 @@ func _on_list_selected(index: int) -> void:
 	if digest == null or (_session != null and String(digest) == _session.active_pricelist()):
 		return
 	pricelist_chosen.emit(String(digest))
-
-
-## The stale marker: a filled dot.
-class _Dot extends Control:
-	func _draw() -> void:
-		draw_circle(size * 0.5, minf(size.x, size.y) * 0.5, CoypuLook.of(self, &"warning"))

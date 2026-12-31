@@ -1,6 +1,6 @@
 class_name CsvDesignDialog
 extends ConfirmationDialog
-## Import CSV… and Export CSV… of the Construct tab (T-176, `docs/data-contracts/design-csv.md`): a file of PIs, a file of VPIs,
+## Import CSV… and Export CSV… of the Track and junctions tab (T-176, `docs/data-contracts/design-csv.md`): a file of PIs, a file of VPIs,
 ## or both. An import without a design makes a new one (`design.import_csv`); with the selected design it replaces that design's
 ## PIs or VPIs, as one change that Ctrl+Z undoes. An export writes the selected design (`design.export_csv`) in the order the user
 ## picks. The backend reads and writes the files; the client never parses one. A refused file shows the backend's lines, one per

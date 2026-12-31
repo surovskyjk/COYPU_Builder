@@ -3491,7 +3491,7 @@ func _capture_systems() -> void:
 			curve = row
 	var presets: Array = block["presets"]
 	_shell.apply_preset(StringName(String(presets[0])))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.fly_to(_f64(positions[curve]))
@@ -3644,7 +3644,7 @@ func _capture_systems() -> void:
 	# The Systems group in each preset, and the dialog in the other presets.
 	for preset: Variant in presets:
 		_shell.apply_preset(StringName(String(preset)))
-		_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 		await _frames(20)
 		await _shot_png("systems_ribbon_%s" % preset, "systems")
 		var width := _shell.ribbon().get_combined_minimum_size().x
@@ -3708,7 +3708,7 @@ func _capture_level_crossing() -> void:
 		_errors.append("level_crossing: the road could not be made: %s" % str(road.error))
 		return
 	_shell.apply_preset(&"engineering")
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await _wait_s(1.0)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
@@ -3878,7 +3878,7 @@ func _capture_junction_place() -> void:
 ## Coroutine. One preset's junction pictures; every change is undone at the end. False when a step failed (the error is recorded).
 func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: String, table: AlignmentTable, block: Dictionary) -> bool:
 	_shell.apply_preset(StringName(preset))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_JUNCTIONS)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
@@ -5719,8 +5719,8 @@ func _capture_ifc_export() -> void:
 ## Coroutine. One preset of the export: the IFC menu opened under its Model tab button, then Export IFC… chosen from it, the dialog
 ## with its options at their defaults, then its result after the export and the validation.
 func _ifc_dialog_in_preset(preset: String, file: String) -> void:
-	var menu_button := _shell.ribbon().button(Ribbon.CMD_IFC_MENU)
-	menu_button.pressed.emit()
+	_shell.open_ifc_menu()
+	var menu_button := _shell.ribbon().menu(&"ifc")
 	await _frames(4)
 	var menu := _shell.ifc_menu()
 	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
@@ -5730,7 +5730,7 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 		"entries": range(menu.item_count).map(menu.get_item_text), "caption": menu_button.text})
 	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")
 	menu.hide()
-	menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
+	_shell.ribbon().command_invoked.emit(Ribbon.CMD_IFC_EXPORT)
 	var dialog := _shell.ifc_export_dialog()
 	dialog.path_field().text = file
 	dialog.terrain_check().button_pressed = false

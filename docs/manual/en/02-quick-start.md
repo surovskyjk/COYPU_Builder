@@ -37,7 +37,7 @@ Tab moves between the buttons and Enter presses one. The card goes as soon as a 
 1. Start the application with `tools\run_dev.ps1`.
 2. Wait until the status bar reads **Ready**. With no project open, the commands that need one are
    greyed out, and their tooltips say so.
-3. Click **Open run…** in the **File** group of the ribbon.
+3. On the ribbon's **Project** tab, click the arrow beside **Open…** and choose **Open run…**.
 4. In the file dialog **Open a COYPU run**, go to `<checkout>\backend\tests\fixtures\kralupy`.
 5. Select `kralupy_neratovice_092.coypu` and confirm.
 6. Wait while the window *Opening kralupy_neratovice_092…* is shown. Then the 3D view shows the track with
@@ -72,7 +72,7 @@ Check what the window tells you:
 1. Drag with the left mouse button in the 3D view to rotate the camera around the train.
 2. Turn the mouse wheel to zoom in and out.
 3. Drag with the middle mouse button to move the view sideways.
-4. Click **Wayside** in the **View** group (or press **2**). You now stand beside the track and watch the
+4. Click **Wayside** at the top left of the 3D view (or press **2**). You now stand beside the track and watch the
    train pass.
 5. Click **Cab** (or press **3**) for the driver's seat of the leading vehicle, or **In front** (**4**) for the same
    line with nothing in the way.
@@ -80,7 +80,7 @@ Check what the window tells you:
 
 ## See the geometry in colour
 
-1. Click the mode button in the **View** group; it shows the current mode, **Realistic ▾**.
+1. Open the menu **View ▾** beside the cameras.
 2. Choose **Diagnostics** in the list. The track is now coloured by curvature, and a legend appears in the
    lower left corner of the 3D view.
 3. Open the list again and choose **Gradient** to colour the track by its gradient instead. (The sample line
@@ -89,7 +89,7 @@ Check what the window tells you:
 
 ## Save the project
 
-1. Click **Save As…** in the **File** group (or press **Ctrl+Shift+S**).
+1. On the **Project** tab, click the arrow beside **Save** and choose **Save As…** (or press **Ctrl+Shift+S**).
 2. In the dialog **Save the project as**, go to your data folder, for example `${COYPU_DATA}\Projects`.
    Do not choose a folder inside `<checkout>`.
 3. Type a file name, for example `kralupy`, and confirm. The extension `.coypub` is added for you.
