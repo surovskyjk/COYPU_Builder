@@ -25,7 +25,7 @@ change does the same, and so do the warnings of the open, which stand under *Pro
   `test_recovery.py`, `test_items_assemblies.py`;
   `client/tests/unit/test_messages.gd`, `test_station_field.gd`, `test_project_follow.gd`,
   `test_layers_basemap.gd`; `client/tests/integration/test_read_only_start_live.gd`,
-  `test_supervisor_pipes.gd`
+  `test_supervisor_pipes.gd`, `test_terrain_field.gd`
 
 ## Contract
 
@@ -46,7 +46,9 @@ change does the same, and so do the warnings of the open, which stand under *Pro
    - F596, found by this pull request's first run on GitHub: `test_layers_basemap` left its base map in the project, so the sheet dialog of
      `test_viewport_inspector` was 88 px higher when it ran later. The order of the suites differs from run to run;
    - F597, found the same way: `test_the_starter_mast_assembly_stands_on_its_foundation` took the first assembly that the file system
-     listed, which is not always the mast.
+     listed, which is not always the mast;
+   - F598, found the same way: `test_busy_is_retried_with_backoff` allowed a wait of 100 ms to end 10 ms early, but a scene timer may
+     end early by one whole frame. The test measures its longest frame and allows that, at most half the wait.
 
 ## Invariants
 
