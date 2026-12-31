@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from coypu_design.placement import errors
-from coypu_design.placement.assembly import Assembly, flatten, flatten_full, load_any, load_assembly
+from coypu_design.placement.assembly import flatten, flatten_full, load_any, load_assembly
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item, load_item
 from coypu_design.placement.pose import as_matrix, rotation
