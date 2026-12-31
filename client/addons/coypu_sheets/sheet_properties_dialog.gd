@@ -173,7 +173,7 @@ func apply() -> IpcEnvelope:
 		return null
 	var reply := await _session.send("sheet.set", built["params"])
 	if reply == null or reply.type != "res":
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("The backend did not answer."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("The calculation service did not answer."))
 		return reply
 	hide()
 	applied.emit(_sheet_id)

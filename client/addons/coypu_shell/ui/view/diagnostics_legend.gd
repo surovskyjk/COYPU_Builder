@@ -59,7 +59,7 @@ func texts() -> PackedStringArray:
 	return out
 
 
-## The title line, such as "Curvature (1/m)".
+## The title line, such as "Curvature [1/m]".
 func title_text() -> String:
 	if _content.get_child_count() == 0:
 		return ""
@@ -206,10 +206,10 @@ func _colour(token: StringName) -> Color:
 static func _title_of(quantity: StringName) -> String:
 	match quantity:
 		ViewState.CANT:
-			return TranslationServer.translate("Cant (mm)")
+			return TranslationServer.translate("Cant [mm]")
 		ViewState.GRADIENT:
-			return TranslationServer.translate("Gradient (‰)")
-	return TranslationServer.translate("Curvature (1/m)")
+			return TranslationServer.translate("Gradient [‰]")
+	return TranslationServer.translate("Curvature [1/m]")
 
 
 ## A value of the quantity as the legend shows it: curvature in 1/m, cant in mm, gradient in ‰.
@@ -222,10 +222,10 @@ static func _value_text(quantity: StringName, value: float) -> String:
 	return _signed(value, 4)
 
 
-## A number with its sign shown, as the legend writes a signed value: "+0.5", "-0.5".
+## A number with its sign shown, as the legend writes a signed value: "+0.5", "−0.5".
 static func _signed(value: float, decimals: int) -> String:
 	var text := Fmt.number(value, decimals)
-	return text if text.begins_with("-") else "+" + text
+	return text if text.begins_with(Fmt.MINUS) else "+" + text
 
 
 ## A limit as the legend names it: curvature as the smallest radius, cant in mm, gradient in ‰.

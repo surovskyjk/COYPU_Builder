@@ -171,7 +171,7 @@ static func _signed_metres(value: float) -> String:
 	if value > 0.0:
 		return "+" + text
 	if value < 0.0:
-		return "-" + text
+		return Fmt.MINUS + text
 	return text
 
 

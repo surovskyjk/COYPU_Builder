@@ -252,7 +252,7 @@ msgid_plural "%s VPIs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3168
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3176
 msgid "%s [%s] %s m"
 msgstr ""
 
@@ -1048,7 +1048,7 @@ msgstr ""
 msgid "%s ± %s m"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_editor.gd:584 client/addons/coypu_junctions/junction_editor.gd:716 client/addons/coypu_junctions/junction_inspector_section.gd:164 client/addons/coypu_junctions/junction_plan_marks.gd:70 client/addons/coypu_sheets/issues_strip.gd:84 client/addons/coypu_sheets/sheet_list.gd:169 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:249 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:287 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1424 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:985 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1156 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1183 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:222 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:289 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:334 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:382 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:385
+#: client/addons/coypu_junctions/junction_editor.gd:584 client/addons/coypu_junctions/junction_editor.gd:716 client/addons/coypu_junctions/junction_inspector_section.gd:166 client/addons/coypu_junctions/junction_plan_marks.gd:70 client/addons/coypu_sheets/issues_strip.gd:84 client/addons/coypu_sheets/sheet_list.gd:169 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:249 client/addons/coypu_shell/ui/dialogs/change_report_dialog.gd:287 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1424 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:985 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1156 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1183 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:222 client/addons/coypu_shell/ui/shell/run_compute_dialog.gd:289 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:334 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:382 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:385
 msgid "%s · %s"
 msgstr ""
 
@@ -1146,6 +1146,10 @@ msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:832
 msgid "%s, limit %s"
+msgstr ""
+
+#: client/addons/coypu_junctions/junction_messages.gd:220
+msgid "%s, metre gauge"
 msgstr ""
 
 #: client/addons/coypu_measure/measure_text.gd:90
@@ -1335,7 +1339,7 @@ msgid "%s; %s"
 msgstr ""
 
 #: client/addons/coypu_core/ipc/process_supervisor.gd:424
-msgid "%s; the backend's last output:\n%s"
+msgid "%s; the calculation service's last output:\n%s"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:1463
@@ -1822,7 +1826,7 @@ msgstr ""
 msgid "A structure stands on a design. Make an editable design from this track first."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:143
+#: client/addons/coypu_junctions/junction_messages.gd:145
 msgid "A symmetrical turnout sits where its main track ends ({track_end}), not at {station}."
 msgstr ""
 
@@ -1890,7 +1894,7 @@ msgstr ""
 msgid "A vector file does not say what it holds. Change this under Import as on the Source step."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:137
+#: client/addons/coypu_junctions/junction_messages.gd:139
 msgid "A vertical curve of “{track}” lies inside the junction, at {station}."
 msgstr ""
 
@@ -1902,15 +1906,15 @@ msgstr ""
 msgid "A zone of the fill: the part within its depth below the top of the fill"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:75
+#: client/addons/coypu_junctions/junction_messages.gd:77
 msgid "A {kind} family must name the turnout family it is built from."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:73
+#: client/addons/coypu_junctions/junction_messages.gd:75
 msgid "A {kind} family needs “{field}”."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:127
+#: client/addons/coypu_junctions/junction_messages.gd:129
 msgid "A {placement} cannot be placed with a {family} family."
 msgstr ""
 
@@ -2202,7 +2206,7 @@ msgstr ""
 msgid "Alignment id"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3171
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3179
 msgid "Alignment: %s, %s km"
 msgstr ""
 
@@ -2210,11 +2214,11 @@ msgstr ""
 msgid "Alignments"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3173
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3181
 msgid "Alignments: %s, %s km"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3161
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3169
 msgid "Alignments: none"
 msgstr ""
 
@@ -2481,7 +2485,7 @@ msgid "Area %s"
 msgstr ""
 
 #: client/addons/coypu_quantities/solids_inspector_section.gd:236
-msgid "Area at %s (m²)"
+msgid "Area at %s [m²]"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:59
@@ -2777,7 +2781,7 @@ msgid "B"
 msgstr ""
 
 #: client/addons/coypu_quantities/compare_view.gd:94
-msgid "B − A, as the backend computes it"
+msgid "B − A, as the program computes it"
 msgstr ""
 
 #: client/addons/coypu_review/bcf_export_dialog.gd:52 client/addons/coypu_review/review_editor.gd:96
@@ -2806,14 +2810,6 @@ msgstr ""
 
 #: client/addons/coypu_navigation/navigation_card.gd:172
 msgid "Back to where you are"
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1490
-msgid "Backend busy, retrying…"
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3142
-msgid "Backend: %s"
 msgstr ""
 
 #: client/addons/coypu_profile/volumes_band.gd:129
@@ -2936,7 +2932,7 @@ msgstr ""
 msgid "Basic bed from radius"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:91
+#: client/addons/coypu_junctions/junction_messages.gd:93
 msgid "Bearers {width} m wide overlap at a spacing of {spacing} m."
 msgstr ""
 
@@ -3358,7 +3354,7 @@ msgstr ""
 msgid "CRS %s"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3153
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3161
 msgid "CRS: %s"
 msgstr ""
 
@@ -3518,6 +3514,14 @@ msgstr ""
 msgid "Cadastral area"
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1490
+msgid "Calculation service busy, retrying…"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3150
+msgid "Calculation service: %s"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/shell/ui_shell.gd:1951
 msgid "Camera held at the object. Press %s to follow the train again."
 msgstr ""
@@ -3579,7 +3583,7 @@ msgid "Cant"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/view/diagnostics_legend.gd:209
-msgid "Cant (mm)"
+msgid "Cant [mm]"
 msgstr ""
 
 #: client/addons/coypu_navigation/figure_text.gd:58
@@ -3626,7 +3630,7 @@ msgstr ""
 msgid "Chain."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_navigation/figure_text.gd:29
+#: client/addons/coypu_junctions/junction_inspector_section.gd:186 client/addons/coypu_navigation/figure_text.gd:29
 msgid "Chainage"
 msgstr ""
 
@@ -4904,7 +4908,7 @@ msgstr ""
 msgid "Crossings"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:191 client/addons/coypu_shell/ui/top_bar/ribbon.gd:444 client/addons/coypu_shell/ui/top_bar/ribbon.gd:445
+#: client/addons/coypu_junctions/junction_messages.gd:193 client/addons/coypu_shell/ui/top_bar/ribbon.gd:444 client/addons/coypu_shell/ui/top_bar/ribbon.gd:445
 msgid "Crossover"
 msgstr ""
 
@@ -4941,7 +4945,7 @@ msgid "Curvature"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/view/diagnostics_legend.gd:212
-msgid "Curvature (1/m)"
+msgid "Curvature [1/m]"
 msgstr ""
 
 #: client/addons/coypu_cross_section/profile_graph.gd:297 client/addons/coypu_navigation/figure_text.gd:39
@@ -5108,7 +5112,7 @@ msgstr ""
 msgid "Delete dimension"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:227
+#: client/addons/coypu_junctions/junction_inspector_section.gd:231
 msgid "Delete junction"
 msgstr ""
 
@@ -5272,7 +5276,7 @@ msgstr ""
 msgid "Deleted: %s."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:228
+#: client/addons/coypu_junctions/junction_inspector_section.gd:232
 msgid "Deletes the junction and its legs. Ctrl+Z brings them back."
 msgstr ""
 
@@ -5424,7 +5428,7 @@ msgstr ""
 msgid "Diagnostics limits"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:195 client/addons/coypu_shell/ui/top_bar/ribbon.gd:454 client/addons/coypu_shell/ui/top_bar/ribbon.gd:455
+#: client/addons/coypu_junctions/junction_messages.gd:197 client/addons/coypu_shell/ui/top_bar/ribbon.gd:454 client/addons/coypu_shell/ui/top_bar/ribbon.gd:455
 msgid "Diamond"
 msgstr ""
 
@@ -5448,7 +5452,7 @@ msgstr ""
 msgid "Dimensions are placed on a plan viewport: click inside one."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:191 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:506
+#: client/addons/coypu_junctions/junction_inspector_section.gd:195 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:506
 msgid "Direction"
 msgstr ""
 
@@ -5568,7 +5572,7 @@ msgstr ""
 msgid "Done. Ctrl+Z undoes it."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:199
+#: client/addons/coypu_junctions/junction_messages.gd:201
 msgid "Double slip"
 msgstr ""
 
@@ -6265,7 +6269,7 @@ msgid "Every place where the design breaks a rule"
 msgstr ""
 
 #: client/addons/coypu_quantities/compare_view.gd:128
-msgid "Every record of each variant, as the backend sums them"
+msgid "Every record of each variant, as the program sums them"
 msgstr ""
 
 #: client/addons/coypu_cross_section/corridor_inspector_section.gd:67
@@ -6744,11 +6748,11 @@ msgstr ""
 msgid "Flat height"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:202
+#: client/addons/coypu_junctions/junction_inspector_section.gd:206
 msgid "Flip direction"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:196
+#: client/addons/coypu_junctions/junction_inspector_section.gd:200
 msgid "Flip hand"
 msgstr ""
 
@@ -7221,7 +7225,7 @@ msgid "Gradient"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/view/diagnostics_legend.gd:211
-msgid "Gradient (‰)"
+msgid "Gradient [‰]"
 msgstr ""
 
 #: client/addons/coypu_systems/systems_text.gd:529
@@ -7344,7 +7348,7 @@ msgstr ""
 msgid "Half width of the free space in a station"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:186 client/addons/coypu_sheets/table_options_panel.gd:140
+#: client/addons/coypu_junctions/junction_inspector_section.gd:190 client/addons/coypu_sheets/table_options_panel.gd:140
 msgid "Hand"
 msgstr ""
 
@@ -7456,11 +7460,7 @@ msgstr ""
 msgid "Height"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:53
-msgid "Height (m)"
-msgstr ""
-
-#: client/addons/coypu_labels/label_inspector_section.gd:84 client/addons/coypu_library/object_inspector_section.gd:170
+#: client/addons/coypu_labels/label_inspector_section.gd:84 client/addons/coypu_library/object_inspector_section.gd:170 client/addons/coypu_shell/ui/dialogs/object_height_dialog.gd:53
 msgid "Height [m]"
 msgstr ""
 
@@ -8187,7 +8187,7 @@ msgid "Interface style"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:348
-msgid "Interval, m"
+msgid "Interval [m]"
 msgstr ""
 
 #: client/addons/coypu_drainage/drainage_inspector_section.gd:119 client/addons/coypu_drainage/drainage_inspector_section.gd:130
@@ -8796,7 +8796,7 @@ msgstr ""
 msgid "Legend"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:210
+#: client/addons/coypu_junctions/junction_inspector_section.gd:214
 msgid "Legs"
 msgstr ""
 
@@ -9357,11 +9357,11 @@ msgid "Max N"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:709
-msgid "Max cant (mm)"
+msgid "Max cant [mm]"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:711
-msgid "Max gradient (‰)"
+msgid "Max gradient [‰]"
 msgstr ""
 
 #: client/addons/coypu_checks/checks_session.gd:754
@@ -9529,7 +9529,7 @@ msgid "Min N"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:710
-msgid "Min radius (m)"
+msgid "Min radius [m]"
 msgstr ""
 
 #: client/addons/coypu_checks/report/limit_names.gd:62
@@ -9993,7 +9993,7 @@ msgid "No anchors from radius"
 msgstr ""
 
 #: client/addons/coypu_alignment/drawing_move_dialog.gd:99 client/addons/coypu_alignment/line_design_dialog.gd:127 client/addons/coypu_alignment/line_design_dialog.gd:149 client/addons/coypu_alignment/line_design_tool.gd:125 client/addons/coypu_quantities/measure_rules_dialog.gd:123 client/addons/coypu_quantities/solids_inspector_section.gd:170 client/addons/coypu_sheets/drawing_export_dialog.gd:312 client/addons/coypu_sheets/model_dxf_dialog.gd:221 client/addons/coypu_sheets/model_dxf_dialog.gd:266 client/addons/coypu_sheets/set_generation_dialog.gd:292 client/addons/coypu_sheets/template_import.gd:88 client/addons/coypu_shell/ui/dialogs/dxf_preview.gd:253 client/addons/coypu_shell/ui/dialogs/gltf_export_dialog.gd:256 client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:262 client/addons/coypu_shell/ui/inspector_panel/accuracy_section.gd:121 client/addons/coypu_shell/ui/layers_panel/dxf_files.gd:251 client/addons/coypu_shell/ui/references/reference_store.gd:271
-msgid "No answer from the backend."
+msgid "No answer from the calculation service."
 msgstr ""
 
 #: client/addons/coypu_xr/desktop/headset_advice.gd:331
@@ -10120,7 +10120,7 @@ msgstr ""
 msgid "No junction family is known for this mode."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:139
+#: client/addons/coypu_junctions/junction_messages.gd:141
 msgid "No junction family is named “{family}”."
 msgstr ""
 
@@ -10142,6 +10142,10 @@ msgstr ""
 
 #: client/addons/coypu_cables/cable_connect_dialog.gd:159
 msgid "No object of this kind stands on the range."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1897
+msgid "No online sources are available."
 msgstr ""
 
 #: client/addons/coypu_cross_section/parameter_groups.gd:209
@@ -10528,7 +10532,7 @@ msgstr ""
 msgid "Not recorded"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:444 client/addons/coypu_shell/ui/shell/ui_shell.gd:3151
+#: client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:444 client/addons/coypu_shell/ui/shell/ui_shell.gd:3159
 msgid "Not saved yet"
 msgstr ""
 
@@ -10633,7 +10637,7 @@ msgid "Nothing was left out."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1563
-msgid "Nothing was sent to the backend, so the project is unchanged."
+msgid "Nothing was sent, so the project is unchanged."
 msgstr ""
 
 #: client/addons/coypu_output/offline_section.gd:332 client/addons/coypu_output/offline_section.gd:561
@@ -10753,7 +10757,7 @@ msgid "Offset: click a point to read its station, offset and height on the desig
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/setting_out_export_dialog.gd:369
-msgid "Offsets, m"
+msgid "Offsets [m]"
 msgstr ""
 
 #: client/addons/coypu_checks/report/check_report_view.gd:607
@@ -12158,7 +12162,7 @@ msgstr ""
 msgid "Project warnings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3149
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3157
 msgid "Project: %s"
 msgstr ""
 
@@ -13390,7 +13394,7 @@ msgstr ""
 msgid "Scissors"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:193
+#: client/addons/coypu_junctions/junction_messages.gd:195
 msgid "Scissors crossover"
 msgstr ""
 
@@ -13558,11 +13562,11 @@ msgstr ""
 msgid "Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:221
+#: client/addons/coypu_junctions/junction_inspector_section.gd:225
 msgid "Selects the leg's design."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3144
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3152
 msgid "Server %s, protocol %s"
 msgstr ""
 
@@ -14010,7 +14014,7 @@ msgstr ""
 msgid "Signs from the road's edge"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:197
+#: client/addons/coypu_junctions/junction_messages.gd:199
 msgid "Single slip"
 msgstr ""
 
@@ -14197,7 +14201,7 @@ msgid "Something is missing here"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:419
-msgid "Something went wrong in the backend — the log has the details"
+msgid "Something went wrong in the calculation — the log has the details"
 msgstr ""
 
 #: client/addons/coypu_trains/timetable/timetable_panel.gd:576
@@ -14234,10 +14238,6 @@ msgstr ""
 
 #: client/addons/coypu_alignment/derived_track_section.gd:214
 msgid "Spacing"
-msgstr ""
-
-#: client/addons/coypu_alignment/parallel_track_dialog.gd:269
-msgid "Spacing (m)"
 msgstr ""
 
 #: client/addons/coypu_library/object_inspector_section.gd:204 client/addons/coypu_shell/ui/widgets/placement_card.gd:46
@@ -14364,7 +14364,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_cross_section/corridor_inspector_section.gd:259 client/addons/coypu_cross_section/corridor_inspector_section.gd:270 client/addons/coypu_junctions/junction_inspector_section.gd:178 client/addons/coypu_library/object_inspector_section.gd:168 client/addons/coypu_quantities/breakpoints_bar.gd:223 client/addons/coypu_sheets/dimension_tool.gd:44 client/addons/coypu_sheets/table_options_panel.gd:130 client/addons/coypu_sheets/viewport_options_dialog.gd:928
+#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_cross_section/corridor_inspector_section.gd:259 client/addons/coypu_cross_section/corridor_inspector_section.gd:270 client/addons/coypu_junctions/junction_inspector_section.gd:182 client/addons/coypu_library/object_inspector_section.gd:168 client/addons/coypu_quantities/breakpoints_bar.gd:223 client/addons/coypu_sheets/dimension_tool.gd:44 client/addons/coypu_sheets/table_options_panel.gd:130 client/addons/coypu_sheets/viewport_options_dialog.gd:928
 msgid "Station"
 msgstr ""
 
@@ -14724,7 +14724,7 @@ msgstr ""
 msgid "Switched to the variant “%s”."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:189
+#: client/addons/coypu_junctions/junction_messages.gd:191
 msgid "Symmetrical turnout"
 msgstr ""
 
@@ -15050,7 +15050,7 @@ msgstr ""
 msgid "The angle in degrees the plan is turned by, counter-clockwise."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:93
+#: client/addons/coypu_junctions/junction_messages.gd:95
 msgid "The angle range {min_deg}° to {max_deg}° is empty."
 msgstr ""
 
@@ -15090,84 +15090,8 @@ msgstr ""
 msgid "The assembly would contain itself through the part {part}. An assembly cannot be a part of itself."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:408
-msgid "The backend did not accept those settings — check them and try again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:200
-msgid "The backend did not accept those settings. Check the values and try again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:423
-msgid "The backend did not answer in time — try again, or import fewer files"
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/project_files.gd:53
-msgid "The backend did not answer in time."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:170
-msgid "The backend did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:89
-msgid "The backend did not answer, so the server of “%s” is not known. Retry asks the backend again."
-msgstr ""
-
-#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:353 client/addons/coypu_alignment/derived_track_section.gd:371 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:281
-msgid "The backend did not answer."
-msgstr ""
-
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:177 client/addons/coypu_library/model_import_dialog.gd:125 client/addons/coypu_library/pack_import_dialog.gd:155
-msgid "The backend did not answer. Wait for it to reconnect, then try again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:184
-msgid "The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:172
-msgid "The backend is busy with other work. Wait a moment, then export again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/project_files.gd:54
-msgid "The backend is busy with other work; try again when it finishes."
-msgstr ""
-
-#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:175 client/addons/coypu_library/model_import_dialog.gd:123 client/addons/coypu_library/pack_import_dialog.gd:153
-msgid "The backend is busy. Try again in a moment."
-msgstr ""
-
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:183
 msgid "The backend is missing its GIS add-on. Run \"uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx\" in the backend folder, restart, then try again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/project_files.gd:55
-msgid "The backend is not connected."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:421
-msgid "The backend is not running — wait for it to reconnect, then try again"
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:168
-msgid "The backend is not running, so nothing was exported. Wait for it to reconnect, then try again."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1897
-msgid "The backend lists no online sources."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/project_files.gd:741
-msgid "The backend restarted, so the project was closed."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/project_files.gd:648
-msgid "The backend restarted, so the project was closed. Changes since the last save are lost."
-msgstr ""
-
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:417
-msgid "The backend stayed busy — try again in a moment."
 msgstr ""
 
 #: client/addons/coypu_cross_section/cross_section_view.gd:486
@@ -15194,7 +15118,7 @@ msgstr ""
 msgid "The bands shown under the profile"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:89
+#: client/addons/coypu_junctions/junction_messages.gd:91
 msgid "The bearer spacing {spacing} m must be positive."
 msgstr ""
 
@@ -15248,6 +15172,70 @@ msgstr ""
 
 #: client/addons/coypu_checks/cable_checks.gd:28
 msgid "The cables {cable} and {other} run too close to each other at {at}"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:423
+msgid "The calculation service did not answer in time — try again, or import fewer files"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/project_files.gd:53
+msgid "The calculation service did not answer in time."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:170
+msgid "The calculation service did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/provider_reimport_dialog.gd:89
+msgid "The calculation service did not answer, so the server of “%s” is not known. Retry asks again."
+msgstr ""
+
+#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:353 client/addons/coypu_alignment/derived_track_section.gd:371 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:281
+msgid "The calculation service did not answer."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:177 client/addons/coypu_library/model_import_dialog.gd:125 client/addons/coypu_library/pack_import_dialog.gd:155
+msgid "The calculation service did not answer. Wait for it to reconnect, then try again."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:184
+msgid "The calculation service hit an unexpected problem and did not write the file. Try again; if it repeats, check the calculation service log."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:172
+msgid "The calculation service is busy with other work. Wait a moment, then export again."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/project_files.gd:54
+msgid "The calculation service is busy with other work; try again when it finishes."
+msgstr ""
+
+#: client/addons/coypu_library/assembly_editor/assembly_editor.gd:175 client/addons/coypu_library/model_import_dialog.gd:123 client/addons/coypu_library/pack_import_dialog.gd:153
+msgid "The calculation service is busy. Try again in a moment."
+msgstr ""
+
+#: client/addons/coypu_core/core/backend.gd:191 client/addons/coypu_shell/ui/shell/project_files.gd:55
+msgid "The calculation service is not connected."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:421
+msgid "The calculation service is not running — wait for it to reconnect, then try again"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:168
+msgid "The calculation service is not running, so nothing was exported. Wait for it to reconnect, then try again."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/project_files.gd:741
+msgid "The calculation service restarted, so the project was closed."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/project_files.gd:648
+msgid "The calculation service restarted, so the project was closed. Changes since the last save are lost."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:417
+msgid "The calculation service stayed busy — try again in a moment."
 msgstr ""
 
 #: client/addons/coypu_output/camera_path_editor.gd:441
@@ -15426,7 +15414,7 @@ msgstr ""
 msgid "The cover over the pipes was not checked: no ground is known."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:77
+#: client/addons/coypu_junctions/junction_messages.gd:79
 msgid "The crossing ratio 1:{ratio} must be above 1:1."
 msgstr ""
 
@@ -15466,7 +15454,7 @@ msgstr ""
 msgid "The design Offset reads the station, offset and height on."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:157
+#: client/addons/coypu_junctions/junction_messages.gd:159
 msgid "The design could not be anchored again to the end of the leg “{leg}”."
 msgstr ""
 
@@ -15490,11 +15478,11 @@ msgstr ""
 msgid "The design this run is attached to has changed since, or is gone."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:149
+#: client/addons/coypu_junctions/junction_messages.gd:151
 msgid "The design “{design}” no longer continues from a leg: it was detached."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:155
+#: client/addons/coypu_junctions/junction_messages.gd:157
 msgid "The design's first PI is {distance_m} m from the leg's end."
 msgstr ""
 
@@ -15554,7 +15542,7 @@ msgstr ""
 msgid "The difference has another unit than the value: type it in the same kind of unit."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:129
+#: client/addons/coypu_junctions/junction_messages.gd:131
 msgid "The direction {direction} is neither +1 nor −1."
 msgstr ""
 
@@ -15642,7 +15630,7 @@ msgstr ""
 msgid "The end of the range must lie after its start."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:173
+#: client/addons/coypu_junctions/junction_messages.gd:175
 msgid "The ends {node} and {other} are {gap_m} m apart: they are not joined."
 msgstr ""
 
@@ -15659,7 +15647,7 @@ msgid "The envelope is a buffer polygon around the track. Load it in the ČÚZK 
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:201
-msgid "The export failed. Try again; if it repeats, check the backend log."
+msgid "The export failed. Try again; if it repeats, check the calculation service log."
 msgstr ""
 
 #: client/addons/coypu_checks/report/check_report_export_dialog.gd:149
@@ -15674,19 +15662,19 @@ msgstr ""
 msgid "The family could not be imported."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:69
+#: client/addons/coypu_junctions/junction_messages.gd:71
 msgid "The family does not load (line {line}, column {column}): {message}"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:67
+#: client/addons/coypu_junctions/junction_messages.gd:69
 msgid "The family file is not text."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:97
+#: client/addons/coypu_junctions/junction_messages.gd:99
 msgid "The family “{name}” gives no crossing ratio."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:99
+#: client/addons/coypu_junctions/junction_messages.gd:101
 msgid "The family “{name}” gives no radius."
 msgstr ""
 
@@ -15958,7 +15946,7 @@ msgstr ""
 msgid "The ground under a point is not known yet. Try again."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:133
+#: client/addons/coypu_junctions/junction_messages.gd:135
 msgid "The hand “{hand}” is neither left nor right."
 msgstr ""
 
@@ -16066,16 +16054,16 @@ msgstr ""
 msgid "The horizontal area of a polygon: click its corners, Enter or a double click closes it."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:159
+#: client/addons/coypu_junctions/junction_messages.gd:161
 msgid "The id “{id}” is used twice in the network."
 msgstr ""
 
-#: client/addons/coypu_library/model_import_dialog.gd:179
-msgid "The import failed in the backend. Its log has the details."
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:424
+msgid "The import failed — try again; if it repeats, check the calculation service log"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:424
-msgid "The import failed — try again; if it repeats, check the backend log"
+#: client/addons/coypu_library/model_import_dialog.gd:179
+msgid "The import failed. The log of the calculation service has the details."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1011 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1175 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1195
@@ -16154,7 +16142,7 @@ msgstr ""
 msgid "The junction could not be placed."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:203
+#: client/addons/coypu_junctions/junction_inspector_section.gd:207
 msgid "The junction faces the other way along its main track."
 msgstr ""
 
@@ -16162,15 +16150,15 @@ msgstr ""
 msgid "The junction family the tools place."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:103
+#: client/addons/coypu_junctions/junction_messages.gd:105
 msgid "The junction would reach from {lo} to {hi}, outside the track “{track}”."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:175
+#: client/addons/coypu_junctions/junction_messages.gd:177
 msgid "The junction “{junction}” is flagged: {reason}"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:147
+#: client/addons/coypu_junctions/junction_messages.gd:149
 msgid "The junction “{junction}” would depend on its own legs."
 msgstr ""
 
@@ -16234,15 +16222,15 @@ msgstr ""
 msgid "The least radii of region {region} belong to {came}; check them for {now}"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:197
+#: client/addons/coypu_junctions/junction_inspector_section.gd:201
 msgid "The leg leaves to the other side."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:135
+#: client/addons/coypu_junctions/junction_messages.gd:137
 msgid "The leg {leg} curves against the main track's cant of {cant_mm} mm."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:111
+#: client/addons/coypu_junctions/junction_messages.gd:113
 msgid "The leg's radius {radius} m is below the family's {minimum} m."
 msgstr ""
 
@@ -16358,19 +16346,19 @@ msgstr ""
 msgid "The link leads through another link on the disk, which is not followed. Show the file itself with Locate."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:163
+#: client/addons/coypu_junctions/junction_messages.gd:165
 msgid "The link {link} ends at {node}, which is not in the network."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:165
+#: client/addons/coypu_junctions/junction_messages.gd:167
 msgid "The link {link} has no length."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:171
+#: client/addons/coypu_junctions/junction_messages.gd:173
 msgid "The link {link} runs outside its design “{alignment}”."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:161
+#: client/addons/coypu_junctions/junction_messages.gd:163
 msgid "The link {link} starts at {node}, which is not in the network."
 msgstr ""
 
@@ -16382,7 +16370,7 @@ msgstr ""
 msgid "The look the output is drawn in. The view takes it while the output renders."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:109
+#: client/addons/coypu_junctions/junction_messages.gd:111
 msgid "The main track's radius {radius} m is below the family's {minimum} m."
 msgstr ""
 
@@ -16546,7 +16534,7 @@ msgstr ""
 msgid "The next one is %s. Go on now, or take it later from the panel's Help page."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:167
+#: client/addons/coypu_junctions/junction_messages.gd:169
 msgid "The node {node} joins {degree} links but is no junction."
 msgstr ""
 
@@ -16607,7 +16595,7 @@ msgid "The online source supplies this kind of data."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1897
-msgid "The online sources could not be listed — the backend did not answer."
+msgid "The online sources could not be listed — the calculation service did not answer."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:495
@@ -16773,7 +16761,7 @@ msgid "The price list the estimate is priced with"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_panel.gd:802
-msgid "The priced total and the adjustments, as the backend sums them"
+msgid "The priced total and the adjustments, as the program sums them"
 msgstr ""
 
 #: client/addons/coypu_sheets/viewport_options_dialog.gd:1010
@@ -16960,7 +16948,7 @@ msgstr ""
 msgid "The radius at {at} is below the minimum in a station"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:79
+#: client/addons/coypu_junctions/junction_messages.gd:81
 msgid "The radius {radius} m must be positive."
 msgstr ""
 
@@ -17006,6 +16994,10 @@ msgstr ""
 
 #: client/addons/coypu_xr/desktop/headset_helper.gd:122
 msgid "The report on the headset is on the clipboard."
+msgstr ""
+
+#: client/addons/coypu_core/core/backend.gd:195
+msgid "The request could not be sent to the calculation service."
 msgstr ""
 
 #: client/addons/coypu_sheets/drawing_export_dialog.gd:409
@@ -17276,7 +17268,7 @@ msgstr ""
 msgid "The stated current. Nothing is computed from it."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_inspector_section.gd:174
+#: client/addons/coypu_junctions/junction_inspector_section.gd:178
 msgid "The station of the junction on its main track. Enter moves it."
 msgstr ""
 
@@ -17300,11 +17292,11 @@ msgstr ""
 msgid "The station where the value starts to change back."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:131
+#: client/addons/coypu_junctions/junction_messages.gd:133
 msgid "The station {station} is not a number."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:145
+#: client/addons/coypu_junctions/junction_messages.gd:147
 msgid "The station {station} lies inside the junction “{junction}” on this leg."
 msgstr ""
 
@@ -17449,7 +17441,7 @@ msgid "The topsoil is taken off before the fill is laid, so the material needed 
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_panel.gd:566
-msgid "The total of every record shown, as the backend sums them"
+msgid "The total of every record shown, as the program sums them"
 msgstr ""
 
 #: client/addons/coypu_tour/lessons/section_and_volumes.json:56
@@ -17480,15 +17472,15 @@ msgstr ""
 msgid "The track this role follows: one of the design's derived tracks, or any other alignment."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:105
+#: client/addons/coypu_junctions/junction_messages.gd:107
 msgid "The track “{track}” changes element inside the junction, at {stations}."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:101
+#: client/addons/coypu_junctions/junction_messages.gd:103
 msgid "The track “{track}” is not a design of the active variant."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:113
+#: client/addons/coypu_junctions/junction_messages.gd:115
 msgid "The track “{track}” lies on the other side."
 msgstr ""
 
@@ -17496,19 +17488,19 @@ msgstr ""
 msgid "The track's level"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:115
+#: client/addons/coypu_junctions/junction_messages.gd:117
 msgid "The tracks are {spacing} m apart; this crossover needs {minimum} m."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:125
+#: client/addons/coypu_junctions/junction_messages.gd:127
 msgid "The tracks cross at {angle_deg}° (1:{ratio}): the family does not take that angle."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:117
+#: client/addons/coypu_junctions/junction_messages.gd:119
 msgid "The tracks vary in spacing by {variation} m over the crossover."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:123
+#: client/addons/coypu_junctions/junction_messages.gd:125
 msgid "The tracks “{main}” and “{second}” do not cross near {station}."
 msgstr ""
 
@@ -17532,11 +17524,11 @@ msgstr ""
 msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:121
+#: client/addons/coypu_junctions/junction_messages.gd:123
 msgid "The turnout family “{turnout}” does not match “{name}”."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:119
+#: client/addons/coypu_junctions/junction_messages.gd:121
 msgid "The turnout family “{turnout}” is not known."
 msgstr ""
 
@@ -17692,7 +17684,7 @@ msgstr ""
 msgid "The width beside the alignment must be from 0 to %s m."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:169
+#: client/addons/coypu_junctions/junction_messages.gd:171
 msgid "The {kind} node {node} joins {degree} links; it should join {expected}."
 msgstr ""
 
@@ -17732,7 +17724,7 @@ msgstr ""
 msgid "There is no free place on the platform within {within} of {station}, its place."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:141
+#: client/addons/coypu_junctions/junction_messages.gd:143
 msgid "There is no junction “{id}” in the active variant."
 msgstr ""
 
@@ -17740,7 +17732,7 @@ msgstr ""
 msgid "There is no line here. Load an alignment on the desktop first."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:177
+#: client/addons/coypu_junctions/junction_messages.gd:179
 msgid "There is no network of the mode “{mode}”."
 msgstr ""
 
@@ -17876,7 +17868,7 @@ msgstr ""
 msgid "This could not be done here."
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:1201 client/addons/coypu_junctions/junction_messages.gd:151
+#: client/addons/coypu_alignment/alignment_editor.gd:1201 client/addons/coypu_junctions/junction_messages.gd:153
 msgid "This design is a leg of the junction “{junction}”: edit the junction instead."
 msgstr ""
 
@@ -17892,7 +17884,7 @@ msgstr ""
 msgid "This difference cannot be read. Type it with its unit, such as +5 cm, or type the new value itself."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:107
+#: client/addons/coypu_junctions/junction_messages.gd:109
 msgid "This family cannot be bent onto the curve of radius {radius} m."
 msgstr ""
 
@@ -18078,6 +18070,14 @@ msgstr ""
 msgid "This version of Builder does not know the provider “%s”, so “%s” cannot be fetched again. Update Builder, or remove the source from the project."
 msgstr ""
 
+#: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:408
+msgid "Those settings cannot be used — check them and try again."
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd:200
+msgid "Those settings cannot be used. Check the values and try again."
+msgstr ""
+
 #: client/addons/coypu_systems/systems_text.gd:445
 msgid "Three-stripe board"
 msgstr ""
@@ -18239,7 +18239,7 @@ msgid "To: %s"
 msgstr ""
 
 #: client/addons/coypu_alignment/derive_dialog.gd:192 client/addons/coypu_alignment/line_design_dialog.gd:190
-msgid "Tolerance (mm)"
+msgid "Tolerance [mm]"
 msgstr ""
 
 #: client/addons/coypu_xr/teleport_arc.gd:151
@@ -18298,7 +18298,7 @@ msgstr ""
 msgid "Topology of %s"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:179
+#: client/addons/coypu_junctions/junction_messages.gd:181
 msgid "Topology: {message}"
 msgstr ""
 
@@ -18566,7 +18566,7 @@ msgstr ""
 msgid "Turning: smooth"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:187 client/addons/coypu_shell/ui/top_bar/ribbon.gd:439 client/addons/coypu_shell/ui/top_bar/ribbon.gd:440
+#: client/addons/coypu_junctions/junction_messages.gd:189 client/addons/coypu_shell/ui/top_bar/ribbon.gd:439 client/addons/coypu_shell/ui/top_bar/ribbon.gd:440
 msgid "Turnout"
 msgstr ""
 
@@ -18926,7 +18926,7 @@ msgstr ""
 msgid "Variant note"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3155
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3163
 msgid "Variant: %s"
 msgstr ""
 
@@ -19039,11 +19039,11 @@ msgid "Virtual reality"
 msgstr ""
 
 #: client/addons/coypu_quantities/solids_inspector_section.gd:234
-msgid "Volume (m³)"
+msgid "Volume [m³]"
 msgstr ""
 
 #: client/addons/coypu_quantities/solids_inspector_section.gd:234
-msgid "Volume by the other rule (m³)"
+msgid "Volume by the other rule [m³]"
 msgstr ""
 
 #: client/addons/coypu_profile/volumes_band.gd:46 client/addons/coypu_quantities/solids_inspector_section.gd:398
@@ -19824,7 +19824,7 @@ msgstr ""
 msgid "a %s, b %s"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:81
+#: client/addons/coypu_junctions/junction_messages.gd:83
 msgid "a = {value} m is shorter than the tangent length {tangent} m."
 msgstr ""
 
@@ -19908,11 +19908,11 @@ msgstr ""
 msgid "attribution"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:95
+#: client/addons/coypu_junctions/junction_messages.gd:97
 msgid "b = {b} m ends the turnout before its rails cross; it needs at least {minimum} m."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:83
+#: client/addons/coypu_junctions/junction_messages.gd:85
 msgid "b = {value} m is shorter than the tangent length {tangent} m."
 msgstr ""
 
@@ -20124,7 +20124,7 @@ msgstr ""
 msgid "ground"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:207
+#: client/addons/coypu_junctions/junction_messages.gd:227
 msgid "heavy rail"
 msgstr ""
 
@@ -20288,10 +20288,6 @@ msgstr ""
 msgid "no sleepers"
 msgstr ""
 
-#: client/addons/coypu_core/core/backend.gd:191
-msgid "not connected to backend"
-msgstr ""
-
 #: client/addons/coypu_trains/timetable/dialogs/timetable_files_dialog.gd:272
 msgid "nothing"
 msgstr ""
@@ -20422,7 +20418,7 @@ msgstr ""
 msgid "second diverging"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:213
+#: client/addons/coypu_junctions/junction_messages.gd:233
 msgid "service roads"
 msgstr ""
 
@@ -20578,10 +20574,6 @@ msgstr ""
 msgid "the project's coordinate system"
 msgstr ""
 
-#: client/addons/coypu_core/core/backend.gd:195
-msgid "the request could not be sent to the backend"
-msgstr ""
-
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1042
 msgid "the rotation"
 msgstr ""
@@ -20670,7 +20662,7 @@ msgstr ""
 msgid "trains"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:209
+#: client/addons/coypu_junctions/junction_messages.gd:229
 msgid "tram"
 msgstr ""
 
@@ -20678,7 +20670,7 @@ msgstr ""
 msgid "tram track"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:211
+#: client/addons/coypu_junctions/junction_messages.gd:231
 msgid "trolleybus"
 msgstr ""
 
@@ -21010,19 +21002,19 @@ msgstr ""
 msgid "“%s”: %s"
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:85
+#: client/addons/coypu_junctions/junction_messages.gd:87
 msgid "“{field}” is the tangent length, which this family does not define."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:87
+#: client/addons/coypu_junctions/junction_messages.gd:89
 msgid "“{field}” must be positive, not {value}."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:71
+#: client/addons/coypu_junctions/junction_messages.gd:73
 msgid "“{kind}” is not a junction kind."
 msgstr ""
 
-#: client/addons/coypu_junctions/junction_messages.gd:153
+#: client/addons/coypu_junctions/junction_messages.gd:155
 msgid "“{leg}” is not a junction's leg in the active variant."
 msgstr ""
 
@@ -21179,32 +21171,27 @@ msgctxt "an area of a cross-section: its name and its size"
 msgid "%s, %s m²"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3120
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3127
 msgctxt "backend state"
 msgid "connecting"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3125
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3132
 msgctxt "backend state"
 msgid "disconnected"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3124
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3131
 msgctxt "backend state"
 msgid "failed"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3116
-msgctxt "backend state"
-msgid "ready"
-msgstr ""
-
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3122
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3129
 msgctxt "backend state"
 msgid "reconnecting"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3118
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3125
 msgctxt "backend state"
 msgid "starting"
 msgstr ""
@@ -21219,6 +21206,11 @@ msgctxt "bands caption"
 msgid "Str."
 msgstr ""
 
+#: client/addons/coypu_alignment/parallel_track_dialog.gd:269
+msgctxt "between two tracks"
+msgid "Spacing [m]"
+msgstr ""
+
 #: client/addons/coypu_viewport/scene/cab/cab_ride.gd:368
 msgctxt "cab"
 msgid "%s: %s"
@@ -21231,7 +21223,7 @@ msgstr ""
 
 #: client/addons/coypu_viewport/scene/cab/cab_sheet.gd:249
 msgctxt "cab"
-msgid "Ahead, m"
+msgid "Ahead [m]"
 msgstr ""
 
 #: client/addons/coypu_viewport/scene/cab/cab_sheet.gd:284
@@ -21879,7 +21871,22 @@ msgctxt "station range"
 msgid "to"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1287 client/addons/coypu_shell/ui/shell/ui_shell.gd:3149 client/addons/coypu_shell/ui/shell/ui_shell.gd:3153
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3116
+msgctxt "status of the project"
+msgid "Not saved"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3118
+msgctxt "status of the project"
+msgid "Ready"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/shell/ui_shell.gd:3119
+msgctxt "status of the project"
+msgid "Saved"
+msgstr ""
+
+#: client/addons/coypu_profile/profile_panel.gd:1287 client/addons/coypu_shell/ui/shell/ui_shell.gd:3157 client/addons/coypu_shell/ui/shell/ui_shell.gd:3161
 msgctxt "status value"
 msgid "none"
 msgstr ""

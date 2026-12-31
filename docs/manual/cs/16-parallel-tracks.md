@@ -15,7 +15,7 @@ Vyberte návrh nebo jej otevřete v režimu úprav (viz [Úprava trasy](12-editi
 | Pole | Význam |
 |---|---|
 | **Strana** | vlevo nebo vpravo ve směru staničení výchozí koleje |
-| **Osová vzdálenost (m)** | vzdálenost os obou kolejí v přímé |
+| **Osová vzdálenost [m]** | vzdálenost os obou kolejí v přímé |
 
 V poli je nejprve hodnota `track_spacing_m` ze šablony projektu a řádek pod ním šablonu jmenuje. Když hodnotu
 ponecháte, kolej převezme i tabulku rozšíření ze šablony. Když ji změníte, řádky rozšíření ze šablony zůstanou s

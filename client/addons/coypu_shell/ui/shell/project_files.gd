@@ -50,9 +50,9 @@ static func saved_text() -> String:
 
 static func sentence_by_code() -> Dictionary:
 	return {
-		"E_TIMEOUT": TranslationServer.translate("The backend did not answer in time."),
-		"E_BUSY": TranslationServer.translate("The backend is busy with other work; try again when it finishes."),
-		"E_DISCONNECTED": TranslationServer.translate("The backend is not connected."),
+		"E_TIMEOUT": TranslationServer.translate("The calculation service did not answer in time."),
+		"E_BUSY": TranslationServer.translate("The calculation service is busy with other work; try again when it finishes."),
+		"E_DISCONNECTED": TranslationServer.translate("The calculation service is not connected."),
 	}
 
 ## The refusal of a save over a file that another program has put in the project file's place (T-342).
@@ -645,7 +645,7 @@ func offer_recovery() -> void:
 	if copies.is_empty():
 		_end()
 		if _changes_at_risk:
-			show_failure(tr("The backend restarted, so the project was closed. Changes since the last save are lost."))
+			show_failure(tr("The calculation service restarted, so the project was closed. Changes since the last save are lost."))
 		_changes_at_risk = false
 		return
 	_changes_at_risk = false
@@ -738,7 +738,7 @@ func backend_restarted() -> void:
 		_offer_due = true
 		_changes_at_risk = true
 	else:
-		Session.set_pending_message(tr("The backend restarted, so the project was closed."))
+		Session.set_pending_message(tr("The calculation service restarted, so the project was closed."))
 	_reload()
 
 

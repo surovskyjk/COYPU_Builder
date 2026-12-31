@@ -85,7 +85,7 @@ Kliknutím spojení vyberete. Inspektor ukáže:
 
 | Řádek | Co dělá |
 |---|---|
-| **Rodina** | Název a druh rodiny |
+| **Rodina** | Druh a rozměr, například *Výhybka 1:9-300*. Vlastní rodina ukáže svůj název a druh |
 | **Staničení** | Staničení na hlavní koleji; zadejte hodnotu a stiskněte `Enter`, spojení se posune |
 | **Strana**, **Otočit stranu** | Na kterou stranu větev odbočuje, a tlačítko, které ji změní |
 | **Směr**, **Otočit směr** | Kterým směrem je spojení obrácené, a tlačítko, které ho otočí |
@@ -113,7 +113,7 @@ Vraťte úpravu zpět, nebo posuňte spojení tam, kde se vejde, a označení zm
 ## Půdorysný pohled
 
 V půdorysném pohledu ([kapitola 15](15-profile-and-plan-view.md)) má každé spojení značku, vidlici pro
-výhybku a X pro křížení, a popis s rodinou a staničením. Popisy, které by se překrývaly s jiným popisem, se
+výhybku a X pro křížení, a popis s druhem, rozměrem a staničením. Popisy, které by se překrývaly s jiným popisem, se
 vynechají.
 
 ## Kontrola topologie

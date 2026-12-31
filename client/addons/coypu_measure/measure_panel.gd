@@ -371,7 +371,7 @@ func _copy(text: String) -> void:
 	if _copy_seam.is_valid():
 		_copy_seam.call(text)
 	else:
-		DisplayServer.clipboard_set(text)
+		DisplayServer.clipboard_set(text.replace(Fmt.MINUS, "-"))
 
 
 func _sync_buttons() -> void:

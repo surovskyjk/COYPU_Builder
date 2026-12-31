@@ -8,11 +8,11 @@ const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN_SCRIPT := "res://scene/main.gd"
 const _ABSOLUTE_PROJECT := "user://t145_unit_project.coypub"
 const _ENGINEERING_LABEL_WIDTH := 1280.0
-const _SENTENCE_TIMEOUT := "The backend did not answer in time."
-const _SENTENCE_BUSY := "The backend is busy with other work; try again when it finishes."
-const _SENTENCE_DISCONNECTED := "The backend is not connected."
-const _SENTENCE_DIRTY_RESTART := "The backend restarted, so the project was closed. Changes since the last save are lost."
-const _SENTENCE_CLEAN_RESTART := "The backend restarted, so the project was closed."
+const _SENTENCE_TIMEOUT := "The calculation service did not answer in time."
+const _SENTENCE_BUSY := "The calculation service is busy with other work; try again when it finishes."
+const _SENTENCE_DISCONNECTED := "The calculation service is not connected."
+const _SENTENCE_DIRTY_RESTART := "The calculation service restarted, so the project was closed. Changes since the last save are lost."
+const _SENTENCE_CLEAN_RESTART := "The calculation service restarted, so the project was closed."
 
 var _paths: Array[String] = []
 var _dirs: Array[String] = []
