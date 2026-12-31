@@ -184,7 +184,7 @@ func submit() -> bool:
 	_busy = false
 	get_ok_button().disabled = false
 	if envelope == null or envelope.type != "res":
-		var message := tr("The backend did not answer.")
+		var message := tr("The calculation service did not answer.")
 		if envelope != null and not Messages.of_error(envelope.error).is_empty():
 			message = Messages.of_error(envelope.error)
 		_show_error(message)

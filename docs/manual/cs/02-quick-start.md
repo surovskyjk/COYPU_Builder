@@ -36,7 +36,7 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 ## Otevření ukázkové jízdy
 
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.
-2. Počkejte, až bude ve stavovém řádku **Backend: připraven**. Dokud není otevřen žádný projekt, jsou příkazy,
+2. Počkejte, až bude ve stavovém řádku **Připraveno**. Dokud není otevřen žádný projekt, jsou příkazy,
    které ho potřebují, zašedlé a důvod uvádí jejich nápověda.
 3. Klikněte na **Otevřít jízdu…** ve skupině **Soubor** na pásu karet.
 4. V souborovém dialogu **Otevřít jízdu COYPU** přejděte do složky `<checkout>\backend\tests\fixtures\kralupy`.

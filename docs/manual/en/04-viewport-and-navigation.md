@@ -62,8 +62,9 @@ being opened or saved.
 
 From left to right:
 
-- **Backend: ready** (green) when the backend is connected. Other states are *starting*,
-  *connecting* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
+- **Saved** (green), **Not saved** (grey) when the project has changes that are not in its file, or **Ready** (green)
+  with no project or one that was never saved. While the backend is not connected it reads **Calculation service:** with
+  *starting*, *connecting* or *reconnecting* (orange), *disconnected* or *failed* (red); see
   [Troubleshooting](10-troubleshooting.md). Hold the pointer over it to see the backend's version and
   protocol number.
 - **Project:** the project name; the tooltip shows the file path, or *Not saved yet*.
@@ -331,11 +332,11 @@ excepted; **Close** closes the window.
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
 | **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
 | **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
-| **Diagnostics limits** | **Max cant (mm)**, **Min radius (m)** and **Max gradient (‰)** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
+| **Diagnostics limits** | **Max cant [mm]**, **Min radius [m]** and **Max gradient [‰]** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
 The default limits are placeholders, not values taken from a standard; set your own:
 
-| Mode | Max cant (mm) | Min radius (m) | Max gradient (‰) |
+| Mode | Max cant [mm] | Min radius [m] | Max gradient [‰] |
 |---|---|---|---|
 | **Heavy rail** | 160 | 150 | 40 |
 | **Tram** | 150 | 20 | 80 |

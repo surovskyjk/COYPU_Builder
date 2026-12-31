@@ -64,10 +64,10 @@ static func symbol_of(kind: String) -> StringName:
 	return &"x" if JunctionTool.is_crossing(kind) else &"fork"
 
 
-## The label of a junction: its family's name and its station.
+## The label of a junction: its kind and size, and its station.
 static func label_of(junction: Dictionary) -> String:
 	var placement: Dictionary = junction.get("placement", {})
-	return TranslationServer.translate("%s · %s") % [String(junction.get("family_name", "")), Fmt.station(float(placement.get("station", 0.0)))]
+	return TranslationServer.translate("%s · %s") % [JunctionMessages.family_title(junction), Fmt.station(float(placement.get("station", 0.0)))]
 
 
 func _draw() -> void:

@@ -200,7 +200,7 @@ func submit() -> bool:
 	_busy = false
 	get_ok_button().disabled = false
 	if envelope == null or envelope.type != "res":
-		var message := tr("The backend did not answer.")
+		var message := tr("The calculation service did not answer.")
 		if envelope != null and not Messages.of_error(envelope.error).is_empty():
 			message = Messages.of_error(envelope.error)
 		_show_error(message)
@@ -266,7 +266,7 @@ func _build() -> void:
 	var spacing_row := HBoxContainer.new()
 	spacing_row.name = "SpacingRow"
 	var spacing_label := Label.new()
-	spacing_label.text = tr("Spacing (m)")
+	spacing_label.text = tr("Spacing [m]", "between two tracks")
 	spacing_label.custom_minimum_size.x = 120.0
 	spacing_row.add_child(spacing_label)
 	_spacing = NumberField.new()
