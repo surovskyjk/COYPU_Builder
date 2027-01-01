@@ -9,7 +9,7 @@ const _MARKS: Array[Color] = [
 	JunctionLayer.WARNING_COLOUR, JunctionLayer.SELECTED_COLOUR, MeasureGhost.LINE_COLOUR, MeasureGhost.NEXT_COLOUR,
 	CrossingMarks.RING_COLOUR, CrossingMarks.TAKEN_COLOUR, CrossingMarks.HOVER_COLOUR, ObjectPin.COLOUR, LabelLayer.LEADER_COLOUR,
 ]
-const _TEXTS: Array[Color] = [LabelLayer.TEXT_COLOUR, LabelLayer.DETAIL_COLOUR]
+static var _TEXTS: Array[Color] = [LabelLayer.TEXT_COLOUR, LabelLayer.DETAIL_COLOUR]
 
 var _shell: UiShell
 

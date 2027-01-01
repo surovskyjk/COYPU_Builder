@@ -45,7 +45,7 @@ const TAB_COMPARE := 2
 ## The reason of a corridor's length whose layers a structure takes the place of.
 const STRUCTURE := "structure"
 const COMPARE_W := 120.0
-const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
+static var HIGHLIGHT_COLOUR := CoypuLook.anywhere(0.25)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
 ## The reasons of a design with a section whose layers and earthworks are not measured (T-302, T-317): a terrain of the project is not
 ## available, its corridor is not built, or it is out of date.

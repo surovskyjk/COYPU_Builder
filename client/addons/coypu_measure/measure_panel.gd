@@ -15,8 +15,8 @@ signal clear_requested()
 const WIDTH_PX := 280.0
 const RESULTS_HEIGHT_PX := 104.0
 const MARGIN_PX := 12.0
-const CARD_COLOUR := Color(0.08, 0.09, 0.11, 0.9)
-const BORDER_COLOUR := Color(1.0, 1.0, 1.0, 0.16)
+static var CARD_COLOUR := CoypuLook.dark(&"surface", 0.92)
+static var BORDER_COLOUR := CoypuLook.dark(&"line")
 ## The app's own check icons, white, so an unticked box shows on the dark card.
 const CHECK_ON := preload("res://addons/coypu_shell/assets/icons/check_on.svg")
 const CHECK_OFF := preload("res://addons/coypu_shell/assets/icons/check_off.svg")
