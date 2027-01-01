@@ -27,12 +27,13 @@ T-336's request, token and result with its `calculation` block. The links, named
 
        calculations: [{id, name, link_state: ok|changed|missing|root_unmapped|unchecked|none, program, version, method, case, created,
                        newer_result: bool,                  # a result.json beside it that has not been taken
-                       systems: [{outlet_id, name, state: current|outdated|none, why: [case|limits|levels|parts|network|areas]}]}]
+                       systems: [{outlet_id, name, state: current|outdated|unknown|none, why: [case|limits|network|areas]}]}]
        uncalculated: [outlet_id]
 
    - `link_state` compares the file's hash now with `calculation.file_sha256` of the result taken; `changed` means *saved since this result*. A null hash gives `unchecked` with the reason.
-   - `why` compares digests by group, which the result's entity keeps from the request it answers. It is a hint for the reader; the token decides.
-5. **Checks**, family `drainage`, no limit: `drainage.calculation_missing`, `drainage.calculation_changed`, `drainage.calculation_outdated`, each a warning, and `drainage.system_uncalculated`, a note, given only in a project that has a calculation. They stand in the issue list, the report and on
+   - `state` and `why` are those of `drainage.results` (T-336, contracts 2 and 5): the four parts of the stored token, compared with the design as it is. Nothing of the request is kept. A project just opened gives `unknown` with `why: [network, areas]` until the corridors are built and the areas run; the list does not
+     start either and offers *Drained areas…*.
+5. **Checks**, family `drainage`, no limit: `drainage.calculation_missing`, `drainage.calculation_changed`, `drainage.calculation_outdated`, each a warning, and `drainage.system_uncalculated`, a note (a system that is `unknown` gives no issue of its own: T-336 lists it as not checked), given only in a project that has a calculation. They stand in the issue list, the report and on
    the first page of the drainage tables: program, version, calculation, date and state.
 6. **Taking a newer result** is offered, never done alone. The offer says how many links change and which become too full.
 7. **Pack project…** copies linked calculations under `references/calculations/` and lists them in `references.json` with the kind `calculation`. A project saved elsewhere keeps its links as other links do.
@@ -47,7 +48,7 @@ T-336's request, token and result with its `calculation` block. The links, named
 ## Acceptance criteria
 
 1. Every pair of the two questions of ADR 0033 §6a in one table of tests: design changed or not, file same, changed, missing, not saved.
-2. `why` names the right group for one change of each kind, and undo makes the result current again.
+2. `why` names the right part for one change of each kind, and undo makes the result current again; after save and reopen the state is `unknown`, and `current` once the areas are run.
 3. A project moved with its folder, opened on another computer by a named root, and packed and unpacked: all links `ok`.
 4. Two calculations for two systems, then one result for both: the systems move, the reply says it, one undo restores it.
 5. A result of another project, a folder that does not answer, a file replaced while it is hashed: each refused or reported with its key, the document unchanged.

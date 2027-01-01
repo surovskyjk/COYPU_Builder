@@ -14,7 +14,7 @@ import coypu_design.drainage as drainage
 from coypu_design.drainage import checks
 from coypu_design.drainage.checks import DrainageView, StructureRange, check
 from coypu_design.drainage.cross_section import parts_at
-from coypu_design.drainage.levels import Barrel, Site, lay_out
+from coypu_design.drainage.levels import Barrel, Site, lay_out, place_nodes, plan_length, surely_within
 from coypu_design.drainage.mesh import solids
 from coypu_design.drainage.network import (
     ALONG,
@@ -160,6 +160,25 @@ def test_a_straight_link_has_the_distance_between_its_nodes_and_its_drops():
     assert laid.invert_to == pytest.approx(100.0 + 20.0 * GRADE - 1.5 + 0.5, abs=1e-9)
 
 
+@pytest.mark.parametrize("course", ["straight", "along"])
+def test_a_link_taken_as_short_without_laying_it_out_is_short(course):
+    on = site()
+    taken = 0
+    for s0, s1 in [(20.0, 180.0), (180.0, 20.0), (60.0, 60.0), (60.0, 61.0)]:
+        for y0, y1 in [(4.0, 4.0), (-60.0, 30.0), (0.0, 90.0), (-90.0, -90.0)]:
+            a, b, joined = node(s=s0, y=y0), node(s=s1, y=y1), link("a", "b", course=course)
+            placed = place_nodes({"a": a, "b": b}, on)
+            length = plan_length(joined, placed["a"], placed["b"], on)
+            for limit in np.linspace(1.0, 800.0, 200):
+                if surely_within(joined, a, b, on, float(limit)):
+                    taken += 1
+                    assert length <= limit
+    assert taken > 1000
+    assert not surely_within(
+        link("a", "b"), free(0.0, 0.0, 1.0), free(1.0, 0.0, 1.0), on, 1e9
+    )  # says nothing
+
+
 def test_a_ditch_through_plan_points_has_the_length_of_its_line():
     nodes = {"a": free(0.0, 0.0, 99.0), "b": free(30.0, 40.0, 98.0, OUTFALL)}
     laid = view(nodes, {"d": link("a", "b", DITCH, points=((30.0, 0.0),))})[0].layout.links["d"]
@@ -281,6 +300,16 @@ def test_a_pipe_whose_crown_or_a_manhole_whose_top_is_over_the_ground_is_above_g
     out_at_the_end = free(50, 0, 98.9, OUTFALL)
     bank = site(ground=lambda e, n: np.where(np.asarray(e) > 48.0, 98.9, 100.0))
     assert found(nodes | {"o": out_at_the_end}, links, bank) == set()
+
+
+def test_a_pipe_comes_to_light_where_an_open_ditch_starts_and_not_where_one_ends():
+    on = site(ground=lambda e, n: np.where(np.abs(np.asarray(e) - 50.0) < 4.0, 98.0, 100.0))
+    nodes = {"a": free(0, 0, 98.5), "m": free(50, 0, 98.0), "o": free(50, 60, 97.0, OUTFALL)}
+    links = {"p": link("a", "m"), "d": link("m", "o", DITCH)}
+    assert checks.ABOVE_GROUND not in found(nodes, links, on)
+    nodes |= {"b": free(50, -60, 99.0), "z": free(90, 0, 97.0, OUTFALL)}
+    links = {"p": link("a", "m"), "d": link("b", "m", DITCH), "q": link("m", "z")}
+    assert checks.ABOVE_GROUND in found(nodes, links, on)
 
 
 def test_a_node_off_its_track_has_lost_it():

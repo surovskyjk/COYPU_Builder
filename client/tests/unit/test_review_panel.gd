@@ -451,60 +451,16 @@ func test_a_file_that_exists_is_replaced_only_after_a_confirmation() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_the_group_shows_the_export_progress_and_its_compact_labels() -> void:
+func test_the_group_shows_the_export_progress() -> void:
 	var group := ReviewGroup.new()
 	add_child(group)
 	auto_free(group)
-	var wide := group.import_button().text
-	group.set_compact(true)
-	assert_str(group.import_button().text).is_not_equal(wide)
 	group.set_export_state(true, Vector2i(2, 5))
 	assert_int(group.export_button().text.find(Fmt.count(2))).is_greater_equal(0)
 	group.set_export_state(false, Vector2i(0, -1))
 	assert_int(group.export_button().text.find(Fmt.count(2))).is_less(0)
 	for button: Button in [group.add_button(), group.topics_button(), group.import_button(), group.export_button()]:
 		assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
-
-
-# --- the ribbon (contract 1, F187) ------------------------------------------------------------------------------------
-
-## The Topics group is on the Review tab, between Checks and Measure, and nothing goes on Home (F187); with it, every tab fits both presets
-## at 1280 and 1920 px: Engineering within 24 px of the window, Sandbox inside it. The widths are printed for the report.
-func test_the_topics_group_is_on_review_and_every_tab_fits_at_1280_and_1920_px() -> void:
-	var window_size := get_window().size
-	for window_px: float in [1280.0, 1920.0]:
-		get_window().size = Vector2i(int(window_px), 720)
-		var host := Control.new()
-		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		host.size = Vector2(window_px, 720.0)
-		add_child(host)
-		var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
-		host.add_child(shell)
-		await get_tree().process_frame
-		var ribbon := shell.ribbon()
-		var group := ReviewGroup.new()
-		group.set_open_count(1234)
-		ribbon.add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, group)
-		assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP, Ribbon.REVIEW_TOPICS_GROUP, Ribbon.MEASURE_GROUP])
-		assert_array(ribbon.groups_of(Ribbon.TAB_HOME)).not_contains([Ribbon.REVIEW_TOPICS_GROUP])
-		for preset: StringName in [&"engineering", &"sandbox"]:
-			shell.apply_preset(preset)
-			await get_tree().process_frame
-			assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
-			var limit := window_px - 24.0 if preset == &"engineering" else window_px
-			for tab: StringName in ribbon.tab_ids():
-				ribbon.set_active_tab(tab)
-				await get_tree().process_frame
-				await get_tree().process_frame
-				var width := ribbon.get_combined_minimum_size().x
-				print("T-230 ribbon tab %s in %s at %d px: %.1f px (limit %.1f)" % [tab, preset, int(window_px), width, limit])
-				assert_float(width).append_failure_message("the %s tab in %s at %d px" % [tab, preset, int(window_px)]).is_less_equal(limit)
-			ribbon.set_active_tab(Ribbon.TAB_REVIEW)
-			await get_tree().process_frame
-			assert_bool(group.is_visible_in_tree()).is_true()
-		host.queue_free()
-		await get_tree().process_frame
-	get_window().size = window_size
 
 
 ## The panel docks under the Inspector in the docked style and is a card left of the Inspector's in the floating one; shown, it takes

@@ -15,7 +15,7 @@ intersection points (VPIs) can be edited in the Inspector and dragged in the pro
 ## Making a design
 
 1. Select an imported alignment in the Layers panel or in the 3D view.
-2. In the ribbon's **Alignment** group, press **Derive design…**. The **Derive design** dialog opens.
+2. On the ribbon's **Track and junctions** tab, press **Derive design…**. The **Derive design** dialog opens.
 3. Choose the **Position tolerance**: 1 mm (the default), 5, 10 or 50 mm, or **Other…** for any value up to
    100 mm. The design is kept only when it stays within that distance of the import everywhere. The station
    tolerance is the same, and the height tolerance grows with it.

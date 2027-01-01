@@ -11,7 +11,9 @@ a structure.
 
 **Length** is the length in plan. Beside a design it is the integral of `sqrt((1 - k y)² + y'²) ds`, with the
 curvature `k` and the offset `y` taken in the middle of each step; the steps end at every element of the
-design, where `k` jumps. **A gradient** is the fall over that length in ‰, positive in the direction of flow.
+design, where `k` jumps. A link longer than `MAX_LINK_M` is refused by the commands; one that a file holds
+all the same is laid out in at most `MAX_STEPS` longer steps. **A gradient** is the fall over that length in
+‰, positive in the direction of flow.
 
 **The surface** is the finished ground of a corridor that is current, else the bare ground. Offsets are
 horizontal and cant is ignored, as the earthworks take them (`earthworks.section_line`).
@@ -42,11 +44,16 @@ from coypu_design.drainage.network import (
 )
 from coypu_design.drainage.section_ditch import DitchLine
 from coypu_design.earthworks import section_line
+from coypu_design.trenches import STEP_M as ALONG_STEP_M
 from coypu_design.trenches import Ground, dense, stations_between
 from coypu_kernel.geometry.alignment import Alignment
 
 STEP_M: Final = 2.0
 """The longest step of a straight link: where its depth is taken."""
+MAX_LINK_M: Final = 10_000.0
+"""The longest link with a geometry of its own that a command takes."""
+MAX_STEPS: Final = 10_000
+"""The most steps a link is laid out in, besides its own points and the ends of its design's elements."""
 STATION_EPS_M: Final = 1e-6
 LOST: Final = "lost_track"
 NO_CORRIDOR: Final = "no_corridor"
@@ -223,6 +230,35 @@ class LaidLink:
         point = np.array([np.interp(distance, self.along, self.line[:, k]) for k in range(3)])
         return point, float(np.interp(distance, self.along, self.station))
 
+    def nearest(self, e: float, n: float) -> float:
+        """The plan length from the first end to the point of the line nearest to a plan point."""
+        return nearest(self.line[:, :2], self.along, e, n)[0]
+
+
+def nearest(line: np.ndarray, along: np.ndarray, e: float, n: float) -> tuple[float, float]:
+    """Where a plan line of two points or more comes nearest to a plan point: the plan length up to there, and
+    how far it stays away."""
+    start, step = line[:-1], np.diff(line, axis=0)
+    rel = np.array([e, n]) - start
+    square = np.einsum("ij,ij->i", step, step)
+    share = np.clip(np.einsum("ij,ij->i", rel, step) / np.where(square > 0.0, square, 1.0), 0.0, 1.0)
+    away = np.linalg.norm(rel - share[:, None] * step, axis=1)
+    k = int(np.argmin(away))
+    return float(along[k] + share[k] * (along[k + 1] - along[k])), float(away[k])
+
+
+def _measured(plan: np.ndarray) -> np.ndarray:
+    """The plan length up to each point of a line."""
+    return np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(plan, axis=0), axis=1))])
+
+
+def _stepped(points: Sequence[tuple[float, float]]) -> np.ndarray:
+    """A straight line through plan points in steps of `STEP_M`, or in longer ones where that would be more
+    than `MAX_STEPS`."""
+    corners = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    length = float(_measured(corners)[-1])
+    return dense(points, max(STEP_M, length / MAX_STEPS)) if math.isfinite(length) else corners
+
 
 def _beside(
     a: PlacedNode, b: PlacedNode, alignment: Alignment
@@ -233,7 +269,7 @@ def _beside(
     lo, hi = max(min(sa, sb), alignment.station_start), min(max(sa, sb), alignment.station_end)
     if hi - lo <= STATION_EPS_M:
         return None
-    station = stations_between(alignment, lo, hi)
+    station = stations_between(alignment, lo, hi, max(ALONG_STEP_M, (hi - lo) / MAX_STEPS))
     if sa > sb:
         station = station[::-1]
     share = (station - sa) / (sb - sa)
@@ -246,6 +282,54 @@ def _beside(
     stretch = np.hypot(1.0 - curvature * 0.5 * (offset[:-1] + offset[1:]), sideways)
     along = np.concatenate([[0.0], np.cumsum(np.abs(step) * stretch)])
     return np.column_stack([e + offset * ae, n + offset * an]), along, station
+
+
+def _plan(
+    link: Link, a: PlacedNode, b: PlacedNode, site: Site
+) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """The plan points, the plan length and the stations of a link with a geometry of its own; None when a
+    node lost its place, or a link beside a design has not both its nodes on it."""
+    if a.place is None or b.place is None:
+        return None
+    if link.course == ALONG:
+        if not a.node.alignment_id or a.node.alignment_id != b.node.alignment_id:
+            return None
+        beside = _beside(a, b, site.alignments[a.node.alignment_id])
+        if beside is not None:
+            return beside
+    plan = _stepped([a.place, *link.points, b.place])
+    return plan, _measured(plan), np.full(len(plan), np.nan)
+
+
+def surely_within(link: Link, a: Node, b: Node, site: Site, limit: float) -> bool:
+    """Whether a link between two nodes of one design is no longer than `limit`, found without laying it out:
+    a way at least as long leads to the axis, along it and out again. Beside the design the stations count at
+    its sharpest curvature. Half the limit is asked for, since a file's stations can be shorter than its
+    geometry. False says nothing."""
+    alignment = site.alignments.get(a.alignment_id) if a.alignment_id == b.alignment_id else None
+    if alignment is None or link.points:
+        return False
+    stretch = 1.0
+    if link.course == ALONG:
+        ends = ((seg.curvature_start, seg.curvature_end) for seg in alignment.horizontal.segments)
+        sharpest = max((abs(k) for pair in ends for k in pair), default=0.0)
+        stretch += sharpest * max(abs(a.y), abs(b.y))
+    return abs(b.s - a.s) * stretch + abs(a.y) + abs(b.y) <= 0.5 * limit
+
+
+def plan_length(link: Link, a: PlacedNode, b: PlacedNode, site: Site) -> float | None:
+    """The plan length of a link; None when it cannot be laid out, or its line is not its own: that of a
+    section's ditch or of a culvert."""
+    found = None if link.kind in (SECTION_DITCH, CULVERT) else _plan(link, a, b, site)
+    return None if found is None else float(found[1][-1])
+
+
+def away_from(
+    link: Link, a: PlacedNode, b: PlacedNode, site: Site, place: tuple[float, float]
+) -> float | None:
+    """How far a plan point lies beside a link; None where `plan_length` gives none."""
+    found = None if link.kind in (SECTION_DITCH, CULVERT) else _plan(link, a, b, site)
+    return None if found is None else nearest(found[0], found[1], *place)[1]
 
 
 def _section_ditch(link: Link, a: PlacedNode, b: PlacedNode, site: Site) -> LaidLink:
@@ -262,7 +346,7 @@ def _section_ditch(link: Link, a: PlacedNode, b: PlacedNode, site: Site) -> Laid
         station, rows = station[::-1], rows[::-1]
     e, n, ae, an, _level_h = section_line(site.alignments[design], station)
     plan = np.column_stack([e + rows[:, 0] * ae, n + rows[:, 0] * an])
-    along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(plan, axis=0), axis=1))])
+    along = _measured(plan)
     line = np.column_stack([plan, rows[:, 1]])
     ends = float(line[0, 2]), float(line[-1, 2])
     return LaidLink(link, line=line, along=along, station=station, surface=rows[:, 2], **_ends(ends))
@@ -282,8 +366,8 @@ def _culvert(link: Link, a: PlacedNode, b: PlacedNode, site: Site) -> LaidLink:
         kept = np.linalg.norm(first - ends[0, :2]) + np.linalg.norm(last - ends[1, :2])
         turned = np.linalg.norm(first - ends[1, :2]) + np.linalg.norm(last - ends[0, :2])
         ends = ends[::-1] if turned < kept else ends
-    plan = dense([tuple(ends[0, :2]), tuple(ends[1, :2])], STEP_M)
-    along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(plan, axis=0), axis=1))])
+    plan = _stepped([tuple(ends[0, :2]), tuple(ends[1, :2])])
+    along = _measured(plan)
     height = ends[0, 2] + along / along[-1] * (ends[1, 2] - ends[0, 2])
     return LaidLink(
         link,
@@ -308,15 +392,9 @@ def lay_link(
         return LaidLink(link, form, values, reason=LOST)
     if link.kind == SECTION_DITCH:
         return replace(_section_ditch(link, a, b, site), form=form, values=values)
-    beside = None
-    if link.course == ALONG:
-        beside = _beside(a, b, site.alignments[a.node.alignment_id])
-    if beside is None:
-        plan = dense([a.place, *link.points, b.place], STEP_M)
-        along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(plan, axis=0), axis=1))])
-        station = np.full(len(plan), np.nan)
-    else:
-        plan, along, station = beside
+    found = _plan(link, a, b, site)
+    assert found is not None  # its nodes have a place, and stand on one design where it runs beside it
+    plan, along, station = found
     start = None if a.invert is None else a.invert + link.drop_from_m
     end = None if b.invert is None else b.invert + link.drop_to_m
     if start is None or end is None or not along[-1] > 0.0:

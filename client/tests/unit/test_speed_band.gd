@@ -161,7 +161,7 @@ func test_the_speeds_row_follows_the_strip_s_bands_and_its_selector_shows_in_edi
 	assert_str(String(keys[BandsStrip.BAND_ORDER.size()])).is_equal(String(SpeedBand.ROW_KEY))
 	assert_str(panel.strip().row_title(SpeedBand.ROW_KEY)).is_equal("Speeds")
 	var band := panel.speed_band()
-	assert_object(band.selector().get_parent()).is_same(panel.controls_row())
+	assert_object(band.selector().get_parent()).is_same(panel.tab_head())
 	assert_bool(band.selector().visible).is_true()
 	assert_float(band.line_speed_kmh()).is_equal(LINE_SPEED_KMH)
 	panel.leave_design()
@@ -255,11 +255,11 @@ func test_with_no_speeds_the_row_says_so_and_offers_the_compute() -> void:
 	var button := band.compute_button()
 	assert_bool(button.is_visible_in_tree()).is_true()
 	assert_str(button.text).is_equal("Compute speeds")
-	# The button sits right of the plot, in the readout column the strip leaves free, at the top of the row: it covers no line.
+	# The row has one line, so the button sits at the right end of it, after the sentence (T-359).
 	var row := panel.strip().band_rect(SpeedBand.ROW_KEY)
 	var at := button.get_global_rect()
 	var strip_at := panel.strip().get_global_rect()
-	assert_float(at.position.x).is_greater_equal(strip_at.end.x)
+	assert_float(at.end.x).is_equal_approx(strip_at.end.x, 1.0)
 	assert_float(at.end.x).is_less_equal(panel.get_global_rect().end.x)
 	assert_float(at.position.y).is_between(strip_at.position.y + row.position.y, strip_at.position.y + row.end.y)
 	button.pressed.emit()

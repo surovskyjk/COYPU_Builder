@@ -71,6 +71,9 @@ edit the roadmap, do not edit other task files, and do not invent scope.
    formats are in ADR 0019 (amended 2026-12-26). A name from the user's data goes to its control through `DataText`,
    never through `tr()`.
 
+   **German (T-358)** is welcome in `de.po` and `de_messages.po` and is not required: what is missing shows in English, and the
+   check counts it. What is there is checked as Czech is.
+
 ## How tasks run
 
 Adopted 2026-10-06; models reassigned 2026-10-17 and 2026-12-26. Rule 5 is unchanged for workers.

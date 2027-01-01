@@ -641,7 +641,7 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_assert_rows_fit(ui.find_child("HelpPage", true, false), "Help %d %s" % [mode, tool])
-	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
+	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.PLACES, "PlacesPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
 			[XrPanelUi.MAP, "MapPage"], [XrPanelUi.FIGURES, "FiguresPage"]]:
 		ui.show_page(page[0])
 		await get_tree().process_frame
@@ -743,6 +743,8 @@ func test_a_place_begins_the_walk_there() -> void:
 			[{"name": "Lhota", "station_m": 1200.0}], [], []))
 	_enter()
 	assert_array(Array(_ui().shown_places())).contains_exactly(["Start, " + Fmt.station(0.0), "Lhota, " + Fmt.station(1200.0)])
+	assert_bool(_ui().strip().has_line()).is_true()
+	assert_array(_ui().strip().names().map(func(entry: Dictionary) -> String: return entry["text"])).contains_exactly(["Lhota"])
 	_ui().button("Place1").pressed.emit()
 	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
 	assert_float(_rig().head_position64()[2]).is_equal_approx(-1200.0, 0.01)

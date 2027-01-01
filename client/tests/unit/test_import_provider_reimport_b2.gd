@@ -288,7 +288,7 @@ func test_a_request_that_was_never_sent_says_nothing_was_sent_and_may_not_finish
 	var dialog := _dialog()
 	await dialog.begin_provider_fetch("b-osm", [])
 	var text := _labels_text(dialog.get("_result_box"))
-	assert_str(text).contains("Nothing was sent to the backend, so the project is unchanged.").not_contains("may still finish")
+	assert_str(text).contains("Nothing was sent, so the project is unchanged.").not_contains("may still finish")
 
 
 ## The progress view of a direct fetch (fix round 2, S10): while the run is in flight, Back and the primary button are hidden, Cancel stays,

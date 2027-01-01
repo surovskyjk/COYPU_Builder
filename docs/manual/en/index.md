@@ -59,7 +59,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
    `.coypu` and LandXML, coordinate systems, saving
 4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
    Orbit / Wayside / Cab / In front, the driver's cab, the right-click ring, the view modes, names in the 3D view, settings
-5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the timeline,
+5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the strip along the line,
    stops, playback rate, shortcuts
 6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online
    sources, layers, the cadastral map, attribution, the Profile tab
@@ -87,7 +87,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
     object, an array along a track, scattering in an area, the handles, objects following a track edit
 19. [Structures](19-structures.md) — placing a bridge, tunnel, culvert or wall with two clicks, its effect on the
     earthworks, the profile and the bands, how structures follow a design edit
-20. [Systems by rule](20-systems.md) — the Systems group, placing catenary, a platform, trolleybus wires or a
+20. [Systems by rule](20-systems.md) — the commands, placing catenary, a platform, trolleybus wires or a
     level crossing by rule, its ghost, the swept platform, the rule's section in the Inspector
 21. [Junctions](21-junctions.md) — junction families and importing them, placing turnouts, crossovers,
     diamonds and slips, the Inspector, flagged junctions, the plan view's symbols, validating the topology

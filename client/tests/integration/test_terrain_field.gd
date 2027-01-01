@@ -244,21 +244,31 @@ func test_busy_is_retried_with_backoff() -> void:
 		busy.blobs = {}
 		return busy
 	Session.set_terrain_request_override(seam)
+	# A scene timer counts whole frames, also the part of the first one that passed before it began: it may fire early by one frame.
+	var frame := {"last": Time.get_ticks_msec(), "longest": 0}
+	var on_frame := func() -> void:
+		var now := Time.get_ticks_msec()
+		if calls.size() in [1, 2, 3]:
+			frame["longest"] = maxi(frame["longest"], now - int(frame["last"]))
+		frame["last"] = now
+	get_tree().process_frame.connect(on_frame)
 
 	_field = _start_field(_CAMERA_A)
-	assert_bool(await _wait_until(func() -> bool: return calls.size() >= 4, _FIELD_TIMEOUT_SEC)).is_true()
+	var retried := await _wait_until(func() -> bool: return calls.size() >= 4, _FIELD_TIMEOUT_SEC)
+	get_tree().process_frame.disconnect(on_frame)
+	assert_bool(retried).is_true()
 	assert_bool(await _wait_until(_selection_attached, _FIELD_TIMEOUT_SEC)).is_true()
 
 	var expected_ms := [100, 200, 400]
 	var gaps := []
 	for k in 3:
 		gaps.append(calls[k + 1] - calls[k])
-	print("TERRAIN_BUSY retry gaps ms: %s (expected about %s)" % [str(gaps), str(expected_ms)])
+	print("TERRAIN_BUSY retry gaps ms: %s (expected about %s), longest frame %d ms" % [str(gaps), str(expected_ms), frame["longest"]])
 	for k in 3:
 		var gap: int = calls[k + 1] - calls[k]
 		assert_int(gap).append_failure_message(
 			"retry %d came after %d ms, expected about %d ms" % [k + 1, gap, expected_ms[k]]
-		).is_greater_equal(int(expected_ms[k] * 0.9))
+		).is_greater_equal(expected_ms[k] - clampi(int(frame["longest"]) + 1, expected_ms[k] / 10, expected_ms[k] / 2))
 		assert_int(gap).is_less(expected_ms[k] + 250)
 
 

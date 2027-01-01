@@ -2,6 +2,17 @@ extends TourLiveSuite
 ## The end of the VR software on a real backend (T-326): the unsaved work and the place survive it, also when the backend hangs, and the
 ## start that takes over opens them without a question. No VR runtime is started, and the seam stands for the new process.
 
+## Ends with the system's own answer, 0 when the process is suspended.
+const SUSPEND := """
+$ErrorActionPreference = 'Stop'
+$api = Add-Type -PassThru -Name Suspend -Namespace Coypu -MemberDefinition '
+[DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);'
+$process = $api::OpenProcess(0x0800, $false, %d)
+if ($process -eq [IntPtr]::Zero) { exit 2 }
+exit $api::NtSuspendProcess($process)
+"""
+
 var _next: Array[PackedStringArray] = []
 
 
@@ -47,13 +58,13 @@ func test_the_work_goes_from_the_app_in_vr_to_the_next_start(timeout := 300000) 
 
 
 ## The backend does not answer (stopped, as one that hangs): the hand-over is not held up, and the next start finds the work in the store.
-func test_a_backend_that_hangs_costs_nothing(timeout := 300000, do_skip := OS.get_name() == "Windows",
-		skip_reason := "no signal to stop a process with") -> void:
-	var hung := Backend._supervisor.backend_pid()
-	OS.execute("kill", ["-STOP", str(hung)])
+func test_a_backend_that_hangs_costs_nothing(timeout := 300000) -> void:
+	assert_bool(bool(Session.project_state()["dirty"])).is_true()  # the work the first test left open
+	_stop_running(Backend._supervisor.backend_pid())
 	var started := Time.get_ticks_msec()
 	await main.hand_over(PackedStringArray())
 	assert_float(float(Time.get_ticks_msec() - started)).is_less(TimingBudget.scaled(self, 3500.0))
+	assert_array(Array(_next[-1])).append_failure_message("the backend answered").not_contains(["--vr-left-work"])
 	await _next_process()
 	assert_bool(await main.shell().project_files().open_left_work("", "")).is_true()
 	assert_int(Session.alignments().size()).is_equal(1)
@@ -84,6 +95,16 @@ func test_a_normal_close_leaves_no_lock(timeout := 300000) -> void:
 	assert_int(quits[0]).is_equal(3)
 	assert_array((await Backend.request("recovery.list", {})).result["copies"]).is_equal(kept_before)
 	DirAccess.remove_absolute(path)
+
+
+## Stops every thread of the process `pid`, as if it hung: it stays there, holds its files and answers nothing. Windows has no signal for
+## it; the call its own task manager suspends a process with is reached through PowerShell. The test fails when it did not work, since a
+## backend that answers would prove nothing.
+func _stop_running(pid: int) -> void:
+	var out: Array = []
+	var code := OS.execute("kill", ["-STOP", str(pid)]) if OS.get_name() != "Windows" else OS.execute("powershell.exe",
+			["-NoProfile", "-NonInteractive", "-EncodedCommand", Marshalls.raw_to_base64((SUSPEND % pid).to_utf16_buffer())], out, true)
+	assert_int(code).append_failure_message("the backend could not be stopped: %s" % str(out)).is_equal(0)
 
 
 func _next_process() -> void:

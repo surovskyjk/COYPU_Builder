@@ -34,6 +34,8 @@ SKIN_M: Final = 0.04
 FLOW_WIDTH_M: Final = 0.25
 FLOW_LIFT_M: Final = 0.03
 ARROW_STEP_M: Final = 25.0
+MAX_ARROWS: Final = 500
+"""The most arrows on one link: a longer one has them farther apart."""
 ARROW_LENGTH_M: Final = 1.6
 ARROW_WIDTH_M: Final = 1.0
 ARROW_LIFT_M: Final = 0.08
@@ -172,9 +174,10 @@ def _arrows(laid: LaidLink, lift: float) -> Mesh:
     length = laid.length or 0.0
     if length < ARROW_LENGTH_M:
         return join([])
-    count = max(1, int(length // ARROW_STEP_M))
+    apart = max(ARROW_STEP_M, length / MAX_ARROWS)
+    count = max(1, min(MAX_ARROWS, int(length // apart)))
     meshes = []
-    for at in (np.arange(count) - (count - 1) / 2.0) * ARROW_STEP_M + length / 2.0:
+    for at in (np.arange(count) - (count - 1) / 2.0) * apart + length / 2.0:
         tail, _s = laid.at(float(at) - ARROW_LENGTH_M / 2.0)
         tip, _s = laid.at(float(at) + ARROW_LENGTH_M / 2.0)
         ahead = tip - tail

@@ -8,13 +8,13 @@ Na konci je návrh vždy vybraný a v režimu úprav (viz [Úprava trasy](12-edi
 
 ## Dialog Nový projekt
 
-Na pásu karet ve skupině **Soubor** stiskněte **Nový**, nebo klávesy `Ctrl+N`. Nejprve se aplikace zeptá na
+Na kartě **Projekt** stiskněte **Nový**, nebo klávesy `Ctrl+N`. Nejprve se aplikace zeptá na
 neuložené změny. Dialog **Nový projekt** se pak zeptá, jak začít:
 
 | Začátek | Co vybíráte | Co se stane |
 |---|---|---|
-| **Prázdný** | souřadnicový systém; předvyplněn je EPSG:5514 | otevře se prázdný projekt s nástrojem **Nakreslit návrh** |
-| **Ze šablony** | šablonu projektu | projekt převezme souřadnicový systém šablony a otevře se nástroj **Nakreslit návrh**; nakreslené oblouky dostanou poloměr a přechodnice šablony |
+| **Prázdný** | souřadnicový systém; předvyplněn je EPSG:5514 | otevře se prázdný projekt s nástrojem **Nakreslit osu** |
+| **Ze šablony** | šablonu projektu | projekt převezme souřadnicový systém šablony a otevře se nástroj **Nakreslit osu**; nakreslené oblouky dostanou poloměr a přechodnice šablony |
 | **Z jízdy COYPU** | soubor `.coypu` | jízda se naimportuje, z její trasy se odvodí návrh a ten se otevře v režimu úprav |
 | **Z LandXML** | soubor LandXML a souřadnicový systém pro případ, že ho soubor neuvádí | soubor se naimportuje; obsahuje-li více tras, jednu vyberete; z ní se odvodí návrh a otevře se v režimu úprav |
 | **Z tras IFC 4.3** | soubor IFC a jeho souřadnicový systém | totéž z tras souboru IFC ([kapitola 26](26-ifc.md#import-tras)) |
@@ -48,7 +48,7 @@ ponechá kopii své šablony, takže pozdější změna souboru ho nezmění.
 
 ## Kreslení návrhu
 
-Na kartě **Návrh** (Construct) ve skupině **Trasa** stiskněte **Nakreslit návrh**. Není-li otevřen žádný
+Na kartě **Osa a výhybky** (Track and junctions) stiskněte **Nakreslit osu**. Není-li otevřen žádný
 projekt, otevře se nejprve dialog **Nový projekt**. Prázdný projekt se zobrazí shora v takovém rozsahu, aby se
 do něj vešel oblouk s poloměrem ze šablony. Pak ve 3D pohledu:
 
@@ -69,7 +69,7 @@ Body zůstanou: poslední odeberte klávesou `Backspace` a body umístěte dál 
 
 ## Import a export CSV
 
-**Z CSV…** a **Do CSV…** jsou na kartě **Návrh** ve skupině **Trasa**. Návrh tvoří dva soubory: soubor bodů PI a
+**Z CSV…** a **Do CSV…** jsou v nabídce **Tabulka ▾** na kartě **Osa a výhybky**. Návrh tvoří dva soubory: soubor bodů PI a
 soubor bodů VPI. Formát souborů popisuje `docs/data-contracts/design-csv.md`.
 
 - **Z CSV…** načte soubor bodů PI, soubor bodů VPI nebo oba. Bez vybraného návrhu vytvoří ze souboru PI nový
