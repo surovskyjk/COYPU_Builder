@@ -85,6 +85,9 @@ func bound_width() -> void:
 	bound.add_child(_margin)
 	_scroll.add_child(bound)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# A row that wraps can grow after the body was sorted, and the next row then lay over it (T-357: a selected corridor surface). So a
+	# body that needs more height is laid out once more, after the sort that may be running.
+	_body.minimum_size_changed.connect(func() -> void: _body.queue_sort.call_deferred())
 
 
 ## Whether [method bound_width] bounds the body's width.

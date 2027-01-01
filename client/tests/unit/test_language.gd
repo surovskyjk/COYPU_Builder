@@ -63,7 +63,7 @@ func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> 
 	assert_str(dialog.language_note().text).is_equal("Close COYPU Builder and start it again to change the language.")
 	choice.select(3)
 	choice.item_selected.emit(3)
-	assert_str(dialog.language_note().text).ends_with("\nGerman is not finished yet: some texts show in English.")
+	assert_str(dialog.language_note().text).ends_with("\nGerman is not finished yet: the messages of the calculations and the library's names show in English.")
 	choice.select(0)
 	choice.item_selected.emit(0)
 	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
@@ -95,7 +95,7 @@ func test_the_note_on_unfinished_german_shows_for_a_german_system() -> void:
 	var dialog: SettingsDialog = auto_free(SettingsDialog.new())
 	add_child(dialog)
 	dialog.show_language("system")
-	assert_str(dialog.language_note().text).contains(tr("German is not finished yet: some texts show in English."))
+	assert_str(dialog.language_note().text).contains(tr("German is not finished yet: the messages of the calculations and the library's names show in English."))
 
 
 ## T-356.

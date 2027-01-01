@@ -789,6 +789,7 @@ func _build() -> void:
 	_hint.theme_type_variation = &"MutedLabel"
 	_hint.text = tr("Compute runs on the Run tab, or open a COYPU run, to play a train here")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.visible = true
 	add_child(_hint)

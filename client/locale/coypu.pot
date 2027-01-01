@@ -122,7 +122,7 @@ msgstr ""
 msgid "%s\nYour changes are kept here. Save them again, or to another place."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/dock_panel.gd:148
+#: client/addons/coypu_shell/ui/shell/dock_panel.gd:151
 msgid "%s   %s"
 msgstr ""
 
@@ -1100,7 +1100,7 @@ msgstr ""
 msgid "%s – %s · %s m"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:1123
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:1124
 msgid "%s — %s, dwell %s"
 msgstr ""
 
@@ -6708,7 +6708,7 @@ msgstr ""
 msgid "Fill: stripped ground"
 msgstr ""
 
-#: client/addons/coypu_checks/issue_list.gd:354 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:530 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:825
+#: client/addons/coypu_checks/issue_list.gd:354 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:530 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:826
 msgid "Filter"
 msgstr ""
 
@@ -6828,11 +6828,11 @@ msgstr ""
 msgid "Fly-through from the view"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1088 client/addons/coypu_shell/ui/shell/dock_panel.gd:166 client/addons/coypu_shell/ui/shell/dock_panel.gd:267
+#: client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:1088 client/addons/coypu_shell/ui/shell/dock_panel.gd:169 client/addons/coypu_shell/ui/shell/dock_panel.gd:270
 msgid "Fold"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/dock_panel.gd:167 client/addons/coypu_shell/ui/shell/dock_panel.gd:268
+#: client/addons/coypu_shell/ui/shell/dock_panel.gd:170 client/addons/coypu_shell/ui/shell/dock_panel.gd:271
 msgid "Fold the section to its header"
 msgstr ""
 
@@ -7149,7 +7149,7 @@ msgid "Georeferenced image"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:138 client/tests/unit/test_language.gd:98
-msgid "German is not finished yet: some texts show in English."
+msgid "German is not finished yet: the messages of the calculations and the library's names show in English."
 msgstr ""
 
 #: client/addons/coypu_xr/guide/xr_tour_chapters.gd:72
@@ -8912,7 +8912,7 @@ msgstr ""
 msgid "Level crossings"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:839
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:840
 msgid "Level crossings close for the train"
 msgstr ""
 
@@ -9176,7 +9176,7 @@ msgstr ""
 msgid "Looks at every linked file again: is it there, and is it still the same?"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:834
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:835
 msgid "Loop the run"
 msgstr ""
 
@@ -11056,7 +11056,7 @@ msgstr ""
 msgid "Opacity, 0 to 1"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/dock_panel.gd:166 client/addons/coypu_shell/ui/top_bar/ribbon.gd:229 client/tests/unit/test_language.gd:105
+#: client/addons/coypu_shell/ui/shell/dock_panel.gd:169 client/addons/coypu_shell/ui/top_bar/ribbon.gd:229 client/tests/unit/test_language.gd:105
 msgid "Open"
 msgstr ""
 
@@ -11216,7 +11216,7 @@ msgstr ""
 msgid "Open the sample line, move the view, start the train and ride in its cab."
 msgstr ""
 
-#: client/addons/coypu_shell/ui/shell/dock_panel.gd:167
+#: client/addons/coypu_shell/ui/shell/dock_panel.gd:170
 msgid "Open the section"
 msgstr ""
 
@@ -13334,7 +13334,7 @@ msgstr ""
 msgid "Run there"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:814 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:815
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:815 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:816
 msgid "Run to play"
 msgstr ""
 
@@ -13966,7 +13966,7 @@ msgstr ""
 msgid "Show only the favourites"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:826
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:827
 msgid "Show only the runs of one vehicle, tier or direction"
 msgstr ""
 
@@ -14612,7 +14612,7 @@ msgstr ""
 msgid "Still"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:1122 client/addons/coypu_xr/guide/xr_places.gd:16 client/addons/coypu_xr/guide/xr_tour_steps.gd:760
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:1123 client/addons/coypu_xr/guide/xr_places.gd:16 client/addons/coypu_xr/guide/xr_tour_steps.gd:760
 msgid "Stop"
 msgstr ""
 
@@ -22259,7 +22259,7 @@ msgctxt "the part of a ballast bed under one of two tracks, and the whole"
 msgid "Half of the common bed, %s of %s m²"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:809
+#: client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:810
 msgctxt "the train that runs"
 msgid "Train"
 msgstr ""

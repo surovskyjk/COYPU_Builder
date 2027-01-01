@@ -118,6 +118,10 @@ The keys are `section.target_missing` and `section.no_surface_data`. A client sh
 - **New strings** need a Czech translation, as before. A German one is not required until German is complete.
 - **Files and reports** that the backend writes have English and Czech labels only: the German interface asks for English ones.
 
+**Amended 2027-01-01 (T-357).** `de.po` holds every text of the client. It stays allowed to miss one until the backend's messages
+are in German too, so that a repair made meanwhile needs no German text to pass. The names of the library's built-in items come
+from the backend in English and Czech, and the German interface shows the English ones.
+
 ## Consequences
 
 - English output is unchanged.
