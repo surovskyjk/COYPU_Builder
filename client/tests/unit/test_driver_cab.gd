@@ -18,12 +18,14 @@ var _line := CabLine.line()
 var _by_mouse := true
 var _eye: Camera3D
 var _asked: Array[String] = []
+var _line_kmh: Variant = null
 
 
 func before_test() -> void:
 	_by_mouse = true
 	_eye = null
 	_asked.clear()
+	_line_kmh = null
 
 
 func after_test() -> void:
@@ -45,7 +47,12 @@ static func _files() -> PackedStringArray:
 
 func _speeds(method: String, _params: Dictionary) -> IpcEnvelope:
 	_asked.append(method)
-	return CabLine.speeds_reply()
+	if method == CabRide.SPEEDS_METHOD:
+		return CabLine.speeds_reply()
+	var design := IpcEnvelope.new()
+	design.type = "res"
+	design.result = {"line_speed_kmh": _line_kmh}
+	return design
 
 
 ## The train of the catalogue's `file` on the line, with the cameras and the ride as the app has them.
@@ -260,12 +267,27 @@ func test_the_levers_follow_the_run_and_the_speeds_are_read_once_for_a_run() -> 
 	await get_tree().process_frame
 	for i in 120:
 		_ride.advance(_DT)
-	assert_array(_asked).is_equal(["speeds.get"])
+	assert_array(_asked).is_equal(["speeds.get", "design.get"])
 	var read := _ride.readings()
 	assert_float(read["speed_ms"]).is_equal_approx(_playback.current_speed(), 1e-4)
 	assert_str(read["tier"]).is_equal("I130")
 	assert_float(lead.lever_value()).is_equal_approx(CabReadings.lever(read), 0.02)
 	assert_int(_ride.switches.position(CabSwitches.HEADLIGHTS)).is_equal(CabSwitches.Lights.DIMMED)
+
+
+## The desk and the figures of the map name one permitted speed: the run's, and never above the design's line speed.
+func test_the_permitted_speed_is_never_above_the_line_speed() -> void:
+	_enter_cab()
+	await get_tree().process_frame
+	_ride.advance(1.0)
+	var free := float(_ride.readings()["permitted_ms"])
+	_line_kmh = floorf(free * CabReadings.KMH) - 20.0
+	_ride.bind(_train, _playback, _line)
+	await get_tree().process_frame
+	_ride.advance(1.0)
+	assert_float(_ride.readings()["permitted_ms"]).is_equal_approx(float(_line_kmh) / CabReadings.KMH, 1e-6)
+	for change: Dictionary in _ride.readings()["speeds"]:
+		assert_float(change["ms"]).is_less_equal(float(_line_kmh) / CabReadings.KMH + 1e-6)
 
 
 # --- the views -----------------------------------------------------------------------------------------------------------
