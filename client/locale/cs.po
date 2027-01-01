@@ -3063,9 +3063,6 @@ msgstr "Vyberte vzhled"
 msgid "Choose a model to import"
 msgstr "Zvolte model k importu"
 
-msgid "Choose a place on the line first."
-msgstr "Nejdřív vyberte místo na trati."
-
 msgid "Choose a plan"
 msgstr "Zvolte plán"
 

@@ -76,8 +76,10 @@ static func mark(button: Button, chosen: bool) -> void:
 	button.set_meta(&"chosen", chosen)
 	if chosen:
 		button.add_theme_stylebox_override(&"normal", block(HOVER, HIGHLIGHT, 4))
+		button.add_theme_stylebox_override(&"hover", block(HOVER, TEXT, 4))
 	else:
 		button.remove_theme_stylebox_override(&"normal")
+		button.remove_theme_stylebox_override(&"hover")
 
 
 ## Makes `button` the main one of its page: filled, one on a page.

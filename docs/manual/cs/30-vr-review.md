@@ -183,7 +183,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 
 - **Místo**: pás trati s oblouky, zastávkami a vlakem, režimy **Kabina**, **Čelo**, **Chůze** a **Stůl** a přehrávání
   jízdy. Namiřte na pás, stiskněte spoušť a případně táhněte: nahoře vidíte staničení a zastávky, mezi kterými místo
-  leží. U zastávky se vybere přímo ona. **Jít sem** vás na vybrané místo přenese. V kabině se na něj přesune vlak, při
+  leží. U zastávky nebo na jejím názvu se vybere přímo ona. **Jít sem** vás na vybrané místo přenese. V kabině se na něj přesune vlak, při
   chůzi se ocitnete vedle koleje, u stolu se posune model. **Seznam míst** nabízí začátek trasy, zastávky, mosty
   a jiné stavební objekty a kolejové konstrukce podle staničení; stisknutím místa se na něj přenesete.
   **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například 13,45, a potvrdíte ho tlačítkem

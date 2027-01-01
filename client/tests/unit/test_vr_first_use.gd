@@ -743,6 +743,8 @@ func test_a_place_begins_the_walk_there() -> void:
 			[{"name": "Lhota", "station_m": 1200.0}], [], []))
 	_enter()
 	assert_array(Array(_ui().shown_places())).contains_exactly(["Start, " + Fmt.station(0.0), "Lhota, " + Fmt.station(1200.0)])
+	assert_bool(_ui().strip().has_line()).is_true()
+	assert_array(_ui().strip().names().map(func(entry: Dictionary) -> String: return entry["text"])).contains_exactly(["Lhota"])
 	_ui().button("Place1").pressed.emit()
 	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
 	assert_float(_rig().head_position64()[2]).is_equal_approx(-1200.0, 0.01)

@@ -181,7 +181,7 @@ are free; **To the wrist** takes it back. It has five pages:
 
 - **Place**: the line as a strip with its curves, its stops and the train, then **Cab**, **In front**, **Walk** and
   **Table**, and the run's playback. Point at the strip, pull the trigger, and drag if you like: above it you read the
-  chainage and the stops the place is between. Near a stop the stop itself is taken. **Go here** takes you to
+  chainage and the stops the place is between. Near a stop or on its name the stop itself is taken. **Go here** takes you to
   the place. In the cab the train moves there; in the walk you stand beside the track; at the table the model moves.
   **List of places** has the start, the stops, the bridges and other structures, and the junctions, in the order of
   their chainage, and a press takes you there. **Chainage…** opens a number pad for any other place, such as 13.45.

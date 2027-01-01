@@ -163,7 +163,7 @@ func _init() -> void:
 
 
 ## The button named `button_name`, or null. Every button of every page has a name: `Play`, `Cab`, `Key0` … `Key9`, `Measure`, `Scale200`,
-## `Recentre`, `TabHelp`, `Place0` … `Place5`, `WelcomeWalk` and so on.
+## `Recentre`, `TabHelp`, `Place0` … `Place4`, `WelcomeWalk` and so on.
 func button(button_name: String) -> Button:
 	return _buttons.get(button_name)
 
@@ -487,10 +487,12 @@ func _show_place() -> void:
 	var text := tr("km %s") % "–" if is_nan(at) else Fmt.station(at)
 	if _place_text.text != text:
 		_place_text.text = text
-	var about := tr("Point at the line to choose a place.") if is_nan(at) and _strip.has_line() else _about(at)
+	var about := _about(at)
+	if is_nan(at):
+		about = tr("Point at the line to choose a place.") if _strip.has_line() else tr("No places: load an alignment on the desktop first.")
 	if _place_name.text != about:
 		_place_name.text = about
-	_enable(_buttons["GoHere"], not is_nan(at), tr("Choose a place on the line first."))
+	_enable(_buttons["GoHere"], not is_nan(at), about)
 
 
 ## The stop at `station_m`, or the two stops it is between; "" past the last one.
@@ -515,9 +517,14 @@ func _go_here() -> void:
 	var at := place_shown()
 	if is_nan(at):
 		return
-	if _viewpoint in [CAB, FRONT]:
-		_chosen = NAN  # the train goes there with the user, and the handle stays with it
-	station_entered.emit(at)
+	_go_to(at)
+
+
+## The user goes to `station_m`, from whichever page: the handle stands there, or with the train they ride.
+func _go_to(station_m: float) -> void:
+	_chosen = NAN if _viewpoint in [CAB, FRONT] else station_m
+	_show_place()
+	station_entered.emit(station_m)
 
 
 # --- building -----------------------------------------------------------------------------------------------------------------------
@@ -650,22 +657,18 @@ func _add_page(key: StringName, page_name: String) -> VBoxContainer:
 func _build_go() -> void:
 	var rows := _add_page(GO, "GoPage")
 	var place := strip_in(rows, "PlaceRow")
-	place.add_theme_constant_override(&"separation", 2 * XrPanelStyle.GAP_PX)
 	_place_text = label_in(place, "PlaceText")
 	_place_text.add_theme_font_size_override(&"font_size", XrPanelStyle.TITLE_PX)
 	_place_text.add_theme_font_override(&"font", CoypuLook.font(true))
-	for note_name: String in ["PlaceName", "TrainText"]:
-		var note := label_in(place, note_name)
-		note.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
-		note.add_theme_color_override(&"font_color", XrPanelStyle.DIM)
-	_place_name = place.get_node(^"PlaceName")
-	_place_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_place_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_train_text = label_in(place, "TrainText")
+	_place_name = label_in(rows, "PlaceName")
 	_place_name.clip_text = true
 	_place_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_train_text = place.get_node(^"TrainText")
 	_strip.name = "Strip"
 	_strip.visible = false
 	_strip.chosen.connect(_choose)
+	_strip.pressed.connect(pressed_any.emit)
 	rows.add_child(_strip)
 	var going := strip_in(rows, "Going")
 	XrPanelStyle.main(button_in(going, "GoHere", tr("Go here"), _go_here))
@@ -722,7 +725,7 @@ func _build_keypad() -> void:
 	_station = label_in(typed, "StationEntry")
 	_station.add_theme_font_size_override(&"font_size", XrPanelStyle.TITLE_PX)
 	button_in(typed, "Go", tr("Go"), _go)
-	button_in(typed, "Places", tr("Places"), show_page.bind(GO))
+	button_in(typed, "Places", tr("List of places"), show_page.bind(PLACES))
 
 
 func _build_tools() -> void:
@@ -805,7 +808,7 @@ func _go() -> void:
 	var station_m := _entry.to_float() * 1000.0
 	_entry = ""
 	_show_entry()
-	station_entered.emit(station_m)
+	_go_to(station_m)
 
 
 func _show_entry() -> void:
@@ -820,7 +823,7 @@ func _turn_places(by: int) -> void:
 
 func _go_to_place(index: int) -> void:
 	if _places_from + index < _places.size():
-		station_entered.emit(float(_places[_places_from + index]["station_m"]))
+		_go_to(float(_places[_places_from + index]["station_m"]))
 
 
 func _show_places() -> void:

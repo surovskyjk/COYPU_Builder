@@ -75,6 +75,7 @@ func test_the_handle_follows_the_train_until_a_place_is_chosen() -> void:
 	assert_float(_ui.place_shown()).is_equal(12000.0)
 	_ui.set_viewpoint(XrPanelUi.CAB)
 	_ui.button("GoHere").pressed.emit()
+	assert_float(_went[-1]).is_equal(12000.0)
 	assert_float(_ui.place_shown()).is_equal(8100.0)
 
 
@@ -84,6 +85,45 @@ func test_without_a_line_there_is_no_strip_and_nothing_to_go_to() -> void:
 	assert_bool(_ui.strip().visible).is_false()
 	assert_bool(_ui.button("GoHere").disabled).is_true()
 	assert_str(_ui.place_texts()[0]).contains("–")
+	assert_str(_ui.place_texts()[1]).is_equal("No places: load an alignment on the desktop first.")
+	assert_str(_ui.button("GoHere").tooltip_text).is_equal(_ui.place_texts()[1])
+
+
+## The name at the end of the line stands beside its ring, under another one's: a press on a name takes its own stop.
+func test_a_press_on_a_name_takes_its_stop() -> void:
+	var places := _places()
+	places.append({"name": "Chvatěruby", "station_m": 16800.0, "stop": true})
+	places[4]["name"] = "Kralupy nad Vltavou"
+	_ui.set_line(6000.0, 18000.0, PackedVector2Array(), places)
+	for entry: Dictionary in _ui.strip().names():
+		var middle := Vector2(float(entry["x"]) + float(entry["width"]) * 0.5, _ui.strip().size.y - 10.0)
+		assert_float(_ui.strip().station_at(middle)).override_failure_message(entry["text"]).is_equal(float(entry["station_m"]))
+		assert_float(float(entry["at"])).is_between(float(entry["x"]), float(entry["x"]) + float(entry["width"]))
+
+
+## A place reached through the list or the pad is the place the page shows.
+func test_the_page_shows_a_place_of_the_list_too() -> void:
+	_ui.set_places(_places())
+	_ui.button("Place1").pressed.emit()
+	assert_float(_ui.place_shown()).is_equal(9000.0)
+	assert_array(_went).contains_exactly([9000.0])
+
+
+## The longest pair of stops and the train's figures are read whole.
+func test_the_words_of_the_place_fit() -> void:
+	var places := _places()
+	places[3]["name"] = "Chvatěruby zastávka"
+	places[4]["name"] = "Kralupy nad Vltavou předměstí"
+	_ui.set_line(6000.0, 18000.0, PackedVector2Array(), places)
+	_ui.set_train(15433.0, 44.0)
+	await get_tree().process_frame
+	var page := _ui.find_child("GoPage", true, false)
+	for label_name: String in ["PlaceText", "TrainText", "PlaceName"]:
+		var label: Label = page.find_child(label_name, true, false)
+		var width := label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
+		assert_float(width).override_failure_message(label.text).is_less_equal(label.size.x)
+		assert_float(XrPanelStyle.degrees(label.get_theme_font_size(&"font_size"))).is_greater_equal(XrPanelStyle.FULL_TEXT_DEG)
+	assert_float((page.find_child("PlaceRow", true, false) as Control).get_combined_minimum_size().x).is_less_equal(988.0)
 
 
 ## The names stand apart and inside the strip, the ends first.

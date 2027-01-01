@@ -7,7 +7,8 @@ Until it is judged in a headset it is a proposal, and no other page is rearrange
 
 - **Choosing a place**: the page "Go" becomes "Place". It shows the line as a strip (`XrLineStrip`): the curvature on a zero line with right
   curves above, the stops as rings with their names, the train as a triangle under the line, and a handle. A press or a drag of the ray
-  moves the handle; a press near a stop takes the stop. Above the strip stand the chainage, the stop or the two stops it is between,
+  moves the handle; a press near a stop or on its name
+  takes the stop, and a thin line joins each name to its ring. Above the strip stand the chainage, the stop or the two stops it is between,
   and the train's speed and chainage. **Go here** is the page's one main button, and nothing moves before it is pressed.
 - **The handle** stands with the train until the user points. After Go here in the cab it goes with the train again.
 - **The list and the number pad** are second ways, each a page opened from Place. The list shows five places at a time.
@@ -21,7 +22,7 @@ Until it is judged in a headset it is a proposal, and no other page is rearrange
 
 - `test_vr_place_page.gd`: pointing, dragging, a stop, the handle and the train, no line, the names, the way to a page without a tab.
 - `test_vr_first_use.gd`: every target, every caption in English and Czech, and every page's height. `test_vr_tour.gd` takes its tour through it.
-- Pictures through the simulated headset in Czech.
+- Pictures of the panel itself in Czech. The simulated headset of the capture scripts does not run without a graphics card.
 
 ## Decisions
 
