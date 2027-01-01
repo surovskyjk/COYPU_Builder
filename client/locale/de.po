@@ -4148,7 +4148,7 @@ msgid "Design objects"
 msgstr "Entwurfsobjekte"
 
 msgid "Designed cant"
-msgstr "Entwurfsüberhöhung"
+msgstr "Soll-Überhöhung"
 
 msgid "Detach"
 msgstr "Lösen"

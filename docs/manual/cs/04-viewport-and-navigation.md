@@ -345,7 +345,7 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 - Nedostatek převýšení počítá pro jízdu výpočetní jádro Builderu podle rychlosti vlaku a převýšení dané koleje.
   Přebytek převýšení je tak i nadepsaný. V některých souborech kolej žádné převýšení nemá. Pro takovou kolej Builder použije
   převýšení navržené pro rychlostní stupeň jízdy, pokud jsou rychlosti [spočítané](05-kinematic-playback.md#pás-rychlosti-v-profilu)
-  a aktuální: převýšení je pak nadepsané **Návrh převýšení** a vedle hodnoty stojí stupeň, u nedostatku je uvedeno
+  a aktuální: převýšení je pak nadepsané **Navržené převýšení** a vedle hodnoty stojí stupeň, u nedostatku je uvedeno
   **(návrh I150)**. Když takový návrh není, je u nedostatku uvedeno **(bez převýšení)** a hodnota odpovídá jízdě po koleji bez převýšení.
 - Když změníte kolej, platí oblouk, převýšení, sklon, výška a souřadnice hned pro kolej, jaká je teď. Rychlost, zrychlení
   a zastávky jsou dál z načtené jízdy, proto je v nadpisu **Vlak (zastaralá jízda)**. Po změně oblouků nebo převýšení je u nedostatku

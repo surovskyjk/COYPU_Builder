@@ -457,16 +457,29 @@ func _assert_nothing_cut(card: NavigationCard, what: String) -> void:
 	figures.turn = -1
 	figures.cant_mm = 105.0
 	figures.deficiency_mm = 121.0
+	var marked := FigureMarks.marked("without")
+	marked.speed_ms = figures.speed_ms
+	marked.permitted_kmh = figures.permitted_kmh
+	marked.gradient = figures.gradient
+	marked.radius_m = figures.radius_m
+	marked.turn = figures.turn
 	var locale := TranslationServer.get_locale()
-	TranslationServer.set_locale("cs")
 	var view := card.figures_view()
+	for language: String in ["cs", "de"]:
+		TranslationServer.set_locale(language)
+		for shown: FigureSet in [figures, marked, FigureMarks.marked("design")]:
+			view.show_figures(shown)
+			await get_tree().process_frame
+			view.show_figures(shown)
+			await get_tree().process_frame
+			var room := (view.get_parent() as Control).get_global_rect().grow(0.5)
+			for label: Label in view.find_children("*", "Label", true, false):
+				if label == view._values.get(FigureText.NEXT_STOP):
+					continue
+				var words := "%s %s: '%s' is cut" % [what, language, label.text]
+				assert_bool(FigureMarks.fits(label)).append_failure_message(words).is_true()
+				assert_bool(label.get_global_rect().end.x <= room.end.x).append_failure_message("%s, %s in %s" % [words, label.get_global_rect(), room]).is_true()
 	view.show_figures(figures)
-	await get_tree().process_frame
-	view.show_figures(figures)
-	await get_tree().process_frame
-	for label: Label in view.find_children("*", "Label", true, false):
-		var needs := label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
-		assert_float(label.size.x).append_failure_message("%s: '%s' is cut" % [what, label.text]).is_greater_equal(needs)
 	TranslationServer.set_locale(locale)
 
 

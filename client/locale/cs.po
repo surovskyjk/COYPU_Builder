@@ -2866,10 +2866,10 @@ msgid "Cant deficiency"
 msgstr "Nedostatek převýšení"
 
 msgid "Cant deficiency (designed, %s)"
-msgstr "Nedostatek převýšení (návrh %s)"
+msgstr "Nedostatek (návrh %s)"
 
 msgid "Cant deficiency (without cant)"
-msgstr "Nedostatek převýšení (bez převýšení)"
+msgstr "Nedostatek (bez převýšení)"
 
 msgid "Cant deficiency or excess"
 msgstr "Nedostatek nebo přebytek převýšení"
@@ -2878,7 +2878,7 @@ msgid "Cant excess"
 msgstr "Přebytek převýšení"
 
 msgid "Cant excess (designed, %s)"
-msgstr "Přebytek převýšení (návrh %s)"
+msgstr "Přebytek (návrh %s)"
 
 msgid "Cant per curve"
 msgstr "Převýšení po obloucích"
@@ -4246,7 +4246,7 @@ msgid "Design objects"
 msgstr "Objekty návrhu"
 
 msgid "Designed cant"
-msgstr "Návrh převýšení"
+msgstr "Navržené převýšení"
 
 msgid "Detach"
 msgstr "Odpojit"
