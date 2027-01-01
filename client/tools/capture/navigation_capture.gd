@@ -43,10 +43,12 @@ func run(block: Dictionary) -> void:
 		_wiring.navigation().set_turning(preset == &"sandbox")
 		cameras.set_mode(CameraManager.Mode.CAB)
 		await _shot("navigation_cab_%s" % preset)
-		_wiring.card().open()
+		_wiring.card()._expand(true)
+		_wiring.card()._by_keys = true  # stays open without the pointer
 		await _shot("navigation_cab_open_%s" % preset)
 		_check_figures("navigation_cab_open_%s" % preset, true)
-		_wiring.card().close()
+		_wiring.card()._by_keys = false
+		_wiring.card()._expand(false)
 	_shell.apply_preset(&"engineering")
 	await _shot_stale()
 	_wiring.navigation().set_turning(false)
@@ -121,7 +123,7 @@ func _run_vr(block: Dictionary) -> void:
 
 ## The desk while its run is older than the project.
 func _shot_stale() -> void:
-	var summary := DrivenLine.summary_of(_main.playback().run_id())
+	var summary := DrivenLine.summary_of(_main.playback().run_table().run_id())
 	var before: Variant = summary.get("stale", false)
 	summary["stale"] = true
 	await _shot("navigation_cab_stale")
