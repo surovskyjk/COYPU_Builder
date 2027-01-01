@@ -2173,6 +2173,8 @@ func _place_tab_head(bar: TabBar, current: int) -> float:
 			head.minimum_size_changed.connect(_queue_tab_row)
 		head.visible = index == current
 		if head.visible:
+			if page.has_method(&"fit_tab_head"):
+				page.call(&"fit_tab_head", bar.size.x - _tab_width(bar, index) - _more_tabs.get_combined_minimum_size().x - TAB_HEAD_GAP_PX)
 			head.size = head.get_combined_minimum_size()
 			head.position = Vector2(bar.size.x - head.size.x, (bar.size.y - head.size.y) * 0.5).round()
 			taken = head.size.x + TAB_HEAD_GAP_PX + _bottom_tabs.size.x - bar.size.x

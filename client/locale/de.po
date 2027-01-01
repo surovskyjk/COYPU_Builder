@@ -16194,6 +16194,10 @@ msgctxt "an area of a cross-section: its name and its size"
 msgid "%s, %s m²"
 msgstr "%s, %s m²"
 
+msgctxt "area of a section"
+msgid "Cut"
+msgstr "Einschnitt"
+
 msgctxt "backend state"
 msgid "connecting"
 msgstr "verbindet"
@@ -16457,6 +16461,14 @@ msgstr "%s: %s"
 msgctxt "findings"
 msgid "Checks"
 msgstr "Prüfungen"
+
+msgctxt "ground"
+msgid "no data"
+msgstr "keine Daten"
+
+msgctxt "ground"
+msgid "surface only"
+msgstr "nur Oberfläche"
 
 msgctxt "hand"
 msgid "Left"

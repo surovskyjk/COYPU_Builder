@@ -239,8 +239,8 @@ Bez koridoru to panel oznámí a nabídne **Sestavit koridor**.
 ## Řádek Kubatury
 
 Pásy pod podélným profilem (viz [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md))
-končí řádkem **Kubatury**: na každých 100 m koridoru sloupec výkopu (oranžový, nad čarou) a sloupec násypu
-(modrý, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek
+končí řádkem **Kubatury**: na každých 100 m koridoru sloupec výkopu (šedý, nad čarou) a sloupec násypu
+(v barvě zvýraznění, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek
 uvádí, čemu odpovídá plný sloupec (*Sloupce do … m³*). Čára je **hmotnice**: výkop minus násyp od začátku
 koridoru, v jednom měřítku pro celý koridor, popsaná svou hodnotou u pravého okraje zobrazeného úseku. Pod
 nimi první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven,

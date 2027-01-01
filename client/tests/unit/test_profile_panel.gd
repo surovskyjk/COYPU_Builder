@@ -1169,12 +1169,55 @@ func test_the_left_column_reads_the_plan_and_the_gradient() -> void:
 	assert_bool(panel.plan_row().visible).is_true()
 	assert_float(panel.strip_height()).append_failure_message("no band under the profile until one is chosen").is_equal(0.0)
 	var expected := {13005.0: "Straight", 13015.0: "Transition to the right, A 71 m", 13025.0: "Curve to the right, R 500 m", 13035.0: "Curve to the left, R 250 m"}
+	assert_str(panel.readout_label("rail").text).is_equal("175.00")
 	for station: float in expected:
 		panel.set_cursor(station)
 		assert_str(panel.readout_text("plan")).is_equal(expected[station])
 	assert_str(panel.readout_label("gradient").text).append_failure_message("no grade covers 13035").is_equal("—")
 	panel.set_cursor(13005.0)
 	assert_str(panel.readout_label("gradient").text).is_equal("−11.3")
+
+
+## T-359: every kind of transition has its word; the bands of a line no longer shown, and their values, are gone at once.
+func test_every_transition_is_named_and_another_lines_bands_are_forgotten() -> void:
+	var rows := _PLAN_ROWS.duplicate(true)
+	var panel := _make_panel()
+	panel.set_settings_path("user://test_profile_plan.cfg")
+	panel.set_request_override(func(_method: String, _params: Dictionary) -> IpcEnvelope:
+		var envelope := _bands_reply("", {})
+		envelope.result = {"horizontal": rows, "vertical": []}
+		return envelope)
+	await get_tree().process_frame
+	for kind: String in ["bloss", "cubic_parabola"]:
+		rows[1]["kind"] = kind
+		rows[1]["a"] = null
+		panel.show_profile(_profile(), _ALIGNMENT)
+		panel.set_cursor(13015.0)
+		assert_str(panel.readout_text("plan")).is_equal("Transition to the right")
+	panel.set_request_override(func(_method: String, _params: Dictionary) -> IpcEnvelope: return null)
+	panel.show_profile(_profile(), "another_line")
+	assert_str(panel.readout_text("plan")).is_equal("—")
+	assert_bool(panel.plan_row().visible).is_false()
+
+
+## T-359: while a design is edited every band is shown but the stations, which the axis has, until somebody chooses.
+func test_edit_mode_shows_the_bands_but_the_stations() -> void:
+	var panel := _make_panel()
+	panel.set_settings_path("user://test_profile_none.cfg")
+	panel.set_request_override(_bands_reply)
+	await panel.enter_design(_ALIGNMENT)
+	for key: StringName in panel.strip().row_keys():
+		assert_bool(panel.strip().is_band_visible(key)).append_failure_message(key).is_equal(key != &"stations")
+	panel.leave_design()
+	assert_bool(panel.strip().is_band_visible(&"cant")).is_false()
+	# A row with less room leaves the speed tiers out, and nothing else.
+	await panel.enter_design(_ALIGNMENT)
+	panel.fit_tab_head(2000.0)
+	assert_bool(panel.speed_band().selector().visible).is_true()
+	panel.fit_tab_head(300.0)
+	assert_bool(panel.speed_band().selector().visible).is_false()
+	assert_bool(panel.window_choice().visible and panel.bands_menu().visible).is_true()
+	panel.leave_design()
 
 
 ## T-359: the names and the values of the left column fit it, in each language.

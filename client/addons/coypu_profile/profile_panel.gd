@@ -193,6 +193,8 @@ func _enter_tree() -> void:
 		EventBus.playback_time_changed.connect(_on_playback_time_changed)
 	if not EventBus.station_hovered.is_connected(_on_station_hovered):
 		EventBus.station_hovered.connect(_on_station_hovered)
+	if not EventBus.alignment_table_ready.is_connected(_on_table_ready):
+		EventBus.alignment_table_ready.connect(_on_table_ready)
 	if not Backend.document_changed.is_connected(_on_document_changed):
 		Backend.document_changed.connect(_on_document_changed)
 
@@ -208,6 +210,8 @@ func _exit_tree() -> void:
 		EventBus.playback_time_changed.disconnect(_on_playback_time_changed)
 	if EventBus.station_hovered.is_connected(_on_station_hovered):
 		EventBus.station_hovered.disconnect(_on_station_hovered)
+	if EventBus.alignment_table_ready.is_connected(_on_table_ready):
+		EventBus.alignment_table_ready.disconnect(_on_table_ready)
 	if Backend.document_changed.is_connected(_on_document_changed):
 		Backend.document_changed.disconnect(_on_document_changed)
 
@@ -250,9 +254,7 @@ func profile() -> Dictionary:
 func show_profile(data: Dictionary, alignment_id: String) -> void:
 	_generation += 1
 	if alignment_id != _alignment_id:
-		_bands = {}
-		_strip.set_bands({})
-		_strip.visible = false
+		_clear_bands()
 	_alignment_id = alignment_id
 	_store_profile(data)
 	_error = ""
@@ -365,6 +367,17 @@ func factor_shown() -> String:
 ## The tab's own controls, which the shell places in the row of the tabs (T-359).
 func tab_head() -> Control:
 	return _controls
+
+
+## Leaves the list of the speed tiers out while the row has less than `room` for the controls: beside a wide card of the left column.
+func fit_tab_head(room: float) -> void:
+	var tiers := _speed_band.selector()
+	var wanted := _controls.get_combined_minimum_size().x
+	if not tiers.visible:
+		wanted += tiers.get_combined_minimum_size().x + _controls.get_theme_constant(&"separation")
+	var shown := is_editing() and wanted <= room
+	if tiers.visible != shown:
+		tiers.visible = shown
 
 
 ## How many times the vertical range was computed: a cursor move and the redraw after it compute it once.
@@ -1036,7 +1049,7 @@ func _build_column() -> void:
 	_add_value(_readout, "rail", tr("Rail"), _Mark.new(&"rail", _Mark.Kind.LINE), "")
 	_add_value(_readout, "ground", tr("Ground"), _Mark.new(&"ground", _Mark.Kind.DASHED), "")
 	_add_value(_readout, "gradient", "s", null, "‰")
-	_add_value(_readout, "cut", tr("Cut", "earthworks"), _Mark.new(&"cut", _Mark.Kind.AREA), "m²")
+	_add_value(_readout, "cut", tr("Cut", "area of a section"), _Mark.new(&"cut", _Mark.Kind.AREA), "m²")
 	_add_value(_readout, "fill", tr("Fill"), _Mark.new(&"fill", _Mark.Kind.AREA), "m²")
 	_station_cell = _add_cell("StationCell", tr("Stationing [km]"))
 	_add_value(_station_cell, "station", "km", null, tr("pointer"))
@@ -1169,6 +1182,12 @@ func _on_sources_changed(kind: String) -> void:
 		_on_inputs_changed()
 
 
+## The gradient in the left column is the table's.
+func _on_table_ready(alignment_id: String) -> void:
+	if alignment_id == _alignment_id:
+		_refresh_readout()
+
+
 func _on_window_selected(index: int) -> void:
 	set_window_index(index)
 
@@ -1195,6 +1214,7 @@ func _refresh_alignment() -> void:
 		return
 	_generation += 1
 	_alignment_id = id
+	_clear_bands()
 	_hovering = false
 	_store_profile({})
 	_dirty = true
@@ -1344,7 +1364,10 @@ func _refresh_readout() -> void:
 	_set_readout("station", Fmt.number(shown / 1000.0, 3), Fmt.station(shown) + (tr(" (pointer)") if _hovering else ""))
 	(_readout_labels["station"].get_parent().get_child(2) as Label).visible = _hovering
 	_refresh_plan(shown)
+	if _alignment_id.is_empty():
+		_set_readout("station", "—", "—")
 	if _state != State.READY:
+		(_readout_labels["ground"].get_parent().get_child(3) as Label).text = ""
 		for key: String in ["rail", "ground", "difference", "gradient", "cut", "fill", "source"]:
 			_set_readout(key, "—", "—")
 		_refresh_factor()
@@ -1352,6 +1375,7 @@ func _refresh_readout() -> void:
 	var readout := readout_at(_profile, shown)
 	var rail := Fmt.number(float(readout["rail_h"]), 2)
 	_set_readout("rail", rail, tr("Rail %s m") % rail)
+	var no_ground := ""
 	var no_difference := tr("Ground − rail —")
 	if bool(readout["has_ground"]):
 		var ground := Fmt.number(float(readout["ground_h"]), 2)
@@ -1360,10 +1384,13 @@ func _refresh_readout() -> void:
 	elif bool(readout["surface_model"]):
 		# The source line names the surface model, as it names every row's source.
 		_set_readout("ground", "—", tr("Ground surface model only"))
+		no_ground = tr("surface only", "ground")
 		_set_readout("difference", "", no_difference)
 	else:
 		_set_readout("ground", "—", tr("Ground no ground data"))
+		no_ground = tr("no data", "ground")
 		_set_readout("difference", "", no_difference)
+	(_readout_labels["ground"].get_parent().get_child(3) as Label).text = no_ground
 	var gradient := _gradient_at(shown)
 	var gradient_text := ProfilePanel.gradient_text(gradient)
 	_set_readout("gradient", gradient_text, tr("Gradient %s ‰") % gradient_text)
@@ -1389,14 +1416,16 @@ func _refresh_plan(station: float) -> void:
 	var row := PlanRow.element_at(_bands.get("horizontal", []), station)
 	var kind := String(row.get("kind", ""))
 	var right := String(row.get("direction", "")) == "right"
-	var value: Variant = row.get("radius") if kind == "arc" else row.get("a") if kind == "clothoid" else null
+	var value: Variant = row.get("radius") if kind == "arc" else row.get("a")
 	var word := "—"
 	match kind:
 		"line":
 			word = tr("Straight", "element of the plan")
 		"arc":
 			word = tr("Curve to the right") if right else tr("Curve to the left")
-		"clothoid":
+		"":
+			pass
+		_:  # a clothoid, a Bloss curve or a cubic parabola
 			word = tr("Transition to the right") if right else tr("Transition to the left")
 	_plan_word.text = word
 	_plan_value.visible = value != null
@@ -1690,6 +1719,7 @@ func _draw() -> void:
 	_drawn_plates.clear()
 	_drawn_hatches.clear()
 	_shading_vertices = 0
+	_hover_layer.queue_redraw()
 	if _state != State.READY or _profile.is_empty():
 		return
 	var plot := plot_rect()
@@ -1716,7 +1746,6 @@ func _draw() -> void:
 	if depth / maxf(vertical.y - vertical.x, 1e-9) * plot.size.y >= FORMATION_CLEAR_PX:
 		_draw_line(_line_points(stations, rail, -depth, drawn), plot, window, vertical, _colour("formation"), 1.0)
 	_draw_structures(plot, window, vertical)
-	_hover_layer.queue_redraw()
 	_draw_axes(plot, window, vertical)
 	for y: float in [_plot_top() - ROW_GAP_PX if _plan_row.visible else -1.0, plot.end.y]:
 		if y > 0.0:
@@ -1955,7 +1984,7 @@ func _draw_spans(plot: Rect2, window: Vector2, vertical: Vector2, stations: Pack
 
 
 ## The no-ground label of a span, only over the range it hatches (T-264): the whole label when the span is wide enough for it, else the
-## short one, else none (the legend still names the hatching). A label that would overlap one already placed is skipped. The label sits
+## short one, else none (the left column says there is no data). A label that would overlap one already placed is skipped. The label sits
 ## on a plate of the panel's background, so the hatching does not run through it.
 func _draw_span_label(_plot: Rect2, rect: Rect2, font: Font, font_size: int, colour: Color, placed: Array[Rect2]) -> void:
 	var text := span_label_text(rect.size.x, func(candidate: String) -> float:
@@ -2181,6 +2210,15 @@ func refresh_bands() -> void:
 	queue_redraw()
 
 
+## Forgets the bands of the alignment shown before, and a reply for them still on its way.
+func _clear_bands() -> void:
+	_bands_generation += 1
+	_bands = {}
+	_strip.set_bands({})
+	_strip.visible = false
+	_plan_row.set_rows([])
+
+
 ## The alignment whose bands are shown: the design edited, else the alignment shown.
 func _bands_subject() -> String:
 	return _design_id if not _design_id.is_empty() else _alignment_id
@@ -2198,6 +2236,7 @@ func _build_edit() -> void:
 	_bands_menu.name = "Bands"
 	_bands_menu.text = tr("Bands ▾")
 	_bands_menu.flat = false
+	_bands_menu.focus_mode = Control.FOCUS_ALL
 	_bands_menu.tooltip_text = tr("The bands shown under the profile")
 	_bands_menu.visible = false
 	var popup := _bands_menu.get_popup()

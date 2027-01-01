@@ -109,7 +109,7 @@ static func profile(c := _light) -> Dictionary:
 		&"ink": c[&"ink"], &"label": c[&"ink_soft"], &"curve": c[&"soft"], &"rail": c[&"accent"], &"ground": c[&"ink"],
 		&"cut": cut, &"fill": fill,
 		&"cut_bar": c[&"ink_soft"], &"fill_bar": c[&"accent"], &"formation": c[&"ink_off"],
-		&"no_ground": c[&"ink_soft"], &"background": c[&"surface"], &"grid": c[&"line"], &"cursor": c[&"accent"], &"hover": c[&"ink_soft"],
+		&"no_ground": c[&"ink_soft"], &"background": c[&"surface"], &"grid": CoypuTokens.THEMES[&"contrast"][&"grid_major"] if c[&"ink"] == Color.BLACK else c[&"line"], &"cursor": c[&"accent"], &"hover": c[&"ink_soft"],
 		&"structure": apart[2], &"band_left": apart[0], &"band_right": apart[1], &"band_structure": _with(apart[2], 0.35),
 		&"axis": c[&"line_strong"], &"stale": c[&"warning"], &"handle": c[&"surface"], &"handle_locked": c[&"line_strong"],
 		&"handle_selected": c[&"accent"], &"tangent": _with(c[&"ink"], 0.85), &"ghost": c[&"accent"], &"refused": c[&"error"], &"readout": c[&"ink"],

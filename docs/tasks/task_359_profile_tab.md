@@ -34,9 +34,10 @@ tab had its controls and its legend over the drawing, its values in a column on 
 - *Ground − rail*, the source of the ground and the revision of the terrain left the column, which the approved picture does not have.
   They are in the tooltips of the ground's row and of the drawing.
 - The line of the formation is drawn only where it stands clear of the rail, for example in the 1 km window.
-- The name of the hatching (*no ground data*) is written in the hatched stretch. The value of the ground says it too.
+- The name of the hatching (*no ground data*) is written in the hatched stretch. Beside the dash of the ground the left column says *no data*.
 - The notes of a line without terrain and of an idealised profile stand under the axis, where they cover nothing.
 - The exaggeration opens on *Fit*, and its button reads the factor shown, for example *≈ 70×*. At 10× the 5 km window is about 140 m
   high, so the line of the approved picture would be flat; the shape in that picture is about 45×.
 - A radius is written only where its curve is wide enough for it. The left column has the radius of every curve.
-- *Cut* keeps the word Builder uses in Czech, *Zářez*, where the picture has *Výkop*.
+- Beside a wide card of the left column the row has no room for the list of speed tiers, which is then left out.
+- Somebody who has ever switched a band has a saved choice of every band, so they keep seeing the bands they had.

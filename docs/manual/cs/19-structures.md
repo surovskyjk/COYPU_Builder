@@ -88,7 +88,7 @@ jen úsek objektu.
 
 Podélný profil návrhu ukazuje spodní líc mostovky každého mostu jako čáru, jeho pilíře jako svislé čáry k
 základům, vrchol klenby tunelu a horní hranu zdi. Uvnitř mostu nebo tunelu nejsou zářez a násyp vyšrafovány a
-údaje u kurzoru ukazují *Výkop —* a *Násyp —*. Pás **Stavební objekty** pod profilem ukazuje každý objekt jako
+údaje vlevo ukazují *Výkop —* a *Násyp —*. Pás **Stavební objekty** pod profilem ukazuje každý objekt jako
 pruh přes jeho úsek, s druhem objektu (viz [Editor podélného profilu a půdorysný
 pohled](15-profile-and-plan-view.md)).
 

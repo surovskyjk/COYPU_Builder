@@ -333,7 +333,7 @@ Hodnota, která neexistuje, je pomlčka.
 | **Kolejnice** | Výška temene kolejnice v m n. m. |
 | **Terén** | Výška terénu pod osou koleje v m n. m. Nápověda řádku má i rozdíl terénu a kolejnice, kladný v zářezu, a zdroj terénu. |
 | *s* | Sklon v ‰, ve směru staničení. |
-| **Zářez**, **Násyp** | Plocha příčného řezu v zářezu a v násypu v m². |
+| **Výkop**, **Násyp** | Plocha příčného řezu v zářezu a v násypu v m². |
 | **Staničení** | Kilometrická poloha. |
 
 Šrafovaný úsek nemá data o terénu, například nad vodou pod mostem.
