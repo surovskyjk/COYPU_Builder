@@ -34,6 +34,7 @@ const WHEEL_ROWS := 3.0
 const EDITOR_LEAST_PX := 64.0
 const DRAG_START_PX := 5.0
 const MARK_PX := 6.0
+const SIGN_PX := 12.0
 const CACHE_MAX := 20000
 
 enum Zone { NONE, CELL, COLUMN_TITLE, ROW_TITLE, CORNER }

@@ -106,12 +106,6 @@ msgstr "%s   %s"
 msgid "%s  %s s"
 msgstr "%s  %s s"
 
-msgid "%s  meet on one track"
-msgstr "%s  begegnen sich auf einem Gleis"
-
-msgid "%s  only %s s apart"
-msgstr "%s  nur %s s Abstand"
-
 msgid "%s %%"
 msgstr "%s %%"
 
@@ -430,6 +424,12 @@ msgstr "%s ist installiert und aktiv."
 msgid "%s is installed, but it is not set as the active OpenXR software of this PC."
 msgstr "%s ist installiert, aber nicht als aktive OpenXR-Software dieses PCs eingestellt."
 
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after, or | where the trip does not stop."
+msgstr "%s ist keine Uhrzeit. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00, oder |, wo die Fahrt nicht hält."
+
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "%s ist keine Uhrzeit. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00."
+
 msgid "%s is running, but without a headset."
 msgstr "%s läuft, aber ohne Headset."
 
@@ -592,10 +592,10 @@ msgid_plural "%s pictures were not PNG files of at most 15 MiB and were left out
 msgstr[0] "%s Bild war keine PNG-Datei bis 15 MiB und wurde ausgelassen."
 msgstr[1] "%s Bilder waren keine PNG-Dateien bis 15 MiB und wurden ausgelassen."
 
-msgid "%s place to look at:"
-msgid_plural "%s places to look at:"
-msgstr[0] "%s Stelle zum Ansehen:"
-msgstr[1] "%s Stellen zum Ansehen:"
+msgid "%s place to look at"
+msgid_plural "%s places to look at"
+msgstr[0] "%s Stelle zum Ansehen"
+msgstr[1] "%s Stellen zum Ansehen"
 
 msgid "%s point"
 msgid_plural "%s points"
@@ -1444,6 +1444,9 @@ msgstr "Eine symmetrische Weiche liegt am Ende ihres Stammgleises ({track_end}),
 
 msgid "A terrain of the project is not available, so the corridor has no volumes."
 msgstr "Ein Gelände des Projekts ist nicht verfügbar, daher hat der Korridor keine Massen."
+
+msgid "A time is missing. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "Eine Uhrzeit fehlt. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00."
 
 msgid "A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet."
 msgstr "Ein Fahrplan enthält die Fahrten der Linien und die Umläufe der Fahrzeuge. Erstellen Sie einen, oder lesen Sie ihn aus einer Tabelle ein."
@@ -3988,6 +3991,9 @@ msgstr "Die Anmerkung aus der Führung löschen"
 msgid "Delete the markups the tour made (%s)"
 msgstr "Die Anmerkungen aus der Führung löschen (%s)"
 
+msgid "Delete the plan"
+msgstr "Plan löschen"
+
 msgid "Delete the selected stage. Undo brings it back."
 msgstr "Die gewählte Bauphase löschen. Rückgängig holt sie zurück."
 
@@ -5233,8 +5239,8 @@ msgstr "Kein Ordner"
 msgid "Foliage"
 msgstr "Laub"
 
-msgid "Follow %s"
-msgstr "%s folgen"
+msgid "Followed train"
+msgstr "Verfolgter Zug"
 
 msgid "Follows the transition"
 msgstr "Folgt dem Übergangsbogen"
@@ -6167,6 +6173,9 @@ msgstr "Auf Deutsch bleiben die Namen der Bibliothek, die Berichte, die Zeichnun
 msgid "In a station (from–to in km)"
 msgstr "Im Bahnhof (von–bis in km)"
 
+msgid "In a window"
+msgstr "Im Fenster"
+
 msgid "In front"
 msgstr "Davor"
 
@@ -6319,6 +6328,9 @@ msgstr "Meldungen"
 
 msgid "Issues (%s)"
 msgstr "Meldungen (%s)"
+
+msgid "Issues beside the table"
+msgstr "Meldungen neben der Tabelle"
 
 msgid "It cannot be shown until the file is found."
 msgstr "Sie lässt sich erst anzeigen, wenn die Datei gefunden ist."
@@ -7441,6 +7453,12 @@ msgstr "Geändert"
 
 msgid "More"
 msgstr "Mehr"
+
+msgid "More commands of the plan"
+msgstr "Weitere Befehle des Plans"
+
+msgid "More commands of the timetable"
+msgstr "Weitere Befehle des Fahrplans"
 
 msgid "More of this command"
 msgstr "Mehr zu diesem Befehl"
@@ -10546,6 +10564,9 @@ msgstr "Zeigen Sie zuerst ein Blatt: Doppelklicken Sie es in der Liste."
 msgid "Show again"
 msgstr "Wieder zeigen"
 
+msgid "Show all (%s)"
+msgstr "Alle anzeigen (%s)"
+
 msgid "Show as trains"
 msgstr "Als Züge zeigen"
 
@@ -10557,6 +10578,9 @@ msgstr "Frühere Änderungen zeigen…"
 
 msgid "Show editing overlays"
 msgstr "Bearbeitungshilfen zeigen"
+
+msgid "Show fewer"
+msgstr "Weniger anzeigen"
 
 msgid "Show ground grid"
 msgstr "Bodenraster zeigen"
@@ -12127,8 +12151,8 @@ msgstr "Der erste Punkt ist gesetzt. Jetzt die andere Schiene."
 msgid "The first sheet already stands in place of the 3D view. Close the dialog and double-click another sheet in the list. [Sheets] switches between the drawings and the model."
 msgstr "Das erste Blatt steht schon an der Stelle der 3D-Ansicht. Schließen Sie den Dialog und doppelklicken Sie auf ein anderes Blatt der Liste. [Sheets] wechselt zwischen den Zeichnungen und dem Modell."
 
-msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Open the tab [Vehicle|timetable tab]."
-msgstr "Die erste Tabelle hat die Halte in Zeilen und die Fahrten in Spalten. Die zweite sagt, welches Fahrzeug welche Fahrt übernimmt. Öffnen Sie die Registerkarte [Vehicle|timetable tab]."
+msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Switch to [Vehicle|timetable tab]."
+msgstr "Die erste Tabelle hat die Halte in Zeilen und die Fahrten in Spalten. Die zweite sagt, welches Fahrzeug welche Fahrt übernimmt. Schalten Sie auf [Vehicle|timetable tab] um."
 
 msgid "The folder for the linked files"
 msgstr "Der Ordner für die verknüpften Dateien"
@@ -13146,8 +13170,8 @@ msgstr "Die Serveradresse ist länger als %s Zeichen."
 msgid "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
 msgstr "Die Serveradresse muss https sein, oder http auf 127.0.0.1 für Tests und eigene Server."
 
-msgid "The service's colour in the diagram"
-msgstr "Die Farbe der Fahrt im Diagramm"
+msgid "The service's colour in the diagram. The first two colours follow the look of the app."
+msgstr "Farbe der Fahrt im Diagramm. Die ersten beiden Farben folgen dem Aussehen der App."
 
 msgid "The sheet could not be made."
 msgstr "Das Blatt ließ sich nicht erstellen."
@@ -13316,6 +13340,9 @@ msgstr "Der Fahrplan hat noch keine Linie. Fügen Sie eine mit ihren Halten hinz
 msgid "The timetable has no line yet. Press [Back] and add one."
 msgstr "Der Fahrplan hat noch keine Strecke. Drücken Sie [Back] und fügen Sie eine hinzu."
 
+msgid "The timetable in a window of its own, with more room"
+msgstr "Der Fahrplan in einem eigenen Fenster mit mehr Platz"
+
 msgid "The timetable is open in its own window."
 msgstr "Der Fahrplan ist in einem eigenen Fenster geöffnet."
 
@@ -13418,8 +13445,8 @@ msgstr "Der fahrende Zug. Klicken Sie, um einen anderen zu wählen."
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Der Baumabstand muss zwischen 3 und 30 m liegen"
 
-msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: Line ▾, Properties."
-msgstr "Die Fahrten des Tagestyps %s, die in dieser Zeit abfahren, laufen in der 3D-Ansicht und auf der Registerkarte Züge. Ihre Richtung braucht eine berechnete Fahrt: Linie ▾, Eigenschaften."
+msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: ⋯, Line, Properties."
+msgstr "Die Fahrten des Tagestyps %s, die in dieser Zeit abfahren, laufen in der 3D-Ansicht und auf der Registerkarte Züge. Ihre Richtung braucht eine berechnete Fahrt: ⋯, Linie, Eigenschaften."
 
 msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr "Die Drehung des Modells um seine senkrechte Achse, von oben gesehen gegen den Uhrzeigersinn, bevor es an den Punkt verschoben wird."
@@ -13721,12 +13748,6 @@ msgstr "Das ist keine Fahrzeit. Schreiben Sie Minuten: 2, 1,5 oder 1:30."
 msgid "This is no station: type km 13.306, or 13306 for metres."
 msgstr "Das ist keine Station: Geben Sie km 13,306 ein, oder 13306 für Meter."
 
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after, or | where the trip does not stop."
-msgstr "Das ist keine Uhrzeit. Schreiben Sie 630, 6:30 oder 6.30, bis 30:00 für die Nacht danach, oder |, wo die Fahrt nicht hält."
-
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after."
-msgstr "Das ist keine Uhrzeit. Schreiben Sie 630, 6:30 oder 6.30, bis 30:00 für die Nacht danach."
-
 msgid "This kind of rule is not available yet."
 msgstr "Diese Art von Regel ist noch nicht verfügbar."
 
@@ -13872,6 +13893,12 @@ msgstr "Holz"
 
 msgid "Time"
 msgstr "Zeit"
+
+msgid "Time [h:min:s]"
+msgstr "Zeit [h:min:s]"
+
+msgid "Time [min:s]"
+msgstr "Zeit [min:s]"
 
 msgid "Time between departures [s]"
 msgstr "Zeit zwischen Abfahrten [s]"
@@ -15504,6 +15531,9 @@ msgstr "m, bei"
 msgid "main line"
 msgstr "Hauptbahn"
 
+msgid "meet on one track"
+msgstr "Begegnung auf einem Gleis"
+
 msgid "metres"
 msgstr "Meter"
 
@@ -15583,6 +15613,9 @@ msgstr "auf dem Weg zum %s"
 
 msgid "one of its limits"
 msgstr "einer seiner Grenzwerte"
+
+msgid "only %s s apart"
+msgstr "Abstand nur %s s"
 
 msgid "open end"
 msgstr "offenes Ende"
@@ -16970,6 +17003,10 @@ msgid "Line"
 msgstr "Linie"
 
 msgctxt "timetable"
+msgid "Line %s"
+msgstr "Linie %s"
+
+msgctxt "timetable"
 msgid "Stop"
 msgstr "Halt"
 
@@ -16984,10 +17021,6 @@ msgstr "Fahrt"
 msgctxt "timetable"
 msgid "Trips"
 msgstr "Fahrten"
-
-msgctxt "timetable"
-msgid "View"
-msgstr "Ansicht"
 
 msgctxt "timetable tab"
 msgid "Line"

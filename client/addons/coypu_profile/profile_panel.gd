@@ -1930,31 +1930,9 @@ func _draw_dashes(points: PackedVector2Array, plot: Rect2, window: Vector2, vert
 	var clipped := clip_polyline_x(points, window.x, window.y)
 	if clipped.size() < 2:
 		return
-	var dashes := dash_segments(_to_pixels(clipped, plot, window, vertical), GROUND_DASH_PX, GROUND_DASH_PX * 0.6)
+	var dashes := CoypuLook.dashes(_to_pixels(clipped, plot, window, vertical), GROUND_DASH_PX, GROUND_DASH_PX * 0.6)
 	if dashes.size() >= 2:
 		draw_multiline(dashes, colour, width, true)
-
-
-## The dashes of a polyline, as pairs of points: `dash` long with `gap` between them, measured along the line.
-static func dash_segments(points: PackedVector2Array, dash: float, gap: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var left := dash
-	var on := true
-	for i in range(1, points.size()):
-		var at := points[i - 1]
-		var length := at.distance_to(points[i])
-		while length > left:
-			var next := at.move_toward(points[i], left)
-			if on:
-				out.append_array([at, next])
-			length -= left
-			at = next
-			on = not on
-			left = dash if on else gap
-		if on and length > 0.0:
-			out.append_array([at, points[i]])
-		left -= length
-	return out
 
 
 ## Spans of no ground in the window, hatched from the valid station before each to the one after it. Nothing is hatched when

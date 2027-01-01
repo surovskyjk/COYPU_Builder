@@ -1246,7 +1246,7 @@ func test_the_left_column_fits_in_each_language() -> void:
 
 ## The dashes of the ground run on over the corners of its line, and cover the share of it that the dash and the gap give.
 func test_the_dashes_run_on_over_the_corners() -> void:
-	var dashes := ProfilePanel.dash_segments(PackedVector2Array([Vector2.ZERO, Vector2(7.0, 0.0), Vector2(7.0, 9.0)]), 5.0, 3.0)
+	var dashes := CoypuLook.dashes(PackedVector2Array([Vector2.ZERO, Vector2(7.0, 0.0), Vector2(7.0, 9.0)]), 5.0, 3.0)
 	assert_array(Array(dashes)).is_equal([Vector2.ZERO, Vector2(5.0, 0.0), Vector2(7.0, 1.0), Vector2(7.0, 6.0)])
 
 

@@ -3,6 +3,9 @@ extends VBoxContainer
 ## The timetable editor (T-311): the line timetable and the vehicle timetable as tables ([SheetGrid] on [LineSheet] and [VehicleSheet]), the
 ## choice of line, direction and day type, the commands, the issues beside the table and the day's numbers under it.
 ##
+## As the COYPU manual has it since T-361, the choices and the command used most stand in one row, and every other command is in the menu
+## at its end.
+##
 ## The panel stands in the bottom dock and can be put into a window of its own ([signal window_wanted]); it is the same node in both.
 
 ## The plan `plan_id` was made from the timetable and is to be shown.
@@ -47,23 +50,34 @@ const DUTY_DELETE := 601
 const VIEW_ARRIVALS := 700
 const VIEW_DETAILS := 701
 const VIEW_WINDOW := 702
+const VIEW_ISSUES := 703
+const SHOW_TRAINS := 800
+const MENU_TIMETABLE := 900
+const MENU_LINE := 901
+const MENU_TRIPS := 902
+const LINE_LEAST_PX := 68.0
+const LINE_MOST_PX := 130.0
+## What a choice has beside its text: its edges, the arrow and the room for an ellipsis.
+const CHOICE_EDGE_PX := 62.0
 
 var store: TimetableStore
 var line_sheet: LineSheet
 var vehicle_sheet: VehicleSheet
 
 var _grid := SheetGrid.new()
-var _tabs := TabBar.new()
-var _file := MenuButton.new()
+var _tab := LINE_TAB
+var _switch := HBoxContainer.new()
+var _tab_buttons: Array[Button] = [Button.new(), Button.new()]
+var _room := Control.new()
+var _more := MenuButton.new()
+var _file := PopupMenu.new()
 var _line := TimetableDialog.option()
-var _line_menu := MenuButton.new()
+var _line_menu := PopupMenu.new()
 var _way := TimetableDialog.option()
 var _day := TimetableDialog.option()
 var _add := Button.new()
-var _trips := MenuButton.new()
+var _trips := PopupMenu.new()
 var _duties := Button.new()
-var _show := Button.new()
-var _view := MenuButton.new()
 var _issues_button := Button.new()
 var _side := VBoxContainer.new()
 var _issues := ItemList.new()
@@ -88,6 +102,7 @@ var _show_dialog := ShowTrainsDialog.new()
 var _days_dialog := DayTypesDialog.new()
 var _files_dialog := TimetableFilesDialog.new()
 
+var _in_window := false
 var _side_chosen := false  # the user opened or closed the issues, so the width does not decide
 var _naming_new := false
 var _wanted_line := ""  # the line to show once the timetable is read
@@ -120,14 +135,18 @@ func grid() -> SheetGrid:
 
 
 func tab() -> int:
-	return _tabs.current_tab
+	return _tab
 
 
 func show_tab(index: int) -> void:
-	if _tabs.current_tab != index:
-		_tabs.current_tab = index  # which calls _on_tab
-	else:
-		_on_tab(index)
+	_set_tab(index)
+	_on_tab(index)
+
+
+func _set_tab(index: int) -> void:
+	_tab = index
+	_tab_buttons[index].set_pressed_no_signal(true)
+	_tab_buttons[1 - index].set_pressed_no_signal(false)
 
 
 func line_id() -> String:
@@ -175,8 +194,12 @@ func add_trips_button() -> Button:
 	return _add
 
 
-func tabs() -> TabBar:
-	return _tabs
+func tab_button(index: int) -> Button:
+	return _tab_buttons[index]
+
+
+func more_button() -> MenuButton:
+	return _more
 
 
 func dialogs() -> Array[TimetableDialog]:
@@ -208,7 +231,7 @@ func _on_opened() -> void:
 	_grid.set_model(null)
 	_show_state()
 	if store.data != null and not store.data.lines.is_empty():
-		_on_tab(_tabs.current_tab)
+		_on_tab(_tab)
 
 
 ## Another read of the timetable, or an edit: the choices follow, then the table that is shown.
@@ -239,10 +262,18 @@ func _on_checked() -> void:
 		var text := issue_text(issue)
 		var item := _issues.add_item(text)
 		_issues.set_item_tooltip(item, text)
+		if [StateNote.FAILED, StateNote.WARNING].has(StringName(String(issue["severity"]))):
+			var state := StringName(String(issue["severity"]))
+			_issues.set_item_icon(item, CoypuLook.painted_sign(state, CoypuLook.of(self, state)))
 		_issues.set_item_custom_fg_color(item, {"error": get_theme_color(&"font_color", &"ErrorLabel"),
 			"warning": get_theme_color(&"font_color", &"WarningLabel")}.get(String(issue["severity"]), get_theme_color(&"font_color", &"MutedLabel")))
 	var count := store.issue_count()
 	_issues_button.text = tr("Issues (%s)") % Fmt.count(count)
+	_issues_button.icon = null  # the sign of the worst, and none for what is only told
+	for severity: StringName in [StateNote.WARNING, StateNote.FAILED]:
+		if store.issues().any(func(issue: Dictionary) -> bool: return issue["severity"] == String(severity)):
+			_issues_button.icon = CoypuLook.painted_sign(severity, CoypuLook.of(self, severity))
+	_show_state()
 	_issues_note.text = tr("No issue found.") if count == 0 else tr_n("%s issue. Click it to go there.", "%s issues. Click one to go there.", count) \
 		% Fmt.count(count)
 	_tell_numbers()
@@ -256,11 +287,23 @@ static func issue_text(issue: Dictionary) -> String:
 ## The day's numbers, which stay in sight under the table.
 func _tell_numbers() -> void:
 	var numbers := store.summary(one_day()) if store.data != null else {}
-	_numbers.text = numbers_of(numbers)
+	_numbers.text = short_numbers_of(numbers)
+	_numbers.tooltip_text = numbers_of(numbers)
 	var without := int(numbers.get("trips_without_length", 0))
-	_numbers.tooltip_text = "" if without == 0 else \
-		tr_n("The kilometres leave out %s trip: the stops of its direction have no place on a run.",
+	if without > 0:
+		_numbers.tooltip_text += "\n" + tr_n("The kilometres leave out %s trip: the stops of its direction have no place on a run.",
 			"The kilometres leave out %s trips: the stops of their directions have no place on a run.", without) % Fmt.count(without)
+
+
+## The three numbers that are always in sight; the tooltip has the day, the duties and the kilometres too ([method numbers_of]).
+static func short_numbers_of(summary: Dictionary) -> String:
+	if summary.is_empty():
+		return ""
+	var trips := int(summary["trips"])
+	var vehicles := int(summary["vehicles"])
+	return " · ".join([TranslationServer.translate_plural("%s trip", "%s trips", trips) % Fmt.count(trips, true),
+		TranslationServer.translate_plural("%s vehicle", "%s vehicles", vehicles) % Fmt.count(vehicles),
+		TranslationServer.translate("%s h") % Fmt.number(float(summary["vehicle_hours"]), 1)])
 
 
 static func numbers_of(summary: Dictionary) -> String:
@@ -287,33 +330,33 @@ func _show_state() -> void:
 	_empty_new.text = tr("New timetable…") if not there else tr("New line…")
 	_empty_text.text = tr("A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet.") if not there \
 		else tr("The timetable has no line yet. Add one with its stops.")
-	for control: Control in [_line, _line_menu, _way, _day, _add, _trips, _duties, _show, _view, _issues_button]:
-		control.visible = has_line
-	_tabs.visible = has_line
-	for control: Control in [_line_menu, _way, _add, _trips]:
-		control.visible = has_line and tab() == LINE_TAB
-	for command: int in [VIEW_ARRIVALS, VIEW_DETAILS]:
-		_view.get_popup().set_item_disabled(_view.get_popup().get_item_index(command), tab() != LINE_TAB)
-	_line.visible = has_line and tab() == LINE_TAB
-	_duties.visible = has_line and tab() == VEHICLE_TAB
-	_file.text = (store.data.name if there else tr("Timetable")) + " ▾"
-	_file.tooltip_text = store.data.name if there else ""
+	_switch.visible = has_line
+	_day.visible = has_line
+	for control: Control in [_line, _way, _add]:
+		control.visible = has_line and _tab == LINE_TAB
+	_duties.visible = has_line and _tab == VEHICLE_TAB
 	_side.visible = has_line and _issues_button.button_pressed
+	_issues_button.visible = has_line and store.issue_count() > 0
 	_numbers.visible = has_line
+	_fit_bar()
 	if not has_line:
 		say("")
 
 
 func _fill_choices(wanted_line := "", way := 0, wanted_day := EVERY_DAY) -> void:
 	_line.clear()
+	_line.custom_minimum_size.x = LINE_LEAST_PX
 	_way.clear()
 	_day.clear()
 	if store.data == null:
 		return
 	for line: Dictionary in store.data.lines:
-		var text := String(line["number"])
+		var text := tr("Line %s", "timetable") % String(line["number"])
+		# The number of a line is always in sight, whatever room its name has.
+		var number_px := _line.get_theme_font(&"font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _line.get_theme_font_size(&"font_size")).x
+		_line.custom_minimum_size.x = clampf(number_px + CHOICE_EDGE_PX, _line.custom_minimum_size.x, LINE_MOST_PX)
 		if not String(line.get("name", "")).is_empty():
-			text += "  " + String(line["name"])
+			text += " " + String(line["name"])
 		_line.add_item(text)
 		_line.set_item_metadata(_line.item_count - 1, String(line["id"]))
 		if String(line["id"]) == wanted_line:
@@ -328,12 +371,13 @@ func _fill_choices(wanted_line := "", way := 0, wanted_day := EVERY_DAY) -> void
 		_day.set_item_metadata(0, EVERY_DAY)
 	for day_type: Dictionary in store.data.day_types:
 		var name_ := String(day_type.get("name", ""))
-		_day.add_item(String(day_type["code"]) + ("  " + name_ if not name_.is_empty() else ""))
+		_day.add_item(String(day_type["code"]) if name_.is_empty() else name_ + " (" + String(day_type["code"]) + ")")
 		_day.set_item_metadata(_day.item_count - 1, String(day_type["code"]))
 		if String(day_type["code"]) == wanted_day:
 			_day.select(_day.item_count - 1)
 	for button: OptionButton in [_line, _way, _day]:
 		button.tooltip_text = button.get_item_text(button.selected) if button.selected >= 0 else ""
+	_fit_bar()
 
 
 ## A direction as it is chosen: its name, else from where to where.
@@ -448,8 +492,12 @@ func run(command: int) -> void:
 				line_sheet.arrivals = not line_sheet.arrivals
 			else:
 				line_sheet.details = not line_sheet.details
-			_view.get_popup().set_item_checked(_view.get_popup().get_item_index(command), line_sheet.arrivals if command == VIEW_ARRIVALS else line_sheet.details)
 			line_sheet.arrange()
+		VIEW_ISSUES:
+			_issues_button.button_pressed = not _issues_button.button_pressed
+			_choose_side()
+		SHOW_TRAINS:
+			_show_dialog.open(one_day())
 		_:
 			if command >= 1000:
 				_open_entry(store.entries()[command - 1000])
@@ -540,9 +588,7 @@ func go_to_issue(index: int) -> void:
 	elif not trip.is_empty():
 		var shown := day() if (trip["day_types"] as Array).has(day()) else EVERY_DAY
 		if tab() != LINE_TAB or line_id() != trip["line_id"] or direction() != int(trip["direction"]) or day() != shown:
-			_tabs.set_block_signals(true)
-			_tabs.current_tab = LINE_TAB
-			_tabs.set_block_signals(false)
+			_set_tab(LINE_TAB)
 			show_line(String(trip["line_id"]), int(trip["direction"]), shown)
 		var column := line_sheet.column_of(String(trip["id"]))
 		if column >= 0:
@@ -553,46 +599,7 @@ func go_to_issue(index: int) -> void:
 # --- building -----------------------------------------------------------------------------------------------------------------------------
 
 func _build() -> void:
-	var bar := HFlowContainer.new()
-	bar.add_theme_constant_override(&"h_separation", 6)
-	bar.add_theme_constant_override(&"v_separation", 4)
-	add_child(bar)
-	_tabs.add_tab(tr("Line", "timetable tab"))
-	_tabs.add_tab(tr("Vehicle", "timetable tab"))
-	_tabs.set_tab_tooltip(LINE_TAB, tr("Line timetable") + ": " + tr("the stops with the times of each trip"))
-	_tabs.set_tab_tooltip(VEHICLE_TAB, tr("Vehicle timetable") + ": " + tr("the vehicles' duties with their trips"))
-	_tabs.clip_tabs = false
-	_tabs.focus_mode = Control.FOCUS_ALL
-	_tabs.tab_changed.connect(_on_tab)
-	_menu_of(_file, "", [[NEW, tr("New timetable…")], [RENAME, tr("Rename…")], [DAY_TYPES, tr("Day types…")], [DELETE, tr("Delete…")], [],
-		[IMPORT, tr("Import…")], [EXPORT, tr("Export…")]])
-	_file.about_to_popup.connect(_list_timetables)
-	_file.clip_text = true
-	_file.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_file.custom_minimum_size.x = 124.0
-	_menu_of(_line_menu, tr("Line", "timetable"), [[LINE_NEW, tr("New line…")], [LINE_EDIT, tr("Properties…")], [LINE_TIMES, tr("Times from a run…")], [],
-		[STOP_INSERT, tr("Insert a stop above the cursor")], [STOP_TIMING, tr("Timing point, or not")], [], [LINE_DELETE, tr("Delete the line…")]])
-	_menu_of(_trips, tr("Trips", "timetable"), [[TRIPS_SHIFT, tr("Shift…")], [TRIPS_BACK, tr("Copy to the other direction…")],
-		[TRIPS_PLAN, tr("Take the planned times from this trip")], [], [TRIPS_SORT, tr("Sort by time")], [], [TRIPS_DELETE, tr("Delete the trips")]])
-	_menu_of(_view, tr("View", "timetable"), [[VIEW_ARRIVALS, tr("Arrivals and departures")], [VIEW_DETAILS, tr("Vehicles and notes of the trips")], [],
-		[VIEW_WINDOW, tr("Own window")]])
-	for command: int in [VIEW_ARRIVALS, VIEW_DETAILS, VIEW_WINDOW]:
-		_view.get_popup().set_item_as_checkable(_view.get_popup().get_item_index(command), true)
-	_line.custom_minimum_size.x = 96.0
-	_way.custom_minimum_size.x = 180.0
-	_day.custom_minimum_size.x = 110.0
-	_line.item_selected.connect(func(_index: int) -> void: show_line(line_id(), 0, day()))
-	_way.item_selected.connect(func(_index: int) -> void: show_line(line_id(), direction(), day()))
-	_day.item_selected.connect(func(_index: int) -> void: _on_tab(_tabs.current_tab))
-	_button(_add, tr("Add trips…"), tr("A trip every so many minutes, from a first to a last departure"), func() -> void: _add_dialog.open(line_sheet))
-	_button(_duties, tr("Make duties…"), tr("The fewest vehicles that can run the day's trips"), func() -> void: _duties_dialog.open(one_day(), line_id()))
-	_button(_show, tr("Show as trains…"), tr("Plays the trips of a part of the day in 3D"), func() -> void: _show_dialog.open(one_day()))
-	_issues_button.toggle_mode = true
-	_button(_issues_button, tr("Issues (%s)") % "0", tr("What the check found, beside the table"), func() -> void:
-		_side_chosen = true
-		_show_state())
-	for control: Control in [_tabs, _file, _line, _line_menu, _way, _day, _add, _trips, _duties, _show, _view, _issues_button]:
-		bar.add_child(control)
+	_build_bar()
 	var middle := HBoxContainer.new()
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_theme_constant_override(&"separation", 6)
@@ -612,13 +619,19 @@ func _build() -> void:
 	_issues.item_selected.connect(go_to_issue)
 	_side.add_child(_issues)
 	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override(&"separation", 10)
 	add_child(foot)
 	_said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_said.clip_text = true
 	_said.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_said.mouse_filter = Control.MOUSE_FILTER_PASS
 	_numbers.mouse_filter = Control.MOUSE_FILTER_PASS
+	_numbers.theme_type_variation = &"MutedLabel"
+	_issues_button.toggle_mode = true
+	_issues_button.theme_type_variation = &"SegmentButton"
+	_button(_issues_button, tr("Issues (%s)") % "0", tr("What the check found, beside the table"), _choose_side)
 	foot.add_child(_said)
+	foot.add_child(_issues_button)
 	foot.add_child(_numbers)
 	_grid.selection_changed.connect(_tell_cell)
 	_grid.wrong_changed.connect(_tell_cell)
@@ -630,6 +643,112 @@ func _build() -> void:
 	add_child(_menu)
 	_build_dialogs()
 	resized.connect(_fit_side)
+
+
+func _build_bar() -> void:
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override(&"separation", 6)
+	add_child(bar)
+	_switch.add_theme_constant_override(&"separation", -1)
+	var names := [tr("Line", "timetable tab"), tr("Vehicle", "timetable tab")]
+	var tips := [tr("Line timetable") + ": " + tr("the stops with the times of each trip"), tr("Vehicle timetable") + ": " + tr("the vehicles' duties with their trips")]
+	var group := ButtonGroup.new()
+	for index: int in [LINE_TAB, VEHICLE_TAB]:
+		var button := _tab_buttons[index]
+		button.toggle_mode = true
+		button.button_group = group
+		button.theme_type_variation = &"SegmentButton"
+		_button(button, names[index], tips[index], show_tab.bind(index))
+		_switch.add_child(button)
+	_set_tab(LINE_TAB)
+	for button: OptionButton in [_line, _way, _day]:
+		button.custom_minimum_size.x = LINE_LEAST_PX
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
+	bar.resized.connect(_fit_bar)
+	_line.item_selected.connect(func(_index: int) -> void: show_line(line_id(), 0, day()))
+	_way.item_selected.connect(func(_index: int) -> void: show_line(line_id(), direction(), day()))
+	_day.item_selected.connect(func(_index: int) -> void: _on_tab(_tab))
+	_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_button(_add, tr("Add trips…"), tr("A trip every so many minutes, from a first to a last departure"), func() -> void: _add_dialog.open(line_sheet))
+	_button(_duties, tr("Make duties…"), tr("The fewest vehicles that can run the day's trips"), func() -> void: _duties_dialog.open(one_day(), line_id()))
+	_build_menu()
+	for control: Control in [_switch, _line, _way, _day, _room, _add, _duties, _more]:
+		bar.add_child(control)
+
+
+## Each choice is as wide as its text while there is room, and the rest stands before the commands; without room they shorten alike.
+func _fit_bar() -> void:
+	var bar := _switch.get_parent() as HBoxContainer
+	var free := bar.size.x + float(bar.get_theme_constant(&"separation"))
+	for control: Control in [_switch, _add, _duties, _more]:
+		if control.visible:
+			free -= control.get_combined_minimum_size().x + bar.get_theme_constant(&"separation")
+	var wanted := 0.0
+	for button: OptionButton in [_line, _way, _day]:
+		if button.visible:
+			var px := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size(&"font_size")).x
+			button.size_flags_stretch_ratio = maxf(px + CHOICE_EDGE_PX, 1.0)
+			wanted += button.size_flags_stretch_ratio
+			free -= bar.get_theme_constant(&"separation")
+	if wanted > free:  # the line then needs its number only
+		_line.size_flags_stretch_ratio = _line.custom_minimum_size.x
+	_room.visible = free - wanted > bar.get_theme_constant(&"separation")
+	_room.size_flags_stretch_ratio = maxf(free - wanted - bar.get_theme_constant(&"separation"), 1.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and is_node_ready() and store != null and store.data != null:
+		_on_checked()  # the signs of the issues have the colours of the look
+
+
+func _build_menu() -> void:
+	_more.text = "⋯"
+	_more.flat = false
+	_more.focus_mode = Control.FOCUS_ALL
+	_more.tooltip_text = tr("More commands of the timetable")
+	_more.accessibility_name = _more.tooltip_text
+	_fill(_file, [[NEW, tr("New timetable…")], [RENAME, tr("Rename…")], [DAY_TYPES, tr("Day types…")], [DELETE, tr("Delete…")], [],
+		[IMPORT, tr("Import…")], [EXPORT, tr("Export…")]])
+	_fill(_line_menu, [[LINE_NEW, tr("New line…")], [LINE_EDIT, tr("Properties…")], [LINE_TIMES, tr("Times from a run…")], [],
+		[STOP_INSERT, tr("Insert a stop above the cursor")], [STOP_TIMING, tr("Timing point, or not")], [], [LINE_DELETE, tr("Delete the line…")]])
+	_fill(_trips, [[TRIPS_SHIFT, tr("Shift…")], [TRIPS_BACK, tr("Copy to the other direction…")],
+		[TRIPS_PLAN, tr("Take the planned times from this trip")], [], [TRIPS_SORT, tr("Sort by time")], [], [TRIPS_DELETE, tr("Delete the trips")]])
+	var menu := _more.get_popup()
+	menu.add_submenu_node_item(tr("Timetable"), _file, MENU_TIMETABLE)
+	menu.add_submenu_node_item(tr("Line", "timetable"), _line_menu, MENU_LINE)
+	menu.add_submenu_node_item(tr("Trips", "timetable"), _trips, MENU_TRIPS)
+	menu.add_separator()
+	menu.add_item(tr("Show as trains…"), SHOW_TRAINS)
+	menu.set_item_tooltip(-1, tr("Plays the trips of a part of the day in 3D"))
+	menu.add_separator()
+	for item: Array in [[VIEW_ISSUES, tr("Issues beside the table")], [VIEW_ARRIVALS, tr("Arrivals and departures")],
+			[VIEW_DETAILS, tr("Vehicles and notes of the trips")], [VIEW_WINDOW, tr("Own window")]]:
+		menu.add_check_item(item[1], item[0])
+	menu.id_pressed.connect(run)
+	_more.about_to_popup.connect(_ready_menu)
+
+
+## What can be done now, and what is switched on.
+func _ready_menu() -> void:
+	var menu := _more.get_popup()
+	var has_line := store.data != null and not store.data.lines.is_empty()
+	var on_line := has_line and _tab == LINE_TAB
+	menu.set_item_tooltip(menu.get_item_index(MENU_TIMETABLE), store.data.name if store.data != null else "")
+	for item: Array in [[MENU_LINE, on_line or store.data != null and not has_line], [MENU_TRIPS, on_line], [SHOW_TRAINS, has_line], [VIEW_ISSUES, has_line],
+			[VIEW_ARRIVALS, on_line], [VIEW_DETAILS, on_line], [VIEW_WINDOW, has_line]]:
+		menu.set_item_disabled(menu.get_item_index(item[0]), not item[1])
+	for index in _line_menu.item_count:
+		_line_menu.set_item_disabled(index, not has_line and _line_menu.get_item_id(index) != LINE_NEW)
+	for item: Array in [[VIEW_ISSUES, _issues_button.button_pressed], [VIEW_ARRIVALS, line_sheet.arrivals], [VIEW_DETAILS, line_sheet.details], [VIEW_WINDOW, _in_window]]:
+		menu.set_item_checked(menu.get_item_index(item[0]), item[1])
+	_list_timetables()
+
+
+func _choose_side() -> void:
+	_side_chosen = true
+	_show_state()
 
 
 func _build_empty(parent: Control) -> void:
@@ -679,7 +798,7 @@ func show_dialog() -> ShowTrainsDialog:
 
 ## The panel stands in its window now, or in the dock again.
 func set_in_window(inside: bool) -> void:
-	_view.get_popup().set_item_checked(_view.get_popup().get_item_index(VIEW_WINDOW), inside)
+	_in_window = inside
 
 
 func _button(button: Button, text: String, tip: String, action: Callable) -> void:
@@ -689,21 +808,18 @@ func _button(button: Button, text: String, tip: String, action: Callable) -> voi
 
 
 ## Fills a menu with `[id, text]` items; an empty one is a line between them.
-func _menu_of(button: MenuButton, text: String, items: Array) -> void:
-	button.text = text + " ▾"
-	button.flat = false
-	button.focus_mode = Control.FOCUS_ALL
+func _fill(menu: PopupMenu, items: Array) -> void:
 	for item: Array in items:
 		if item.is_empty():
-			button.get_popup().add_separator()
+			menu.add_separator()
 		else:
-			button.get_popup().add_item(item[1], item[0])
-	button.get_popup().id_pressed.connect(run)
+			menu.add_item(item[1], item[0])
+	menu.id_pressed.connect(run)
 
 
 ## The project's timetables stand under the commands of their menu, the open one checked.
 func _list_timetables() -> void:
-	var popup := _file.get_popup()
+	var popup := _file
 	while popup.item_count > 7:
 		popup.remove_item(popup.item_count - 1)
 	for id: int in [RENAME, DAY_TYPES, DELETE, EXPORT]:
@@ -714,6 +830,7 @@ func _list_timetables() -> void:
 	for index in store.entries().size():
 		var entry: Dictionary = store.entries()[index]
 		popup.add_radio_check_item(String(entry["name"]), 1000 + index)
+		popup.set_item_auto_translate_mode(popup.item_count - 1, Node.AUTO_TRANSLATE_MODE_DISABLED)
 		popup.set_item_checked(popup.item_count - 1, store.data != null and String(entry["id"]) == store.data.id)
 
 
@@ -741,4 +858,4 @@ func _fit_side() -> void:
 	_side.custom_minimum_size.x = SIDE_WIDE_PX if size.x >= 1100.0 else SIDE_PX
 	if not _side_chosen and _issues_button.button_pressed != (size.x >= SIDE_LEAST_PX):
 		_issues_button.set_pressed_no_signal(size.x >= SIDE_LEAST_PX)
-		_show_state()
+	_show_state()

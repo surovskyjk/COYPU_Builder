@@ -401,7 +401,7 @@ func problem(cell: Vector2i, typed: String) -> String:
 				return tr("A note has at most 200 characters.")
 		_:
 			if not ClockText.is_passed(typed) and is_nan(ClockText.parse(typed)):
-				return tr("This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after, or | where the trip does not stop.")
+				return tr("%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after, or | where the trip does not stop.") % typed
 	return ""
 
 

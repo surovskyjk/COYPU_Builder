@@ -1,7 +1,10 @@
 class_name PlanDiagramView
 extends Control
 ## The time-distance diagram on the screen (T-295): time across and distance up, or turned, distance across and time down, as timetables
-## have it. The stops are bands with their names, every train a line in its service's colour, the followed one wider, and the marks rings.
+## have it. The stops are bands with their names, every train a line, the followed one wider, and the marks warning signs.
+##
+## A train that runs against the stations has a dashed line, so the directions are told without their colours (T-360). The first two
+## colours a plan gives its services by itself are drawn as the look's accent and ink; a colour a person chose is drawn as it is.
 ##
 ## The clock is a child that only moves, so a frame of play repaints nothing. A press or a drag beside the lines moves the clock
 ## ([signal scrubbed]); a click on a line chooses its train ([signal train_chosen]).
@@ -10,14 +13,18 @@ signal scrubbed(seconds: float)
 signal train_chosen(index: int)
 
 const AXIS_PX := 20.0
-const TOP_PX := 6.0
-const RIGHT_PX := 10.0
+const TOP_PX := 14.0
+const RIGHT_PX := 8.0
 const NAMES_MAX_PX := 120.0
 const LINE_PX := 1.6
 const FOLLOWED_PX := 3.2
-const MARK_PX := 5.0
+const MARK_PX := 14.0
 const HIT_PX := 6.0
 const CURSOR_PX := 2.0
+const HANDLE_PX := 8.0
+const DASH_PX := 6.0
+## The first two of the colours the backend gives the services of a new plan (`run_plan.PALETTE`), and what the look draws for them.
+const PLAN_COLOURS := {"1f77b4": &"accent", "d1495b": &"ink"}
 const LABEL_GAP_PX := 14.0
 const TICK_S: Array[float] = [10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0]
 
@@ -34,6 +41,7 @@ var _time := 0.0
 var _dragging := false
 var _draws := 0
 var _cursor := ColorRect.new()
+var _handle := ColorRect.new()
 
 
 func _init() -> void:
@@ -43,6 +51,9 @@ func _init() -> void:
 	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cursor.visible = false
 	add_child(_cursor)
+	_handle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_handle.size = Vector2.ONE * HANDLE_PX
+	_cursor.add_child(_handle)
 	resized.connect(_layout)
 	theme_changed.connect(_read_cursor_colour)
 	_read_cursor_colour()
@@ -50,6 +61,7 @@ func _init() -> void:
 
 func _read_cursor_colour() -> void:
 	_cursor.color = CoypuLook.of(self, &"accent")
+	_handle.color = _cursor.color
 
 
 ## Shows `diagram` for `trains` on a clock `span_s` long, with the marks it found; null clears it.
@@ -162,7 +174,7 @@ func _text_px(text: String) -> float:
 
 
 func _font_px() -> int:
-	return maxi(get_theme_default_font_size() - 2, 8)
+	return CoypuTokens.SIZE_NOTE
 
 
 func _layout() -> void:
@@ -176,9 +188,11 @@ func _place_cursor() -> void:
 	if _turned:
 		_cursor.position = Vector2(plot.position.x, at.y - 0.5 * CURSOR_PX)
 		_cursor.size = Vector2(plot.size.x, CURSOR_PX)
+		_handle.position = Vector2(plot.size.x, 0.5 * (CURSOR_PX - HANDLE_PX))
 	else:
-		_cursor.position = Vector2(at.x - 0.5 * CURSOR_PX, plot.position.y)
-		_cursor.size = Vector2(CURSOR_PX, plot.size.y)
+		_cursor.position = Vector2(at.x - 0.5 * CURSOR_PX, HANDLE_PX)
+		_cursor.size = Vector2(CURSOR_PX, plot.end.y - HANDLE_PX)
+		_handle.position = Vector2(0.5 * (CURSOR_PX - HANDLE_PX), -HANDLE_PX)
 
 
 # --- the pointer --------------------------------------------------------------------------------------------------------------------------
@@ -229,24 +243,41 @@ func _draw() -> void:
 	if _lines.is_empty():
 		return
 	var plot := plot_rect()
-	var ink := get_theme_color(&"font_color", &"Label")
-	_draw_bands(plot, ink)
+	var ink := CoypuLook.of(self, &"ink_soft")
 	_draw_times(plot, ink)
-	draw_rect(plot, Color(ink, 0.45), false, 1.0)
+	_draw_bands(plot, ink)
+	draw_line(Vector2(plot.position.x, plot.end.y), plot.end, CoypuLook.of(self, &"line_strong"), 1.0)
 	for i: int in _lines:
 		if i != _followed:
 			_draw_line_of(i, LINE_PX)
 	if _lines.has(_followed):
 		_draw_line_of(_followed, FOLLOWED_PX)
 	for mark: Dictionary in _marks:
-		draw_arc(place_of(float(mark["t"]), float(mark["distance"])), MARK_PX, 0.0, TAU, 20, CoypuLook.of(self, &"error"), 2.0, true)
+		var at := place_of(float(mark["t"]), float(mark["distance"]))
+		var box := Rect2(at - Vector2(0.5, 0.6) * MARK_PX, Vector2.ONE * MARK_PX)
+		box.position = box.position.clamp(Vector2.ZERO, size - box.size)
+		draw_texture_rect(CoypuLook.painted_sign(&"warning", CoypuLook.of(self, &"warning")), box, false)
 
 
 func _draw_line_of(index: int, width: float) -> void:
 	var points: PackedVector2Array = (_lines[index] as PackedVector2Array).duplicate()
 	for k in points.size():
 		points[k] = place_of(points[k].x, points[k].y)
-	draw_polyline(points, _trains[index].colour, width, true)
+	var colour := colour_of(self, _trains[index].colour)
+	if is_dashed(_trains[index]):
+		draw_multiline(CoypuLook.dashes(points, DASH_PX, DASH_PX * 0.5), colour, width, true)
+	else:
+		draw_polyline(points, colour, width, true)
+
+
+## How the lines of a service are drawn: also what the legend shows.
+static func colour_of(control: Control, colour: Color) -> Color:
+	var look: Variant = PLAN_COLOURS.get(colour.to_html(false))
+	return CoypuLook.of(control, look) if look != null else colour
+
+
+static func is_dashed(train: PlanTrain) -> bool:
+	return train.direction() < 0
 
 
 func _draw_bands(plot: Rect2, ink: Color) -> void:
@@ -261,7 +292,13 @@ func _draw_bands(plot: Rect2, ink: Color) -> void:
 			box.size.x = maxf(box.size.x, 1.0)
 		else:
 			box.size.y = maxf(box.size.y, 1.0)
-		draw_rect(box, Color(ink, 0.12))
+		draw_rect(box, Color(ink, 0.14))
+		var middle := box.get_center().round()
+		var strong := CoypuLook.of(self, &"line_strong")
+		if _turned:
+			draw_line(Vector2(middle.x, plot.position.y), Vector2(middle.x, plot.end.y), strong, 1.0)
+		else:
+			draw_line(Vector2(plot.position.x, middle.y), Vector2(plot.end.x, middle.y), strong, 1.0)
 		var text := String(band["name"])
 		if text.is_empty():
 			continue
@@ -297,7 +334,7 @@ func _draw_times(plot: Rect2, ink: Color) -> void:
 	while t <= _span + 1e-6:
 		var a := place_of(t, _from)
 		var b := place_of(t, _to)
-		draw_line(a, b, Color(ink, 0.14), 1.0)
+		draw_line(a, b, CoypuLook.of(self, &"line"), 1.0)
 		var text := Fmt.duration(t, true)
 		var width := _text_px(text)
 		var at := Vector2(plot.position.x - width - 5.0, a.y + 0.35 * px) if _turned else Vector2(a.x - 0.5 * width, plot.end.y + px + 3.0)

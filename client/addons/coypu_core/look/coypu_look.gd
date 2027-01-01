@@ -126,5 +126,27 @@ static func timeline(c := _light) -> Dictionary:
 	}
 
 
+## The dashes of a polyline, as pairs of points: `dash` long with `gap` between them, measured along the line.
+static func dashes(points: PackedVector2Array, dash: float, gap: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var left := dash
+	var on := true
+	for i in range(1, points.size()):
+		var at := points[i - 1]
+		var length := at.distance_to(points[i])
+		while length > left:
+			var next := at.move_toward(points[i], left)
+			if on:
+				out.append_array([at, next])
+			length -= left
+			at = next
+			on = not on
+			left = dash if on else gap
+		if on and length > 0.0:
+			out.append_array([at, points[i]])
+		left -= length
+	return out
+
+
 static func _with(colour: Color, alpha: float) -> Color:
 	return Color(colour, alpha)
