@@ -1427,6 +1427,9 @@ func test_a_wheel_change_is_saved_half_a_second_after_the_last_change() -> void:
 	wheel.position = at
 	wheel.global_position = at
 	Input.parse_input_event(wheel)
+	var end := wheel.duplicate() as InputEventMouseButton
+	end.pressed = false
+	Input.parse_input_event(end)
 	await _settle()
 	assert_float(Session.layers().opacity("terrain")).is_equal_approx(slider.value / 100.0, 1e-6)
 	assert_bool(slider.value > 50.0).is_true()
