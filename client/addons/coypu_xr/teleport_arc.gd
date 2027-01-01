@@ -19,8 +19,8 @@ const MAX_SLOPE_DEG := 30.0
 const VALID_KINDS: Array[String] = ["terrain", "corridor", "structure", "platform", "context_ground", XrLevelGround.KIND]
 ## What is below the level ground by no more than this is stood on instead, such as the foot of a bank.
 const UNDER_LEVEL_M := 3.0
-const VALID_COLOUR := Color(0.25, 0.85, 1.0)
-const INVALID_COLOUR := Color(1.0, 0.2, 0.15)
+static var VALID_COLOUR := CoypuLook.dark(&"accent")
+static var INVALID_COLOUR := CoypuLook.dark(&"error")
 const RING_RADIUS_M := 0.3
 const RING_WIDTH_M := 0.045
 const RING_SEGMENTS := 32

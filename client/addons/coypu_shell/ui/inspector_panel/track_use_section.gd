@@ -25,9 +25,8 @@ var _error: Label
 func _init() -> void:
 	name = "TrackUse"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override(&"separation", 2)
+	add_theme_constant_override(&"separation", 8)
 	visible = false
-	add_child(_caption(tr("Track category")))
 	_category = OptionButton.new()
 	_category.name = "Category"
 	_category.focus_mode = Control.FOCUS_ALL
@@ -38,15 +37,14 @@ func _init() -> void:
 	for category: String in CATEGORIES:
 		_category.add_item(category_title(category))
 	_category.item_selected.connect(_on_category_selected)
-	add_child(_category)
-	add_child(_caption(tr("In a station (from–to in km)")))
+	add_child(PropertyRow.build(tr("Track category"), _category))
 	_stations = LineEdit.new()
 	_stations.name = "Stations"
 	_stations.placeholder_text = tr("None")
 	_stations.tooltip_text = tr("The ranges of the design that lie in a station, such as 1.200-1.850; 2.400-2.600. The checks hold them to the rule pack's station limits.")
 	_stations.text_submitted.connect(func(_text: String) -> void: _commit_stations())
 	_stations.focus_exited.connect(_commit_stations)
-	add_child(_stations)
+	add_child(PropertyRow.build(tr("In a station (from–to in km)"), _stations))
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -177,10 +175,3 @@ func _send(category: String, ranges: Array) -> void:
 func _show_error(text: String) -> void:
 	_error.text = text
 	_error.visible = not text.is_empty()
-
-
-func _caption(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.theme_type_variation = &"MutedLabel"
-	return label

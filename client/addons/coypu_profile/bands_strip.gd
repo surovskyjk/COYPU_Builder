@@ -43,14 +43,7 @@ const PRIORITY_100_M := 3
 const PRIORITY_ELEMENT := 2
 const PRIORITY_BOUNDARY := 1
 
-const _COLOURS := {
-	"rail": Color(0.12, 0.13, 0.16),
-	"grid": Color(0.6, 0.62, 0.66, 0.6),
-	"ground": Color(0.45, 0.32, 0.18),
-	"band_left": Color(0.16, 0.42, 0.75),
-	"band_right": Color(0.78, 0.33, 0.16),
-	"structure": Color(0.36, 0.38, 0.44, 0.35),
-}
+static var _COLOURS := CoypuLook.profile()
 
 var _bands: Dictionary = {}
 var _visible := {}
@@ -675,7 +668,7 @@ func _draw_tick_lines(band: Rect2, colour: Color) -> void:
 
 func _draw_structures() -> void:
 	for bar: Rect2 in structure_bars():
-		draw_rect(bar, _colour("structure"))
+		draw_rect(bar, _colour("band_structure"))
 		draw_rect(bar, _colour("rail"), false, 1.0)
 
 

@@ -13,7 +13,7 @@ tool, so that you can import them as files.
 ## Exporting the envelope from the window
 
 1. Open a project with an alignment.
-2. Click **Export envelope…** in the **Corridor** group (or press **Ctrl+E**).
+2. Choose **Export envelope…** in the menu **Export ▾** on the **Project** tab (or press **Ctrl+E**).
 3. Fill in the window **Export corridor envelope** (see the table).
 4. Click **Export**.
 5. If the file exists, the window asks *These files already exist: … Replace them?*. Click **Replace**, or

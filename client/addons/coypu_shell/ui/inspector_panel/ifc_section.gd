@@ -85,6 +85,9 @@ static func clear_class_cache() -> void:
 	_classes.clear()
 
 
+var _stale := false
+
+
 func _ready() -> void:
 	name = "IfcSection"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -324,9 +327,18 @@ func _send(params: Dictionary) -> IpcEnvelope:
 
 
 func _on_document_changed(_change: Dictionary) -> void:
-	if _ids.is_empty() or not is_visible_in_tree() or _pending > 0:
+	if _ids.is_empty() or _pending > 0:
+		return
+	if not is_visible_in_tree():
+		_stale = true  # read when it is seen again (T-350: it stands under "More properties")
 		return
 	reload()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _stale and is_visible_in_tree():
+		_stale = false
+		reload()
 
 
 func _show_entries() -> void:

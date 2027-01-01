@@ -28,13 +28,13 @@ const EDGE_PAD_PX := 14.0
 const ARROW_PX := 22.0
 const HOVER_SOURCE := &"view"
 
-const _COLOURS := {
+static var _COLOURS := {
 	"centreline": Color(0.98, 0.84, 0.2),
 	"outline": Color(0.95, 0.95, 0.95, 0.85),
 	"tick": Color(1.0, 1.0, 1.0, 0.95),
 	"mark": Color(0.98, 0.45, 0.1),
-	"text": Color(1.0, 1.0, 1.0),
-	"plate": Color(0.08, 0.09, 0.11, 0.72),
+	"text": CoypuLook.dark(&"ink"),
+	"plate": CoypuLook.dark(&"surface", 0.85),
 	"marker": Color(0.1, 0.75, 0.95),
 	"muted": Color(0.72, 0.74, 0.78, 0.55),
 }

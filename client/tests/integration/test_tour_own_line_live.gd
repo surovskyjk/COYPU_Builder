@@ -54,7 +54,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 			await press(offer.get_ok_button()),
 		"see": func() -> void:
 			await frames(60)
-			await drag(shell().view_rect().position + Vector2(60.0, 40.0), Vector2(60, 160), MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MASK_LEFT),
+			await drag(shell().view_rect().position + Vector2(60.0, 120.0), Vector2(60, 160), MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MASK_LEFT),
 	})
 	assert_bool(GuidedTour.is_practice(Session.project_id())).is_true()
 
