@@ -16,7 +16,7 @@ nothing in its place, and a car seen from the inside is a box with rows of simpl
    | Value | Source | When there is none |
    |---|---|---|
    | speed, acceleration, forces | `run.get` (`RunTable`) | the gauge says *No forces* |
-   | permitted speed | `speeds.get` for the run's own tier, not stale, and at most the design's line speed (as on the map, T-328) | *No permitted speed*, and no mark on the dial |
+   | permitted speed | `speeds.get` for the run's own tier, at most the design's line speed, for a run not out of date (`PermittedSpeeds`, as on the map, T-328) | *No permitted speed*, and no mark on the dial |
    | next stop | the run's stops | the line is left out |
    | gradients | the alignment's frame table | an empty strip |
    | time | the playback's clock, named *Run time*, or the plan's | â€“ |
@@ -76,8 +76,17 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=valueâ€
 - By day the headlights change nothing one sees from the seat but their key; in the evening they light the track.
 - Kinds of car are built in parts of 8 to 55 ms right after a train is loaded; in VR those are single long frames at the load, not on entering.
 - The radio says *no connection*, and the emergency brake, the direction switch and the pedal are only to be seen.
-- A permitted speed is shown only when the run was computed for a design's tier and neither the run nor the speeds are out of date.
-- Exported videos *with the run, in the cab* keep the eye of T-124 and show no cab.
+- The permitted speed is the track's, for the tier of the run and at most the design's line speed, by one rule for the desk and for the figures of the train
+  on the map (`PermittedSpeeds`). It is shown for a run that is not out of date, an imported one included, and no text says that the run was computed with it. The dial
+  marks a speed as too high only on a run Builder computed for the design as it stands. A run without a tier, or of one without computed speeds (TTP), has none.
+  While the backend does not say what the line speed is, there is none either, and it is asked again after 2 s, then after pauses that double up to 30 s.
+- Exported videos *with the run, in the cab* and their preview keep the eye of T-124 and show nothing of the train, whichever view was open. The fittings are on
+  `Car.INSIDE_LAYER`, the bogies on their car's `BODY_LAYER`, `Car.mask_of` gives both cameras their mask, and the insides are not drawn for a camera that leaves
+  that layer out.
+- A leading car without a front cab (a coach, a wagon, `cab_ends` *none* or *rear*) has no driver's seat: the Cab view leaves the whole train out, as before.
+- The multiple unit's nose got a window on each side, in the rear part of its black mask: its cab lies wholly in the nose, before the first window of the side
+  wall, and would have had no side window. The windscreen is that of T-310. The locomotive's nose is as it was: its driver looks out through the window of the door.
+- The models of the vehicles and of their insides are let go when the project changes.
 
 ## Out of scope
 

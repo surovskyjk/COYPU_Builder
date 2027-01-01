@@ -30,7 +30,7 @@ static func name_of(id: StringName) -> String:
 		SPEED:
 			return TranslationServer.translate("Speed")
 		PERMITTED:
-			return TranslationServer.translate("Permitted speed")
+			return TranslationServer.translate("Track's permitted speed")
 		ACCELERATION:
 			return TranslationServer.translate("Acceleration")
 		GRADIENT:
@@ -51,7 +51,7 @@ static func name_of(id: StringName) -> String:
 
 
 ## The caption over the value: as [method name_of], but a balance of the cant is called what it is, a cant that the track does not have is
-## called designed, and the next stop has its name.
+## called designed, the next stop has its name, and the track's permitted speed is named shortly.
 static func caption(id: StringName, figures: FigureSet) -> String:
 	if id == CANT and not figures.cant_tier.is_empty():
 		return TranslationServer.translate("Designed cant")
@@ -63,6 +63,8 @@ static func caption(id: StringName, figures: FigureSet) -> String:
 		if figures.without_cant:
 			return TranslationServer.translate("Cant deficiency (without cant)")
 		return TranslationServer.translate("Cant excess") if excess else TranslationServer.translate("Cant deficiency")
+	if id == PERMITTED:
+		return TranslationServer.translate("Permitted speed")
 	if id == NEXT_STOP and figures.has_next_stop and not figures.next_stop.is_empty():
 		return (TranslationServer.translate("Standing at %s") if figures.at_stop else TranslationServer.translate("Next stop: %s")) % figures.next_stop
 	return name_of(id)

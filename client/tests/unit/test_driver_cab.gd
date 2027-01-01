@@ -47,7 +47,7 @@ static func _files() -> PackedStringArray:
 
 func _speeds(method: String, _params: Dictionary) -> IpcEnvelope:
 	_asked.append(method)
-	if method == CabRide.SPEEDS_METHOD:
+	if method == PermittedSpeeds.SPEEDS_METHOD:
 		return CabLine.speeds_reply()
 	var design := IpcEnvelope.new()
 	design.type = "res"
@@ -57,12 +57,17 @@ func _speeds(method: String, _params: Dictionary) -> IpcEnvelope:
 
 ## The train of the catalogue's `file` on the line, with the cameras and the ride as the app has them.
 func _board(file: String, t := 118.0) -> void:
+	_board_set(CabLine.trainset(file, _CATALOGUE), t)
+
+
+## The same for the set `dto`.
+func _board_set(dto: Dictionary, t := 118.0) -> void:
+	var file := String(dto["trainset_id"])
 	_view = auto_free(SubViewport.new())
 	_view.size = Vector2i(1280, 800)
 	add_child(_view)
 	_world = Node3D.new()
 	_view.add_child(_world)
-	var dto := CabLine.trainset(file, _CATALOGUE)
 	Session._trainsets[file] = dto
 	Session._runs.assign([{"run_id": "made-up-run", "alignment_id": "made-up-line", "tier": "I130", "stale": false}])
 	_train = TrainsetNode.build(dto)
@@ -77,7 +82,7 @@ func _board(file: String, t := 118.0) -> void:
 	_cameras.bind_subject(_train, _playback)
 	_ride = CabRide.new()
 	_world.add_child(_ride)
-	_ride.setup(func() -> Camera3D: return _eye if _eye != null else _cameras.active_camera(), func() -> bool: return _cameras.mode() == CameraManager.Mode.CAB,
+	_ride.setup(func() -> Camera3D: return _eye if _eye != null else _cameras.active_camera(), func() -> bool: return _eye == null and _cameras.mode() == CameraManager.Mode.CAB,
 		func() -> bool: return _by_mouse, _speeds)
 	_ride.bind(_train, _playback, _line)
 
@@ -282,6 +287,7 @@ func test_the_permitted_speed_is_never_above_the_line_speed() -> void:
 	_ride.advance(1.0)
 	var free := float(_ride.readings()["permitted_ms"])
 	_line_kmh = floorf(free * CabReadings.KMH) - 20.0
+	_ride.speeds().forget()  # as a change of the design has it
 	_ride.bind(_train, _playback, _line)
 	await get_tree().process_frame
 	_ride.advance(1.0)
@@ -476,3 +482,219 @@ func test_the_mouse_wheel_leans_in_and_f_sits_back() -> void:
 	ahead.pressed = true
 	_cameras.forward_input(ahead)
 	assert_float(camera.fov).is_equal_approx(wide, 1e-4)
+
+
+# --- what a camera path's camera sees of the train, and a leading car without a cab ------------------------------------------
+
+
+## The names of the nodes `camera` draws of the train and of the desk.
+func _seen_by(camera: Camera3D) -> PackedStringArray:
+	var out := PackedStringArray()
+	for node: Node in _world.find_children("*", "GeometryInstance3D", true, false):
+		var drawn := node as GeometryInstance3D
+		if drawn.is_visible_in_tree() and drawn.layers & camera.cull_mask != 0 and not (drawn is MeshInstance3D and (drawn as MeshInstance3D).mesh == null):
+			out.append(String(_world.get_path_to(drawn)))
+	return out
+
+
+## Two frames with the leading car: at the eye the backend bakes for the cab, or behind the train.
+func _path_reply(method: String, view: String) -> IpcEnvelope:
+	var reply := IpcEnvelope.new()
+	reply.type = "res"
+	if method == "camera_path.list":
+		reply.result = {"paths": [{"id": "ride", "name": "Ride", "kind": "follow_run", "duration_s": 1.0, "spec": {"name": "Ride", "kind": "follow_run",
+			"follow_run": {"run_id": "made-up-run", "view": view, "t_from": 118.0, "t_to": 119.0}}}]}
+		return reply
+	var spec := _train.car(0).spec()
+	var body := _train.car(0).body().global_transform
+	var eye := Vector3(float(spec["width_m"]) * 0.5 - CabCamera.CAB_LATERAL_INSET_M, float(spec["floor_height_m"]) + CabCamera.EYE_HEIGHT_ABOVE_FLOOR_M,
+		-(float(spec["length_m"]) * 0.5 - CabCamera.CAB_FRONT_SETBACK_M))
+	if view == "chase":
+		eye += Vector3(0.0, 6.0, float(spec["length_m"]) + 90.0)
+	var at := Origin.render_to_base(body * eye)
+	var turn := body.basis.get_rotation_quaternion()
+	reply.result = {"id": "ride", "revision": 1, "fps": 30, "frame_count": 2, "duration_s": 1.0 / 30.0}
+	reply.blobs = {"position": at + at, "rotation": PackedFloat32Array([turn.x, turn.y, turn.z, turn.w, turn.x, turn.y, turn.z, turn.w]),
+		"fov_deg": PackedFloat32Array([60.0, 60.0])}
+	return reply
+
+
+## What the exported film's camera sees in the last frame.
+func _seen_in_the_film(view: String) -> PackedStringArray:
+	var seen: Array[PackedStringArray] = []
+	var writer: VideoWriter = auto_free(VideoWriter.new())
+	add_child(writer)
+	writer.setup(null, func() -> Camera3D: return _cameras.active_camera(), null, func() -> PlaybackController: return _playback, func(_run: String) -> bool: return true,
+		func(camera: Camera3D) -> void: _eye = camera)
+	writer.set_request_override(func(method: String, _params: Dictionary, _timeout: float) -> IpcEnvelope: return _path_reply(method, view))
+	writer.use_render_seam(func(size: Vector2i, camera: Camera3D, _k: int) -> Image:
+		_ride.advance(_DT)
+		seen.append(_seen_by(camera))
+		return Image.create(size.x, size.y, false, Image.FORMAT_RGB8))
+	var folder := ProjectSettings.globalize_path("user://coypu_test_cab_film")
+	var result: Dictionary = await writer.write({"path_id": "ride", "fps": 30, "width": 1280, "height": 720, "look": "engineering", "folder": folder, "overwrite": true})
+	VideoWriter.remove_frames(folder)
+	DirAccess.remove_absolute(folder)
+	assert_bool(bool(result.get("ok", false))).append_failure_message(str(result)).is_true()
+	assert_int(seen.size()).is_equal(2)
+	return seen[-1] if not seen.is_empty() else PackedStringArray(["nothing was written"])
+
+
+func _seen_in_the_preview(view: String) -> PackedStringArray:
+	var editor: CameraPathEditor = auto_free(CameraPathEditor.new())
+	editor.set_request_override(func(method: String, _params: Dictionary, _timeout: float) -> IpcEnvelope: return _path_reply(method, view))
+	editor.setup(func() -> Camera3D: return _cameras.active_camera(), func(camera: Camera3D) -> void: _eye = camera, func() -> PlaybackController: return _playback)
+	add_child(editor)
+	await editor.refresh()
+	await editor.select("ride")
+	assert_bool(await editor.start_preview()).is_true()
+	_ride.advance(_DT)
+	var seen := _seen_by(editor.preview_camera())
+	editor.stop_preview()
+	_ride.advance(_DT)
+	return seen
+
+
+## A camera path with the run in the cab shows the line and nothing of the train: no wall, desk, key, lever, wiper, wheel or name, in the preview as in the
+## film, for every kind of vehicle, whichever camera the view had before.
+func test_a_film_from_the_cab_and_its_preview_show_nothing_of_the_train() -> void:
+	for file in _files():
+		_board(file)
+		for mode: CameraManager.Mode in [CameraManager.Mode.ORBIT, CameraManager.Mode.CAB]:
+			_eye = null
+			_cameras.set_mode(mode)
+			_cameras._process(_DT)
+			_ride.advance(_DT)
+			if mode == CameraManager.Mode.CAB and _ride.cab() != null:
+				_mouse_at(CabSwitches.WIPERS, false)
+			var why := "%s, from the view %d" % [file, mode]
+			assert_array(Array(await _seen_in_the_preview("cab"))).append_failure_message("the preview: " + why).is_empty()
+			assert_array(Array(await _seen_in_the_film("cab"))).append_failure_message("the film: " + why).is_empty()
+		_playback.unbind()
+
+
+## A path behind the train shows the train, in both, although the view was the cab's before.
+func test_a_film_from_behind_shows_the_train_as_its_preview_does() -> void:
+	_board("emu_generic")
+	_cameras.set_mode(CameraManager.Mode.CAB)
+	_cameras._process(_DT)
+	_ride.advance(_DT)
+	var film := await _seen_in_the_film("chase")
+	for i in _train.car_count():
+		assert_array(Array(film)).contains([String(_world.get_path_to(_train.car(i).body())), String(_world.get_path_to((_train.car(i).bogie_front() as Bogie).wheelset(0)))])
+	assert_array(Array(await _seen_in_the_preview("chase"))).is_equal(Array(film))
+
+
+## A leading car without a front cab has no driver's seat: the Cab view leaves the whole train out, as before there were cabs, and no wall stands in it.
+func test_a_leading_car_without_a_cab_is_left_out_of_the_cab_view() -> void:
+	var coaches := CabLine.trainset("loco_coaches_generic", _CATALOGUE)
+	coaches["cars"] = (coaches["cars"] as Array).slice(1)
+	coaches["name"] = "Coaches"
+	var sets := {"coaches": coaches}
+	for word: String in ["none", "rear"]:
+		sets[word] = CabLine.trainset("emu_generic", _CATALOGUE)
+		sets[word]["cars"][0]["cab_ends"] = word
+	sets["look"] = CabLine.trainset("emu_generic", _CATALOGUE)
+	sets["look"]["cars"][0]["look"] = "coach"
+	sets["look"]["cars"][0].erase("cab_ends")
+	sets["wagons"] = CabLine.trainset("emu_generic", _CATALOGUE)
+	sets["wagons"]["cars"][0]["look"] = "wagon_covered"
+	for title: String in sets:
+		_board_set(sets[title])
+		assert_object(CabLayout.of(_train.car(0).spec())).append_failure_message(title).is_null()
+		_cameras.set_mode(CameraManager.Mode.CAB)
+		_cameras._process(_DT)
+		_ride.advance(_DT)
+		assert_object(_ride.cab()).append_failure_message(title).is_null()
+		assert_array(Array(_seen_by(_cameras.active_camera()))).append_failure_message(title).is_empty()
+		for i in _train.car_count():
+			assert_bool(_train.car(i).is_inside_shown()).append_failure_message("%s car %d" % [title, i]).is_false()
+		_playback.unbind()
+
+
+## From a cab the cars behind are seen whole, with their wheels.
+func test_the_cars_behind_the_cab_are_seen_from_it() -> void:
+	_enter_cab()
+	var seen := _seen_by(_cameras.active_camera())
+	var last := _train.car(_train.car_count() - 1)
+	for node: Node3D in [last.body(), (last.bogie_front() as Bogie).wheelset(0), _train.car(0).inside(), _ride.cab().get_node("Fittings")]:
+		assert_bool(seen.has(String(_world.get_path_to(node)))).append_failure_message(String(node.name)).is_true()
+	for piece in _ride.cab().pieces():
+		assert_int(piece.layers).append_failure_message(String(piece.name)).is_equal(Car.INSIDE_LAYER)
+	_cameras.set_mode(CameraManager.Mode.WAYSIDE)
+	_ride.advance(_DT)
+	assert_bool(_seen_by(_cameras.active_camera()).has(String(_world.get_path_to(_train.car(0).body())))).is_true()
+
+
+# --- the permitted speed's meaning, and what is kept -----------------------------------------------------------------------
+
+
+## The desk shows the track's permitted speed for an imported run too, by its tier, and says what it is; it marks a speed as too high only on a run that Builder
+## computed for the design as it stands. A run out of date has no permitted speed.
+func test_only_a_run_computed_here_is_told_that_it_goes_too_fast() -> void:
+	_line_kmh = 30.0  # far below what the run goes
+	_enter_cab()
+	await get_tree().process_frame
+	for case: Array in [["imported", false, true, false], ["computed", false, true, true], ["computed", true, false, false], ["imported", true, false, false]]:
+		Session._runs.assign([{"run_id": "made-up-run", "alignment_id": "made-up-line", "tier": "I130", "origin": case[0], "stale": case[1]}])
+		_ride.advance(1.0)
+		var read := _ride.readings()
+		assert_float(float(read["speed_ms"]) * CabReadings.KMH).is_greater(40.0)
+		assert_bool(is_nan(read["permitted_ms"])).append_failure_message(str(case)).is_not_equal(case[2])
+		assert_bool(CabSheet.goes_too_fast(read)).append_failure_message(str(case)).is_equal(case[3])
+		assert_str(CabSheet.permitted_text(read)).is_equal("Track's permitted speed for I130: 30 km/h" if case[2] else "No permitted speed for this run")
+
+
+## The models of a project's vehicles go with it, and the train that stays is ready for its cab again without a halt.
+func test_the_models_go_with_the_project() -> void:
+	_board("tram_generic")
+	assert_object(CabKit.of(_train.car(0).spec())).is_not_null()
+	var kit := CabKit.of(_train.car(0).spec())
+	_ride._on_project_changed()
+	assert_dict(CabKit._kits).is_empty()
+	assert_dict(VehicleModel._models).is_empty()
+	assert_dict(VehicleRunningGear._meshes).is_empty()
+	for i in 12:
+		_ride.advance(_DT)
+	assert_object(CabKit.of(_train.car(0).spec())).is_not_same(kit)
+	assert_object(CabKit.of(_train.car(0).spec())._fittings).is_not_null()
+	assert_bool(EventBus.project_changed.is_connected(_ride._on_project_changed)).is_true()
+
+
+## The headset asks for the eye each frame: the car's layout is looked for once.
+func test_the_eye_is_found_once_for_a_car() -> void:
+	_board("emu_generic")
+	var lead := _train.car(0)
+	assert_vector(CabCamera.eye_on(lead)).is_equal(CabCamera.eye_offset(lead.spec()))
+	CabKit.forget_all()
+	XrCabMode.eye_transform(_train)
+	assert_dict(CabKit._kits).is_empty()
+
+
+## Every cab has a window on each side of the driver: in the nose, in the door or in the wall.
+func test_every_cab_has_side_windows() -> void:
+	for file in _files():
+		var train: TrainsetNode = auto_free(TrainsetNode.build(CabLine.trainset(file, _CATALOGUE)))
+		var layout := CabLayout.of(train.car(0).spec())
+		if layout == null:
+			continue
+		var kit := CabKit.of(train.car(0).spec())
+		var glass := ArrayMesh.new()
+		glass.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, kit.inside().surface_get_arrays(1))
+		var faces := glass.get_faces()
+		var found := 0
+		# Somewhere from a little behind the driver to well ahead of him, a look across meets glass on both sides.
+		for side: float in [-1.0, 1.0]:
+			for step in 12:
+				var from := layout.eye + Vector3(0, -0.1, 0.6 - 0.1 * step)
+				if _meets(faces, from, from + Vector3(side * 3.0, 0, 0)):
+					found += 1
+					break
+		assert_int(found).append_failure_message(file).is_equal(2)
+
+
+func _meets(faces: PackedVector3Array, a: Vector3, b: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false

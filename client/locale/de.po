@@ -14059,6 +14059,9 @@ msgstr "Gleisabstand %s"
 msgid "Track spacing in a station"
 msgstr "Gleisabstand in einem Bahnhof"
 
+msgid "Track's permitted speed"
+msgstr "Zulässige Geschwindigkeit des Gleises"
+
 msgid "Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
 msgstr "Gleis, Gelände (ČÚZK DMR 5G) und Luftbilder erscheinen hier als Ebenen, jede mit einem Schalter für die Sichtbarkeit und einem Regler für die Deckkraft."
 
@@ -16319,10 +16322,6 @@ msgid "No run"
 msgstr "Keine Fahrt"
 
 msgctxt "cab"
-msgid "Permitted %s km/h, computed for %s"
-msgstr "Zulässig %s km/h, berechnet für %s"
-
-msgctxt "cab"
 msgid "Plan's time %s"
 msgstr "Zeit nach Fahrplan %s"
 
@@ -16357,6 +16356,10 @@ msgstr "Sonnenblende"
 msgctxt "cab"
 msgid "The run has no stops."
 msgstr "Die Fahrt hat keine Halte."
+
+msgctxt "cab"
+msgid "Track's permitted speed for %s: %s km/h"
+msgstr "Auf dem Gleis zulässig für %s: %s km/h"
 
 msgctxt "cab"
 msgid "Wipers"

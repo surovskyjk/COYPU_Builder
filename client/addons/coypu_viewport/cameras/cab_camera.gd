@@ -47,7 +47,15 @@ func place_on(spec: Dictionary) -> Vector3:
 ## dictionary. The body's local axes match `CarMeshBuilder.body_mesh` exactly (width across X, height up
 ## Y, length along Z, front face at `-length_m/2`), so the offsets below land inside the car's own shell.
 static func eye_offset(spec: Dictionary) -> Vector3:
-	var layout := CabLayout.of(spec)
+	return _eye_in(CabLayout.of(spec), spec)
+
+
+## The same for a car, whose layout is found only once: the headset asks each frame.
+static func eye_on(car: Car) -> Vector3:
+	return _eye_in(car.cab_layout(), car.spec())
+
+
+static func _eye_in(layout: CabLayout, spec: Dictionary) -> Vector3:
 	if layout != null:
 		return layout.eye
 	var length_m := float(spec.get("length_m", 0.0))

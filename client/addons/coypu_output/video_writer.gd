@@ -29,6 +29,7 @@ const MANIFEST := "manifest.json"
 const RESUME_MISMATCH_KEY := "output.video_resume_mismatch"
 const NO_RUN_KEY := "output.video_no_run"
 const BAKE_TIMEOUT_S := 60.0
+const CAB_VIEW := "cab"
 ## A frame's settling: shorter than a still's, since a camera path moves by a frame's step.
 const SETTLE_TIMEOUT_S := 10.0
 
@@ -129,8 +130,7 @@ func _write(spec: Dictionary, size: Vector2i) -> Dictionary:
 		playback.pause()
 	var look_before := RealtimeStill.use_look(String(spec.get("look", RealtimeStill.DEFAULT_LOOK)))
 	var camera := RealtimeStill.make_camera(_active_camera())
-	if String(source.get("view", "")) == "cab":
-		camera.cull_mask &= ~(Car.BODY_LAYER | Car.INSIDE_LAYER)
+	camera.cull_mask = Car.mask_of(camera.cull_mask, String(source.get("view", "")) == CAB_VIEW)
 	var viewport: SubViewport = null
 	if _render_seam.is_valid():
 		add_child(camera)
@@ -207,8 +207,16 @@ func _path_source(path_id: String) -> Dictionary:
 		if String(path_spec.get("kind", "")) != "follow_run":
 			return {}
 		var follow: Dictionary = path_spec.get("follow_run", {})
-		return {"run_id": String(follow.get("run_id", "")), "t_from": float(follow.get("t_from", 0.0)), "view": String(follow.get("view", "cab"))}
+		return {"run_id": String(follow.get("run_id", "")), "t_from": float(follow.get("t_from", 0.0)), "view": view_of(path_spec)}
 	return {}
+
+
+## Where the camera of the path `path_spec` rides on its run's train: [constant CAB_VIEW], "chase", or empty for a path that follows no run. The preview and
+## the film take the train out of the picture by it alike ([method Car.mask_of]).
+static func view_of(path_spec: Dictionary) -> String:
+	if String(path_spec.get("kind", "")) != "follow_run":
+		return ""
+	return String((path_spec.get("follow_run", {}) as Dictionary).get("view", CAB_VIEW))
 
 
 func _bind(run_id: String) -> bool:

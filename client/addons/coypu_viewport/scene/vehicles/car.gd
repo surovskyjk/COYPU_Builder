@@ -11,7 +11,7 @@ extends Node3D
 
 const _SCENE := preload("res://addons/coypu_viewport/scene/vehicles/car.tscn")
 
-## The visual layer (bit 19) every car's body mesh is on, and only that layer (T-161, F66). The cab camera's cull mask leaves it out,
+## The visual layer (bit 19) every car's body mesh and its bogies are on, and only that layer (T-161, F66). The cab camera's cull mask leaves it out,
 ## so the cab never draws the lead car's own body; the orbit and wayside cameras keep the default mask, which includes it. It is not the
 ## editing overlays' layer (bit 20, [constant ViewLook.OVERLAY_LAYER]): hiding the overlays must not hide the trains (T-276).
 const BODY_LAYER := 1 << 18
@@ -34,6 +34,8 @@ var _display: MeshInstance3D
 var _gangway: MeshInstance3D
 var _lamp: SpotLight3D
 var _model: VehicleModel
+var _layout: CabLayout
+var _layout_known := false
 var _follower: Car
 var _ahead: Car
 var _bogie_front: Bogie
@@ -76,13 +78,12 @@ static func from_spec(spec: Dictionary, index: int) -> Car:
 	car._display.mesh = model.display
 	car._gangway = car.get_node("CarGangway")
 	car._gangway.mesh = model.gangway
-	for node: MeshInstance3D in car._drawn():
-		node.layers = BODY_LAYER
 	car._model = model
 	car.paint(VehicleLivery.of(spec, model.look))
 
 	car._bogie_front.build(spec)
 	car._bogie_rear.build(spec)
+	car.show_to_cab(false)
 	car.add_to_group(GROUP)
 	car._set_levels()
 	car.light_lamps(VehicleMaterials.evening())
@@ -183,6 +184,14 @@ func is_inside_shown() -> bool:
 	return _is_inside
 
 
+## The front cab's layout, or null for a car without one. Found once, so that the cameras may ask each frame.
+func cab_layout() -> CabLayout:
+	if not _layout_known:
+		_layout_known = true
+		_layout = CabLayout.of(_spec)
+	return _layout
+
+
 ## The car's front cab once its inside has been shown, or null.
 func cab() -> CabInterior:
 	return _cab
@@ -196,6 +205,13 @@ func inside() -> MeshInstance3D:
 func show_to_cab(on: bool) -> void:
 	for node: MeshInstance3D in _drawn():
 		node.layers = BODY_LAYER | (INSIDE_LAYER if on else 0)
+	for bogie: Bogie in [_bogie_front, _bogie_rear]:
+		bogie.set_layers(BODY_LAYER | (INSIDE_LAYER if on else 0))
+
+
+## `mask` as a camera needs it that is outside the train, or with `inside` one that rides in it and shows nothing of it: a camera path's in the cab.
+static func mask_of(mask: int, inside: bool) -> int:
+	return mask & ~(BODY_LAYER | INSIDE_LAYER) if inside else mask | BODY_LAYER | INSIDE_LAYER
 
 
 ## Every node posed with the body.
