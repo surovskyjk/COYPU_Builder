@@ -55,8 +55,6 @@ const SHOW_TRAINS := 800
 const MENU_TIMETABLE := 900
 const MENU_LINE := 901
 const MENU_TRIPS := 902
-## From this width on the choices keep their size and the commands stand at the right end.
-const ROOMY_PX := 900.0
 const LINE_LEAST_PX := 68.0
 const LINE_MOST_PX := 130.0
 ## What a choice has beside its text: its edges, the arrow and the room for an ellipsis.
@@ -338,9 +336,9 @@ func _show_state() -> void:
 		control.visible = has_line and _tab == LINE_TAB
 	_duties.visible = has_line and _tab == VEHICLE_TAB
 	_side.visible = has_line and _issues_button.button_pressed
-	_issues_button.visible = has_line and (_issues_button.button_pressed or store.issue_count() > 0)
-	_room.visible = not has_line or _tab == VEHICLE_TAB or size.x >= ROOMY_PX
+	_issues_button.visible = has_line and store.issue_count() > 0
 	_numbers.visible = has_line
+	_fit_bar()
 	if not has_line:
 		say("")
 
@@ -373,12 +371,13 @@ func _fill_choices(wanted_line := "", way := 0, wanted_day := EVERY_DAY) -> void
 		_day.set_item_metadata(0, EVERY_DAY)
 	for day_type: Dictionary in store.data.day_types:
 		var name_ := String(day_type.get("name", ""))
-		_day.add_item(String(day_type["code"]) if name_.is_empty() else "%s (%s)" % [name_, day_type["code"]])
+		_day.add_item(String(day_type["code"]) if name_.is_empty() else name_ + " (" + String(day_type["code"]) + ")")
 		_day.set_item_metadata(_day.item_count - 1, String(day_type["code"]))
 		if String(day_type["code"]) == wanted_day:
 			_day.select(_day.item_count - 1)
 	for button: OptionButton in [_line, _way, _day]:
 		button.tooltip_text = button.get_item_text(button.selected) if button.selected >= 0 else ""
+	_fit_bar()
 
 
 ## A direction as it is chosen: its name, else from where to where.
@@ -662,22 +661,46 @@ func _build_bar() -> void:
 		_button(button, names[index], tips[index], show_tab.bind(index))
 		_switch.add_child(button)
 	_set_tab(LINE_TAB)
-	for choice: Array in [[_line, LINE_LEAST_PX, 1.0], [_way, 96.0, 1.5], [_day, 68.0, 1.2]]:
-		var button: OptionButton = choice[0]
-		button.custom_minimum_size.x = choice[1]
+	for button: OptionButton in [_line, _way, _day]:
+		button.custom_minimum_size.x = LINE_LEAST_PX
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.size_flags_stretch_ratio = choice[2]
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
+	bar.resized.connect(_fit_bar)
 	_line.item_selected.connect(func(_index: int) -> void: show_line(line_id(), 0, day()))
 	_way.item_selected.connect(func(_index: int) -> void: show_line(line_id(), direction(), day()))
 	_day.item_selected.connect(func(_index: int) -> void: _on_tab(_tab))
 	_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_room.size_flags_stretch_ratio = 2.0
 	_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_button(_add, tr("Add trips…"), tr("A trip every so many minutes, from a first to a last departure"), func() -> void: _add_dialog.open(line_sheet))
 	_button(_duties, tr("Make duties…"), tr("The fewest vehicles that can run the day's trips"), func() -> void: _duties_dialog.open(one_day(), line_id()))
 	_build_menu()
 	for control: Control in [_switch, _line, _way, _day, _room, _add, _duties, _more]:
 		bar.add_child(control)
+
+
+## Each choice is as wide as its text while there is room, and the rest stands before the commands; without room they shorten alike.
+func _fit_bar() -> void:
+	var bar := _switch.get_parent() as HBoxContainer
+	var free := bar.size.x + float(bar.get_theme_constant(&"separation"))
+	for control: Control in [_switch, _add, _duties, _more]:
+		if control.visible:
+			free -= control.get_combined_minimum_size().x + bar.get_theme_constant(&"separation")
+	var wanted := 0.0
+	for button: OptionButton in [_line, _way, _day]:
+		if button.visible:
+			var px := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size(&"font_size")).x
+			button.size_flags_stretch_ratio = maxf(px + CHOICE_EDGE_PX, 1.0)
+			wanted += button.size_flags_stretch_ratio
+			free -= bar.get_theme_constant(&"separation")
+	if wanted > free:  # the line then needs its number only
+		_line.size_flags_stretch_ratio = _line.custom_minimum_size.x
+	_room.visible = free - wanted > bar.get_theme_constant(&"separation")
+	_room.size_flags_stretch_ratio = maxf(free - wanted - bar.get_theme_constant(&"separation"), 1.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and is_node_ready() and store != null and store.data != null:
+		_on_checked()  # the signs of the issues have the colours of the look
 
 
 func _build_menu() -> void:
@@ -712,7 +735,7 @@ func _ready_menu() -> void:
 	var menu := _more.get_popup()
 	var has_line := store.data != null and not store.data.lines.is_empty()
 	var on_line := has_line and _tab == LINE_TAB
-	menu.set_item_text(menu.get_item_index(MENU_TIMETABLE), tr("Timetable %s") % store.data.name if store.data != null else tr("Timetable"))
+	menu.set_item_tooltip(menu.get_item_index(MENU_TIMETABLE), store.data.name if store.data != null else "")
 	for item: Array in [[MENU_LINE, on_line or store.data != null and not has_line], [MENU_TRIPS, on_line], [SHOW_TRAINS, has_line], [VIEW_ISSUES, has_line],
 			[VIEW_ARRIVALS, on_line], [VIEW_DETAILS, on_line], [VIEW_WINDOW, has_line]]:
 		menu.set_item_disabled(menu.get_item_index(item[0]), not item[1])

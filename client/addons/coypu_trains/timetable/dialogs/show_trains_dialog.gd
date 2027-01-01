@@ -35,7 +35,7 @@ func to_field() -> LineEdit:
 
 func open(day: String) -> void:
 	_day = day
-	tell(tr("The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: Line ▾, Properties.") % day)
+	tell(tr("The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: ⋯, Line, Properties.") % day)
 	popup_here()
 	_from.grab_focus()
 	_from.select_all()

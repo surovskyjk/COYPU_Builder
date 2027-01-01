@@ -68,7 +68,7 @@
       "id": "vehicles",
       "pictured": true,
       "title": "Turn to the vehicles",
-      "text": "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Open the tab [Vehicle|timetable tab].",
+      "text": "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Switch to [Vehicle|timetable tab].",
       "targets": ["timetable.vehicle_tab", "tab.timetable"],
       "requires": "line.made",
       "until": "vehicles.shown",

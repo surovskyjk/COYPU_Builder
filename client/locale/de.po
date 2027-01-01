@@ -1445,6 +1445,9 @@ msgstr "Eine symmetrische Weiche liegt am Ende ihres Stammgleises ({track_end}),
 msgid "A terrain of the project is not available, so the corridor has no volumes."
 msgstr "Ein Gelände des Projekts ist nicht verfügbar, daher hat der Korridor keine Massen."
 
+msgid "A time is missing. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "Eine Uhrzeit fehlt. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00."
+
 msgid "A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet."
 msgstr "Ein Fahrplan enthält die Fahrten der Linien und die Umläufe der Fahrzeuge. Erstellen Sie einen, oder lesen Sie ihn aus einer Tabelle ein."
 
@@ -12115,8 +12118,8 @@ msgstr "Der erste Punkt ist gesetzt. Jetzt die andere Schiene."
 msgid "The first sheet already stands in place of the 3D view. Close the dialog and double-click another sheet in the list. [Sheets] switches between the drawings and the model."
 msgstr "Das erste Blatt steht schon an der Stelle der 3D-Ansicht. Schließen Sie den Dialog und doppelklicken Sie auf ein anderes Blatt der Liste. [Sheets] wechselt zwischen den Zeichnungen und dem Modell."
 
-msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Open the tab [Vehicle|timetable tab]."
-msgstr "Die erste Tabelle hat die Halte in Zeilen und die Fahrten in Spalten. Die zweite sagt, welches Fahrzeug welche Fahrt übernimmt. Öffnen Sie die Registerkarte [Vehicle|timetable tab]."
+msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Switch to [Vehicle|timetable tab]."
+msgstr "Die erste Tabelle hat die Halte in Zeilen und die Fahrten in Spalten. Die zweite sagt, welches Fahrzeug welche Fahrt übernimmt. Schalten Sie auf [Vehicle|timetable tab] um."
 
 msgid "The folder for the linked files"
 msgstr "Der Ordner für die verknüpften Dateien"
@@ -13403,8 +13406,8 @@ msgstr "Der fahrende Zug. Klicken Sie, um einen anderen zu wählen."
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Der Baumabstand muss zwischen 3 und 30 m liegen"
 
-msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: Line ▾, Properties."
-msgstr "Die Fahrten des Tagestyps %s, die in dieser Zeit abfahren, laufen in der 3D-Ansicht und auf der Registerkarte Züge. Ihre Richtung braucht eine berechnete Fahrt: Linie ▾, Eigenschaften."
+msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: ⋯, Line, Properties."
+msgstr "Die Fahrten des Tagestyps %s, die in dieser Zeit abfahren, laufen in der 3D-Ansicht und auf der Registerkarte Züge. Ihre Richtung braucht eine berechnete Fahrt: ⋯, Linie, Eigenschaften."
 
 msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr "Die Drehung des Modells um seine senkrechte Achse, von oben gesehen gegen den Uhrzeigersinn, bevor es an den Punkt verschoben wird."

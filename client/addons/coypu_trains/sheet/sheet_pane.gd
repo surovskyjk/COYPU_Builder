@@ -160,13 +160,12 @@ class _Tile:
 					draw_rect(box, Color(ink, 0.07))
 				if wrong:
 					draw_rect(box, CoypuLook.of(grid, &"error_soft"))
+					draw_texture_rect(CoypuLook.sign_of(&"error"), Rect2(box.position + Vector2(3.0, 0.5 * (SheetGrid.ROW_PX - SheetGrid.SIGN_PX)),
+						Vector2.ONE * SheetGrid.SIGN_PX), false, CoypuLook.of(grid, &"error"))
 				var text := grid.text_of(cell)
 				if not text.is_empty():
 					# A refused text has the sign of an error before it, and stays as readable as the others.
 					var sign_px := SheetGrid.SIGN_PX + 2.0 if wrong else 0.0
-					if wrong:
-						draw_texture_rect(CoypuLook.sign_of(&"error"), Rect2(box.position + Vector2(3.0, 0.5 * (SheetGrid.ROW_PX - SheetGrid.SIGN_PX)),
-							Vector2.ONE * SheetGrid.SIGN_PX), false, CoypuLook.of(grid, &"error"))
 					var line := grid.line_of(text, wide - 2.0 * SheetGrid.PAD_PX - sign_px, look)
 					var colour := Color(ink, 0.65) if look & SheetModel.LOOK_MUTED and not wrong else ink
 					line.draw(item, box.position + Vector2(SheetGrid.PAD_PX + sign_px, 0.5 * (SheetGrid.ROW_PX - line.get_size().y)), colour)

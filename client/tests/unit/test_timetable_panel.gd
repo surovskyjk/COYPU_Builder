@@ -236,11 +236,18 @@ func test_every_command_is_in_the_menu_and_can_be_used_where_it_applies() -> voi
 	await _open(TimetableFixture.timetable())
 	var menu := _panel.more_button().get_popup()
 	_panel._ready_menu()
-	assert_str(menu.get_item_text(_menu_item(TimetablePanel.MENU_TIMETABLE))).contains("Summer")
 	for command: int in [TimetablePanel.MENU_LINE, TimetablePanel.MENU_TRIPS, TimetablePanel.SHOW_TRAINS, TimetablePanel.VIEW_ISSUES,
 			TimetablePanel.VIEW_ARRIVALS, TimetablePanel.VIEW_DETAILS, TimetablePanel.VIEW_WINDOW]:
 		assert_int(_menu_item(command)).is_greater_equal(0)
 		assert_bool(menu.is_item_disabled(_menu_item(command))).is_false()
+	var held := {_panel._file: [TimetablePanel.NEW, TimetablePanel.RENAME, TimetablePanel.DAY_TYPES, TimetablePanel.DELETE, TimetablePanel.IMPORT, TimetablePanel.EXPORT],
+		_panel._line_menu: [TimetablePanel.LINE_NEW, TimetablePanel.LINE_EDIT, TimetablePanel.LINE_TIMES, TimetablePanel.STOP_INSERT, TimetablePanel.STOP_TIMING,
+			TimetablePanel.LINE_DELETE],
+		_panel._trips: [TimetablePanel.TRIPS_SHIFT, TimetablePanel.TRIPS_BACK, TimetablePanel.TRIPS_PLAN, TimetablePanel.TRIPS_SORT, TimetablePanel.TRIPS_DELETE]}
+	for submenu: PopupMenu in held:
+		for command: int in held[submenu]:
+			assert_int(submenu.get_item_index(command)).is_greater_equal(0)
+			assert_bool(submenu.is_item_disabled(submenu.get_item_index(command))).is_false()
 	menu.id_pressed.emit(TimetablePanel.VIEW_DETAILS)
 	_panel._ready_menu()
 	assert_bool(menu.is_item_checked(_menu_item(TimetablePanel.VIEW_DETAILS))).is_true()
@@ -271,7 +278,7 @@ func test_the_issues_show_under_the_table_only_when_there_are_some() -> void:
 		"day_type": null}]
 	await _checked()
 	assert_bool(_panel._issues_button.visible).is_true()
-	assert_object(_panel._issues_button.icon).is_not_null()
+	assert_object(_panel._issues_button.icon).is_same(CoypuLook.painted_sign(&"error", CoypuLook.of(_panel, &"error")))
 	assert_bool(_panel.side().visible).is_false()
 	_panel.run(TimetablePanel.VIEW_ISSUES)
 	assert_bool(_panel.side().visible).is_true()

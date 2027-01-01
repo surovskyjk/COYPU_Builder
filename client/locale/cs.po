@@ -1548,6 +1548,9 @@ msgstr "Souměrná výhybka leží na konci své hlavní koleje ({track_end}), n
 msgid "A terrain of the project is not available, so the corridor has no volumes."
 msgstr "Některý terén projektu není k dispozici, proto koridor nemá objemy."
 
+msgid "A time is missing. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "Chybí čas. Zapište 6:30, 6.30 nebo 630, po půlnoci až do 30:00."
+
 msgid "A timetable holds the trips of the lines and the duties of the vehicles. Make one, or read it from a spreadsheet."
 msgstr "Jízdní řád obsahuje spoje linek a výkony vozidel. Vytvořte nový, nebo ho načtěte z tabulkového souboru."
 
@@ -12198,8 +12201,8 @@ msgstr "První bod je zadaný. Teď druhá kolejnice."
 msgid "The first sheet already stands in place of the 3D view. Close the dialog and double-click another sheet in the list. [Sheets] switches between the drawings and the model."
 msgstr "První výkres už stojí místo 3D pohledu. Zavřete okno a dvakrát klikněte v seznamu na jiný výkres. Mezi výkresy a modelem přepíná [Sheets]."
 
-msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Open the tab [Vehicle|timetable tab]."
-msgstr "První tabulka má v řádcích zastávky a ve sloupcích spoje. Druhá říká, které vozidlo jede který spoj. Otevřete kartu [Vehicle|timetable tab]."
+msgid "The first table has the stops in rows and the trips in columns. The second one says which vehicle takes which trip. Switch to [Vehicle|timetable tab]."
+msgstr "První tabulka má v řádcích zastávky a ve sloupcích spoje. Druhá říká, které vozidlo jede který spoj. Přepněte na [Vehicle|timetable tab]."
 
 msgid "The folder for the linked files"
 msgstr "Složka pro připojené soubory"
@@ -13491,8 +13494,8 @@ msgstr "Vlak, který jede. Kliknutím zvolíte jiný."
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Rozestup stromů musí být od 3 do 30 m"
 
-msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: Line ▾, Properties."
-msgstr "Spoje typu dne %s, které v této době odjíždějí, pojedou ve 3D pohledu a na kartě Vlaky. Jejich směr musí mít jízdu: Linka ▾, Vlastnosti."
+msgid "The trips of day type %s that depart in this time run in the 3D view and in the Trains tab. Their direction needs a run: ⋯, Line, Properties."
+msgstr "Spoje typu dne %s, které v této době odjíždějí, pojedou ve 3D pohledu a na kartě Vlaky. Jejich směr musí mít jízdu: ⋯, Linka, Vlastnosti."
 
 msgid "The turn of the model about its vertical axis, counter-clockwise seen from above, before it is moved to the point."
 msgstr "Otočení modelu kolem svislé osy, proti směru hodin při pohledu shora, než se přesune do bodu."
