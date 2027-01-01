@@ -3602,6 +3602,38 @@ msgstr "„{name}“ ließ sich nicht in den Arbeitsspeicherort des Projekts kop
 msgid "open.parallel_outdated"
 msgstr "Das Parallelgleis „{name}“ wurde mit einer früheren Version von Builder abgeleitet: In Steigungen mit Bögen weichen seine Höhen bis {mm:.0f} mm von denen des Bezugsgleises ab; bearbeiten Sie es und leiten Sie es erneut ab"
 
+#. The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name.
+msgid "open.read_only_file"
+msgstr "Die Datei „{name}“ ist schreibgeschützt und daher nur zum Lesen geöffnet. Um sie zu bearbeiten, speichern Sie sie unter einem anderen Namen."
+
+#. This folder cannot be written, so '{name}' is open read-only.
+msgid "open.read_only_folder"
+msgstr "In diesen Ordner kann nicht geschrieben werden, daher ist „{name}“ nur zum Lesen geöffnet."
+
+#. '{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without reading only to edit it.
+msgid "open.read_only_for_reading"
+msgstr "„{name}“ wurde zum Lesen geöffnet: Es wird nicht gesperrt, und Änderungen werden abgelehnt. Um es zu bearbeiten, öffnen Sie es ohne „Nur lesen“ neu."
+
+#. '{name}' is open read-only: its lock is being written by another process. Changes are refused; reopen the file to edit it once that process has finished.
+msgid "open.read_only_lock_busy"
+msgstr "„{name}“ ist nur zum Lesen geöffnet: Ein anderer Prozess schreibt gerade die Sperre. Änderungen werden abgelehnt; öffnen Sie die Datei zum Bearbeiten neu, sobald dieser Prozess fertig ist."
+
+#. '{name}' is open read-only: pid {pid} on {host} (user {user}) since {since} holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked"
+msgstr "„{name}“ ist nur zum Lesen geöffnet: Prozess {pid} auf {host} (Benutzer {user}) hält die Sperre seit {since}. Änderungen werden abgelehnt; öffnen Sie die Datei zum Bearbeiten neu, sobald dieser Prozess sie geschlossen hat. Läuft der Prozess nicht mehr, löschen Sie die Sperrdatei „{lock}“ von Hand."
+
+#. '{name}' is open read-only: a process whose lock record is unreadable holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked_unknown"
+msgstr "„{name}“ ist nur zum Lesen geöffnet: Ein Prozess, dessen Sperreintrag nicht lesbar ist, hält die Sperre. Änderungen werden abgelehnt; öffnen Sie die Datei zum Bearbeiten neu, sobald dieser Prozess sie geschlossen hat. Läuft der Prozess nicht mehr, löschen Sie die Sperrdatei „{lock}“ von Hand."
+
+#. '{name}': its lock was left by pid {pid} on {host} (user {user}) since {since}, which has stopped; the lock is taken over
+msgid "open.stale_lock"
+msgstr "„{name}“: Die Sperre stammt von Prozess {pid} auf {host} (Benutzer {user}) seit {since}, der beendet ist; die Sperre wird übernommen"
+
+#. '{name}': its lock was left by a process whose lock record is unreadable, which has stopped; the lock is taken over
+msgid "open.stale_lock_unknown"
+msgstr "„{name}“: Die Sperre stammt von einem beendeten Prozess, dessen Sperreintrag nicht lesbar ist; die Sperre wird übernommen"
+
 #. {count} box answer(s) of {kind} were read
 msgid "osm.answers_read"
 msgstr "{count} {count|Feld|Felder} gelesen: {kind:word}"
@@ -4198,6 +4230,30 @@ msgstr "Es gibt nichts zu ändern: Geben Sie mindestens ein Feld an"
 msgid "project.number_range"
 msgstr "Eine Zahl liegt außerhalb des zulässigen Bereichs"
 
+#. the file of '{name}' is marked read-only, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_file"
+msgstr "die Datei von „{name}“ ist schreibgeschützt und kann daher nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
+#. the folder of '{name}' cannot be written, so the project cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_folder"
+msgstr "in den Ordner von „{name}“ kann nicht geschrieben werden, daher kann das Projekt nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
+#. '{name}' was opened for reading, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_for_reading"
+msgstr "„{name}“ wurde zum Lesen geöffnet und kann daher nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
+#. another program was opening '{name}' at the same time, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_lock_busy"
+msgstr "ein anderes Programm hat „{name}“ zur gleichen Zeit geöffnet, daher kann es nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
+#. '{name}' is open for editing elsewhere (process {pid} on {host}, user {user}, since {since}), so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked"
+msgstr "„{name}“ ist anderswo zum Bearbeiten geöffnet (Prozess {pid} auf {host}, Benutzer {user}, seit {since}) und kann daher nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
+#. '{name}' is open for editing in another program, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked_unknown"
+msgstr "„{name}“ ist in einem anderen Programm zum Bearbeiten geöffnet und kann daher nicht geändert oder gespeichert werden: Speichern Sie unter einem anderen Namen, um in einer Kopie zu arbeiten"
+
 #. unknown alignment_id '{alignment_id}'
 msgid "project.unknown_alignment"
 msgstr "Unbekannte alignment_id „{alignment_id}“"
@@ -4750,9 +4806,9 @@ msgstr "„{name}“ wurde mit den behaltenen Änderungen geöffnet, aber die Da
 msgid "recovery.file_locked"
 msgstr "„{name}“ wurde mit den behaltenen Änderungen geöffnet, aber die Datei lässt sich jetzt nicht schreiben: Sie ist schreibgeschützt oder anderswo geöffnet. Speichern Sie unter einem anderen Namen."
 
-#. '{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.
+#. '{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.
 msgid "recovery.file_missing"
-msgstr "„{name}“ wurde mit den behaltenen Änderungen geöffnet, aber die Datei ist nicht mehr dort, wo sie war. Speichern Sie, um einen Ort zu wählen."
+msgstr "„{name}“ wurde mit den behaltenen Änderungen geöffnet, aber die Datei ist an ihrem Ort nicht zu finden. Speichern Sie, um einen Ort zu wählen."
 
 #. The kept changes are no longer there.
 msgid "recovery.gone"
@@ -5669,6 +5725,10 @@ msgstr "„{path}“ ist ein Ordner; geben Sie einen Dateinamen an"
 #. could not save '{name}': its lock is being written by another process
 msgid "save.lock_busy"
 msgstr "„{name}“ ließ sich nicht speichern: Ein anderer Prozess schreibt gerade die Sperre"
+
+#. the project lock of '{name}' keeps changing hands; try again
+msgid "save.lock_changes"
+msgstr "die Sperre des Projekts „{name}“ wechselt ständig den Besitzer; versuchen Sie es noch einmal"
 
 #. no such folder: {path}
 msgid "save.no_folder"

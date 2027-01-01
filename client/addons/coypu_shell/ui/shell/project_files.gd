@@ -651,11 +651,12 @@ func look_at_file() -> void:
 	if not _begin():
 		return
 	_noticed = found
+	var for_reading := is_read_only_start()
 	var choice := await _ask_replaced(false, _file_name(path))
 	if choice == ReplacedFileDialog.CHOICE_OPEN and await _confirm_discard():
 		# A save in the unsaved-changes question may have overwritten the new file: then there is none to open.
 		if _own_path() != path or _noticed == found:
-			await _open_path(path, true)
+			await _open_path(path, true, for_reading)
 	_end()
 
 

@@ -11631,9 +11631,6 @@ msgstr "Sestava by přes díl {part} obsahovala sama sebe. Sestava nemůže být
 msgid "The backend is missing its GIS add-on. Run \"uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx\" in the backend folder, restart, then try again."
 msgstr "Backendu chybí doplněk GIS. Ve složce backend spusťte „uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx“, restartujte a zkuste to znovu."
 
-msgid "The backend restarted, so the project was closed. The unsaved changes could not be kept now. They are offered at the next start."
-msgstr "Backend se restartoval, proto se projekt zavřel. Neuložené změny se teď nepodařilo zachovat. Builder je nabídne při příštím spuštění."
-
 msgid "The ballast beds are %s %% apart"
 msgstr "Kolejová lože jsou oddělená na %s %%"
 
@@ -11735,6 +11732,9 @@ msgstr "Výpočetní část se restartovala, proto se projekt zavřel."
 
 msgid "The calculation service restarted, so the project was closed. Changes since the last save are lost."
 msgstr "Výpočetní část se restartovala, proto se projekt zavřel. Změny od posledního uložení jsou ztracené."
+
+msgid "The calculation service restarted, so the project was closed. The unsaved changes could not be kept now. They are offered at the next start."
+msgstr "Výpočetní část se restartovala, proto se projekt zavřel. Neuložené změny se teď nepodařilo zachovat. Builder je nabídne při příštím spuštění."
 
 msgid "The calculation service stayed busy — try again in a moment."
 msgstr "Výpočetní část je stále zaneprázdněna – zkuste to za chvíli znovu."
