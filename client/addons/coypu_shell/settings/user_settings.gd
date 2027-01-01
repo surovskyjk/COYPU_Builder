@@ -97,9 +97,11 @@ const XR_FLAGS := {
 	&"table_edge": true,
 }
 ## T-328: the map and the figures, each with its value until it is chosen: whether the map shows on the desktop, whether it turns with the
-## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones.
+## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones;
+## and where the map stays open ([enum NavigationCard.Pin], T-348).
 const NAVIGATION_SECTION := "navigation"
-const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": ""}
+const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": "", &"pin": 0}
+const NAVIGATION_PINS := 4  # the places the map can stay open in
 ## T-340: the closest scales the table can be let come to, 1 to the number, and the default.
 const TABLE_CLOSEST_CHOICES: Array[int] = [10, 20, 50, 100]
 const TABLE_CLOSEST_DEFAULT := 10
@@ -1113,7 +1115,7 @@ func _load_navigation(key: StringName, value: String) -> void:
 			if value == "true" or value == "false":
 				_navigation[key] = value == "true"
 		TYPE_INT:
-			if value.is_valid_int():
+			if value.is_valid_int() and (key != &"pin" or value.to_int() in range(NAVIGATION_PINS)):
 				_navigation[key] = value.to_int()
 		TYPE_FLOAT:
 			if value.is_valid_float() and is_finite(value.to_float()):

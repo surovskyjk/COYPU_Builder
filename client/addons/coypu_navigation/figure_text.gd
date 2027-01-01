@@ -61,6 +61,29 @@ static func caption(id: StringName, figures: FigureSet) -> String:
 	return name_of(id)
 
 
+## The caption before the value in the desktop's narrow lines (T-348).
+static func short_caption(id: StringName, figures: FigureSet) -> String:
+	match id:
+		PERMITTED:
+			return TranslationServer.translate("Permitted", "short figure")
+		RADIUS:
+			return TranslationServer.translate("Curve", "short figure")
+		DEFICIENCY:
+			return TranslationServer.translate("Excess", "short figure") if figures.deficiency_mm < 0.0 else TranslationServer.translate("Deficiency", "short figure")
+	return name_of(id)
+
+
+## The next stop as a sentence.
+static func stop_sentence(figures: FigureSet) -> String:
+	if figures.has_next_stop and figures.at_stop:
+		if figures.next_stop.is_empty():
+			return TranslationServer.translate("The train stands at a stop")
+		return TranslationServer.translate("The train stands at %s") % figures.next_stop
+	if figures.has_next_stop and not figures.next_stop.is_empty():
+		return "%s: %s" % [TranslationServer.translate("Next stop %s") % figures.next_stop, _next_stop(figures)]
+	return "%s: %s" % [name_of(NEXT_STOP), _next_stop(figures)]
+
+
 static func value(id: StringName, figures: FigureSet) -> String:
 	match id:
 		CHAINAGE:

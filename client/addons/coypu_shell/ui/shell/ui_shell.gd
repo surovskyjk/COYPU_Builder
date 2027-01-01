@@ -2150,8 +2150,9 @@ func _relayout() -> void:
 		if _issues_panel.visible:
 			_set_rect(_issues_panel, Rect2(width - FLOAT_MARGIN - card_w, bottom - issues_card_h, card_w, issues_card_h))
 		# The side cards: one column right of the Layers card and one left of the Inspector card, above the pill (T-214 B, contract 10).
+		# The left one starts under the view bar, which keeps its place (T-348).
 		_side_cards.place_floating(_floating_layer, FLOAT_MARGIN + card_w + SideCards.GAP_PX, width - FLOAT_MARGIN - card_w - SideCards.GAP_PX,
-			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px)
+			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px, _ribbon.view_bar().get_combined_minimum_size().y + FLOAT_MARGIN)
 		# The side cards float over the 3D view, so a page in the view's place hides them until the view is back (T-221 A).
 		if not _world_shown():
 			for side: SideCards.Column in [SideCards.Column.LEFT, SideCards.Column.RIGHT]:

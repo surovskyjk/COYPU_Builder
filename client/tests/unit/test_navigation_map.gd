@@ -156,6 +156,7 @@ func test_the_choices_are_kept() -> void:
 	settings.set_navigation(&"width_m", 820.0)
 	settings.set_navigation(&"figures", "speed,cant")
 	settings.set_navigation(&"whose", 2)
+	settings.set_navigation(&"pin", NavigationCard.Pin.LEFT)
 	settings.set_navigation(&"shown", "no")  # not of its type
 	settings.set_navigation(&"nothing", 1)
 	var again := UserSettings.new()
@@ -167,6 +168,10 @@ func test_the_choices_are_kept() -> void:
 	assert_float(again.navigation(&"width_m")).is_equal(820.0)
 	assert_int(again.navigation(&"whose")).is_equal(2)
 	assert_str(again.navigation(&"figures")).is_equal("speed,cant")
+	assert_int(again.navigation(&"pin")).is_equal(NavigationCard.Pin.LEFT)
+	again._load_navigation(&"pin", "7")
+	assert_int(again.navigation(&"pin")).is_equal(NavigationCard.Pin.LEFT)
+	assert_int(NavigationCard.Pin.size()).is_equal(UserSettings.NAVIGATION_PINS)
 
 
 func _navigation(settings: UserSettings) -> Navigation:
@@ -207,6 +212,7 @@ func test_the_card_in_the_shell() -> void:
 			var above := [0.0]
 			var framing := shell.framing_offset_px()
 			var navigation := _navigation(UserSettings.new())
+			navigation.set_pin(NavigationCard.Pin.HERE)
 			var card := NavigationCard.new()
 			card.setup(navigation, shell, func() -> float: return above[0])
 			shell.set_corner_card(card)
@@ -241,10 +247,11 @@ func test_a_view_without_room_offers_fewer_figures() -> void:
 	add_child(shell)
 	await get_tree().process_frame
 	var navigation := _navigation(UserSettings.new())
+	navigation.set_pin(NavigationCard.Pin.HERE)
 	for id in FigureText.ALL:
 		navigation.set_chosen(id, true)
 	var card := NavigationCard.new()
-	card.setup(navigation, shell, func() -> float: return shell.free_view_rect().size.y - 250.0)
+	card.setup(navigation, shell, func() -> float: return shell.free_view_rect().size.y - 215.0)
 	shell.set_corner_card(card)
 	shell.place_corner_card()
 	assert_bool(card.is_open()).is_false()
@@ -276,6 +283,163 @@ func test_a_view_without_room_offers_fewer_figures() -> void:
 	shell.close_dialogs()
 	shell.queue_free()
 	await get_tree().process_frame
+
+
+## A shell of `size` with the map's card, in `preset`.
+func _card_in_shell(size: Vector2i, preset: StringName) -> Array:
+	get_window().size = size
+	var host: Control = auto_free(Control.new())
+	host.size = Vector2(size)
+	add_child(host)
+	var shell := (load(SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	shell.apply_preset(preset, 1.0)
+	var navigation := _navigation(UserSettings.new())
+	var card := NavigationCard.new()
+	card.setup(navigation, shell, func() -> float: return 0.0)
+	shell.set_corner_card(card)
+	card.set_process(false)  # the test says where the pointer is
+	await get_tree().process_frame
+	return [shell, navigation, card]
+
+
+## T-348: the map is closed until the pointer rests on it, and closes a moment after it has left.
+func test_the_small_map_opens_under_the_pointer_and_closes_after_it() -> void:
+	var made: Array = await _card_in_shell(Vector2i(1280, 720), &"engineering")
+	var card: NavigationCard = made[2]
+	assert_bool(card.is_closed()).is_true()
+	assert_bool(card.is_open()).is_false()
+	assert_float(card.size.x).is_between(140.0, 160.0)
+	card.watch(true, 0.05)
+	assert_bool(card.is_closed()).append_failure_message("it opened as the pointer only passed").is_true()
+	card.watch(false, 0.05)
+	card.watch(true, 0.1)
+	assert_bool(card.is_closed()).is_true()
+	card.watch(true, 0.1)
+	assert_bool(card.is_open()).is_true()
+	assert_bool(card.is_closed()).is_false()
+	var corner := card.get_global_rect().end
+	card.watch(false, 0.2)
+	assert_bool(card.is_open()).is_true()
+	card.watch(true, 0.2)
+	card.watch(false, 0.3)
+	assert_bool(card.is_open()).is_true()
+	card.watch(false, 0.3)
+	assert_bool(card.is_closed()).is_true()
+	assert_vector(card.get_global_rect().end).is_equal(corner)
+	(made[0] as UiShell).close_dialogs()
+
+
+## T-348: F6 opens the map and gives it the keys; as they leave, it closes.
+func test_the_small_map_opens_for_the_keyboard() -> void:
+	var made: Array = await _card_in_shell(Vector2i(1280, 720), &"engineering")
+	var shell: UiShell = made[0]
+	var card: NavigationCard = made[2]
+	assert_bool(shell.focus_regions().focus(UiShell.REGION_CORNER)).is_true()
+	card.watch(false, 0.01)
+	assert_bool(card.is_open()).is_true()
+	assert_bool(card.map().has_focus()).is_true()
+	for _step in 5:
+		card.watch(false, 0.5)
+	assert_bool(card.is_open()).is_true()
+	shell.focus_regions().focus(UiShell.REGION_VIEW)
+	card.watch(false, 0.3)
+	card.watch(false, 0.3)
+	assert_bool(card.is_closed()).is_true()
+	shell.close_dialogs()
+
+
+## T-348: a train at speed in a curve, in Czech: every caption and value has its width.
+func _assert_nothing_cut(card: NavigationCard, what: String) -> void:
+	var figures := FigureSet.new()
+	figures.of_train = true
+	figures.speed_ms = 119.0 / 3.6
+	figures.permitted_kmh = 120.0
+	figures.gradient = -0.0125
+	figures.radius_m = 1703.0
+	figures.turn = -1
+	figures.cant_mm = 105.0
+	figures.deficiency_mm = 121.0
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("cs")
+	var view := card.figures_view()
+	view.show_figures(figures)
+	await get_tree().process_frame
+	view.show_figures(figures)
+	await get_tree().process_frame
+	for label: Label in view.find_children("*", "Label", true, false):
+		var needs := label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
+		assert_float(label.size.x).append_failure_message("%s: '%s' is cut" % [what, label.text]).is_greater_equal(needs)
+	TranslationServer.set_locale(locale)
+
+
+## T-348: opened by its button over a working tool, the map folds to the button again as the pointer leaves. "Close when the pointer leaves"
+## does not close it under the pointer.
+func test_the_map_closes_only_when_it_is_left() -> void:
+	var made: Array = await _card_in_shell(Vector2i(1280, 720), &"engineering")
+	var card: NavigationCard = made[2]
+	card.set_aside(true)
+	card.open()
+	card.watch(true, 1.0)
+	assert_bool(card.is_open()).is_true()
+	card.watch(false, 0.5)
+	assert_bool(card.is_open()).is_false()
+	assert_bool(card.is_aside()).is_true()
+	card.set_aside(false)
+	card.pin_menu().id_pressed.emit(NavigationCard.Pin.HERE)
+	card.pin_menu().id_pressed.emit(NavigationCard.Pin.NO)
+	assert_bool(card.is_open()).is_true()
+	card.watch(true, 1.0)
+	assert_bool(card.is_open()).is_true()
+	card.watch(false, 0.5)
+	assert_bool(card.is_closed()).is_true()
+	(made[0] as UiShell).close_dialogs()
+
+
+## T-348: pinned, the map stays open in the corner, or under the Inspector, or under the Layers, and the choice is kept.
+func test_the_map_is_pinned() -> void:
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		var made: Array = await _card_in_shell(Vector2i(1280, 720), preset)
+		var shell: UiShell = made[0]
+		var navigation: Navigation = made[1]
+		var card: NavigationCard = made[2]
+		card._open_pin_menu()
+		assert_int(card.pin_menu().item_count).is_equal(5)
+		assert_bool(card.pin_menu().is_item_checked(4)).is_true()
+		card.pin_menu().hide()
+		card.pin_menu().id_pressed.emit(NavigationCard.Pin.HERE)
+		card.watch(false, 1.0)
+		assert_bool(card.is_open()).is_true()
+		assert_bool(card.is_in_panel()).is_false()
+		for pin: NavigationCard.Pin in [NavigationCard.Pin.RIGHT, NavigationCard.Pin.LEFT]:
+			card.pin_menu().id_pressed.emit(pin)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var what := "%s, pin %d" % [preset, pin]
+			assert_int(navigation.pin()).is_equal(pin)
+			assert_bool(card.is_open() and card.is_in_panel()).append_failure_message(what).is_true()
+			assert_bool(card.visible).append_failure_message(what).is_false()
+			assert_float(card.map().size.y).append_failure_message(what).is_greater(80.0)
+			var panel := shell.panel(UiShell.PANEL_INSPECTOR if pin == NavigationCard.Pin.RIGHT else UiShell.PANEL_LAYERS).get_global_rect()
+			assert_bool(card.map().get_global_rect().intersects(panel)).append_failure_message(what).is_false()
+			assert_bool(card.map().get_global_rect().intersects(shell.ribbon().view_bar().get_global_rect())).append_failure_message(what).is_false()
+			await _assert_nothing_cut(card, what)
+			card.set_aside(true)
+			assert_bool(card.is_open()).append_failure_message(what).is_true()
+			card.set_aside(false)
+			assert_bool(shell.focus_regions().focus(UiShell.REGION_CORNER)).append_failure_message(what).is_true()
+			navigation.set_shown(false)
+			assert_bool(card.is_open()).append_failure_message(what).is_false()
+			assert_bool(card.visible).append_failure_message(what).is_true()
+			navigation.set_shown(true)
+			assert_bool(card.is_open()).append_failure_message(what).is_true()
+		card.pin_menu().id_pressed.emit(NavigationCard.Pin.NO)
+		await get_tree().process_frame
+		assert_bool(card.is_closed()).is_true()
+		assert_bool(card.is_in_panel()).is_false()
+		shell.close_dialogs()
 
 
 func _key(code: Key) -> void:

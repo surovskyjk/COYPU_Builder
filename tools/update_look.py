@@ -36,6 +36,7 @@ ICONS = {
     "file_recent": "time",
     "file_run": "vehicle",
     "file_save": "save",
+    "file_save_as": "save-as",
     "import_model": "model",
     "import_sources": "import",
     "junction_turnout": "turnout",

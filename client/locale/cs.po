@@ -3171,9 +3171,6 @@ msgstr "Vyberte sloupce spojů, které chcete odebrat."
 msgid "Choose the coordinate reference system of the project."
 msgstr "Zvolte souřadnicový systém projektu."
 
-msgid "Choose the figures"
-msgstr "Vybrat údaje"
-
 msgid "Choose the file to read"
 msgstr "Vyberte soubor k načtení"
 
@@ -3440,6 +3437,9 @@ msgstr "Zavře otevřený projekt a začne prázdný. Na neuložené změny se n
 
 msgid "Close the open window first, then drop the drawing again."
 msgstr "Nejdřív zavřete otevřené okno a pak výkres přetáhněte znovu."
+
+msgid "Close when the pointer leaves"
+msgstr "Sbalit po odjetí myši"
 
 msgid "Close without saving"
 msgstr "Zavřít bez uložení"
@@ -6510,6 +6510,9 @@ msgstr "Ponechte alespoň jednu třídu bodů"
 msgid "Keep masts off platforms and structures"
 msgstr "Nestavět stožáry na nástupiště a stavební objekty"
 
+msgid "Keep open here"
+msgstr "Nechat otevřenou zde"
+
 msgid "Keep the data"
 msgstr "Uložení dat"
 
@@ -7134,6 +7137,9 @@ msgstr "Výrobce"
 msgid "Map"
 msgstr "Mapa"
 
+msgid "Map and ride"
+msgstr "Mapa a jízda"
+
 msgid "Map scale"
 msgstr "Délkové zkreslení"
 
@@ -7458,6 +7464,9 @@ msgstr "Víc než %s; hodnota rodiny je %s."
 msgid "More than one definition is named {name}. Edit the text to name it by its SHA-256."
 msgstr "Název {name} má víc definic. Upravte text a uveďte ji podle SHA-256."
 
+msgid "More: the figures, the direction of the map, hiding it"
+msgstr "Další: výběr údajů, natočení a skrytí mapy"
+
 msgid "Most dimensions of the section can change along the track. In [Inspector] open [Parameters] under the line's region, then the group [Formation]. Under [Formation below rail] open the small menu and choose [Change from here to there…]."
 msgstr "Většina rozměrů řezu se může podél trati měnit. V panelu [Inspector] otevřete pod úsekem trasy [Parameters] a v nich skupinu [Formation]. Pod názvem [Formation below rail] otevřete malou nabídku a zvolte [Change from here to there…]."
 
@@ -7655,6 +7664,9 @@ msgstr "Další lekce: %s"
 
 msgid "Next stop"
 msgstr "Příští zastávka"
+
+msgid "Next stop %s"
+msgstr "Příští zastávka %s"
 
 msgid "Next stop (Ctrl+Right)"
 msgstr "Další zastavení (Ctrl+šipka vpravo)"
@@ -7982,9 +7994,6 @@ msgstr "Normály"
 
 msgid "North"
 msgstr "Sever"
-
-msgid "North is up. Press to turn the map with the view."
-msgstr "Sever je nahoře. Stisknutím se mapa začne otáčet s pohledem."
 
 msgid "North up"
 msgstr "Sever nahoru"
@@ -8882,6 +8891,15 @@ msgstr "Snímky"
 
 msgid "Piece {piece} of {route} has lost its track or its stations"
 msgstr "Úsek {piece} trasy {route} ztratil svou kolej nebo svá staničení"
+
+msgid "Pin the map: keep it open here or in a panel"
+msgstr "Připnout mapu: nechat ji otevřenou zde nebo v panelu"
+
+msgid "Pin to the right panel"
+msgstr "Připnout do pravého panelu"
+
+msgid "Pin under the layers"
+msgstr "Připnout pod vrstvy"
 
 msgid "Pipe 200"
 msgstr "Trubka 200"
@@ -12477,8 +12495,8 @@ msgstr "Příručka se vedle aplikace nenašla"
 msgid "The manual: %s"
 msgstr "Příručka: %s"
 
-msgid "The map turns with the view. Press to keep north up."
-msgstr "Mapa se otáčí s pohledem. Stisknutím zůstane sever nahoře."
+msgid "The map turns with the view"
+msgstr "Otáčet mapu s pohledem"
 
 msgid "The mapping table"
 msgstr "Převodní tabulka"
@@ -13331,6 +13349,12 @@ msgstr "Koleje „{main}“ a „{second}“ se poblíž {station} nekříží."
 
 msgid "The train"
 msgstr "Vlak"
+
+msgid "The train stands at %s"
+msgstr "Vlak stojí v zastávce %s"
+
+msgid "The train stands at a stop"
+msgstr "Vlak stojí v zastávce"
 
 msgid "The train stands. Press the button %s to start it, and once more to stop it."
 msgstr "Vlak stojí. Tlačítkem %s ho rozjeďte a dalším stisknutím zastavte."
@@ -16657,6 +16681,22 @@ msgstr "Celý"
 msgctxt "sheet set"
 msgid "Set"
 msgstr "Sada"
+
+msgctxt "short figure"
+msgid "Curve"
+msgstr "Směr"
+
+msgctxt "short figure"
+msgid "Deficiency"
+msgstr "Nedostatek"
+
+msgctxt "short figure"
+msgid "Excess"
+msgstr "Přebytek"
+
+msgctxt "short figure"
+msgid "Permitted"
+msgstr "Dovolená"
 
 msgctxt "station range"
 msgid "from"

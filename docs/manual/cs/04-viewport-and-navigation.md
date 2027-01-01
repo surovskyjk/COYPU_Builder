@@ -276,17 +276,23 @@ Popisek, jehož návrh byl smazán, v pohledu není: panel **Vrstvy** ho uvádí
 
 ## Mapa a údaje o trati
 
-Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní údaje o koleji v místě, kde právě jste.
-Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
-nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
-místa. Když v pohledu kreslíte, umisťujete nebo měříte, karta se složí do svého tlačítka a nechá vám celý pohled; vrátí se,
-až nástroj skončí.
+Malá mapa v pravém dolním rohu 3D pohledu ukazuje, kde jste, a vaše staničení. Objeví se s první kolejí projektu. Když na ni
+najedete ukazatelem nebo na ni přejdete klávesou `F6`, otevře se karta **Mapa a jízda**: větší mapa a pod ní údaje o koleji v místě,
+kde právě jste. Jakmile ji opustíte, zase se sbalí.
+
+Tlačítkem se špendlíkem necháte kartu otevřenou: **Nechat otevřenou zde** v rohu, **Připnout do pravého panelu** pod Inspektor, nebo
+**Připnout pod vrstvy**. Volba **Sbalit po odjetí myši** vrátí malou mapu. Výběr zůstane uložený i pro příští spuštění.
+
+Klávesou `N` mapu skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu nevejde, zůstane v rohu jen její tlačítko.
+V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně místa. Když v pohledu kreslíte, umisťujete nebo
+měříte, mapa v rohu se složí do svého tlačítka; vrátí se, až nástroj skončí.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 
 Na mapě jsou koleje a silnice, zastávky jízdy, mosty a další stavební objekty, oranžově vlak a modře vy, se šipkou
 a výsečí ve směru, kterým se díváte. Modrá šipka na okraji mapy znamená, že vaše oko je mimo ni, a to tím směrem.
-Červený hrot ukazuje k severu a úsečka dole je měřítko. Pokud má projekt letecké snímky, jsou pod čarami a jejich původ je uveden
+Sever je nahoře; když se mapa otáčí s pohledem, ukazuje k severu červený hrot. Úsečka nahoře je měřítko. Pokud
+má projekt letecké snímky, jsou pod čarami a jejich původ je uveden
 dole na kartě.
 
 | Činnost | Jak |
@@ -294,12 +300,12 @@ dole na kartě.
 | Přesun pohledu na místo | klikněte na ně; poblíž koleje se dostanete na kolej a v kabině tam přejede vlak |
 | Přiblížení a oddálení | kolečko myši nebo tlačítka plus a minus |
 | Prohlížení mapy | táhněte ji; tlačítko s kroužkem ji vrátí na vaše místo |
-| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko s písmenem N |
+| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko se třemi tečkami, **Otáčet mapu s pohledem** |
 | Název a staničení zastávky nebo koleje | nechte na nich chvíli ukazatel |
-| Ovládání mapy z klávesnice | klávesou `F6` přejděte na kartu a klávesou `Tab` na mapu: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
+| Ovládání mapy z klávesnice | klávesou `F6` mapu otevřete a přejdete na ni: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
 
 Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
-příští zastávka se vzdáleností a časem. Tlačítkem se seznamem vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
+příští zastávka se vzdáleností a časem. Tlačítkem se třemi tečkami vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
 souřadnice. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
 
 Ve stejné nabídce určíte, čí údaje to jsou. **Automaticky** ukazuje údaje vlaku, dokud pohled jede s vlakem nebo ho

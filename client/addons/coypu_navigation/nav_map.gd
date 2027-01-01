@@ -54,6 +54,10 @@ var buttons: Control
 var drag_px := 6.0
 ## Whether a tooltip names what is under the pointer. Off in VR, where a tooltip is a window nobody sees.
 var tips := true
+## The small map (T-348): the lines, the trains and the user alone.
+var plain := false
+## The scale at the top left, without a plate where no imagery lies under it, and the arrow to the north only while the map turns, at the bottom left (T-348).
+var bar_on_top := false
 
 var _model: NavModel
 var _imagery: MapImagery
@@ -328,14 +332,22 @@ static func round_length(metres: float) -> float:
 func _draw_marks() -> void:
 	if _model == null:
 		return
-	var taken: Array[Rect2] = [_north_rect(), _bar_rect()]
+	if plain:
+		for train in _trains:
+			_draw_train(train)
+		_draw_user()
+		return
+	var taken: Array[Rect2] = [_bar_rect()]
+	if _shows_north():
+		taken.append(_north_rect())
 	if buttons != null:
 		taken.append(buttons.get_rect())
 	for train in _trains:
 		_draw_train(train)
 	_draw_stops(taken)
 	_draw_user()
-	_draw_north()
+	if _shows_north():
+		_draw_north()
 	_draw_bar()
 	if has_focus():
 		_marks.draw_rect(Rect2(Vector2.ZERO, size).grow(-1.5), USER, false, 3.0)
@@ -436,7 +448,13 @@ func _held_inside(at: Vector2) -> Vector2:
 	return middle + out * share
 
 
+func _shows_north() -> bool:
+	return turning or not bar_on_top
+
+
 func _north_rect() -> Rect2:
+	if bar_on_top:
+		return Rect2(Vector2(6.0, size.y / _k() - 36.0) * _k(), Vector2.ONE * 30.0 * _k())
 	return Rect2(Vector2.ONE * 6.0 * _k(), Vector2.ONE * 30.0 * _k())
 
 
@@ -468,17 +486,18 @@ func _bar_rect() -> Rect2:
 	var font := get_theme_default_font()
 	var text := font.get_string_size(scale_bar()["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(font_px))
 	var wide := maxf(float(scale_bar()["metres"]) / metres_per_px(), text.x) + 12.0 * k
-	return Rect2(6.0 * k, size.y - text.y - 13.0 * k, wide, text.y + 8.0 * k)
+	return Rect2(6.0 * k, 5.0 * k if bar_on_top else size.y - text.y - 13.0 * k, wide, text.y + 8.0 * k)
 
 
 func _draw_bar() -> void:
 	var k := _k()
 	var rect := _bar_rect()
 	var paint := colours()
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = paint["plate"]
-	plate.set_corner_radius_all(int(4.0 * k))
-	_marks.draw_style_box(plate, rect)
+	if not bar_on_top or not _tiles.is_empty():
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = paint["plate"]
+		plate.set_corner_radius_all(int(4.0 * k))
+		_marks.draw_style_box(plate, rect)
 	var font := get_theme_default_font()
 	var left := rect.position + Vector2(6.0 * k, 1.0 * k)
 	_marks.draw_string(font, left + Vector2(0.0, font.get_ascent(int(font_px))), scale_bar()["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(font_px), paint["ink"])

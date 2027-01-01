@@ -1,6 +1,6 @@
 # The COYPU look in Builder
 
-Copied from the COYPU manual, repository `surovskyjk/COYPU_UI`, **version 1.0.0** (commit 287e103), with `tools/update_look.py`. Do not edit these
+Copied from the COYPU manual, repository `surovskyjk/COYPU_UI`, **version 1.0.0** (commit 5e8b120), with `tools/update_look.py`. Do not edit these
 files. What is missing or wrong in them goes to the manual.
 
 | Here | What |

@@ -277,30 +277,36 @@ A label whose design was deleted is not in the view: the Layers panel lists it u
 
 ## The map and the live figures
 
-A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
-where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
-view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
-figures, because fewer of them need less room. While you draw, place or measure something in the view, the card folds to its
-button and leaves you the whole view; it comes back when the tool ends.
+A small map in the lower right corner of the 3D view shows where you are and your chainage. It comes with the project's first
+track. Rest the pointer on it, or go to it with **F6**, and it opens to the card **Map and ride**: a larger map and, under it, what
+the track does where you are. It closes when you leave it.
+
+The button with the pin keeps the card open: **Keep open here** in the corner, **Pin to the right panel** under the Inspector, or
+**Pin under the layers**. **Close when the pointer leaves** returns to the small map. The choice is kept for the next start.
+
+**N** hides the map and shows it again; hidden, or where the view is too small for it, only its button stays in the corner. In a view
+that is too small the button opens the choice of the figures, because fewer of them need less room. While you draw, place or measure
+something in the view, the map in the corner folds to its button; it comes back when the tool ends.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
 On the map are the tracks and roads, the stops of the run, the bridges and other structures, the train in orange,
 and you in blue with an arrow and a cone in the direction you look. A blue arrow at the map's edge says that your eye is
-outside it, that way. The red tip points north, and the bar at the bottom is the scale. Where the project has
-imagery, it lies under the lines, and whose it is stands at the foot of the card.
+outside it, that way.
+North is up; when the map turns with the view, the red tip points north. The bar at the top is the scale. Where the project
+has imagery, it lies under the lines, and whose it is stands at the foot of the card.
 
 | Action | How |
 |---|---|
 | Move the view to a place | click it; near a track you go to the track, and in the cab the train goes there |
 | Zoom in and out | the wheel, or **+** and **−** |
 | Look around on the map | drag it; the button with the ring brings it back to you |
-| Turn the map with the view, or keep north up | the button with the **N** |
+| Turn the map with the view, or keep north up | the button with the three dots, **The map turns with the view** |
 | See the name and the chainage of a stop or a track | rest the pointer on it |
-| Use the map from the keyboard | **F6** to the card and **Tab** to the map: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
+| Use the map from the keyboard | **F6** opens the map and goes to it: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
 
 The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
-excess, and the next stop with its distance and time. The button with the list chooses which ones show, and adds the
+excess, and the next stop with its distance and time. The button with the three dots chooses which ones show, and adds the
 acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
 
 The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
