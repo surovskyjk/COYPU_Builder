@@ -1,18 +1,21 @@
 """The shared COYPU engines package (T-170 A).
 
-The two modules are COYPU v0.4.0 byte for byte, so their hashes are pinned here. The smoke run builds its
-corridor and vehicle in code: no COYPU data and no line data enters the repository.
+The modules are COYPU v0.4.0, the geometry engine with the fix its README lists. Their hashes are
+pinned here. The smoke run builds its corridor and vehicle in code: no COYPU data and no line
+data enters the repository.
 """
 
 import hashlib
 import pathlib
 
 import numpy as np
+import pytest
+from pyclothoids import Clothoid
 
-# SHA-256 of the git blobs at COYPU v0.4.0 (LF line endings, as stored in git)
+# SHA-256 of the git blobs, the vehicle engine as at COYPU v0.4.0 (LF line endings, as stored in git)
 PINNED_SHA256 = {
     "vehicle_engine.py": "2d361b597d61333d7c55f81eb6fcde1b9a60aa5d9798ea5f1b42c62503e8eb13",
-    "geometry_engine.py": "d468da7fb5b0a7faa1bbd861773c56e5a6092b97e1dab1c7a0ed47ed854adeeb",
+    "geometry_engine.py": "ae8ddd0208cb718fe5907899865ce0ca9bdb2a8cfa51a8594d81d7e12f90dc64",
 }
 
 KINEMATICS_KEYS = (
@@ -127,7 +130,7 @@ def build_storage(lxml):
     return {"settingsData": settings, "LandXML": lxml, "defaultProfile": "I150"}
 
 
-def test_package_modules_match_coypu_v040():
+def test_package_modules_match_their_pins():
     from coypu_engines import geometry_engine, vehicle_engine
 
     for name, module in (("vehicle_engine.py", vehicle_engine), ("geometry_engine.py", geometry_engine)):
@@ -139,7 +142,7 @@ def test_package_imports():
     import coypu_engines
     from coypu_engines import geometry_engine, vehicle_engine
 
-    assert coypu_engines.__version__ == "0.4.0"
+    assert coypu_engines.__version__ == "0.4.1"
     assert hasattr(geometry_engine, "GeometryCalculator")
     assert hasattr(vehicle_engine, "VehicleCalculator")
     assert len(vehicle_engine.KINEMATICS_RESULT_KEYS) == len(KINEMATICS_KEYS)
@@ -169,3 +172,69 @@ def test_smoke_run_both_engines_on_synthetic_corridor():
         for key in KINEMATICS_KEYS:
             assert f"{key}_0" in storage, (loopName, key)
         assert "kinematicsWarning_0" not in storage
+
+
+def build_plan(radius, entry, exit_, deflection_deg, tangent=500.0):
+    """Straight, clothoid, left arc, clothoid, straight, chained from the origin along +x."""
+    sweep = np.radians(deflection_deg) - (entry + exit_) / (2 * radius)
+    pieces = (
+        ("Line", tangent, 0.0, 0.0),
+        ("Spiral", entry, 0.0, 1 / radius),
+        ("Curve", radius * sweep, 1 / radius, 1 / radius),
+        ("Spiral", exit_, 1 / radius, 0.0),
+        ("Line", tangent, 0.0, 0.0),
+    )
+    plan = {"geometryType": [], "stationHorizontal": [], "curvature": [], "curvatureSign": []}
+    x = y = heading = station = 0.0
+    for kind, length, kappa_start, kappa_end in pieces:
+        piece = Clothoid.StandardParams(
+            x, y, heading, kappa_start, (kappa_end - kappa_start) / length, length
+        )
+        end_x, end_y = piece.X(length), piece.Y(length)
+        name = kind.lower()
+        values = {"StartX": x, "StartY": y, "EndX": end_x, "EndY": end_y}
+        if kind == "Spiral":
+            radii = [1 / kappa if kappa else np.inf for kappa in (kappa_start, kappa_end)]
+            values |= {"PIX": x, "PIY": y, "Length": length, "RadiusStart": radii[0], "RadiusEnd": radii[1]}
+            values["Rot"] = "cw"
+        elif kind == "Curve":
+            values |= {"CenterX": x - radius * np.sin(heading), "CenterY": y + radius * np.cos(heading)}
+            values |= {"Radius": radius, "Rot": "cw"}
+        for key, value in values.items():
+            plan.setdefault(name + key, []).append(value)
+        plan["geometryType"] += [kind, kind]
+        plan["stationHorizontal"] += [station / 1000, (station + length) / 1000]
+        plan["curvature"] += [kappa_start, kappa_end]
+        plan["curvatureSign"] += [1.0, 1.0]
+        x, y, station = end_x, end_y, station + length
+        heading += (kappa_start + kappa_end) / 2 * length
+    return {key: np.array(values) for key, values in plan.items()}
+
+
+def run_inverted_shift(plan, d_max):
+    from coypu_engines.geometry_engine import AlignmentOptimizer
+
+    config = {"dMaxM": d_max, "lMinM": 25.0, "modeLcl": "none", "modeLscsl": "invertedShift"}
+    return AlignmentOptimizer(plan, config).run()[0]["groups"][0]
+
+
+def test_inverted_shift_stops_at_the_first_slew_limit():
+    # Version 0.4.0 gave a radius of 1010.22 m. The expected values come from a separate calculation
+    group = run_inverted_shift(build_plan(1200.0, 60.0, 140.0, 15.0), 0.6)
+    assert group["status"] == "optOk"
+    assert group["slewMaxM"] <= 0.6 + 1e-3
+    assert group["radiusNewM"] == pytest.approx(1199.62, abs=0.5)
+    assert group["spiralLengthsNewM"] == pytest.approx([87.36, 203.85], abs=0.5)
+
+
+def test_inverted_shift_stops_when_the_transitions_reach_their_ceiling():
+    # d_max is never reached here, so only the 250 m ceiling of the transitions can end the search
+    group = run_inverted_shift(build_plan(1200.0, 60.0, 140.0, 15.0), 1.2)
+    assert group["status"] == "optOk"
+    assert group["spiralLengthsNewM"] == pytest.approx([250.0 * 60 / 140, 250.0], abs=0.01)
+    assert group["radiusNewM"] > 1199.0
+
+
+def test_inverted_shift_leaves_transitions_already_at_their_ceiling():
+    group = run_inverted_shift(build_plan(1200.0, 250.0, 250.0, 25.0), 0.6)
+    assert group["status"] == "optSkipEnvelopeExhausted"

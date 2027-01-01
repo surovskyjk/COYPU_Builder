@@ -2267,6 +2267,15 @@ class AlignmentOptimizer:
         if Lentry - L0entry < 0.01 and Lexit - L0exit < 0.01:
             return {"feasible": False, "reason": self.exhaustionReason()}
         return {"feasible": True, "Rnew": R0, "Lentry": Lentry, "Lexit": Lexit}
+
+    # Smallest shift s at which the mode 4 length sqrt(24 (R0 - s) (shift0 + 2 s)) reaches lengthM
+    def shiftAtSpiralLength(self, R0, shift0, lengthM):
+        halfSum = (2.0*R0 - shift0) / 4.0
+        discriminant = halfSum*halfSum - (lengthM*lengthM/24.0 - R0*shift0) / 2.0
+        if discriminant < 0:
+            return np.inf
+        return halfSum - float(np.sqrt(discriminant))
+
     def solveInvertedShift(self, frame, R0, L0entry, L0exit, baselineAxis, entryBudget, exitBudget):
         if L0entry <= 0 or L0exit <= 0:
             return {"feasible": False, "reason": "optSkipNoSpirals"}
@@ -2284,7 +2293,15 @@ class AlignmentOptimizer:
             Lentry, Lexit = self.scaledSpiralPair(L0entry, L0exit, Lref / L0ref, entryBudget, exitBudget)
             return Rnew, Lentry, Lexit
 
+        # Past the shift where the transitions reach their ceiling only the radius would still
+        # change. Its outward slew cancels the inward slew of the transitions, so d_max can hold
+        # again at a far smaller radius, and a bisection would land there.
+        refCeiling = L0ref * self.spiralScaleCeiling(L0entry, L0exit, entryBudget, exitBudget)
+        sCeiling = max(0.0, min(R0 - Rfloor, self.shiftAtSpiralLength(R0, deltaR0ref, refCeiling)))
+
         def isFeasible(s):
+            if s > sCeiling + 1e-9:
+                return False
             Rnew, Lentry, Lexit = candidateAt(s)
             if not self.isArcLengthAcceptable(frame, Rnew, Lentry, Lexit):
                 return False
@@ -2295,8 +2312,8 @@ class AlignmentOptimizer:
                 return False
             return self.evaluateSlew(baselineAxis, geometry["samplePoints"]) <= self.dMaxM
 
-        # The radius floor bounds the shift, so the bracket is known before any sampling
-        sMax, _ = self.refineWithinBracket(isFeasible, 0.0, R0 - Rfloor, max(0.05, self.dMaxM*0.2))
+        # The transition ceiling and the radius floor bound the shift before any sampling
+        sMax, _ = self.refineWithinBracket(isFeasible, 0.0, sCeiling, max(0.05, self.dMaxM*0.2))
         if sMax < 0.01:
             return {"feasible": False, "reason": self.exhaustionReason()}
 
