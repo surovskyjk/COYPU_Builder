@@ -54,7 +54,7 @@ the client's *Drained areas* layer, dialog and table; `drainage.md`, `sections.m
 
    | Source | Area | Gives | Address |
    |---|---|---|---|
-   | HydroRAIN, Czech Technical University in Prague | Czech Republic | 6-hour totals for return periods of 2 to 100 years and their course in time | `https://rain.fsv.cvut.cz/` |
+   | A public web service of 6-hour design rain, to be chosen by whoever builds this | Czech Republic | 6-hour totals for return periods of 2 to 100 years and their course in time | to be looked up |
    | Czech Hydrometeorological Institute | Czech Republic | rainfall records and expert data, on request | `https://www.chmi.cz/` |
    | KOSTRA-DWD-2020, Deutscher Wetterdienst | Germany | heights by duration and return period on a 5 km grid | `https://opendata.dwd.de/climate_environment/CDC/help/landing_pages/doi_landingpage_KOSTRA_DWD_2020-en.html` |
    | Precipitation Frequency Data Server, NOAA | United States and territories | estimates by duration and return period at a point | `https://hdsc.nws.noaa.gov/pfds/` |
