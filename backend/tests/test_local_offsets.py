@@ -69,7 +69,7 @@ def test_every_change_is_found_to_the_second():
 
 
 def test_the_systems_clock_gives_summer_and_winter_their_own_offset():
-    """The real clock of a process in Central Europe, by the `TZ` form that Windows and Linux both read."""
+    """The real clock of a process in Central Europe, by `TZ`: Windows reads no rules in it."""
     shown = subprocess.run(
         [
             sys.executable,
@@ -81,11 +81,23 @@ def test_the_systems_clock_gives_summer_and_winter_their_own_offset():
         text=True,
         timeout=60,
         check=True,
-        env={**os.environ, "TZ": "CET-1CEST"},
+        env={**os.environ, "TZ": "CET-1CEST" if sys.platform == "win32" else "CET-1CEST,M3.5.0,M10.5.0/3"},
     )
     changes = json.loads(shown.stdout)
     assert _held(changes, _unix("2026-06-21T13:00:00")) == 120
     assert _held(changes, _unix("2026-12-21T13:00:00")) == 60
+    # past 2038-01-19, where a count of seconds in 32 bits ends
+    assert _held(changes, _unix("2060-06-21T13:00:00")) == 120
+    assert _held(changes, _unix("2060-12-21T13:00:00")) == 60
+
+
+def test_no_offset_of_this_computer_exceeds_a_day():
+    changes = local_offsets.local_offsets()
+    assert all(abs(minutes) < 24 * 60 for _, minutes in changes)
+    assert all(
+        abs(local_offsets.system_offset_s(_unix(f"{year}-02-01T00:00:00"))) < 86400
+        for year in range(1990, 2071)
+    )
 
 
 def test_a_zone_without_summer_time_has_one_entry():

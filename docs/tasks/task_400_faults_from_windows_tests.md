@@ -75,6 +75,12 @@ What was measured for C and D, and what Jakub should run on Windows.
     `IBMPlexSans-Italic.ttf`, as on the laptop. With one thread none of 301 did, which alone proves little at that rate; that only one file is
     imported at a time does.
   - The client's whole first import takes 16.7 s with one thread and 17.0 s with several, on 4 processors.
-- **D.** Not slow here: 55 to 63 updates a second on Linux. One preview takes the backend about 4 ms and a snap about 2 ms, and neither reads a
-  file. The rest is waiting for the client's next frame, which a run without a window draws every 6.9 ms. With frames of 15.6 ms, Windows'
-  coarse timer, the rate here fell to 46, so the timer alone does not explain 16.5.
+- **A.** The offsets come from `datetime.astimezone()`: on Windows `time.localtime().tm_gmtoff` is wrong by 2^32 s from 2038-01-19 on. Windows
+  applies today's rule to every year, so there a few weeks each autumn from 1990 to 1995 are an hour off.
+- **D.** Still open.
+  - Jakub's free laptop reaches 16.5 to 23 updates a second on master, PR 47 and this branch, so other work on the computer is not the cause. It
+    draws every frame on time, but a snap's reply takes 28 to 41 ms and a preview's 24 to 31 ms. On Linux both take about 14 ms, at 55 to 63 updates.
+  - On Linux a preview takes the backend about 6 ms and a snap about 3 ms; the waits for a thread and for the event loop are 0.2 ms each, and
+    the rest is waiting for the client's next frame. Neither reads a file.
+  - Small packets are not held back: both ends of the connection switch Nagle's algorithm off.
+  - Next, the same split on the laptop.

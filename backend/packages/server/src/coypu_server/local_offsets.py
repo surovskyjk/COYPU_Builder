@@ -6,7 +6,6 @@ brings the offsets of every date: the client takes from them the one that holds 
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Final
@@ -19,7 +18,10 @@ _STEP_S: Final = 6 * 86400
 
 
 def system_offset_s(unix_s: int) -> int:
-    return time.localtime(unix_s).tm_gmtoff
+    """Not `time.localtime(...).tm_gmtoff`: on Windows that is wrong by 2^32 s from 2038-01-19 on."""
+    offset = datetime.fromtimestamp(unix_s, UTC).astimezone().utcoffset()
+    assert offset is not None
+    return int(offset.total_seconds())
 
 
 def local_offsets(offset_s: Callable[[int], int] = system_offset_s) -> tuple[tuple[int, int], ...]:
