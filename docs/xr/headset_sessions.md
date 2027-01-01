@@ -136,6 +136,21 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
       *End* and *Leave VR* are each found within a few seconds when the worker asks for them.
 - [ ] **The tap** at the end of a step is felt, and told apart from the tap of the ray on a button.
 
+**The repairs of the first session** (T-326). Only a real headset and its software can show these:
+- [ ] **Close the VR software in VR**, with unsaved changes in the project. Within a few seconds Builder is back on the desktop
+      with the same project, view and changes, and says why. The VR software does not report that Builder did not quit
+      in time. Then once more from the desktop, with Builder in VR mode and VR left.
+- [ ] **The task list after that**, and after ending Builder there by force: no backend is left some seconds later. After the
+      forced end the next start offers the unsaved work.
+- [ ] **The backend's memory** in the task list, with the sample open: note it at the start, after ten minutes of play, and
+      after VR was entered and left five times. It was 1.1 GB; about 200 MB is expected.
+- [ ] **The sample.** One stands beside the track with the train in front, on the ground, in nothing. A jump lands, and a
+      markup can be put on the ground.
+- [ ] **The tour in the sample.** The made-up ground looks like ground, does not cover the rails, and is gone after *End*. The step down on
+      to it and up again is not unpleasant.
+- [ ] **The labels** end on the right button in both hands. Note whether the headset's own controller or Builder's is drawn; the
+      console says when the headset's model does not name its buttons.
+
 **The setup:**
 - [ ] The active runtime is the headset vendor's, and the link is the cable link. The user confirms both.
 - [ ] Tracking: the floor height looks right standing and kneeling; Recentre faces the user forward and keeps the
@@ -160,6 +175,25 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
 - [ ] Record the rate the console line gives and the monitor's numbers from one route run. They are not gated:
       the acceptance stays with the vendor's runtime over the cable, in session 2.
 
+## The table's edge, close scales and the drawing distance (T-340)
+
+Ten minutes, in any session. Nobody has seen this in a headset before; the pictures made without one are the only check.
+
+- [ ] **Table**, **Tools**, **1:10**: rails, sleepers and fastenings are sharp and still when the head moves; the
+      scale feels right.
+- [ ] Hold both grips and turn, move and scale the model slowly, then fast, at 1:10 and at 1:500: it follows the hands and
+      never jumps, trembles or tilts.
+- [ ] Drag the model across an embankment or a cutting: the ground at the middle stays at the table's top, and the change of
+      height is calm.
+- [ ] Walk around the table: the model ends at the edge on all sides, the earth and the ballast close it, both eyes see the
+      same edge, and it does not shimmer.
+- [ ] While the model moves, the cut sides follow without a gap that disturbs.
+- [ ] Point past the edge and at a cut side: nothing is hit. Point at the model from the side, over the edge: it is hit.
+- [ ] **Settings** on the panel: **Cut at the table's edge** off and on again. The first switch is quick, without a long stop.
+- [ ] In the cab and in the walk, change the **Drawing distance** through its three values: the end of the land is haze and
+      no line, the horizon is believable, and the frame time on the same page falls with a shorter distance.
+- [ ] Record the frame time at 1:10, 1:500 and 1:5 000 with the edge on and off.
+
 ## Session 2, the acceptance
 
 - [ ] Each fix from session 1 checked, in the headset, by what was seen then.
@@ -175,6 +209,12 @@ the step at the foot of the desktop's 3D view and writes down where the user sto
   - [ ] a walk to a junction, and to the bridge;
   - [ ] the table-top over the stretch;
   - [ ] two measurements, one along the track and one across it, read on the panel.
+- [ ] The panel's **Map** page (T-328), on the wrist and placed in the room:
+  - [ ] the names and the figures can be read without leaning in, and the arrow points where you look;
+  - [ ] a pull of the trigger on the map takes you there on foot, sends the train there in the cab, and moves the model at the
+        table; a hand that shakes a little still presses and does not drag;
+  - [ ] a jump to a far place: is the step onto its ground, when it has loaded, comfortable?
+  - [ ] the overlay's frame time with the page open against another page.
 - [ ] One markup on a mast: its category and text chosen on the panel, then exported to BCF on the desktop.
 - [ ] The BCF imported in a fresh project: the topic opens on that mast.
 - [ ] One shorter route run with the PC VR platform's runtime active (the user switches it): its numbers are

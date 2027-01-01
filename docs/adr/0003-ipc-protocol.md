@@ -28,6 +28,10 @@ Status: accepted (2026-09-06)
   without blocking, every frame, into a 64 KiB ring. An unread pipe blocks the child after about 4 KiB. The ring
   is kept as a log, with the token scrubbed, when the backend dies, fails to start or stops answering. The
   backend writes nothing to stderr per request.
+- A backend that the app started ends with the app (amended 2026-12-26, T-326): the supervisor passes
+  `--exit-with-parent <the app's process id>`, and the backend watches that process, also when a launcher such as `uv run`
+  stands between them. Before it ends it keeps the project's unsaved work (ADR 0014 §6). A few methods
+  (`project.close`, `recovery.*`) are for the app's own connection only: a joined one is refused.
 - `protocol/messages.py` (msgspec Structs) is the single source of truth; `tools/gen_protocol_docs.py` renders
   `docs/protocol/ipc.md` and CI fails when it is stale.
 

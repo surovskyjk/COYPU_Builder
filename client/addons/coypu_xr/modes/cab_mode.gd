@@ -1,5 +1,7 @@
 class_name XrCabMode
 extends RefCounted
+## The rides on the train (T-238, T-327): in the driver's seat, and in front of the train ([member front]), where the same rules hold about another point.
+##
 ## The cab ride (T-238, contract 4; ADR 0026 §4 and §8): the XR origin rides the lead car at the cab's eye point, and the head moves freely
 ## from there.
 ##
@@ -12,6 +14,8 @@ extends RefCounted
 ## The seat offset is set only by [method recentre] (also on entering) and by the comfort turns ([method turn]), never per frame: the head
 ## is at the eye point, facing the direction of travel in yaw, right after a recentre, and moves freely from there.
 
+## Whether the user rides in front of the train instead of in the driver's seat.
+var front := false
 var _seat := Transform3D.IDENTITY
 
 
@@ -30,9 +34,10 @@ static func body_transform(trainset: TrainsetNode) -> Transform3D:
 	return XrPointingCollision.world_local(trainset.car(0).body())
 
 
-## The cab's eye point and orientation: the body times the eye offset of the lead car.
-static func eye_transform(trainset: TrainsetNode) -> Transform3D:
-	return body_transform(trainset) * Transform3D(Basis(), CabCamera.eye_offset(trainset.car(0).spec()))
+## The ride's eye point and orientation: the body times the eye offset of the lead car, in its cab or `ahead` of its front.
+static func eye_transform(trainset: TrainsetNode, ahead := false) -> Transform3D:
+	var spec := trainset.car(0).spec()
+	return body_transform(trainset) * Transform3D(Basis(), FrontCamera.front_offset(spec) if ahead else CabCamera.eye_offset(spec))
 
 
 ## Sets the seat offset so that the head, as it is tracked now, is at the eye point and faces the direction of travel (the body's −Z)
@@ -62,7 +67,7 @@ func update(rig: XrRig) -> void:
 	var trainset := rig.subject()
 	if trainset == null or not is_instance_valid(trainset) or trainset.car_count() == 0:
 		return
-	rig.ride(eye_transform(trainset) * _seat)
+	rig.ride(eye_transform(trainset, front) * _seat)
 
 
 ## In the cab, a station jump moves the train: the playback seeks to the first time the lead reaches `station_m`.

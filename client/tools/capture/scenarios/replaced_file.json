@@ -1,0 +1,10 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1600, 900],
+  "ready_timeout_s": 120,
+  "shots": [
+    {"name": "on_save", "camera": "orbit", "time_s": 873.0, "settle_frames": 30, "ui": "visible", "preset": "engineering", "dialog": "replaced_on_save"},
+    {"name": "on_focus", "camera": "orbit", "time_s": 873.0, "settle_frames": 30, "ui": "visible", "preset": "engineering", "dialog": "replaced_on_focus"},
+    {"name": "on_save_sandbox", "camera": "orbit", "time_s": 873.0, "settle_frames": 30, "ui": "visible", "preset": "sandbox", "dialog": "replaced_on_save"}
+  ]
+}

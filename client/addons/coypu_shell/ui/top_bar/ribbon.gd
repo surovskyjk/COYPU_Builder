@@ -69,6 +69,8 @@ const SECTIONS_GROUP := &"sections"
 const SYSTEMS_GROUP := &"systems"
 ## T-282: the cable routes, the cables and their wiring scheme, on the Equip tab before the systems.
 const CABLES_GROUP := &"cables"
+## T-330: the ditches, the pipes and the manholes, on the Model tab after the snap toggles.
+const DRAINAGE_GROUP := &"drainage"
 ## The Junctions tab's groups (T-188): the family picker with Import family…, the five placement tools, and Validate topology.
 const JUNCTION_FAMILY_GROUP := &"junction_family"
 const JUNCTION_TOOLS_GROUP := &"junction_tools"
@@ -83,8 +85,8 @@ const IFC_GROUP := &"ifc"
 const SHEETS_GROUP := &"sheets"
 const GROUP_ORDER: Array[StringName] = [
 	FILE_GROUP, &"import", &"corridor", ALIGNMENT_GROUP, VARIANT_GROUP, STRUCTURES_GROUP, SECTIONS_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP,
-	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP, RUNS_GROUP,
-	OUTPUT_GROUP, SHEETS_GROUP,
+	QUANTITIES_GROUP, MEASURE_GROUP, JUNCTION_FAMILY_GROUP, JUNCTION_TOOLS_GROUP, TOPOLOGY_GROUP, LIBRARY_GROUP, SNAP_GROUP, DRAINAGE_GROUP, CABLES_GROUP, SYSTEMS_GROUP, IFC_GROUP,
+	RUNS_GROUP, OUTPUT_GROUP, SHEETS_GROUP,
 	&"view", &"app",
 ]
 ## The width the family picker's slot keeps (T-188): the Junctions addon fills the slot, so the ribbon is as wide with the picker as
@@ -168,6 +170,7 @@ const CMD_TOPOLOGY_VALIDATE := &"junction.validate_topology"
 const CMD_CAMERA_ORBIT := &"view.camera_orbit"
 const CMD_CAMERA_WAYSIDE := &"view.camera_wayside"
 const CMD_CAMERA_CAB := &"view.camera_cab"
+const CMD_CAMERA_FRONT := &"view.camera_front"
 const CMD_CAMERA_PLAN := &"view.camera_plan"
 const CMD_VIEW_MODE := &"view.mode"
 ## The Look section of the Mode menu (T-234): its two radio items, and the editing-overlays check item after them.
@@ -201,6 +204,7 @@ const CAMERA_COMMANDS := {
 	CMD_CAMERA_ORBIT: CameraManager.Mode.ORBIT,
 	CMD_CAMERA_WAYSIDE: CameraManager.Mode.WAYSIDE,
 	CMD_CAMERA_CAB: CameraManager.Mode.CAB,
+	CMD_CAMERA_FRONT: CameraManager.Mode.FRONT,
 	CMD_CAMERA_PLAN: CameraManager.Mode.PLAN,
 }
 
@@ -208,11 +212,12 @@ const CAMERA_COMMANDS := {
 ## until there is a project, and its tooltip says so.
 const WITHOUT_PROJECT: Array[StringName] = [
 	CMD_FILE_NEW, CMD_FILE_OPEN, CMD_FILE_OPEN_RUN, CMD_FILE_RECENT, CMD_DRAW_DESIGN, CMD_SNAP_TRACK, CMD_SNAP_HEIGHT, CMD_SNAP_ATTACH,
-	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES, CMD_SETTINGS,
+	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_FRONT, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES,
+	CMD_SETTINGS,
 ]
 ## The groups that hold controls instead of commands and need a project, as the commands above do.
 const PROJECT_GROUPS: Array[StringName] = [
-	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, JUNCTION_FAMILY_GROUP,
+	VARIANT_GROUP, CHECKS_GROUP, REVIEW_TOPICS_GROUP, QUANTITIES_GROUP, SYSTEMS_GROUP, CABLES_GROUP, DRAINAGE_GROUP, JUNCTION_FAMILY_GROUP,
 ]
 const NO_PROJECT_ALPHA := 0.5
 
@@ -493,7 +498,7 @@ static func default_commands() -> Array[Dictionary]:
 		},
 		{
 			"id": CMD_CAMERA_ORBIT, "group": &"view", "label": TranslationServer.translate("Orbit"), "short": TranslationServer.translate("Orbit"), "icon": "camera_orbit",
-			# Integration 7: the compact (Sandbox) ribbon shows the three camera toggles as icons, their names in the tooltips, so the Home row
+			# Integration 7: the compact (Sandbox) ribbon shows the camera toggles as icons, their names in the tooltips, so the Home row
 			# keeps inside 1280 px beside the Review tab's header.
 			"action": "camera_mode_orbit", "toggle": true, "icon_only": true,
 			"tip": TranslationServer.translate("Orbit camera: drag to rotate, wheel to zoom, middle-drag to pan."),
@@ -506,7 +511,12 @@ static func default_commands() -> Array[Dictionary]:
 		{
 			"id": CMD_CAMERA_CAB, "group": &"view", "label": TranslationServer.translate("Cab"), "short": TranslationServer.translate("Cab"), "icon": "camera_cab",
 			"action": "camera_mode_cab", "toggle": true, "icon_only": true,
-			"tip": TranslationServer.translate("Cab camera: the driver's view from the lead car."),
+			"tip": TranslationServer.translate("Cab camera: the driver's seat in the lead car. Drag to look around; click the keys on the desk."),
+		},
+		{
+			"id": CMD_CAMERA_FRONT, "group": &"view", "label": TranslationServer.translate("In front"), "short": TranslationServer.translate("In front"), "icon": "camera_front",
+			"action": "camera_mode_front", "toggle": true, "icon_only": true,
+			"tip": TranslationServer.translate("In front of the train: the line ahead with nothing in the way. Drag to look around."),
 		},
 		{
 			"id": CMD_VIEW_MODE, "group": &"view", "label": TranslationServer.translate("Realistic"), "full": TranslationServer.translate("View mode and look"), "short": TranslationServer.translate("Realistic"),
@@ -1345,6 +1355,7 @@ static func group_titles() -> Dictionary:
 		LIBRARY_GROUP: TranslationServer.translate("Library", "ribbon group"), SNAP_GROUP: TranslationServer.translate("Snap"),
 		SYSTEMS_GROUP: TranslationServer.translate("Systems"),
 		CABLES_GROUP: TranslationServer.translate("Cables"),
+		DRAINAGE_GROUP: TranslationServer.translate("Drainage"),
 		IFC_GROUP: TranslationServer.translate("IFC", "ribbon group"),
 		SHEETS_GROUP: TranslationServer.translate("Sheets", "ribbon group"),
 		JUNCTION_FAMILY_GROUP: TranslationServer.translate("Family"), JUNCTION_TOOLS_GROUP: TranslationServer.translate("Place", "ribbon group"),

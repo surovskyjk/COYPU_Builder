@@ -523,7 +523,9 @@ async def test_a_joined_connection_that_never_reads_is_closed_with_1013_and_the_
 
 ALWAYS_ANSWERED = frozenset({"session.hello", "session.ping"})
 # Refused every connection but the app's, by its own rule (T-146, Part B): E_FORBIDDEN for a read one too.
-APP_ONLY = frozenset({"view.capture_result"})
+APP_ONLY = frozenset(
+    {"view.capture_result", "project.close", "recovery.list", "recovery.open", "recovery.delete"}  # T-326
+)
 READ_SCOPE_ALLOWED = frozenset(
     {
         "session.hello",
@@ -534,6 +536,7 @@ READ_SCOPE_ALLOWED = frozenset(
         "context.tiles",
         "basemap.get",
         "project.get",
+        "project.file_state",  # T-342: it reads the project's own file only
         "source.list",
         "source.get",
         "source.changes",
@@ -640,6 +643,9 @@ READ_SCOPE_ALLOWED = frozenset(
         "structure.mesh",
         "cable.list",  # T-282: the cable reads
         "cable.scene",
+        "drainage.list",  # T-330: the drainage reads
+        "drainage.scene",
+        "drainage.preview",
         "pointcloud.list",  # T-314: the point cloud reads; the display tiles are this computer's cache
         "pointcloud.tiles",
         "pointcloud.tile",

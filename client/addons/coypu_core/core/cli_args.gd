@@ -14,13 +14,18 @@ extends RefCounted
 ## is marked idealised when it is imported. `--project` takes a `.coypub` (T-145 B), a `.coypu` run or a `.xml`
 ## LandXML file; [method project_kind] says which one a path is.
 ##
+## `--read-only` (T-343) is a switch: the `.coypub` that `--project` names opens for reading. COYPU Launcher looks for
+## the quoted switch in this file to know that a build has it, so both stay as they are (docs/data-contracts/launcher.md).
+##
 ## `--xr-mock` (T-237) is a switch: the scripted XR interface (`MockXRInterface`) is registered as the primary XR interface at startup,
 ## with its session running, so VR renders without a headset (the GPU proxy of T-240). VR mode itself is Godot's own `--xr-mode on`,
 ## an engine argument before `--`, which this parser never sees.
 ##
 ## `--vr` (T-313) is a switch: the app was started for VR. Whoever passes `--xr-mode on` passes it too, since the engine keeps its own
 ## argument to itself (`OS.get_cmdline_args()` does not list it), and Enter VR has to know whether VR was asked for. `--vr-resume` says that
-## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready.
+## Enter VR restarted the app: it returns to the view it left and enters VR once the headset is ready. `--vr-left` (T-326) says the reverse:
+## the VR software ended, and this normal start takes the project over from the app that was in VR, with its unsaved work and its view.
+## `--vr-left-work` beside it names the recovery copy that work is in, or `none`; without it the backend did not say.
 ##
 ## `--xr-route <route.json>` (T-240) plays a VR route (`coypu/xr_route/1`) once the project is shown, and under `--xr-mock` quits after
 ## writing its log: the GPU stereo proxy of `tools/run_vr_proxy.ps1`.
@@ -28,9 +33,11 @@ extends RefCounted
 const _SWITCHES := {
 	"--attach": "attach",
 	"--profile-idealised": "profile_idealised",
+	"--read-only": "read_only",
 	"--xr-mock": "xr_mock",
 	"--vr": "vr",
 	"--vr-resume": "vr_resume",
+	"--vr-left": "vr_left",
 }
 
 const _FLAGS := {
@@ -39,6 +46,7 @@ const _FLAGS := {
 	"--capture": "capture",
 	"--capture-out": "capture_out",
 	"--xr-route": "xr_route",
+	"--vr-left-work": "vr_left_work",
 }
 
 

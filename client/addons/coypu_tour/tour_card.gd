@@ -78,6 +78,12 @@ func button(id: StringName) -> Button:
 	return _buttons.get(id)
 
 
+## Whether the pointer is on the card.
+func is_pointed_at() -> bool:
+	var under := get_viewport().gui_get_hovered_control()
+	return under != null and (under == self or is_ancestor_of(under))
+
+
 ## The size the card needs for its texts and buttons now.
 func needed_size() -> Vector2:
 	return get_combined_minimum_size().max(Vector2(WIDTH_PX, 0.0))

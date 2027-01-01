@@ -41,7 +41,7 @@ from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.reference_files import CHANGED, OK, LinkContext, Looker, file_key
 from coypu_server.reference_views import absolute_folder, reference_dto, require_sources
-from coypu_server.session import ProjectState, Session, SourceEntry, check_job, report_progress
+from coypu_server.session import ProjectState, Session, SourceEntry, check_job, links_path, report_progress
 
 HandlerResult = tuple[dict[str, Any], dict[str, Any]]
 
@@ -76,7 +76,7 @@ def _store_of(project: ProjectState) -> ProjectStore:
 
 def _context(project: ProjectState) -> Callable[[], LinkContext]:
     """What builds the project's link context on a worker thread."""
-    project_id, path = project.project_id, project.path
+    project_id, path = project.project_id, links_path(project)
     return lambda: reference_files.context_of(project_id, path)
 
 

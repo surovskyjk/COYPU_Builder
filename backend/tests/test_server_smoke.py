@@ -32,7 +32,7 @@ FRAME_TABLE_BLOBS = {
     "segment_index",
 }
 
-RUN_GET_BLOBS = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance"}
+RUN_GET_BLOBS = {"station", "speed", "accel", "f_traction", "f_braking", "f_resistance", "cant_deficiency"}
 
 
 async def _call(

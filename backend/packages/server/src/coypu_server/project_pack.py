@@ -43,7 +43,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import handlers, reference_files, reference_state, reference_steps
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.reference_files import OK, LinkContext, Looker, file_key
-from coypu_server.session import ProjectState, Session, SourceEntry, check_job, report_progress
+from coypu_server.session import ProjectState, Session, SourceEntry, check_job, links_path, report_progress
 
 FOLDER, ZIP, SINGLE = "folder", "zip", "single"
 SUFFIXES = {ZIP: ".zip", SINGLE: coypub.SUFFIX}
@@ -422,7 +422,7 @@ async def handle_project_pack(session: Session, params: dict[str, Any] | None) -
     pack = _Pack(
         project_id=project.project_id,
         name=project.name,
-        project_path=project.path,
+        project_path=links_path(project),
         working=working,
         scratch=working.path.parent,
         sources=tuple(

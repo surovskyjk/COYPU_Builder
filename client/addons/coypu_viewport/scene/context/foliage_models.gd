@@ -42,6 +42,7 @@ varying flat float owner;
 varying flat float kind;
 varying float rise;
 global uniform sampler2D coypu_ground_image : filter_linear_mipmap_anisotropic, repeat_enable;
+#include "res://addons/coypu_viewport/view_looks/drawn_place.gdshaderinc"
 
 const int VIEWS = 4;
 const int COLUMNS = 16;
@@ -55,7 +56,7 @@ void vertex() {
 	vec3 foot = MODEL_MATRIX[3].xyz;
 	float height = length(MODEL_MATRIX[1].xyz);
 	float crown = length(MODEL_MATRIX[0].xyz);
-	float away = distance(foot + vec3(0.0, 0.5 * height, 0.0), MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
+	float away = distance(foot + vec3(0.0, 0.5 * height, 0.0), MAIN_CAM_INV_VIEW_MATRIX[3].xyz) * coypu_metres_per_drawn;
 	bool drawn_far = near_m > 0.0 && away > near_m * (1.0 + JITTER * (2.0 * fract(37.0 * tone + shade) - 1.0));
 	bool square = UV2.x > 0.5;
 	tint = vec3(1.0);

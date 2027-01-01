@@ -127,6 +127,7 @@ jízda z programu COYPU (`.coypu`) nebo trasa LandXML (`.xml`). Všechny tři dr
 | Volba klienta (za `--`) | Význam |
 |---|---|
 | `--project <file>` | Při spuštění otevřít tento soubor `.coypub`, `.coypu` nebo `.xml`. |
+| `--read-only` | Spolu s `--project` a souborem `.coypub`: otevřít projekt jen pro čtení. Nic v něm nelze změnit a ostatní ho mezitím mohou upravovat. **Uložit jako…** vytvoří kopii, kterou upravovat můžete. Volba platí jen pro toto spuštění: projekt otevřený později se otevře k úpravám. |
 | `--attach` | Nespouštět backend; připojit se k backendu, který už na tomto počítači běží. |
 | `--backend-url ws://127.0.0.1:<port>` | Spolu s `--attach`: zvolit backend na tomto portu. Přijímá se pouze místní adresa `127.0.0.1`. |
 | `--profile-idealised` | Označit výškové řešení (niveletu) trasy otevřené volbou `--project` jako idealizované (viz kapitola 3). |
@@ -143,6 +144,7 @@ Do složky `<checkout>` se nic nezapisuje kromě dvou složek, které vytvoří 
 | Co | Windows | Linux |
 |---|---|---|
 | Nastavení klienta (styl rozhraní, vykreslování, meze diagnostiky, seznam naposledy otevřených souborů) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| Seznam naposledy otevřených projektů pro jiné programy, například COYPU Launcher | `%LOCALAPPDATA%\COYPU Builder\recent-projects.json` | `$XDG_DATA_HOME/coypu-builder/recent-projects.json`, výchozí `~/.local/share/coypu-builder/recent-projects.json` |
 | Konfigurace backendu (nepovinná, pouze ke čtení; uvádí povolené zásuvné moduly pro čtení souborů) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, výchozí `~/.config/coypu-builder/config.toml` |
 | Záznam o běžícím backendu (port, proces, token relace) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, jinak `~/.cache/coypu-builder/runtime/` |
 | Mezipaměť stažených online dat, jedna složka na zdroj | `%LOCALAPPDATA%\COYPU Builder\cache\providers\<source id>\` | `~/.cache/coypu-builder/providers/<source id>/` |

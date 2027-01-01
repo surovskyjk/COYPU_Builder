@@ -75,7 +75,8 @@ Zkontrolujte, co okno ukazuje:
 3. Tažením prostředním tlačítkem myši posunete pohled do strany.
 4. Klikněte na **U trati** ve skupině **Zobrazení** nebo stiskněte `2`. Stojíte teď vedle koleje a
    sledujete projíždějící vlak.
-5. Klikněte na **Kabina** nebo stiskněte `3`; uvidíte pohled strojvedoucího z čelního vozidla.
+5. Klikněte na **Kabina** nebo stiskněte `3`; sedíte na místě řidiče čelního vozidla. **Čelo**
+   (`4`) ukáže tutéž trať bez čehokoli ve výhledu.
 6. Klikněte na **Orbit** nebo stiskněte `1` a vrátíte se ke kameře, která se otáčí kolem vlaku.
 
 ## Barevné zobrazení geometrie

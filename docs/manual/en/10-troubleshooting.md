@@ -25,8 +25,10 @@ with `tools\run_dev.ps1`, which prints its path) or in the console from which yo
 | **Backend: failed** | The client gave up. Close the window and start again. If the client cannot find `uv`, its console shows *Backend: could not locate the 'uv' executable*: install `uv` ([chapter 1](01-installation.md)). The client looks for `uv` on the `PATH` and in the winget folders under `%LOCALAPPDATA%\Microsoft\WinGet`. |
 | **Backend: disconnected** | No backend. With `--attach`, start one first (`tools\run_dev.ps1` does it for you). |
 
-The message *The backend restarted, so the project was closed.* (with *Changes since the last save are lost.*
-when there were unsaved changes) means that the backend stopped and was started again; open the project again.
+The message *The backend restarted, so the project was closed.* means that the backend stopped and was started again;
+open the project again. If there were unsaved changes, Builder offers to open them
+([Unsaved changes that were kept](03-projects-and-alignments.md#unsaved-changes-that-were-kept)). Only when they could
+not be kept does it add *Changes since the last save are lost.*
 
 ## Projects and files
 

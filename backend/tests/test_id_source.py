@@ -181,6 +181,10 @@ UUID4_SITES = {
         "the name a damaged settings file is kept under, on this computer alone",
     ),
     "packages/document/src/coypu_document/lock.py": (1, "a staged name for a lock record: a lock token"),
+    "packages/document/src/coypu_document/recovery.py": (
+        3,
+        "folder and temporary file names of the recovery copies on this computer (T-326)",
+    ),
     "packages/document/src/coypu_document/store.py": (
         4,
         "temporary, trash and read folders of the store: never part of a document",

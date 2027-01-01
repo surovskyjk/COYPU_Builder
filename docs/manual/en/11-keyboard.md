@@ -11,6 +11,7 @@ moment one of them holds the keys. The view is the default.
 | **Layers** | F6 | The layer tree and the opacity slider |
 | **Inspector** | F6 | The fields and buttons of the selected object |
 | **Timeline** | F6 | The timeline bar: the transport buttons, the scrub row, the rate and the run picker |
+| **Map** | F6 | The buttons of the map and of its figures, while the map or its button is shown |
 | **Start** | F6 | The buttons of [the start card](02-quick-start.md#the-start-card), while no project is open |
 
 F6 moves the focus to the next region and Shift+F6 to the previous one; the order wraps at both ends. The
@@ -31,10 +32,11 @@ region. Escape returns the focus to the view from any region, and a click on the
 | Ctrl+Left, Ctrl+Right | Goes to the previous or next stop |
 | Home, End | Goes to the start or the end of the run |
 | `[`, `]` | Slows down or speeds up the playback rate |
-| 1, 2, 3 | Orbit, Wayside, Cab camera |
-| F | Follows the train with the camera |
+| 1, 2, 3, 4 | Orbit, Wayside, Cab, In front camera |
+| F | Follows the train with the camera; in the cab and in front of the train, looks ahead again |
 | V | Cycles the view mode (Realistic, Wireframe, X-ray, Diagnostics, Checks) |
 | B | Shows or hides the source boundaries |
+| N | Shows or hides [the map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) |
 | Menu key, Shift+F10 | Opens [the right-click ring](#the-right-click-ring) for the selection |
 
 Delete and Ctrl+Shift+D also work from the Layers region (see below). The arrow keys step the run only in the

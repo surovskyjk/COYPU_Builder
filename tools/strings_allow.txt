@@ -13,6 +13,7 @@ client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd	GeoJSON \(\.geojs
 client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd	Shapefile \(\.shp\)
 # The product name, shown unchanged in the window titles (it is a brand, like a file name).
 client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd	COYPU Builder
+client/addons/coypu_shell/ui/dialogs/replaced_file_dialog.gd	COYPU Builder
 client/addons/coypu_shell/ui/shell/project_files.gd	COYPU Builder
 # Service addresses: an URL is data the backend reads, never text the user reads.
 client/addons/coypu_shell/settings/user_settings.gd	https://overpass-api\.de/api/interpreter

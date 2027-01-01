@@ -112,17 +112,16 @@ func test_the_cab_camera_draws_no_body_of_any_car_of_the_consist() -> void:
 		).is_equal(0)
 
 
-## T-161 G2: the eye is the lead car's spec height (floor 0.6 m + 1.6 m = 2.2 m), even when the Session cache holds no copy of the consist.
+## T-161 G2: the eye is the driver's in the lead car's cab (T-327), even when the Session cache holds no copy of the consist.
 func test_the_cab_eye_stays_at_the_spec_height_after_the_session_cache_is_dropped() -> void:
 	var trainset := _consist([_SPEC_B, _SPEC_A])
 	Session._trainsets.clear()
 	var cab: CabCamera = auto_free(CabCamera.new())
 	cab.bind_subject(trainset, null)
 	cab.activated()
-	assert_float(cab.camera().position.y).append_failure_message(
-		"the eye should sit at the spec's floor height plus 1.6 m, not at rail level after a cache drop"
-	).is_equal_approx(2.2, 1e-6)
-	assert_vector(cab.camera().position).is_equal_approx(CabCamera.eye_offset(_SPEC_B), Vector3(1e-6, 1e-6, 1e-6))
+	assert_float(cab.camera().position.y).append_failure_message("the eye should sit over the floor, not at rail level after a cache drop").is_greater(
+		float(_SPEC_B["floor_height_m"]) + 1.0)
+	assert_vector(cab.camera().position).is_equal_approx(CabCamera.eye_offset(trainset.car(0).spec()), Vector3(1e-6, 1e-6, 1e-6))
 
 
 ## The editing overlays have a layer of their own (T-276): switching them on does not put the lead car's body into the cab view, and switching

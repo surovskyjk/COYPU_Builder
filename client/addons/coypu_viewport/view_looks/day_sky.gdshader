@@ -6,6 +6,8 @@ uniform vec3 zenith_colour : source_color = vec3(0.27, 0.44, 0.68);
 uniform vec3 middle_colour : source_color = vec3(0.45, 0.62, 0.82);
 uniform vec3 horizon_colour : source_color = vec3(0.77, 0.84, 0.89);
 uniform vec3 ground_colour : source_color = vec3(0.52, 0.56, 0.46);
+// How far below the horizon the land ends (T-340): the horizon's colour, which its haze has, reaches down to there.
+uniform float dip = 0.0;
 global uniform sampler2D coypu_ground_image : filter_linear_mipmap_anisotropic, repeat_enable;
 
 void sky() {
@@ -17,6 +19,6 @@ void sky() {
 		float veil = texture(coypu_ground_image, high * vec2(0.055, 0.11)).b + 0.5 * texture(coypu_ground_image, high.yx * vec2(0.21, 0.13)).a;
 		colour = mix(colour, vec3(0.93, 0.95, 0.97), 0.42 * smoothstep(0.78, 1.3, veil) * smoothstep(0.02, 0.25, up));
 	}
-	colour = mix(colour, ground_colour, smoothstep(0.0, -0.12, up));
+	colour = mix(colour, ground_colour, smoothstep(0.0, -0.12, up + dip));
 	COLOR = colour;
 }

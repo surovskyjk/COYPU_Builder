@@ -115,6 +115,8 @@ const REGION_INSPECTOR := &"inspector"
 const REGION_BOTTOM := &"bottom"
 ## The issue list (T-190): a region of its own while it is shown, after the bottom dock.
 const REGION_ISSUES := &"issues"
+const REGION_CORNER := &"map"  # the map's card (T-328)
+const REGION_CORNER_ORDER := 7
 const REGION_START := &"start"  # the start card (T-306): no control to focus, so no stop of F6, while it is hidden
 ## The 3D view as a page of [method show_view_page] (T-221 A).
 const WORLD_PAGE := &"world"
@@ -490,6 +492,12 @@ func _view_indicator_width() -> float:
 	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
+## The window has the focus again: another program may have replaced the project's file meanwhile (T-342).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_inside_tree() and _project_files != null:
+		_project_files.look_at_file()
+
+
 func _process(_delta: float) -> void:
 	if _focus == null:
 		return
@@ -658,7 +666,7 @@ func view_rect() -> Rect2:
 ## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
 ## rectangles (T-183), and so is every other 2D overlay of the view (T-199 item 1, [ViewClearance]). Every dock panel counts, not only the
 ## shell's own: the Cross-section card, the Library and the issue list are floating [DockPanel]s too, and each covers the view when it floats.
-func view_exclusions() -> Array[Rect2]:
+func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var view := _view_container.get_global_rect()
 	var covers: Array[Rect2] = []
@@ -673,7 +681,39 @@ func view_exclusions() -> Array[Rect2]:
 		var over := cover.intersection(view)
 		if over.has_area():
 			rects.append(Rect2(over.position - view.position, over.size))
+	if with_corner_card and _corner_card != null and _corner_card.is_visible_in_tree():
+		var card := _corner_card.get_global_rect().intersection(view)
+		if card.has_area():
+			rects.append(Rect2(card.position - view.position, card.size))
 	return rects
+
+
+# --- T-328 ---
+
+## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`).
+var _corner_card: Control
+
+
+func set_corner_card(card: Control) -> void:
+	_corner_card = card
+	_floating_layer.add_child(card)
+	_floating_layer.move_child(card, 0)  # under every panel that floats
+	_focus.register(REGION_CORNER, card, REGION_CORNER_ORDER)
+	place_corner_card()
+
+
+## Places the corner card anew, after its content or its form has changed.
+func place_corner_card() -> void:
+	if _corner_card == null or _view_container == null:
+		return
+	var free := largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false)).grow(-FLOAT_MARGIN)
+	var wanted: Vector2 = _corner_card.call(&"fit_in", free.size) if _chrome_visible and _world_shown() else Vector2.ZERO
+	_corner_card.visible = wanted != Vector2.ZERO
+	if _corner_card.visible:
+		var corner := _view_container.global_position - _floating_layer.global_position + free.end
+		_set_rect(_corner_card, Rect2((corner - wanted).round(), wanted))
+
+# --- end T-328 ---
 
 
 ## Every [DockPanel] the shell can show: its own panels, the issue list, and any panel another addon floats in the floating layer (the
@@ -697,7 +737,7 @@ func _dock_panels() -> Array[DockPanel]:
 ## covers (T-199 items 1 and 19). A fly-to centres its target there, and a placement card keeps to it.
 func free_view_rect() -> Rect2:
 	var view := view_rect()
-	var blocked := view_exclusions()
+	var blocked := view_exclusions(false)  # the map in the corner (T-328) does not shift what a fly-to frames
 	var windows: Array[Rect2] = []
 	var covered := _change_report.covered_rect()
 	if covered.size != Vector2.ZERO:
@@ -963,6 +1003,7 @@ func use_settings(settings: UserSettings) -> void:
 	_settings = settings
 	if _project_files != null:
 		_project_files.settings = settings
+		_project_files.publish_recent()
 	if _layers_panel != null:
 		_layers_panel.dxf_files().use_settings(settings)
 	apply_preset(_settings.preset_id(), _settings.panel_opacity())
@@ -1328,6 +1369,12 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 		&"unsaved_changes":
 			_project_files.show_prompt_preview()
 			window = _project_files.prompt()
+		&"replaced_on_save":
+			_project_files.show_replaced_preview(true)
+			window = _project_files.replaced_dialog()
+		&"replaced_on_focus":
+			_project_files.show_replaced_preview(false)
+			window = _project_files.replaced_dialog()
 		&"opening":
 			_project_files.show_opening_preview(String(Session.project_state().get("name", tr("Untitled"))))
 			window = _project_files.opening_window()
@@ -2081,6 +2128,7 @@ func _relayout() -> void:
 		_set_rect(_view_container, Rect2(0.0, 0.0, width, height))
 		_place_view_pages(Rect2(0.0, 0.0, width, height))
 		_place_diagnostics_legend(FLOAT_MARGIN, height - FLOAT_MARGIN)
+		place_corner_card()
 		return
 
 	var status_h := _status_bar.get_combined_minimum_size().y
@@ -2146,6 +2194,7 @@ func _relayout() -> void:
 	_set_rect(_view_container, view_rect)
 	_place_view_pages(view_rect)
 	_place_diagnostics_legend(legend_left, legend_bottom)
+	place_corner_card()
 
 
 ## Every page of [method add_view_page] takes the 3D view's rectangle, shown or not, so a page shown later is already in place (T-221 A).
@@ -2600,7 +2649,7 @@ func _on_project_switched_elsewhere() -> void:
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_ribbon.set_project_open(not String(state.get("project_id", "")).is_empty())
-	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)))
+	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)), bool(state.get("read_only", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
 	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):
 		show_message("")

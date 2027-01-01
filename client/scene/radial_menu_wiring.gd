@@ -65,11 +65,11 @@ func _register() -> void:
 	MeasureRadialItems.register(_menu, _main.measure_editor())
 	ReviewRadialItems.register(_menu, _main.review_editor())
 	OutputRadialItems.register(_menu, _main.output_mode())
-	_menu.add_guard(_is_tool_in_progress)
+	_menu.add_guard(is_tool_in_progress)
 
 
 ## Whether a tool takes the pointer now: drawing, dragging, placing, picking or measuring, a camera path, or VR.
-func _is_tool_in_progress() -> bool:
+func is_tool_in_progress() -> bool:
 	var alignment: AlignmentEditor = _main.alignment_editor()
 	var library: LibraryEditor = _main.library_editor()
 	var structures: StructureEditor = _main.structure_editor()

@@ -2,7 +2,7 @@
 
 [Contents](index.md) · [Česky](../cs/04-viewport-and-navigation.md)
 
-This chapter describes the parts of the window, the three cameras, the view modes and the **Settings**
+This chapter describes the parts of the window, the four cameras, the view modes and the **Settings**
 window. The screenshots show the default **Engineering** interface style.
 
 ## The parts of the window
@@ -30,7 +30,7 @@ Click a tab to see its commands. In the Sandbox style the tabs are one menu butt
 | **Construct** | Designs, variants, structures, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
 | **Review** | Checks, review topics, quantities and measuring | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
 | **Junctions** | Placing turnouts and other junctions, and checking the network | [21](21-junctions.md) |
-| **Model** | The library, placing objects, labels and IFC | [18](18-library-and-placement.md), [26](26-ifc.md) |
+| **Model** | The library, placing objects, labels, drainage and IFC | [18](18-library-and-placement.md), [26](26-ifc.md), [42](42-drainage.md) |
 | **Equip** | Systems by rule (platforms, masts, signals, signs and more) and cables | [20](20-systems.md), [37](37-cables.md) |
 | **Animate** | Computing runs, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Drawings** | Sheets, and the model as a DXF | [25](25-drawings.md), [9](09-file-formats.md#the-model-as-a-dxf) |
@@ -45,7 +45,7 @@ The **Home** tab:
 | **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
 | **Import** | **References** | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
 | **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
-| **View** | **Orbit**, **Wayside**, **Cab** | **1**, **2**, **3** | [Cameras](#the-three-cameras) |
+| **View** | **Orbit**, **Wayside**, **Cab**, **In front** | **1**, **2**, **3**, **4** | [Cameras](#the-four-cameras) |
 | **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
 | **View** | **Source boundaries** | **B** | [Chapter 6](06-terrain-and-imagery.md#source-boundaries) |
 | **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
@@ -96,9 +96,9 @@ With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **B
 [chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **Details ▸** opens further rows, such as
 internal identifiers; **Details ▾** closes them again.
 
-## The three cameras
+## The four cameras
 
-Choose the camera with the buttons in the **View** group or with the keys **1**, **2** and **3**. All three
+Choose the camera with the buttons in the **View** group or with the keys **1**, **2**, **3** and **4**. All four
 follow the train of the run; without a run, only **Orbit** is useful.
 
 ### Orbit (1)
@@ -124,10 +124,47 @@ the line.
 
 ### Cab (3)
 
-The driver's view from the leading vehicle: 1.6 m above its floor, near its front end. The view tilts with
-the vehicle, so you see the cant in curves.
+You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams, trolleybuses, buses and service cars
+each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
+you see the cant in curves. Drag with the left button to look around. The mouse wheel leans you
+in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
 
-![The Cab camera: the track ahead, seen from the leading vehicle](../img/04-cab.png)
+![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
+
+**The driver's display** shows the values of the run at the train's place:
+
+- the speed on a dial, with the permitted speed as a mark on its edge;
+- the distance to what comes next: a lower permitted speed, or the next stop;
+- a strip of the 4 km ahead with the gradients, the changes of the permitted speed and the stops;
+- the chainage, the gradient and the time of the run, or the plan's time when an operating plan is played.
+
+The permitted speed is there only when speeds are computed for the design the run was computed for, for the same speed
+category, and nothing has changed since. Otherwise the display says that there is none. The gauges show the tractive and
+braking force, when the run has forces, and the acceleration. The display is an illustration of what a driver
+sees. It is not a certified display, and it is no proof of what a real one would show.
+
+**The keys on the desk** work with a click. Point at a key to read its name and its position; each click moves it on
+by one:
+
+| Key | Positions |
+|---|---|
+| **Headlights** | off, dimmed, full |
+| **Cab light** | off, on |
+| **Wipers** | off, slow, fast |
+| **Sun blind** | up, a little down, half down |
+| **Display** | three steps of brightness |
+
+Builder plays a run that is already computed. The power and brake lever therefore moves with the run and cannot be
+moved by hand, and the emergency brake, the direction switch, the pedal and the radio are there only to be seen. The
+head lamps light the track in the evening; by day you see no difference from the seat. A road vehicle has a steering
+wheel, the driver's display and the keys, but no gauges, radio or list of stops.
+
+### In front (4)
+
+The view from a point 1.5 m in front of the train, 1.6 m above its floor. Nothing of the train is in the picture. Drag
+to look around; **F** looks ahead again.
+
+![The camera in front of the train: the track with nothing in the way](../img/04-front.png)
 
 ## The right-click ring
 
@@ -237,6 +274,47 @@ Select a label to change it in the **Inspector**: its text and second line, its 
 it still shows), its height above the place and its colour. **Delete label** removes it. Every change can be undone.
 A label whose design was deleted is not in the view: the Layers panel lists it under **Labels**, with a warning mark.
 
+## The map and the live figures
+
+A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
+where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
+view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
+figures, because fewer of them need less room. While you draw, place or measure something in the view, the card folds to its
+button and leaves you the whole view; it comes back when the tool ends.
+
+![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
+
+On the map are the tracks and roads, the stops of the run, the bridges and other structures, the train in orange,
+and you in blue with an arrow and a cone in the direction you look. A blue arrow at the map's edge says that your eye is
+outside it, that way. The red tip points north, and the bar at the bottom is the scale. Where the project has
+imagery, it lies under the lines, and whose it is stands at the foot of the card.
+
+| Action | How |
+|---|---|
+| Move the view to a place | click it; near a track you go to the track, and in the cab the train goes there |
+| Zoom in and out | the wheel, or **+** and **−** |
+| Look around on the map | drag it; the button with the ring brings it back to you |
+| Turn the map with the view, or keep north up | the button with the **N** |
+| See the name and the chainage of a stop or a track | rest the pointer on it |
+| Use the map from the keyboard | **F6** to the card and **Tab** to the map: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
+
+The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
+excess, and the next stop with its distance and time. The button with the list chooses which ones show, and adds the
+acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
+
+The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
+those of the nearest place on a track while you look elsewhere. **The train** and **My place** keep to one of them.
+
+- The train's gradient is positive uphill in the direction it runs, and left and right are the driver's. Those of
+  a place are along the increasing chainage.
+- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant
+  base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
+  loaded anew: choose another run and then this one.
+- The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
+  never above the line speed of the design.
+- A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
+  has no permitted one.
+
 ## Settings
 
 Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once, the language
@@ -251,6 +329,7 @@ excepted; **Close** closes the window.
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
+| **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
 | **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
 | **Diagnostics limits** | **Max cant (mm)**, **Min radius (m)** and **Max gradient (‰)** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
@@ -275,6 +354,18 @@ is shown in the **Inspector** ([chapter 3](03-projects-and-alignments.md#looking
 All settings, the camera choice excepted, are kept in the client's settings file (see
 [chapter 1](01-installation.md#where-settings-and-data-live)), not in the project. **Date for rules** and the sun
 time are the project's own: they are kept in it and can be undone.
+
+### The drawing distance
+
+The drawing distance says how far the land, the track and the objects are drawn. At its end the land fades into haze,
+which has the colour of the horizon, so there is no hard edge. In the 3D view the distance counts from the point you
+look at, however far out you zoom; in the cab and in the walk it counts from your eyes. The camera beside the track
+(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole.
+
+A shorter distance loads less land, needs less memory and draws faster; if the view or the headset stutters, try
+**Medium** or **Near** first. Cables, names, trees and buildings, which end sooner than the land, follow the setting.
+It changes only what you see, in pictures and videos too: choose **Far** before you make those. Measuring, checks and
+the exports of data always use the whole project.
 
 ### The Sandbox style
 

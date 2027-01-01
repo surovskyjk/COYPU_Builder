@@ -28,6 +28,7 @@ class ErrorCode(StrEnum):
     READ_ONLY = "E_READ_ONLY"  # the project is open read-only: another process holds its lock (ADR 0014 §3)
     CANCELLED = "E_CANCELLED"  # the request's job was cancelled: `job.cancel`, or its connection closed
     DEADLINE = "E_DEADLINE"  # the request's work ran past its deadline (T-163)
+    FILE_REPLACED = "E_FILE_REPLACED"  # the project's file was replaced on disk since it was read (T-342)
     HISTORY_BLOCKED = "E_HISTORY_BLOCKED"  # a history jump would cross an entry no command made (T-182)
 
 

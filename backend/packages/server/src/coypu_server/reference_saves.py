@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from coypu_document import link_rows, links
+from coypu_document.file_stamp import SaveGuard
 from coypu_document.links import PROJECT_ROOT
 from coypu_document.store import StoredFile
 from coypu_document.working_copy import WorkingCopy
@@ -24,7 +25,7 @@ from coypu_protocol.messages import ErrorCode
 from coypu_server import reference_files, reference_steps
 from coypu_server.message_keys import MESSAGES, refusal
 from coypu_server.reference_files import FileKey, FileState, LinkContext, file_key
-from coypu_server.session import ProjectState
+from coypu_server.session import ProjectState, links_path
 
 log = logging.getLogger(__name__)
 NAMED_AT_MOST = 5  # the files a warning names
@@ -58,6 +59,7 @@ def _publish(
     target: Path,
     saved_at: str,
     held: Mapping[str, FileState],
+    guard: SaveGuard,
     relink: link_rows.Relink | None = None,
 ) -> set[str]:
     """Publishes the project without the bodies of `held`. Each of their files is looked at once more just
@@ -80,6 +82,7 @@ def _publish(
                 loose=set(left),
                 relink=relink,
                 before_replace=still_there if left else None,
+                guard=guard,
             )
             return set(left)
         except _Changed:
@@ -88,15 +91,17 @@ def _publish(
 
 def links_of(project: ProjectState) -> ProjectLinks | None:
     files = tuple(file for entry in project.sources.values() for file in entry.files if file.linked)
-    return ProjectLinks(project.project_id, project.path, files) if files else None
+    return ProjectLinks(project.project_id, links_path(project), files) if files else None
 
 
-def publish(working: WorkingCopy, target: Path, saved_at: str, linked: ProjectLinks) -> Moved:
+def publish(
+    working: WorkingCopy, target: Path, saved_at: str, linked: ProjectLinks, guard: SaveGuard
+) -> Moved:
     """Blocking: the save of a project with links."""
     old = reference_files.context_of(linked.project_id, linked.path)
     held = reference_steps.linked_contents(old, _held(working, linked.files))
     if linked.path is not None and Path(linked.path).parent == target.parent:
-        _shrink(working, held, _publish(working, target, saved_at, held))
+        _shrink(working, held, _publish(working, target, saved_at, held, guard))
         return Moved({}, False)
     new = LinkContext(linked.project_id, target.parent, old.settings)
     change, places, approved = reference_steps.relinker(old, new)
@@ -109,7 +114,7 @@ def publish(working: WorkingCopy, target: Path, saved_at: str, linked: ProjectLi
     except OSError as exc:
         text = exc.strerror or type(exc).__name__
         raise refusal(ErrorCode.INTERNAL, keyed(MESSAGES, "reference.settings_failed", reason=text)) from exc
-    loose = _publish(working, target, saved_at, held, change)
+    loose = _publish(working, target, saved_at, held, guard, change)
     stale = False
     try:
         working.relink(change)

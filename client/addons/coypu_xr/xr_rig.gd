@@ -34,7 +34,11 @@ signal mode_changed(mode: Mode)
 ## The panel's Leave VR was pressed: the session leaves.
 signal leave_requested()
 
-enum Mode { NONE, CAB, WALK, TABLE }
+## FRONT rides in front of the train (T-327).
+enum Mode { NONE, CAB, WALK, TABLE, FRONT }
+
+## The modes that ride on the train, and need a run.
+const RIDES: Array[Mode] = [Mode.CAB, Mode.FRONT]
 
 const LEFT := XrInput.LEFT
 const RIGHT := XrInput.RIGHT
@@ -49,7 +53,8 @@ const NEAR_M := CameraRig.NEAR_M
 const FAR_M := CameraRig.FAR_M
 ## Why a mode cannot be entered (contract 4): a key, as [XrSession]'s reasons are; [method reason_text] gives its sentence.
 const CAB_NO_RUN := "xr.cab_no_run"
-const MODE_NAMES := {Mode.NONE: &"", Mode.CAB: XrPanelUi.CAB, Mode.WALK: XrPanelUi.WALK, Mode.TABLE: XrPanelUi.TABLE}
+const MODE_NAMES := {Mode.NONE: &"", Mode.CAB: XrPanelUi.CAB, Mode.WALK: XrPanelUi.WALK, Mode.TABLE: XrPanelUi.TABLE,
+	Mode.FRONT: XrPanelUi.FRONT}
 ## The panel's timing line is read from the monitor this often, and only while the panel shows.
 const TIMING_REFRESH_S := 0.5
 ## Held this long, the button that opens the panel recentres instead.
@@ -104,6 +109,7 @@ var _measuring := false
 ## The camera the streaming layers read their viewpoint from in the table-top: a camera that never draws, kept at the head mapped into
 ## the world frame.
 var _stream := Camera3D.new()
+var _desk: CabRide
 var _sun: DirectionalLight3D
 var _desktop_focus := PackedFloat64Array()
 var _collision: XrPointingCollision
@@ -136,6 +142,7 @@ var _resume := {}  # where a VR the runtime ended goes on ([method keep_place])
 var _welcome := false
 var _places := Callable()
 var _line := Callable()
+var _map_jump := XrMapJump.new()  # T-328
 
 
 func _init() -> void:
@@ -171,6 +178,7 @@ func _init() -> void:
 	_stream.top_level = true
 	_stream.current = false
 	add_child(_stream)
+	add_child(_table_mode.sides())
 	_wire_panel()
 
 
@@ -341,7 +349,7 @@ func bind_subject(trainset: TrainsetNode, playback: PlaybackController, table: A
 	_subject = trainset
 	_playback = playback
 	_table = table
-	if mode == Mode.CAB and not XrCabMode.available(_playback, _subject):
+	if is_riding() and not XrCabMode.available(_playback, _subject):
 		set_mode(Mode.NONE)
 	refresh_places()
 	_refresh_panel()
@@ -364,7 +372,7 @@ func table() -> AlignmentTable:
 
 ## Why `wanted` cannot be entered now, as a key, or "" when it can. The cab needs a bound run ([constant CAB_NO_RUN]).
 func mode_refusal(wanted: Mode) -> String:
-	if wanted == Mode.CAB and not XrCabMode.available(_playback, _subject):
+	if wanted in RIDES and not XrCabMode.available(_playback, _subject):
 		return CAB_NO_RUN
 	return ""
 
@@ -395,20 +403,22 @@ func set_mode(wanted: Mode) -> bool:
 	# Only the body's bit changes: the look's overlay bit is the look's (ViewLook.set_camera_overlays).
 	_camera.cull_mask = _camera.cull_mask & ~Car.BODY_LAYER if wanted == Mode.CAB else _camera.cull_mask | Car.BODY_LAYER
 	match wanted:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
+			_cab.front = wanted == Mode.FRONT
 			_cab.enter(self)
 		Mode.WALK:
 			_walk.enter(self, before)
 		Mode.TABLE:
 			_table_mode.enter(self, focus, _sun)
 		Mode.NONE:
-			if before == Mode.CAB:
+			if before in RIDES:
 				place_at(_anchor, _yaw_of_basis())
 	if wanted != Mode.TABLE:
 		set_marker_scale(1.0)
 	_comfort.reset_motion()
 	_labels.restart()
 	refresh_places()
+	_panel.ui().set_choices(choice_texts())  # the drawing distance is the new mode's
 	_refresh_panel()
 	mode_changed.emit(mode)
 	return true
@@ -424,7 +434,7 @@ func table_focus(from_mode: Mode) -> PackedFloat64Array:
 
 
 ## The one way back from a lost or odd position (T-313, contract 5), in every mode:
-## - in the cab the head goes back to the eye point, facing the direction of travel (T-238, contract 4);
+## - in the cab, and in front of the train, the head goes back to the eye point, facing the direction of travel (T-238, contract 4);
 ## - in the walk the user stands on the ground under them, or where they last stood when there is none;
 ## - on the table-top the table stands before the user again;
 ## - in no mode the user is back where VR was entered.
@@ -432,7 +442,7 @@ func table_focus(from_mode: Mode) -> PackedFloat64Array:
 func recentre() -> void:
 	_measure_lift()
 	match mode:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
 			_cab.recentre(self)
 		Mode.WALK:
 			_recentre_walk()
@@ -441,6 +451,7 @@ func recentre() -> void:
 		Mode.NONE:
 			if _entry_anchor.size() == 3:
 				_return_to_entry()
+				stand_on_ground()
 	if _panel.is_placed():
 		_panel.place_in_room(_camera.transform, XrWristPanel.WELCOME_M if _guide.is_open() else XrWristPanel.ROOM_M)
 	_tour.on_recentred(self)
@@ -477,6 +488,25 @@ func _recentre_walk() -> void:
 		_walk.teleport_to(self, spot)
 
 
+## Puts the user's feet on the ground under them when it is not where they stand: the tour's made-up ground came or went.
+func stand_on_ground() -> void:
+	if mode != Mode.NONE and mode != Mode.WALK:
+		return
+	var head := head_position64()
+	var floor_y := _anchor[1] - _lift
+	# From the eyes down: a bridge or a roof overhead is not the ground.
+	var under := cast(Origin.local(head[0], maxf(head[1], floor_y + 1.0), head[2]), Origin.local(head[0], floor_y - XrWalkMode.PROBE_UP_M, head[2]))
+	if under.is_empty():
+		return
+	var ground := Origin.render_to_base(under["position"])[1]
+	if absf(ground - floor_y) < 0.02:
+		return
+	if mode == Mode.WALK:
+		_walk.teleport_to(self, PackedFloat64Array([head[0], ground, head[2]]))
+	else:
+		place_at(PackedFloat64Array([_anchor[0], ground + _lift, _anchor[2]]), _yaw)
+
+
 func _return_to_entry() -> void:
 	var head := _camera.transform
 	var forward := -head.basis.z
@@ -492,7 +522,7 @@ func station_jump(station_m: float) -> void:
 	if mode == Mode.NONE and line != null and line.row_count() >= 2:
 		set_mode(Mode.WALK)
 	match mode:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
 			_cab.station_jump(self, station_m)
 		Mode.WALK:
 			_walk.station_jump(self, station_m)
@@ -574,7 +604,7 @@ func turn_about_head(angle_rad: float) -> void:
 	if mode == Mode.TABLE:
 		_table_mode.turn(self, angle_rad)
 		return
-	if mode == Mode.CAB:
+	if is_riding():
 		var riding := _anchor.duplicate()
 		_cab.turn(self, angle_rad)
 		_cab.update(self)
@@ -622,25 +652,28 @@ func advance(delta: float) -> void:
 	_update_buttons(delta)
 	_panel.update(_input, _camera.transform)
 	match mode:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
 			_cab.update(self)
 		Mode.WALK:
 			_walk.update(self, _input, delta)
 		Mode.TABLE:
 			_table_mode.update(self, _input)
+			_table_mode.level(self, delta)
 	_comfort.update(self, _input, delta)
 	var trigger := &"trigger_click"
-	var reach := _table_mode.pointer_reach(self) if mode == Mode.TABLE else XrPointer.MAX_M
 	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
 	_pointer.visible = XrInput.has_pose(_input.pointing) and not (mode == Mode.WALK and _walk.is_aiming())
 	var aim := _input.pose(_input.pointing, &"aim")
 	var pulled := _input.pressed(_input.pointing, trigger)
-	_pointer.update(aim, tracking_to_world(), _surface_before(aim, pulled), pulled, reach)
+	var span := _table_mode.pointer_span(self, aim) if mode == Mode.TABLE else Vector2(0.0, XrPointer.MAX_M)
+	_pointer.update(aim, tracking_to_world(), _surface_before(aim, pulled), pulled, span.y, span.x)
+	_work_desk(pulled)
 	if _measuring and not _guide.is_open() and not _tour.holds_trigger() and not _pointer.on_panel() and _input.just_pressed(_input.pointing, trigger):
 		measure().press(_pointer.hit())
 		buzz(_input.pointing, BUZZ_PRESS)
 	_guide.update(self, delta)
 	_tour.update(self, delta)
+	_map_jump.update(self, delta)
 	_update_hands(delta)
 	_refresh_panel()
 	_since_timing += delta
@@ -651,6 +684,35 @@ func advance(delta: float) -> void:
 		_table_mode.apply(self)
 	if mode == Mode.TABLE:
 		_table_mode.refresh_shown(self, delta)
+
+
+## Whether the user rides on the train, in its cab or in front of it.
+func is_riding() -> bool:
+	return mode in RIDES
+
+
+## The keys of the driver's desk (T-327), which the ray points at and the trigger presses.
+func set_desk(desk: CabRide) -> void:
+	_desk = desk
+
+
+## The desk under the ray, unless a panel is before it: the key is marked, and the trigger presses it.
+func _work_desk(pulled: bool) -> void:
+	if _desk == null or mode != Mode.CAB or not _pointer.visible:
+		return
+	var from := _pointer.global_position
+	var along := -_pointer.global_basis.z.normalized()
+	var was := _desk.pointed()
+	var found := _desk.hit_on(from, along) if not _pointer.on_panel() else {}
+	if found.is_empty():
+		_desk.point_at_nothing()
+		return
+	_pointer.end_at(float(found["distance"]), pulled)
+	_desk.point(from, along)
+	if _desk.pointed() != was:
+		buzz(_input.pointing, BUZZ_HOVER)
+	if _input.just_pressed(_input.pointing, &"trigger_click") and _desk.press(from, along):
+		buzz(_input.pointing, BUZZ_PRESS)
 
 
 ## The panel or the tour's card, whichever the ray from `aim` meets first; the other one learns that the ray is not on it.
@@ -680,7 +742,7 @@ func _update_buttons(delta: float) -> void:
 		_hold_done = false
 	if _input.just_pressed(_input.holding, &"ax_button"):
 		_toggle_labels()
-	if mode == Mode.CAB and _input.just_pressed(_input.pointing, &"ax_button"):
+	if is_riding() and _input.just_pressed(_input.pointing, &"ax_button"):
 		_transport(&"toggle")
 
 
@@ -699,6 +761,7 @@ func _update_hands(delta: float) -> void:
 	for side: StringName in _models:
 		var model: XrHandModel = _models[side]
 		model.replaced = _runtime_models.draws(side)
+		model.places = _runtime_models.places(side) if model.replaced else {}
 		model.update(_input, delta)
 		var grip := _input.pose(side, &"grip").origin
 		var before_panel := _panel.is_behind(_camera.position, grip) or _tour.card().is_behind(_camera.position, grip)
@@ -746,7 +809,7 @@ func _wire_panel() -> void:
 	ui.slower_pressed.connect(_transport.bind(&"slower"))
 	ui.faster_pressed.connect(_transport.bind(&"faster"))
 	ui.station_entered.connect(func(station_m: float) -> void:
-		if mode == Mode.CAB:
+		if is_riding():
 			_sent_to = station_m
 			_count(SENT)
 		station_jump(station_m))
@@ -811,6 +874,8 @@ func _on_viewpoint(viewpoint: StringName) -> void:
 	match viewpoint:
 		XrPanelUi.CAB:
 			set_mode(Mode.CAB)
+		XrPanelUi.FRONT:
+			set_mode(Mode.FRONT)
 		XrPanelUi.WALK:
 			set_mode(Mode.WALK)
 		XrPanelUi.TABLE:
@@ -861,6 +926,8 @@ func apply_settings() -> void:
 		_labels.text_scale = _settings.xr_text_scale()
 		_panel.set_text_scale(_settings.xr_text_scale())
 		_tour.card().set_text_scale(_settings.xr_text_scale())
+		_table_mode.set_choices(self, float(_settings.table_closest()), _settings.xr_flag(&"table_edge"))
+		_panel.ui().set_closest_scale(_settings.table_closest())
 		if _settings.xr_flag(&"seated") != _seated:
 			_seated = not _seated
 			if active:
@@ -879,7 +946,25 @@ func choice_texts() -> Dictionary:
 		XrPanelUi.POSTURE: tr("Posture: sitting") if is_seated() else tr("Posture: standing"),
 		XrPanelUi.TEXT_SIZE: sizes[text_scale()],
 		XrPanelUi.LABELS: tr("Button labels: always") if _labels.always else tr("Button labels: at first"),
+		XrPanelUi.DISTANCE: _distance_text(),
+		XrPanelUi.CLOSEST: tr("Closest scale: %s") % XrPanelUi.scale_text(_table_mode.closest),
+		XrPanelUi.EDGE: tr("Cut at the table's edge: on") if _table_mode.edge else tr("Cut at the table's edge: off"),
 	}
+
+
+## The mode whose drawing distance the panel's button changes (T-340): before a mode is chosen the walk's, which VR has then.
+func distance_mode() -> StringName:
+	match mode:
+		Mode.CAB:
+			return DrawDistance.CAB
+		Mode.TABLE:
+			return DrawDistance.TABLE
+	return DrawDistance.WALK
+
+
+func _distance_text() -> String:
+	var metres := _settings.draw_distance_m(distance_mode()) if _settings != null else int(DrawDistance.DEFAULTS[distance_mode()])
+	return tr("Drawing distance: %s km") % Fmt.number(metres / 1000.0, -1)
 
 
 ## The next value of `choice`, one of [constant XrPanelUi.CHOICES]: what its button does.
@@ -913,6 +998,13 @@ func _on_choice(choice: StringName) -> void:
 			_settings.set_xr_text_scale(sizes[(sizes.find(_settings.xr_text_scale()) + 1) % sizes.size()])
 		XrPanelUi.LABELS:
 			_settings.set_xr_flag(&"labels", not _settings.xr_flag(&"labels"))
+		XrPanelUi.DISTANCE:
+			_settings.set_draw_distance_m(distance_mode(), DrawDistance.next_preset(_settings.draw_distance_m(distance_mode())))
+		XrPanelUi.CLOSEST:
+			var scales := UserSettings.TABLE_CLOSEST_CHOICES
+			_settings.set_table_closest(scales[(scales.find(_settings.table_closest()) + 1) % scales.size()])
+		XrPanelUi.EDGE:
+			_settings.set_xr_flag(&"table_edge", not _settings.xr_flag(&"table_edge"))
 	_settings.save()
 
 
@@ -1050,7 +1142,7 @@ func _settle_in() -> void:
 		Mode.NONE:
 			if untouched or _was_off:
 				_return_to_entry()
-		Mode.CAB when _was_off:
+		Mode.CAB, Mode.FRONT when _was_off:
 			_cab.recentre(self)
 		Mode.WALK when _was_off:
 			_recentre_walk()
@@ -1078,7 +1170,7 @@ func keep_place() -> Dictionary:
 	if mode == Mode.TABLE:
 		kept["spot"] = _table_mode.focus()
 		kept["denominator"] = _table_mode.denominator()
-	elif mode == Mode.CAB:
+	elif is_riding():
 		kept["spot"][1] = XrWalkMode.ground_below(self, head, head[1] - STANDING_EYE_M)
 	return kept
 
@@ -1130,6 +1222,27 @@ func set_places(source: Callable, line := Callable()) -> void:
 	_places = source
 	_line = line
 	refresh_places()
+
+
+## The map and the figures of the panel (T-328): what they show, and a point on the map takes the user there.
+func set_navigation(navigation: Navigation) -> void:
+	_map_jump.setup(navigation.model)
+	_panel.ui().map_page().set_navigation(navigation)
+	_panel.ui().map_page().place_chosen.connect(func(at: Vector2, reach_m: float) -> void: _map_jump.go_to(self, at, reach_m))
+
+
+func map_jump() -> XrMapJump:
+	return _map_jump
+
+
+## The user's place for the map: the head, and at the table the model's middle with the head seen from the model.
+func nav_place() -> NavPlace:
+	var place := NavPlace.new()
+	place.eye = head_position64()
+	place.about = _table_mode.focus() if mode == Mode.TABLE else place.eye
+	place.yaw = head_yaw()
+	place.rides = mode in RIDES and _playback != null and is_instance_valid(_playback) and _playback.is_bound()
+	return place
 
 
 func refresh_places() -> void:

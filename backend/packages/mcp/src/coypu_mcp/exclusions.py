@@ -34,11 +34,17 @@ EXCLUDED: Final[Mapping[str, str]] = {
     # stability internal: the app's halves of the view capture and of a snapshot upload
     "view.capture_result": INTERNAL,
     "review.attach_snapshot": INTERNAL,
+    # the end of the app's project, and the copies of its unsaved work (T-326)
+    "project.close": INTERNAL,
+    "recovery.list": INTERNAL,
+    "recovery.open": INTERNAL,
+    "recovery.delete": INTERNAL,
     # the ghosts the app draws while a handle is dragged or the pointer moves; the command itself checks and
     # refuses with the same key, and its undo is one step
     "design.preview": CLIENT_EVENT,
     "object.preview": CLIENT_EVENT,
     "structure.preview": CLIENT_EVENT,
+    "drainage.preview": CLIENT_EVENT,
     "junction.preview": CLIENT_EVENT,
     "generator.preview": CLIENT_EVENT,
     "assembly.preview": CLIENT_EVENT,
@@ -66,6 +72,7 @@ EXCLUDED: Final[Mapping[str, str]] = {
     "object.instances": BINARY_DISPLAY,
     "structure.mesh": BINARY_DISPLAY,
     "cable.scene": BINARY_DISPLAY,
+    "drainage.scene": BINARY_DISPLAY,
     "junction.mesh": BINARY_DISPLAY,
     "generator.mesh": BINARY_DISPLAY,
     "drawing.compose": BINARY_DISPLAY,

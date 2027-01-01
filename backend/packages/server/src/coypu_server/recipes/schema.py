@@ -62,6 +62,10 @@ RECIPE_EXCLUDED: Final[Mapping[str, str]] = {
     "project.new": "the recipe's `project` header makes the project",
     "project.open": "the runner opens the project it builds, and a recipe does not open another",
     "project.save": "a file write: the runner saves the project it builds",
+    "project.close": "session control: the app ends its project, and the runner its own",  # T-326
+    "recovery.list": "session control: the app's own copies of unsaved work",  # T-326
+    "recovery.open": "session control: the app's own copies of unsaved work",  # T-326
+    "recovery.delete": "a file write: the app's own copies of unsaved work",  # T-326
     "alignment.envelope": "a file write: an export, named under `exports`",
     "design.export_landxml": "a file write: an export, named under `exports`",
     "design.export_csv": "a file write: an export, named under `exports`",

@@ -112,7 +112,10 @@ SUMMARY_OVERRIDES: Final[Mapping[str, str]] = {
         "Replace the assistant's private working project with an empty one. It never changes the project "
         "open in the app or a file of yours."
     ),
-    "project.save": "Save the open project to a .coypub file: its own file, or a new path given as absolute.",
+    "project.save": (
+        "Save the open project to a .coypub file: its own file, or a new path given as absolute. A file that "
+        "another program replaced meanwhile is not overwritten: ask the user before you pass `overwrite`."
+    ),
     "import.run": (
         "Import terrain, imagery or other data files, or an online provider's data, as a project source."
     ),

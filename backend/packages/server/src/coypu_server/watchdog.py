@@ -6,8 +6,10 @@ If the handle cannot be opened, it falls back to `pid_alive`, which uses `OpenPr
 `GetExitCodeProcess`.
 
 On POSIX `os.kill(pid, 0)` also succeeds for a zombie parent that has not been reaped yet, so the watchdog
-also checks `os.getppid()`. The backend is the parent's direct child, so a changed parent is an exact sign of
-its death: the kernel re-parents the children when the parent exits, before it becomes a zombie.
+also checks `os.getppid()`. When the backend is the parent's direct child, a changed parent is an exact sign
+of its death: the kernel re-parents the children when the parent exits, before it becomes a zombie. The app
+starts its backend through `uv run`, which stays between the two (T-326). The backend then compares when the
+watched process started, which also tells a number given to another process, and reads whether it is a zombie.
 
 An exception inside the watchdog is logged once and stops the backend: a dead watchdog must not fail silently.
 """
@@ -19,9 +21,10 @@ import logging
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Protocol
 
-from coypu_protocol.discovery import pid_alive
+from coypu_protocol.discovery import pid_alive, process_started
 
 log = logging.getLogger("coypu_builder.watchdog")
 
@@ -47,6 +50,15 @@ def windows_parent_gone(*, has_handle: bool, signalled: bool, alive: bool) -> bo
     return not alive
 
 
+def is_zombie(pid: int) -> bool:
+    """Whether a POSIX process has ended and only waits to be collected. False where there is no `/proc`."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[-1].split()[:1] == ["Z"]
+
+
 class _Watch(Protocol):
     def gone(self) -> bool: ...
 
@@ -57,12 +69,15 @@ class _PosixWatch:
     def __init__(self, parent_pid: int, direct_child: bool) -> None:
         self._parent = parent_pid
         self._direct_child = direct_child
+        self._started = process_started(parent_pid)
 
     def gone(self) -> bool:
         return posix_parent_gone(
             self._parent,
             direct_child=self._direct_child,
-            alive=pid_alive(self._parent),
+            alive=pid_alive(self._parent)
+            and process_started(self._parent) == self._started
+            and not is_zombie(self._parent),
             ppid_now=os.getppid(),
         )
 
@@ -129,10 +144,12 @@ async def watch_parent(
     on_gone: Callable[[], None],
     *,
     interval_s: float = PARENT_POLL_S,
-    direct_child: bool = True,
+    direct_child: bool | None = None,
 ) -> None:
-    """Call `on_gone` once `parent_pid` is gone, or once the watchdog itself fails. `direct_child` is False
-    only for a watcher that is not the parent's child (tests): a backend is its starter's direct child."""
+    """Call `on_gone` once `parent_pid` is gone, or once the watchdog itself fails. `direct_child` says if
+    this process was started by `parent_pid` itself; left out, that is so when it is the parent now."""
+    if direct_child is None:
+        direct_child = sys.platform != "win32" and os.getppid() == parent_pid
     watch: _Watch | None = None
     try:
         watch = _open_watch(parent_pid, direct_child)

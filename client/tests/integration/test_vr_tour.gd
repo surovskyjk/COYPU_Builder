@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## The tour of VR, live (T-325, acceptance 1): the chapters on the track, on the ride and at the rails, taken from start to end by the
 ## scripted hands of a [TourUser] on the Kralupy fixture, right-handed and left-handed: its line, its track's own meshes under the ray, its
-## run and stops, flat synthetic ground beside the track, and `Origin.auto_shift` on. Then the model of that line on the table.
+## run and stops, flat synthetic ground beside the track or the made-up ground of the tour, and `Origin.auto_shift` on. Then the model of that line on the table.
 
 const Chapter := XrTourChapters.Chapter
 const Step := XrTourChapters.Step
@@ -27,6 +27,7 @@ var _session: XrSession
 var _settings: UserSettings
 var _user: TourUser
 var _tiles: Array = []
+var _made_up := false  # the project has no ground, and the tour lays its own (T-326)
 
 
 func before() -> void:
@@ -117,7 +118,7 @@ func after_test() -> void:
 	MockXRInterface.unregister()
 
 
-func _enter(left_handed: bool) -> bool:
+func _enter(left_handed: bool, made_up := false) -> bool:
 	if _playback == null:
 		fail("the scene was not loaded")
 		return false
@@ -127,6 +128,8 @@ func _enter(left_handed: bool) -> bool:
 	_user.look(0.0, 0.0)
 	assert_bool(_session.enter()).is_true()
 	_session.rig().set_process(false)
+	_made_up = made_up
+	_collision.set_level_ground(_session.pointing().level_ground() if made_up else null)
 	for station: float in [_FROM_M, _FROM_M + 200.0, _playback.lead_station(), _playback.lead_station() + 200.0]:
 		_lay_ground(station)
 	_session.rig().station_jump(_FROM_M)
@@ -162,11 +165,11 @@ func _done(step: Step) -> void:
 
 ## The user is `below` the track beside it, on the ground.
 func _stands_on_the_ground(station: float) -> void:
-	assert_float(_session.rig().anchor()[1]).is_equal_approx(_table.position64_at(station)[1] - _GROUND_BELOW_M, 0.05)
+	assert_float(_session.rig().anchor()[1]).is_equal_approx(_table.position64_at(station)[1] - (XrLevelGround.BESIDE_BELOW_M if _made_up else _GROUND_BELOW_M), 0.05)
 
 
-func test_the_first_three_chapters(left: bool, test_parameters := [[false], [true]]) -> void:
-	if not _enter(left):
+func test_the_first_three_chapters(left: bool, made_up: bool, test_parameters := [[false, false], [true, false], [false, true]]) -> void:
+	if not _enter(left, made_up):
 		return
 	var rig := _session.rig()
 	_tour().start(rig, Chapter.TRACK)
@@ -320,6 +323,8 @@ func _drag(both: bool) -> void:
 
 
 func _lay_ground(station: float) -> void:
+	if _made_up:
+		return
 	var at := _table.position64_at(station)
 	var half := _TILE_EDGE_M * 0.5
 	var heights := PackedFloat32Array()

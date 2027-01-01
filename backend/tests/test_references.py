@@ -461,8 +461,8 @@ async def test_a_link_that_goes_away_right_after_the_rename_keeps_its_bytes_in_t
     await wire.ok("reference.set_storage", {"source_id": source, "storage": "linked"})
     real = coypub.replace_file
 
-    def replaced(temporary, path):
-        real(temporary, path)
+    def replaced(temporary, path, before_try=None):
+        real(temporary, path, before_try)
         (tmp_path / "p_files" / "ground.las").unlink()
 
     monkeypatch.setattr(coypub, "replace_file", replaced)

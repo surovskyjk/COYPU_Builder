@@ -244,7 +244,7 @@ func project_info() -> Dictionary:
 	return _project_info.duplicate(true)
 
 
-## The project's state: `project_id`, `name`, `path` (null until the project is saved) and `dirty`.
+## The project's state: `project_id`, `name`, `path` (null until the project is saved), `dirty` and `read_only`.
 func project_state() -> Dictionary:
 	return _project_state.duplicate()
 
@@ -262,6 +262,9 @@ func set_project_state(state: Dictionary) -> void:
 		"path": state.get("path"),
 		"dirty": bool(state.get("dirty", false)),
 	}
+	# A `project.state` event does not say it: it holds until the project or its file changes (T-343).
+	var same: bool = next["project_id"] == _project_state.get("project_id") and next["path"] == _project_state.get("path")
+	next["read_only"] = bool(state.get("read_only", same and bool(_project_state.get("read_only", false))))
 	if next == _project_state:
 		return
 	_project_state = next
@@ -1085,12 +1088,16 @@ func _on_base_point_changed(_easting: float, _northing: float, _height: float) -
 	_track_mesh_chunk_lists.clear()
 
 
-## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), and its ground
+## Drops what the cache keeps of one entity: its alignment, run and track-mesh tables, its trainset (T-166 B1), the tables of the runs on
+## it, whose cant deficiency is that of its curves and cant (T-328), and its ground
 ## profiles (T-175: a VPI edit changes a design's rail heights without changing its summary, so nothing else would drop them).
 func _drop_entity_caches(entity_id: String) -> void:
 	if _alignment_tables.erase(entity_id) or not _table_requests.is_empty():
 		_table_changes[entity_id] = int(_table_changes.get(entity_id, 0)) + 1
 	_run_tables.erase(entity_id)
+	for summary in _runs:
+		if summary.get("alignment_id") == entity_id:
+			_run_tables.erase(summary.get("run_id"))
 	_trainsets.erase(entity_id)
 	_track_mesh_pages.erase(entity_id)
 	_track_mesh_chunk_lists.erase(entity_id)

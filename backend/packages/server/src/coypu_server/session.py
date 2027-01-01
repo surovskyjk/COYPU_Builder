@@ -20,6 +20,7 @@ from coypu_document.definitions import DefinitionRecord
 from coypu_document.design_codec import Continues, Generated, RegionRecord, design_key
 from coypu_document.design_tables import DesignRow
 from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
+from coypu_document.file_stamp import FileStamp
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
 from coypu_document.store import ProjectStore, StoredFile
@@ -583,6 +584,10 @@ class ProjectState:
     )  # T-195
     # The newest ghost `measure.points` sequence number and its lock (T-202), as a structure preview's
     measure_preview: StructurePreviewState = field(default_factory=StructurePreviewState, repr=False)
+    # The newest `drainage.preview` sequence number and its lock, and what the drainage reads of each current
+    # corridor, by design id (T-330)
+    drainage_preview: StructurePreviewState = field(default_factory=StructurePreviewState, repr=False)
+    drainage_corridors: dict[str, Any] = field(default_factory=dict, repr=False)
     # The rule packs and the notes on issues (T-189, ADR 0021): saved as context rows.
     rules: coypub.RulesSetting = field(default_factory=coypub.RulesSetting)
     issue_notes: dict[str, coypub.IssueNote] = field(default_factory=dict)
@@ -612,6 +617,12 @@ class ProjectState:
     # position is clean, while the revision still counts every step (T-166 B1). None when a re-read changed
     # the project: it is unsaved until it is saved.
     saved_position: tuple[int, int] | None = (0, 0)
+    # The file at `path` as the session read or wrote it last (T-342): a save replaces no other unasked.
+    file_stamp: FileStamp | None = None
+    recovered: bool = False  # opened from a recovery copy and not saved since: unsaved work (T-326)
+    # The user's file whose folder the links start from while the project has no `path`: a recovery copy whose
+    # own file is not written any more (T-326).
+    links_from: str | None = None
     cursor_revision: int = 0
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).
@@ -757,6 +768,11 @@ class ProjectState:
         if self.imagery.fingerprint != fingerprint:
             self.imagery = ImageryCache(fingerprint=fingerprint)
         return self.imagery
+
+
+def links_path(project: ProjectState) -> str | None:
+    """The file whose folder the project's links start from (T-312)."""
+    return project.links_from if project.path is None else project.path
 
 
 @dataclass(eq=False)

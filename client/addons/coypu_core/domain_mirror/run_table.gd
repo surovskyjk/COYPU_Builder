@@ -5,7 +5,7 @@ extends RefCounted
 ## search — `t = i * dt` reconstructs the row index directly. Force blobs
 ## (`f_traction`/`f_braking`/`f_resistance`) are omitted from the wire entirely, never zero-filled, when
 ## the source run carries none; [method has_forces] reports that, and [method traction_at] returns `0.0`
-## rather than faking a value when it does.
+## rather than faking a value when it does. `cant_deficiency` is omitted the same way when the backend holds no track for the run (T-328).
 ##
 ## Pinned to `shared/golden/run_table.json` by `client/tests/unit/test_run_table.gd`.
 
@@ -26,10 +26,13 @@ var _accel: PackedFloat32Array
 var _traction: PackedFloat32Array
 var _braking: PackedFloat32Array
 var _resistance: PackedFloat32Array
+var _deficiency: PackedFloat32Array
 var _has_forces := false
 ## Where the run lies on the clock (T-295): it starts at `_start` of a clock `_span` long. An unshifted run is its own clock.
 var _start := 0.0
 var _span := -1.0
+var _top_speed := -1.0
+var _top_force := -1.0
 
 
 static func from_envelope(envelope: IpcEnvelope) -> RunTable:
@@ -51,6 +54,7 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 	table._braking = envelope.blobs.get("f_braking", PackedFloat32Array())
 	table._resistance = envelope.blobs.get("f_resistance", PackedFloat32Array())
 	table._has_forces = envelope.blobs.has("f_traction")
+	table._deficiency = envelope.blobs.get("cant_deficiency", PackedFloat32Array())
 	return table
 
 
@@ -60,7 +64,7 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 func shifted(start_s: float, span_s: float) -> RunTable:
 	var out := RunTable.new()
 	for field: String in ["_run_id", "_dt", "_duration", "_row_count", "_direction", "_stops", "_station", "_speed", "_accel", "_traction",
-			"_braking", "_resistance", "_has_forces"]:
+			"_braking", "_resistance", "_deficiency", "_has_forces"]:
 		out.set(field, get(field))
 	out._start = _start + start_s
 	out._span = maxf(span_s, out._start + _duration)
@@ -125,6 +129,14 @@ func speed_at(t: float) -> float:
 
 func accel_at(t: float) -> float:
 	return _sample(_accel, t) if not is_shifted() or is_under_way(t) else 0.0
+
+
+## The cant deficiency in mm at `t`, negative for an excess (T-328): the backend's column. NAN without one, and before and after a
+## [method shifted] run.
+func cant_deficiency_at(t: float) -> float:
+	if _deficiency.is_empty() or is_shifted() and not is_under_way(t):
+		return NAN
+	return _sample(_deficiency, t)
 
 
 ## The first time at which the lead station reaches `s` (T-141), interpolated between the two rows that bracket it. For
@@ -209,6 +221,34 @@ func traction_at(t: float) -> float:
 	if not _has_forces or (is_shifted() and not is_under_way(t)):
 		return 0.0
 	return _sample(_traction, t)
+
+
+## The braking force's column, as the run carries it; 0.0 when the run has no force data.
+func braking_at(t: float) -> float:
+	if not _has_forces or (is_shifted() and not is_under_way(t)):
+		return 0.0
+	return _sample(_braking, t)
+
+
+## The run's greatest speed, in m/s (T-327: how far a speed dial reaches).
+func top_speed() -> float:
+	if _top_speed < 0.0:
+		_top_speed = _greatest(_speed)
+	return _top_speed
+
+
+## The greatest force of the run, driving or braking, in kN; 0.0 without force data.
+func top_force() -> float:
+	if _top_force < 0.0:
+		_top_force = maxf(_greatest(_traction), _greatest(_braking))
+	return _top_force
+
+
+static func _greatest(column: PackedFloat32Array) -> float:
+	var most := 0.0
+	for value in column:
+		most = maxf(most, absf(value))
+	return most
 
 
 ## During a dwell the source column is flat and speed is zero — lerping two equal-ish neighbouring rows

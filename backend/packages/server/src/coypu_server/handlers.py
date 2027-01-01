@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
@@ -12,6 +13,7 @@ import re
 import secrets
 import sqlite3
 import struct
+import sys
 import time
 import unicodedata
 from collections import Counter
@@ -30,6 +32,7 @@ from coypu_design.alignment import parallel
 from coypu_design.alignment.alignment_design import ChainageBreak, Infeasible, variant_span
 from coypu_design.checks.registry import Context
 from coypu_design.checks.sectional import gauge_section
+from coypu_design.checks.speed import deficiency_along
 from coypu_design.earthworks import (
     FLAG_NO_GROUND,
     FormationTemplate,
@@ -53,11 +56,13 @@ from coypu_document import (
     coypub,
     definitions,
     design_tables,
+    file_stamp,
     label_rows,
     migrations,
     placement_rows,
     props,
     recorder,
+    recovery,
     run_plan_rows,
     timetable_rows,
     variants,
@@ -161,7 +166,6 @@ from coypu_io_mesh.terrain_tiles import (
     tiles_for_coverage,
 )
 from coypu_io_mesh.track import TrackMeshLayout, bake_track_chunks, merge_ranges, track_mesh_layout
-from coypu_kernel import __version__
 from coypu_kernel.cancel import Cancelled, CancelToken
 from coypu_kernel.crs import (
     BasePoint,
@@ -214,6 +218,7 @@ from coypu_model.sources import (
 )
 from coypu_protocol import PROTOCOL_VERSION
 from coypu_protocol import messages as wire
+from coypu_protocol.build_version import build_version
 from coypu_protocol.codec import encode_frame, frame_size
 from coypu_protocol.messages import (
     HISTORY_PAGE_MAX,
@@ -489,6 +494,7 @@ from coypu_server.session import (
     check_job,
     current_job,
     job_cancelled,
+    links_path,
     next_generation,
     report_progress,
 )
@@ -758,7 +764,7 @@ def session_hello_result(session: Session, req: SessionHelloParams) -> dict[str,
     result = SessionHelloResult(
         session_id=session.session_id,
         protocol_version=PROTOCOL_VERSION,
-        server_version=__version__,
+        server_version=build_version(),
         joined=req.join == "app",
         scope=req.scope,
     )
@@ -809,16 +815,54 @@ def release_working(project: ProjectState | None) -> None:
         project.working = None
 
 
+def drop_parses() -> None:
+    """Empty the process's cache of parsed files (T-326): it holds up to 512 MB for an import that may follow
+    its inspect, and with the project gone none does. A module nobody has loaded holds nothing."""
+    registry = sys.modules.get("coypu_io_gis.sources.registry")
+    if registry is not None:
+        registry.PARSE_CACHE.clear()
+
+
 def release_project(project: ProjectState | None) -> None:
     """Everything a closed project keeps outside the session: its provider pins, its working copy (T-166 B1),
     and its working store of imported files (T-145, A2). Never raises. Its project lock goes too (ADR 0014
     §3)."""
+    if project is not None:
+        drop_parses()
     release_provider_pins(project)
     release_project_lock(project)
     release_working(project)
     if project is not None and project.store is not None:
         project.store.discard()
         project.store = None
+
+
+def note_for_recovery(session: Session, project: ProjectState) -> None:
+    """Note in the project's store which state its file holds, so that unsaved work outlives this process
+    (T-326). Only the app's session keeps such work, and a read-only project has none."""
+    if session.app_send is None or project.store is None or project.read_only:
+        return
+    position = project.saved_position
+    if position is None and not project.recovered:  # what an open read differently is not the user's work
+        position = (project.history_cursor, project.cursor_revision)
+    recovery.note_session(project.store.root, project.name, project.path, position, project.links_from)
+
+
+def keep_and_release(project: ProjectState | None) -> str | None:
+    """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
+    recovery folder, then the project is released. Work that cannot be moved now stays in its store for the
+    next start. Returns the id of the copy that was made, or None. Never raises."""
+    if project is None:
+        return None
+    release_working(project)  # the log is in the file, and nothing holds the file open
+    kept = None
+    if project.store is not None:
+        kept = recovery.keep_if_unsaved(project.store.root)
+        if recovery.has_note(project.store.root):
+            project.store.leave()
+            project.store = None
+    release_project(project)
+    return kept
 
 
 def _replace_project(session: Session, project: ProjectState, pinned: tuple[ImportOutcome, ...] = ()) -> None:
@@ -833,6 +877,8 @@ def _replace_project(session: Session, project: ProjectState, pinned: tuple[Impo
     connection closes, so without it a command that commits on a worker's own connection would pay for that
     (T-271)."""
     old = session.project
+    if old is not None:
+        drop_parses()
     release_provider_pins(old)
     for outcome in pinned:
         pin_provider_source(outcome)  # on the event loop: a connection that closed mid-open pins nothing
@@ -878,6 +924,7 @@ def handle_project_new(session: Session, params: dict[str, Any] | None) -> Handl
         raise
     project.store = store
     _replace_project(session, project)
+    note_for_recovery(session, project)
     return _replaced(session)
 
 
@@ -901,6 +948,8 @@ UNMARKED_METHODS = frozenset(
         "project.new",
         "project.open",
         "project.save",
+        "project.close",
+        "recovery.open",
         "history.undo",
         "history.redo",
         "history.goto",
@@ -909,10 +958,10 @@ UNMARKED_METHODS = frozenset(
     }
 )
 """Mutating methods that are not recorded as an untracked change: the hello changes only the session, the
-three project methods replace or save the project, and the two history steps record their own change in the
-working copy (ADR 0013 §4), so recording them again would drop the redo entries. The variant activation
-changes only the session (T-167), so it has no history entry either. The snapshot upload (T-229 A) changes
-only the session's uploads, for the same reason."""
+project methods and the recovery's open replace, save or close the project, and the two history steps record
+their own change in the working copy (ADR 0013 §4), so recording them again would drop the redo entries. The
+variant activation changes only the session (T-167), so it has no history entry either. The snapshot upload
+(T-229 A) changes only the session's uploads, for the same reason."""
 
 SOURCE_UNAVAILABLE_WARNING = "'{name}': its files are not in this project file"
 NOT_READ_REASON = "this computer has no reading of its linked file"  # T-312
@@ -1786,7 +1835,7 @@ def _settle_open(
 
 
 def _open_blocking(
-    path: Path, store: ProjectStore
+    path: Path, store: ProjectStore, links_from: Path | None
 ) -> tuple[
     coypub.ProjectDocument,
     dict[str, SourceEntry],
@@ -1794,6 +1843,7 @@ def _open_blocking(
     tuple[str, ...],
     bool,
     WorkingCopy,
+    file_stamp.FileStamp,
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
@@ -1805,6 +1855,15 @@ def _open_blocking(
     from coypu_io_gis import jobs as parse_jobs  # deferred: numpy costs about a second at start-up (ADR 0012)
 
     token = parse_jobs.current_token()
+    # before the copy: a file put in its place from here on is another file at the next save (T-342)
+    try:
+        stamp = file_stamp.take(path)
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
+        raise refusal(
+            ErrorCode.BAD_PARAMS,
+            keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
+        ) from exc
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
@@ -1812,7 +1871,7 @@ def _open_blocking(
     outcomes: dict[str, ImportOutcome] = {}
     memo: dict[str, StoredFile] = {}  # each cached body is verified and copied once per open (fix round 3)
     # T-312: the files of a source without a reading here are looked at for a short time, never for longer
-    looker = Looker(reference_files.context_of(document.project_id, path), reference_files.OPEN_LIMIT_S)
+    looker = Looker(reference_files.context_of(document.project_id, links_from), reference_files.OPEN_LIMIT_S)
     total = len(document.sources)
     for done, (source_id, stored) in enumerate(document.sources.items()):
         check_job()
@@ -1837,7 +1896,7 @@ def _open_blocking(
         if entries[source_id].available
         and isinstance(document.sources[source_id].dataset.origin, ProviderOrigin)
     )  # pinned on the event loop, once the project replaces the session's
-    return document, entries, pinned, open_warnings, changed, working
+    return document, entries, pinned, open_warnings, changed, working, stamp
 
 
 def _memory_keys(
@@ -1921,12 +1980,21 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     lock_warnings: tuple[str, ...] = ()
     input_checks.writable(target)
     linked = reference_saves.links_of(project)  # T-312
+    own = project.path is not None and await _offload(session, _same_file, target, Path(project.path))
+    guard = file_stamp.SaveGuard(target, project.file_stamp if own else None, req.overwrite)
     try:
+        with contextlib.suppress(OSError):  # held by the program that writes it: the rename waits for that
+            await _offload(session, guard.check)  # before the work, and again right before the rename
         new_lock, lock_warnings = await _lock_for_save(session, project, target)
         saved_at = coypub.now_iso()
         # the working copy is copied with the backup API: no re-encode and no rewrite (ADR 0014 §2, T-166 B2)
-        moved = await _offload(session, _publish_working, working, target, saved_at, store, linked)
+        moved = await _offload(session, _publish_working, working, guard, saved_at, store, linked)
         saved = True
+    except file_stamp.FileReplaced as exc:
+        raise refusal(
+            ErrorCode.FILE_REPLACED,
+            keyed(SERVER_MESSAGES, "project.file_replaced", name=target.name, found=exc.found),
+        ) from exc
     except coypub.ProjectFileError as exc:  # the target is in use by another program
         raise ProtocolError(ErrorCode.BAD_PARAMS, str(exc)) from exc
     except (OSError, sqlite3.Error) as exc:
@@ -1947,10 +2015,14 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.path = str(target)
     project.name = target.stem
     project.saved_at = saved_at
+    project.file_stamp = guard.written
     project.saved_revision = project.revision  # the file now holds this revision
     # clean until the position moves
     project.saved_position = (project.history_cursor, project.cursor_revision)
     project.dirty = False
+    project.recovered = False
+    project.links_from = None
+    note_for_recovery(session, project)
     _settle_saved(project)
     info = msgspec.to_builtins(_project_info(project, session.epoch))
     # an unavailable source is named; a stale lock taken over for this save is named too
@@ -1958,6 +2030,16 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     if moved is not None and moved.warnings:
         reference_saves.say(info, moved)
     return info, {}
+
+
+def _same_file(target: Path, own: Path) -> bool:
+    """Blocking: whether a save to `target` writes the project's own file, by whatever spelling or link."""
+    if os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(own)):
+        return True
+    try:
+        return target.samefile(own)
+    except OSError:  # one of them is not there
+        return False
 
 
 async def _lock_for_save(
@@ -2015,19 +2097,19 @@ def _require_working(project: ProjectState) -> WorkingCopy:
 
 def _publish_working(
     working: WorkingCopy,
-    target: Path,
+    guard: file_stamp.SaveGuard,
     saved_at: str,
     store: ProjectStore | None,
     linked: reference_saves.ProjectLinks | None = None,
 ) -> reference_saves.Moved | None:
-    """Blocking: touch the project's store, then copy the working copy to `target` (ADR 0014 §2). The copy
-    sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the history
-    use. With `linked` files, `reference_saves` also leaves their bytes to the links (T-312)."""
+    """Blocking: touch the project's store, then copy the working copy to its target (ADR 0014 §2). The
+    copy sweeps the arrays and bodies nothing names first, so the file holds only what the rows and the
+    history use. With `linked` files, `reference_saves` also leaves their bytes to the links (T-312)."""
     if store is not None:
         store.touch()
     if linked is not None:
-        return reference_saves.publish(working, target, saved_at, linked)
-    working.publish(target, target.stem, saved_at)
+        return reference_saves.publish(working, guard.target, saved_at, linked, guard)
+    working.publish(guard.target, guard.target.stem, saved_at, guard=guard)
     return None
 
 
@@ -2046,21 +2128,53 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
     input_checks.input_file(path)
     plugin_report()  # allow-listed plugin readers must be registered before a source is read again
     lock = await _open_lock(session, path, read_only=req.read_only)
+    return await open_file(session, path, lock, links_from=path)
+
+
+@dataclass(frozen=True)
+class Recovered:
+    """What an open of a recovery copy knows besides the copy (T-326): the project's name, the path a save
+    writes to (None when a save has to ask), the stamp of the file at that path (T-342) and what the user is
+    told."""
+
+    name: str
+    path: str | None
+    stamp: file_stamp.FileStamp | None = None
+    warnings: tuple[str, ...] = ()
+
+
+async def open_file(
+    session: Session,
+    path: Path,
+    lock: _OpenLock,
+    *,
+    links_from: Path | None,
+    recovered: Recovered | None = None,
+) -> HandlerResult:
+    """The open of `path` once its lock is known: see `handle_project_open`. Links relative to the project are
+    read from the folder of `links_from`. A `recovered` project is editable and unsaved whatever the lock."""
     store = ProjectStore.create()
     try:
-        document, entries, outcomes, open_warnings, changed, working = await _offload(
-            session, _open_blocking, path, store
+        document, entries, outcomes, open_warnings, changed, working, stamp = await _offload(
+            session, _open_blocking, path, store, links_from
         )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
+        shown = path.name
+        if recovered is not None:  # the user knows the project's name, not the copy's file
+            shown = recovered.name
+            reason = reason.replace(path.name, shown)
         store.discard()
         _release_failed_open(lock)
         if isinstance(exc, coypub.ProjectFileError):
             raise ProtocolError(ErrorCode.BAD_PARAMS, reason) from exc
         if isinstance(exc, (OSError, sqlite3.Error)):
-            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{path.name}': {reason}") from exc
+            raise ProtocolError(ErrorCode.INTERNAL, f"could not read '{shown}': {reason}") from exc
         raise
-    read_only = lock.held is None
+    read_only = lock.held is None and recovered is None
+    changed = changed or recovered is not None
+    file_path, name = (str(path), path.stem) if recovered is None else (recovered.path, recovered.name)
+    told = lock.warnings if recovered is None else recovered.warnings
     try:
         for entry in entries.values():
             if entry.coverage is not None:
@@ -2091,9 +2205,9 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             trainsets=dict(document.trainsets),
             stops=document.stops,
             sources=entries,
-            path=str(path),
-            name=path.stem,
-            open_warnings=(*open_warnings, *lock.warnings),
+            path=file_path,
+            name=name,
+            open_warnings=(*open_warnings, *told),
             created_at=document.created_at,
             saved_at=document.saved_at,
             store=store,
@@ -2118,6 +2232,9 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             # the file's history position; a re-read that changed the project leaves it unsaved (T-166 B1)
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
+            file_stamp=stamp if recovered is None else recovered.stamp,
+            recovered=recovered is not None,
+            links_from=None if links_from is None else str(links_from),
             working=working,
             lock=lock.held,
             read_only=read_only,
@@ -2138,6 +2255,7 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
             *await _offload(session, design_commands.outdated_warnings, project),
         )
         _replace_project(session, project, outcomes)
+        note_for_recovery(session, project)
         session.pending_reference_check = True  # after the reply: the open waits for no drive (T-312)
     except BaseException:
         _release_failed_open(lock)  # the new project was not put in place, so its lock goes too
@@ -2158,6 +2276,9 @@ class _OpenLock:
     why: str
     warnings: tuple[str, ...]
     reused: bool = False
+
+
+NO_LOCK = _OpenLock(None, None, "", ())
 
 
 async def _open_lock(session: Session, path: Path, *, read_only: bool) -> _OpenLock:
@@ -3263,7 +3384,14 @@ async def handle_import_run(session: Session, params: dict[str, Any] | None) -> 
         project.store = ProjectStore.create()  # the working copies of this project's files (T-145, A2)
     store = project.store
     linking = await _offload(
-        session, reference_imports.linking_of, project.project_id, project.path, req, paths, previous
+        session,
+        reference_imports.linking_of,
+        project.project_id,
+        project.path,
+        links_path(project),
+        req,
+        paths,
+        previous,
     )
     store.pending += 1  # a group an import is still writing is not pruned (see ProjectStore.prune)
     try:
@@ -4304,7 +4432,7 @@ async def handle_corridor_build(session: Session, params: dict[str, Any] | None)
 
 async def handle_corridor_section(session: Session, params: dict[str, Any] | None) -> HandlerResult:
     """One cross-section, evaluated now on the current design and terrain (contract 5). Read-only."""
-    from coypu_server import cable_views  # T-282: it builds on this module
+    from coypu_server import cable_views, drainage_views  # T-282, T-330: they build on this module
 
     project = _require_project(session)
     req = _convert(params, CorridorSectionParams)
@@ -4323,6 +4451,7 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
     )
     others = structure_views.placed_beside(project, req.design_id)  # T-269: a neighbouring track's
     cables = cable_views.crossing(project, req.design_id, bare)  # T-282
+    drainage = drainage_views.crossing(project, req.design_id, bare)  # T-330
 
     def work() -> HandlerResult:
         try:
@@ -4342,6 +4471,9 @@ async def handle_corridor_section(session: Session, params: dict[str, Any] | Non
         if cables is not None:
             laid = cable_views.section_cables(cables, req.design_id, req.station)
             reply = msgspec.structs.replace(reply, cables=laid)
+        if drainage is not None:
+            cut = drainage_views.section_drainage(drainage, req.design_id, req.station)
+            reply = msgspec.structs.replace(reply, drainage=cut)
         if view is not None:
             found = gauge_section(Context(view, packs, None), req.design_id, req.station)
             cuts = tuple(
@@ -5886,12 +6018,14 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
     revision = None
     if entry is not None:
         run = entry.run
+        alignment_id = entry.alignment_id
         stale = _run_stale(project, entry)
     else:
         found = computed_runs.computed_run(project, req.run_id)
         if found is None:
             raise ProtocolError(ErrorCode.NOT_FOUND, f"unknown run_id '{req.run_id}'")
         run, computed = found
+        alignment_id = computed.alignment_id
         stale = computed_runs.is_stale(project, computed)
         origin = computed_runs.COMPUTED_ORIGIN
         revision = computed.revision
@@ -5908,6 +6042,12 @@ def handle_run_get(session: Session, params: dict[str, Any] | None) -> HandlerRe
         blobs["f_braking"] = table.f_braking.astype(np.float32)
     if table.f_resistance is not None:
         blobs["f_resistance"] = table.f_resistance.astype(np.float32)
+    try:
+        track = _alignment_of(project, alignment_id) if alignment_id is not None else None
+    except ProtocolError:
+        track = None  # the run outlived its alignment
+    if track is not None:
+        blobs["cant_deficiency"] = deficiency_along(track, table.station, table.speed).astype(np.float32)
 
     result = RunGetResult(
         run_id=req.run_id,

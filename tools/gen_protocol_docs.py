@@ -155,7 +155,7 @@ def _render_struct_table(struct_type: type) -> list[str]:
         return ["No fields."]
     lines = ["| Field | Type | Default |", "|---|---|---|"]
     for f in fields:
-        lines.append(f"| `{f.name}` | `{_format_type(f.type)}` | {_format_default(f)} |")
+        lines.append(f"| `{f.encode_name}` | `{_format_type(f.type)}` | {_format_default(f)} |")
     return lines
 
 

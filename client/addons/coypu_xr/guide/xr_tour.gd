@@ -18,6 +18,7 @@ const REFRESH_S := 0.1
 var _steps := XrTourSteps.new()
 var _card := XrTourCard.new()
 var _marks: XrTourMarks
+var _ground: XrTourGround  # in a project without ground (T-326)
 var _running := false
 var _finished := false  # the chapter's last card shows
 var _chapter := Chapter.TRACK
@@ -77,6 +78,7 @@ func missing(rig: XrRig, which: Chapter) -> String:
 func start(rig: XrRig, which: Chapter) -> void:
 	if _running:
 		_steps.put_down(_chapter)
+	_lay_ground(rig)
 	var first := _first_from(rig, which)
 	_begin_chapter(rig, first, _why_not(rig, which, first))
 
@@ -134,6 +136,35 @@ func hide(rig: XrRig) -> void:
 	rig.panel().ui().set_hint("")
 	if _marks != null and is_instance_valid(_marks):
 		_marks.show_marks([])
+	_take_ground(rig)
+
+
+## Lays the made-up ground when the project has none. The user comes to stand on it.
+func _lay_ground(rig: XrRig) -> void:
+	var level := rig.collision().level_ground() if rig.collision() != null else null
+	if level == null or not level.is_wanted() or (_ground != null and is_instance_valid(_ground)):
+		return
+	level.set_wavy(true)
+	_ground = XrTourGround.new()
+	_ground.visible = rig.mode != XrRig.Mode.TABLE
+	_add_to_world(rig, _ground)
+	_ground.lay(level, rig.head_position64())
+	rig.stand_on_ground()
+
+
+func _take_ground(rig: XrRig) -> void:
+	if _ground == null:
+		return
+	if is_instance_valid(_ground):
+		_ground.queue_free()
+	_ground = null
+	rig.collision().level_ground().set_wavy(false)
+	rig.stand_on_ground()
+
+
+## The made-up ground while it lies, or null.
+func ground() -> XrTourGround:
+	return _ground
 
 
 ## The next step, whether the present one is done or not.
@@ -200,6 +231,12 @@ func headline() -> String:
 func update(rig: XrRig, delta: float) -> void:
 	if not _running:
 		return
+	if _ground != null and not rig.collision().level_ground().is_wanted():
+		_take_ground(rig)  # the user brought a terrain in meanwhile
+	if _ground != null and is_instance_valid(_ground):
+		_ground.visible = rig.mode != XrRig.Mode.TABLE  # the table shows the model alone
+		if _ground.visible:
+			_ground.follow(rig.head_position64())
 	if not rig.worn:
 		_was_off = true
 		return
@@ -342,9 +379,13 @@ func _show_marks(rig: XrRig, marks: Array[Dictionary]) -> void:
 		if marks.is_empty():
 			return
 		_marks = XrTourMarks.new()
-		var world := Origin.world_node()
-		(world if world != null and is_instance_valid(world) and world.is_inside_tree() else rig.get_parent()).add_child(_marks)
+		_add_to_world(rig, _marks)
 	_marks.show_marks(marks)
+
+
+static func _add_to_world(rig: XrRig, node: Node3D) -> void:
+	var world := Origin.world_node()
+	(world if world != null and is_instance_valid(world) and world.is_inside_tree() else rig.get_parent()).add_child(node)
 
 
 ## The marks in the world, or null before the first.
@@ -399,6 +440,7 @@ func keep() -> Dictionary:
 func resume(rig: XrRig, kept: Dictionary) -> void:
 	if kept.is_empty() or not missing(rig, kept["chapter"]).is_empty():
 		return
+	_lay_ground(rig)
 	_running = true
 	_finished = false
 	_chapter = kept["chapter"]

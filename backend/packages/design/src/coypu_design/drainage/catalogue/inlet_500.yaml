@@ -1,0 +1,15 @@
+# A built-in drainage part of COYPU Builder: synthetic, with round values made up for this file. It is not taken
+# from any standard, rule book or product. Give your project its own parts before you rely on a size.
+schema: coypu/drainage_part/1
+name: inlet_500
+title: Inlet 500 × 500
+description: A square inlet with a grating and a sump that holds the mud back.
+form: inlet
+material: concrete
+parameters:
+  inner_width_m: 0.5
+  inner_length_m: 0.5
+  wall_m: 0.1
+  base_m: 0.1
+  sump_m: 0.5
+  cover_m: 0.05

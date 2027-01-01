@@ -100,6 +100,7 @@ Every method declares how far a caller may rely on it (ADR 0010):
 | `READ_ONLY` | `E_READ_ONLY` |
 | `CANCELLED` | `E_CANCELLED` |
 | `DEADLINE` | `E_DEADLINE` |
+| `FILE_REPLACED` | `E_FILE_REPLACED` |
 | `HISTORY_BLOCKED` | `E_HISTORY_BLOCKED` |
 
 ## Events
@@ -378,13 +379,14 @@ None.
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: `file_write`
 
-Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with `E_READ_ONLY`. A save to a file whose lock another live process holds is refused with `E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. Afterwards the project is named after the file and is clean.
+Save the current project to a `.coypub` file, atomically: a temporary file beside the target is written, fsynced and renamed over it, so a failed save leaves the old file as it was. `path` absent saves to the project's own file (`E_BAD_PARAMS` if it has none yet); a `path` is Save As. The path must be absolute, end in `.coypub`, lie in an existing folder and outside the repository. Each imported file is written into the file from the project's working store, streamed, and its SHA-256 is checked as it is written. A source too large for a project file (more than 1000 files, more than 4 GiB, or a file over 1 GB), or a project of more than 256 sources, refuses the save with `E_BAD_PARAMS`, and nothing is written. A read-only project is refused with `E_READ_ONLY`. A save to a file whose lock another live process holds is refused with `E_BAD_PARAMS`, and nothing is written. A save to a new file takes that file's lock. When the project's own file was replaced on disk since it was opened or saved, the save is refused with `E_FILE_REPLACED`, whose `found` is the SHA-256 of the content that is there now, and nothing is written. `overwrite` with that value replaces it, and only it: ask the user first, or save under another name. Afterwards the project is named after the file and is clean.
 
 **Params**
 
 | Field | Type | Default |
 |---|---|---|
 | `path` | `str | None` | `None` |
+| `overwrite` | `str | None` | `None` |
 
 **Result**
 
@@ -405,7 +407,7 @@ Save the current project to a `.coypub` file, atomically: a temporary file besid
 | `revision` | `int` | `0` |
 | `saved_revision` | `int` | `0` |
 
-**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_READ_ONLY`
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_INTERNAL`, `E_BUSY`, `E_FORBIDDEN`, `E_FILE_REPLACED`, `E_READ_ONLY`
 
 ### `project.open`
 
@@ -1511,6 +1513,7 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `f_traction` | `<f4` | `(n,)` | Tractive force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_braking` | `<f4` | `(n,)` | Braking force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_resistance` | `<f4` | `(n,)` | Resistance force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
+| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 
@@ -3717,6 +3720,230 @@ No fields.
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
 
+### `drainage.add_path`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Add nodes to the active variant and links between them or between nodes it has. The parts they name are kept in the project. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `nodes` | `tuple[DrainageNodeSpecDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkSpecDTO, ...]` | `()` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `node_ids` | `tuple[str, ...]` | required |
+| `link_ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.set_node`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a node's values, checked as `drainage.add_path` checks them. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `node` | `DrainageNodeSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.set_link`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Replace a link's values, checked as `drainage.add_path` checks them. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `link` | `DrainageLinkSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.insert_node`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Split a link by a new node on it, at the link's own place and level there, so that no line and no level changes. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `link_id` | `str` | required |
+| `at_m` | `float` | required |
+| `node` | `DrainageNodeSpecDTO` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `node_id` | `str` | required |
+| `link_id` | `str` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.from_sections`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Take the ditches a design's current corridor has into the network: a link for each stretch between a high and a low point, with a joint at each. A stretch the network has already is left out, so running it again adds nothing. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `alignment_id` | `str` | required |
+| `side` | `str` | `''` |
+| `s_from` | `float | None` | `None` |
+| `s_to` | `float | None` | `None` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.delete`
+
+**Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Delete nodes and links. A node that links use is refused, unless they are deleted with it or `join` makes one link of its two. One history entry.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `join` | `bool` | `False` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `ids` | `tuple[str, ...]` | required |
+| `revision` | `int` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_INTERNAL`, `E_READ_ONLY`
+
+### `drainage.list`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The active variant's drainage: nodes with their levels, links with length, gradient and depths, the parts, the systems with their outlets, and what the checks find.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `parts` | `tuple[DrainagePartDTO, ...]` | required |
+| `nodes` | `tuple[DrainageNodeDTO, ...]` | required |
+| `links` | `tuple[DrainageLinkDTO, ...]` | required |
+| `systems` | `tuple[DrainageSystemDTO, ...]` | required |
+| `ditch_ends` | `tuple[DrainageDitchEndDTO, ...]` | required |
+| `issues` | `tuple[DrainageIssueDTO, ...]` | required |
+| `not_checked` | `tuple[str, ...]` | required |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
+### `drainage.scene`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The meshes of the active variant's drainage for the 3D view, float32 in Godot axes relative to each group's origin near it, wound clockwise seen from outside.
+
+**Params**
+
+No fields.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `revision` | `int` | required |
+| `groups` | `tuple[DrainageSceneGroup, ...]` | required |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_{i}` | `<f4` | `(n, 3)` | The points of group i, relative to its origin [m]. |
+| `normals_{i}` | `<f4` | `(n, 3)` | The normals of group i. |
+| `indices_{i}` | `<i4` | `(m,)` | The triangles of group i, element by element. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
+### `drainage.preview`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+The ghost of nodes and links as they would be, with their rows and meshes. A preview that a newer one supersedes is answered `superseded`.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `nodes` | `tuple[DrainageNodeSpecDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkSpecDTO, ...]` | `()` |
+| `seq` | `int` | `0` |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `seq` | `int` | required |
+| `superseded` | `bool` | `False` |
+| `nodes` | `tuple[DrainageNodeDTO, ...]` | `()` |
+| `links` | `tuple[DrainageLinkDTO, ...]` | `()` |
+| `groups` | `tuple[DrainageSceneGroup, ...]` | `()` |
+| `error` | `MessageRef | None` | `None` |
+
+**Blobs**
+
+| Name | dtype | Shape | Description |
+|---|---|---|---|
+| `vertices_{i}` | `<f4` | `(n, 3)` | The points of group i, relative to its origin [m]. |
+| `normals_{i}` | `<f4` | `(n, 3)` | The normals of group i. |
+| `indices_{i}` | `<i4` | `(m,)` | The triangles of group i, element by element. |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_BUSY`, `E_INTERNAL`
+
 ### `render.status`
 
 **Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: `process_run`
@@ -5687,6 +5914,119 @@ Write the table of `design.setting_out` as CSV, XLSX or PDF (A4 landscape), with
 
 **Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BAD_PARAMS`, `E_NOT_FOUND`, `E_BUSY`, `E_INTERNAL`, `E_CANCELLED`, `E_DEADLINE`
 
+### `project.file_state`
+
+**Stability**: `experimental`  ·  **Changes state**: no  ·  **Effects**: none
+
+Whether the project's file on disk is still the one the session opened or last saved. The size, the time and the file's id are compared first, and the content only when one of them differs, so a touched file is still the `same`. `state` is `unsaved`, `same`, `replaced`, `missing` or `unknown`; with `replaced`, `found` is the SHA-256 of the content that is there now. A save over a replaced file is refused with `E_FILE_REPLACED` (`project.save`). Read-only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `path` | `str | None` | required |
+| `state` | `str` | required |
+| `found` | `str` | `''` |
+
+**Errors**: `E_NO_SESSION`, `E_NO_PROJECT`, `E_BUSY`
+
+### `project.close`
+
+**Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. The file's lock is released. The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `keep` | `bool` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `kept` | `bool` | required |
+| `recovery_id` | `str` | `''` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
+
+### `recovery.list`
+
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: none
+
+The recovery copies of unsaved work, newest first (T-326), after the unsaved work of every backend that died has been kept as one. The app's own connection only.
+
+**Params**
+
+None.
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `copies` | `tuple[RecoveryCopyDTO, ...]` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
+
+### `recovery.open`
+
+**Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
+
+Open a recovery copy in place of the project (T-326), as `project.open` opens a file. The project is unsaved. It has its file's path when that file is as it was and can be locked; otherwise it has none, and a warning says why, so that a save asks for a name. The copy is deleted once the project is open. The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `recovery_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `project_id` | `str` | required |
+| `crs` | `str | None` | required |
+| `base_point` | `BasePointDTO | None` | required |
+| `epoch` | `int` | required |
+| `alignments` | `tuple[AlignmentSummary, ...]` | `()` |
+| `name` | `str` | `'Untitled'` |
+| `path` | `str | None` | `None` |
+| `dirty` | `bool` | `False` |
+| `warnings` | `tuple[str, ...]` | `()` |
+| `warning_refs` | `tuple[MessageRef, ...]` | `()` |
+| `read_only` | `bool` | `False` |
+| `holder` | `LockHolderDTO | None` | `None` |
+| `revision` | `int` | `0` |
+| `saved_revision` | `int` | `0` |
+| `started_revision` | `int` | `0` |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`, `E_NOT_FOUND`, `E_INTERNAL`
+
+### `recovery.delete`
+
+**Stability**: `internal`  ·  **Changes state**: no  ·  **Effects**: `file_write`
+
+Delete a recovery copy (T-326). The app's own connection only.
+
+**Params**
+
+| Field | Type | Default |
+|---|---|---|
+| `recovery_id` | `str` | required |
+
+**Result**
+
+| Field | Type | Default |
+|---|---|---|
+| `deleted` | `bool` | required |
+
+**Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`, `E_INTERNAL`
+
 ### `entity.set_status`
 
 **Stability**: `experimental`  ·  **Changes state**: yes  ·  **Effects**: none
@@ -6723,6 +7063,7 @@ One cross-section of a design at a station, evaluated now on the current design 
 | `notes` | `tuple[CorridorNoteDTO, ...]` | `()` |
 | `structures` | `tuple[SectionStructureDTO, ...]` | `()` |
 | `cables` | `tuple[SectionCableDTO, ...]` | `()` |
+| `drainage` | `tuple[SectionDrainageDTO, ...]` | `()` |
 | `areas` | `tuple[SectionAreaDTO, ...]` | `()` |
 | `curve_radius_m` | `float` | `0.0` |
 

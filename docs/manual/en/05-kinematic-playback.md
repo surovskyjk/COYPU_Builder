@@ -35,7 +35,8 @@ Each vehicle is a model that Builder makes from its dimensions and its colour: a
 bogies, wheels that turn with the distance run, couplers or gangways that bend in a curve and, on an electric
 vehicle, a pantograph raised to just under the usual height of the contact wire (5.5 m). You can look through the
 windows at the seats, the handrails and the driver's desk. The display over the windscreen and beside the doors
-shows the last stop of the run, or the name of the vehicle when the run has no stops.
+shows the last stop of the run, or the name of the vehicle when the run has no stops. When the camera is inside a
+vehicle, its seats, tables, luggage racks, doors, gangways and lights are drawn in full.
 
 The white lamps at the front of the train and the red ones at its back show which way it goes. When the sun is low
 or down, the lights inside go on and the head lamps light the track. You choose the time of the sun
@@ -279,11 +280,15 @@ Red rings mark what to look at, and the list beside the diagram names them; clic
 
 ## Following the train with the cameras
 
-All three cameras follow the train ([chapter 4](04-viewport-and-navigation.md#the-three-cameras)):
+All four cameras follow the train ([chapter 4](04-viewport-and-navigation.md#the-four-cameras)):
 
 - **Orbit** keeps the leading vehicle in the middle, with a slight delay, while you rotate and zoom;
 - **Wayside** watches the train from beside the track and moves ahead along the line after it has passed;
-- **Cab** shows the line ahead from the leading vehicle.
+- **Cab** puts you in the driver's seat, with live values of the run on the desk;
+- **In front** shows the line ahead from just in front of the train, with nothing in the way.
+
+The [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) in the corner of the view say where the train
+is and what the track does there.
 
 ## Following the run in the Profile tab
 

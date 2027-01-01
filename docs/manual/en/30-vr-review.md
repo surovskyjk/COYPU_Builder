@@ -42,9 +42,9 @@ picture takes, and the controllers.
 2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
    **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
-3. **Put the headset on.** You stand where the desktop camera was. If it was high above the ground, you stand on
-   the ground at the place it looked at, beside the track if that is where it looked. As soon as your head is
-   still for a moment, a panel stands in front of you:
+3. **Put the headset on.** You stand beside the track with the train in front of you. Without a train you stand
+   beside the track nearest to the place the desktop camera looked at. As soon as your head is still for a moment, a
+   panel stands in front of you:
 
    ![The welcome panel in VR: ride in the cab, walk, model on a table, show me how, and the comfort choices](../img/30-vr-welcome.png)
 
@@ -68,6 +68,12 @@ Three things always bring you back:
 You can take the headset off in between. A train that runs then stops, and only you start it again. If the headset
 falls asleep, the desktop shows its own view and waits. Put the headset on again, and VR goes on by itself: in the
 cab, in the walk or at the table, at the place you left, with your measurement still there.
+
+**You can close the headset's software at any time.** Builder then leaves VR, closes and comes back by itself on the
+desktop, with the same project and the same view. Changes you had not saved are still there, and still unsaved.
+
+**A project without terrain** has level ground in VR too, at the height of the track. You do not see it, but you can
+jump on it and put a markup on it.
 
 ## The tour
 
@@ -100,6 +106,9 @@ an arrow at the edge of the card shows which way to turn.
 - **Something the project does not have is left out**, and the card says why: without a run with a trainset there is no
   ride, on a road there are no rails to measure, and a project open read-only keeps no markup.
 
+In a project without terrain the tour lays a made-up ground with gentle waves. It is there only while the tour runs, and
+never becomes part of the project.
+
 Only the markup changes your project, and the last step of its chapter offers to delete it again, with any other markup
 the tour made. If it cannot be deleted, the card says so and keeps the offer. If you ended the tour before that, the list
 of chapters still offers it, until you close Builder. **Measure** and **Markup** are off again when
@@ -121,7 +130,7 @@ hands swap, X with A and Y with B; only the menu button stays on the left contro
 
 | Hand | Button | When | What it does |
 |---|---|---|---|
-| Right controller | Trigger | always | Presses the button the ray points at. |
+| Right controller | Trigger | always | Presses the button or the key on the desk that the ray points at. |
 | Right controller | Trigger | while **Measure** is on | Sets a point of the measurement. |
 | Right controller | Trigger | while **Markup** is on | Places a markup where the ray points. |
 | Right controller | Stick, forward | walking | Forward shows where you will stand; let go to move there. |
@@ -170,29 +179,44 @@ Builder then does not have to start again, but VR does not begin by itself: open
 The panel sits above the wrist of your free hand. Turn that palm towards your face to see it for a moment, or
 press **Y** to open it and keep it open. **Y** closes a panel you see, however you opened it. The panel and the ray
 on it show through walls and hills. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
-are free; **To the wrist** takes it back. It has four pages:
+are free; **To the wrist** takes it back. It has five pages:
 
-- **Go**: **Cab**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
+- **Go**: **Cab**, **In front**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
   there: the start, the stops, the bridges and other structures, and the junctions, in the order of their
   chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
   there; in the walk you stand beside the track; at the table the model does.
+- **Map**: the [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) of the desktop. Point at a place on the
+  map and pull the trigger to go there: on foot you stand beside the track or on the ground, in the cab the train
+  moves along its track, and at the table the model does. In the cab, a place off the train's track puts you there on
+  foot. The buttons on the map zoom it, turn it with your view, bring it back to you after you dragged it, and choose the
+  figures. While you walk, the figures are those of the nearest place on a track.
 - **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
-- **Settings**: the choices of [For everyone](#for-everyone), and the frame time of the last second, for the
+- **Settings**: the choices of [For everyone](#for-everyone), how far the place you are in is drawn, the closest
+  scale and the edge of [the model on the table](#the-model-on-the-table), and the frame time of the last second, for the
   graphics card and for the processor.
 - **Help**: the buttons of the mode you are in, in words, and **Show me how** and **Take the tour** again.
 
 **Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
-**Cab** needs a run with a trainset, loaded on the desktop.
+**Cab** and **In front** need a run with a trainset, loaded on the desktop.
 
 ![The panel's Go page: cab, walk and table, the places of the line, and playback](../img/30-vr-panel.png)
+
+![The panel's Map page: the map with the train and the direction of view, and the live figures beside it](../img/30-vr-map.png)
 
 ## Riding in the cab
 
 **Cab** puts you in the driver's place of the run's leading car, at the same eye point as the desktop's cab
 camera. You ride with the car: its curves, its cant and its grade are shown as they are, and the edges of the
 view darken while the train speeds up or slows down. Your head moves freely in the cab. **Recentre** brings your
-eyes back to the eye point, facing the way the train runs. The stick turns you in your seat. The car's own body
-is not drawn around you, as in the desktop's cab view.
+eyes back to the eye point, facing the way the train runs. The stick turns you in your seat. The cab
+is drawn around you at its real size, with the driver's display and the gauges of [chapter 4](04-viewport-and-navigation.md#cab-3).
+
+The five keys on the desk work with the ray: point at a key, read its name above it, and pull the trigger. They are the
+headlights, the cab light, the wipers, the sun blind and the brightness of the display. The lever follows the run and
+cannot be moved.
+
+**In front** has you ride 1.5 m in front of the train, with nothing between you and the line. The rest is as in the
+cab.
 
 ## Walking along the line
 
@@ -219,11 +243,18 @@ look.
   table.
 - **Scale and turn it**: hold both grips. Move your hands apart to make the model larger, closer together to
   make it smaller; turn them around each other to turn it. It scales and turns about the point between your
-  hands. The scale goes from 1:100 to 1:20 000, and the buttons **1:200** to **1:5 000** on **Tools** set it
-  directly.
+  hands. The scale goes from 1:10 to 1:20 000, and the buttons **1:10** to **1:5 000** on **Tools** set it
+  directly. At 1:10 and 1:20 you see single sleepers and fastenings; the ground or the track at the table's
+  middle stays at the height of its top while you move over it.
+- **The closest scale** is yours to choose: 1:10, 1:20, 1:50 or 1:100, on the panel's **Settings** page or on the
+  desktop. Choose a farther one if the model grows too large by accident. The buttons for closer scales are then
+  greyed.
 - The model stays level: it only ever turns about the vertical.
-- Only the part of the scene on and around the table is shown; what lies beyond is hidden, a whole tile at a
-  time. The sun turns with the model, so its shadows fall as they do in the scene.
+- **The model ends at the table's edge**, cut straight through the ground, the track and all that stands there, and
+  its cut sides show the earth and the ballast. What is cut off casts no shadow and cannot be pointed at. A name is
+  shown whole or not at all. The table stands lower where the ground does, so that the model rests on it. With **End
+  the model exactly at the table's edge** switched off (on the panel: **Cut at the table's edge: off**) the land goes
+  on around the table, in whole tiles. The sun turns with the model, so its shadows fall as they do in the scene.
 - While the model is on the table, the desktop's 3D view takes no clicks, so nobody there can draw or move anything in
   it by mistake. The plan, the profile and the panels work as usual.
 - **Recentre** puts the table in front of you again, wherever you have walked in the room.
@@ -284,6 +315,9 @@ under **VR**. They are kept for the next time.
   a stronger change of speed. At a steady speed, and at rest, nothing darkens. On by default.
 - **Text**: normal, large or very large, for the panel, the labels beside the buttons and the arc.
 - **Button labels**: at first, or always.
+- **Drawing distance**: on the panel, near, medium or far for the place you are in: the cab, the walk or the table.
+  A shorter distance is easier on the computer. The desktop's
+  [settings](04-viewport-and-navigation.md#the-drawing-distance) take any distance.
 
 On the desktop you can also choose whether the headset's own models of the controllers are used when it offers
 them. Builder never turns or moves the view without you: only your head and your stick do.

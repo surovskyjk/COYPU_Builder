@@ -69,6 +69,7 @@ func after_test() -> void:
 	if EventBus.status_message.is_connected(_record_status):
 		EventBus.status_message.disconnect(_record_status)
 	Session.take_pending_message()
+	ProjectFiles.set_offer_due(true)
 	Session._startup_project = ""
 	Session.set_project_info({})
 	Session.replace_project({}, PackedStringArray())
@@ -589,6 +590,18 @@ func test_confirm_close_discard_is_allowed_and_cancel_is_not() -> void:
 	assert_array(_methods).is_empty()
 
 
+## The project is let go before the backend is stopped, whatever was asked (T-326): Don't save keeps nothing, and a change that came
+## while nothing was unsaved here is kept.
+func test_leaving_lets_the_project_go() -> void:
+	var files := _files()
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	_set_project(false, _ABSOLUTE_PROJECT)
+	await files.leave_project()
+	assert_array(_methods).is_equal(["project.close", "project.close"])
+	assert_array(_params.map(func(given: Dictionary) -> bool: return given["keep"])).is_equal([false, true])
+
+
 func test_confirm_close_saves_a_dirty_project_and_is_allowed_after_a_good_save() -> void:
 	var files := _files()
 	_replies["project.save"] = _envelope("res", _saved_result(_ABSOLUTE_PROJECT))
@@ -724,9 +737,11 @@ func test_a_cancelled_close_request_neither_quits_nor_shuts_the_backend() -> voi
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(0)
 	assert_int(Backend.state()).is_equal(before)
+	assert_array(_methods).is_empty()
 	shell.project_files().set_prompt_override(func(_name: String) -> StringName: return &"discard")
 	await main._close_requested()
 	assert_int(int(quits["count"])).is_equal(1)
+	assert_array(_methods).is_equal(["project.close"])
 	main.free()
 
 
@@ -959,11 +974,106 @@ func test_a_backend_restart_closes_the_project_and_says_what_was_lost() -> void:
 	files.backend_restarted()
 	assert_int(_reloads).is_equal(1)
 	assert_str(Session.project_id()).is_empty()
-	assert_str(Session.take_pending_message()).is_equal(_SENTENCE_DIRTY_RESTART)
+	assert_str(Session.take_pending_message()).is_empty()
+	files = _files()  # the reloaded scene's: the backend kept nothing, so the changes are lost
+	_replies["recovery.list"] = _envelope("res", {"copies": []})
+	await files.offer_recovery()
+	assert_str(files.failure_dialog().dialog_text).is_equal(_SENTENCE_DIRTY_RESTART)
+	files = _files()
 	_set_project(false, null)
 	files.backend_restarted()
 	assert_int(_reloads).is_equal(2)
 	assert_str(Session.take_pending_message()).is_equal(_SENTENCE_CLEAN_RESTART)
+
+
+# --- the work an earlier start left unsaved (T-326) ----------------------------------------------------------------
+
+const _KEPT := {"recovery_id": "0123456789abcdef0123456789abcdef", "name": "Trať 1", "path": _ABSOLUTE_PROJECT, "kept_at": 1.0,
+	"size_bytes": 10, "file_state": "same"}
+
+
+func _offering(choice: StringName, copies: Array = [_KEPT]) -> ProjectFiles:
+	var files := _files()
+	ProjectFiles.set_offer_due(true)
+	_replies["recovery.list"] = _envelope("res", {"copies": copies})
+	files.set_offer_override(func(_copy: Dictionary) -> StringName: return choice)
+	return files
+
+
+func test_kept_work_is_offered_once_and_opens_with_a_reload() -> void:
+	var files := _offering(RecoveryOffer.OPEN)
+	_replies["recovery.open"] = _envelope("res", {"project_id": "p-2", "name": "Trať 1", "path": null, "dirty": true, "alignments": []})
+	await files.offer_recovery()
+	assert_array(_methods).is_equal(["recovery.list", "recovery.open"])
+	assert_str(_params[1]["recovery_id"]).is_equal(_KEPT["recovery_id"])
+	assert_int(_reloads).is_equal(1)
+	assert_str(Session.project_id()).is_equal("p-2")
+	assert_array(files.settings.recent_files()).is_empty()  # it has no file
+	await _files().offer_recovery()
+	assert_int(_methods.size()).is_equal(2)
+
+
+func test_kept_work_stays_with_later_and_goes_with_delete() -> void:
+	await _offering(RecoveryOffer.LATER).offer_recovery()
+	assert_array(_methods).is_equal(["recovery.list"])
+	_methods.clear()
+	var files := _offering(RecoveryOffer.DELETE)
+	await files.offer_recovery()
+	assert_array(_methods).is_equal(["recovery.list", "recovery.delete"])
+	assert_bool(files.is_busy()).is_false()
+	assert_int(_reloads).is_equal(0)
+
+
+## After the VR software's end the same project's work opens unasked; an older session's, or another project's, does not.
+func test_only_the_work_just_left_opens_by_itself() -> void:
+	var now := Time.get_unix_time_from_system()
+	var older := Time.get_ticks_msec() / 1000.0 + 60.0  # before this process: a copy the user has put off
+	var files := _offering(RecoveryOffer.LATER, [_KEPT.merged({"kept_at": now - older}, true),
+			_KEPT.merged({"path": "/other.coypub", "kept_at": now}, true)])
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "")).is_false()
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "f".repeat(32))).is_false()
+	_methods.clear()
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, ProjectFiles.NO_COPY)).is_false()
+	assert_array(_methods).is_empty()
+	_replies["recovery.list"] = _envelope("res", {"copies": [_KEPT.merged({"kept_at": now}, true)]})
+	_replies["recovery.open"] = _envelope("res", _open_result(_ABSOLUTE_PROJECT, []))
+	assert_bool(await files.open_left_work(_ABSOLUTE_PROJECT, "")).is_true()
+	assert_bool(await files.open_left_work("", _KEPT["recovery_id"])).is_true()
+	assert_int(_reloads).is_equal(0)
+	assert_str(Session.project_id()).is_equal("p-1")
+
+
+## A start that enters VR asks nothing, but the work of a backend that stops later in it is offered.
+func test_which_starts_ask() -> void:
+	var main := preload("res://scene/main.gd")
+	assert_bool(main.asks_with({}, false)).is_true()
+	assert_bool(main.asks_with({"vr_resume": true}, false)).is_false()
+	assert_bool(main.asks_with({"vr_resume": true}, true)).is_true()
+	assert_bool(main.asks_with({"capture": "a.json"}, true)).is_false()
+
+
+## Delete asks once more, and Back returns to the offer.
+func test_the_offer_asks_before_it_deletes() -> void:
+	var offer := RecoveryOffer.new()
+	add_child(offer)
+	auto_free(offer)
+	var answers: Array[StringName] = []
+	offer.chosen.connect(func(choice: StringName) -> void: answers.append(choice))
+	for state: String in ["changed", "missing"]:
+		assert_int(RecoveryOffer.text_of(_KEPT.merged({"file_state": state}, true)).length()).is_greater(RecoveryOffer.text_of(_KEPT).length())
+	offer.ask(_KEPT)
+	assert_str(offer.dialog_text).contains("Trať 1")
+	offer.delete_button().pressed.emit()
+	assert_str(offer.dialog_text).contains("for good")
+	offer.canceled.emit()
+	assert_array(answers).is_empty()
+	assert_bool(offer.delete_button().visible).is_true()
+	offer.delete_button().pressed.emit()
+	offer.confirmed.emit()
+	assert_array(answers).is_equal([RecoveryOffer.DELETE])
+	offer.ask(_KEPT)
+	offer.canceled.emit()
+	assert_array(answers).is_equal([RecoveryOffer.DELETE, RecoveryOffer.LATER])
 
 
 ## The title and the state.

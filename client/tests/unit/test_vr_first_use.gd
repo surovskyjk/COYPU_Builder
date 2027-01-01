@@ -331,10 +331,83 @@ func test_the_runtimes_models_replace_the_neutral_ones() -> void:
 	assert_bool(XrRuntimeModels.offered(_mock)).is_false()
 	assert_int(_rig().runtime_models().get_child_count()).is_equal(0)
 	_frames(5)
-	_rig().runtime_models().count(XrInput.LEFT, 1)
+	var model := _runtime_model(XrInput.LEFT, ["left_controller", "trigger", "SqueezeGrip", "thumbstick_root", "x_button", "button_y", "menu"])
+	_rig().runtime_models().count(XrInput.LEFT, 1, model)
 	_frames(1)
 	assert_bool(_rig().hand_model(XrInput.LEFT).visible).is_false()
 	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	assert_bool(model.visible).is_true()
+
+
+## A label's line ends on the button that is drawn, wherever the runtime's model has it and however the hand is held (T-326).
+func test_a_label_points_at_the_runtimes_button() -> void:
+	_enter()
+	var names := ["trigger", "SqueezeGrip", "thumbstick_root", "a_button", "button_b"]
+	var model := _runtime_model(XrInput.RIGHT, names)
+	_rig().runtime_models().count(XrInput.RIGHT, 1, model)
+	for pose: Transform3D in [Transform3D(Basis(), Vector3(0.2, 1.2, -0.3)), Transform3D(Basis(Vector3.UP, 1.1), Vector3(-0.4, 1.0, 0.2))]:
+		model.transform = pose
+		_frames(1)
+		for index in names.size():
+			var control: StringName = [XrActions.TRIGGER, XrActions.GRIP, XrActions.STICK, XrActions.LOWER, XrActions.UPPER][index]
+			assert_vector(_rig().hand_model(XrInput.RIGHT).anchor_of(control)).is_equal_approx(pose * _part_at(index), Vector3.ONE * 1e-4)
+	# It goes: our own controller is drawn, and its own places hold again.
+	_rig().runtime_models().count(XrInput.RIGHT, -1, model)
+	_frames(1)
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	assert_dict(_rig().hand_model(XrInput.RIGHT).places).is_empty()
+
+
+## A model that does not say where its buttons are is not drawn: a label would miss them.
+func test_a_model_without_named_buttons_gives_way_to_our_own() -> void:
+	_enter()
+	var model := _runtime_model(XrInput.RIGHT, ["trigger", "SqueezeGrip", "thumbstick_root", "mesh_04", "button_b"])
+	_rig().runtime_models().count(XrInput.RIGHT, 1, model)
+	_frames(1)
+	assert_bool(model.visible).is_false()
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+
+
+## A model that is put together a little after it was announced is taken then.
+func test_a_model_that_comes_in_parts_is_waited_for() -> void:
+	_enter()
+	var root := _runtime_model(XrInput.RIGHT, [])
+	_rig().runtime_models().count(XrInput.RIGHT, 1, root)
+	_frames(3)
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_true()
+	var whole := _runtime_model(XrInput.RIGHT, ["trigger", "SqueezeGrip", "thumbstick_root", "a_button", "button_b"])
+	whole.reparent(root)
+	_frames(2)
+	assert_bool(root.visible).is_true()
+	assert_bool(_rig().hand_model(XrInput.RIGHT).visible).is_false()
+
+
+func test_the_names_of_a_models_parts() -> void:
+	for name: String in ["ButtonA", "a_button", "button.a"]:
+		assert_str(String(XrRuntimeModels.control_named(name, XrInput.RIGHT))).is_equal(String(XrActions.LOWER))
+	for name: String in ["base", "a_trigger", "touchpad", "strap", "x_button"]:
+		assert_str(String(XrRuntimeModels.control_named(name, XrInput.RIGHT))).is_empty()
+
+
+## A model as the runtime gives it: parts with a mesh off their own origin, not where our controller has its buttons.
+func _runtime_model(side: StringName, parts: Array) -> Node3D:
+	var root := Node3D.new()
+	_rig().runtime_models().add_child(root)
+	for index in parts.size():
+		var part := Node3D.new()
+		part.name = parts[index]
+		root.add_child(part)
+		var drawn := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * 0.01
+		drawn.mesh = box
+		drawn.position = _part_at(index)
+		part.add_child(drawn)
+	return root
+
+
+static func _part_at(index: int) -> Vector3:
+	return Vector3(0.03 * index, 0.05, 0.1)
 
 
 ## The labels' life: the first 20 s of a mode, then only while the user looks at a raised controller for half a second, or with Help.
@@ -568,7 +641,8 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_assert_rows_fit(ui.find_child("HelpPage", true, false), "Help %d %s" % [mode, tool])
-	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"]]:
+	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
+			[XrPanelUi.MAP, "MapPage"], [XrPanelUi.FIGURES, "FiguresPage"]]:
 		ui.show_page(page[0])
 		await get_tree().process_frame
 		_assert_rows_fit(ui.find_child(page[1], true, false), page[1])
@@ -589,6 +663,13 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 	for button_name: String in ui.button_names():
 		var button := ui.button(button_name)
 		if button.text.is_empty():
+			continue
+		if button.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			ui.reveal(button_name)
+			await get_tree().process_frame
+			var high := button.get_theme_font(&"font").get_multiline_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, button.size.x - 16.0,
+					button.get_theme_font_size(&"font_size")).y
+			assert_float(high).override_failure_message("%s: '%s' needs %.0f px" % [button_name, button.text, high]).is_less_equal(84.0)
 			continue
 		var width := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size(&"font_size")).x
 		assert_float(width).override_failure_message("%s: '%s' needs %.0f px of %.0f" % [button_name, button.text, width, button.size.x - 16.0]) \

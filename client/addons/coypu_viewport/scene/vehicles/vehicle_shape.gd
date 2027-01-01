@@ -152,6 +152,36 @@ func box(slot: int, centre: Vector3, size: Vector3, color: Color, inset := Vecto
 		quad(slot, low[0], low[1], low[2], low[3], Vector3.DOWN, color)
 
 
+## A box with rounded edges, `size` large in the axes of `at` (T-327): 44 triangles, whose normals make the bevels look round.
+func cushion(slot: int, at: Transform3D, size: Vector3, bevel: float, color: Color) -> void:
+	var h := size * 0.5
+	var r := minf(bevel, minf(h.x, minf(h.y, h.z)) * 0.98)
+	var inner := h - Vector3.ONE * r
+	var turn := at.basis
+	var axes: Array[Vector3] = [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	for a in 3:
+		var b := (a + 1) % 3
+		var c := (a + 2) % 3
+		for side: float in [-1.0, 1.0]:
+			var out := axes[a] * side
+			var face: Array[Vector3] = []
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				face.append(at * (out * h[a] + axes[b] * inner[b] * corner.x + axes[c] * inner[c] * corner.y))
+			var n := turn * out
+			quad_smooth(slot, face[0], face[1], face[2], face[3], n, n, n, n, color)
+			for other: float in [-1.0, 1.0]:
+				var beside := axes[b] * other
+				var corner := out * inner[a] + beside * inner[b]
+				var along := axes[c] * inner[c]
+				var nb := turn * beside
+				quad_smooth(slot, at * (corner + out * r - along), at * (corner + out * r + along), at * (corner + beside * r + along), at * (corner + beside * r - along), n, n, nb, nb, color)
+	for i in 8:
+		var s := Vector3(1.0 if i & 1 else -1.0, 1.0 if i & 2 else -1.0, 1.0 if i & 4 else -1.0)
+		var corner := inner * s
+		triangle(slot, at * (corner + Vector3(r * s.x, 0, 0)), at * (corner + Vector3(0, r * s.y, 0)), at * (corner + Vector3(0, 0, r * s.z)),
+			turn * Vector3(s.x, 0, 0), turn * Vector3(0, s.y, 0), turn * Vector3(0, 0, s.z), color)
+
+
 ## A round bar or cone from `a` to `b`, smooth round its side.
 func rod(slot: int, a: Vector3, b: Vector3, radius_a: float, radius_b: float, segments: int, color: Color, cap_a := false, cap_b := false) -> void:
 	var axis := (b - a).normalized()

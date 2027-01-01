@@ -406,7 +406,8 @@ parameters.
   when the read ends, whether it worked or not. The file on disk is never changed.
 - **Clean-up.** A store holds a `marker` file and a `lock` file. A backend holds an exclusive OS lock on `lock` for as
   long as it holds the store: `msvcrt.locking` on Windows, `fcntl.flock` elsewhere (third review item 3). The OS
-  releases it when the process ends, even after a crash. Start-up deletes a store only when its lock can be taken,
+  releases it when the process ends, even after a crash. Unsaved work of the app in such a store is moved to the
+  recovery folder first (ADR 0014 §6, T-326). Start-up deletes a store only when its lock can be taken,
   whatever its marker says, and a suspended or hibernated backend's store is never taken. A store made less than
   60 seconds ago is kept by start-up and by the sweep, since its backend may not have taken its lock yet (fourth
   review, V3). When the lock cannot be
@@ -605,7 +606,8 @@ parameters.
 - **Unwritable folder.** When the folder takes no lock file (a permission, or a read-only medium), the project opens
   read-only with no holder: `This folder cannot be written, so '<name>' is open read-only.`
 - **Open for reading.** `project.open` with `read_only` true takes no lock, is clean, and warns
-  `'<name>' was opened for reading`. The assistant's (MCP) opens are of this kind, so they never block the app.
+  `'<name>' was opened for reading`. The assistant's (MCP) opens are of this kind, so they never block the app,
+  and so is a start of the app with `--read-only` (T-343, [launcher.md](launcher.md)).
 - **Order of an open.** The lock is taken before the file is read, so an editable project holds what the file holds.
   A read that fails releases the lock the open took.
 - **Live or stale.** A lock is live when its host is another host, or when its process runs on this host
@@ -614,7 +616,8 @@ parameters.
   `'<name>': its lock was left by <holder>, which has stopped; the lock is taken over`. An unreadable lock written in the last two seconds is live, with no holder
   named, and the file opens read-only; an older unreadable lock is taken over the same way.
 - **Release.** The project's lock is removed when the project is replaced or closed, when a save moves it to
-  another file, and when the process exits normally (`atexit`). A killed process leaves its lock behind, and the
+  another file, and when the process exits normally (`atexit`). The app closes the project (`project.close`) before it
+  ends its backend, which on Windows is by force (T-326). A killed process leaves its lock behind, and the
   next opener takes it over. A release removes only the record it wrote: a record that another process put there is
   left alone.
 - **One process, one editor.** A second open of the same file in the same process is read-only too, because the
@@ -623,6 +626,23 @@ parameters.
 - **Save to another file.** A save to a path whose lock a live process holds is refused with `E_BAD_PARAMS`, and
   nothing is written. A save to the project's own file, while the project is read-only, is refused with
   `E_READ_ONLY`; a Save As to another path is not (see above).
+
+## A file replaced on disk (T-342)
+
+The lock keeps other Builders away, not other programs. A session keeps a stamp of its file: the size, the time, the
+file id and the SHA-256, taken before an open reads the file, and of the finished temporary file at a save.
+
+- **The look.** When size, time and file id are those of the stamp, the file is the same and is not read. Otherwise its
+  content is hashed, and the same content is still the same file. A missing file is no other file.
+- **A save** to the project's own file looks when it starts and right before each attempt of the rename. Another content
+  refuses it with `E_FILE_REPLACED` (key `project.file_replaced`, values `name` and `found`, the SHA-256 of that
+  content); nothing is written, and the project stays unsaved. A missing file is written again.
+- **Overwriting.** `overwrite` with the value of `found` replaces that content and no other: a file that was replaced once
+  more is refused with its own `found`.
+- **`project.file_state`** answers the same question without a save. The app asks it when its window gets the focus back.
+
+A program that replaces the file while it is open therefore loses nothing by itself: the user is asked. It is still better
+to wait until the lock is gone.
 
 ## Refusals
 
@@ -651,6 +671,7 @@ Every refusal is `E_BAD_PARAMS` with one of these messages, unless noted. `<name
 | open: no variant preferred, or more than one (`variant`) | `'<name>' is damaged in table 'variant': exactly one variant must be preferred` |
 | save: a document with no preferred variant | `could not save: exactly one variant must be preferred` (nothing is written) |
 | change in a read-only project (any mutating method but `session.hello`, `project.new`, `project.open`; a Save As to another path excepted) | `E_READ_ONLY`, `'<name>' is open read-only: <why>, so '<method>' is refused`, where `<why>` is `<holder> holds its lock`, `its lock is being written by another process`, `this folder cannot be written`, or `it was opened for reading` |
+| save to the project's own file, which another program replaced | `E_FILE_REPLACED`, `'<name>' was replaced on disk while it was open, so nothing was saved; save under another name, or overwrite the new file` (nothing is written) |
 | save to a file another live process is editing | `E_BAD_PARAMS`, `could not save '<name>': it is open for editing by <holder>` (nothing is written) |
 | open: schema not an integer or below 1 | `'<name>' is damaged: its schema version is not valid` |
 | open: a row fails to decode | `'<name>' is damaged in table '<table>': <plain reason>` |
