@@ -111,7 +111,7 @@ func test_a_label_stands_on_its_place_with_the_origin_shifted_by_kilometres() ->
 	var expected := _camera.unproject_position(place)
 	assert_vector(layer.anchor_of("far")).is_equal_approx(expected, Vector2(0.05, 0.05))
 	var rect: Rect2 = layer.shown_rects()["far"]
-	assert_float(rect.get_center().x).is_equal_approx(expected.x, 1.0)
+	assert_float(rect.position.x).is_greater(expected.x - LabelLayer.MEET_PX)  # to the right of its place
 	assert_float(rect.end.y).is_less(expected.y - LabelLayer.LEADER_MIN_PX + 1.0)
 	# The origin moves on: the camera and the label move with it, and the label stays where it was on the screen.
 	var before := Origin.render_origin()
@@ -141,10 +141,10 @@ func test_the_leader_ends_above_the_place_and_keeps_its_length_within_limits() -
 func test_the_more_important_label_stays_and_then_the_nearer() -> void:
 	var layer := await _layer()
 	_look(Vector3(0.0, 20.0, 200.0), Vector3.ZERO)
-	layer.set_items([_item("minor", [0.0, 0.0, 10.0], LabelItem.PLACE, 1), _item("major", [0.0, 0.0, -10.0], LabelItem.PLACE, 3)] as Array[LabelItem])
+	layer.set_items([_item("minor", [0.0, 0.0, 10.0], LabelItem.KM, 1), _item("major", [0.0, 0.0, -10.0], LabelItem.KM, 3)] as Array[LabelItem])
 	_settle(layer)
 	assert_array(Array(layer.shown_keys())).is_equal(["major"])
-	layer.set_items([_item("back", [0.0, 0.0, -60.0]), _item("front", [0.0, 0.0, 60.0])] as Array[LabelItem])
+	layer.set_items([_item("back", [0.0, 0.0, -60.0], LabelItem.KM), _item("front", [0.0, 0.0, 60.0], LabelItem.KM)] as Array[LabelItem])
 	_settle(layer)
 	assert_array(Array(layer.shown_keys())).is_equal(["front"])
 
@@ -153,9 +153,9 @@ func test_the_more_important_label_stays_and_then_the_nearer() -> void:
 func test_no_leader_crosses_another_card() -> void:
 	var layer := await _layer()
 	_look(Vector3(0.0, 40.0, 120.0), Vector3.ZERO)
-	var name_above := _item("name", [0.0, 0.0, 0.0], LabelItem.PLACE, 3)
+	var name_above := _item("name", [0.0, 0.0, 0.0], LabelItem.KM, 3)
 	name_above.height_m = 30.0
-	var chip := _item("chip", [0.0, 0.0, 0.0], LabelItem.PLACE, 1)
+	var chip := _item("chip", [0.0, 0.0, 0.0], LabelItem.KM, 1)
 	chip.height_m = 1.0
 	var beside := _item("beside", [60.0, 0.0, 0.0], LabelItem.PLACE, 2)
 	layer.set_items([chip, beside, name_above] as Array[LabelItem])
@@ -165,17 +165,17 @@ func test_no_leader_crosses_another_card() -> void:
 	for key: String in rects:
 		var rect: Rect2 = rects[key]
 		var foot: Vector2 = layer.anchor_of(key)
-		var leader := LabelLayer.leader_rect(foot, foot.round().y - rect.end.y)
+		var leader := LabelLayer.leader_of(foot, rect)
 		for other: String in rects:
 			if other != key:
-				assert_bool((rects[other] as Rect2).intersects(leader)).append_failure_message("%s's leader crosses %s" % [key, other]).is_false()
+				assert_bool(LabelLayer.crosses(leader, rects[other])).append_failure_message("%s's leader crosses %s" % [key, other]).is_false()
 	assert_array(rects.keys()).not_contains(["chip"])
 
 
 func test_a_shown_label_holds_its_place_against_one_of_the_same_rank() -> void:
 	var layer := await _layer()
-	var a := _item("a", [0.0, 0.0, 20.0])
-	var b := _item("b", [0.0, 0.0, -20.0])
+	var a := _item("a", [0.0, 0.0, 20.0], LabelItem.KM)
+	var b := _item("b", [0.0, 0.0, -20.0], LabelItem.KM)
 	_look(Vector3(0.0, 60.0, 400.0), Vector3.ZERO)
 	layer.set_items([a, b] as Array[LabelItem])
 	_settle(layer)
@@ -287,6 +287,150 @@ func test_five_hundred_labels_cost_less_than_half_a_millisecond_a_frame() -> voi
 		layer.step(FRAME_S, _camera)
 		times.append(float(Time.get_ticks_usec() - from) / 1000.0)
 	TimingBudget.assert_within_budget(self, times, FRAME_BUDGET_MS, "label layer frame, 500 labels")
+
+
+## T-353: the card stands at the right of its place, at the left where the right is taken, and then straight above; a kilometre only above.
+func test_a_card_takes_the_side_that_is_free_and_keeps_it() -> void:
+	var layer := await _layer()
+	_look(Vector3(0.0, 60.0, 300.0), Vector3.ZERO)
+	var first := _item("first", [0.0, 0.0, 0.0], LabelItem.PLACE, 3)
+	var second := _item("second", [0.0, 0.0, 0.0])
+	layer.set_items([first, second, _item("km", [60.0, 0.0, 0.0], LabelItem.KM)] as Array[LabelItem])
+	_settle(layer)
+	var foot: Vector2 = layer.anchor_of("first")
+	var rects := layer.shown_rects()
+	assert_float((rects["first"] as Rect2).position.x).is_greater(foot.x)
+	assert_float((rects["second"] as Rect2).end.x).is_less(foot.x)
+	assert_float((rects["km"] as Rect2).get_center().x).is_equal_approx((layer.anchor_of("km") as Vector2).x, 1.5)
+	layer.set_items([second] as Array[LabelItem])
+	_settle(layer)
+	assert_float((layer.shown_rects()["second"] as Rect2).end.x).append_failure_message("it jumped to the free side").is_less(foot.x)
+
+
+## The name and the chainage of what the model names stand in one line; the second line of a label the user made stands under the first.
+func test_the_chainage_stands_beside_the_name_and_a_users_second_line_under_it() -> void:
+	var layer := await _layer()
+	_look(Vector3(0.0, 60.0, 300.0), Vector3.ZERO)
+	var plain := _item("plain", [-100.0, 0.0, 0.0])
+	var model := _item("model", [0.0, 0.0, 0.0])
+	model.detail = "km 15.749"
+	var own := _item("own", [100.0, 0.0, 0.0])
+	own.detail = "km 15.749"
+	own.select_kind = SelectionState.KIND_LABEL
+	layer.set_items([plain, model, own] as Array[LabelItem])
+	_settle(layer)
+	var rects := layer.shown_rects()
+	assert_float((rects["model"] as Rect2).size.y).is_equal((rects["plain"] as Rect2).size.y)
+	assert_float((rects["model"] as Rect2).size.x).is_greater((rects["plain"] as Rect2).size.x + 40.0)
+	assert_float((rects["own"] as Rect2).size.y).is_greater((rects["plain"] as Rect2).size.y + 8.0)
+
+
+## The ink on the card, in every look of the manual.
+func test_the_text_of_a_card_reads_in_every_theme() -> void:
+	for theme: StringName in CoypuLook.THEMES:
+		var c := CoypuTokens.colours(theme)
+		assert_float(BackgroundGradient.contrast(c[&"ink"], c[&"surface"])).append_failure_message(String(theme)).is_greater_equal(4.5)
+		assert_float(BackgroundGradient.contrast(c[&"ink_soft"], c[&"surface"])).append_failure_message(String(theme)).is_greater_equal(4.5)
+	var art := LabelArt.image(Color.WHITE, Color.BLACK, Color.BLUE)
+	assert_that(art.get_pixel(8, 8)).is_equal(Color.WHITE)
+	assert_float(art.get_pixel(0, 0).a).append_failure_message("the corner is round").is_less(0.5)
+
+
+## T-353: the train's label moves with it, without a new set, and its card does not shrink with the digits.
+func test_the_trains_label_moves_with_it() -> void:
+	var layer := await _layer()
+	_look(Vector3(0.0, 60.0, 300.0), Vector3.ZERO)
+	layer.set_items([_item("other", [-120.0, 0.0, 0.0]), _item("train", [0.0, 0.0, 0.0], LabelItem.TRAIN, 3)] as Array[LabelItem])
+	_settle(layer)
+	assert_bool(layer.move("train", PackedFloat64Array([40.0, 0.0, 0.0]), "Train, km 888.888")).is_true()
+	_settle(layer)
+	assert_vector(layer.anchor_of("train")).is_equal_approx(_camera.unproject_position(Vector3(40.0, 0.0, 0.0)), Vector2(0.05, 0.05))
+	var wide := (layer.shown_rects()["train"] as Rect2).size.x
+	layer.move("train", PackedFloat64Array([41.0, 0.0, 0.0]), "Train, km 11.111")
+	_settle(layer)
+	assert_float((layer.shown_rects()["train"] as Rect2).size.x).is_equal(wide)
+	assert_bool(layer.move("gone", PackedFloat64Array([0.0, 0.0, 0.0]), "")).is_false()
+
+
+## The sight line follows what moves: the train keeps its side while it is seen, and goes where the terrain hides it.
+func test_a_moving_label_keeps_its_side_and_goes_behind_the_terrain() -> void:
+	var layer := await _layer()
+	var hill := _Hill.new()
+	layer.set_occlusion(hill)
+	_look(Vector3(0.0, 60.0, 300.0), Vector3.ZERO)
+	var other := _item("other", [0.0, 0.0, 0.0], LabelItem.PLACE, 3)
+	layer.set_items([other, _item("train", [0.0, 0.0, 0.0], LabelItem.TRAIN)] as Array[LabelItem])
+	_settle(layer)
+	assert_float((layer.shown_rects()["train"] as Rect2).end.x).append_failure_message("the other has the right").is_less((layer.anchor_of("train") as Vector2).x)
+	# The view's centre moves with the train, so the labels are given again and again, now with the right side free.
+	for step in 40:
+		layer.set_items([_item("train", [step * 1.0, 0.0, 0.0], LabelItem.TRAIN)] as Array[LabelItem])
+		for frame in 6:
+			layer.step(FRAME_S, _camera)
+			assert_array(Array(layer.shown_keys())).append_failure_message("it went at step %d" % step).contains(["train"])
+	assert_float((layer.shown_rects()["train"] as Rect2).end.x).is_less((layer.anchor_of("train") as Vector2).x)
+	hill.hidden[Vector3(100.0, 8.0, 0.0)] = true
+	layer.move("train", PackedFloat64Array([100.0, 0.0, 0.0]), "train")
+	_settle(layer)
+	assert_array(Array(layer.shown_keys())).is_empty()
+
+
+func test_no_slanted_leader_crosses_another_card() -> void:
+	var layer := await _layer()
+	var random := RandomNumberGenerator.new()
+	random.seed = 353
+	var many: Array[LabelItem] = []
+	for i in 200:
+		many.append(_item("name %d" % i, [random.randf_range(-400.0, 400.0), 0.0, random.randf_range(-400.0, 400.0)]))
+	_look(Vector3(0.0, 200.0, 500.0), Vector3.ZERO)
+	layer.set_items(many)
+	_settle(layer)
+	var rects := layer.shown_rects()
+	assert_int(rects.size()).is_greater(20)
+	for key: String in rects:
+		var leader := LabelLayer.leader_of(layer.anchor_of(key), rects[key])
+		for other: String in rects:
+			if other != key:
+				assert_bool(LabelLayer.crosses(leader, rects[other])).append_failure_message("%s's leader crosses %s" % [key, other]).is_false()
+				assert_bool(LabelLayer.tangled(leader, LabelLayer.leader_of(layer.anchor_of(other), rects[other]))).append_failure_message("%s and %s" % [key, other]).is_false()
+	assert_bool(LabelLayer.crosses(PackedVector2Array([Vector2(0, 0), Vector2(100, -100)]), Rect2(40, -60, 20, 20))).is_true()
+	assert_bool(LabelLayer.crosses(PackedVector2Array([Vector2(0, 0), Vector2(100, -100)]), Rect2(70, -30, 20, 20))).is_false()
+
+
+## A change of the style reaches the layer, which no themed control is above.
+func test_the_cards_follow_the_style() -> void:
+	var layer := await _layer()
+	var inks: Array[Color] = []
+	for id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
+		layer.theme = UiPreset.builtin(id).theme
+		inks.append(layer.get("_ink"))
+		assert_that(inks[-1]).is_equal(CoypuLook.of(layer, &"ink"))
+	assert_that(inks[0]).is_not_equal(inks[1])
+
+
+func test_the_train_of_the_ride_is_named_with_its_chainage() -> void:
+	var editor := _editor()
+	editor.set_process(false)
+	assert_object(editor.train_item()).is_null()
+	var dto := PlanFixture.trainset()
+	Session.get("_trainsets")[dto["trainset_id"]] = dto
+	var node: TrainsetNode = auto_free(TrainsetNode.build(dto))
+	add_child(node)
+	var ride: PlaybackController = auto_free(PlaybackController.new())
+	add_child(ride)
+	editor.train = func() -> PlaybackController: return ride
+	assert_object(editor.train_item()).append_failure_message("no run is bound").is_null()
+	var table := PlanFixture.table("a1")
+	ride.bind(table, PlanFixture.run("r1", 1, 150.0), node, TimelineState.new())
+	var item := editor.train_item()
+	assert_str(item.text).is_equal("Train, " + Fmt.station(ride.lead_station()))
+	var rail := table.position64_at(ride.lead_station())
+	assert_float(item.position[0]).is_equal(rail[0])
+	assert_float(item.position[1]).is_equal_approx(rail[1] + LabelEditor.TRAIN_ROOF_M, 1e-9)
+	node.visible = false
+	assert_object(editor.train_item()).append_failure_message("the plan has hidden the train").is_null()
+	ride.unbind()
+	Session.get("_trainsets").erase(dto["trainset_id"])
 
 
 # --- what the model names -------------------------------------------------------------------------------------------

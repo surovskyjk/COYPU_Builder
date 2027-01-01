@@ -284,16 +284,16 @@ The background is a quiet gradient, lighter in the **Engineering** interface sty
 
 ## Names in the 3D view
 
-The 3D view names what is around you, on small cards that stand on their places: the tracks with their kilometres,
-structures, junctions, platforms and crossings, and the named water and buildings of your sources. You can add names of
-your own.
+The 3D view names what is around you, on small cards beside their places: the tracks with their kilometres, the train
+of the ride with its chainage, structures, junctions, platforms and crossings, and the named water and buildings of your
+sources. A line leads from each card to its place. You can add names of your own.
 
 ![The 3D view with name cards over a track: a station, a village, a bridge, a crossing, a stream and the kilometres](../img/04-place-labels.png)
 
 - Cards never cover each other. The more important and the nearer one stays, and others appear as you move closer. A
   card fades when the terrain hides its place.
 - In the **Layers** panel, the eye of **Labels** hides all of them, and the eye of a row under it one kind, such as
-  **Kilometres**.
+  **Kilometres** or **Train**.
 - Click a card to select what it names. Double-click it to move the view there.
 
 To add a name, open the **Model** tab, click **Label** and click the place. Type the name, choose what it is and press

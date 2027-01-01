@@ -283,16 +283,16 @@ Pozadí je klidný barevný přechod, ve stylu rozhraní **Technický** světlej
 
 ## Jména ve 3D pohledu
 
-3D pohled pojmenovává to, co je kolem vás, malými popisky na příslušných místech: koleje s kilometráží, stavební
-objekty, výhybky, nástupiště a přejezdy a pojmenované vody a budovy z vašich zdrojů. Můžete přidat i vlastní
-jména.
+3D pohled pojmenovává to, co je kolem vás, malými popisky vedle příslušných míst: koleje s kilometráží, vlak
+právě přehrávané jízdy se staničením, stavební objekty, výhybky, nástupiště a přejezdy a pojmenované vody a budovy
+z vašich zdrojů. Od popisku vede čára k jeho místu. Můžete přidat i vlastní jména.
 
 ![3D pohled s popisky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
 
 - Popisky se nikdy nepřekrývají. Zůstane ten důležitější a bližší, další se objeví, když se přiblížíte. Popisek
   zmizí, když jeho místo zakryje terén.
 - V panelu **Vrstvy** skryje oko u **Popisky** všechny, oko u řádku pod ním jeden druh, například
-  **Kilometry**.
+  **Kilometry** nebo **Vlak**.
 - Kliknutím na popisek vyberete to, co pojmenovává. Dvojklikem pohled přesunete k danému místu.
 
 Vlastní jméno přidáte na kartě **Model**: klikněte na **Popisek** a potom na místo. Napište jméno,

@@ -330,6 +330,13 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	assert_bool(shell.timeline_bar().options_popup().visible).append_failure_message("Escape did not close the run's choices").is_false()
 	assert_str(_bound_run_id(main)).is_not_equal(first_run)
 
+	# T-353: the train has a label, but not in the cab, where the view is in it.
+	assert_str(main.label_editor().train_item().text).contains(Fmt.station(main.playback().lead_station()))
+	var mode: CameraManager.Mode = main.camera_manager().mode()
+	for riding: CameraManager.Mode in [CameraManager.Mode.CAB, CameraManager.Mode.FRONT]:
+		main.camera_manager().set_mode(riding)
+		assert_object(main.label_editor().train_item()).is_null()
+	main.camera_manager().set_mode(mode)
 	# T-352: Ctrl+K, a chainage and Enter show that place of the track the view shows.
 	var middle := 0.0
 	for alignment: Dictionary in Session.alignments():

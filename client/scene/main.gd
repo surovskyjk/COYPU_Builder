@@ -1216,6 +1216,7 @@ func drawn_table(object_id: String) -> AlignmentTable:
 func wire_labels(occlusion: TerrainOcclusion) -> void:
 	_label_editor = LabelEditor.new()
 	add_child(_label_editor)
+	_label_editor.train = func() -> PlaybackController: return _playback
 	_label_editor.setup(self, _world as SubViewport, _shell, _world_node, frame_place, occlusion)
 	_shell.ribbon().command_invoked.connect(_label_editor.on_command)
 	_label_editor.register_in_ring.call_deferred(self)

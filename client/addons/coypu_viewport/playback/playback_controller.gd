@@ -100,6 +100,11 @@ func is_bound() -> bool:
 	return _bound
 
 
+## Whether the bound run's train stands in the scene: a plan hides the one it follows before it leaves and after it arrives.
+func is_train_shown() -> bool:
+	return _bound and is_instance_valid(_trainset_node) and _trainset_node.visible
+
+
 ## The way the bound run goes along the line: 1 towards increasing stations, -1 against them.
 func direction() -> int:
 	return _direction

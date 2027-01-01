@@ -14094,6 +14094,9 @@ msgstr "Koleje"
 msgid "Traction feeder"
 msgstr "Napájení trakce"
 
+msgid "Train, %s"
+msgstr "Vlak, %s"
+
 msgid "Train, loop and level crossings"
 msgstr "Vlak, opakování a přejezdy"
 
@@ -16678,6 +16681,10 @@ msgstr "Stanice"
 msgctxt "place labels"
 msgid "Structures"
 msgstr "Stavební objekty"
+
+msgctxt "place labels"
+msgid "Train"
+msgstr "Vlak"
 
 msgctxt "point colour"
 msgid "Class"

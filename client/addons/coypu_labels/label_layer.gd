@@ -1,6 +1,6 @@
 class_name LabelLayer
 extends Control
-## The names in the 3D view (T-275): each a small rounded card on a leader that stands on its place, of a constant size on the screen. The
+## The names in the 3D view (T-275): each a flat card beside its place, joined to it by a leader (T-353), of a constant size on the screen. The
 ## layer lies over the view's viewport as the checks' overlay does, so it draws in the 3D view and in the plan view, in both looks.
 ##
 ## **Which labels show.** The candidates ([method set_items]) are looked at a slice a frame, so a frame's cost does not grow with their
@@ -16,7 +16,7 @@ extends Control
 
 const LIMIT := 60
 const SCAN_PER_FRAME := 128
-const SOLVE_PER_FRAME := 24
+const SOLVE_PER_FRAME := 24  # places tried, up to three a label
 ## At most so many texts are shaped in one frame, and one sight line is cast against the terrain every so many frames.
 const SHAPE_PER_FRAME := 4
 const RAY_EVERY_FRAMES := 2
@@ -31,19 +31,20 @@ const GAP_SHOWN_PX := 3.0
 ## How far a label of importance 1, 2 and 3 is seen, and the part of that distance from which it pales.
 const DISTANCE_M: Array[float] = [1500.0, 4500.0, 15000.0]
 const PALE_FROM := 0.7
-const PALE_ALPHA := 0.6
+const PALE_ALPHA := 0.8
 const LEADER_MIN_PX := 14.0
 const LEADER_MAX_PX := 84.0
 const TEXT_MAX_PX := 240.0
 const FONT_PX := 13
 const DETAIL_PX := 11
-const PAD := Vector2(8.0, 4.0)
+## The places a card takes, the first that is free: to the right of its place, to the left, straight above. A kilometre stands straight above.
+const SIDES: Array[int] = [1, -1, 0]
+const KM_SIDES: Array[int] = [0]
+## How far a card stands to the side, as a part of its height over the place, and how far from its near end the leader meets it.
+const SLANT := 0.7
+const MEET_PX := 12.0
+const PAD := Vector2(8.0, 3.0)
 const DOT_PX := 8.0
-static var TEXT_COLOUR := CoypuLook.dark(&"ink")
-## Between the two inks: over the 3D view the soft one alone is too weak.
-static var DETAIL_COLOUR := CoypuLook.dark(&"ink_soft").lerp(CoypuLook.dark(&"ink"), 0.4)
-const LEADER_COLOUR := Color(0.95, 0.96, 0.97, 0.9)
-const LEADER_SHADE := Color(0.05, 0.06, 0.08, 0.45)
 ## A sight line that meets the terrain within this of the label's top still reaches it.
 const SIGHT_SLACK_M := 2.0
 ## A sight line is cast again when the camera has moved by this part of the label's distance.
@@ -64,7 +65,8 @@ class Slot:
 	var wanted := false
 	var selected := false
 	var rect := Rect2()  # the card, view pixels
-	var lift := -1.0  # the leader's length now drawn
+	var side := 0  # of [constant SIDES]
+	var lift := -1.0  # how high the card now drawn stands over the place
 	var anchor := Vector2.ZERO
 	var base: RID
 	var leader: RID
@@ -83,17 +85,22 @@ var _off := PackedByteArray()  # 1: its category is hidden
 var _sizes := PackedVector2Array()  # the card's size; zero until its text is shaped
 var _lines: Array = []  # [title TextLine, detail TextLine or null] of each candidate shaped
 var _sight := PackedByteArray()  # 0 not known, 1 seen, 2 behind the terrain
-var _sight_from := PackedVector3Array()
+var _sight_from := PackedVector3Array()  # where the camera was as the sight line was cast, and where the label's place was
+var _sight_to := PackedVector3Array()
 var _slot_of := {}  # key -> Slot
 var _free: Array[Slot] = []
 var _parents: Array[RID] = []
 var _phase := Phase.IDLE
 var _cursor := 0
 var _order := PackedFloat64Array()
-var _taken := {}  # candidate index -> true
+var _taken := {}  # candidate index -> its side
 var _taken_rects: Array[Rect2] = []
-var _taken_leaders: Array[Rect2] = []  # T-301: a leader keeps clear of the other cards, as the cards do of each other
+var _taken_leaders: Array[PackedVector2Array] = []  # T-301: a leader keeps clear of the other cards, as the cards do of each other
+var _taken_around: Array[Rect2] = []
 var _blocked: Array[Rect2] = []
+var _art: RID
+var _ink := Color.BLACK
+var _ink_soft := Color.BLACK
 var _dirty := true
 var _fading := false
 var _selected_key := ""
@@ -128,6 +135,8 @@ func _init() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_read_look()
 	if what != NOTIFICATION_PREDELETE:
 		return
 	for slot: Slot in _free + _slot_of.values():
@@ -159,6 +168,44 @@ func set_occlusion(occlusion: TerrainOcclusion) -> void:
 	_occlusion = occlusion
 
 
+## The colours of the style shown now; the cards on the screen are drawn again in them.
+func _read_look() -> void:
+	_ink = CoypuLook.of(self, &"ink")
+	_ink_soft = CoypuLook.of(self, &"ink_soft")
+	_art = LabelArt.texture(CoypuLook.of(self, &"surface"), CoypuLook.of(self, &"line_strong"), CoypuLook.of(self, &"accent")).get_rid()
+	_sizes.fill(Vector2.ZERO)
+	for slot: Slot in _slot_of.values():
+		if slot.index >= 0:
+			_shape(slot.index)
+			_draw_slot(slot)
+	_restart()
+
+
+## Moves the candidate `key` and says `text`: what moves by itself, as the train does, needs no new set. False when there is none.
+func move(key: String, at: PackedFloat64Array, text: String) -> bool:
+	for i in range(_items.size() - 1, -1, -1):  # what moves is given last
+		var item := _items[i]
+		if item.key != key:
+			continue
+		if item.position != at:
+			item.position = at
+			_local[i] = Origin.local_of(at)
+			_dirty = _dirty or _off[i] == 0
+		if item.text != text:
+			_dirty = _dirty or _off[i] == 0
+			item.text = text
+			var wide := _sizes[i].x
+			_sizes[i] = Vector2.ZERO
+			var slot: Slot = _slot_of.get(key)
+			if slot != null or _taken.has(i):
+				_shape(i)
+				_sizes[i].x = maxf(wide, _sizes[i].x)  # the digits differ in width: the card does not tremble
+			if slot != null:
+				_draw_slot(slot)
+		return true
+	return false
+
+
 ## The labels that may show. One that was shown under the same key stays where it is.
 func set_items(items: Array[LabelItem]) -> void:
 	var known := {}
@@ -168,6 +215,7 @@ func set_items(items: Array[LabelItem]) -> void:
 	var lines := _lines
 	var sight := _sight
 	var sight_from := _sight_from
+	var sight_to := _sight_to
 	var before := _items
 	var count := items.size()
 	_items = items
@@ -179,6 +227,8 @@ func set_items(items: Array[LabelItem]) -> void:
 	_sight.resize(count)
 	_sight_from = PackedVector3Array()
 	_sight_from.resize(count)
+	_sight_to = PackedVector3Array()
+	_sight_to.resize(count)
 	_reach.resize(count)
 	_rank.resize(count)
 	_off.resize(count)
@@ -194,9 +244,10 @@ func set_items(items: Array[LabelItem]) -> void:
 		if same_text:
 			_sizes[i] = sizes[old]
 			_lines[i] = lines[old]
-		if old >= 0 and before[old].position == item.position:
+		if old >= 0:  # one that moved keeps what was seen until its new sight line is cast
 			_sight[i] = sight[old]
 			_sight_from[i] = sight_from[old]
+			_sight_to[i] = sight_to[old]
 		var slot: Slot = _slot_of.get(item.key)
 		if slot != null:
 			var redraw := not same_text or before[old].colour != item.colour
@@ -349,6 +400,7 @@ func _on_origin_shifted(delta: Vector3) -> void:
 		_local[i] = Origin.local_of(_items[i].position)
 	for i in _sight_from.size():
 		_sight_from[i] -= delta
+		_sight_to[i] -= delta
 	_restart()
 
 
@@ -383,29 +435,39 @@ func _scan() -> void:
 	_taken.clear()
 	_taken_rects.clear()
 	_taken_leaders.clear()
+	_taken_around.clear()
 	_blocked = ViewClearance.blocked(self)
 
 
 func _solve() -> void:
-	var end := mini(_cursor + SOLVE_PER_FRAME, _order.size())
-	while _cursor < end and _taken.size() < LIMIT:
+	var tries := SOLVE_PER_FRAME
+	while _cursor < _order.size() and tries > 0 and _taken.size() < LIMIT:
 		var i := int(fmod(_order[_cursor], 1.0e6))
 		if _sizes[i] == Vector2.ZERO:
 			if _shapes_left <= 0:
 				return
 			_shapes_left -= 1
 			_shape(i)
-		if _project(i):
-			var rect := _at_rect
-			var gap := GAP_SHOWN_PX if _is_wanted(_items[i].key) else GAP_NEW_PX
-			var leader := leader_rect(_at_foot, _at_lift)
-			if _is_free(rect, leader, gap):
-				var sight := _sight_of(i)
-				if sight == 1 or _items[i].key == _selected_key:
-					_taken[i] = true
-				if sight != 2 or _items[i].key == _selected_key:
-					_taken_rects.append(rect)  # a label whose sight line waits keeps its room
-					_taken_leaders.append(leader)
+		var key := _items[i].key
+		var shown := _is_wanted(key)
+		var sides: Array[int] = KM_SIDES if _items[i].category == LabelItem.KM else SIDES
+		if shown:
+			sides = [(_slot_of[key] as Slot).side]  # it keeps its side, or goes and comes back at another
+		for side in sides:
+			tries -= 1
+			if not _project(i, side):
+				break
+			var leader := leader_of(_at_foot, _at_rect)
+			if not _is_free(_at_rect, leader, GAP_SHOWN_PX if shown else GAP_NEW_PX):
+				continue
+			var sight := _sight_of(i)
+			if sight == 1 or key == _selected_key:
+				_taken[i] = side
+			if sight != 2 or key == _selected_key:
+				_taken_rects.append(_at_rect)  # a label whose sight line waits keeps its room
+				_taken_leaders.append(leader)
+				_taken_around.append(_around(leader))
+			break
 		_cursor += 1
 	if _cursor < _order.size() and _taken.size() < LIMIT:
 		return
@@ -413,20 +475,39 @@ func _solve() -> void:
 	_phase = Phase.IDLE
 
 
-## The strip a leader of length `lift` covers above its place `foot`, in view pixels.
-static func leader_rect(foot: Vector2, lift: float) -> Rect2:
-	return Rect2(foot.round() - Vector2(1.5, lift), Vector2(3.0, lift))
+## The leader from the place `foot` to the card `rect`, in view pixels: it meets the lower edge near the end that is nearer to the place.
+static func leader_of(foot: Vector2, rect: Rect2) -> PackedVector2Array:
+	var inset := minf(MEET_PX, rect.size.x * 0.5)
+	return PackedVector2Array([foot.round(), Vector2(clampf(foot.round().x, rect.position.x + inset, rect.end.x - inset), rect.end.y)])
 
 
-func _is_free(rect: Rect2, leader: Rect2, gap: float) -> bool:
+## Whether two leaders cross, so that one could follow the wrong one. Two of one place may part from it.
+static func tangled(a: PackedVector2Array, b: PackedVector2Array) -> bool:
+	return a[0].distance_to(b[0]) > 2.0 and Geometry2D.segment_intersects_segment(a[0], a[1], b[0], b[1]) != null
+
+
+static func _around(leader: PackedVector2Array) -> Rect2:
+	return Rect2(leader[0], Vector2.ZERO).expand(leader[1]).grow(2.0)
+
+
+static func crosses(leader: PackedVector2Array, rect: Rect2) -> bool:
+	var wide := rect.grow(1.5)
+	var box := AABB(Vector3(wide.position.x, wide.position.y, -1.0), Vector3(wide.size.x, wide.size.y, 2.0))
+	return box.intersects_segment(Vector3(leader[0].x, leader[0].y, 0.0), Vector3(leader[1].x, leader[1].y, 0.0)) != null
+
+
+func _is_free(rect: Rect2, leader: PackedVector2Array, gap: float) -> bool:
 	if not Rect2(Vector2.ZERO, size).encloses(rect) or not ViewClearance.rect_clear(rect, _blocked):
 		return false
 	var wide := rect.grow(gap)
-	for other: Rect2 in _taken_rects:
-		if other.intersects(wide) or other.intersects(leader):
+	var around := _around(leader)  # most are far away: the exact test is for the few that are not
+	for i in _taken_rects.size():
+		var other := _taken_rects[i]
+		if other.intersects(wide) or other.intersects(around) and crosses(leader, other):
 			return false
-	for other: Rect2 in _taken_leaders:
-		if other.intersects(rect):
+		if _taken_around[i].intersects(rect) and crosses(_taken_leaders[i], rect):
+			return false
+		if _taken_around[i].intersects(around) and tangled(leader, _taken_leaders[i]):
 			return false
 	return true
 
@@ -443,7 +524,8 @@ func _sight_of(i: int) -> int:
 		return 1
 	var known := _sight[i]
 	var distance := _eye.distance_to(_local[i])
-	if (known == 0 or _eye.distance_to(_sight_from[i]) > SIGHT_MOVED * distance) and not _ray_wanted.has(i):
+	var moved := maxf(_eye.distance_to(_sight_from[i]), _local[i].distance_to(_sight_to[i]))
+	if (known == 0 or moved > SIGHT_MOVED * distance) and not _ray_wanted.has(i):
 		_ray_wanted[i] = true
 		_rays.append(i)
 	return known
@@ -460,6 +542,7 @@ func _cast_sight(i: int) -> void:
 	else:
 		_sight[i] = 2 if _occlusion.hit_t(_eye, way / distance, distance - SIGHT_SLACK_M) != INF else 1
 	_sight_from[i] = _eye
+	_sight_to[i] = _local[i]
 	if _sight[i] != before:
 		_dirty = true
 
@@ -471,6 +554,9 @@ func _settle_slots() -> void:
 	for i: int in _taken:
 		var key := _items[i].key
 		if _slot_of.has(key):
+			var there: Slot = _slot_of[key]
+			if there.side != int(_taken[i]):
+				there.wanted = false  # it goes first, and its end starts the next cycle
 			continue
 		if _free.is_empty():
 			_dirty = true  # a label on its way out holds the slot: the next cycle finds it free
@@ -478,6 +564,7 @@ func _settle_slots() -> void:
 		var slot: Slot = _free.pop_back()
 		slot.item = _items[i]
 		slot.index = i
+		slot.side = int(_taken[i])
 		slot.alpha = 0.0
 		slot.drawn_alpha = -1.0
 		slot.delay = FADE_IN_DELAY_S
@@ -490,9 +577,9 @@ func _settle_slots() -> void:
 
 # --- the shown labels -----------------------------------------------------------------------------------------------
 
-## Puts the place of candidate `i` on the screen into [member _at_foot], [member _at_rect], [member _at_lift] and [member _at_distance].
+## Puts the place of candidate `i` and its card on the side `side` on the screen into [member _at_foot], [member _at_rect], [member _at_lift] and [member _at_distance].
 ## False when it is behind the camera. (Members, not a result: it runs for every shown label in every frame.)
-func _project(i: int) -> bool:
+func _project(i: int, side: int) -> bool:
 	var p := _local[i]
 	var clip := _to_clip * Vector4(p.x, p.y, p.z, 1.0)
 	if clip.w <= 0.01:
@@ -505,7 +592,12 @@ func _project(i: int) -> bool:
 			lift = clampf(_at_foot.y - (0.5 - top.y / top.w * 0.5) * size.y, LEADER_MIN_PX, LEADER_MAX_PX)
 	var box := _sizes[i]
 	_at_lift = roundf(lift)
-	_at_rect = Rect2(_at_foot.round() - Vector2(roundf(box.x * 0.5), _at_lift + box.y), box)
+	var left := -roundf(box.x * 0.5)
+	if side != 0:
+		left = maxf(roundf(SLANT * _at_lift) - MEET_PX, GAP_NEW_PX * 0.5 + 1.0)
+		if side < 0:
+			left = -left - box.x
+	_at_rect = Rect2(_at_foot.round() + Vector2(left, -_at_lift - box.y), box)
 	_at_distance = _flat_distance if _flat_distance > 0.0 else clip.w
 	return true
 
@@ -515,7 +607,7 @@ func _move_slots(delta: float) -> void:
 	var gone: Array[String] = []
 	for key: String in _slot_of:
 		var slot: Slot = _slot_of[key]
-		var seen := slot.index >= 0 and _project(slot.index)
+		var seen := slot.index >= 0 and _project(slot.index, slot.side)
 		if slot.wanted and slot.index >= 0:
 			if slot.delay > 0.0:
 				slot.delay -= delta
@@ -554,7 +646,9 @@ func _place_slot(slot: Slot) -> void:
 	RenderingServer.canvas_item_set_transform(slot.base, Transform2D(0.0, foot))
 	if slot.lift != _at_lift:
 		slot.lift = _at_lift
-		RenderingServer.canvas_item_set_transform(slot.leader, Transform2D(Vector2.RIGHT, Vector2(0.0, _at_lift), Vector2(0.0, -_at_lift)))
+		var leader := leader_of(foot, slot.rect)
+		var way := leader[1] - foot
+		RenderingServer.canvas_item_set_transform(slot.leader, Transform2D(way.orthogonal().normalized(), way, Vector2.ZERO))
 		RenderingServer.canvas_item_set_transform(slot.card, Transform2D(0.0, corner - foot))
 	RenderingServer.canvas_item_set_transform(slot.title, Transform2D(0.0, corner))
 	if not slot.item.detail.is_empty():
@@ -594,12 +688,15 @@ func _new_slot() -> Slot:
 ## Shapes the texts of candidate `i` and measures its card.
 func _shape(i: int) -> void:
 	var item := _items[i]
-	var title := _line(item.text, FONT_PX)
-	var detail: TextLine = null if item.detail.is_empty() else _line(item.detail, DETAIL_PX)
+	var below := item.is_stored()
+	var title := _line(item.text if item.detail.is_empty() or below else item.text + ",\u00a0", FONT_PX)
+	var detail: TextLine = null if item.detail.is_empty() else _line(item.detail, DETAIL_PX if below else FONT_PX)
 	_lines[i] = [title, detail]
 	var wide := title.get_size().x + _text_left(item)
 	var high := title.get_size().y
-	if detail != null:
+	if detail != null and not below:
+		wide += detail.get_size().x
+	elif detail != null:
 		wide = maxf(wide, detail.get_size().x + _text_left(item))
 		high += detail.get_size().y - 1.0
 	_sizes[i] = Vector2(ceilf(wide + PAD.x), ceilf(high + 2.0 * PAD.y))
@@ -614,32 +711,33 @@ func _line(text: String, font_px: int) -> TextLine:
 	return line
 
 
-## Where the text starts in the card: after the category's dot, which a kilometre has not.
+## Where the text starts in the card: after the dot of a label the user made.
 static func _text_left(item: LabelItem) -> float:
-	return PAD.x if item.category == LabelItem.KM else PAD.x + DOT_PX + 5.0
+	return PAD.x + DOT_PX + 5.0 if item.is_stored() else PAD.x
 
 
 func _draw_slot(slot: Slot) -> void:
 	var item := slot.item
 	slot.lift = -1.0
-	var art := LabelArt.texture().get_rid()
 	for rid: RID in [slot.base, slot.leader, slot.card, slot.title, slot.detail]:
 		RenderingServer.canvas_item_clear(rid)
 	var box := _sizes[slot.index]
-	_patch(slot.leader, Rect2(-1.5, 0.0, 3.0, 1.0), LabelArt.SOLID, Vector2.ZERO, LEADER_SHADE, art)
-	_patch(slot.leader, Rect2(-0.5, 0.0, 1.0, 1.0), LabelArt.SOLID, Vector2.ZERO, LEADER_COLOUR, art)
-	_patch(slot.base, Rect2(-4.0, -4.0, 8.0, 8.0), LabelArt.DISC, Vector2.ZERO, item.colour, art)
-	_patch(slot.card, Rect2(Vector2.ZERO, box), LabelArt.PLATE_SELECTED if slot.selected else LabelArt.PLATE, LabelArt.PLATE_MARGIN, Color.WHITE, art)
+	_patch(slot.leader, Rect2(-4.0, 0.0, 8.0, 1.0), LabelArt.LINE, Vector2.ZERO, Color.WHITE, _art)
+	_patch(slot.base, Rect2(-4.0, -4.0, 8.0, 8.0), LabelArt.DOT, Vector2.ZERO, Color.WHITE, _art)
+	_patch(slot.card, Rect2(Vector2.ZERO, box), LabelArt.PLATE_SELECTED if slot.selected else LabelArt.PLATE, LabelArt.PLATE_MARGIN, Color.WHITE, _art)
 	var lines: Array = _lines[slot.index]
 	var title: TextLine = lines[0]
 	var detail: TextLine = lines[1]
 	var left := _text_left(item)
-	if item.category != LabelItem.KM:
+	if item.is_stored():
 		var middle := PAD.y + title.get_size().y * 0.5
-		_patch(slot.card, Rect2(PAD.x - 1.0, middle - DOT_PX * 0.5, DOT_PX, DOT_PX), LabelArt.DISC, Vector2.ZERO, item.colour, art)
-	title.draw(slot.title, Vector2(left, PAD.y), DETAIL_COLOUR if item.category == LabelItem.KM else TEXT_COLOUR)
+		_patch(slot.card, Rect2(PAD.x - 1.0, middle - DOT_PX * 0.5, DOT_PX, DOT_PX), LabelArt.DISC, Vector2.ZERO, item.colour, _art)
+	title.draw(slot.title, Vector2(left, PAD.y), _ink)
 	if detail != null:
-		detail.draw(slot.detail, Vector2(left, PAD.y + title.get_size().y - 1.0), DETAIL_COLOUR)
+		if item.is_stored():
+			detail.draw(slot.detail, Vector2(left, PAD.y + title.get_size().y - 1.0), _ink_soft)
+		else:
+			detail.draw(slot.detail, Vector2(left + title.get_size().x, PAD.y), _ink)
 
 
 ## Everything of a card is a nine-patch of the one texture, also what does not stretch, so that the renderer keeps it in one batch.

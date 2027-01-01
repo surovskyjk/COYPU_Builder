@@ -139,6 +139,7 @@ static func label_category_titles() -> Dictionary:
 	return {
 		"design": TranslationServer.translate("Track names"),
 		"km": TranslationServer.translate("Kilometres"),
+		"train": TranslationServer.translate("Train", "place labels"),
 		"place": TranslationServer.translate("Places"),
 		"station": TranslationServer.translate("Stations", "place labels"),
 		"stop": TranslationServer.translate("Stops and platforms"),
