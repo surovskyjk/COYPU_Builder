@@ -4,6 +4,8 @@ extends VBoxContainer
 ## its offset, and what lies in it; a cable shows its run and its length, and edits its system, type, cores, slack and current. Apply
 ## sends one `cable.set_route` or `cable.set`, and Delete one `cable.delete`: one undo step each.
 
+## What the panel's header calls the subject (T-350).
+var title := ""
 signal delete_requested(id: String)
 signal connect_requested(route_id: String)
 signal select_requested(id: String)
@@ -66,7 +68,7 @@ func _notification(what: int) -> void:
 
 
 func _show_route(listed: Dictionary) -> void:
-	_heading(tr("Cable route"))
+	title = InspectorPanel.titled(tr("Cable route"), String(_route["name"]))
 	_field("name", tr("Name"), CableForm.text(String(_route["name"])))
 	_row(tr("Length"), Fmt.length_m(float(_route["length_m"]), 1))
 	_pieces.clear()
@@ -115,7 +117,7 @@ func _show_route(listed: Dictionary) -> void:
 
 func _show_cable(listed: Dictionary) -> void:
 	var spec: Dictionary = _cable["cable"]
-	_heading(tr("Cable"))
+	title = InspectorPanel.titled(tr("Cable"), String(spec["name"]))
 	_row(tr("Ends"), CableTable.ends_text(_cable))
 	_row(tr("In the route"), Fmt.length_m(float(_cable["route_m"]), 1))
 	_row(tr("Length"), Fmt.length_m(float(_cable["length_m"]), 1))
@@ -150,20 +152,13 @@ static func piece_text(piece: Dictionary, stretch: Dictionary) -> String:
 	return text
 
 
-func _heading(text: String) -> void:
-	var label := Label.new()
-	label.theme_type_variation = &"PanelTitle"
-	label.text = text
-	add_child(label)
-
-
 func _row(text: String, value: String) -> void:
-	add_child(CableForm.caption(text, CableForm.note(value)))
+	add_child(CableForm.property(text, CableForm.note(value)))
 
 
 func _field(key: String, text: String, control: Control, hint := "") -> void:
 	_fields[key] = control
-	add_child(CableForm.caption(text, control, hint))
+	add_child(CableForm.property(text, control, hint))
 
 
 func _actions(delete_tip: String) -> void:

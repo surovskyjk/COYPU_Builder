@@ -100,6 +100,11 @@ func is_bound() -> bool:
 	return _bound
 
 
+## Whether the bound run's train stands in the scene: a plan hides the one it follows before it leaves and after it arrives.
+func is_train_shown() -> bool:
+	return _bound and is_instance_valid(_trainset_node) and _trainset_node.visible
+
+
 ## The way the bound run goes along the line: 1 towards increasing stations, -1 against them.
 func direction() -> int:
 	return _direction
@@ -129,6 +134,11 @@ func lead_station() -> float:
 ## The alignment the bound table was baked from (T-137 B: the Profile tab shows the same alignment), or "" when unbound.
 func alignment_id() -> String:
 	return _table.alignment_id() if _table != null else ""
+
+
+## The frame table of the track the bound run is on, or null.
+func alignment_table() -> AlignmentTable:
+	return _table if _bound else null
 
 
 ## The bound run table (T-141: the timeline bar draws its speed trace from it), or null when unbound.

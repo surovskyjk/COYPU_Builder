@@ -11,7 +11,7 @@ současném stavu.
 Pohled má dva vzhledy. **Technický** vzhled je pracovní pohled: jednoduché barvy, úchyty a popisky úprav a
 neměnné světlo. **Prezentační** vzhled kreslí scénu k předvedení: oblohu, slunce v místě a čase projektu s jeho
 stíny, hladší hrany a terén a okolí kreslené do větší dálky. Vzhled zvolte v nabídce režimu zobrazení (tlačítko
-režimu ve skupině **Zobrazení**, **Realistický ▾**) pod **Vzhled**. Volba **Zobrazit pomocné kresby
+**Zobrazení ▾** vedle kamer) pod **Vzhled**. Volba **Zobrazit pomocné kresby
 úprav** v téže nabídce přidá úchyty a popisky ke kterémukoli vzhledu.
 
 V prezentačním vzhledu vypadá každý povrch jako skutečný materiál: kolejové lože jako kameny, tráva se stébly a
@@ -59,7 +59,7 @@ obzorem, scénu osvětluje jen obloha a stavový řádek to oznámí.
 
 ## Panel Výstup
 
-**Výstup** (Output) na kartě **Animace** za skupinou **Jízdy** otevře panel v pravém horním rohu 3D
+**Výstup** (Output) na kartě **Jízda** otevře panel v pravém horním rohu 3D
 pohledu. Má tři karty, **Snímky** (Pictures), **Video** a **Offline** ([kapitola 29](29-offline-rendering.md)),
 a pod nimi složku výsledků a průběh výstupů.
 

@@ -250,7 +250,7 @@ func read() -> void:
 			return
 	if reply == null or reply.type != "res":
 		_place.text = ""
-		_error.text = Messages.of_error(reply.error) if reply != null else tr("No answer from the backend.")
+		_error.text = Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service.")
 		_error.visible = true
 		_picture.extent = Rect2()
 		_picture.queue_redraw()

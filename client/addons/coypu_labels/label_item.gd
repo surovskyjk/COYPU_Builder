@@ -3,10 +3,11 @@ extends RefCounted
 ## One label the view may show (T-275): a stored place label, or a name the model or the context data carries. It holds what the layer
 ## draws and what a click on it selects. The place is float64, in Godot axes relative to the base point (ADR 0026 §3).
 
-## The categories, in the order of the Layers panel's rows. `design` and `km` name the tracks, `junction` the junctions and `building` the
+## The categories, in the order of the Layers panel's rows. `design` and `km` name the tracks, `train` the train of the ride, `junction` the junctions and `building` the
 ## context data's buildings; the other seven are the stored labels' own, and the model's names share them.
 const DESIGN := "design"
 const KM := "km"
+const TRAIN := "train"  # the train of the ride (T-353)
 const PLACE := "place"
 const STATION := "station"
 const STOP := "stop"
@@ -16,7 +17,7 @@ const ROAD := "road"
 const WATER := "water"
 const BUILDING := "building"
 const NOTE := "note"
-const CATEGORIES: Array[String] = [DESIGN, KM, PLACE, STATION, STOP, STRUCTURE, JUNCTION, ROAD, WATER, BUILDING, NOTE]
+const CATEGORIES: Array[String] = [DESIGN, KM, TRAIN, PLACE, STATION, STOP, STRUCTURE, JUNCTION, ROAD, WATER, BUILDING, NOTE]
 ## The categories a stored label takes, as `label.add` names them.
 const STORED_CATEGORIES: Array[String] = [PLACE, STATION, STOP, STRUCTURE, ROAD, WATER, NOTE]
 
@@ -45,6 +46,11 @@ var bias := 0.0  # added to the importance where labels compete for a place, not
 var colour := Color.WHITE
 var select_kind: StringName = SelectionState.KIND_NONE
 var select_id := ""
+
+
+## Whether the user made it: it then has the dot in its colour and its second line under the first. What the model names is one line (T-353).
+func is_stored() -> bool:
+	return select_kind == SelectionState.KIND_LABEL
 
 
 ## The name of one label's category, as the Inspector and the "Add label" card offer it.

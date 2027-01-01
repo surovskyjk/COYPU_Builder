@@ -17,7 +17,7 @@ extends Node3D
 ## reach is cast in pieces of that length, nearest first.
 
 const MAX_M := 200.0
-const COLOUR := Color(0.9, 0.95, 1.0, 0.85)
+static var COLOUR := CoypuLook.dark(&"ink", 0.85)
 const PANEL_KIND := "panel"
 ## The beam drawn when the ray meets nothing.
 const FREE_M := 4.0
@@ -25,7 +25,7 @@ const FREE_M := 4.0
 const BEAM_M := 0.0022
 const BEAM_RAD := 0.0016
 const DOT_RAD := 0.011
-const PRESSED_COLOUR := Color(0.25, 0.85, 1.0, 1.0)
+static var PRESSED_COLOUR := CoypuLook.dark(&"accent")
 
 var _pick_ray := Callable()
 var _takes_reach := false

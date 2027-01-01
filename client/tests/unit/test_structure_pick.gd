@@ -217,3 +217,14 @@ func test_a_click_on_a_structure_opens_its_edit_in_the_picked_structures_section
 		await get_tree().process_frame
 	assert_str(editor.editing()).is_empty()
 	get_window().size = window_size
+
+
+## T-349: the layer of the Structures group hides the structures.
+func test_the_structures_follow_their_layer() -> void:
+	var meshes: StructureMeshes = auto_free(StructureMeshes.new())
+	Session.layers().define(StructureMeshes.LAYER_ID, "Structures")
+	Session.layers().set_visible(StructureMeshes.LAYER_ID, false)
+	assert_bool(meshes.visible).is_false()
+	Session.layers().set_visible(StructureMeshes.LAYER_ID, true)
+	assert_bool(meshes.visible).is_true()
+	Session.layers().undefine(StructureMeshes.LAYER_ID)

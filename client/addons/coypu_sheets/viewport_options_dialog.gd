@@ -28,7 +28,7 @@ const COLUMN_W_PX := 400.0
 const MAX_NOTE_CHARS := 4000
 const MAX_SCALE := 1000000
 const NOTES_HEIGHT_PX := 220.0
-const LAYERS_HEIGHT_PX := 120.0
+const LAYERS_HEIGHT_PX := 108.0
 const HIDDEN_HEIGHT_PX := 80.0
 const CHOICE_W_PX := 220.0
 const STATION_DECIMALS := 3
@@ -558,7 +558,7 @@ func apply() -> IpcEnvelope:
 		return null
 	var reply := await _session.send("viewport.set", params)
 	if reply == null or reply.type != "res":
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("The backend did not answer."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("The calculation service did not answer."))
 		return reply
 	hide()
 	applied.emit(_sheet_id, String(viewport.get("id", "")))
@@ -584,7 +584,7 @@ func show_label(key: String) -> IpcEnvelope:
 	var overrides := LabelTool.shown(viewport.get("label_overrides", {}), key)
 	var reply := await _session.send("viewport.set", LabelTool.params(_sheet_id, String(viewport.get("id", "")), overrides))
 	if reply == null or reply.type != "res":
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("The backend did not answer."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("The calculation service did not answer."))
 		return reply
 	viewport["label_overrides"] = overrides
 	_fill_hidden(viewport)

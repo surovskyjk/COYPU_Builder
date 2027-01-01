@@ -20,8 +20,6 @@ const HIT_PX := 6.0
 const CURSOR_PX := 2.0
 const LABEL_GAP_PX := 14.0
 const TICK_S: Array[float] = [10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0, 7200.0, 14400.0, 28800.0]
-const MARK_COLOUR := Color(0.78, 0.12, 0.1)
-const CURSOR_COLOUR := Color(0.15, 0.39, 0.92)
 
 var _trains: Array[PlanTrain] = []
 var _lines := {}  # train index -> its points (time, distance)
@@ -42,11 +40,16 @@ func _init() -> void:
 	custom_minimum_size = Vector2(160.0, 120.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	_cursor.color = CURSOR_COLOUR
 	_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cursor.visible = false
 	add_child(_cursor)
 	resized.connect(_layout)
+	theme_changed.connect(_read_cursor_colour)
+	_read_cursor_colour()
+
+
+func _read_cursor_colour() -> void:
+	_cursor.color = CoypuLook.of(self, &"accent")
 
 
 ## Shows `diagram` for `trains` on a clock `span_s` long, with the marks it found; null clears it.
@@ -236,7 +239,7 @@ func _draw() -> void:
 	if _lines.has(_followed):
 		_draw_line_of(_followed, FOLLOWED_PX)
 	for mark: Dictionary in _marks:
-		draw_arc(place_of(float(mark["t"]), float(mark["distance"])), MARK_PX, 0.0, TAU, 20, MARK_COLOUR, 2.0, true)
+		draw_arc(place_of(float(mark["t"]), float(mark["distance"])), MARK_PX, 0.0, TAU, 20, CoypuLook.of(self, &"error"), 2.0, true)
 
 
 func _draw_line_of(index: int, width: float) -> void:

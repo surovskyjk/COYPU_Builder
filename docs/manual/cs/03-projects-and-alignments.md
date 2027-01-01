@@ -18,7 +18,7 @@ uložení se zapíše do jednoho souboru `<name>.coypub`.
 
 ### Otevření jízdy z programu COYPU (`.coypu`)
 
-1. Klikněte na **Otevřít jízdu…** ve skupině **Soubor**.
+1. Na kartě **Projekt** klikněte na šipku vedle **Otevřít…** a zvolte **Otevřít jízdu…**.
 2. V dialogu **Otevřít jízdu COYPU** vyberte soubor `.coypu` a potvrďte.
 3. Pokud má otevřený projekt neuložené změny, odpovězte na otázku *Uložit změny v projektu …?* (viz [Neuložené
    změny](#neuložené-změny)).
@@ -38,8 +38,9 @@ jízdu na ni převede zpět a oznámí to varováním.
 
 3D pohled vykresluje každou trasu projektu podle jejího druhu dopravy a přehrávání začíná první jízdou
 projektu. Trasa železnice nebo tramvaje se kreslí jako kolej s kolejnicemi a pražci, v panelu **Vrstvy**
-(Layers) ve skupině **Kolej**. Trasa trolejbusu nebo obslužné komunikace se kreslí jako pás vozovky bez
-kolejnic, ve skupině **Komunikace**. Jinou jízdu zvolíte ve výběru jízdy na kartě **Časová osa** (Timeline).
+(Layers) ve skupině **Koleje**. Trasa trolejbusu nebo obslužné komunikace se kreslí jako pás vozovky bez
+kolejnic, ve skupině **Komunikace**. Jinou jízdu zvolíte ve výběru jízdy na kartě **Jízda** (Ride) pod
+pohledem, nebo klikněte na vlak ve stavovém řádku.
 
 ### Otevření trasy LandXML (`.xml`)
 
@@ -56,8 +57,8 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>
 Builder založí nový projekt a importuje všechny prvky `<Alignment>` ze souboru: směrové řešení (přímé,
 směrové oblouky, přechodnice), výškové řešení (niveletu) a převýšení.
 
-Při takovém spuštění nechá soubor, který nelze importovat, okno prázdné (stavový řádek ukazuje **Trasy:
-žádné**); důvod se vypíše jen do konzole klienta. Takový soubor nejprve zkontrolujte nástrojem pro příkazový
+Při takovém spuštění nechá soubor, který nelze importovat, okno prázdné (v panelu **Vrstvy** není
+žádná kolej); důvod se vypíše jen do konzole klienta. Takový soubor nejprve zkontrolujte nástrojem pro příkazový
 řádek, který důvod vypíše přímo:
 
 ```powershell
@@ -111,7 +112,7 @@ Pravidla, na kterých záleží při přípravě souboru:
 ## Souřadnicový systém projektu
 
 Projekt má jeden souřadnicový systém (CRS). Přebírá se z první importované trasy a ukazuje jej stavový řádek,
-například **Souř. systém: EPSG:5514**. Vše, co se importuje později — terén a letecké snímky —, se při importu
+například *EPSG:5514*. Vše, co se importuje později — terén a letecké snímky —, se při importu
 převede do tohoto systému. Výšky se nikdy nepřevádějí; použijí se tak, jak je soubory uvádějí.
 
 ## Základní bod projektu
@@ -129,13 +130,13 @@ software pro BIM:
 - Základní bod nenastavujete ani neposouváte. Soubory, které Builder zapisuje pro jiné programy (obálka
   koridoru), obsahují skutečné souřadnice, ne souřadnice pohledu.
 
-Základní bod zobrazíte tak, že v panelu **Vrstvy** kliknete na nadpis některé skupiny (**Kolej**, **Terén** nebo
+Základní bod zobrazíte tak, že v panelu **Vrstvy** kliknete na nadpis některé skupiny (**Koleje**, **Terén** nebo
 **Snímky**), takže není vybrána žádná jednotlivá položka. Panel **Inspektor** (Inspector) pak ukazuje projekt a
 jeho řádek **Základní bod** zní například *E -733000,000 · N -1024800,000 · H 200,000*.
 
 ## Prohlížení trasy
 
-1. Klikněte na řádek trasy pod položkou **Kolej** v panelu **Vrstvy**.
+1. Klikněte na řádek trasy pod položkou **Koleje** v panelu **Vrstvy**.
 2. Přečtěte si panel **Inspektor**.
 
 ![Panel Inspektor se zobrazenou trasou: název, druh dopravy, staničení, délka a zaškrtávací políčko idealizovaného výškového řešení](../img/03-inspector-alignment.png)
@@ -148,7 +149,7 @@ jeho řádek **Základní bod** zní například *E -733000,000 · N -1024800,00
 | **Délka** | Délka v metrech. |
 | **Podélný profil** (Profile) | Zaškrtávací políčko **Výškové řešení je idealizované**. Zaškrtněte je, když jsou výšky trasy návrhovým přiblížením, a ne zaměřením. Karta **Podélný profil** to pak uvede. Volba `--profile-idealised` nastaví stejné označení při spuštění. |
 | **Varování** | Co import u této trasy zaznamenal, je-li co hlásit. |
-| **Podrobnosti ▸** | Otevře další řádky: interní identifikátor trasy a její přesné počáteční a koncové staničení. |
+| **Další vlastnosti** | Otevře další řádky: interní identifikátor trasy a její přesné počáteční a koncové staničení. |
 
 **Zápis staničení.** Každé pole pro staničení je ukazuje v kilometrech, `km 13,306`, a všechny tyto zápisy čte
 jako stejné místo: `13,306`, `13.306`, `km 13,306`, `13306` a `13 306 m`. Celé číslo jsou metry, číslo s

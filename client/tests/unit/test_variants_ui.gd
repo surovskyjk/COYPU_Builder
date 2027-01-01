@@ -259,20 +259,16 @@ func test_the_switcher_tooltip_is_the_full_text_of_the_active_variant() -> void:
 # --- the status bar ------------------------------------------------------------------------------------------------------
 
 ## Acceptance 4: the status bar shows the active variant's name after the alignment; a click opens the Variants dialog.
-func test_the_status_bar_shows_the_active_variant_after_the_alignment() -> void:
+func test_the_status_bar_shows_the_active_variant_after_the_coordinate_system() -> void:
 	await _seed()
 	var shell := await _make_shell()
 	await _settle()
 	var label := shell.status_variant()
 	assert_bool(label.visible).is_true()
 	assert_str(label.text).contains(Session.active_variant_name())
-	var segments := label.get_parent()
-	var alignment_index := -1
-	for child: Node in segments.get_children():
-		if child is Label and (child as Label).text.contains("Synthetic design"):
-			alignment_index = child.get_index()
-	assert_int(alignment_index).is_greater_equal(0)
-	assert_int(label.get_index()).is_greater(alignment_index)
+	var crs := shell.get("_status_crs") as Control
+	assert_object(label.get_parent()).is_same(crs.get_parent())
+	assert_int(label.get_index()).is_greater(crs.get_index())
 	label.pressed.emit()
 	await _settle()
 	assert_bool(shell.variants_dialog().visible).is_true()

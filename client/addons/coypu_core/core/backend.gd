@@ -188,11 +188,11 @@ func request(
 		method: String, params: Dictionary = {}, timeout_sec: float = REQUEST_TIMEOUT_SEC, blobs: Dictionary = {}
 ) -> IpcEnvelope:
 	if not _client.is_open() or _state == State.RECONNECTING or _state == State.FAILED:
-		return _error_envelope("", method, "E_DISCONNECTED", tr("not connected to backend"))
+		return _error_envelope("", method, "E_DISCONNECTED", tr("The calculation service is not connected."))
 
 	var request_id := _client.send_request(method, params, blobs, Session.project_id() if meant_for_open_project else "")
 	if request_id.is_empty():
-		return _error_envelope("", method, "E_DISCONNECTED", tr("the request could not be sent to the backend"))
+		return _error_envelope("", method, "E_DISCONNECTED", tr("The request could not be sent to the calculation service."))
 	var waker := _Waker.new()
 	var pending := {"resolved": false, "envelope": null, "method": method, "waker": waker, "timed_out": false}
 	_pending_requests[request_id] = pending

@@ -349,38 +349,10 @@ class _Canvas:
 		drawn = CableCuts.draw(self, parts, func(y: float, h: float) -> Vector2: return Vector2(y, -h) * 20.0 + Vector2(0.0, 300.0))
 
 
-func test_the_group_joins_the_equip_tab_as_buttons_and_as_a_menu_in_the_compact_ribbon() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	auto_free(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
-	var ribbon := shell.ribbon()
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, SystemsGroup.new())
-	var group := CablesGroup.new()
-	ribbon.add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_EQUIP, group)
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		ribbon.set_active_tab(Ribbon.TAB_EQUIP)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var width := ribbon.get_combined_minimum_size().x
-		print("the Equip tab with the Cables group, %s: %.0f px" % [preset, width])
-		assert_float(width).append_failure_message(String(preset)).is_less_equal(1280.0 - (Ribbon.FIT_SPARE_PX if preset == &"engineering" else 0.0))
-		assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
-	shell.apply_preset(&"engineering")
-	get_window().size = Vector2i(1920, 1080)
-	host.size = Vector2(1920.0, 1080.0)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_bool(group.is_compact()).is_false()
-	assert_float(ribbon.get_combined_minimum_size().x).is_less_equal(1920.0 - Ribbon.FIT_SPARE_PX)
+func test_the_group_gives_the_ribbon_its_commands() -> void:
+	var group: CablesGroup = auto_free(CablesGroup.new())
+	assert_array(group.ribbon_controls().keys()).contains_exactly_in_any_order([&"cables.route", &"cables.connect", &"cables.scheme", &"cables.table"])
 	var heard: Array[StringName] = []
 	group.chosen.connect(func(command: StringName) -> void: heard.append(command))
-	group.menu_button().get_popup().id_pressed.emit(1)
+	RibbonMenu.press(group.button(CablesGroup.CONNECT))
 	assert_array(heard).is_equal([CablesGroup.CONNECT])
-	get_window().size = window_size

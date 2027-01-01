@@ -14,7 +14,7 @@ Inspektoru a táhnout v podélném profilu; editor profilu a půdorysný pohled 
 ## Vytvoření návrhu
 
 1. Vyberte importovanou trasu v panelu **Vrstvy** (Layers) nebo ve 3D pohledu.
-2. Na kartě **Návrh** (Construct) ve skupině **Trasa** stiskněte **Odvodit návrh…**. Otevře se dialog **Odvodit
+2. Na kartě **Osa a výhybky** (Track and junctions) stiskněte **Odvodit návrh…**. Otevře se dialog **Odvodit
    návrh**.
 3. Zvolte **Polohová tolerance**: 1 mm (výchozí), 5, 10 nebo 50 mm, nebo **Jiná…** pro libovolnou hodnotu do 100
    mm. Návrh se uloží, jen když se od importu nikde neodchýlí o víc. Tolerance staničení je stejná a tolerance
@@ -23,7 +23,7 @@ Inspektoru a táhnout v podélném profilu; editor profilu a půdorysný pohled 
 5. Nelze-li import v dané toleranci zapsat jako návrh, dialog vypíše důvody, každý jednou větou, a zůstane
    otevřený. Nic se neuloží; můžete zkusit větší toleranci.
 
-U existujícího návrhu se místo toho nabízí **Upravit návrh**; importovaná trasa, ze které vznikl, zůstává v projektu.
+U existujícího návrhu se místo toho nabízí **Upravit osu**; importovaná trasa, ze které vznikl, zůstává v projektu.
 
 ### Volba tolerance
 
@@ -39,7 +39,7 @@ Návrh z PI a oblouků ho mít nemůže, proto vás na zlomy Builder upozorní p
 
 - Import vydá jedno varování a vypíše v něm staničení a úhel prvních deseti zlomů a počet dalších. Varování je
   v Inspektoru v řádku **Varování** importované trasy.
-- Příkaz **Spustit kontroly** vypíše každý zlom importované trasy jako varování **Směrové lomy v importované
+- Příkaz **Zkontrolovat** vypíše každý zlom importované trasy jako varování **Směrové lomy v importované
   trase** s jeho staničením.
 - **Odvodit návrh…** trasu se zlomem odmítne a uvede první zlom, jeho staničení a úhel, a jejich počet.
   Větší tolerance nepomůže: opravte soubor v místě zlomu a importujte jej znovu.
@@ -49,10 +49,10 @@ importy, kontroly a odvození.
 
 ## Vstup do režimu úprav a odchod z něj
 
-Vyberte návrh a na kartě **Návrh** stiskněte **Upravit návrh**. Ve 3D pohledu se objeví úchyty PI a Inspektor ukáže
+Vyberte návrh a na kartě **Osa a výhybky** stiskněte **Upravit osu**. Ve 3D pohledu se objeví úchyty PI a Inspektor ukáže
 hodnoty vybraného PI.
 
-Režim opustíte dalším stisknutím **Upravit návrh** nebo klávesou `Esc`. Stisknete-li `Esc` během tažení PI,
+Režim opustíte dalším stisknutím **Upravit osu** nebo klávesou `Esc`. Stisknete-li `Esc` během tažení PI,
 zruší se nejprve tažení a nic se neodešle; režim opustíte až druhým stisknutím.
 
 ## Tažení PI
