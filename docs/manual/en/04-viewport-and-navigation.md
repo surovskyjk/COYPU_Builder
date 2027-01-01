@@ -362,7 +362,7 @@ those of the nearest place on a track while you look elsewhere. **The train** an
   never above the line speed of the design. The train's is that of the cant design tier of its run, as on the driver's display, and it does not
   say that the run was computed with it. A place's is that of the tier I100, whatever run plays.
 - A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
-  has no permitted one, and neither has a run that is out of date.
+  has no permitted one, and neither has a run that is out of date or whose tier has no computed speeds.
 - The chainage is the distance along the track from its start value. Where the kilometrage of a line jumps, the drawings
   follow the jump and this figure does not.
 

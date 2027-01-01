@@ -359,7 +359,7 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
   než traťová rychlost návrhu. U vlaku platí pro stupeň jeho jízdy, stejně jako na displeji řidiče, a neznamená to, že se s ní jízda počítala.
   U místa platí pro stupeň I100, ať se přehrává kterákoli jízda.
 - Pomlčka (–) znamená, že hodnota neexistuje: místo nemá rychlost a kolej bez spočítaných rychlostí nemá
-  dovolenou rychlost, stejně jako neaktuální jízda.
+  dovolenou rychlost, stejně jako neaktuální jízda a jízda, pro jejíž stupeň rychlosti spočítané nejsou.
 - Staničení je vzdálenost podél koleje od její počáteční hodnoty. Kde se kilometráž trati mění skokem, výkresy skok
   respektují, tento údaj ne.
 
