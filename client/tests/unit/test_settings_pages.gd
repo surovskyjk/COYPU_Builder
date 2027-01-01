@@ -3,6 +3,23 @@ extends GdUnitTestSuite
 
 const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 
+var _window_size := Vector2i.ZERO
+var _shells: Array[UiShell] = []
+
+
+func before_test() -> void:
+	_window_size = get_window().size
+	get_window().size = Vector2i(1280, 720)
+
+
+## The dialogs close first: the engine crashes when a shell is freed with a dialog open just after the main window was made smaller.
+func after_test() -> void:
+	for shell in _shells:
+		if is_instance_valid(shell):
+			shell.close_dialogs()
+	_shells.clear()
+	get_window().size = _window_size
+
 
 func _make_shell() -> UiShell:
 	var host := Control.new()
@@ -11,6 +28,7 @@ func _make_shell() -> UiShell:
 	auto_free(host)
 	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
 	host.add_child(shell)
+	_shells.append(shell)
 	await _settle()
 	shell.use_settings(UserSettings.new(""))
 	shell.open_settings()
@@ -59,6 +77,17 @@ func test_every_page_fits_the_window_in_every_language() -> void:
 		assert_float(close.get_global_rect().end.x).append_failure_message("the Close button is not at the right").is_greater(dialog.size.x - 30.0)
 		dialog.hide()
 	TranslationServer.set_locale(was)
+
+
+func test_the_main_window_changes_its_size_while_the_settings_are_open() -> void:
+	var dialog := (await _make_shell()).settings_dialog()
+	for size: Vector2i in [Vector2i(960, 600), Vector2i(1600, 900), Vector2i(1280, 720)]:
+		get_window().size = size
+		await _settle()
+		assert_bool(dialog.visible).is_true()
+		dialog.show_page(SettingsDialog.PAGE_VR)
+		dialog.show_page(SettingsDialog.PAGE_LOOK)
+		await _settle()
 
 
 func test_what_is_asked_for_opens_on_its_page() -> void:
@@ -151,8 +180,6 @@ func test_tab_goes_from_the_list_into_the_page() -> void:
 
 ## An exclusive window would block the close button of the main window (T-363).
 func test_a_press_outside_closes_the_settings_and_keeps_what_was_typed() -> void:
-	var size_was := get_window().size
-	get_window().size = Vector2i(1280, 720)
 	var shell := await _make_shell()
 	var dialog := shell.settings_dialog()
 	assert_bool(dialog.exclusive).is_false()
@@ -177,7 +204,6 @@ func test_a_press_outside_closes_the_settings_and_keeps_what_was_typed() -> void
 	assert_bool(reached[0]).append_failure_message("the press that closes the window went on to what is behind it").is_false()
 	assert_str(shell.settings().overpass_endpoint()).is_equal("https://example.org/api/interpreter")
 	assert_object(get_tree().root.find_child("OutsidePress", false, false)).is_null()
-	get_window().size = size_was
 
 
 func test_a_key_outside_does_nothing_and_escape_closes() -> void:
