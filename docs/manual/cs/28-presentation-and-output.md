@@ -54,7 +54,7 @@ koridor.
 V prezentačním vzhledu odpovídá poloha slunce místu projektu a času slunce projektu. Čas nastavte v
 **Nastavení…** na stránce **Slunce**: zapište ho v UTC ve tvaru `rok-měsíc-denThodina:minuta:sekundaZ`, například
 `2026-06-21T11:00:00Z`, a stiskněte **Nastavit**. Dialog ukáže výšku slunce a jeho azimut od severu souřadnicové
-sítě v daném čase. Prázdné pole znamená výchozí čas, letní slunovrat ve 14:00 místního času. Je-li slunce pod
+sítě v daném čase. Prázdné pole znamená výchozí čas, letní slunovrat ve 14:00 místního času bez posunu na letní čas. Je-li slunce pod
 obzorem, scénu osvětluje jen obloha a stavový řádek to oznámí.
 
 ## Panel Výstup

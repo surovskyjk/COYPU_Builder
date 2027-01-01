@@ -13407,8 +13407,8 @@ msgstr "Stavební objekt se nepodařilo umístit."
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr "Slunce je pod obzorem, scénu osvětluje jen obloha"
 
-msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
-msgstr "Slunce se nastaví podle polohy projektu a času zadaného zde, v UTC. Prázdné pole použije výchozí: letní slunovrat ve 14:00 místního času."
+msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local standard time, without summer time."
+msgstr "Slunce se nastaví podle polohy projektu a času zadaného zde, v UTC. Prázdné pole použije výchozí: letní slunovrat ve 14:00 místního času bez posunu na letní čas."
 
 msgid "The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."
 msgstr "Povrch, ke kterému sahají svahy tohoto úseku: terén, jeden zdroj terénu, nebo sestavený koridor jiného návrhu."

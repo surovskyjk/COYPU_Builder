@@ -13319,8 +13319,8 @@ msgstr "Das Bauwerk ließ sich nicht platzieren."
 msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr "Die Sonne steht unter dem Horizont, daher beleuchtet nur der Himmel die Szene"
 
-msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
-msgstr "Die Sonne richtet sich nach dem Ort des Projekts und der hier angegebenen Zeit in UTC. Lassen Sie das Feld leer für den Standard: Mittsommer um 14:00 Ortszeit."
+msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local standard time, without summer time."
+msgstr "Die Sonne richtet sich nach dem Ort des Projekts und der hier angegebenen Zeit in UTC. Lassen Sie das Feld leer für den Standard: Mittsommer um 14:00 Ortszeit ohne Sommerzeit."
 
 msgid "The surface this region's slopes run to: the terrain, one terrain source, or another design's built corridor."
 msgstr "Die Oberfläche, bis zu der die Böschungen dieser Region reichen: das Gelände, eine Geländequelle oder der erzeugte Korridor eines anderen Entwurfs."

@@ -181,7 +181,7 @@ func _build_sun(grid: GridContainer) -> void:
 	_sun_status.theme_type_variation = &"HintLabel"
 	_sun_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sun_status.custom_minimum_size = Vector2(430, 0)
-	_sun_status.text = tr("The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time.")
+	_sun_status.text = tr("The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local standard time, without summer time.")
 	grid.add_child(Control.new())
 	grid.add_child(_sun_status)
 

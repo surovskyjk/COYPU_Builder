@@ -17621,7 +17621,7 @@ msgid "The sun is below the horizon, so the sky alone lights the scene"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:184
-msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time."
+msgid "The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local standard time, without summer time."
 msgstr ""
 
 #: client/addons/coypu_cross_section/section_regions_panel.gd:1120
