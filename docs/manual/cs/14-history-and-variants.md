@@ -43,8 +43,8 @@ Karta vypisuje posledních 200 změn. Je-li jich víc, je na druhém řádku **U
 Stavový řádek ukazuje za trasami variantu, ve které pracujete, například **Varianta: Base**. Kliknutím na ni
 otevřete dialog **Varianty**.
 
-Přepínač variant je rozbalovací seznam variant projektu, preferovaná je označena *(preferovaná)*, a tlačítko
-**Varianty…**. Volbou varianty se do ní přepnete: pohledy ukážou její návrhy a kamera zůstane, kde je.
+Nabídka **Varianty ▾** na kartě **Projekt** uvádí varianty projektu, preferovaná je označena *(preferovaná)*, a pod nimi
+**Varianty…** a **Etapy…**. Volbou varianty se do ní přepnete: pohledy ukážou její návrhy a kamera zůstane, kde je.
 
 ### Dialog Varianty
 

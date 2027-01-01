@@ -202,7 +202,7 @@ func copy_table() -> void:
 	if _copy_seam.is_valid():
 		_copy_seam.call(table_text())
 	else:
-		DisplayServer.clipboard_set(table_text())
+		DisplayServer.clipboard_set(table_text().replace(Fmt.MINUS, "-"))
 	EventBus.status_message.emit(tr("The drainage was copied as a table."))
 
 

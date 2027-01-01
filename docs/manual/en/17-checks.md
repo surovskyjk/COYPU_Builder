@@ -10,10 +10,10 @@ Builder computes every issue in its backend; the window only shows them.
 ## Rule packs
 
 Nothing is checked until a rule pack is active for the design's mode (heavy rail, tram, trolleybus or service
-road). The **Checks** group on the **Review** tab of the ribbon shows the active pack of the selected
+road). The menu **Rules ▾** on the **Review** tab of the ribbon ticks the active pack of the selected
 design's mode:
 
-- the dropdown names the active pack, or **No rule pack**. It lists the project's own packs, the
+- the tick is at the active pack, or at **No rule pack**. The menu lists the project's own packs, the
   bundled packs with sources ([chapter 35](35-czech-pack.md#the-building-rules)) and the example packs, and
   ends with **Import rule pack…**;
 - **Import rule pack…** reads a pack file (`.yaml`) into the project. When the pack covers the mode, it becomes

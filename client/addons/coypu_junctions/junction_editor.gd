@@ -1,6 +1,6 @@
 class_name JunctionEditor
 extends Node
-## Junctions in the app (T-188): the Junctions tab's commands, the family picker, the tool, its ghost and readout card, the placed
+## Junctions in the app (T-188): the Track and junctions tab's commands, the family picker, the tool, its ghost and readout card, the placed
 ## junctions, their Inspector section, their Layers rows, their plan-view marks, and the topology dialog. `main.gd` adds it beside the
 ## library editor and connects the ribbon to [method on_command].
 ##
@@ -115,10 +115,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	add_child(_file_dialog)
 	_picker.family_chosen.connect(_on_family_chosen)
 	if _shell != null:
-		var slot := _shell.ribbon().family_slot()
-		if slot != null:
-			_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			slot.add_child(_picker)
+		_shell.ribbon().add_group(Ribbon.JUNCTION_FAMILY_GROUP, _picker)
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	_layer.refreshed.connect(func(_count: int) -> void: _after_layer_refresh())
 	Backend.document_changed.connect(_on_document_changed)
@@ -254,8 +251,12 @@ func refresh_families() -> void:
 	_list_families()
 
 
-## Coroutine. Starts the tool `tool_id` with the chosen family, when the family is of its kind. False when it is not.
+## Coroutine. Starts the tool `tool_id` with the chosen family. A family of another kind gives way to the one the tool used last, else
+## the first listed one of its kind (T-347). False when there is none.
 func start_tool(tool_id: StringName) -> bool:
+	var fits := func(kind: String) -> bool: return JunctionTool.tool_of(kind) == tool_id
+	if not fits.call(String(_picker.chosen().get("kind", ""))):
+		_picker.choose_for(fits)
 	var family := _picker.chosen()
 	if family.is_empty() or JunctionTool.tool_of(String(family.get("kind", ""))) != tool_id:
 		return false
@@ -860,10 +861,9 @@ func _refresh_ribbon() -> void:
 	if _shell == null:
 		return
 	var ribbon := _shell.ribbon()
-	var kind_tool := JunctionTool.tool_of(String(_picker.chosen().get("kind", "")))
 	for command: StringName in TOOL_COMMANDS:
 		var tool_id: StringName = TOOL_COMMANDS[command]
-		ribbon.set_command_enabled(command, tool_id == kind_tool)
+		ribbon.set_command_enabled(command, _picker.has_family_for(func(kind: String) -> bool: return JunctionTool.tool_of(kind) == tool_id))
 		ribbon.set_checked(command, _tool != null and _tool.is_active() and _active_tool == tool_id)
 
 

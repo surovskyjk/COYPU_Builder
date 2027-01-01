@@ -186,16 +186,14 @@ func test_a_refusal_stays_in_the_dialog() -> void:
 	assert_str(String(dialog.note_label().theme_type_variation)).is_equal("ErrorLabel")
 
 
-func test_the_group_s_menu_opens_the_rules() -> void:
+func test_the_group_s_command_opens_the_rules() -> void:
 	var editor := QuantitiesEditor.new()
 	add_child(editor)
 	auto_free(editor)
 	editor.setup(null, null, null)
 	editor.set_request_override(_fake)
-	var popup := editor.group().menu_button().get_popup()
-	var index := popup.get_item_index(QuantitiesGroup.MENU_RULES)
-	assert_str(popup.get_item_text(index)).is_equal("Measuring rules…")
-	popup.id_pressed.emit(QuantitiesGroup.MENU_RULES)
+	assert_str(editor.group().rules_button().text).is_equal("Measuring rules…")
+	RibbonMenu.press(editor.group().rules_button())
 	await await_millis(80)
 	assert_bool(editor.rules_dialog().visible).is_true()
 	assert_bool(editor.windows().has(editor.rules_dialog())).is_true()

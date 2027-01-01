@@ -96,7 +96,7 @@ func ask() -> void:
 		_placement = Array(reply.result.get("placement", []))
 		_text.text = move_text(reply.result, (_params["pairs"] as Array).size())
 	else:
-		_error.text = Messages.of_error(reply.error) if reply != null else tr("No answer from the backend.")
+		_error.text = Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service.")
 	get_ok_button().disabled = not ok
 
 

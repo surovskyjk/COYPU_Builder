@@ -4,8 +4,8 @@
   "ready_timeout_s": 300,
   "imports": [],
   "shots": [
-    {"name": "measure_ribbon_1280_engineering_review", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "review"},
-    {"name": "measure_ribbon_1280_sandbox_review", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "review"}
+    {"name": "measure_ribbon_1280_engineering_review", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "engineering", "ribbon_tab": "model"},
+    {"name": "measure_ribbon_1280_sandbox_review", "camera": "orbit", "time_s": 900.0, "settle_frames": 60, "ui": "visible", "preset": "sandbox", "ribbon_tab": "model"}
   ],
   "measure": {
     "presets": ["engineering", "sandbox"],

@@ -539,7 +539,7 @@ func test_the_empty_state_hint_shows_with_no_alignment_and_no_source() -> void:
 	Session.set_import_coypu_result({"alignments": [], "runs": []})
 	var panel := await _make_panel()
 	assert_bool(panel.hint_label().visible).is_true()
-	assert_str(panel.hint_label().text).is_equal("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
+	assert_str(panel.hint_label().text).is_equal("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab.")
 	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1], "runs": []})
 	await _settle()
 	assert_bool(panel.hint_label().visible).is_false()
@@ -1427,6 +1427,9 @@ func test_a_wheel_change_is_saved_half_a_second_after_the_last_change() -> void:
 	wheel.position = at
 	wheel.global_position = at
 	Input.parse_input_event(wheel)
+	var end := wheel.duplicate() as InputEventMouseButton
+	end.pressed = false
+	Input.parse_input_event(end)
 	await _settle()
 	assert_float(Session.layers().opacity("terrain")).is_equal_approx(slider.value / 100.0, 1e-6)
 	assert_bool(slider.value > 50.0).is_true()

@@ -723,7 +723,7 @@ func _build() -> void:
 	title.text = tr("No rule pack is active")
 	_no_pack.add_child(title)
 	var explain := Label.new()
-	explain.text = tr("Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the Checks group.")
+	explain.text = tr("Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the menu Rules on the Review tab.")
 	explain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	explain.custom_minimum_size.x = 200.0
 	_no_pack.add_child(explain)

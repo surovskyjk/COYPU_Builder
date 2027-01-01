@@ -22,7 +22,7 @@ func setup(main: Node, shell: UiShell, terrain: TerrainField, structures: Callab
 	add_child(_navigation)
 	_navigation.setup(shell.settings(), terrain, {"lines": _lines, "structures": structures, "playback": main.playback, "view": _place})
 	_card.setup(_navigation, shell, func() -> float:
-		return PLAN_FURNITURE_PX if main.camera_manager().mode() == CameraManager.Mode.PLAN else 0.0)
+		return maxf(0.0, PLAN_FURNITURE_PX - shell.view_bar_px()) if main.camera_manager().mode() == CameraManager.Mode.PLAN else 0.0)
 	main.camera_manager().mode_changed.connect(func(_mode: CameraManager.Mode) -> void: shell.place_corner_card())
 	_card.place_chosen.connect(go_to)
 	shell.set_corner_card(_card)

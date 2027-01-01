@@ -36,8 +36,7 @@ soubory balíčku v jeho kořeni, `README.md` a každý `*.recipe.yaml`, se neč
 
 ![Dialog Importovat balíček nad kartou Model: název složky balíčku, počty podle druhu (1 řez, 6 položek, 3 sestavy, 7 pravidel rozmístění a 1 balíček pravidel), druh dopravy balíčku pravidel, žádné konflikty a zaškrtnuté Nastavit jeho balíčky pravidel jako aktivní](../img/33-pack-summary.png)
 
-1. Stiskněte **Importovat balíček…** ve skupině **Soubor** karty **Domů** (při šířce okna 1280 pixelů je
-   v nabídce **Další ▾** té skupiny), ve skupině **Knihovna** karty **Model**, nebo dole v panelu knihovny.
+1. Na kartě **Projekt** zvolte **Importovat balíček…** vedle **Importovat…**, nebo ho stiskněte dole v panelu knihovny.
 2. Stiskněte **Zvolit…** a vyberte složku balíčku nebo jeho ZIP. Pole **Balíček** ukáže název složky; celou
    cestu ukáže jeho nápověda. Můžete také kliknout do pole, napsat celou cestu a stisknout `Enter`.
 3. Dialog balíček přečte a ukáže jeho souhrn:
@@ -89,7 +88,7 @@ limits: []
 ```
 
 Pravidlo `pack_platform_low` z balíčku je stejné s výškou 0,55 m, odsazením hrany 1,65 m a jen s deskou. Každé
-umístěte nabídkou **Nástupiště ▾**, položkou **Nástupiště**, ve skupině **Systémy** (viz [Systémy
+umístěte tlačítkem **Nástupiště** na kartě **Model** (viz [Systémy
 podle pravidla](20-systems.md)): dialog nabídne pravidla z balíčku vedle vestavěného. V roli `section` může být
 i sestava. Dostane parametry `length` a `width` a také výšku a odsazení hrany, pokud je má definované.
 
@@ -137,7 +136,7 @@ export glTF jako `text` v extras uzlu sloupku.
 
 ![Hektometrovník: žlutá tabule s červeným horním okrajem a na ní staničení 1.1](../img/33-post-hectometre.png)
 
-Jakmile je v projektu balíček s pravidlem pro sloupky, umístěte je tlačítkem **Sloupky** ve skupině **Systémy**
+Jakmile je v projektu balíček s pravidlem pro sloupky, umístěte je příkazem **Sloupky** vedle **Návěstidla** na kartě **Model**
 (viz [Systémy podle pravidla](20-systems.md#sloupky)). Dialog vytvoří stejný systém jako příkaz
 `generator.create` s názvem pravidla:
 

@@ -354,7 +354,7 @@ func test_an_object_check_s_sentence_names_its_objects_and_says_when_the_outline
 	ChecksSession.set_object_labels(func(id: String) -> String: return "Mast 7" if id == "mast" else "")
 	var gauge := ChecksFakes.gauge_issue("g", "mast", DESIGN_A, 1234.0, 1235.0)
 	assert_str(ChecksSession.sentence(gauge)).is_equal("Mast 7 comes too close to the gauge of Alpha at km 1.234")
-	assert_str(ChecksSession.value_text(gauge)).is_equal("-0.050 m, limit 0.1 m")
+	assert_str(ChecksSession.value_text(gauge)).is_equal("−0.050 m, limit 0.1 m")
 	var plain := ChecksFakes.gauge_issue("p", "mast", DESIGN_A, 1234.0, 1235.0, 0)
 	assert_str(ChecksSession.sentence(plain)).contains("the outline is not widened")
 	var clash := ChecksFakes.clash_issue("c", "mast", "0123456789abcdef", DESIGN_A, 10.0, 10.2)

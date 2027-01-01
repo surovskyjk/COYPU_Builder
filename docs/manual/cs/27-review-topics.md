@@ -8,16 +8,16 @@ nástroji BIM se připomínky vyměňují jako soubory BCF, takže posuzovatel, 
 přečíst, odpovědět na ně a poslat je zpět. Připomínky nepatří k variantě: všechny varianty ukazují tytéž
 připomínky.
 
-## Skupina Připomínky
+## Nabídka Připomínky
 
-Karta **Kontrola** (Review) má za skupinou **Kontroly** skupinu **Připomínky**:
+Karta **Kontrola** (Review) má nabídku **Připomínky ▾**:
 
-| Tlačítko | Co dělá |
+| Příkaz | Co dělá |
 |---|---|
 | **Přidat připomínku** | Uloží současný pohled a otevře malý dialog pro novou připomínku. |
-| **Připomínky** | Otevře nebo zavře panel připomínek. Číslo na tlačítku je počet otevřených připomínek. |
+| **Připomínky** | Otevře nebo zavře panel připomínek. Číslo u názvu je počet otevřených připomínek. |
 | **Importovat BCF…** | Načte soubor BCF do projektu. |
-| **Exportovat BCF…** | Zapíše připomínky, případně i otevřené vady z kontrol, do souboru BCF. Během exportu tlačítko ukazuje jeho postup; dalším stisknutím export zrušíte. |
+| **Exportovat BCF…** | Zapíše připomínky, případně i otevřené vady z kontrol, do souboru BCF. Během exportu příkaz ukazuje jeho postup; dalším stisknutím export zrušíte. |
 
 ## Přidání připomínky
 
@@ -69,7 +69,7 @@ směru, pravoúhlá v půdorysu, se stejným středem a měřítkem. První obje
 obrázek připomínky, abyste ho mohli porovnat se současným stavem projektu. Klávesou `Esc` se vrátíte k
 předchozímu pohledu a obrázek se zavře.
 
-Kamera **Orbit** ve 3D pohledu se nenaklání do strany a nedívá se zdola nad horizont ani přímo dolů, takže se
+Kamera **Volně** ve 3D pohledu se nenaklání do strany a nedívá se zdola nad horizont ani přímo dolů, takže se
 takový pohled z jiného programu ukáže jen přibližně.
 
 ## Klávesnice

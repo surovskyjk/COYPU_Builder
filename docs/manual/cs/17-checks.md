@@ -10,10 +10,10 @@ nesplňuje, vyznačí ho ve 3D pohledu, v půdorysu i v pásech pod profilem a p
 ## Balíčky pravidel
 
 Dokud pro druh dopravy návrhu (železnice, tramvaj, trolejbus nebo obslužná komunikace) není aktivní žádný
-balíček, nekontroluje se nic. Skupina **Kontroly** na kartě **Kontrola** (Review) pásu karet ukazuje
+balíček, nekontroluje se nic. Nabídka **Pravidla ▾** na kartě **Kontrola** (Review) pásu karet označuje
 aktivní balíček pro druh dopravy vybraného návrhu:
 
-- rozbalovací seznam jmenuje aktivní balíček, nebo **Žádný balíček pravidel**. Nabízí balíčky projektu,
+- označený je aktivní balíček, nebo **Žádný balíček pravidel**. Nabídka obsahuje balíčky projektu,
   dodané balíčky se zdroji ([kapitola 35](35-czech-pack.md#stavební-pravidla)) a ukázkové balíčky a končí
   položkou **Importovat balíček pravidel…**;
 - **Importovat balíček pravidel…** načte soubor balíčku (`.yaml`) do projektu. Platí-li balíček pro některý druh
@@ -27,7 +27,7 @@ Než se na kontrolu spolehnete, naimportujte ho a nastavte jako aktivní.
 
 ## Spuštění kontrol
 
-- **Spustit kontroly** zkontroluje všechny návrhy podle aktivních balíčků. Dokud kontroly běží, ukazuje tlačítko
+- **Zkontrolovat** zkontroluje všechny návrhy podle aktivních balíčků. Dokud kontroly běží, ukazuje tlačítko
   jejich postup a slouží ke zrušení (**Zrušit**); po zrušení zůstane předchozí výsledek.
 - Tlačítko vedle ukazuje otevřené vady podle závažnosti: červené chyby, oranžová varování a modré informace.
   Stisknutím otevřete seznam vad.
@@ -88,7 +88,7 @@ vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
   parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typická hodnota**.
   U nezkontrolovaného pravidla uvádí důvod: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
   rychlost ani kategorii, nebo v projektu není co kontrolovat.
-- **Starší než návrh** znamená, že se návrh po kontrolách změnil. Tlačítko **Spustit kontroly** vedle nich
+- **Starší než návrh** znamená, že se návrh po kontrolách změnil. Tlačítko **Zkontrolovat** vedle nich
   kontroly zopakuje.
 - **Exportovat protokol…** zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
   každou skupinu kontrol, nebo PDF na stránkách A4. Oba uvádějí projekt, balíčky s jejich otisky a datum,
@@ -127,7 +127,7 @@ prostor vedle koleje, pokud pro ně balíček stanoví meze.
 
 ## Kabely
 
-**Spustit kontroly** ověří také kabelové trasy projektu a protokol je uvádí v oddílu **Kabely**: krytí kabelů,
+**Zkontrolovat** ověří také kabelové trasy projektu a protokol je uvádí v oddílu **Kabely**: krytí kabelů,
 vzdálenost silových kabelů od zabezpečovacích a sdělovacích, vzdálenost kabelů v zemi od osy koleje a od základů,
 kabel bez objektu na konci, úsek, který ztratil svou kolej, a úsek v zemi skrz most nebo tunel. Je-li aktivních
 balíčků víc, platí nejpřísnější mez a protokol uvede její balíček a zdroj. Chybí-li v balíčku mez pro kabely,

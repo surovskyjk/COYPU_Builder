@@ -106,7 +106,7 @@ Pravidlo a zdroj se přenesou s vadou i do připomínky: její popis má řádky
 
 ![Podrobnosti balíčku CZ heavy rail: jeho popis, každá mez s hodnotou a zdrojem a průjezdné průřezy podle názvu s počtem bodů a zdrojem](../img/35-pack-details.png)
 
-**Podrobnosti balíčku…** v nabídce balíčků pravidel ve skupině **Kontroly** (na kartě **Kontrola** (Review))
+**Podrobnosti balíčku…** v nabídce **Pravidla ▾** (na kartě **Kontrola** (Review))
 uvádí aktivní balíček pro vybraný druh dopravy: jeho popis, každou mez s hodnotou, jak je v balíčku zapsána, a
 jejím zdrojem, a každý průjezdný průřez podle názvu s počtem bodů a zdrojem. Seznam je jen ke čtení.
 **Kopírovat** ho uloží do schránky jako text oddělený tabulátory, se záhlavím, který vložíte do tabulkového
@@ -202,7 +202,7 @@ nástupiště nebo návěstidlo a vzdálenost nastavte ručně.
 
 - Podmínkou přejezdu jen s výstražnými kříži je i nízký dopravní moment, který model neobsahuje.
 - Dvě trasy, které se kříží v úrovni, se považují za přejezd bez zabezpečení, dokud tam přejezd neumístíte
-  příkazem **Přejezd** ze skupiny **Systémy**. Zabezpečení se pozná podle toho, co pravidlo přejezdu umístilo:
+  příkazem **Přejezd**. Zabezpečení se pozná podle toho, co pravidlo přejezdu umístilo:
   závora, světlo, jinak výstražné kříže.
 - Zvětšení osové vzdálenosti tramvajových a železničních kolejí v ostrém oblouku ani rozhledové trojúhelníky
   přejezdu v balíčcích nejsou.

@@ -11,7 +11,7 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 
 | Část | Kde | Co dělá |
 |---|---|---|
-| Pás karet | nahoře | Příkazy na kartách **Domů** (Home), **Návrh** (Construct), **Kontrola** (Review), **Výhybky** (Junctions), **Model**, **Vybavení** (Equip), **Animace** (Animate) a **Výkresy** (Drawings). Každé tlačítko má nápovědu s plným názvem a klávesovou zkratkou. |
+| Pás karet | nahoře | Příkazy na kartách **Projekt** (Project), **Osa a výhybky** (Track and junctions), **Model**, **Kontrola** (Review), **Jízda** (Run) a **Výkresy** (Drawings). Nad nimi je název projektu, **Zpět** a **Znovu**. Každé tlačítko má nápovědu s plným názvem a klávesovou zkratkou. |
 | **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a komunikace, výhybky a křížení, stavební objekty, koridor, terén, snímky, další importovaná data a štítky. Pod nimi je posuvník **Neprůhlednost terénu**. |
 | 3D pohled | uprostřed | Trať, vlak a vše kolem nich. |
 | **Inspektor** (Inspector) | vpravo | Vlastnosti toho, co je vybráno v panelu **Vrstvy** nebo v pohledu; když není vybráno nic, vlastnosti projektu. |
@@ -22,40 +22,40 @@ Nejmenší velikost okna je 1280 × 680 pixelů.
 
 ### Pás karet
 
-Kliknutím na kartu zobrazíte její příkazy. Ve stylu Sandbox jsou karty jedním tlačítkem s nabídkou, které ukazuje
-název aktuální karty.
+Kliknutím na kartu zobrazíte její příkazy. Šipka **▾** v názvu otevře nabídku a šipka vedle tlačítka obsahuje příkazy, které
+k němu patří. Ve stylu Sandbox jsou karty jedním tlačítkem s nabídkou, které ukazuje název aktuální karty.
 
 | Karta | K čemu slouží | Popsáno v kapitole |
 |---|---|---|
-| **Domů** | Soubory, import dat, obálka, kamery a nastavení (viz další tabulku) | tato kapitola a kapitoly 3, 6 a 7 |
-| **Návrh** | Návrhy, varianty, mosty a jiné stavební objekty, koridor a příčný řez | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
+| **Projekt** | Soubory, import a export, varianty a nastavení (viz další tabulku) | tato kapitola a kapitoly 3, 6, 7 a 14 |
+| **Osa a výhybky** | Návrhy, výhybky a jiná spojení, koridor a příčný řez | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [21](21-junctions.md), [22](22-sections-and-earthworks.md) |
+| **Model** | Knihovna, umísťování objektů, popisky, stavební objekty, systémy podle pravidla, kabely, odvodnění a IFC | [18](18-library-and-placement.md), [19](19-structures.md), [20](20-systems.md), [37](37-cables.md), [42](42-drainage.md), [26](26-ifc.md) |
 | **Kontrola** | Kontroly, připomínky k revizi, výměry a měření | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
-| **Výhybky** | Umístění výhybek a jiných spojení a kontrola sítě | [21](21-junctions.md) |
-| **Model** | Knihovna, umísťování objektů, štítky, odvodnění a IFC | [18](18-library-and-placement.md), [26](26-ifc.md), [42](42-drainage.md) |
-| **Vybavení** | Systémy podle pravidla (nástupiště, stožáry, návěstidla, návěsti a další) a kabely | [20](20-systems.md), [37](37-cables.md) |
-| **Animace** | Výpočet jízd, obrázky a video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
+| **Jízda** | Výpočet jízd, nátěr vlaku, obrázky a video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Výkresy** | Listy a model jako DXF | [25](25-drawings.md), [9](09-file-formats.md#model-jako-dxf) |
 
-Karta **Domů**:
+**Vstoupit do VR…** ([kapitola 30](30-vr-review.md)) je na pravém konci každé karty. Kamery a nabídka **Zobrazení ▾** jsou nad
+3D pohledem, ať je otevřená kterákoli karta.
 
-| Skupina | Tlačítko | Klávesová zkratka | Popsáno v |
+Karta **Projekt**:
+
+| Tlačítko | Vedle něj nebo v jeho nabídce | Klávesová zkratka | Popsáno v |
 |---|---|---|---|
-| **Soubor** | **Nový**, **Otevřít…**, **Uložit**, **Uložit jako…**, **Otevřít jízdu…**, **Nedávné** | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S` | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
-| **Soubor** | **Importovat balíček…** | — | [Kapitola 33](33-catalogue-packs.md#import-balíčku) |
-| **Soubor** | **Zabalit projekt…** | — | [Kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
-| **Import** | **Importovat…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md) |
-| **Import** | **Odkazy** | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
-| **Koridor** | **Export obálky…** | `Ctrl+E` | [Kapitola 7](07-corridor-envelope.md) |
-| **Zobrazení** | **Orbit**, **U trati**, **Kabina**, **Čelo** | `1`, `2`, `3`, `4` | [Čtyři kamery](#čtyři-kamery) |
-| **Zobrazení** | tlačítko režimu (**Realistický ▾**) | `V` přepíná režimy dokola | [Režimy zobrazení](#režimy-zobrazení) |
-| **Zobrazení** | **Hranice zdrojů** | `B` | [Kapitola 6](06-terrain-and-imagery.md#hranice-zdrojů) |
-| **Aplikace** | **Nastavení…** | `Ctrl+,` | [Nastavení](#nastavení) |
+| **Nový** | — | `Ctrl+N` | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
+| **Otevřít…** | **Nedávné**, **Otevřít jízdu…** | `Ctrl+O` | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů) |
+| **Uložit** | **Uložit jako…**, **Zabalit…** | `Ctrl+S`, `Ctrl+Shift+S` | [Kapitola 3](03-projects-and-alignments.md#ukládání-a-otevírání-projektů), [kapitola 38](38-working-in-a-team.md#zabalení-projektu) |
+| **Importovat…** | **Importovat balíček…**, **Importovat trasy IFC…** | `Ctrl+I` | [Kapitola 6](06-terrain-and-imagery.md), [kapitola 33](33-catalogue-packs.md#import-balíčku), [kapitola 26](26-ifc.md) |
+| **Odkazy** | — | — | [Kapitola 38](38-working-in-a-team.md#okno-odkazy) |
+| **Export ▾** | obálka (`Ctrl+E`), IFC, glTF, DXF, vytyčovací tabulka, listy, výměry a připomínky | — | [Kapitola 7](07-corridor-envelope.md) a kapitola každého z nich |
+| **Varianty ▾** | varianty projektu, **Varianty…**, **Etapy…** | — | [Kapitola 14](14-history-and-variants.md#varianty) |
+| **Nastavení…** | — | `Ctrl+,` | [Nastavení](#nastavení) |
+| **Nápověda ▾** | průvodce, příručka, **Připojit brýle…** | — | [Kapitola 41](41-walkthrough.md) |
 
-Když je okno na celou skupinu **Soubor** příliš úzké, například při šířce 1280 pixelů, přesunou se její poslední
-příkazy do její nabídky **Další ▾**: nejdřív **Importovat balíček…**, pak **Zabalit projekt…**, **Otevřít
-jízdu…**, **Odkazy** a **Uložit jako…**. Když se okno rozšíří, vrátí se. **Importovat balíček…** je také na kartě **Model** ve skupině
-**Knihovna** (Library). Karta **Model** obsahuje knihovnu, přichycení a IFC, karta **Vybavení** vedle ní
-kabely a systémy podle pravidel.
+Když je okno na některou kartu příliš úzké, přesunou se poslední příkazy její řady do nabídky **Další ▾**. Když se okno rozšíří,
+vrátí se.
+
+**Vybrat** na kartě **Model** je zapnuté, dokud není zapnutý žádný nástroj. Kliknutím na něj nástroj ukončíte, stejně jako klávesou
+`Esc`.
 
 Klávesové zkratky nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se
 projekt otevírá či ukládá.
@@ -64,8 +64,9 @@ projekt otevírá či ukládá.
 
 Zleva doprava ukazuje:
 
-- Stav backendu: **Backend: připraven**, když je připojen. Další stavy jsou *spouští se*, *připojuje se* a
-  *obnovuje spojení* (oranžově) a *odpojen* nebo *selhal* (červeně); viz [Řešení
+- **Uloženo** (zeleně), **Neuloženo** (šedě), když má projekt změny, které nejsou v jeho souboru, nebo **Připraveno**
+  (zeleně) bez projektu nebo s projektem, který ještě nebyl uložen. Dokud backend není připojen, je tu **Výpočetní část:**
+  a stav *spouští se*, *připojuje se* nebo *obnovuje spojení* (oranžově), *odpojena* nebo *selhala* (červeně); viz [Řešení
   problémů](10-troubleshooting.md). Když na údaj najedete ukazatelem myši, zobrazí se verze backendu a číslo
   protokolu.
 - **Projekt:** a název projektu; nápověda ukazuje cestu k souboru nebo *Zatím neuloženo*.
@@ -99,10 +100,10 @@ například interní identifikátory; **Podrobnosti ▾** je opět zavře.
 
 ## Čtyři kamery
 
-Kameru zvolíte tlačítky ve skupině **Zobrazení** nebo klávesami `1`, `2`, `3` a `4`. Všechny čtyři sledují vlak
-jízdy; bez jízdy má smysl jen **Orbit**.
+Kameru zvolíte tlačítky vlevo nahoře ve 3D pohledu nebo klávesami `1`, `2`, `3` a `4`. Všechny čtyři sledují vlak
+jízdy; bez jízdy má smysl jen **Volně**.
 
-### Orbit (1)
+### Volně (1)
 
 Volná kamera. Otáčí se kolem bodu, který s mírným zpožděním sleduje čelní vozidlo vlaku.
 
@@ -115,15 +116,15 @@ Volná kamera. Otáčí se kolem bodu, který s mírným zpožděním sleduje č
 Kamera se drží ve vzdálenosti zhruba 1 m až 20 km od bodu a nikdy neklesne pod vodorovnou rovinu, která
 jím prochází.
 
-### U trati (2)
+### Od trati (2)
 
 Pozorovatel, který stojí vedle koleje a dívá se, jak vlak projíždí: 8 m stranou od koleje a 2,5 m nad
 temenem kolejnice. Jakmile vlak pozorovatele mine, přesune se pozorovatel na nové místo o 300 m dále podél
 trati.
 
-![Kamera U trati: kolej viděná ze strany, v dálce se blíží vlak](../img/04-wayside.png)
+![Kamera Od trati: kolej viděná ze strany, v dálce se blíží vlak](../img/04-wayside.png)
 
-### Kabina (3)
+### Z kabiny (3)
 
 Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trolejbusy, autobusy a služební automobily mají
 každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
@@ -202,8 +203,8 @@ v [kapitole 11](11-keyboard.md#kruhová-nabídka).
 
 ## Režimy zobrazení
 
-Tlačítko režimu ve skupině **Zobrazení** ukazuje aktuální režim (**Realistický ▾**). Kliknutím na něj otevřete
-nabídku, klávesou `V` přepnete na další režim. Režim mění jen 3D pohled; panely zůstávají stejné.
+Nabídka **Zobrazení ▾** vedle kamer uvádí aktuální režim, například **Zobrazení: Rentgen ▾**; u realistického režimu
+jeho název nestojí. Kliknutím ji otevřete, klávesou `V` přepnete na další režim. Režim mění jen 3D pohled; panely zůstávají stejné.
 
 ![Nabídka režimů zobrazení otevřená pod tlačítkem režimu: režimy Realistický, Drátový model, Rentgen, Diagnostika a Kontroly, pod nimi Křivost, Převýšení a Sklon, pak Plynulá stupnice a Meze a nakonec vzhled](../img/04-view-mode-menu.png)
 
@@ -253,39 +254,45 @@ Pozadí je klidný barevný přechod, ve stylu rozhraní **Technický** světlej
 
 ## Jména ve 3D pohledu
 
-3D pohled pojmenovává to, co je kolem vás, malými štítky na příslušných místech: koleje s kilometráží, stavební
+3D pohled pojmenovává to, co je kolem vás, malými popisky na příslušných místech: koleje s kilometráží, stavební
 objekty, výhybky, nástupiště a přejezdy a pojmenované vody a budovy z vašich zdrojů. Můžete přidat i vlastní
 jména.
 
-![3D pohled se štítky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
+![3D pohled s popisky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
 
-- Štítky se nikdy nepřekrývají. Zůstane ten důležitější a bližší, další se objeví, když se přiblížíte. Štítek
+- Popisky se nikdy nepřekrývají. Zůstane ten důležitější a bližší, další se objeví, když se přiblížíte. Popisek
   zmizí, když jeho místo zakryje terén.
-- V panelu **Vrstvy** skryje oko u **Štítky** všechny, oko u řádku pod ním jeden druh, například
+- V panelu **Vrstvy** skryje oko u **Popisky** všechny, oko u řádku pod ním jeden druh, například
   **Kilometry**.
-- Kliknutím na štítek vyberete to, co pojmenovává. Dvojklikem pohled přesunete k danému místu.
+- Kliknutím na popisek vyberete to, co pojmenovává. Dvojklikem pohled přesunete k danému místu.
 
-Vlastní jméno přidáte na kartě **Model**: klikněte na **Štítek** a potom na místo. Napište jméno,
-zvolte, co to je, a stiskněte `Enter`; `Esc` nástroj ukončí. Na koleji se štítek připojí k návrhu v daném staničení
+Vlastní jméno přidáte na kartě **Model**: klikněte na **Popisek** a potom na místo. Napište jméno,
+zvolte, co to je, a stiskněte `Enter`; `Esc` nástroj ukončí. Na koleji se popisek připojí k návrhu v daném staničení
 a sleduje jeho úpravy. Se stisknutou klávesou `Alt` zůstane na terénu.
 
-Vybraný štítek změníte v panelu **Inspektor**: text a druhý řádek, kategorii, **Vidět z**,
-výšku nad místem a barvu. **Smazat štítek** ho odstraní. Každou změnu lze vrátit zpět.
-Štítek, jehož návrh byl smazán, v pohledu není: panel **Vrstvy** ho uvádí pod **Štítky** s výstražnou značkou.
+Vybraný popisek změníte v panelu **Inspektor**: text a druhý řádek, kategorii, **Vidět z**,
+výšku nad místem a barvu. **Smazat popisek** ho odstraní. Každou změnu lze vrátit zpět.
+Popisek, jehož návrh byl smazán, v pohledu není: panel **Vrstvy** ho uvádí pod **Popisky** s výstražnou značkou.
 
 ## Mapa a údaje o trati
 
-Karta v pravém dolním rohu 3D pohledu ukazuje malou mapu projektu a pod ní údaje o koleji v místě, kde právě jste.
-Objeví se s první kolejí projektu. Klávesou `N` ji skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu
-nevejde, zůstane v rohu jen její tlačítko. V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně
-místa. Když v pohledu kreslíte, umisťujete nebo měříte, karta se složí do svého tlačítka a nechá vám celý pohled; vrátí se,
-až nástroj skončí.
+Malá mapa v pravém dolním rohu 3D pohledu ukazuje, kde jste, a vaše staničení. Objeví se s první kolejí projektu. Když na ni
+najedete ukazatelem nebo na ni přejdete klávesou `F6`, otevře se karta **Mapa a jízda**: větší mapa a pod ní údaje o koleji v místě,
+kde právě jste. Jakmile ji opustíte, zase se sbalí.
+
+Tlačítkem se špendlíkem necháte kartu otevřenou: **Nechat otevřenou zde** v rohu, **Připnout do pravého panelu** pod Inspektor, nebo
+**Připnout pod vrstvy**. Volba **Sbalit po odjetí myši** vrátí malou mapu. Výběr zůstane uložený i pro příští spuštění.
+
+Klávesou `N` mapu skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu nevejde, zůstane v rohu jen její tlačítko.
+V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně místa. Když v pohledu kreslíte, umisťujete nebo
+měříte, mapa v rohu se složí do svého tlačítka; vrátí se, až nástroj skončí.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 
 Na mapě jsou koleje a silnice, zastávky jízdy, mosty a další stavební objekty, oranžově vlak a modře vy, se šipkou
 a výsečí ve směru, kterým se díváte. Modrá šipka na okraji mapy znamená, že vaše oko je mimo ni, a to tím směrem.
-Červený hrot ukazuje k severu a úsečka dole je měřítko. Pokud má projekt letecké snímky, jsou pod čarami a jejich původ je uveden
+Sever je nahoře; když se mapa otáčí s pohledem, ukazuje k severu červený hrot. Úsečka nahoře je měřítko. Pokud
+má projekt letecké snímky, jsou pod čarami a jejich původ je uveden
 dole na kartě.
 
 | Činnost | Jak |
@@ -293,12 +300,12 @@ dole na kartě.
 | Přesun pohledu na místo | klikněte na ně; poblíž koleje se dostanete na kolej a v kabině tam přejede vlak |
 | Přiblížení a oddálení | kolečko myši nebo tlačítka plus a minus |
 | Prohlížení mapy | táhněte ji; tlačítko s kroužkem ji vrátí na vaše místo |
-| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko s písmenem N |
+| Otáčení mapy s pohledem, nebo sever nahoře | tlačítko se třemi tečkami, **Otáčet mapu s pohledem** |
 | Název a staničení zastávky nebo koleje | nechte na nich chvíli ukazatel |
-| Ovládání mapy z klávesnice | klávesou `F6` přejděte na kartu a klávesou `Tab` na mapu: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
+| Ovládání mapy z klávesnice | klávesou `F6` mapu otevřete a přejdete na ni: šipky mapu posouvají, `+` a `-` ji přibližují a oddalují, `Enter` přesune pohled do středu mapy a `Home` ji vrátí na vaše místo |
 
 Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
-příští zastávka se vzdáleností a časem. Tlačítkem se seznamem vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
+příští zastávka se vzdáleností a časem. Tlačítkem se třemi tečkami vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
 souřadnice. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
 
 Ve stejné nabídce určíte, čí údaje to jsou. **Automaticky** ukazuje údaje vlaku, dokud pohled jede s vlakem nebo ho
@@ -315,7 +322,7 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 
 ## Nastavení
 
-Klikněte na **Nastavení…** ve skupině **Aplikace** (nebo stiskněte `Ctrl+,`). Změny se uplatní
+Klikněte na **Nastavení…** na kartě **Projekt** (nebo stiskněte `Ctrl+,`). Změny se uplatní
 okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 
 ![Okno Nastavení: styl rozhraní, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze diagnostiky](../img/04-settings.png)
@@ -329,11 +336,11 @@ okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 | **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
 | **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
 | **Datum pro pravidla** | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
-| **Meze diagnostiky** | **Největší převýšení (mm)**, **Nejmenší poloměr (m)** a **Největší sklon (‰)** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
+| **Meze diagnostiky** | **Největší převýšení [mm]**, **Nejmenší poloměr [m]** a **Největší sklon [‰]** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
 
 Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nastavte si vlastní.
 
-| Druh dopravy | Největší převýšení (mm) | Nejmenší poloměr (m) | Největší sklon (‰) |
+| Druh dopravy | Největší převýšení [mm] | Nejmenší poloměr [m] | Největší sklon [‰] |
 |---|---|---|---|
 | **Železnice** | 160 | 150 | 40 |
 | **Tramvaj** | 150 | 20 | 80 |
@@ -358,7 +365,7 @@ slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 
 Dohled určuje, jak daleko se kreslí krajina, kolej a objekty. Na jeho konci krajina zmizí v oparu, který má barvu
 obzoru, takže nikde není ostrá hrana. Ve 3D pohledu se vzdálenost počítá od místa, na které se díváte, ať pohled
-oddálíte jakkoli; v kabině a při chůzi se počítá od vašich očí. Kamera **U trati** se řídí dohledem pro **Chůzi**.
+oddálíte jakkoli; v kabině a při chůzi se počítá od vašich očí. Kamera **Od trati** se řídí dohledem pro **Chůzi**.
 Půdorys se kreslí vždy celý.
 
 S kratším dohledem se načte méně krajiny, stačí méně paměti a kreslení je rychlejší. Pokud se obraz na ploše nebo v
@@ -368,10 +375,9 @@ zvolte **Daleký**. Měření, kontroly a exporty dat pracují vždy s celým pr
 
 ### Styl Sandbox
 
-Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s ikonami a krátkými popisky (**Import**,
-**Obálka**, **Zdroje**, **Nastavení**, …); příkazy skupiny **Soubor** mají jen ikony, jejich názvy jsou v
-nápovědách. Panely se vznášejí nad 3D pohledem. **Odkazy** tam tlačítko nemají: otevřete je z okna **Zdroje dat**
-nebo z nabídky zdroje v panelu **Vrstvy**. **Zabalit projekt…** je v jejich okně.
+Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s názvy vedle ikon;
+některé příkazy mají jen ikonu a název v nápovědě. Co se nevejde, je v nabídce **Další ▾**. Panely se vznášejí nad
+3D pohledem.
 
 ![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole časová osa jako plovoucí lišta. Uvedení autorství na pravém konci stavového řádku.](../img/04-sandbox.png)
 

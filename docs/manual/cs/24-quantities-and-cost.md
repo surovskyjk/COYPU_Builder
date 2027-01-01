@@ -19,24 +19,28 @@ kolejnice, pražce a štěrk výhybky.
 - Počet **pražců, obrubníků a dalších kusů**, který vyplývá z délky, se v každém úseku řezu zaokrouhlí nahoru a
   rozpočet oceňuje celé kusy.
 
-## Skupina Výměry
+## Nabídka Výměry
 
-Karta **Kontrola** (Review) má za skupinou **Připomínky** skupinu **Výměry** (Quantities):
+Karta **Kontrola** (Review) má nabídky **Výměry ▾** (Quantities) a **Ceník ▾**. **Výměry ▾** obsahují:
 
-| Ovládací prvek | Co dělá |
+| Příkaz | Co dělá |
 |---|---|
-| **Ceník** | Vybere aktivní ceník: **Žádný ceník**, ceník projektu, jeden z dodaných příkladů, nebo **Importovat ceník…**, který načte ceník ze souboru YAML a učiní jej aktivním. |
-| **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
-| Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její nápověda zní *Výměry jsou zastaralé: vypočítejte je znovu*. |
+| **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu příkaz ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
 | **Tabulka** | Otevře nebo zavře panel výměr. |
-| **▾** | Nabídka s položkami **Pravidla měření…** (jak se měří násyp a kolejové lože), **Členění WBS…** a **Exportovat…**. |
+| **Pravidla měření…** | Jak se měří násyp a kolejové lože. |
+| **Členění WBS…** | Editor členění. |
+| **Exportovat výkaz…** | Zapíše výkaz do souboru. |
 
-Ve stylu Sandbox je tlačítko kratší a zní **Vypočítat**. Výběr ceníku je jeden krok historie, takže výměry také
+Tečka na **Výměry ▾** říká, že jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník.
+
+**Ceník ▾** vybírá aktivní ceník: **Žádný ceník**, ceník projektu, jeden z dodaných příkladů, nebo **Importovat ceník…**, který
+načte ceník ze souboru YAML a učiní jej aktivním.
+Výběr ceníku je jeden krok historie, takže výměry také
 zastará, a jedno `Ctrl+Z` vrátí předchozí ceník.
 
 ## Pravidla měření
 
-**▾** › **Pravidla měření…** položí dvě otázky; u každé je malý obrázek vaší odpovědi a objem, který celý projekt má
+**Výměry ▾** › **Pravidla měření…** položí dvě otázky; u každé je malý obrázek vaší odpovědi a objem, který celý projekt má
 jedním i druhým způsobem:
 
 - **Od kterého terénu se násyp měří?** *Od původního terénu*, nebo *od terénu po skrývce ornice*. Ornice se
@@ -188,7 +192,7 @@ klíče WBS, pochází ze šablony WBS použité na projekt; prvky, které šabl
 
 ## Editor WBS
 
-Nabídka **▾**, položka **Členění WBS…**, otevře WBS projektu jako strom s počtem objektů přiřazených ke každému uzlu.
+**Výměry ▾ › Členění WBS…** otevře WBS projektu jako strom s počtem objektů přiřazených ke každému uzlu.
 
 - **Přidat** přidá uzel vedle vybraného (nebo na nejvyšší úroveň), **Přidat pod** uzel pod něj. Formulář
   pod stromem navrhne nejbližší volný kód; napište název a stiskněte **Vytvořit**.
@@ -211,7 +215,7 @@ přiřadit jinému uzlu, nebo zvolit **Podle pravidel šablony**.
 
 ## Export sestavy
 
-Příkaz **Exportovat…** v nabídce **▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
+Příkaz **Exportovat výkaz…** v nabídce **Výměry ▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
 
 - **Formát**: **CSV**, jeden soubor se všemi oddíly, nebo **XLSX (Excel)**, jeden sešit s listem pro každý oddíl.
 - **Oddíly**: **Souhrn**, **Výměry** po skupinách, **Rozpočet**, **Neoceněno**, **Porovnání**, **Jednotlivé

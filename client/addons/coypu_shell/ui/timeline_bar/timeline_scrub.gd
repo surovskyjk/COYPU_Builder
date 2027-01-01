@@ -28,14 +28,7 @@ const PLAYHEAD_PX := 2.0
 const MIN_HEIGHT_PX := 64.0
 ## The speed trace is sampled at this many points, spread evenly over the run.
 const TRACE_SAMPLES := 512
-const _COLOURS := {
-	"trace": Color(0.2, 0.42, 0.72, 0.32),
-	"span": Color(0.9, 0.5, 0.2, 0.22),
-	"marker": Color(0.8, 0.36, 0.1),
-	"axis": Color(0.5, 0.5, 0.5),
-	"label": Color(0.2, 0.2, 0.2),
-	"playhead": Color(0.15, 0.39, 0.92),
-}
+static var _COLOURS := CoypuLook.timeline()
 ## The time ladder of the axis (T-141): the ticks are at the first of these steps whose spacing fits the labels. Past an hour the step is
 ## a whole number of hours.
 const TICK_LADDER_S := [1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0]

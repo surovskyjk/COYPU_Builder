@@ -18,7 +18,7 @@ backend and is written to one file, `<name>.coypub`, when you save.
 
 ### Opening a COYPU run (`.coypu`)
 
-1. Click **Open run…** in the **File** group.
+1. On the **Project** tab, click the arrow beside **Open…** and choose **Open run…**.
 2. Select the `.coypu` file in the dialog **Open a COYPU run** and confirm.
 3. If the open project has unsaved changes, answer the question *Save changes to …?* (see
    [Unsaved changes](#unsaved-changes)).

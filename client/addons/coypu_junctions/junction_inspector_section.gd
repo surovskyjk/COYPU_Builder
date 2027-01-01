@@ -161,7 +161,11 @@ func _build() -> void:
 	_leg_links.clear()
 	_message.text = ""
 	var placement: Dictionary = _junction.get("placement", {})
-	_heading.text = tr("%s · %s") % [String(_junction.get("family_name", "")), JunctionMessages.kind_title(String(_junction.get("kind", "")))]
+	var family := String(_junction.get("family_name", ""))
+	var title := JunctionMessages.family_title(_junction)
+	_heading.text = title if title != family else tr("%s · %s") % [family, JunctionMessages.kind_title(String(_junction.get("kind", "")))]
+	_heading.tooltip_text = family
+	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	var flagged := String(_junction.get("status", "")) == "flagged"
 	_status.text = status_sentence(_junction)
 	if flagged:

@@ -55,11 +55,11 @@ const LIVE_PREFIXES: Array[String] = ["design.", "object.", "generator.", "struc
 const GAUGE_CHECK := "clearance.gauge"
 const CLASH_CHECK := "clash.objects"
 const OBJECT_ARGS: Array[String] = ["object", "a", "b"]
-## The colours of the severities. Red and amber are T-144's diagnostics colours (over the limit, near it); info is a blue.
-const SEVERITY_COLOURS := {
+## The colours of the severities. Red and amber are T-144's diagnostics colours (over the limit, near it); info is blue.
+static var SEVERITY_COLOURS := {
 	ERROR: TrackDiagnostics.OVER_COLOUR,
 	WARNING: TrackDiagnostics.AMBER_COLOUR,
-	INFO: Color(0.16, 0.47, 0.86),
+	INFO: CoypuLook.anywhere(),
 }
 
 var _request := Callable()

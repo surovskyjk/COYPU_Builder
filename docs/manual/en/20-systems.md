@@ -12,10 +12,10 @@ when its rule pack changes.
 The rules in this build are **examples**, not standards: they show how a rule reads a rule pack, and their
 numbers are not taken from any railway's regulations.
 
-## The Systems group
+## The commands
 
-The **Systems** group is on the ribbon's **Equip** tab. In the Engineering layout it has one button per
-kind; in the Sandbox layout it is one **Systems ▾** menu.
+The systems are on the ribbon's **Model** tab. **Platform**, **Signals**, **Catenary** and **Crossing** have a button each. The
+arrow beside a button holds the kinds that go with it.
 
 | Button | Places |
 |---|---|
@@ -28,9 +28,9 @@ kind; in the Sandbox layout it is one **Systems ▾** menu.
 | **Posts** | Kilometre and hectometre posts along a track range, each board showing its station |
 | **Signs** | Speed boards with their warnings, gradient boards and station names along a track range, for both directions |
 
-**Platform ▾** is a menu with two items, **Platform** and **Platform furniture**. The buttons **Trolleybus** and
-**Crossing** have short labels, so that the kinds fit the Equip tab at 1280 pixels; their tooltips and the
-dialogs' titles give the whole names, **Trolleybus wires** and **Level crossing**.
+**Platform furniture** is beside **Platform**, **Signs** and **Posts** are beside **Signals**, and **Trolleybus** is beside
+**Catenary**. **Trolleybus** and **Crossing** are short names; their tooltips and the dialogs' titles give the whole ones,
+**Trolleybus wires** and **Level crossing**.
 
 A button is greyed out when no rule of its kind is in the project or among the examples; its tooltip gives
 the reason. The examples hold no posts rule, so **Posts** stays grey until a pack with one is imported (see
@@ -66,7 +66,7 @@ the road, a value below zero beside that parameter.
 
 ![The Level crossing dialog beside a marked crossing of a road and two tracks, with the ghost of its deck, lights and barriers](../img/20-level-crossing.png)
 
-1. Click **Crossing** on the Equip tab. The places where a road of the project crosses a track are marked with rings in
+1. Click **Crossing** on the **Model** tab. The places where a road of the project crosses a track are marked with rings in
    the view.
 2. Choose the place in the **Crossing** list, or click **Pick in the view** and then a ring, in 3D or in plan. The tracks,
    the road and the road's width are filled in. Tracks close together are one crossing.
@@ -108,7 +108,7 @@ post at every other 100 m. Each post's board shows its station in kilometres, `1
 
 ![A platform with shelters, benches, bins, lights, a clock and displays placed by rule](../img/20-platform-furniture.png)
 
-Place the platform first. Then choose **Platform furniture** in the menu **Platform ▾**, pick a range anywhere on that platform, choose the same
+Place the platform first. Then choose **Platform furniture** in the menu beside **Platform**, pick a range anywhere on that platform, choose the same
 **Side**, and press **Place**. The furniture spreads over the whole platform:
 
 - **Shelter every**, **Bench every** and the like set the spacing. Each kind is spread evenly, with half a space
@@ -195,7 +195,7 @@ for its rule:
   runs cleanly again, for example after you make a complete pack active;
 - **Out of date**, with what changed since the rule ran: a track beside it, a platform or a structure. The objects
   stay where they are until the rule runs again. **Run outdated rules again** runs every such rule of the project,
-  as one step; the **Rerun** button of the **Systems** group does the same. It is there only while a rule is out of
+  as one step; the button for outdated rules at the end of the systems on the **Model** tab does the same. It is there only while a rule is out of
   date, and its tooltip names the rules. An object you moved by hand keeps its place;
 - the **inputs**, the ranges and side and, for a crossing, the road, and the rule's **parameters**. Change a
   value and press Enter: the rule runs again and its objects move as one step. A value the rule refuses is

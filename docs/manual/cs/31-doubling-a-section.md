@@ -38,10 +38,10 @@ rodiny jsou ukázky, ne normy.
 2. Importujte terén: `<složka>/scenario_1/synthetic_ground.xml`, povrch LandXML, s polohovým systémem EPSG:5514
    (viz [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md)).
 3. Dvě položky předpisu, zarážedlo a přístřešek na nástupiště, jsou v souborech položek katalogu
-   (`items/*.yaml`). Stiskněte **Importovat balíček…** na kartě **Model** a zvolte složku
+   (`items/*.yaml`). Stiskněte **Importovat balíček…** vedle **Importovat…** na kartě **Projekt** a zvolte složku
    `<složka>/scenario_1/`: načtou se obě položky a ostatní soubory složky se vynechají (viz [Katalogové balíčky
    a pravidla rozmístění](33-catalogue-packs.md)).
-4. Na kartě **Kontrola** (Review) ve skupině **Kontroly** zvolte ukázkový balíček pravidel pro
+4. Na kartě **Kontrola** (Review) v nabídce **Pravidla ▾** zvolte ukázkový balíček pravidel pro
    železnici. Jeho meze používají pravidla nástupišť a trakčního vedení v krocích 5 a 6 (viz
    [Kontroly](17-checks.md)).
 
@@ -69,7 +69,7 @@ Stávající kolej je výchozí kolejí pro novou, proto nejdřív doplňte jej�
 
 ![Karta Podélný profil pro Track 1 v 16 696 m na mostě: kolejnice nad umělým terénem, se zářezem a násypem](../img/31-profile.png)
 
-6. Umístěte stávající most: na kartě **Návrh** (Construct) zvolte **Stavební objekt…** a rodinu
+6. Umístěte stávající most: na kartě **Model** zvolte **Stavba…** a rodinu
    `bridge_beam_spans_max30`, pak klikněte na kolej v 16 640 m a v 16 760 m (viz [Stavební
    objekty](19-structures.md)). Nastavte přesah mostovky směrem ke druhé koleji na 1,975 m, aby mezi oběma
    mostovkami zůstala mezera 50 mm: v Inspektoru v seznamu **Stavební objekty** stiskněte **Upravit** a změňte
@@ -78,7 +78,7 @@ Stávající kolej je výchozí kolejí pro novou, proto nejdřív doplňte jej�
 
 ## 3. Druhá kolej
 
-1. S vybranou Track 1 stiskněte na kartě **Návrh** **Souběžná kolej…** (viz [Souběžné
+1. S vybranou Track 1 stiskněte na kartě **Osa a výhybky** **Souběžná kolej…** (viz [Souběžné
    koleje](16-parallel-tracks.md)): **Strana** vlevo ve směru jízdy, **Osová vzdálenost** 4,0 m, **Od
    staničení** 13 200 a **Do staničení** 17 400. Oba konce leží v přímé, takže na začátku ani na konci nové
    koleje není oblouk, který by bylo třeba odsadit. Předpis ji pojmenuje **Track 2**; její vlastní staničení je
@@ -95,7 +95,7 @@ Stávající kolej je výchozí kolejí pro novou, proto nejdřív doplňte jej�
 
 ## 4. Výhybky a spojky
 
-Na kartě **Výhybky** (Junctions) (viz [Výhybky a křížení](21-junctions.md)):
+Na kartě **Osa a výhybky** (Track and junctions) (viz [Výhybky a křížení](21-junctions.md)):
 
 1. Zvolte rodinu `heavy_rail_crossover_r300_1in9` a klikněte na **Kolejová spojka**. Klikněte na Track 1 v 13
    300 m, pak na Track 2: spojka vede ve směru rostoucího staničení. Druhou umístěte v 17 300 m, ve směru
@@ -112,7 +112,7 @@ Na kartě **Výhybky** (Junctions) (viz [Výhybky a křížení](21-junctions.md
 
 ## 5. Zastávka
 
-1. Na kartě **Vybavení** (Equip) ve skupině **Systémy** klikněte na **Nástupiště ▾** a **Nástupiště**
+1. Na kartě **Model** klikněte na **Nástupiště**
    (viz [Systémy podle pravidla](20-systems.md)). S pravidlem `example_platform` vyberte 15 678 až 15 838 m na
    Track 1, vpravo, a umístěte nástupiště *Platform 1*. Pro *Platform 2* pak vyberte 15 669,015 až 15 829,015 m
    na Track 2, vlevo. Obě jsou dlouhá 160 m a zastávka je v jejich středu.
@@ -124,7 +124,7 @@ Na kartě **Výhybky** (Junctions) (viz [Výhybky a křížení](21-junctions.md
 
 ## 6. Systémy
 
-Ve stejné skupině **Systémy**:
+Na stejné kartě:
 
 1. **Trakční vedení** s pravidlem `example_catenary` na Track 1 od 13 000 do 17 600 m, vpravo, a na Track 2 od
    13 200 do 17 400,111 m, vlevo. Parametr **Odsazení stožáru** nastavte u obou na 7 m, aby stožáry stály mimo
@@ -134,7 +134,7 @@ Ve stejné skupině **Systémy**:
 
 ## 7. Nový most
 
-Stejně umístěte nový most: **Stavební objekt…** se stejnou rodinou, na Track 2 od 16 608,837 do 16 789,048 m. To
+Stejně umístěte nový most: **Stavba…** se stejnou rodinou, na Track 2 od 16 608,837 do 16 789,048 m. To
 je úsek stávajícího mostu ve staničení Track 2 a na každém konci o jedno pole 30 m víc. Kliknutí se přichytí na
 celý metr, takže most umístěný v aplikaci začíná a končí na celých metrech; předpis ho umístí na milimetr krokem
 `structure.place` a nastaví i přesah mostovky směrem ke stávající koleji 1,975 m (`deck_right_m`), podobně jako
@@ -162,7 +162,7 @@ zarážedlo, nástupiště, přístřešky, trakční vedení a návěstidla do 
 
 ## 10. WBS, ceny a výkresy
 
-1. Na kartě **Kontrola** ve skupině **Výměry** zvolte v nabídce **▾** položku **Členění WBS…**, pak
+1. Na kartě **Kontrola** zvolte v nabídce **Výměry ▾** položku **Členění WBS…**, pak
    **Použít šablonu ▾** se souborem `example_wbs.yaml` (viz [Výkaz výměr a náklady](24-quantities-and-cost.md)).
 2. V seznamu **Ceník** zvolte **Importovat ceník…** a soubor `prices.yaml`. Ceník se stane aktivním.
 3. Na kartě **Výkresy** (Drawings) použijte **Importovat šablonu…** se souborem `drawing_set.yaml`, pak
@@ -184,16 +184,16 @@ zarážedlo, nástupiště, přístřešky, trakční vedení a návěstidla do 
 
 ## 12. Jízdy
 
-Na kartě **Animace** (Animate) stiskněte **Vypočítat jízdy** s vybranou kolejí Track 1 a pak s Track 2 (viz
+Na kartě **Jízda** (Run) stiskněte **Vypočítat jízdy** s vybranou kolejí Track 1 a pak s Track 2 (viz
 [Přehrávání jízdy vlaku](05-kinematic-playback.md)). Předpis dává jízdě po Track 2 vlastní zastavení v 15
 749,015 m s pobytem 30 s. **Vlastní zastavení návrhu v aplikaci zatím zadat nelze**: **Vypočítat jízdy** používá
 zastavení projektu. Předpis je předá v kroku `kinematics.compute`.
 
 ## 13. Výsledky a kontroly
 
-1. Vypočtěte výměry v každé variantě: **Vypočítat výměry** ve skupině **Výměry**, ve variantě *Variant B* a
+1. Vypočtěte výměry v každé variantě: **Vypočítat výměry** v nabídce **Výměry ▾**, ve variantě *Variant B* a
    pak v *Base*.
-2. Stiskněte **Spustit kontroly**. Výsledkem jsou čtyři varování, žádná chyba a žádná informace; všechna
+2. Stiskněte **Zkontrolovat**. Výsledkem jsou čtyři varování, žádná chyba a žádná informace; všechna
    varování se týkají stávající trati: její přímé 16,41 m (PI 2 až 3) a 4,54 m (PI 5 až 6) a oblouk 3,51 m v PI
    5 jsou kratší než 20 m a v PI 5 je překročen nedostatek převýšení, protože krátké přechodnice dovolí jen 5 mm
    převýšení. Druhá kolej žádný z těchto prvků nesleduje.
@@ -204,7 +204,7 @@ můžete vrátit celým postupem zpět.
 ## 14. Exporty
 
 - **IFC ▾ › Exportovat IFC…** na kartě **Model**: varianta *Base*, bez terénu, s ověřením (viz [IFC](26-ifc.md)).
-- **Exportovat…** v nabídce **▾** skupiny **Výměry**: CSV a XLSX se souhrnem, výměrami, rozpočtem a
+- **Exportovat…** v nabídce **Výměry ▾**: CSV a XLSX se souhrnem, výměrami, rozpočtem a
   neoceněnými kódy, a CSV s porovnáním s variantou *Variant B*.
 - **Exportovat…** na kartě **Výkresy**: sada jako PDF, DXF a SVG.
 - **Exportovat BCF…** na kartě **Kontrola**, se zapnutým **Včetně otevřených vad z kontrol** (viz [Připomínky k
