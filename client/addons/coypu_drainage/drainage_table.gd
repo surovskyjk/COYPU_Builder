@@ -138,27 +138,70 @@ static func by_name(rows: Array, kind: String) -> Array:
 
 
 ## The rows under a heading for each kind and part, in the order of their first names. A row's last two cells are its kind and its part;
-## those after the name hold numbers and stand to the right.
+## those after the name hold numbers and stand to the right. A row that stays where it is keeps its item, so a change of one link does not lay
+## out the texts of all the others again.
 func _fill(tree: Tree, rows: Array, cells_of: Callable) -> void:
-	tree.clear()
-	var root := tree.create_item()
-	var headings := {}
+	tree.deselect_all()
+	var root := tree.get_root()
+	if root == null:
+		root = tree.create_item()
+	var headings := PackedStringArray()
+	var under := {}
 	for row: Dictionary in rows:
 		var cells: PackedStringArray = cells_of.call(row)
 		var heading := heading_of(cells)
-		if not headings.has(heading):
-			headings[heading] = _heading(tree, root, heading)
-		var item := tree.create_item(headings[heading] as TreeItem)
-		for column in tree.columns:
+		if not under.has(heading):
+			headings.append(heading)
+			under[heading] = {}
+		under[heading][String(row["id"])] = [row, cells]
+	var heads := _match(tree, root, headings)
+	for index in headings.size():
+		var shown: Dictionary = under[headings[index]]
+		if heads[index].get_text(0) != headings[index]:
+			_dress_heading(tree, heads[index], headings[index])
+		var items := _match(tree, heads[index], PackedStringArray(shown.keys()))
+		for place in items.size():
+			var item := items[place]
+			var id := String(item.get_metadata(0))
+			_show_row(tree, item, shown[id][0], shown[id][1])
+			_items[id] = item
+
+
+## The items under `parent` for `keys`, in their order: an item whose key stands in the right order is kept, the others are freed and made anew.
+## An item's key is its metadata.
+static func _match(tree: Tree, parent: TreeItem, keys: PackedStringArray) -> Array[TreeItem]:
+	var place_of := {}
+	for place in keys.size():
+		place_of[keys[place]] = place
+	var kept := {}
+	var last := -1
+	for item: TreeItem in parent.get_children():
+		var place: int = place_of.get(String(item.get_metadata(0)), -1)
+		if place > last:
+			kept[place] = item
+			last = place
+		else:
+			item.free()
+	var items: Array[TreeItem] = []
+	for place in keys.size():
+		var item: TreeItem = kept.get(place)
+		if item == null:
+			item = tree.create_item(parent, place)
+			item.set_metadata(0, keys[place])
+		items.append(item)
+	return items
+
+
+static func _show_row(tree: Tree, item: TreeItem, row: Dictionary, cells: PackedStringArray) -> void:
+	for column in tree.columns:
+		if item.get_text(column) != cells[column]:
 			item.set_text(column, cells[column])
-			item.set_tooltip_text(column, cells[column])
-			if column >= 1:
-				item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
-		var reason := DrainageText.reason_text(String(row.get("reason", "")))
-		if not reason.is_empty():
-			item.set_tooltip_text(1, reason)
-		item.set_metadata(0, String(row["id"]))
-		_items[String(row["id"])] = item
+		item.set_tooltip_text(column, cells[column])
+		if column >= 1:
+			item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
+	var reason := DrainageText.reason_text(String(row.get("reason", "")))
+	if not reason.is_empty():
+		item.set_tooltip_text(1, reason)
 
 
 ## "Pipe, Pipe 300", or the kind alone for what has no part.
@@ -167,15 +210,13 @@ static func heading_of(cells: PackedStringArray) -> String:
 	return kind if cells[-1] == DrainageText.NONE else "%s, %s" % [kind, cells[-1]]
 
 
-func _heading(tree: Tree, root: TreeItem, text: String) -> TreeItem:
-	var item := tree.create_item(root)
+func _dress_heading(tree: Tree, item: TreeItem, text: String) -> void:
 	item.set_text(0, text)
 	item.set_tooltip_text(0, text)
 	item.set_expand_right(0, true)
 	item.set_custom_color(0, get_theme_color(&"font_color", &"Label"))
 	for column in tree.columns:
 		item.set_selectable(column, false)
-	return item
 
 
 func _show_issues(listed: Dictionary) -> void:
