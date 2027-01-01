@@ -38,6 +38,7 @@ const BUTTON_PX := 28.0
 const FIGURE_PX := 13
 const PAD_PX := 8
 ## How long the pointer rests on the closed map before it opens, and how long it may be away before it closes.
+const HELD_BUTTONS := MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE
 const OPEN_AFTER_S := 0.15
 const CLOSE_AFTER_S := 0.4
 
@@ -214,7 +215,7 @@ func watch(over: bool, delta: float) -> void:
 	if is_in_panel() or not visible:
 		_expanded = false
 		return
-	var held := Input.get_mouse_button_mask() != 0
+	var held := Input.get_mouse_button_mask() & HELD_BUTTONS != 0  # not the wheel, which some devices report as held
 	if not _expanded:
 		if not _closed.visible:
 			return
