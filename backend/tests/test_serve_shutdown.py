@@ -184,8 +184,8 @@ from coypu_server import warm_up
 warm_up.start = lambda *_: None
 sys.exit(cli.main(["serve", "--port", "0"]))
 """
-# `faulthandler` reads the frames of other threads without stopping them. While the warm-up thread (T-201) runs,
-# that ends the process with a segmentation fault now and then, so the signal test serves without it.
+# `faulthandler` reads the frames of other threads without stopping them. While the warm-up thread (T-201)
+# runs, that ends the process with a segmentation fault now and then, so the signal test serves without it.
 
 BLOCKED_LOOP_PROGRAM = """
 import sys, time
