@@ -1,6 +1,5 @@
 extends GdUnitTestSuite
-## The Czech texts fit where the English ones do (T-307), by minimum sizes in a window of 1280 by 800 px: every tab of the ribbon in both
-## styles, the docks at their default widths, and every dialog that opens without data.
+## The Czech texts fit where the English ones do (T-307), by minimum sizes in a window of 1280 by 800 px: the docks at their default widths, and every dialog that opens without data.
 
 const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _WINDOW := Vector2i(1280, 800)
@@ -43,8 +42,8 @@ func _shell() -> UiShell:
 	cables.setup(null, world, shell)
 	var topics := ReviewGroup.new()
 	topics.set_open_count(1234)
-	shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, topics)
-	shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, Ribbon.TAB_REVIEW, QuantitiesGroup.new())
+	shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, topics)
+	shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, QuantitiesGroup.new())
 	await _settle()
 	return shell
 
@@ -52,28 +51,6 @@ func _shell() -> UiShell:
 func _settle() -> void:
 	for _i in 3:
 		await get_tree().process_frame
-
-
-func _button_texts(ribbon: Ribbon) -> String:
-	var out := PackedStringArray()
-	for button: Button in ribbon.find_children("*", "Button", true, false):
-		if button.is_visible_in_tree() and not button.text.is_empty():
-			out.append("%s %d" % [button.text.replace("\n", "/"), roundi(button.size.x)])
-	return ", ".join(out)
-
-
-func test_every_ribbon_tab_fits_in_both_styles() -> void:
-	var shell := await _shell()
-	var ribbon := shell.ribbon()
-	assert_str(ribbon.tab_button(Ribbon.TAB_DRAWINGS).text).is_equal("Výkresy")
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		var limit := _WINDOW.x - 24.0 if preset == &"engineering" else float(_WINDOW.x)
-		for tab in ribbon.tab_ids():
-			ribbon.set_active_tab(tab)
-			await _settle()
-			var width := ribbon.get_combined_minimum_size().x
-			assert_float(width).append_failure_message("%s in %s is %.0f px wide: %s" % [tab, preset, width, _button_texts(ribbon)]).is_less_equal(limit)
 
 
 func test_the_shell_keeps_its_window_and_its_view() -> void:

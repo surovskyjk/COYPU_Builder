@@ -43,11 +43,11 @@ the chapter in the finished project.
 1. Press **New** (Ctrl+N) and choose **From a template**, then `tram` (see
    [Starting a design](13-starting-a-design.md)). The project takes EPSG:5514 and the tram template's gauge,
    spacing and curve defaults.
-2. Click **Import…** in the **Import** group, choose the online source **ČÚZK DMR 5G**, and in **Settings** set
+2. Click **Import…** on the **Project** tab, choose the online source **ČÚZK DMR 5G**, and in **Settings** set
    **Clip** to **Bounding box**: **Min E** −746 200, **Min N** −1 026 300, **Max E** −744 650, **Max N**
    −1 024 900, with **Download limit** 500 MB. The vertical CRS is EPSG:5705. See
    [Terrain and imagery](06-terrain-and-imagery.md).
-3. On the **Review** tab, in the **Checks** group, choose the example pack of the tram mode (see
+3. On the **Review** tab, in **Rules ▾**, choose the example pack of the tram mode (see
    [Checks](17-checks.md)). Select a trolleybus design later and choose the trolleybus example pack, and the
    service road's pack for the service road. The rules of the stop, the overhead line and the wires read their
    limits from these packs, so the recipe makes them active here, before anything is placed.
@@ -60,7 +60,7 @@ with **Import pack…** (see [Catalogue packs and layout rules](33-catalogue-pac
 
 ## Block 2: the tram line
 
-1. On the **Construct** tab, press **Draw design** and click the four points of Track 1 in the plan, west to
+1. On the **Track and junctions** tab, press **Draw design** and click the four points of Track 1 in the plan, west to
    east: (−745 990, −1 025 700), (−745 380, −1 025 720), (−745 080, −1 025 540) and (−744 870, −1 025 530).
    Press Enter, and name the design `Track 1` in the Inspector.
 2. In edit mode, select each of the two PIs and set its **Radius** to 200 m and each transition to a clothoid of
@@ -84,7 +84,7 @@ The cross street is a trolleybus design from (−745 659.411, −1 025 805.360) 
 trolleybus design in a tram project. The recipe draws it with `design.create_from_points` and
 `template: trolleybus`.
 
-Where each track crosses the street, place a street crossing: on the **Junctions** tab, choose
+Where each track crosses the street, place a street crossing: on the **Track and junctions** tab, choose
 `tram_street_crossing`, click **Diamond**, and place it on Track 1 at 347 m with the cross street as its second
 track, then on Track 2 at 347 m (see [Junctions](21-junctions.md)). Each lays its track's rails over the street's
 7.0 m carriageway, 3.535 m either side of the crossing at 81.9°. The street's strip in the 3D view is cut where
@@ -98,7 +98,7 @@ family's main track must be a tram track, so it refuses a road there with `junct
 
 ## Block 4: the street junction
 
-1. On the **Junctions** tab, choose `tram_turnout_r50_1in5`, click **Turnout**, and place it on Track 1 at
+1. On the **Track and junctions** tab, choose `tram_turnout_r50_1in5`, click **Turnout**, and place it on Track 1 at
    300 m, its leg to the left, facing towards rising stations (see [Junctions](21-junctions.md)). Its diverging
    leg is a track of 14.968 m that the junction makes.
 2. The branch continues from the leg's end: a lead of 0.5 m, an arc of R 30 m turning north, and a straight to
@@ -116,7 +116,7 @@ family's main track must be a tram track, so it refuses a road there with `junct
 
 ## Block 5: the stop
 
-On the **Equip** tab, in the **Systems** group, choose **Platform ▾** and **Platform**, and take the rule `tram_platform` (see
+On the **Model** tab, press **Platform** and take the rule `tram_platform` (see
 [Systems](20-systems.md)). Pick the range 760 to 820 m on Track 1, choose the right side, and press **Place**.
 Do the same on Track 2 with the left side. Each platform is 60 m long, on the outer side of its track.
 
@@ -172,7 +172,7 @@ section and junction is in place, at a spacing of 5 m. Every formation lies in f
 
 ## Block 9: stages, the WBS and the prices
 
-1. Open the Stages dialog from the Inspector's **Stage** row, **Stages…**, and add `Stage 1` and `Stage 2` (see
+1. Open the Stages dialog from the Inspector's **Stage** row, with the button **…**, and add `Stage 1` and `Stage 2` (see
    [History, variants and construction stages](14-history-and-variants.md)).
    **No tool:** the dialog names a stage but has no dates. The recipe's `stage.create` gives Stage 1 the dates
    2027-04-01 to 2028-03-31 and Stage 2 the dates 2028-04-01 to 2028-10-31, which the IFC export writes as its
@@ -180,7 +180,7 @@ section and junction is in place, at a spacing of 5 m. Every formation lies in f
 2. Select the tram tracks, the branch, the cross street, the four junctions, the buffer stop, the platforms and
    the overhead line, and set their **Stage** to `Stage 1`. Set the link, its wires and the service road to
    `Stage 2`. The cross street is in Stage 1 because the branch runs beside it.
-3. On the **Review** tab, open **▾** and **Work breakdown…**, and apply the example template (see
+3. On the **Review** tab, open **Quantities ▾** and **Work breakdown…**, and apply the example template (see
    [Quantities and cost](24-quantities-and-cost.md)).
 4. In **Price list**, choose **Import price list…** and read the scenario's `prices.yaml`: the example list with
    three prices added at its end, for the slopes, the ditches and the buffer stop, so no line of the estimate is
@@ -208,7 +208,7 @@ whose layouts take the sheet names, the second and later ones get " (2)" and so 
 
 ## Checks and results
 
-Press **Run checks** in the **Checks** group. The final run gives no error and no warning, with the limits
+Press **Run checks** on the **Review** tab. The final run gives no error and no warning, with the limits
 unchanged. The crossing's own tracks cross by design, so the spacing check compares Track 2 with the branch,
 and with the turnout's leg the branch continues from, only from where, going away from the crossing, their
 spacing reaches the tram pack's 2.8 m or stops growing. Two tracks that ran on too close past that point would
@@ -220,7 +220,7 @@ The recipe's exports, and where the app has them:
 
 - IFC 4.3 without the terrain, with the stages as tasks: **Export IFC…** in the **IFC** menu on the **Model**
   tab (see [IFC](26-ifc.md)). Its validation passes.
-- The quantities as CSV and as XLSX: **Export report…** in the Quantities group's **▾** menu.
+- The quantities as CSV and as XLSX: **Export report…** in **Quantities ▾**.
 - The sheets as PDF and as DXF: **Export…** on the **Drawings** tab.
 - A glTF model of the area, for viewing elsewhere: **Export glTF…** in the **IFC** menu on the **Model** tab.
 

@@ -289,7 +289,7 @@ func run() -> Dictionary:
 	var reply: IpcEnvelope = await requester.call("drawing.generate_set", built["params"])
 	_set_busy(false)
 	if reply == null or reply.type != "res":
-		var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the backend.")
+		var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service.")
 		_show_error(sentence)
 		return {"ok": false, "message": sentence, "result": {}}
 	_show_result(reply.result)

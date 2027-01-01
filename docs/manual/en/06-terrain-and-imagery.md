@@ -24,7 +24,7 @@ service. The **Profile** tab then shows the ground under the track, with cut and
 
 ## The import dialog
 
-Click **Import…** in the **Import** group (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
+Click **Import…** on the **Project** tab (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
 **Back** returns to the previous step, **Cancel** closes the window. When the main button is disabled, its
 tooltip and the line above the buttons say why. Imported data belongs to a project: while none is open, the first
 step offers **New project…**.
@@ -278,13 +278,13 @@ Click a source in the **Layers** panel.
 | **Heights** | Terrain only: the checkbox **Surface model** (treetops and rooftops, not bare ground; earthworks ignore it). Editable for your own files. |
 | **Imported** | The date and time of the import (UTC). |
 | **Storage** | Embedded, linked or online, with the size and the state of a linked file. **References…** opens the [References window](38-working-in-a-team.md#the-references-window). |
-| **Details ▸** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
+| **More properties** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
 
 Changing the name, the attribution, the licence or the surface-model flag makes the project unsaved.
 
 ## Attribution and the Data sources window
 
-Whenever terrain or imagery is on screen, the right end of the status bar shows the attribution of the
+Whenever terrain or imagery is on screen, the status bar shows on the right the attribution of the
 sources that contribute to the view. Click it, or press **Ctrl+Shift+D**, to open the **Data sources** window.
 It lists every source on screen with its attribution, its licence and its notices. It also lists the warnings
 of the last opened project (**Project warnings**) and of the imagery (**Imagery warnings**). **References…** opens
@@ -294,13 +294,13 @@ the window with every source of the project and its files ([chapter 38](38-worki
 
 ## Source boundaries
 
-Click **Source boundaries** in the **View** group (or press **B**) to tint each terrain source in its own
+Click **Source boundaries** in the menu **View ▾** over the 3D view (or press **B**) to tint each terrain source in its own
 colour and draw its edges on the imagery. You then see which source gives the ground where. The small colour
 square before a terrain entry in **Data sources** is its tint. Click the button again to switch it off.
 
 ## The Profile tab
 
-The **Profile** tab beside **Timeline** shows a longitudinal section of the drawn alignment: the rail level,
+The **Profile** tab beside **Ride** shows a longitudinal section of the drawn alignment: the rail level,
 the ground line under the centreline, and the cut and fill.
 
 ![The Profile tab with synthetic terrain: rail and ground line from km 12.5 to km 17.5 at 10× vertical exaggeration, a cut shaded orange, a hatched span without ground data, the cursor at km 14.827 and the readout on the right](../img/06-profile.png)

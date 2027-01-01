@@ -47,7 +47,7 @@ func setup(shell: UiShell) -> void:
 	shell.inspector_panel().reference_requested.connect(open)
 	shell.import_dialog().bind_references(_store)
 	shell.settings_dialog().bind_references(_store)
-	var save := func() -> void: shell.project_files().save_project()
+	var save := func() -> void: shell.project_files().save_project(true)
 	shell.import_dialog().storage_box().save_requested.connect(save)
 	_panel.save_requested.connect(save)
 	_panel.folders_requested.connect(func() -> void:

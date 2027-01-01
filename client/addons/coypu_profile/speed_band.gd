@@ -39,20 +39,8 @@ const TEXT_GAP_PX := 12.0
 const MARK_RADIUS_PX := 3.0
 const DASH_PX := 6.0
 const HOVER_SOURCE := &"speeds"
-## The colours of the tiers, in [constant TIERS] order: distinct from each other and from the profile's lines.
-const TIER_COLOURS := {
-	"I100": Color(0.16, 0.42, 0.75),
-	"I130": Color(0.13, 0.55, 0.33),
-	"I150": Color(0.80, 0.36, 0.10),
-	"K": Color(0.55, 0.25, 0.65),
-}
 ## The row's ink, by the profile's theme names, as the strip reads them; these when the theme has none.
-const _FALLBACK_COLOURS := {
-	"rail": Color(0.12, 0.16, 0.2),
-	"no_ground": Color(0.3725, 0.4118, 0.4667),
-	"grid": Color(0.5, 0.5, 0.5, 0.22),
-	"background": Color(1.0, 1.0, 1.0),
-}
+static var _FALLBACK_COLOURS := CoypuLook.profile()
 
 enum Status { NONE, LOADING, NOT_COMPUTED, READY, FAILED, COMPUTING }
 
@@ -306,8 +294,9 @@ static func axis_top_kmh(values_kmh: Array[float]) -> float:
 	return (floorf(most / AXIS_STEP_KMH + 1e-9) + 1.0) * AXIS_STEP_KMH
 
 
-static func tier_colour(tier: String) -> Color:
-	return TIER_COLOURS.get(tier, _FALLBACK_COLOURS["rail"])
+static func tier_colour(strip: BandsStrip, tier: String) -> Color:
+	var tone := StringName("tier_" + tier)
+	return _colour(strip, tone if _FALLBACK_COLOURS.has(tone) else &"rail")
 
 
 func _clear() -> void:
@@ -517,7 +506,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 	items.append([Fmt.number(top_kmh, 0) + " km/h", muted])
 	for entry: Dictionary in shown:
 		var tier := String(entry["tier"])
-		items.append([tier if bool(entry["converged"]) else tr("%s (provisional)") % tier, _faded(tier_colour(tier))])
+		items.append([tier if bool(entry["converged"]) else tr("%s (provisional)") % tier, _faded(tier_colour(strip, tier).lerp(ink, 0.35))])
 	if shown.is_empty():
 		items.append([tr("No speeds for this tier."), muted])
 	var x := left + PAD_PX
@@ -551,7 +540,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 				continue
 			points.append(Vector2(strip.x_of(stations[i]), float(y_of.call(speeds[i] * KMH_PER_MS))))
 			kept.append(stations[i])
-		var colour := _faded(tier_colour(tier))
+		var colour := _faded(tier_colour(strip, tier))
 		var clipped := ProfilePanel.clip_polyline_x(points, left, right)
 		if clipped.size() >= 2:
 			strip.draw_polyline(clipped, colour, LINE_WIDTH_PX, true)
@@ -576,7 +565,7 @@ func _draw_hover(strip: BandsStrip, font: Font, font_size: int, shown: Array[Dic
 		if is_nan(v):
 			continue
 		var y := float(y_of.call(v * KMH_PER_MS))
-		strip.draw_circle(Vector2(x, y), MARK_RADIUS_PX, _faded(tier_colour(tier)))
+		strip.draw_circle(Vector2(x, y), MARK_RADIUS_PX, _faded(tier_colour(strip, tier)))
 		parts.append("%s %s" % [tier, Fmt.number(maxf(v, 0.0) * KMH_PER_MS, 1)])
 		if not is_nan(_pointer_y) and absf(y - _pointer_y) < nearest_gap:
 			nearest_gap = absf(y - _pointer_y)

@@ -88,7 +88,7 @@ func test_backend_keys_pick_their_sentence() -> void:
 	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.buffer_range")).contains("buffer half-width")
 	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.range_needs_one")).contains("station range")
 	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.unknown_crs")).contains("EPSG code")
-	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.cap")).contains("did not accept")
+	assert_str(EnvelopeExportDialog.plain_error("E_BAD_PARAMS", "envelope.cap")).contains("cannot be used")
 
 
 func test_overwrite_refusal_is_recognised() -> void:

@@ -8,7 +8,7 @@ you see and change them.
 
 ## The History tab
 
-The bottom dock has three tabs: **Timeline**, **Profile** and **History**. The History tab lists the
+The first tabs of the bottom panel are **Ride**, **Profile** and **History**. The History tab lists the
 project's changes, the oldest at the top:
 
 | Column | Shows |
@@ -40,11 +40,11 @@ Ctrl+Z and Ctrl+Y still undo and redo one change at a time, as long as no text f
 A **variant** is one version of the project's designs. Every project has at least one, and one variant is
 **preferred**: the project opens on it. You work in one variant at a time; the views show its designs.
 
-The status bar shows the variant you work in after the alignments, for example **Variant: Base**. Click it
+The status bar shows the variant you work in after the coordinate system, for example **Variant: Base**. Click it
 to open the **Variants** dialog.
 
-The variant switcher is a dropdown with the project's variants, the preferred one marked "(preferred)", and a
-**Variants…** button. Choosing a variant switches to it: the views show its designs, and the camera stays
+The menu **Variants ▾** on the **Project** tab lists the project's variants, the preferred one marked "(preferred)", and
+below them **Variants…** and **Stages…**. Choosing a variant switches to it: the views show its designs, and the camera stays
 where it is.
 
 ### The Variants dialog
@@ -84,9 +84,9 @@ object (the second one; the first one for a removed object), selects the object 
 When you select a design, the Inspector shows three more sections below its usual fields:
 
 - **Status**: Existing, New, Modified or To be removed.
-- **Stage**: the construction stage the object is built or removed in, or **No stage**. The **Stages…**
-  button opens the Stages dialog.
-- **Properties**: the object's classification, material, manufacturer and product type, and the user
+- **Stage**: the construction stage the object is built or removed in, or **No stage**. The button **…**
+  beside it opens the **Stages…** dialog.
+- **Properties**, under **More properties**: the object's classification, material, manufacturer and product type, and the user
   properties it has. A yes/no property is a check box, and a number shows its unit after the field.
 
 A change of the status or the stage is saved as soon as you choose it. A property is saved when you press

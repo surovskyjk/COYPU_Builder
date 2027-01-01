@@ -139,7 +139,7 @@ func _send(path: String, overwrite: bool) -> IpcEnvelope:
 	_job_id = ""
 	_set_busy(false)
 	if envelope == null:
-		_say(tr("The backend did not answer."), true)
+		_say(tr("The calculation service did not answer."), true)
 		return null
 	if envelope.type != "res":
 		if String(envelope.error.get("key", "")) == OVERWRITE_REFUSED:

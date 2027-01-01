@@ -22,6 +22,9 @@ const KM_500_FROM_M := 260.0
 const KM_1000_FROM_M := 1800.0
 ## A track's name stands this part of the view's distance beside its centre.
 const NAME_ASIDE := 0.4
+## How far over the rail the train's label stands on it, and what it has before a track's name near it.
+const TRAIN_ROOF_M := 3.5
+const TRAIN_BIAS := 0.5
 
 var _main: Node
 var _shell: UiShell
@@ -41,6 +44,9 @@ var _focus_seen := PackedFloat64Array()
 var _step_m := 0.0
 var _track_wait := 0.0
 var _items_dirty := false
+## The train of the ride: a Callable that returns the [PlaybackController], or null (T-353).
+var train := Callable()
+var _train_shown := false
 var _chrome_shown := true
 
 
@@ -62,6 +68,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell, layer_parent: Node = 
 	_main = main
 	_world = world
 	_shell = shell
+	if _shell != null:
+		_shell.command_field().place_asked.connect(_on_place_asked)
 	_framer = framer
 	_occlusion = occlusion
 	_request = Callable(Backend, "request")
@@ -88,6 +96,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell, layer_parent: Node = 
 	Backend.document_changed.connect(_on_document_changed)
 	if shell != null:
 		shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
+		_layer.theme = shell.theme
+		shell.preset_changed.connect(func(_id: StringName) -> void: _layer.theme = shell.theme)
 	_refresh_ribbon()
 
 
@@ -161,6 +171,7 @@ func _on_document_changed(change: Dictionary) -> void:
 func _on_store_changed() -> void:
 	if _shell != null:
 		_shell.layers_panel().set_label_rows(_store.unplaced_rows())
+		_shell.layers_panel().set_place_rows(_store.place_rows())
 	_items_dirty = true
 	_focus_seen = PackedFloat64Array()
 	if section() != null:
@@ -169,6 +180,7 @@ func _on_store_changed() -> void:
 			Session.selection().clear()
 		else:
 			_section.show_label(entry)
+			_name_subject(entry)
 	elif Session.selection().kind() == SelectionState.KIND_LABEL and not _store.entry(Session.selection().id()).is_empty():
 		if _shell != null:
 			_on_inspector_rebuilt(InspectorPanel.SUBJECT_LABEL, Session.selection().id())
@@ -183,6 +195,37 @@ func _process(delta: float) -> void:
 	if _track_wait <= 0.0 or _items_dirty:
 		_track_wait = TRACK_EVERY_S
 		update_items()
+	_move_train()
+
+
+## The label of the train that is played, on its first vehicle. It is away where the view is in the train.
+func _move_train() -> void:
+	var item := train_item()
+	if (item != null) != _train_shown:
+		_items_dirty = true
+	elif item != null:
+		_layer.move(item.key, item.position, item.text)
+
+
+func train_item() -> LabelItem:
+	var ride: PlaybackController = train.call() if train.is_valid() else null
+	if ride == null or not ride.is_train_shown() or ride.alignment_table() == null or _view_in_train():
+		return null
+	var at := ride.alignment_table().position64_at(ride.lead_station())
+	at[1] += TRAIN_ROOF_M
+	var item := LabelItem.new()
+	item.key = "train"
+	item.category = LabelItem.TRAIN
+	item.text = tr("Train, %s") % Fmt.station(ride.lead_station())
+	item.position = at
+	item.importance = 3
+	item.bias = TRAIN_BIAS
+	return item
+
+
+func _view_in_train() -> bool:
+	var manager := _main.call("camera_manager") as CameraManager if _main != null and _main.has_method("camera_manager") else null
+	return manager != null and manager.mode() in [CameraManager.Mode.CAB, CameraManager.Mode.FRONT]
 
 
 ## Gives the layer its candidates again when the view's centre moved or the labels changed.
@@ -201,6 +244,10 @@ func update_items() -> void:
 	_step_m = step
 	var items := _store.placed_items()
 	items.append_array(_store.track_items(focus, step, NAME_ASIDE * distance))
+	var moving := train_item()
+	_train_shown = moving != null
+	if _train_shown:
+		items.append(moving)
 	_layer.set_items(items)
 
 
@@ -257,6 +304,14 @@ func handle_world_event(event: InputEvent) -> bool:
 func select_item(item: LabelItem) -> void:
 	if item.select_kind != SelectionState.KIND_NONE:
 		Session.selection().select(item.select_kind, item.select_id)
+
+
+## Shows the place of an object chosen in the command field (T-352).
+func _on_place_asked(_kind: StringName, id: String) -> void:
+	for item: LabelItem in _store.placed_items() + _store.stored_items():
+		if item.select_id == id:
+			frame_item(item)
+			return
 
 
 func frame_item(item: LabelItem) -> void:
@@ -453,6 +508,12 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_label(_store.entry(id))
+	_name_subject(_store.entry(id))
+
+
+func _name_subject(entry: Dictionary) -> void:
+	if _shell != null:
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(tr("Place label"), String((entry.get("label", {}) as Dictionary).get("text", ""))))
 
 
 ## Reads the pointer in the view's own tree, as the other editors do. It is added last, so it sees a press first.

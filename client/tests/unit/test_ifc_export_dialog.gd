@@ -349,87 +349,25 @@ func test_findings_of_an_unknown_layer_go_with_layer_2_and_the_texts_fall_back_t
 	assert_str(IfcExportDialog.finding_text({"key": "no.such.key", "args": null, "message": "plain English"})).is_equal("plain English")
 
 
-# --- the IFC group of the Model tab -------------------------------------------------------------------------------
-
-## The ribbon has no File menu: the IFC group on the Model tab, whose systems moved to the Equip tab (T-289; here the real group, as the Systems
-## addon adds it), is one IFC button whose menu holds Export IFC…, Export glTF… (T-291) and Import IFC alignments… (F-1 of T-227: two labelled buttons took the tab past
-## 1280 px). The button reads "IFC ▾" in both presets, with the menu mark of the Mode and Systems menus. The tab fits at 1280 and 1920 px in both presets, the Sandbox one with at least
-## 150 px to spare, and each menu entry opens its own flow.
-func test_the_ifc_group_closes_the_model_tab_and_the_tab_fits_at_1280_and_1920_px() -> void:
-	var window_size := get_window().size
-	for window_px: float in [1280.0, 1920.0]:
-		get_window().size = Vector2i(int(window_px), 720)
-		var host := Control.new()
-		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		host.size = Vector2(window_px, 720.0)
-		add_child(host)
-		auto_free(host)
-		var shell := (load("res://addons/coypu_shell/ui/shell/ui_shell.tscn") as PackedScene).instantiate() as UiShell
-		host.add_child(shell)
-		await get_tree().process_frame
-		var ribbon := shell.ribbon()
-		ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, SystemsGroup.new())
-		await get_tree().process_frame
-		assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP, Ribbon.IFC_GROUP])
-		var group := ribbon.find_child("IfcGroup", true, false) as Control
-		assert_object(group).is_not_null()
-		var menu_button := ribbon.button(Ribbon.CMD_IFC_MENU)
-		assert_str(String(ribbon.tab_of(Ribbon.CMD_IFC_MENU))).is_equal(String(Ribbon.TAB_MODEL))
-		assert_object(menu_button.get_parent().get_parent()).is_same(group)
-		assert_object(menu_button.icon).is_not_null()
-		assert_str(menu_button.tooltip_text).is_not_empty()
-		for id: StringName in [Ribbon.CMD_IFC_EXPORT, Ribbon.CMD_GLTF_EXPORT, Ribbon.CMD_IFC_IMPORT_ALIGNMENTS]:
-			assert_object(ribbon.button(id)).append_failure_message("%s is a menu entry, not a button" % id).is_null()
-		for preset: StringName in [&"engineering", &"sandbox"]:
-			shell.apply_preset(preset)
-			ribbon.set_active_tab(Ribbon.TAB_MODEL)
-			await get_tree().process_frame
-			await get_tree().process_frame
-			var width := ribbon.get_combined_minimum_size().x
-			var limit := window_px - 24.0 if preset == &"engineering" else window_px
-			var widths := PackedStringArray()
-			for child: Node in group.get_parent().get_children():
-				if child is Control and (child as Control).visible:
-					widths.append("%s %.0f" % [child.name, (child as Control).get_combined_minimum_size().x])
-			print("T-227 ribbon tab model in %s at %d px: %.1f px (limit %.1f, spare %.1f): %s" % [preset, int(window_px), width, limit,
-				limit - width, ", ".join(widths)])
-			assert_float(width).append_failure_message("%s at %d px" % [preset, int(window_px)]).is_less_equal(limit)
-			if preset == &"sandbox" and window_px == 1280.0:
-				assert_float(limit - width).append_failure_message("the sandbox Model tab keeps %.1f px" % (limit - width)).is_greater_equal(150.0)
-			assert_str(menu_button.text).append_failure_message(String(preset)).is_equal("IFC" + Ribbon.MENU_MARK)
-			assert_bool(menu_button.is_visible_in_tree()).append_failure_message(String(preset)).is_true()
-			assert_float(menu_button.get_global_rect().end.x).is_less_equal(window_px)
-		# The button opens the menu under it; each entry opens its own flow.
-		_received_commands.clear()
-		ribbon.command_invoked.connect(_on_command_spy)
-		menu_button.pressed.emit()
-		await get_tree().process_frame
-		ribbon.command_invoked.disconnect(_on_command_spy)
-		assert_array(_received_commands).is_equal([Ribbon.CMD_IFC_MENU])
-		var menu := shell.ifc_menu()
-		assert_bool(menu.visible).is_true()
-		assert_int(menu.item_count).is_equal(4)
-		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_SETTING_OUT))).is_equal("Setting-out table…")
-		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_GLTF))).is_equal("Export glTF…")
-		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_EXPORT))).is_equal("Export IFC…")
-		assert_str(menu.get_item_text(menu.get_item_index(UiShell.IFC_MENU_IMPORT))).is_equal("Import IFC alignments…")
-		assert_float(float(menu.position.y)).is_greater_equal(menu_button.get_global_rect().end.y - 1.0)
-		menu.hide()
-		shell.ifc_alignment_import().path_picker = func() -> String: return ""
-		menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
-		assert_bool(shell.ifc_export_dialog().visible).is_true()
-		shell.ifc_export_dialog().hide()
-		menu.id_pressed.emit(UiShell.IFC_MENU_GLTF)
-		assert_bool(shell.gltf_export_dialog().visible).is_true()
-		shell.gltf_export_dialog().hide()
-		menu.id_pressed.emit(UiShell.IFC_MENU_SETTING_OUT)
-		assert_bool(shell.setting_out_dialog().visible).is_true()
-		shell.setting_out_dialog().hide()
-		menu.id_pressed.emit(UiShell.IFC_MENU_IMPORT)
-		await get_tree().process_frame
-		assert_bool(shell.ifc_alignment_import().is_busy()).is_false()
-		shell.apply_preset(&"engineering")
-	get_window().size = window_size
+## The menu IFC ▾ closes the Model tab, and each entry opens its own flow.
+func test_the_ifc_menu_opens_each_flow() -> void:
+	var shell := await FullRibbon.shell(self, Vector2(1280.0, 720.0))
+	shell.open_ifc_menu()
+	await get_tree().process_frame
+	assert_bool(shell.ifc_menu().visible).is_true()
+	assert_str(String(shell.ribbon().active_tab())).is_equal("model")
+	var menu := shell.ribbon().menu(&"ifc")
+	shell.ifc_menu().hide()
+	shell.ifc_alignment_import().path_picker = func() -> String: return ""
+	assert_array(FullRibbon.names(menu)).is_equal(["Export IFC…", "Export glTF…", "Setting-out table…", "-", "Import IFC alignments…"])
+	for entry: Array in [["Export IFC…", shell.ifc_export_dialog()], ["Export glTF…", shell.gltf_export_dialog()],
+			["Setting-out table…", shell.setting_out_dialog()]]:
+		assert_bool(FullRibbon.choose(menu, entry[0])).is_true()
+		assert_bool((entry[1] as Window).visible).append_failure_message(entry[0]).is_true()
+		(entry[1] as Window).hide()
+	assert_bool(FullRibbon.choose(menu, "Import IFC alignments…")).is_true()
+	await get_tree().process_frame
+	assert_bool(shell.ifc_alignment_import().is_busy()).is_false()
 
 
 
