@@ -134,8 +134,8 @@ func _refresh_language_note() -> void:
 		_language_note.text = tr("Close COYPU Builder and start it again to change the language.")
 	else:
 		_language_note.text = tr("A change of the language shows after the next start.")
-	if UserSettings.UNFINISHED_LANGUAGES.has(_shown_language(chosen)):
-		_language_note.text += "\n" + tr("German is not finished yet: the messages of the calculations and the library's names show in English.")
+	if UserSettings.PARTLY_ENGLISH_LANGUAGES.has(_shown_language(chosen)):
+		_language_note.text += "\n" + tr("In German, the library's names, the reports, the drawings and the manual are in English.")
 
 
 ## The language the choice `code` gives the interface (T-356): the system's own is the one that shows now when the app started with it.

@@ -122,6 +122,13 @@ The keys are `section.target_missing` and `section.no_surface_data`. A client sh
 are in German too, so that a repair made meanwhile needs no German text to pass. The names of the library's built-in items come
 from the backend in English and Czech, and the German interface shows the English ones.
 
+**Amended 2027-01-01 (T-358).** `client/locale/de_messages.po` has every keyed message of the backend in German, by the same rules
+as `cs_messages.po`. German is not required of a new text or message: what is missing shows in English and is counted by the check.
+- A key whose English changed is marked `#, fuzzy` by `--update`. Czech fails until the mark is deleted. In German it counts as
+  missing, because Godot skips such an entry.
+- `UserSettings.PARTLY_ENGLISH_LANGUAGES` (T-356's `UNFINISHED_LANGUAGES`) keeps German, for the library's names, the reports,
+  the drawings and the user manual; Settings says it.
+
 ## Consequences
 
 - English output is unchanged.

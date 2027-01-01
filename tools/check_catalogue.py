@@ -14,8 +14,8 @@ that are translated, the interface shows the others in English, and the check co
 What is there is checked as Czech is. A line `# check: ...` above an entry marks a term that a person who
 works with German railway terms has still to confirm; `--update` keeps it.
 
-The backend's keyed messages have a catalogue of their own, client/locale/cs_messages.po, by key. It is
-checked and updated in the same run (tools/message_catalogue.py).
+The backend's keyed messages have catalogues of their own, client/locale/cs_messages.po and
+de_messages.po, by key. They are checked and updated in the same run (tools/message_catalogue.py).
 """
 
 from __future__ import annotations
@@ -214,16 +214,24 @@ def main(argv: list[str] | None = None) -> int:
         CZECH.write_bytes(render(template, read(CZECH)).encode("utf-8"))
         german = render(template, read(GERMAN), GERMAN_HEADER, GERMAN_FORMS, complete=False)
         GERMAN.write_bytes(german.encode("utf-8"))
-        message_catalogue.update()
+        message_catalogue.update(message_catalogue.CZECH)
+        message_catalogue.update(message_catalogue.GERMAN)
     messages = message_catalogue.tables()
     found = problems_of(template, read(CZECH))
     found += message_catalogue.problems_of(messages, message_catalogue.load())
     german = read(GERMAN)
     found += [f"German, {problem}" for problem in problems_of(template, german, GERMAN_FORMS, complete=False)]
+    german_messages = message_catalogue.load(message_catalogue.GERMAN)
+    faults = message_catalogue.problems_of(messages, german_messages, message_catalogue.GERMAN)
+    found += [f"German, {fault}" for fault in faults]
     for problem in found:
         print(problem.encode("ascii", "backslashreplace").decode("ascii"))
     print(f"check_catalogue: {len(template)} texts and {len(messages)} messages, {len(found)} problems")
     print(f"check_catalogue: {len(german)} of {len(template)} texts are in German")
+    in_german = len(messages) - len(message_catalogue.missing(messages, german_messages))
+    print(f"check_catalogue: {in_german} of {len(messages)} messages are in German")
+    words = [word for word in message_catalogue.load().words if word not in german_messages.words]
+    print(f"check_catalogue: {len(words)} words of the messages are not in German")
     return 1 if found else 0
 
 

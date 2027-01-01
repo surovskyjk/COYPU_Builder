@@ -47,8 +47,8 @@ const SECTION := "interface"
 ## The languages the Settings offer (T-307): the system's own, or one of the interface's.
 const LANGUAGE_SYSTEM := "system"
 const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs", "de"]
-## The languages whose translation is not complete (T-356): a text that is missing shows in English.
-const UNFINISHED_LANGUAGES: Array[String] = ["de"]
+## The languages in which what the backend names only in English and Czech shows in English (T-356, T-358); Settings says so.
+const PARTLY_ENGLISH_LANGUAGES: Array[String] = ["de"]
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"

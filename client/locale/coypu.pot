@@ -7148,10 +7148,6 @@ msgstr ""
 msgid "Georeferenced image"
 msgstr ""
 
-#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:138 client/tests/unit/test_language.gd:98
-msgid "German is not finished yet: the messages of the calculations and the library's names show in English."
-msgstr ""
-
 #: client/addons/coypu_xr/guide/xr_tour_chapters.gd:72
 msgid "Get out"
 msgstr ""
@@ -8084,6 +8080,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:262 client/addons/coypu_shell/ui/top_bar/ribbon.gd:358 client/addons/coypu_trains/timetable/timetable_panel.gd:568 client/addons/coypu_trains/timetable/timetable_panel.gd:648
 msgid "Import…"
+msgstr ""
+
+#: client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:138 client/tests/unit/test_language.gd:98
+msgid "In German, the library's names, the reports, the drawings and the manual are in English."
 msgstr ""
 
 #: client/addons/coypu_shell/ui/inspector_panel/track_use_section.gd:47

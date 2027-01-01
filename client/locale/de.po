@@ -5438,9 +5438,6 @@ msgstr "GeoTIFF-Raster"
 msgid "Georeferenced image"
 msgstr "Georeferenziertes Bild"
 
-msgid "German is not finished yet: the messages of the calculations and the library's names show in English."
-msgstr "Deutsch ist noch nicht fertig: Die Meldungen der Berechnungen und die Namen der Bibliothek erscheinen auf Englisch."
-
 msgid "Get out"
 msgstr "Aussteigen"
 
@@ -6142,6 +6139,9 @@ msgstr "Die Achsen von „%s“ werden importiert…"
 
 msgid "Import…"
 msgstr "Importieren…"
+
+msgid "In German, the library's names, the reports, the drawings and the manual are in English."
+msgstr "Auf Deutsch bleiben die Namen der Bibliothek, die Berichte, die Zeichnungen und das Handbuch englisch."
 
 msgid "In a station (from–to in km)"
 msgstr "Im Bahnhof (von–bis in km)"
@@ -16814,7 +16814,7 @@ msgstr "Gespeichert"
 
 msgctxt "status value"
 msgid "none"
-msgstr "keiner"
+msgstr "keine"
 
 msgctxt "table-top"
 msgid "Table"

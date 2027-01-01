@@ -360,7 +360,7 @@ excepted; **Close** closes the window.
 
 | Setting | Choices | Default |
 |---|---|---|
-| **Language** | **As the system**, **English**, **Čeština**, **Deutsch**. German is not finished: all windows, the tutorial and VR are in German, and the error messages, the results of the checks, the names of steps in **History** and the names in the library show in English. A change shows after you close COYPU Builder and start it again; the window says so. In Czech those messages are translated too; a few rare messages, such as those about a damaged file, stay English. Names from your data are never translated. | **As the system** |
+| **Language** | **As the system**, **English**, **Čeština**, **Deutsch**. In German, the names in the library, the texts of reports and drawings and this manual are in English. A change shows after you close COYPU Builder and start it again; the window says so. The error messages, the results of the checks and the names of steps in **History** are translated as well; a few rare messages, such as those about a damaged file, stay English. Names from your data are never translated. | **As the system** |
 | **Interface style** | **Engineering**: a light theme with a ribbon and docked panels around the 3D view. **Sandbox**: the 3D view fills the window and the panels float over it as translucent cards. | **Engineering** |
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
