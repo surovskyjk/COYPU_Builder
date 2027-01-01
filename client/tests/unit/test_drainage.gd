@@ -849,18 +849,63 @@ func _waiting(table: DrainageTable) -> int:
 	return get_tree().process_frame.get_connections().filter(func(link: Dictionary) -> bool: return (link["callable"] as Callable).get_object() == table).size()
 
 
-## 200 links and their nodes are listed again after every change, all their rows laid out.
+## 200 links and their nodes are listed again after every change, here one that moves a level and adds a link and its manhole.
 func test_the_table_of_200_links_is_filled_in_time() -> void:
 	var listed := _list()
 	for index in 200:
 		listed["nodes"].append(_node("m-%d" % index, "MH%d" % (index + 10), "manhole", 300.0 + index, 198.0))
 		listed["links"].append(_link("l-%d" % index, "P%d" % (index + 10), "m-%d" % index, "m-%d" % ((index + 1) % 200), 5.0))
 	var table := (await _docked_table(&"engineering")).table()
+	table.show_list(listed)
+	await get_tree().process_frame
 	var samples: Array[float] = []
 	for index in 12:
+		var changed := listed.duplicate(true)
+		changed["links"][20]["invert_from"] = 150.0 + index
+		changed["nodes"].append(_node("new-%d" % index, "MH%d-new" % (index + 50), "manhole", 300.0, 198.0))
+		changed["links"].append(_link("new-link-%d" % index, "P%d-new" % (index + 50), "m-1", "new-%d" % index, 5.0))
 		var started := Time.get_ticks_usec()
-		table.show_list(listed)
+		table.show_list(changed)
 		await get_tree().process_frame
 		samples.append((Time.get_ticks_usec() - started) / 1000.0)
+		assert_str(table.item_of(changed["links"][20]["id"]).get_text(1)).is_equal(Fmt.number(150.0 + index, 3))
+		assert_object(table.item_of("new-link-%d" % index)).is_not_null()
+		assert_object(table.item_of("new-link-%d" % (index - 1))).is_null()
 	TimingBudget.assert_within_budget(self, samples, TABLE_MS, "a table of 200 links filled and laid out")
 	assert_float((table.find_child("Links", true, false) as Tree).size.y).is_greater(200.0 * 20.0)
+
+
+## A table that showed another list stands as one filled for the first time: order, headings, texts and tooltips.
+func test_a_table_listed_again_stands_as_a_new_one() -> void:
+	var first := _list()
+	var second := _list()
+	second["links"].reverse()
+	for index in second["links"].size():
+		second["links"][index]["link"]["name"] = "R%d" % index
+	second["links"][0]["link"]["kind"] = "ditch"
+	second["links"][0]["link"]["part"] = ""
+	second["links"].append(_link("added", "A1", "a", "b", 5.0))
+	second["nodes"].pop_front()
+	var again: DrainageTable = auto_free(DrainageTable.new())
+	add_child(again)
+	for listed: Dictionary in [first, second, first, {}, second]:
+		again.show_list(listed)
+		var anew: DrainageTable = auto_free(DrainageTable.new())
+		add_child(anew)
+		anew.show_list(listed)
+		for list: String in ["Links", "Nodes"]:
+			assert_array(_rows_of(again, list)).is_equal(_rows_of(anew, list))
+	assert_array(_rows_of(again, "Links")).is_not_empty()
+
+
+func _rows_of(table: DrainageTable, list: String) -> Array:
+	var tree := table.find_child(list, true, false) as Tree
+	var rows := []
+	for heading: TreeItem in tree.get_root().get_children():
+		rows.append([heading.get_text(0), heading.is_selectable(0)])
+		for item: TreeItem in heading.get_children():
+			var row := [item.get_metadata(0), item.is_selectable(0)]
+			for column in tree.columns:
+				row.append_array([item.get_text(column), item.get_tooltip_text(column), item.get_text_alignment(column)])
+			rows.append(row)
+	return rows
