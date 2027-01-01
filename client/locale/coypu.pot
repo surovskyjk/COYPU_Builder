@@ -15542,7 +15542,7 @@ msgstr ""
 msgid "The checks found nothing on this line, so there is no place to go to. Press [Skip this step]."
 msgstr ""
 
-#: client/addons/coypu_cables/cable_table.gd:123 client/addons/coypu_checks/issue_list.gd:193 client/addons/coypu_drainage/drainage_table.gd:202
+#: client/addons/coypu_cables/cable_table.gd:123 client/addons/coypu_checks/issue_list.gd:193 client/addons/coypu_drainage/drainage_table.gd:243
 msgid "The checks found nothing."
 msgstr ""
 
@@ -15658,7 +15658,7 @@ msgstr ""
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:200
+#: client/addons/coypu_drainage/drainage_table.gd:241
 msgid "The cover over the pipes was not checked: no ground is known."
 msgstr ""
 
@@ -15826,7 +15826,7 @@ msgstr ""
 msgid "The drainage has every ditch of this corridor already."
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:228
+#: client/addons/coypu_drainage/drainage_table.gd:269
 msgid "The drainage was copied as a table."
 msgstr ""
 
