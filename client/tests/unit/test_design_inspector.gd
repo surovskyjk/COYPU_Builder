@@ -194,3 +194,70 @@ func test_every_choice_row_fits_its_field_or_stacks() -> void:
 			widest = maxf(widest, picker.get_theme_font(&"font").get_string_size(picker.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, picker.get_theme_font_size(&"font_size")).x)
 		var room := picker.size.x if row is VBoxContainer else DesignInspectorSection.FIELD_WIDTH_PX - DesignInspectorSection.CHOICE_ARROW_PX
 		assert_float(widest).append_failure_message("%s: %s is %.1f px in a %.1f px field" % [key, picker.get_item_text(0), widest, room]).is_less_equal(room + 0.5 if row is VBoxContainer else room)
+
+
+func _type(text: String) -> void:
+	for character in text:
+		var event := InputEventKey.new()
+		event.unicode = character.unicode_at(0)
+		event.pressed = true
+		get_viewport().push_input(event)
+		await get_tree().process_frame
+
+
+func _press(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.physical_keycode = code
+		event.pressed = pressed
+		get_viewport().push_input(event)
+	await get_tree().process_frame
+
+
+## A change of the design that arrives while a number is typed (F611): the typing goes on, in the same field, and is sent once.
+func test_a_change_of_the_design_does_not_take_away_what_is_typed() -> void:
+	var session := _session()
+	var section := _section(session)
+	section.field("radius").grab_focus()
+	section.field("radius").edit()
+	section.field("radius").select_all()
+	section.refresh(session)  # before the first key: the marked text is still replaced
+	await _type("3")
+	section.refresh(session)
+	await _type("5")
+	section.show_pi(session, 1)
+	await _type("0")
+	assert_str(section.field("radius").text).is_equal("350")
+	assert_array(_sent).is_empty()
+	await _press(KEY_ENTER)
+	await get_tree().process_frame
+	assert_int(_sent.size()).is_equal(1)
+	assert_float(float(_sent[0]["radius"])).is_equal(350.0)
+
+
+## The reply to one value does not throw the user out of the next field, which shows the backend's newest value until something is typed.
+func test_the_reply_to_one_field_leaves_the_next_one_in_use() -> void:
+	var session := _session()
+	var section := _section(session)
+	section.field("entry_length").grab_focus()
+	section.field("entry_length").edit()
+	session.pi(1)["entry"]["length"] = 45.0
+	section.refresh(session)
+	var field := section.field("entry_length")
+	assert_bool(field.is_editing()).is_true()
+	assert_str(field.text).is_equal(Fmt.number(45.0, 3))
+	assert_array(_sent).is_empty()
+
+
+## Another bend, and a number that was confirmed, start afresh: nothing typed moves to another element.
+func test_what_is_typed_stays_with_its_own_bend() -> void:
+	var session := _session()
+	var section := _section(session)
+	section.field("e").grab_focus()
+	section.field("e").edit()
+	section.field("e").select_all()
+	await _type("7")
+	section.show_pi(session, 2)
+	assert_str(section.field("e").text).is_equal(Fmt.number(300.0, 3))
+	assert_bool(section.field("e").has_focus()).is_false()
