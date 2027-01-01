@@ -11,7 +11,7 @@ from typing import Any
 import msgspec
 
 from coypu_document import file_stamp, recovery
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import keyed, said
 from coypu_protocol.messages_recovery import (
     ProjectCloseParams,
     ProjectCloseResult,
@@ -86,12 +86,12 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     if original is not None and state == recovery.SAME:
         lock = await handlers._open_lock(session, original, read_only=False)
         if lock.held is None:
-            warnings.append(keyed(MESSAGES, "recovery.file_locked", name=name).message)
+            warnings.append(said(MESSAGES, "recovery.file_locked", name=name))
             lock = handlers.NO_LOCK
         else:
             warnings.extend(lock.warnings)
     elif original is not None:
-        warnings.append(keyed(MESSAGES, f"recovery.file_{state}", name=name).message)
+        warnings.append(said(MESSAGES, f"recovery.file_{state}", name=name))
     recovered = handlers.Recovered(
         name=name,
         path=str(original) if lock.held is not None else None,

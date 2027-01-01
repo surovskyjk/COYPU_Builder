@@ -555,7 +555,7 @@ async def _reply_as(conn: Connection, session: Session, envelope: Envelope, job:
     # was pipelined behind an open of a locked file must not change the project (T-166 B1)
     locked = read_only_refusal(session, envelope.method, MUTATES.get(envelope.method, False), envelope.params)
     if locked is not None:
-        _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
+        _send(conn, _refusal_frame(envelope.id, envelope.method, locked))
         return
     before = project_state_key(session)
     _send(conn, await _dispatch(session, envelope, origin=_origin_of(conn), job=job))
@@ -635,7 +635,7 @@ def _hello(conn: Connection, hub: SessionHub, envelope: Envelope) -> bytes:
     try:
         result = _bind_hello(conn, hub, envelope.params)
     except ProtocolError as exc:
-        return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
+        return _refusal_frame(envelope.id, envelope.method, exc)
     return encode_frame(
         Envelope(v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result=result)
     )
@@ -710,7 +710,7 @@ def _capture_part_reply(conn: Connection, hub: SessionHub, envelope: Envelope, t
         accept_capture_part(conn.session, req, chunk)
     except ProtocolError as exc:
         fail_capture(conn.session, request_id, exc)
-        return _error_frame(envelope.id, envelope.method, exc.code, exc.message)
+        return _refusal_frame(envelope.id, envelope.method, exc)
     return encode_frame(
         Envelope(v=PROTOCOL_VERSION, id=envelope.id, type="res", method=envelope.method, result={})
     )
@@ -940,13 +940,13 @@ async def _handle_connection(ws: ServerConnection, token: str | None, hub: Sessi
                 conn.session, envelope.method, MUTATES[envelope.method], envelope.params
             )
             if locked is not None:  # the project is open read-only: another process holds its lock (ADR 0014)
-                _send(conn, _error_frame(envelope.id, envelope.method, locked.code, locked.message))
+                _send(conn, _refusal_frame(envelope.id, envelope.method, locked))
                 continue
             if envelope.method == "review.attach_snapshot":
                 try:
                     envelope = _with_png_part(envelope, tail)
                 except ProtocolError as exc:
-                    _send(conn, _error_frame(envelope.id, envelope.method, exc.code, exc.message))
+                    _send(conn, _refusal_frame(envelope.id, envelope.method, exc))
                     continue
             await _route(conn, envelope, handler)
     except ConnectionClosed:
