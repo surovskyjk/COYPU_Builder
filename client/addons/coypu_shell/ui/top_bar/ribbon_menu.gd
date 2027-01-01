@@ -68,6 +68,32 @@ func fill() -> void:
 			_list_command(source as BaseButton)
 
 
+## The commands of the filled menu: `{name, also, run}` each, and `reason` where one cannot be chosen now.
+func listed() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var popup := get_popup()
+	for index in _choices.size():
+		if not _choices[index].is_valid():
+			continue
+		var tip := popup.get_item_tooltip(index)
+		var found := {"name": popup.get_item_text(index), "also": tip.get_slice("\n", 0).get_slice("  (", 0), "run": _choices[index]}
+		if popup.is_item_disabled(index):
+			found["reason"] = _reason(tip)
+		out.append(found)
+	return out
+
+
+## Why a command is off: the last line of its tooltip, where that is more than its name and what it does; else the menu's, or that it is.
+func _reason(tip: String) -> String:
+	var source := sources()[0]
+	var said := tip if tip.get_slice_count("\n") > 2 else ""
+	if said.is_empty() and source is MenuButton and source.get("disabled") and source.tooltip_text.contains("\n"):
+		said = source.tooltip_text
+	if not _allowed(source):
+		return Ribbon.no_project_text()
+	return said.get_slice("\n", said.get_slice_count("\n") - 1) if not said.is_empty() else TranslationServer.translate("This cannot be done just now.")
+
+
 ## Does what the item `index` stands for.
 func choose(index: int) -> void:
 	if index >= 0 and index < _choices.size() and _choices[index].is_valid():

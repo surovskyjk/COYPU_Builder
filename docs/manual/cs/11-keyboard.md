@@ -72,11 +72,12 @@ potvrdíte. Tabulky na kartě **Jízdní řád** mají
 
 ## Zkratky pro soubory, vrácení změn a nastavení
 
-Fungují v každé oblasti, pokud nemá fokus textové pole a není otevřený dialog ani nabídka.
+Fungují v každé oblasti, pokud nemá fokus textové pole a není otevřený dialog ani nabídka. `Ctrl+K` funguje i z textového pole.
 
 | Klávesa | Co dělá |
 |---|---|
 | `F1` | [Příručka](02-quick-start.md#úvodní-karta), z kteréhokoli okna |
+| `Ctrl+K` | [Pole příkazů](04-viewport-and-navigation.md#pole-příkazů): najde příkazy, objekty, zastavení a staničení |
 | `Ctrl+N` | Nový projekt |
 | `Ctrl+O` | Otevřít projekt |
 | `Ctrl+S` | Uložit projekt |

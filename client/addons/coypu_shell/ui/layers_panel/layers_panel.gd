@@ -620,6 +620,36 @@ func press_eye(item: TreeItem) -> void:
 			await _toggle_basemap_layer(row_id, String(meta.get("layer", "")))
 
 
+## The rows that stand for one thing, for the command field (T-352): `{name, where, kind, id}`, with the group as the place.
+func findable() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var root := _tree.get_root()
+	for group: TreeItem in root.get_children() if root != null else []:
+		_collect(group, group.get_text(0), out)
+	return out
+
+
+func _collect(item: TreeItem, group: String, out: Array[Dictionary]) -> void:
+	for child in item.get_children():
+		var meta := _meta(child)
+		if [ROW_ALIGNMENT, ROW_SOURCE, ROW_JUNCTION, ROW_LABEL, ROW_PLACE].has(meta.get("kind", &"")):
+			out.append({"name": child.get_text(0), "where": group, "kind": meta["kind"], "id": String(meta.get("id", ""))})
+		_collect(child, group, out)
+
+
+## Selects the row of `id` as a click does, unfolds its group and brings it into sight.
+func choose(row_kind: StringName, id: String) -> void:
+	var item := row(row_kind, id)
+	if item == null:
+		return
+	var outer := item.get_parent()
+	while outer != null:
+		outer.collapsed = false
+		outer = outer.get_parent()
+	select_row(item)
+	_tree.scroll_to_item(item, true)
+
+
 ## What a left click on a row does: an alignment or a source becomes the selection, and a group clears it.
 func select_row(item: TreeItem) -> void:
 	var meta := _meta(item)

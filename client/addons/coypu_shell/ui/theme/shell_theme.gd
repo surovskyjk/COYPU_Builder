@@ -176,6 +176,15 @@ func _ribbon_parts() -> void:
 		square.set_content_margin_all(6)
 		set_stylebox(state, &"HeaderButton", square)
 
+	# The field of the header that opens the command field (T-352) looks like a field.
+	set_type_variation(&"SearchButton", &"Button")
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		set_stylebox(state, &"SearchButton", _box(_c.surface, _c.line_strong if state == &"normal" else _c.accent, [1, 1, 1, 1], [8, 5]))
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
+		set_color(state, &"SearchButton", _c.ink_soft)
+	set_type_variation(&"CommandPanel", &"PanelContainer")
+	set_stylebox(&"panel", &"CommandPanel", _box(_c.surface, _c.line_strong, [1, 1, 1, 1], [1, 1], CoypuTokens.RADIUS_FLOATING))
+
 	set_type_variation(&"SegmentButton", &"Button")
 	set_font_size(&"font_size", &"SegmentButton", CoypuTokens.SIZE_LABEL)
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:

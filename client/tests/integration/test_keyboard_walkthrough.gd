@@ -330,6 +330,22 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	assert_bool(shell.timeline_bar().options_popup().visible).append_failure_message("Escape did not close the run's choices").is_false()
 	assert_str(_bound_run_id(main)).is_not_equal(first_run)
 
+	# T-352: Ctrl+K, a chainage and Enter show that place of the track the view shows.
+	var middle := 0.0
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment["alignment_id"]) == String(main.annotated_alignment_id()):
+			middle = (float(alignment["station_start"]) + float(alignment["station_end"])) * 0.5
+	assert_float(middle).is_greater(0.0)
+	_press_ctrl(KEY_K)
+	await _settle()
+	shell.command_field().text_field().text = Fmt.station(middle)
+	shell.command_field().refresh()
+	_press(KEY_ENTER)
+	await _settle(4)
+	assert_bool(main.camera_manager().is_held()).append_failure_message("the chainage was not shown").is_true()
+	shell.focus_regions().focus(&"bottom")
+	await _settle()
+
 	# 6. Shift+F6 goes back to the Inspector.
 	_press(KEY_F6, true)
 	await _settle()

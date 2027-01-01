@@ -374,6 +374,8 @@ func _ready() -> void:
 	add_child(_systems_editor)
 	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
 	_systems_editor.go_requested.connect(frame_station)
+	_shell.command_field().station_asked.connect(frame_station)
+	_shell.shown_track = annotated_alignment_id
 	_cable_editor = CableEditor.new()  # T-282
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)

@@ -49,7 +49,7 @@ Karta **Projekt**:
 | **Export ▾** | obálka (`Ctrl+E`), IFC, glTF, DXF, vytyčovací tabulka, listy, výměry a připomínky | — | [Kapitola 7](07-corridor-envelope.md) a kapitola každého z nich |
 | **Varianty ▾** | varianty projektu, **Varianty…**, **Etapy…** | — | [Kapitola 14](14-history-and-variants.md#varianty) |
 | **Nastavení…** | — | `Ctrl+,` | [Nastavení](#nastavení) |
-| **Nápověda ▾** | průvodce, příručka, **Připojit brýle…** | — | [Kapitola 41](41-walkthrough.md) |
+| **Nápověda ▾** | **Najít příkaz…** (`Ctrl+K`), průvodce, příručka, **Připojit brýle…** | — | [Kapitola 41](41-walkthrough.md) |
 
 Když je okno na některou kartu příliš úzké, přesunou se poslední příkazy její řady do nabídky **Další ▾**. Když se okno rozšíří,
 vrátí se.
@@ -59,6 +59,22 @@ vrátí se.
 
 Klávesové zkratky nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se
 projekt otevírá či ukládá.
+
+### Pole příkazů
+
+Pole **Příkaz, objekt nebo km** na pravém konci záhlaví hledá podle názvu. Klikněte na něj, nebo stiskněte `Ctrl+K`, i když právě
+píšete do jiného pole, a napište část názvu, s diakritikou i bez ní. Ve stylu Sandbox, který záhlaví nemá, ho otevře `Ctrl+K`
+nebo **Najít příkaz…** v nabídce **Nápověda**.
+
+| Co najde | Co udělá `Enter` nebo kliknutí |
+|---|---|
+| Staničení, například *km 6,363* nebo *6,363* | Ukáže místo na vybrané koleji, jinak na té, kterou ukazuje pohled |
+| Příkazy | Totéž co tlačítko příkazu. Vpravo je karta a nabídka, kde příkaz najdete. |
+| Objekty | Vybere objekt jako v panelu **Vrstvy** a ukáže, kde je. Importovaná data jen vybere. |
+| Zastavení přehrávané jízdy | Ukáže místo. Vlak ani čas se neposunou. |
+
+Šipkami nahoru a dolů zvolíte jiný výsledek. `Esc` smaže text a druhé `Esc` pole zavře. Příkaz, který teď nelze použít, je šedý
+a řádek pod seznamem říká proč.
 
 ### Stavový řádek
 

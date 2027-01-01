@@ -70,11 +70,12 @@ moves between them and Escape closes them. On the run picker, Enter opens the li
 
 ## File, undo and settings shortcuts
 
-These work in any region, except while a text field has the focus or a dialog or menu is open.
+These work in any region, except while a text field has the focus or a dialog or menu is open. **Ctrl+K** works from a text field too.
 
 | Key | Does |
 |---|---|
 | F1 | The [manual](02-quick-start.md#the-start-card), from any window |
+| Ctrl+K | [The command field](04-viewport-and-navigation.md#the-command-field): finds commands, objects, stops and chainages |
 | Ctrl+N | New project |
 | Ctrl+O | Open a project |
 | Ctrl+S | Save the project |

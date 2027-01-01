@@ -547,6 +547,12 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _frames(3)
 		picker.show_popup()
 		await _frames(3)
+	if shot.has("command_text"):
+		_shell.command_field().close(false)
+		_shell.open_command_field()
+		_shell.command_field().text_field().text = String(shot["command_text"])
+		_shell.command_field().refresh()
+		await _frames(3)
 	if shot.has("output_tab"):
 		await _open_output_tab(String(shot["output_tab"]), String(shot["name"]))
 	await RenderingServer.frame_post_draw

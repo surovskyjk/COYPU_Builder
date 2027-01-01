@@ -567,3 +567,18 @@ func test_the_layers_panel_has_a_labels_group_with_a_row_for_every_category() ->
 		group = group.get_next()
 	assert_array(rows).is_equal(LabelItem.CATEGORIES.map(LabelItem.layer_id))
 	assert_bool(editor.is_active()).is_false()
+
+
+## T-352: an object chosen in the command field is shown at its label's place, and one without a label moves nothing.
+func test_an_object_chosen_in_the_command_field_is_framed() -> void:
+	var editor := await _editor()
+	var item := LabelItem.new()
+	item.select_kind = SelectionState.KIND_OBJECT
+	item.select_id = "asked-1"
+	item.position = PackedFloat64Array([10.0, 20.0, 3.0])
+	editor.store()._model.append(item)
+	var framed: Array = []
+	editor._framer = func(at: PackedFloat64Array, _size_m: float) -> void: framed.append(at)
+	editor._on_place_asked(SelectionState.KIND_OBJECT, "nothing")
+	editor._on_place_asked(SelectionState.KIND_OBJECT, "asked-1")
+	assert_array(framed).is_equal([item.position])

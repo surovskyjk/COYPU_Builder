@@ -62,6 +62,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell, layer_parent: Node = 
 	_main = main
 	_world = world
 	_shell = shell
+	if _shell != null:
+		_shell.command_field().place_asked.connect(_on_place_asked)
 	_framer = framer
 	_occlusion = occlusion
 	_request = Callable(Backend, "request")
@@ -259,6 +261,14 @@ func handle_world_event(event: InputEvent) -> bool:
 func select_item(item: LabelItem) -> void:
 	if item.select_kind != SelectionState.KIND_NONE:
 		Session.selection().select(item.select_kind, item.select_id)
+
+
+## Shows the place of an object chosen in the command field (T-352).
+func _on_place_asked(_kind: StringName, id: String) -> void:
+	for item: LabelItem in _store.placed_items() + _store.stored_items():
+		if item.select_id == id:
+			frame_item(item)
+			return
 
 
 func frame_item(item: LabelItem) -> void:

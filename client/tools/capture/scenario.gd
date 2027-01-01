@@ -78,7 +78,7 @@ const _SHOT_KEYS: Array[String] = [
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "select_row", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
-	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
+	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "command_text", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
 	"mast_present", "pick_context", "wait_settled",
 	# T-245: the context-shadow check.
 	"context_shadow",
@@ -1028,6 +1028,8 @@ func _read_shots(raw_shots: Array) -> void:
 			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
+		if raw.has("command_text"):  # T-352: the command field open with this text
+			shot["command_text"] = String(raw["command_text"])
 		if raw.has("compute_dialog"):
 			_read_compute_dialog(label, raw, shot)
 		if raw.has("import_dialog"):

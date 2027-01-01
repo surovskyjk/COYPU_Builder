@@ -199,6 +199,9 @@ var _added_heights := {}           # tab index -> [height, largest share of the 
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _history_panel: HistoryPanel   # the History tab (T-182)
+var _command_field: CommandField
+## The id of the track the view shows, for a kilometre typed in the command field: `() -> String`, set by the composition root.
+var shown_track := Callable()
 var _playback: PlaybackController  # the bound transport: the bar, the Profile tab and the keys all drive it (T-141)
 var _camera_manager: CameraManager
 ## The keyboard focus regions (T-162), the 1 px outline of the focused region, and the status bar's "View" indicator.
@@ -307,6 +310,7 @@ func _ready() -> void:
 	_ribbon.overlays_chosen.connect(set_show_overlays)
 	_ribbon.ground_grid_chosen.connect(set_ground_grid)
 	_ribbon.variants_requested.connect(open_variants)
+	_ribbon.search_requested.connect(open_command_field)
 	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
@@ -468,6 +472,14 @@ func _build_focus_model() -> void:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
+	_command_field = CommandField.new()
+	_command_field.setup(_ribbon, _layers_panel, _run_stops, _asked_track)
+	add_child(_command_field)
+	resized.connect(_command_field.close.bind(false))
+	_command_field.station_asked.connect(func(_track: String, _at: float) -> void: show_view_page(WORLD_PAGE))
+	_command_field.place_asked.connect(func(kind: StringName, _id: String) -> void:
+		if kind != LayersPanel.ROW_SOURCE:
+			show_view_page(WORLD_PAGE))
 	_inspector_panel.view_requested.connect(_focus_view)
 	_focus.focus(REGION_VIEW)
 
@@ -896,6 +908,9 @@ func _build_start_page() -> void:
 		menu.entry(tr("Connect a headset…"), tr("Gets a VR headset ready step by step, and finds the fault when VR does not start"),
 			func() -> void: _ribbon.command_invoked.emit(&"vr.connect"))
 		menu.entry(tr("Manual (F1)"), tr("Open the user manual that comes with the application"), func() -> void: help.open()))
+	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:
+		menu.entry(tr("Find a command… (Ctrl+K)"), tr("Find a command, an object, a stop or a chainage (Ctrl+K)"),
+			func() -> void: open_command_field.call_deferred()), true)
 	_start_page = StartPage.new()
 	add_child(_start_page)
 	_start_page.setup(_project_files, _settings, help, func() -> Rect2:
@@ -2540,6 +2555,14 @@ func _ribbon_key(key: InputEventKey) -> bool:
 func _input(event: InputEvent) -> void:
 	if _focus == null or event is InputEventMouseMotion or _modal_open():
 		return
+	if _command_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _command_field.is_open():
+		var beside := event as InputEventMouseButton
+		if beside == null or not beside.pressed or beside.button_index > MOUSE_BUTTON_MIDDLE or _command_field.get_global_rect().has_point(beside.global_position):
+			return
+		_command_field.close(false)
 	var key := event as InputEventKey
 	if key != null:
 		if key.pressed and not key.echo and key.keycode == KEY_TAB and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
@@ -2559,6 +2582,55 @@ func _input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
 		_focus_at(press.global_position)
+
+
+## Ctrl+K opens the command field, from a text field too (T-352).
+func _command_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	if key.keycode == KEY_K and key.ctrl_pressed and not (key.alt_pressed or key.shift_pressed or key.meta_pressed):
+		open_command_field()
+		return true
+	return false
+
+
+## Opens the command field over the field of the header, or in the Sandbox style, which has none, under the command bar.
+func open_command_field() -> void:
+	if _modal_open():
+		return
+	var button := _ribbon.search_button()
+	if button.is_visible_in_tree():
+		_command_field.open(button.get_global_rect().end.x, button.get_global_rect().position.y)
+	else:
+		_command_field.open((size.x + CommandField.WIDTH_PX) * 0.5, _ribbon.get_global_rect().end.y + 8.0)
+
+
+func command_field() -> CommandField:
+	return _command_field
+
+
+## The stops of the run that is played.
+func _run_stops() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _playback == null or _playback.run_table() == null:
+		return out
+	for stop: Dictionary in _playback.stop_times():
+		var at: Dictionary = stop["stop"]
+		if not String(at.get("name", "")).strip_edges().is_empty():
+			out.append({"name": String(at["name"]), "station": float(at["station_m"]), "alignment_id": _playback.alignment_id()})
+	return out
+
+
+## The track a typed kilometre is on: the selected one, else the one the view shows ([member shown_track]).
+func _asked_track() -> Dictionary:
+	var wanted := Session.selection().id() if Session.selection().kind() == SelectionState.KIND_ALIGNMENT else ""
+	if wanted.is_empty() and shown_track.is_valid():
+		wanted = shown_track.call()
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment.get("alignment_id", "")) == wanted:
+			return alignment
+	return {}
 
 
 ## The focus moves to the region under `at`, and to the control under it when that takes the focus (T-162). A press on a control that

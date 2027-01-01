@@ -49,7 +49,7 @@ The **Project** tab:
 | **Export ▾** | the envelope (**Ctrl+E**), IFC, glTF, DXF, the setting-out table, the sheets, the quantities and the review topics | — | [Chapter 7](07-corridor-envelope.md) and the chapter of each |
 | **Variants ▾** | the project's variants, **Variants…**, **Stages…** | — | [Chapter 14](14-history-and-variants.md#variants) |
 | **Settings…** | — | **Ctrl+,** | [Settings](#settings) |
-| **Help ▾** | the tutorial, the manual, **Connect a headset…** | — | [Chapter 41](41-walkthrough.md) |
+| **Help ▾** | **Find a command…** (**Ctrl+K**), the tutorial, the manual, **Connect a headset…** | — | [Chapter 41](41-walkthrough.md) |
 
 When the window is too narrow for a tab, the last commands of its row move into **More ▾**. They come back as the window widens.
 
@@ -57,6 +57,22 @@ When the window is too narrow for a tab, the last commands of its row move into 
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
 being opened or saved.
+
+### The command field
+
+The field **Command, object or km** at the right end of the header finds things by their name. Click it, or press **Ctrl+K**, also while
+you type in another field, and write a part of the name, with or without accents. In the Sandbox style, which has no header, **Ctrl+K**
+and **Find a command…** in the **Help** menu open it.
+
+| It finds | What Enter or a click does |
+|---|---|
+| A chainage, such as *km 6.363* or *6.363* | Shows the place on the selected track, or else on the one the view shows |
+| Commands | The same as the command's button. At the right you read the tab and the menu where it is. |
+| Objects | Selects the object as in the **Layers** panel, and shows where it is. Imported data is only selected. |
+| Stops of the run that is played | Shows the place. The train and the time do not move. |
+
+**Up** and **Down** choose another result. **Esc** clears the text, and a second **Esc** closes the field. A command that cannot be used
+now is grey, and the line under the list says why.
 
 ### The status bar
 

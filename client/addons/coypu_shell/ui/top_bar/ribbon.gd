@@ -18,6 +18,8 @@ extends PanelContainer
 ## up here too). They stand in [method view_bar], which the shell puts over the 3D view.
 
 signal command_invoked(id: StringName)
+## The field of the header was pressed, which opens the command field (T-352).
+signal search_requested
 ## The Mode menu chose `mode` (a [ViewState] mode). The shell sets [Session.view] and keeps the user's choice (T-144 A).
 signal view_mode_chosen(mode: StringName)
 ## The Mode menu chose a Diagnostics quantity or scale (T-144 C).
@@ -34,6 +36,8 @@ signal variants_requested()
 
 const LOGO := preload("res://addons/coypu_core/look/logo/builder.svg")
 const LOGO_PX := 28.0
+## The field of the header that opens the command field.
+const SEARCH_PX := 236.0
 const PROJECT_NAME_PX := 160.0
 ## Marks a control that stands in a row, a menu bar or the header, and goes back to where it is parked when the ribbon is arranged again.
 const PLACED := &"placed"
@@ -178,6 +182,8 @@ var _commands: Array[Dictionary] = []
 var _project_open := true
 var _switched_off := {}             # command id -> true: disabled by its owner, whether a project is open or not
 var _buttons := {}                  # command id -> Button: the commands of [method default_commands]
+var _search: Button                 # the field of the header
+var _reader: RibbonMenu             # lists the commands of a control for [method findable]
 var _controls := {}                 # id -> Control: every command, those of other addons included
 var _holders := {}                  # group id -> Control: what another addon brought
 var _park := Control.new()          # the controls that stand in a menu
@@ -734,6 +740,22 @@ func _build_header() -> void:
 		step.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		step.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_header_parts.append(step)
+	var before := Control.new()
+	before.custom_minimum_size.x = 6.0
+	bar.add_child(before)
+	_search = Button.new()
+	_search.name = "CommandSearch"
+	_search.theme_type_variation = &"SearchButton"
+	_search.text = CommandField.placeholder()
+	_search.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_search.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_search.custom_minimum_size.x = SEARCH_PX
+	_search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_search.focus_mode = Control.FOCUS_NONE
+	_search.tooltip_text = tr("Find a command, an object, a stop or a chainage (Ctrl+K)")
+	_search.pressed.connect(search_requested.emit)
+	bar.add_child(_search)
+	_header_parts.append_array([before, _search])
 
 
 ## Takes every command out of its row, back to where it is parked.
@@ -1058,6 +1080,65 @@ func tab_menu() -> MenuButton:
 ## The Help menu, the last command of the tab Project (T-323).
 func help_menu() -> HelpMenu:
 	return _help
+
+
+## The field of the header (T-352), which the Sandbox style leaves out.
+func search_button() -> Button:
+	return _search
+
+
+## Every command with its name and its place, for the command field (T-352): `{name, also, where, run}`, and `reason` where it is off now. The
+## choices of lists are left out.
+func findable() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	var titles := RibbonRows.menus()
+	var arranged := RibbonRows.tabs()
+	for tab: StringName in arranged:
+		for group: Array in arranged[tab]:
+			for entry: Variant in group:
+				var front: StringName = entry.get("front", &"") if entry is Dictionary else entry
+				var inside := ""
+				if entry is Dictionary:
+					inside = String(titles[entry["menu"]]["title"]) if entry.has("menu") else String(name_of(front))
+				for id in RibbonRows.ids_of(entry):
+					if not seen.has(id) and RibbonRows.tab_of(id) == tab:
+						seen[id] = true
+						_list_found(out, id, tab_title(tab) if id == front or inside.is_empty() else _inside(tab_title(tab), inside))
+	for id: StringName in _controls:
+		if not seen.has(id) and id != CMD_SOURCE_BOUNDARIES:  # the menu of the view has it
+			_list_found(out, id, tr("3D view") if String(id).begins_with("view.") else "")
+	return out
+
+
+## The name of a command as the ribbon shows it, without the mark of a menu.
+func name_of(id: StringName) -> String:
+	var control: Control = _controls.get(id)
+	if control == null:
+		return ""
+	return String(control.get("text") if control is MenuButton else control.get_meta(&"title", control.get("text"))).trim_suffix(RibbonMenu.MARK)
+
+
+static func _inside(outer: String, inner: String) -> String:
+	return TranslationServer.translate("%s › %s", "a menu in a tab") % [outer, inner]
+
+
+func _list_found(out: Array[Dictionary], id: StringName, where: String) -> void:
+	var control: Control = _controls.get(id)
+	if control == null or not control.visible or control is OptionButton or name_of(id).is_empty():
+		return
+	if _reader == null:
+		_reader = RibbonMenu.new()
+		_reader.allowed = is_allowed
+		_park.add_child(_reader)
+	_reader.entries = [{"source": control}]
+	_reader.fill()
+	var place := _inside(where, name_of(id)) if control is MenuButton else where
+	for found in _reader.listed():
+		found["where"] = place
+		if control is MenuButton:
+			found.erase("also")
+		out.append(found)
 
 
 ## The button of a command, of another addon's too; it is parked out of sight while the command stands in a menu ([method stand_in]).

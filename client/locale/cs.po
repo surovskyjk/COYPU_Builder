@@ -3501,6 +3501,15 @@ msgstr "Pohodlí"
 msgid "Command line"
 msgstr "Příkazový řádek"
 
+msgid "Command, object or km"
+msgstr "Příkaz, objekt nebo km"
+
+msgid "Command, object or km (Ctrl K)"
+msgstr "Příkaz, objekt nebo km (Ctrl K)"
+
+msgid "Commands"
+msgstr "Příkazy"
+
 msgid "Comments"
 msgstr "Komentáře"
 
@@ -4785,6 +4794,9 @@ msgstr "Enter přejde na tento objekt v jeho variantě."
 msgid "Enter or a double-click goes to the chosen change: the later changes are undone, or the earlier ones redone."
 msgstr "Enter nebo dvojklik přejde na zvolenou změnu: pozdější změny se vrátí zpět, nebo se dřívější provedou znovu."
 
+msgid "Enter takes it, Up and Down choose, Esc clears."
+msgstr "Enter potvrdí, šipky nahoru a dolů vybírají, Esc smaže text."
+
 msgid "Enter the cab"
 msgstr "Vstupte do kabiny"
 
@@ -5192,6 +5204,12 @@ msgstr "Filtrováno"
 
 msgid "Final: 512 samples, denoised"
 msgstr "Konečná: 512 vzorků, s odšuměním"
+
+msgid "Find a command, an object, a stop or a chainage (Ctrl+K)"
+msgstr "Najít příkaz, objekt, zastavení nebo staničení (Ctrl+K)"
+
+msgid "Find a command… (Ctrl+K)"
+msgstr "Najít příkaz… (Ctrl+K)"
 
 msgid "Find a parameter"
 msgstr "Najít parametr"
@@ -8178,6 +8196,9 @@ msgstr "Nic zde nepatří do žádné vrstvy."
 msgid "Nothing imported is shown, so there are no sources to list."
 msgstr "Neukazuje se nic importovaného, proto není co uvést."
 
+msgid "Nothing is called that."
+msgstr "Nic s takovým názvem tu není."
+
 msgid "Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the menu Rules on the Review tab."
 msgstr "Dokud není aktivní balíček pravidel, nic se nekontroluje. Balíčky níže jsou ukázky se smyšlenými hodnotami na vyzkoušení kontrol; rozhoduje vlastní balíček projektu. Importujte ho příkazem „Importovat balíček pravidel…“ v nabídce Pravidla na kartě Kontrola."
 
@@ -11157,6 +11178,9 @@ msgstr "Výpočet se zastavuje…"
 msgid "Stopping…"
 msgstr "Zastavuje se…"
 
+msgid "Stops"
+msgstr "Zastávky"
+
 msgid "Stops and platforms"
 msgstr "Zastávky a nástupiště"
 
@@ -13365,6 +13389,9 @@ msgstr "Kolej nemá žádný oblouk."
 msgid "The track has no formation there: the pointer's height is kept."
 msgstr "Kolej tam nemá pláň: zůstává výška ukazatele."
 
+msgid "The track runs from %s to %s."
+msgstr "Kolej vede od %s do %s."
+
 msgid "The track the breakpoints split into station ranges"
 msgstr "Kolej, kterou zlomové body dělí na úseky staničení"
 
@@ -14258,6 +14285,9 @@ msgstr "Zapsáním čísla přidáte výkon"
 
 msgid "Type a number."
 msgstr "Zadejte číslo."
+
+msgid "Type a part of the name of a command, an object or a stop, or a chainage such as km 6.363."
+msgstr "Napište část názvu příkazu, objektu nebo zastavení, nebo staničení, například km 6,363."
 
 msgid "Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."
 msgstr "Zadejte rozteč v metrech, například 60, nebo tabulku, například 0: 45; 2000: 60."
@@ -16128,6 +16158,10 @@ msgstr "Nástupiště"
 msgctxt "a layer of a cross-section"
 msgid "Track slab"
 msgstr "Deska pevné jízdní dráhy"
+
+msgctxt "a menu in a tab"
+msgid "%s › %s"
+msgstr "%s › %s"
 
 msgctxt "a numbered instruction"
 msgid "%s. %s"
