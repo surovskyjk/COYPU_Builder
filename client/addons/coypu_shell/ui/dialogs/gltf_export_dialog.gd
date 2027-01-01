@@ -253,7 +253,7 @@ func run_export() -> Dictionary:
 	_set_busy(false)
 	if reply == null or reply.type != "res":
 		var cancelled := reply != null and String(reply.error.get("code", "")) == CANCELLED_CODE
-		var sentence := tr("No answer from the backend.")
+		var sentence := tr("No answer from the calculation service.")
 		if cancelled:
 			sentence = tr("Cancelled: no file was written.")
 		elif reply != null:

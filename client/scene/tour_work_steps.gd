@@ -60,7 +60,7 @@ func _add_section() -> void:
 	_registry.add_target("profile.stretch", _stretch_rect, tr("Open the tab [Profile] under the view first."))
 	_registry.add_target("layers.line", func() -> Rect2: return _line_row())
 	_registry.add_ribbon_target("quantities.compute", func() -> Control: return quantities.group().compute_button(), Ribbon.TAB_REVIEW)
-	_registry.add_target("quantities.table", func() -> Control: return quantities.panel().table(), tr("The table is closed. Press [Table] on the tab [Review]."))
+	_registry.add_target("quantities.table", func() -> Control: return quantities.panel().table(), tr("The table is closed. Open the menu [Quantities] on the tab [Review] and choose [Table]."))
 	_registry.add_ribbon_target("quantities.toggle", func() -> Control: return quantities.group().table_button(), Ribbon.TAB_REVIEW)
 	_registry.add_condition("cross.shown", func(_base: Variant) -> bool: return corridor.is_panel_shown())
 	_registry.add_condition("cross.moved",
@@ -344,7 +344,7 @@ func _add_objects() -> void:
 		tr("The library is closed. Press [Library] to open it."))
 	_registry.add_target("view.placing", func() -> Variant: return _wiring.view_target() if library.place_tool().is_active() else null)
 	_registry.add_ribbon_target("systems.catenary", func() -> Control:
-		return systems.group().menu_button() if systems.group().is_compact() else systems.group().button(MASTS) as Control, Ribbon.TAB_EQUIP)
+		return systems.group().button(MASTS), Ribbon.TAB_MODEL)
 	_registry.add_target("rule.next", func() -> Control: return _next_of_rule(dialog), tr("The dialog is closed. Press [Catenary] to open it again."))
 	_registry.add_condition("library.shown", func(_base: Variant) -> bool: return library.is_panel_shown())
 	_registry.add_condition("item.chosen", func(_base: Variant) -> bool: return not library.chosen().is_empty(), Callable(),
@@ -597,7 +597,7 @@ func _add_exports() -> void:
 	var drawings: DrawingExportDialog = _main.sheets_editor().export_dialog()
 	var ifc := _shell.ifc_export_dialog()
 	_registry.add_target("export.ok", func() -> Control: return drawings.get_ok_button(), tr("The dialog is closed. Press [Export…] to open it again."))
-	_registry.add_target("ifc.ok", func() -> Control: return ifc.get_ok_button(), tr("The dialog is closed. Press [IFC] and choose [Export IFC…] again."))
+	_registry.add_target("ifc.ok", func() -> Control: return ifc.get_ok_button(), tr("The dialog is closed. Open the menu [IFC] on the tab [Model] and choose [Export IFC…] again."))
 	_add_dialog("dialog.drawings", drawings)
 	_add_dialog("dialog.ifc", ifc)
 	_count("pdf.saved", drawings.exported)
@@ -612,7 +612,7 @@ func _add_exports() -> void:
 			await drawings.run_export()
 		drawings.overwrite_check().button_pressed = ticked)
 	_registry.add_action("open_ifc", func() -> void:
-		if _registry.can_press(_shell.ribbon().button(Ribbon.CMD_IFC_MENU)):
+		if _registry.can_press(_shell.ribbon().button(Ribbon.CMD_IFC_EXPORT)):
 			_shell.ribbon().command_invoked.emit(Ribbon.CMD_IFC_EXPORT))
 	_registry.add_action("save_ifc", func() -> void:
 		drawings.hide()
@@ -638,17 +638,12 @@ static func _file(file_name: String) -> String:
 # --- lesson 7: VR ----------------------------------------------------------------------------------------------
 
 func _add_vr() -> void:
-	_registry.add_ribbon_target("vr.enter", func() -> Control:
-		var group := _shell.ribbon().added_group(&"view")
-		var button := group.find_child("EnterVr", true, false) as Control if group != null else null
-		return button if button != null and button.visible else (group.find_child("LeaveVr", true, false) as Control if group != null else null),
-		Ribbon.TAB_HOME)
-	# The helper that gets a headset ready has its own button beside VR; its command opens it (T-324).
-	_registry.add_ribbon_target("vr.connect", func() -> Control:
-		var group := _shell.ribbon().added_group(&"view")
-		return group.find_child("ConnectHeadset", true, false) as Control if group != null else null, Ribbon.TAB_HOME)
-	var view_group := _shell.ribbon().added_group(&"view")
-	if view_group != null and view_group.find_child("ConnectHeadset", true, false) != null:
+	var vr := _shell.ribbon().added_group(Ribbon.XR_GROUP) as XrRibbonGroup
+	_registry.add_target("vr.enter", func() -> Control:
+		return null if vr == null else vr.enter_button() if vr.enter_button().visible else vr.leave_button())
+	# The helper that gets a headset ready is in the menu Help; its command opens it (T-324).
+	_registry.add_ribbon_target("vr.connect", func() -> Control: return _shell.ribbon().help_menu(), Ribbon.TAB_HOME)
+	if vr != null and vr.connect_button().visible:
 		_registry.add_action("connect_headset", func() -> void: _shell.ribbon().command_invoked.emit(&"vr.connect"), false)
 	_registry.add_condition("project.open", func(_base: Variant) -> bool: return not Session.project_id().is_empty(), Callable(),
 		tr("Open a project first, the sample or your own: VR shows what stands in the 3D view."))

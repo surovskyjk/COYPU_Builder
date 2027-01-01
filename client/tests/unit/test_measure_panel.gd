@@ -50,16 +50,16 @@ func test_lengths_show_millimetres_and_stations_km_to_the_millimetre() -> void:
 	assert_str(MeasureText.grade(0.0125)).is_equal("12.50 ‰")
 	assert_str(MeasureText.grade(null)).is_equal("–")
 	assert_str(MeasureText.length(-0.0004)).is_equal("0.000 m")
-	assert_str(MeasureText.length(-0.0006)).is_equal("-0.001 m")
+	assert_str(MeasureText.length(-0.0006)).is_equal("−0.001 m")
 	Fmt.set_decimal_separator(",")
 	assert_str(MeasureText.length(3.0)).is_equal("3,000 m")
 
 
 func test_a_point_on_a_design_reads_its_station_offset_height_and_cant() -> void:
 	var text := MeasureText.point_on_design(_point(1500.25, -3.0, 0.0, 150.0))
-	assert_str(text).is_equal("km 1.500250, offset -3.000 m, 0.000 m above the top of rail, cant 150 mm")
+	assert_str(text).is_equal("km 1.500250, offset −3.000 m, 0.000 m above the top of rail, cant 150 mm")
 	assert_str(MeasureText.point_on_design(_point(null, 0.0, 0.0))).is_empty()
-	assert_str(MeasureText.title(MeasureText.OFFSET, _reply([_point(10.0, -3.0, 0.0)], [], 0.0))).is_equal("Offset -3.000 m")
+	assert_str(MeasureText.title(MeasureText.OFFSET, _reply([_point(10.0, -3.0, 0.0)], [], 0.0))).is_equal("Offset −3.000 m")
 
 
 func test_a_distance_result_reads_the_backends_length_and_segment() -> void:
@@ -149,7 +149,7 @@ func test_results_stay_until_cleared_and_copy_as_text() -> void:
 	assert_str(panel.all_text()).is_empty()
 
 
-func test_the_review_tab_holds_measure_and_m_invokes_it() -> void:
+func test_the_ribbon_holds_measure_and_m_invokes_it() -> void:
 	var host := Control.new()
 	host.size = Vector2(1600.0, 900.0)
 	add_child(host)
@@ -159,7 +159,7 @@ func test_the_review_tab_holds_measure_and_m_invokes_it() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ribbon := shell.ribbon()
-	assert_str(String(ribbon.tab_of(Ribbon.CMD_MEASURE))).is_equal(String(Ribbon.TAB_REVIEW))
+	assert_str(String(ribbon.tab_of(Ribbon.CMD_MEASURE))).is_equal(String(Ribbon.TAB_MODEL))
 	assert_object(ribbon.button(Ribbon.CMD_MEASURE).icon).is_not_null()
 	ribbon.set_project_open(true)
 	var key := InputEventKey.new()

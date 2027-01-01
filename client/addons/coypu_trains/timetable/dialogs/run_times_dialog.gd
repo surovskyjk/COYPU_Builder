@@ -35,7 +35,7 @@ func open(for_sheet: LineSheet) -> void:
 	fill_runs(_run, String(run["run_id"]) if run is Dictionary and run.get("run_id") is String else "")
 	_run.remove_item(0)
 	if _run.item_count == 0:
-		tell(tr("The project has no run. Compute one first, in the Animate tab."))
+		tell(tr("The project has no run. Compute one first, on the Run tab."))
 	elif _run.selected < 0:
 		_run.select(0)
 	get_ok_button().disabled = true

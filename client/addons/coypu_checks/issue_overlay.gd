@@ -26,9 +26,9 @@ const HOVER_PICK_PX := 10.0
 const MAX_BAND_POINTS := 64
 const BAND_STEP_M := 5.0
 const DIM_COLOUR := Color(0.0, 0.0, 0.0, 0.55)
-const PLATE_COLOUR := Color(0.08, 0.09, 0.11, 0.85)
-const TEXT_COLOUR := Color(1.0, 1.0, 1.0)
-const OUTLINE_COLOUR := Color(1.0, 1.0, 1.0, 0.9)
+static var PLATE_COLOUR := CoypuLook.dark(&"surface", 0.9)
+static var TEXT_COLOUR := CoypuLook.dark(&"ink")
+static var OUTLINE_COLOUR := CoypuLook.dark(&"ink", 0.9)
 const PLATE_PAD_PX := 4.0
 
 var _camera_source := Callable()

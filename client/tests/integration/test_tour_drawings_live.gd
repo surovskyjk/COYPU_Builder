@@ -60,7 +60,9 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 		"ifc": func() -> void:
 			sheets.export_dialog().hide()
 			await frames(5)
-			await command(Ribbon.CMD_IFC_MENU)
+			shell().ribbon().set_active_tab(Ribbon.TAB_MODEL)
+			await frames(5)
+			await press(shell().ribbon().menu(&"ifc"))
 			await choose(shell().ifc_menu(), "Export IFC"),
 		"write": func() -> void:
 			ifc.path_field().text = _file("tram.ifc")

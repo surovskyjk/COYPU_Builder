@@ -159,7 +159,7 @@ func test_a_provider_list_that_did_not_answer_offers_retry_and_no_fetch() -> voi
 	assert_bool(dialog.get_ok_button().visible).is_false()
 	assert_bool(dialog.get_settings_button().visible).is_false()
 	assert_bool(dialog.get_retry_button().visible).is_true()
-	assert_str(dialog.dialog_text).contains("The backend did not answer").not_contains("does not know").not_contains("Settings")
+	assert_str(dialog.dialog_text).contains("The calculation service did not answer").not_contains("does not know").not_contains("Settings")
 	_providers({"cuzk-buildings": "https://provider.test"})
 	dialog.custom_action.emit(&"retry")
 	await get_tree().process_frame

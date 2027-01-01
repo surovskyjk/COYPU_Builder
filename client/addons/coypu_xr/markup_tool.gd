@@ -278,7 +278,7 @@ func save() -> String:
 	var envelope := await _call("review.create", params)
 	if envelope == null or envelope.type != "res":
 		var key := String(envelope.error.get("key", "")) if envelope != null else ""
-		var detail := Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
+		var detail := Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer.")
 		return _fail(key if not key.is_empty() else CREATE_FAILED, detail)
 	var topic_id := String(envelope.result.get("id", ""))
 	_clear_pending()

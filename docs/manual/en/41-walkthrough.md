@@ -31,9 +31,8 @@ Open the sample line, move the view, start the train and ride in its cab. (about
    train's speed, and the orange marks are its stops.
 6. **Ride in the cab.** Press **Cab**. You see the line as the driver does.
 7. **Step out again.** Press **Orbit**. This is the view you started with, the one you will use most.
-8. **Choose a look.** Open the menu beside the cameras, on the tab **Home**, and choose **Presentation** under
-   **Look**. It adds the sky, the sun and real surfaces. For work go back to **Engineering**, which is plain
-   and fast.
+8. **Choose a look.** Open the menu beside the cameras and choose **Presentation** under **Look**. It adds the
+   sky, the sun and real surfaces. For work go back to **Engineering**, which is plain and fast.
 
 ![Lesson 1: the card of the step “Turn the view” beside its control](../img/41-look-around.png)
 
@@ -121,8 +120,8 @@ Place a lamp, let a rule put up a row of masts, run the checks and go to a place
    itself after every change. **Run checks** does it at once: press it.
 7. **Ask too much of it.** Now ask for more than the line can give. In **Inspector** type 60 under **Line
    speed** and press Enter. The curves are too sharp for that speed, and the app finds it by itself.
-8. **See what was found.** The button beside **Run checks** counts the issues: errors in red, warnings in
-   amber. Press it to open the list.
+8. **See what was found.** **Issues** counts what was found. Press it to open the list: errors are red,
+   warnings are amber.
 9. **Go to the place.** Click an issue in the list: under it you read what is wrong and by how much. **Go to**
    flies to the place.
 
@@ -171,8 +170,8 @@ Make drawing sheets, add a key plan, save them as PDF and write the model as IFC
 5. **Hand the drawings over.** Press **Export**. It writes PDF, DXF or SVG.
 6. **Save a PDF.** Leave **PDF** ticked, choose where the file goes and press **Export**. The files that were
    written then stand in the dialog.
-7. **Hand the model over.** IFC is the format in which building programs exchange models. Press **IFC** and
-   choose **Export IFC**.
+7. **Hand the model over.** IFC is the format in which building programs exchange models. On the tab **Model**
+   open the menu **IFC** and choose **Export IFC**.
 8. **Write the IFC file.** Choose where the file goes and press **Export**. The app then checks the file and
    lists what it found.
 
@@ -186,16 +185,16 @@ last lesson puts you on the track itself, in a headset.
 Get the headset ready, learn its buttons and step into the line. (about 4 minutes)
 
 1. **Get the headset ready.** Connect the headset to this computer, start its streaming if it is wireless, and
-   switch it on. The button beside **VR** helps you get it ready. Without a headset you can stop here and come
-   back later.
+   switch it on. **Connect a headset** in the menu **Help** helps you get it ready. Without a headset you can
+   stop here and come back later.
 2. **How you move.** When you walk, push the right stick forward: an arc shows where you will stand. Let go
    and you are there. The same stick pushed to the side turns you.
 3. **How you choose.** Point at a button and pull the trigger under your index finger: that is how you press
    everything. The upper button on the left controller, Y, opens and closes the panel. Held for a second it
    brings you back when you are lost.
-4. **Step in.** Press **VR** on the tab **Home**: the app starts again for VR, and asks about unsaved changes
-   first. Then put the headset on. Choose **Show me how** the first time, and **Leave VR** when you have seen
-   enough.
+4. **Step in.** Press **Enter VR** at the right end of the ribbon: the app starts again for VR, and asks about
+   unsaved changes first. Then put the headset on. Choose **Show me how** the first time, and **Leave VR**
+   when you have seen enough.
 
 ![Lesson 7: the card of the step “Get the headset ready” beside its control](../img/41-virtual-reality.png)
 

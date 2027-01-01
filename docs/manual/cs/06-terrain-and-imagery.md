@@ -24,7 +24,7 @@ z online služby. Karta **Podélný profil** (Profile) pak ukazuje terén pod ko
 
 ## Dialog importu
 
-Klikněte na **Importovat…** ve skupině **Import** (nebo stiskněte `Ctrl+I`). Okno **Import dat** vás provede
+Klikněte na **Importovat…** na kartě **Projekt** (nebo stiskněte `Ctrl+I`). Okno **Import dat** vás provede
 pěti kroky, které jsou uvedeny v jeho horní části: **1 Zdroj · 2 Kontrola · 3 Nastavení · 4 Import · 5
 Výsledek**. Tlačítko **Zpět** vrací na předchozí krok, **Zrušit** okno zavře. Je-li hlavní tlačítko neaktivní,
 důvod uvádí jeho nápověda a řádek nad tlačítky. Importovaná data patří do projektu: není-li žádný otevřený,
@@ -263,7 +263,7 @@ Projekt v jiném souřadnicovém systému je odmítnut dříve, než se k nim co
 - **Parcely.** Parcely se stahují pro koridor po oknech nejvýše 1 km × 1 km, celkem nejvýše 20 000 parcel.
   Koridor s více parcelami je odmítnut a zpráva uvede jejich počet; koridor se nikdy nezkrátí. Hranice a čísla
   leží ve 3D pohledu na terénu.
-- **Dotčené parcely.** Zaškrtněte **Parcely** v dialogu příkazu **Exportovat…** skupiny **Výměry** ([kapitola
+- **Dotčené parcely.** Zaškrtněte **Parcely** v dialogu příkazu **Exportovat…** v nabídce **Výměry ▾** ([kapitola
   24](24-quantities-and-cost.md)) a dostanete tabulku všech parcel, do kterých zasahují zemní práce návrhu, s
   číslem parcely, katastrálním územím a plochou záboru, v CSV nebo XLSX. Zábor ohraničují paty a horní hrany
   svahů sestaveného koridoru. Týž seznam dávají kontroly skriptům a asistentům jako `parcels` v
@@ -284,7 +284,7 @@ Klikněte na zdroj v panelu **Vrstvy**.
 | **Výšky** | Pouze terén: zaškrtávací políčko **Model povrchu** (koruny stromů a střechy, ne holý terén; výpočet zemních prací takový zdroj nebere v úvahu). U vlastních souborů je lze upravit. |
 | **Importováno** | Datum a čas importu (UTC). |
 | **Uložení** | Vloženo, odkaz, nebo online, s velikostí a stavem připojeného souboru. **Odkazy…** otevře [okno Odkazy](38-working-in-a-team.md#okno-odkazy). |
-| **Podrobnosti ▸** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
+| **Další vlastnosti** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
 
 Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je změnou projektu, kterou je třeba uložit.
 
@@ -300,7 +300,7 @@ zdroji projektu a jejich soubory ([kapitola 38](38-working-in-a-team.md)). Tlač
 
 ## Hranice zdrojů
 
-Klikněte na **Hranice zdrojů** ve skupině **Zobrazení** (nebo stiskněte `B`); každý zdroj terénu se
+Klikněte na **Hranice zdrojů** v nabídce **Zobrazení ▾** nad 3D pohledem (nebo stiskněte `B`); každý zdroj terénu se
 zabarví vlastní barvou a jeho okraje se vykreslí na snímky. Uvidíte tak, který zdroj kde určuje terén. Malý
 barevný čtvereček před položkou terénu v okně **Zdroje dat** ukazuje jeho barvu. Dalším kliknutím na tlačítko je
 vypnete.

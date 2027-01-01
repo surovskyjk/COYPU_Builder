@@ -22,7 +22,7 @@ const COLUMN_TIME := 1
 const COLUMN_ORIGIN := 2
 ## How much of the font colour a redo entry keeps.
 const DIMMED_ALPHA := 0.45
-const CURSOR_TINT := Color(0.25, 0.5, 0.95, 0.16)
+static var CURSOR_TINT := CoypuLook.anywhere(0.25)
 ## The By column's least width, and the room beside its text (the cell's margins and the column's separation).
 const ORIGIN_MIN_PX := 90
 const ORIGIN_PAD_PX := 24

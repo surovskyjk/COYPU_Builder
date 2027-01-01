@@ -24,7 +24,7 @@ service. The **Profile** tab then shows the ground under the track, with cut and
 
 ## The import dialog
 
-Click **Import…** in the **Import** group (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
+Click **Import…** on the **Project** tab (or press **Ctrl+I**). The window **Import data** leads you through five steps, shown at its top: **1 Source · 2 Inspect · 3 Settings · 4 Import · 5 Result**.
 **Back** returns to the previous step, **Cancel** closes the window. When the main button is disabled, its
 tooltip and the line above the buttons say why. Imported data belongs to a project: while none is open, the first
 step offers **New project…**.
@@ -278,7 +278,7 @@ Click a source in the **Layers** panel.
 | **Heights** | Terrain only: the checkbox **Surface model** (treetops and rooftops, not bare ground; earthworks ignore it). Editable for your own files. |
 | **Imported** | The date and time of the import (UTC). |
 | **Storage** | Embedded, linked or online, with the size and the state of a linked file. **References…** opens the [References window](38-working-in-a-team.md#the-references-window). |
-| **Details ▸** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
+| **More properties** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
 
 Changing the name, the attribution, the licence or the surface-model flag makes the project unsaved.
 
@@ -294,7 +294,7 @@ the window with every source of the project and its files ([chapter 38](38-worki
 
 ## Source boundaries
 
-Click **Source boundaries** in the **View** group (or press **B**) to tint each terrain source in its own
+Click **Source boundaries** in the menu **View ▾** over the 3D view (or press **B**) to tint each terrain source in its own
 colour and draw its edges on the imagery. You then see which source gives the ground where. The small colour
 square before a terrain entry in **Data sources** is its tint. Click the button again to switch it off.
 

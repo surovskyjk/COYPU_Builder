@@ -20,7 +20,7 @@ V souboru řezu lze bodu určit cíl (viz [Příčné řezy a zemní práce](22-
 GeoJSON či shapefile. Čára podkladové mapy bez výšek slouží jen pro `target_offset`.
 
 Kde čára chybí, například za jejím koncem, zůstanou bodům odsazení daná řezem a patička panelu **Příčný řez** to
-v každém takovém staničení uvede. Po sestavení koridoru se každý takový úsek objeví i v panelu **Vady** (Issues)
+v každém takovém staničení uvede. Po sestavení koridoru se každý takový úsek objeví i v panelu **Nálezy** (Issues)
 jako **Nesplněné cíle řezu**: jeden řádek na úsek, s názvem čáry a číslem úseku řezu. Kliknutím na řádek
 přejdete na první staničení úseku.
 

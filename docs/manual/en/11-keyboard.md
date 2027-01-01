@@ -49,6 +49,7 @@ view. In Layers and Inspector they move the selection or the focus inside the re
 | Up, Down | Chooses a row; the choice becomes the selection the Inspector shows |
 | Enter, double-click | On an alignment row, flies the camera to the alignment's start; on other rows nothing happens |
 | Space | Shows or hides the row's eye (a layer, or a terrain or imagery source) |
+| Shift+Enter | On a row with a warning sign, opens the list of issues of that object |
 | Left | Folds an open group; on a row under a group, selects that group |
 | Right | Unfolds a group that is folded |
 | Delete | Removes the selected source, after asking |

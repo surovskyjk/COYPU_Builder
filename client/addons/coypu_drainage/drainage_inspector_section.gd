@@ -5,6 +5,8 @@ extends VBoxContainer
 ## ([signal drafted]), and [method show_draft] writes the previewed values into the rows. Apply sends one `drainage.set_node` or
 ## `drainage.set_link`, and Delete one `drainage.delete`: one undo step each.
 
+## What the panel's header calls the subject (T-350).
+var title := ""
 signal delete_requested(id: String, join: bool)
 signal select_requested(id: String)
 ## The edited node or link, as `drainage.preview` takes it: `{nodes}` or `{links}`. Empty when a number is not valid.
@@ -115,13 +117,13 @@ func _spec() -> Dictionary:
 func _show_node(listed: Dictionary) -> void:
 	var node := _spec()
 	var kind := String(node["kind"])
-	_heading(DrainageText.kind_name(kind))
+	title = InspectorPanel.titled(DrainageText.kind_name(kind), String(node["name"]))
 	_rows([["top", tr("Top")], ["invert", tr("Invert")], ["depth", tr("Depth")]])
 	_field("name", tr("Name"), CableForm.text(String(node["name"])))
 	var kinds := CableForm.option()
 	CableForm.fill(kinds, DrainageText.kind_entries(NODE_KINDS), kind)
 	_fields["kind"] = kinds
-	add_child(CableForm.caption(tr("Kind"), kinds, tr("What stands here. An inlet or an outfall at a low point takes its water.")))
+	add_child(CableForm.property(tr("Kind"), kinds, tr("What stands here. An inlet or an outfall at a low point takes its water.")))
 	kinds.item_selected.connect(func(_index: int) -> void: _change_kind.call_deferred(CableForm.chosen(kinds)))
 	if kind != "joint":
 		_part_fields(kind)
@@ -153,7 +155,7 @@ func _show_node(listed: Dictionary) -> void:
 func _show_link(listed: Dictionary) -> void:
 	var link := _spec()
 	var kind := String(link["kind"])
-	_heading(DrainageText.kind_name(kind))
+	title = InspectorPanel.titled(DrainageText.kind_name(kind), String(link["name"]))
 	_rows([["length", tr("Length")], ["invert_from", tr("Invert, upper end")], ["invert_to", tr("Invert, lower end")], ["gradient", tr("Fall")],
 		["depths", tr("Depth")]])
 	_field("name", tr("Name"), CableForm.text(String(link["name"])))
@@ -210,24 +212,17 @@ func _select_button(text: String, id: String) -> void:
 	add_child(button)
 
 
-func _heading(text: String) -> void:
-	var label := Label.new()
-	label.theme_type_variation = &"PanelTitle"
-	label.text = text
-	add_child(label)
-
-
 func _rows(rows: Array) -> void:
 	for row: Array in rows:
 		var value := CableForm.note("")
 		_values[row[0]] = value
-		add_child(CableForm.caption(String(row[1]), value))
+		add_child(CableForm.property(String(row[1]), value))
 	add_child(_reason)
 
 
 func _field(key: String, text: String, control: Control, hint := "") -> void:
 	_fields[key] = control
-	add_child(CableForm.caption(text, control, hint))
+	add_child(CableForm.property(text, control, hint))
 	_watch(control)
 
 
@@ -250,7 +245,7 @@ func _level_fields(key: String, text: String, bases: Array) -> void:
 	var basis := CableForm.option()
 	CableForm.fill(basis, bases.map(func(b: String) -> Array: return [b, DrainageText.basis_name(b)]), String(level["from"]))
 	_fields[key + ".from"] = basis
-	add_child(CableForm.caption(tr("%s, set as") % text, basis, tr("What the value below is measured from.")))
+	add_child(CableForm.property(tr("%s, set as") % text, basis, tr("What the value below is measured from.")))
 	_number_field(key + ".value", tr("%s, value [m]") % text, float(level["value"]), 3)
 	basis.item_selected.connect(func(_index: int) -> void: _start_value(key, CableForm.chosen(basis), level); _draft())
 
@@ -269,7 +264,7 @@ func _part_fields(form: String) -> void:
 	var part := CableForm.option()
 	CableForm.fill(part, DrainageText.part_entries(_parts, form), String(_spec()["part"]))
 	_fields["part"] = part
-	add_child(CableForm.caption(tr("Part"), part))
+	add_child(CableForm.property(tr("Part"), part))
 	part.item_selected.connect(func(_index: int) -> void: _fill_parameters({}); _draft())
 	add_child(_parameters)
 	_fill_parameters(_spec().get("parameters", {}))
@@ -288,7 +283,7 @@ func _fill_parameters(overrides: Dictionary) -> void:
 	for parameter: String in own:
 		var field := CableForm.number(float(overrides.get(parameter, own[parameter])), 0.0, 1000.0)
 		_fields["parameter." + parameter] = field
-		_parameters.add_child(CableForm.caption(DrainageText.parameter_name(parameter), field))
+		_parameters.add_child(CableForm.property(DrainageText.parameter_name(parameter), field))
 		_watch(field)
 
 

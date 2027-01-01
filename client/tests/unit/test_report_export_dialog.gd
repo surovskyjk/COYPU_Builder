@@ -200,15 +200,15 @@ func test_no_path_or_no_section_sends_nothing() -> void:
 	dialog.hide()
 
 
-func test_the_group_menu_opens_the_wbs_editor_and_the_export_and_takes_no_focus() -> void:
+func test_the_group_opens_the_wbs_editor_and_the_export_and_takes_no_focus() -> void:
 	var editor := _editor()
-	var menu := editor.group().menu_button()
-	assert_int(menu.focus_mode).is_equal(Control.FOCUS_NONE)
-	assert_int(menu.get_popup().item_count).is_equal(3)  # with Measuring rules… (T-322)
-	menu.get_popup().id_pressed.emit(QuantitiesGroup.MENU_EXPORT)
+	var group := editor.group()
+	for button: Button in [group.rules_button(), group.wbs_button(), group.export_button()]:
+		assert_int(button.focus_mode).is_equal(Control.FOCUS_NONE)
+	RibbonMenu.press(group.export_button())
 	assert_bool(editor.export_dialog().visible).is_true()
 	editor.export_dialog().hide()
-	menu.get_popup().id_pressed.emit(QuantitiesGroup.MENU_WBS)
+	RibbonMenu.press(group.wbs_button())
 	await await_millis(40)
 	assert_bool(editor.wbs_editor().visible).is_true()
 	editor.wbs_editor().hide()

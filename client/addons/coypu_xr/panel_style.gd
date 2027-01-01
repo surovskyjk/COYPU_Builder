@@ -19,16 +19,16 @@ const TITLE_PX := 46
 const BUTTON_PX := Vector2(132, 76)
 const MARGIN_PX := 18
 const GAP_PX := 10
-const BACKGROUND := Color(0.08, 0.09, 0.11)
-const NORMAL := Color(0.2, 0.23, 0.28)
-const HOVER := Color(0.29, 0.36, 0.45)
-const PRESSED := Color(0.25, 0.85, 1.0)
-const HIGHLIGHT := Color(0.25, 0.85, 1.0)
-const DISABLED := Color(0.13, 0.145, 0.17)
-const TEXT := Color.WHITE
-const DIM := Color(0.62, 0.66, 0.7)
-const WARNING := Color(1.0, 0.72, 0.3)
-const DARK := Color(0.04, 0.06, 0.08)
+static var BACKGROUND := CoypuLook.dark(&"ground")
+static var NORMAL := CoypuLook.dark(&"hover")
+static var HOVER := CoypuLook.dark(&"soft")
+static var PRESSED := CoypuLook.dark(&"accent")
+static var HIGHLIGHT := CoypuLook.dark(&"accent")
+static var DISABLED := CoypuLook.dark(&"sunken")
+static var TEXT := CoypuLook.dark(&"ink")
+static var DIM := CoypuLook.dark(&"ink_soft")
+static var WARNING := CoypuLook.dark(&"warning")
+static var DARK := CoypuLook.dark(&"ground")
 
 
 ## The angle, in degrees, that `pixels` of the panel cover for the eye, at any distance the panel stands at.
@@ -39,6 +39,7 @@ static func degrees(pixels: float) -> float:
 ## The theme of everything on the panel: the button's states as plain blocks of colour, read at a glance.
 static func theme() -> Theme:
 	var made := Theme.new()
+	made.default_font = CoypuLook.font()
 	made.default_font_size = FONT_PX
 	made.set_stylebox(&"normal", &"Button", block(NORMAL))
 	made.set_stylebox(&"hover", &"Button", block(HOVER, HIGHLIGHT, 3))

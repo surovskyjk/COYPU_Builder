@@ -11,7 +11,7 @@ extends Node
 ## and returns the transforms the ghost draws. Every commit is one command, so Ctrl+Z undoes it; the objects layer patches what the
 ## command changed when `document.changed` names it, a follow after a track edit included. Import model… opens the
 ## [ModelImportDialog]; the item it makes is chosen in the library. New assembly… and Edit assembly… in the library open the
-## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library. Import pack…, on the Model tab and in the library, opens the
+## [AssemblyEditor] (T-194); an assembly it saves is chosen in the library. Import pack…, on the Project tab and in the library, opens the
 ## [PackImportDialog] (T-261). The library's second page is the project's materials (T-278): the editor owns [TexturedMaterials], which
 ## draws them, the [MaterialsPage] and its [MaterialDialog].
 
@@ -915,6 +915,7 @@ func _show_section() -> void:
 	if object.get("generator") != null:
 		generator = _layer.generator(String(object["generator"]))
 	_section.show_object(object, _catalogue.entry(String(object.get("ref", ""))), generator)
+	_shell.inspector_panel().set_subject_title(_section.heading_text())
 	_section.show_materials(_materials.definitions(), _layer.material_names_of(String(object.get("id", ""))))
 
 

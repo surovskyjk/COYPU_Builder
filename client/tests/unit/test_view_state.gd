@@ -240,7 +240,7 @@ func test_wireframe_generation_is_switched_on_as_the_scene_enters_the_tree() -> 
 func test_the_mode_menu_lists_the_four_modes_then_the_diagnostics_groups() -> void:
 	var shell := await _make_shell()
 	var popup := _menu().get_popup()
-	assert_int(popup.item_count).is_equal(18)
+	assert_int(popup.item_count).is_equal(19)  # the source boundaries are the last (T-347)
 	assert_str(popup.get_item_text(0)).is_equal("Realistic")
 	assert_str(popup.get_item_text(1)).is_equal("Wireframe")
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")
@@ -321,6 +321,7 @@ func test_a_quantity_or_scale_chosen_outside_diagnostics_switches_the_view_to_di
 	assert_bool(_menu().get_popup().is_item_checked(3)).is_true()
 	assert_str(String(UserSettings.new(path).view_mode())).is_equal("diagnostics")
 	_reset_view()
+	await _settle()  # the button is narrower again
 	await _pick_menu_item(11)
 	assert_str(String(Session.view().mode())).is_equal("diagnostics")
 	assert_str(String(Session.view().scale())).is_equal("limits")
@@ -334,7 +335,7 @@ func test_choosing_wireframe_with_real_clicks_sets_the_session_view() -> void:
 	assert_bool(menu.get_popup().visible).is_true()
 	await _click_at(_popup_item_point(menu.get_popup(), 1))
 	assert_str(String(Session.view().mode())).is_equal("wireframe")
-	assert_str(menu.text).is_equal("Wireframe ▾")
+	assert_str(menu.text).is_equal("View: Wireframe ▾")
 	assert_bool(menu.get_popup().is_item_checked(1)).is_true()
 	assert_bool(menu.get_popup().is_item_checked(0)).is_false()
 	assert_object(shell).is_not_null()
@@ -342,12 +343,12 @@ func test_choosing_wireframe_with_real_clicks_sets_the_session_view() -> void:
 
 func test_the_label_follows_the_state_and_back_again() -> void:
 	var shell := await _make_shell()
-	assert_str(_menu().text).is_equal("Realistic ▾")
+	assert_str(_menu().text).is_equal("View ▾")
 	Session.view().set_mode(ViewState.WIREFRAME)
-	assert_str(_menu().text).is_equal("Wireframe ▾")
+	assert_str(_menu().text).is_equal("View: Wireframe ▾")
 	assert_bool(_menu().get_popup().is_item_checked(1)).is_true()
 	Session.view().set_mode(ViewState.REALISTIC)
-	assert_str(_menu().text).is_equal("Realistic ▾")
+	assert_str(_menu().text).is_equal("View ▾")
 	assert_object(shell).is_not_null()
 
 
@@ -369,7 +370,7 @@ func test_a_choice_is_saved_and_restored_on_the_next_start() -> void:
 	_shell = null
 	var restart := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
 	assert_str(String(Session.view().mode())).is_equal("wireframe")
-	assert_str(_menu().text).is_equal("Wireframe ▾")
+	assert_str(_menu().text).is_equal("View: Wireframe ▾")
 	assert_object(restart).is_not_null()
 
 
@@ -502,12 +503,12 @@ func test_v_cycles_the_offered_modes_and_ctrl_v_does_not() -> void:
 	assert_str(String(Session.view().mode())).is_equal("realistic")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("wireframe")
-	assert_str(_menu().text).is_equal("Wireframe ▾")
+	assert_str(_menu().text).is_equal("View: Wireframe ▾")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("xray")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("diagnostics")
-	assert_str(_menu().text).is_equal("Diagnostics ▾")
+	assert_str(_menu().text).is_equal("View: Diagnostics ▾")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("checks")
 	await _press_key(KEY_V)
@@ -560,7 +561,7 @@ func test_a_saved_diagnostics_mode_is_restored_and_its_radio_is_checked() -> voi
 	saved.save()
 	var shell := await _make_shell(Vector2(1600.0, 900.0), UserSettings.new(path))
 	assert_str(String(Session.view().mode())).is_equal("diagnostics")
-	assert_str(_menu().text).is_equal("Diagnostics ▾")
+	assert_str(_menu().text).is_equal("View: Diagnostics ▾")
 	assert_bool(_menu().get_popup().is_item_checked(3)).is_true()
 	assert_bool(_menu().get_popup().is_item_checked(0)).is_false()
 	assert_object(shell).is_not_null()

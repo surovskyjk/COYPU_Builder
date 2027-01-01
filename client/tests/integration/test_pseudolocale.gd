@@ -194,10 +194,16 @@ func _visible_texts(node: Node) -> Array[String]:
 ## The units Fmt writes after a number (metres, kilometres, speeds, seconds, percent) and the station prefix are not translated
 ## (Contract 1), so a number with its unit is not text.
 const _UNIT_PREFIXES: Array[String] = ["km "]
+## The name of the application in the header is the same in every language.
+const _PRODUCT_NAME: Array[String] = ["COYPU", "Builder"]
+## A unit beside its value, and the symbols of quantities ([PropertyRow], T-350), are the same in every language too.
+const _UNITS_AND_SYMBOLS: Array[String] = ["m", "mm", "m²", "s", "L", "R", "D", "b"]
 const _UNIT_SUFFIXES: Array[String] = [" km/h", " m/s", " km", " m", " s", " %"]
 
 
 func _is_untranslated(text: String) -> bool:
+	if text in _PRODUCT_NAME or text in _UNITS_AND_SYMBOLS:
+		return false
 	if text.is_empty() or text.begins_with("["):
 		return false
 	var core := text

@@ -86,9 +86,9 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
 2. Počkejte na okno. Skript nejprve spustí backend, který nemá vlastní okno (vypíše
    `Starting backend on ws://127.0.0.1:8765, without a window` a cestu k souboru protokolu backendu), počká,
    až bude backend připraven (nejvýše 60 sekund), a pak otevře okno COYPU Builder.
-3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: připraven**, je
+3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Připraveno**, je
    aplikace připravena k použití. Panel **Vrstvy** (Layers) zobrazuje nápovědu *Zatím není co ukázat. Otevřete
-   jízdu COYPU, nebo importujte terén a snímky ze skupiny Import.*
+   jízdu COYPU, nebo importujte terén a snímky tlačítkem Importovat… na kartě Projekt.*
 4. Pokračujte [Rychlým startem](02-quick-start.md).
 
 Když zavřete okno COYPU Builder, skript zastaví backend, který spustil, a znovu vypíše cestu k jeho

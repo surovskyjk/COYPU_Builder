@@ -4,6 +4,8 @@ extends RefCounted
 ## comes from the active locale; English output is the output the client always had. A unit after a number (m, km/h,
 ## s, %) is written by the caller, not translated. set_decimal_separator() is the test locale's hook.
 
+## The minus sign of a shown number (T-346). A field that reads a text back takes it as well as the hyphen.
+const MINUS := "\u2212"
 const GROUP_SEPARATOR := " "
 const COMMA_LANGUAGES := ["cs", "sk", "de", "fr", "pl", "ru", "es", "it", "nl", "pt"]
 ## The `bias_minutes` of [method local_time] that means the system's own offset from UTC.
@@ -37,7 +39,7 @@ static func number(value: float, decimals: int, machine := false) -> String:
 		text = ("%." + str(decimals) + "f") % value
 	if text.begins_with("-") and text.trim_prefix("-").replace(".", "").replace("0", "").is_empty():
 		text = text.trim_prefix("-")
-	return text if machine else text.replace(".", _decimal_separator())
+	return text if machine else text.replace(".", _decimal_separator()).replace("-", MINUS)
 
 
 ## A length in metres with a fixed number of decimals: length_m(12.345) is "12.35 m".
@@ -97,14 +99,14 @@ static func duration(seconds: float, whole := false) -> String:
 ## count(2140, true) is "2 140". Only the change report groups its counts; the other counts were never grouped.
 static func count(amount: int, grouped := false) -> String:
 	if not grouped:
-		return str(amount)
+		return str(amount).replace("-", MINUS)
 	var digits := str(absi(amount))
 	var text := ""
 	for index in digits.length():
 		if index > 0 and (digits.length() - index) % 3 == 0:
 			text += GROUP_SEPARATOR
 		text += digits[index]
-	return "-" + text if amount < 0 else text
+	return MINUS + text if amount < 0 else text
 
 
 ## An ISO 8601 UTC time as the user's local date and time to the minute (T-182): local_time("2026-12-10T13:05:00+00:00", 60) is

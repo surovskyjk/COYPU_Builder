@@ -11,7 +11,7 @@ culvert crosses under the embankment. Structures follow every edit of their desi
 
 1. Select a design in the Layers panel (see [Editing an alignment](12-editing-an-alignment.md)). With only one
    design in the project, that design is used.
-2. On the **Construct** tab, in the Structures group, press **Structure…**. A menu lists the families that
+2. On the **Model** tab, press **Structure…**. A menu lists the families that
    serve the design's mode, each with its kind, for example *Bridge — bridge_beam_spans_max30*.
 3. Choose a family. The status bar asks for the start: click the track in the 3D view where the structure
    begins. The station snaps to the whole metre, and a yellow marker shows it.

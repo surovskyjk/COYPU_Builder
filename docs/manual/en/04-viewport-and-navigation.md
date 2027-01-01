@@ -11,8 +11,8 @@ window. The screenshots show the default **Engineering** interface style.
 
 | Part | Where | What it does |
 |---|---|---|
-| Ribbon | top | The commands, on the tabs **Home**, **Construct**, **Review**, **Junctions**, **Model**, **Animate** and **Drawings**. Every button has a tooltip with its full name and its shortcut. |
-| **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
+| Ribbon | top | The commands, on the tabs **Project**, **Track and junctions**, **Model**, **Review**, **Run** and **Drawings**. Above them the project's name, **Undo** and **Redo**. Every button has a tooltip with its full name and its shortcut. |
+| **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, structures, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
 | 3D view | middle | The line, the train and everything around them. |
 | **Inspector** | right | The properties of what is selected, in the **Layers** panel or in the view; with nothing selected, the project. |
 | **Timeline** / **Profile** / **History** | below the 3D view | Three tabs: the playback controls of the run ([chapter 5](05-kinematic-playback.md)), the profile of the alignment over the ground ([chapter 6](06-terrain-and-imagery.md#the-profile-tab), and [15](15-profile-and-plan-view.md) for editing it), and the project's changes ([chapter 14](14-history-and-variants.md#the-history-tab)). |
@@ -22,38 +22,38 @@ The smallest window size is 1280 × 680 pixels.
 
 ### The ribbon
 
-Click a tab to see its commands. In the Sandbox style the tabs are one menu button that names the current tab.
+Click a tab to see its commands. An arrow **▾** in a name opens a menu, and an arrow beside a button holds the commands that go
+with it. In the Sandbox style the tabs are one menu button that names the current tab.
 
 | Tab | What it is for | Described in |
 |---|---|---|
-| **Home** | Files, importing data, the envelope, the cameras and the settings (see the next table) | this chapter and chapters 3, 6 and 7 |
-| **Construct** | Designs, variants, structures, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [14](14-history-and-variants.md), [19](19-structures.md), [22](22-sections-and-earthworks.md) |
+| **Project** | Files, importing and exporting, variants and the settings (see the next table) | this chapter and chapters 3, 6, 7 and 14 |
+| **Track and junctions** | Designs, turnouts and other junctions, the corridor and the cross-section | [12](12-editing-an-alignment.md), [13](13-starting-a-design.md), [21](21-junctions.md), [22](22-sections-and-earthworks.md) |
+| **Model** | The library, placing objects, labels, structures, systems by rule, cables, drainage and IFC | [18](18-library-and-placement.md), [19](19-structures.md), [20](20-systems.md), [37](37-cables.md), [42](42-drainage.md), [26](26-ifc.md) |
 | **Review** | Checks, review topics, quantities and measuring | [17](17-checks.md), [27](27-review-topics.md), [24](24-quantities-and-cost.md), [23](23-measure.md) |
-| **Junctions** | Placing turnouts and other junctions, and checking the network | [21](21-junctions.md) |
-| **Model** | The library, placing objects, labels, drainage and IFC | [18](18-library-and-placement.md), [26](26-ifc.md), [42](42-drainage.md) |
-| **Equip** | Systems by rule (platforms, masts, signals, signs and more) and cables | [20](20-systems.md), [37](37-cables.md) |
-| **Animate** | Computing runs, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
+| **Run** | Computing runs, the train's livery, pictures and video | [5](05-kinematic-playback.md), [28](28-presentation-and-output.md) |
 | **Drawings** | Sheets, and the model as a DXF | [25](25-drawings.md), [9](09-file-formats.md#the-model-as-a-dxf) |
 
-The **Home** tab:
+**Enter VR…** ([chapter 30](30-vr-review.md)) is at the right end of every tab. The cameras and the **View ▾** menu are over the 3D
+view, whichever tab is open.
 
-| Group | Button | Shortcut | Described in |
+The **Project** tab:
+
+| Button | Beside it or in its menu | Shortcut | Described in |
 |---|---|---|---|
-| **File** | **New**, **Open…**, **Save**, **Save As…**, **Open run…**, **Recent** | **Ctrl+N**, **Ctrl+O**, **Ctrl+S**, **Ctrl+Shift+S** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
-| **File** | **Import pack…** | — | [Chapter 33](33-catalogue-packs.md#importing-a-pack) |
-| **File** | **Pack project…** | — | [Chapter 38](38-working-in-a-team.md#packing-a-project) |
-| **Import** | **Import…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md) |
-| **Import** | **References** | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
-| **Corridor** | **Export envelope…** | **Ctrl+E** | [Chapter 7](07-corridor-envelope.md) |
-| **View** | **Orbit**, **Wayside**, **Cab**, **In front** | **1**, **2**, **3**, **4** | [Cameras](#the-four-cameras) |
-| **View** | the mode button (**Realistic ▾**) | **V** cycles the modes | [View modes](#view-modes) |
-| **View** | **Source boundaries** | **B** | [Chapter 6](06-terrain-and-imagery.md#source-boundaries) |
-| **Application** | **Settings…** | **Ctrl+,** | [Settings](#settings) |
+| **New** | — | **Ctrl+N** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
+| **Open…** | **Recent**, **Open run…** | **Ctrl+O** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects) |
+| **Save** | **Save As…**, **Pack…** | **Ctrl+S**, **Ctrl+Shift+S** | [Chapter 3](03-projects-and-alignments.md#saving-and-opening-projects), [chapter 38](38-working-in-a-team.md#packing-a-project) |
+| **Import…** | **Import pack…**, **Import IFC alignments…** | **Ctrl+I** | [Chapter 6](06-terrain-and-imagery.md), [chapter 33](33-catalogue-packs.md#importing-a-pack), [chapter 26](26-ifc.md) |
+| **References** | — | — | [Chapter 38](38-working-in-a-team.md#the-references-window) |
+| **Export ▾** | the envelope (**Ctrl+E**), IFC, glTF, DXF, the setting-out table, the sheets, the quantities and the review topics | — | [Chapter 7](07-corridor-envelope.md) and the chapter of each |
+| **Variants ▾** | the project's variants, **Variants…**, **Stages…** | — | [Chapter 14](14-history-and-variants.md#variants) |
+| **Settings…** | — | **Ctrl+,** | [Settings](#settings) |
+| **Help ▾** | the tutorial, the manual, **Connect a headset…** | — | [Chapter 41](41-walkthrough.md) |
 
-When the window is too narrow for the whole **File** group, as at 1280 pixels, its last commands move into
-its **More ▾** menu: first **Import pack…**, then **Pack project…**, **Open run…**, **References** and **Save As…**.
-They come back as the window widens. **Import pack…** is also on the **Model** tab, in the **Library** group. The **Model** tab holds the
-library, the snapping and IFC; the **Equip** tab beside it holds the cables and the systems by rule.
+When the window is too narrow for a tab, the last commands of its row move into **More ▾**. They come back as the window widens.
+
+**Select** on the **Model** tab is on while no tool is. Click it to end the tool in use, as **Esc** does.
 
 Shortcuts do not work while you type in a text field, while a dialog or a menu is open, or while a project is
 being opened or saved.
@@ -62,8 +62,9 @@ being opened or saved.
 
 From left to right:
 
-- **Backend: ready** (green) when the backend is connected. Other states are *starting*,
-  *connecting* and *reconnecting* (orange) and *disconnected* or *failed* (red); see
+- **Saved** (green), **Not saved** (grey) when the project has changes that are not in its file, or **Ready** (green)
+  with no project or one that was never saved. While the backend is not connected it reads **Calculation service:** with
+  *starting*, *connecting* or *reconnecting* (orange), *disconnected* or *failed* (red); see
   [Troubleshooting](10-troubleshooting.md). Hold the pointer over it to see the backend's version and
   protocol number.
 - **Project:** the project name; the tooltip shows the file path, or *Not saved yet*.
@@ -79,9 +80,14 @@ From left to right:
 
 ### The Layers panel
 
-- Click the eye beside **Track**, **Terrain** or **Imagery** to hide or show the whole group. This is a view
-  setting only; it does not change the project.
-- Click an alignment or a source row to select it; the **Inspector** then shows its properties.
+- Point at the row of a group, a source or a kind of objects and its eye appears; click it to hide or show the row. The eye beside **Tracks**, **Terrain** or **Imagery**
+  hides or shows the whole group. The eye of something hidden is always drawn. Hiding a group is a view setting only; it does not change
+  the project.
+- Click a row to select it, for example an alignment, a bridge, a platform or a source; the **Inspector** then shows its properties.
+- A warning sign at a row says that the checks found something about it. Rest the pointer on the sign to read what, and click it
+  to open the list of issues of that object ([chapter 17](17-checks.md)).
+- Point at a group heading and click the arrow at its right to fold or unfold the group. In a low window the terrain, the imagery and the labels
+  start folded.
 - Click a group heading to clear the selection; the **Inspector** then shows the project.
 - Drag the **Terrain opacity** slider (0 to 100 %, in steps of 5 %) to make the terrain see-through.
 
@@ -90,15 +96,20 @@ The source rows, their eyes and the right-click menu are described in
 
 ### The Inspector panel
 
-With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **Base point** and **Contents**
+The header says what is selected, its kind and its name. With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **Base point** and **Contents**
 (the numbers of alignments, runs and sources). The alignment view is described in
 [chapter 3](03-projects-and-alignments.md#looking-at-an-alignment), the source view in
-[chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **Details ▸** opens further rows, such as
-internal identifiers; **Details ▾** closes them again.
+[chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **More properties** opens further rows, such as
+internal identifiers, the IFC class or the work breakdown; **Fewer properties** closes them again.
+
+Each row has its name, its value and its unit. A value in a frame can be changed; a value on a grey ground only says what is.
+
+Below the properties, **Checks** shows up to three open issues, those of the selected object first. Press the kilometre under an issue
+to go there, and **All issues** to open the whole list ([chapter 17](17-checks.md)).
 
 ## The four cameras
 
-Choose the camera with the buttons in the **View** group or with the keys **1**, **2**, **3** and **4**. All four
+Choose the camera with the buttons at the top left of the 3D view or with the keys **1**, **2**, **3** and **4**. All four
 follow the train of the run; without a run, only **Orbit** is useful.
 
 ### Orbit (1)
@@ -201,7 +212,7 @@ nothing, and while you draw, place or measure, the right button belongs to that 
 
 ## View modes
 
-The mode button in the **View** group shows the current mode (**Realistic ▾**). Click it to open the menu, or
+The menu **View ▾** beside the cameras names the current mode, such as **View: X-ray ▾**; the realistic mode has no name there. Click it to open the menu, or
 press **V** to switch to the next mode. The mode changes only the 3D view; the panels stay the same.
 
 ![The view mode menu, open below the mode button: the modes Realistic, Wireframe, X-ray, Diagnostics and Checks, then Curvature, Cant and Gradient, then Ramp and Limits, then the look](../img/04-view-mode-menu.png)
@@ -276,30 +287,36 @@ A label whose design was deleted is not in the view: the Layers panel lists it u
 
 ## The map and the live figures
 
-A card in the lower right corner of the 3D view shows a small map of the project and, under it, what the track does
-where you are. It comes with the project's first track. **N** hides it and shows it again; hidden, or where the
-view is too small for it, only its button stays in the corner. In a view that is too small the button opens the choice of the
-figures, because fewer of them need less room. While you draw, place or measure something in the view, the card folds to its
-button and leaves you the whole view; it comes back when the tool ends.
+A small map in the lower right corner of the 3D view shows where you are and your chainage. It comes with the project's first
+track. Rest the pointer on it, or go to it with **F6**, and it opens to the card **Map and ride**: a larger map and, under it, what
+the track does where you are. It closes when you leave it.
+
+The button with the pin keeps the card open: **Keep open here** in the corner, **Pin to the right panel** under the Inspector, or
+**Pin under the layers**. **Close when the pointer leaves** returns to the small map. The choice is kept for the next start.
+
+**N** hides the map and shows it again; hidden, or where the view is too small for it, only its button stays in the corner. In a view
+that is too small the button opens the choice of the figures, because fewer of them need less room. While you draw, place or measure
+something in the view, the map in the corner folds to its button; it comes back when the tool ends.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
 On the map are the tracks and roads, the stops of the run, the bridges and other structures, the train in orange,
 and you in blue with an arrow and a cone in the direction you look. A blue arrow at the map's edge says that your eye is
-outside it, that way. The red tip points north, and the bar at the bottom is the scale. Where the project has
-imagery, it lies under the lines, and whose it is stands at the foot of the card.
+outside it, that way.
+North is up; when the map turns with the view, the red tip points north. The bar at the top is the scale. Where the project
+has imagery, it lies under the lines, and whose it is stands at the foot of the card.
 
 | Action | How |
 |---|---|
 | Move the view to a place | click it; near a track you go to the track, and in the cab the train goes there |
 | Zoom in and out | the wheel, or **+** and **−** |
 | Look around on the map | drag it; the button with the ring brings it back to you |
-| Turn the map with the view, or keep north up | the button with the **N** |
+| Turn the map with the view, or keep north up | the button with the three dots, **The map turns with the view** |
 | See the name and the chainage of a stop or a track | rest the pointer on it |
-| Use the map from the keyboard | **F6** to the card and **Tab** to the map: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
+| Use the map from the keyboard | **F6** opens the map and goes to it: the arrows look around, **+** and **−** zoom, **Enter** moves the view to the map's middle, **Home** goes back to you |
 
 The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
-excess, and the next stop with its distance and time. The button with the list chooses which ones show, and adds the
+excess, and the next stop with its distance and time. The button with the three dots chooses which ones show, and adds the
 acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
 
 The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
@@ -317,7 +334,7 @@ those of the nearest place on a track while you look elsewhere. **The train** an
 
 ## Settings
 
-Click **Settings…** in the **Application** group (or press **Ctrl+,**). Changes apply at once, the language
+Click **Settings…** on the **Project** tab (or press **Ctrl+,**). Changes apply at once, the language
 excepted; **Close** closes the window.
 
 ![The Settings window: interface style, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
@@ -331,11 +348,11 @@ excepted; **Close** closes the window.
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
 | **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
 | **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
-| **Diagnostics limits** | **Max cant (mm)**, **Min radius (m)** and **Max gradient (‰)** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
+| **Diagnostics limits** | **Max cant [mm]**, **Min radius [m]** and **Max gradient [‰]** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
 The default limits are placeholders, not values taken from a standard; set your own:
 
-| Mode | Max cant (mm) | Min radius (m) | Max gradient (‰) |
+| Mode | Max cant [mm] | Min radius [m] | Max gradient [‰] |
 |---|---|---|---|
 | **Heavy rail** | 160 | 150 | 40 |
 | **Tram** | 150 | 20 | 80 |
@@ -369,10 +386,9 @@ the exports of data always use the whole project.
 
 ### The Sandbox style
 
-In the **Sandbox** style the ribbon becomes one floating bar at the top with icons and short labels
-(**Import**, **Envelope**, **Sources**, **Settings**, …); the **File** commands show only their icons, with the
-names in their tooltips. The panels float over the 3D view. **References** has no button there: open it from the
-**Data sources** window or from the menu of a source in the Layers panel. **Pack project…** is in its window.
+In the **Sandbox** style the ribbon becomes one floating bar at the top with the names beside the icons;
+some commands show only their icons, with the names in their tooltips. What has no room is in **More ▾**. The panels float over
+the 3D view.
 
 ![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the timeline as a floating bar at the bottom. Attribution at the right end of the status bar.](../img/04-sandbox.png)
 
