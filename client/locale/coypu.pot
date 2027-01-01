@@ -638,7 +638,7 @@ msgid_plural "%s materials"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_alignment/derive_dialog.gd:183 client/addons/coypu_alignment/derived_track_section.gd:237 client/addons/coypu_profile/bands_strip.gd:412 client/addons/coypu_shell/ui/view/diagnostics_legend.gd:235
+#: client/addons/coypu_alignment/derive_dialog.gd:183 client/addons/coypu_alignment/derived_track_section.gd:241 client/addons/coypu_profile/bands_strip.gd:412 client/addons/coypu_shell/ui/view/diagnostics_legend.gd:235
 msgid "%s mm"
 msgstr ""
 
@@ -2150,7 +2150,7 @@ msgstr ""
 msgid "Add vehicle…"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:223
+#: client/addons/coypu_alignment/derived_track_section.gd:227
 msgid "Add widening row"
 msgstr ""
 
@@ -3060,7 +3060,7 @@ msgstr ""
 msgid "Blender's program file"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:342
+#: client/addons/coypu_alignment/design_inspector_section.gd:349
 msgid "Bloss"
 msgstr ""
 
@@ -3586,7 +3586,7 @@ msgstr ""
 msgid "Canopy height"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:231 client/addons/coypu_navigation/figure_text.gd:41 client/addons/coypu_profile/bands_strip.gd:168 client/addons/coypu_sheets/table_options_panel.gd:142 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1414
+#: client/addons/coypu_alignment/design_inspector_section.gd:238 client/addons/coypu_navigation/figure_text.gd:41 client/addons/coypu_profile/bands_strip.gd:168 client/addons/coypu_sheets/table_options_panel.gd:142 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1414
 msgid "Cant"
 msgstr ""
 
@@ -3618,7 +3618,7 @@ msgstr ""
 msgid "Cant excess (designed, %s)"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:226
+#: client/addons/coypu_alignment/derived_track_section.gd:230
 msgid "Cant per curve"
 msgstr ""
 
@@ -4418,7 +4418,7 @@ msgstr ""
 msgid "Closing when the save finishes"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:338
+#: client/addons/coypu_alignment/design_inspector_section.gd:345
 msgid "Clothoid"
 msgstr ""
 
@@ -4566,7 +4566,7 @@ msgstr ""
 msgid "Compute the run of a tram, watch it, and make a small timetable with a line and its trips."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:64
+#: client/addons/coypu_alignment/derived_track_section.gd:65
 msgid "Compute this track's heights again from its reference. Ctrl+Z takes it back."
 msgstr ""
 
@@ -4980,7 +4980,7 @@ msgstr ""
 msgid "Crown width from axis"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:340
+#: client/addons/coypu_alignment/design_inspector_section.gd:347
 msgid "Cubic parabola"
 msgstr ""
 
@@ -5168,7 +5168,7 @@ msgstr ""
 msgid "Delete\nDelete the selected node and its descendants (Delete)."
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:53
+#: client/addons/coypu_alignment/design_inspector_section.gd:56
 msgid "Delete PI"
 msgstr ""
 
@@ -5396,7 +5396,7 @@ msgstr ""
 msgid "Derive a design"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:63
+#: client/addons/coypu_alignment/derived_track_section.gd:64
 msgid "Derive again"
 msgstr ""
 
@@ -5408,11 +5408,11 @@ msgstr ""
 msgid "Derive design…"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:212
+#: client/addons/coypu_alignment/derived_track_section.gd:216
 msgid "Derived by an earlier version: on grades in curves its heights are up to %s mm from those of its reference."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:208
+#: client/addons/coypu_alignment/derived_track_section.gd:212
 msgid "Derived from “%s”"
 msgstr ""
 
@@ -5444,7 +5444,7 @@ msgstr ""
 msgid "Designed cant"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:69
+#: client/addons/coypu_alignment/derived_track_section.gd:70
 msgid "Detach"
 msgstr ""
 
@@ -5916,7 +5916,7 @@ msgstr ""
 msgid "Duplicated. Ctrl+Z removes the copy."
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:222 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:403
+#: client/addons/coypu_alignment/design_inspector_section.gd:229 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:403
 msgid "E"
 msgstr ""
 
@@ -6116,7 +6116,7 @@ msgstr ""
 msgid "Empties the field: the checks read the limits valid today"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:238
+#: client/addons/coypu_alignment/derived_track_section.gd:242
 msgid "Empty: the cant of the reference's curve, %s mm. A value is this track's own cant."
 msgstr ""
 
@@ -6196,11 +6196,11 @@ msgstr ""
 msgid "Enter a number for no data"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:327 client/addons/coypu_alignment/design_inspector_section.gd:360
+#: client/addons/coypu_alignment/derived_track_section.gd:332 client/addons/coypu_alignment/design_inspector_section.gd:367
 msgid "Enter a number."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:327
+#: client/addons/coypu_alignment/derived_track_section.gd:332
 msgid "Enter a positive number."
 msgstr ""
 
@@ -6276,15 +6276,15 @@ msgstr ""
 msgid "Entry"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:227
+#: client/addons/coypu_alignment/design_inspector_section.gd:234
 msgid "Entry length"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:232
+#: client/addons/coypu_alignment/design_inspector_section.gd:239
 msgid "Entry ramp shape"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:226
+#: client/addons/coypu_alignment/design_inspector_section.gd:233
 msgid "Entry transition"
 msgstr ""
 
@@ -6432,15 +6432,15 @@ msgstr ""
 msgid "Existing files"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:229
+#: client/addons/coypu_alignment/design_inspector_section.gd:236
 msgid "Exit length"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:233
+#: client/addons/coypu_alignment/design_inspector_section.gd:240
 msgid "Exit ramp shape"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:228
+#: client/addons/coypu_alignment/design_inspector_section.gd:235
 msgid "Exit transition"
 msgstr ""
 
@@ -6888,7 +6888,7 @@ msgstr ""
 msgid "Followed train"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:345
+#: client/addons/coypu_alignment/design_inspector_section.gd:352
 msgid "Follows the transition"
 msgstr ""
 
@@ -7568,7 +7568,7 @@ msgstr ""
 msgid "Hectometre posts"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:240 client/addons/coypu_library/library_editor.gd:941 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_library/parameter_text.gd:10 client/addons/coypu_measure/measure_panel.gd:105 client/addons/coypu_navigation/figure_text.gd:47 client/addons/coypu_sheets/table_options_panel.gd:150 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2266 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:827 client/addons/coypu_shell/ui/top_bar/ribbon.gd:380 client/addons/coypu_shell/ui/top_bar/ribbon.gd:381 client/addons/coypu_structures/structure_parameter_form.gd:163
+#: client/addons/coypu_alignment/design_inspector_section.gd:247 client/addons/coypu_library/library_editor.gd:941 client/addons/coypu_library/model_import_dialog.gd:487 client/addons/coypu_library/parameter_text.gd:10 client/addons/coypu_measure/measure_panel.gd:105 client/addons/coypu_navigation/figure_text.gd:47 client/addons/coypu_sheets/table_options_panel.gd:150 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:2266 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:827 client/addons/coypu_shell/ui/top_bar/ribbon.gd:380 client/addons/coypu_shell/ui/top_bar/ribbon.gd:381 client/addons/coypu_structures/structure_parameter_form.gd:163
 msgid "Height"
 msgstr ""
 
@@ -8572,7 +8572,7 @@ msgstr ""
 msgid "Keep the data"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:47 client/addons/coypu_alignment/readout_card.gd:48
+#: client/addons/coypu_alignment/design_inspector_section.gd:50 client/addons/coypu_alignment/readout_card.gd:48
 msgid "Keep the downstream chainage"
 msgstr ""
 
@@ -9072,7 +9072,7 @@ msgstr ""
 msgid "Line “%s”"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:344
+#: client/addons/coypu_alignment/design_inspector_section.gd:351
 msgid "Linear"
 msgstr ""
 
@@ -9372,7 +9372,7 @@ msgstr ""
 msgid "Make this example pack the active pack of %s. Its values are made up."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:70
+#: client/addons/coypu_alignment/derived_track_section.gd:71
 msgid "Make this track an independent design: it keeps its geometry, its PIs can be dragged, and it no longer follows its reference."
 msgstr ""
 
@@ -9940,7 +9940,7 @@ msgstr ""
 msgid "My place"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:223 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:404
+#: client/addons/coypu_alignment/design_inspector_section.gd:230 client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:404
 msgid "N"
 msgstr ""
 
@@ -11494,7 +11494,7 @@ msgstr ""
 msgid "PDF to print"
 msgstr ""
 
-#: client/addons/coypu_alignment/alignment_editor.gd:771 client/addons/coypu_alignment/alignment_editor.gd:785 client/addons/coypu_alignment/derived_track_section.gd:233 client/addons/coypu_alignment/design_inspector_section.gd:220
+#: client/addons/coypu_alignment/alignment_editor.gd:771 client/addons/coypu_alignment/alignment_editor.gd:785 client/addons/coypu_alignment/derived_track_section.gd:237 client/addons/coypu_alignment/design_inspector_section.gd:227
 msgid "PI %d"
 msgstr ""
 
@@ -11590,7 +11590,7 @@ msgstr ""
 msgid "Parallel"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:39
+#: client/addons/coypu_alignment/derived_track_section.gd:40
 msgid "Parallel track"
 msgstr ""
 
@@ -12462,7 +12462,7 @@ msgstr ""
 msgid "R under %s"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:256
+#: client/addons/coypu_alignment/derived_track_section.gd:261
 msgid "R ≤"
 msgstr ""
 
@@ -12470,7 +12470,7 @@ msgstr ""
 msgid "R=%s"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:225 client/addons/coypu_library/parameter_text.gd:18 client/addons/coypu_sheets/dimension_tool.gd:38 client/addons/coypu_sheets/table_options_panel.gd:138
+#: client/addons/coypu_alignment/design_inspector_section.gd:232 client/addons/coypu_library/parameter_text.gd:18 client/addons/coypu_sheets/dimension_tool.gd:38 client/addons/coypu_sheets/table_options_panel.gd:138
 msgid "Radius"
 msgstr ""
 
@@ -12862,7 +12862,7 @@ msgstr ""
 msgid "Remove this revision row."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:263
+#: client/addons/coypu_alignment/derived_track_section.gd:268
 msgid "Remove this row"
 msgstr ""
 
@@ -14158,11 +14158,11 @@ msgstr ""
 msgid "Side (1 left, -1 right)"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:213 client/tests/unit/test_parallel_tracks.gd:615
+#: client/addons/coypu_alignment/derived_track_section.gd:217 client/tests/unit/test_parallel_tracks.gd:615
 msgid "Side: left"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:213
+#: client/addons/coypu_alignment/derived_track_section.gd:217
 msgid "Side: right"
 msgstr ""
 
@@ -14436,7 +14436,7 @@ msgstr ""
 msgid "Sources"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:215
+#: client/addons/coypu_alignment/derived_track_section.gd:219
 msgid "Spacing"
 msgstr ""
 
@@ -14568,7 +14568,7 @@ msgstr ""
 msgid "State"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:239 client/addons/coypu_cross_section/corridor_inspector_section.gd:259 client/addons/coypu_cross_section/corridor_inspector_section.gd:270 client/addons/coypu_junctions/junction_inspector_section.gd:183 client/addons/coypu_library/object_inspector_section.gd:175 client/addons/coypu_quantities/breakpoints_bar.gd:223 client/addons/coypu_sheets/dimension_tool.gd:44 client/addons/coypu_sheets/table_options_panel.gd:130 client/addons/coypu_sheets/viewport_options_dialog.gd:928
+#: client/addons/coypu_alignment/design_inspector_section.gd:246 client/addons/coypu_cross_section/corridor_inspector_section.gd:259 client/addons/coypu_cross_section/corridor_inspector_section.gd:270 client/addons/coypu_junctions/junction_inspector_section.gd:183 client/addons/coypu_library/object_inspector_section.gd:175 client/addons/coypu_quantities/breakpoints_bar.gd:223 client/addons/coypu_sheets/dimension_tool.gd:44 client/addons/coypu_sheets/table_options_panel.gd:130 client/addons/coypu_sheets/viewport_options_dialog.gd:928
 msgid "Station"
 msgstr ""
 
@@ -15414,7 +15414,7 @@ msgstr ""
 msgid "The calculation service did not answer, so the server of “%s” is not known. Retry asks again."
 msgstr ""
 
-#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:354 client/addons/coypu_alignment/derived_track_section.gd:372 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:281
+#: client/addons/coypu_alignment/csv_design_dialog.gd:187 client/addons/coypu_alignment/derived_track_section.gd:359 client/addons/coypu_alignment/derived_track_section.gd:377 client/addons/coypu_alignment/parallel_track_dialog.gd:203 client/addons/coypu_checks/report/check_report_export_dialog.gd:142 client/addons/coypu_quantities/report_export_dialog.gd:205 client/addons/coypu_review/snapshot_upload.gd:99 client/addons/coypu_sheets/sheet_properties_dialog.gd:176 client/addons/coypu_sheets/title_block_dialog.gd:120 client/addons/coypu_sheets/viewport_options_dialog.gd:561 client/addons/coypu_sheets/viewport_options_dialog.gd:587 client/addons/coypu_xr/markup_tool.gd:281
 msgid "The calculation service did not answer."
 msgstr ""
 
@@ -15782,7 +15782,7 @@ msgstr ""
 msgid "The display resolution must be above 0"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:215
+#: client/addons/coypu_alignment/derived_track_section.gd:219
 msgid "The distance between the two tracks' centre lines on straights, in metres."
 msgstr ""
 
@@ -15846,11 +15846,11 @@ msgstr ""
 msgid "The edit is not possible."
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:392
+#: client/addons/coypu_alignment/design_inspector_section.gd:399
 msgid "The edit was refused."
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:215
+#: client/addons/coypu_alignment/design_inspector_section.gd:221
 msgid "The end PIs of an alignment cannot be deleted."
 msgstr ""
 
@@ -17272,7 +17272,7 @@ msgstr ""
 msgid "The route could not be added."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:257
+#: client/addons/coypu_alignment/derived_track_section.gd:262
 msgid "The row applies to curves whose radius is at most this, in metres."
 msgstr ""
 
@@ -17704,7 +17704,7 @@ msgstr ""
 msgid "The track ends at {at} without a buffer stop"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:242
+#: client/addons/coypu_alignment/derived_track_section.gd:246
 msgid "The track has no curves."
 msgstr ""
 
@@ -17944,7 +17944,7 @@ msgstr ""
 msgid "The whole variant with its surroundings, or what lies beside a stretch of one alignment of the variant shown."
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:259
+#: client/addons/coypu_alignment/derived_track_section.gd:264
 msgid "The widening added to the spacing in those curves, in metres."
 msgstr ""
 
@@ -19166,7 +19166,7 @@ msgstr ""
 msgid "Usual for the vehicle"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:237
+#: client/addons/coypu_alignment/design_inspector_section.gd:244
 msgid "VPI %d"
 msgstr ""
 
@@ -19298,7 +19298,7 @@ msgstr ""
 msgid "Vertical profile is idealised in this dataset"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:242
+#: client/addons/coypu_alignment/design_inspector_section.gd:249
 msgid "Vertical radius"
 msgstr ""
 
@@ -19736,7 +19736,7 @@ msgstr ""
 msgid "Widened here by"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:217
+#: client/addons/coypu_alignment/derived_track_section.gd:221
 msgid "Widening in curves"
 msgstr ""
 
@@ -20372,7 +20372,7 @@ msgstr ""
 msgid "dwell s"
 msgstr ""
 
-#: client/addons/coypu_alignment/derived_track_section.gd:258
+#: client/addons/coypu_alignment/derived_track_section.gd:263
 msgid "e"
 msgstr ""
 
@@ -22484,7 +22484,7 @@ msgctxt "track category"
 msgid "None"
 msgstr ""
 
-#: client/addons/coypu_alignment/design_inspector_section.gd:336
+#: client/addons/coypu_alignment/design_inspector_section.gd:343
 msgctxt "transition"
 msgid "None"
 msgstr ""
