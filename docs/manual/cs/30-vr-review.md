@@ -181,11 +181,13 @@ otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otev�
 vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
 **K zápěstí** ho vrátí. Má pět stránek:
 
-- **Místa**: režimy **Kabina**, **Čelo**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
-  podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
-  místa se na něj přenesete. **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například
-  13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
-  vedle koleje, u stolu se posune model.
+- **Místo**: pás trati s oblouky, zastávkami a vlakem, režimy **Kabina**, **Čelo**, **Chůze** a **Stůl** a přehrávání
+  jízdy. Namiřte na pás, stiskněte spoušť a případně táhněte: nahoře vidíte staničení a zastávky, mezi kterými místo
+  leží. U zastávky se vybere přímo ona. **Jít sem** vás na vybrané místo přenese. V kabině se na něj přesune vlak, při
+  chůzi se ocitnete vedle koleje, u stolu se posune model. **Seznam míst** nabízí začátek trasy, zastávky, mosty
+  a jiné stavební objekty a kolejové konstrukce podle staničení; stisknutím místa se na něj přenesete.
+  **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například 13,45, a potvrdíte ho tlačítkem
+  **Přejít**.
 - **Mapa**: [mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) jako na ploše počítače. Namiřte na místo na mapě a stiskněte
   spoušť: při chůzi se ocitnete vedle koleje nebo na terénu, v kabině popojede vlak po své koleji a u stolu se posune
   model. Když v kabině namíříte mimo kolej vlaku, budete na tom místě stát. Tlačítka na mapě ji přibližují a
@@ -200,7 +202,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 **Vycentrovat** a **Opustit VR** jsou dole na každé stránce. Šedé tlačítko použít nelze; když na něj namíříte
 paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízdu se soupravou načtenou na ploše počítače.
 
-![Stránka Místa na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
+![Stránka Místo na panelu: pás trati s vybraným místem, režimy a přehrávání](../img/30-vr-panel.png)
 
 ![Stránka Mapa na panelu: mapa s vlakem a směrem pohledu a vedle ní údaje o trati](../img/30-vr-map.png)
 

@@ -5,7 +5,8 @@ extends Control
 ## numbers through [Fmt].
 ##
 ## Pages, one at a time, under a row of tabs:
-## - **Go**: Cab, Walk and Table; the playback; and the places of the line ([XrPlaces]), six at a time. Chainage opens the number pad;
+## - **Place** (T-355): the strip along the line ([XrLineStrip]) that the ray chooses a place on, Go here, the ways to see it, and the
+##   playback. Two more pages are reached from it: the list of the places ([XrPlaces]), five at a time, and the number pad;
 ## - **Map** (T-328): the map and the live figures ([XrMapPage]), with a page for which figures show;
 ## - **Tools**: Measure and its result, Markup (T-239), and the scale of the model on the table;
 ## - **Look**: the comfort and the reading choices ([constant CHOICES]), and the last second's frame times;
@@ -48,16 +49,19 @@ const FRONT := &"front"
 const WALK := &"walk"
 const TABLE := &"table"
 const GO := &"go"
+const PLACES := &"places"
 const KEYPAD := &"keypad"
 const TOOLS := &"tools"
 const LOOK := &"look"
 const HELP := &"help"
 const MAP := &"map"
 const FIGURES := &"figures"  # the choice of the map's figures, reached from the map
+## A page without a tab: the page that opens it, and the button that does.
+const OPENED_BY := {PLACES: [GO, "PlacesList"], KEYPAD: [GO, "Chainage"], FIGURES: [MAP, "MapChoose"]}
 const TABS: Array[StringName] = [GO, MAP, TOOLS, LOOK, HELP]
 ## The longest chainage the pad takes, in characters.
 const ENTRY_MAX := 8
-const PLACES_SHOWN := 6
+const PLACES_SHOWN := 5
 ## The choices of Look and of the welcome: each button shows its value and goes to the next one.
 const TURN := &"turn"
 const VIGNETTE := &"vignette"
@@ -72,11 +76,21 @@ const EDGE := &"edge"
 const CHOICES: Array[StringName] = [TURN, VIGNETTE, HAND, POSTURE, TEXT_SIZE, LABELS]
 const VIEW_CHOICES: Array[StringName] = [DISTANCE, CLOSEST, EDGE]
 const SCALES_IN_ROW := 5
+## A place this near to a stop is at the stop.
+const AT_STOP_M := 50.0
 
 var _entry := ""
 var _buttons := {}  # node name -> Button
 var _pages := {}  # page -> its Control
 var _page := GO
+var _strip := XrLineStrip.new()
+var _stops: Array[Dictionary] = []
+var _chosen := NAN  # the place the user pointed at, until the ride takes them there
+var _train := NAN
+var _place_text: Label
+var _place_name: Label
+var _train_text: Label
+var _status_sign: TextureRect
 var _header: HBoxContainer
 var _footer: HBoxContainer
 var _rate: Label
@@ -120,6 +134,7 @@ func _init() -> void:
 	_build_header()
 	_build_footer()
 	_build_go()
+	_build_places()
 	_build_keypad()
 	_map_page.build(self)
 	_add_page(MAP, "MapPage").add_child(_map_page)
@@ -177,7 +192,7 @@ func show_page(wanted: StringName) -> void:
 	for key: StringName in _pages:
 		(_pages[key] as Control).visible = key == wanted
 	for tab in TABS:
-		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or tab == GO and wanted == KEYPAD or tab == MAP and wanted == FIGURES)
+		XrPanelStyle.mark(_buttons["Tab" + String(tab).capitalize()], tab == wanted or OPENED_BY.has(wanted) and OPENED_BY[wanted][0] == tab)
 
 
 ## Shows the page that holds the button `button_name`, as a user who looks for it would.
@@ -187,13 +202,16 @@ func reveal(button_name: String) -> void:
 			show_page(key)
 
 
-## Rings the way to the button `button_name` (T-325): the button itself where its page shows, else the tab of its page; "" for none.
+## Rings the way to the button `button_name` (T-325): the button itself where its page shows, else what
+## opens its page; "" for none.
 func set_hint(button_name: String) -> void:
 	var target: Button = _buttons.get(button_name)
 	if target != null and not target.is_visible_in_tree():
 		for key: StringName in _pages:
 			if (_pages[key] as Control).is_ancestor_of(target):
-				target = _buttons["Tab" + String(key).capitalize()]
+				var from: StringName = OPENED_BY[key][0] if OPENED_BY.has(key) else key
+				target = _buttons[OPENED_BY[key][1]] if OPENED_BY.has(key) and _page == from else _buttons["Tab" + String(from).capitalize()]
+				break
 	_hint.visible = target != null
 	var parent: Control = target if target != null else self
 	if _hint.get_parent() == parent:
@@ -348,7 +366,7 @@ func entry() -> String:
 	return _entry
 
 
-## The places of Go, each as [method XrPlaces.gather] gives it. The list starts at its first page when it changes.
+## The places of the list, each as [method XrPlaces.gather] gives it. The list starts at its first page when it changes.
 func set_places(places: Array[Dictionary]) -> void:
 	if places == _places and not places.is_empty():
 		return
@@ -430,6 +448,78 @@ static func mode_title(mode: XrRig.Mode) -> String:
 	return TranslationServer.translate("Before you choose where to go")
 
 
+## Shows the line from `start_m` to `end_m` on the strip, with its `curves` and the stops among the places; nothing where they are equal.
+func set_line(start_m: float, end_m: float, curves: PackedVector2Array, places: Array[Dictionary]) -> void:
+	_stops = places.filter(func(place: Dictionary) -> bool: return bool(place.get("stop", false)))
+	if is_nan(_chosen) or _chosen < start_m or _chosen > end_m:
+		_chosen = NAN
+	_strip.set_line(start_m, end_m, curves, _stops)
+	_strip.visible = _strip.has_line()
+	_show_place()
+
+
+## Where the run's train is and how fast it goes: NAN without one.
+func set_train(station_m: float, speed_ms: float) -> void:
+	_train = station_m
+	var text := "" if is_nan(station_m) else tr("Train: %s km/h, %s") % [Fmt.count(roundi(maxf(speed_ms, 0.0) * 3.6)), Fmt.station(station_m)]
+	if _train_text.text != text:
+		_train_text.text = text
+	_show_place()
+
+
+## The place shown: the one the user chose, else the train's; NAN for none.
+func place_shown() -> float:
+	return _train if is_nan(_chosen) else _chosen
+
+
+func strip() -> XrLineStrip:
+	return _strip
+
+
+## What the page says of the place shown: its chainage, and the stop there or the two it is between.
+func place_texts() -> PackedStringArray:
+	return PackedStringArray([_place_text.text, _place_name.text])
+
+
+func _show_place() -> void:
+	var at := place_shown()
+	_strip.set_marks(at, _train)
+	var text := tr("km %s") % "–" if is_nan(at) else Fmt.station(at)
+	if _place_text.text != text:
+		_place_text.text = text
+	var about := tr("Point at the line to choose a place.") if is_nan(at) and _strip.has_line() else _about(at)
+	if _place_name.text != about:
+		_place_name.text = about
+	_enable(_buttons["GoHere"], not is_nan(at), tr("Choose a place on the line first."))
+
+
+## The stop at `station_m`, or the two stops it is between; "" past the last one.
+func _about(station_m: float) -> String:
+	var before := ""
+	for stop: Dictionary in _stops:
+		var away := float(stop["station_m"]) - station_m
+		if absf(away) <= AT_STOP_M:
+			return String(stop["name"])
+		if away > 0.0:
+			return tr("%s – %s") % [before, stop["name"]] if not before.is_empty() else ""
+		before = String(stop["name"])
+	return ""
+
+
+func _choose(station_m: float) -> void:
+	_chosen = station_m
+	_show_place()
+
+
+func _go_here() -> void:
+	var at := place_shown()
+	if is_nan(at):
+		return
+	if _viewpoint in [CAB, FRONT]:
+		_chosen = NAN  # the train goes there with the user, and the handle stays with it
+	station_entered.emit(at)
+
+
 # --- building -----------------------------------------------------------------------------------------------------------------------
 
 ## A row of controls. The pages of the guide build with these four too.
@@ -502,16 +592,18 @@ static func column_of(page: Control, page_name: String, top_px: float, bottom_px
 
 func _build_header() -> void:
 	_header = _bar("Header", Control.PRESET_TOP_WIDE)
-	var captions := {GO: tr("Go", "the panel's page of places"), MAP: tr("Map"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
+	var captions := {GO: tr("Place", "the panel's page of a place on the line"), MAP: tr("Map"), TOOLS: tr("Tools"), LOOK: tr("Settings"), HELP: tr("Help")}
 	for tab in TABS:
 		_narrow(button_in(_header, "Tab" + String(tab).capitalize(), captions[tab], show_page.bind(tab)))
-	_narrow(button_in(_header, "Place", tr("Put it here"), place_pressed.emit))
+	_narrow(button_in(_header, "Place", tr("Put it here"), place_pressed.emit), [tr("To the wrist")])
 
 
-## A button of the full header: smaller text, and room by the length of its caption (T-328).
-static func _narrow(button: Button) -> void:
-	button.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
-	button.custom_minimum_size.x = 104.0
+## A button of the full header: room by the length of its caption (T-328).
+static func _narrow(button: Button, captions: Array = []) -> void:
+	var wide := 0.0
+	for caption: String in captions + [button.text]:
+		wide = maxf(wide, CoypuLook.font().get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, XrPanelStyle.FONT_PX).x)
+	button.custom_minimum_size.x = maxf(ceilf(wide) + 18.0, 104.0)
 	button.size_flags_stretch_ratio = button.text.length() + 3.0
 
 
@@ -519,6 +611,15 @@ func _build_footer() -> void:
 	_footer = _bar("Footer", Control.PRESET_BOTTOM_WIDE)
 	button_in(_footer, "Recentre", tr("Recentre"), recentre_pressed.emit, Vector2(210, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
 	button_in(_footer, "LeaveVr", tr("Leave VR"), leave_pressed.emit, Vector2(210, XrPanelStyle.BUTTON_PX.y)).size_flags_horizontal = 0
+	_status_sign = TextureRect.new()
+	_status_sign.name = "StatusSign"
+	_status_sign.texture = CoypuLook.sign_of(&"warning")
+	_status_sign.modulate = XrPanelStyle.WARNING
+	_status_sign.custom_minimum_size = Vector2.ONE * XrPanelStyle.FONT_PX
+	_status_sign.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_status_sign.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_status_sign.visible = false
+	_footer.add_child(_status_sign)
 	_status = note_in(_footer, "Status")
 	_status.max_lines_visible = 2
 	_status.custom_minimum_size = Vector2(0, XrPanelStyle.BUTTON_PX.y)
@@ -548,6 +649,28 @@ func _add_page(key: StringName, page_name: String) -> VBoxContainer:
 
 func _build_go() -> void:
 	var rows := _add_page(GO, "GoPage")
+	var place := strip_in(rows, "PlaceRow")
+	place.add_theme_constant_override(&"separation", 2 * XrPanelStyle.GAP_PX)
+	_place_text = label_in(place, "PlaceText")
+	_place_text.add_theme_font_size_override(&"font_size", XrPanelStyle.TITLE_PX)
+	_place_text.add_theme_font_override(&"font", CoypuLook.font(true))
+	for note_name: String in ["PlaceName", "TrainText"]:
+		var note := label_in(place, note_name)
+		note.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
+		note.add_theme_color_override(&"font_color", XrPanelStyle.DIM)
+	_place_name = place.get_node(^"PlaceName")
+	_place_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_place_name.clip_text = true
+	_place_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_train_text = place.get_node(^"TrainText")
+	_strip.name = "Strip"
+	_strip.visible = false
+	_strip.chosen.connect(_choose)
+	rows.add_child(_strip)
+	var going := strip_in(rows, "Going")
+	XrPanelStyle.main(button_in(going, "GoHere", tr("Go here"), _go_here))
+	button_in(going, "PlacesList", tr("List of places"), show_page.bind(PLACES))
+	button_in(going, "Chainage", tr("Chainage…"), show_page.bind(KEYPAD))
 	var views := strip_in(rows, "Viewpoints")
 	button_in(views, "Cab", tr("Cab"), viewpoint_pressed.emit.bind(CAB))
 	button_in(views, "Front", tr("In front"), viewpoint_pressed.emit.bind(FRONT))
@@ -560,7 +683,10 @@ func _build_go() -> void:
 	_rate.custom_minimum_size = Vector2(110, 0)
 	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button_in(transport, "Faster", "+", faster_pressed.emit)
-	button_in(transport, "Chainage", tr("Chainage…"), show_page.bind(KEYPAD), Vector2(240, XrPanelStyle.BUTTON_PX.y))
+
+
+func _build_places() -> void:
+	var rows := _add_page(PLACES, "PlacesPage")
 	var heading := strip_in(rows, "PlacesHeading")
 	_places_count = label_in(heading, "PlacesCount")
 	_places_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -568,14 +694,11 @@ func _build_go() -> void:
 		button_in(heading, turn[0], turn[1], _turn_places.bind(turn[2])).size_flags_horizontal = 0
 	var grid := GridContainer.new()
 	grid.name = "Places"
-	grid.columns = 2
-	grid.add_theme_constant_override(&"h_separation", XrPanelStyle.GAP_PX)
 	grid.add_theme_constant_override(&"v_separation", XrPanelStyle.GAP_PX)
 	rows.add_child(grid)
 	for index in PLACES_SHOWN:
-		var place := button_in(grid, "Place%d" % index, "", _go_to_place.bind(index), Vector2(480, XrPanelStyle.BUTTON_PX.y))
+		var place := button_in(grid, "Place%d" % index, "", _go_to_place.bind(index))
 		place.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		place.add_theme_font_size_override(&"font_size", XrPanelStyle.NOTE_PX)
 
 
 func _build_keypad() -> void:
@@ -740,4 +863,5 @@ func _show_status() -> void:
 	var text := _reason if not _reason.is_empty() else _status_kept
 	if _status.text != text:
 		_status.text = text
+	_status_sign.visible = not text.is_empty()
 	_guide_pages.set_status(text)

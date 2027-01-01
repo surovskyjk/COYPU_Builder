@@ -179,10 +179,12 @@ press **Y** to open it and keep it open. **Y** closes a panel you see, however y
 on it show through walls and hills. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
 are free; **To the wrist** takes it back. It has five pages:
 
-- **Go**: **Cab**, **In front**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
-  there: the start, the stops, the bridges and other structures, and the junctions, in the order of their
-  chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
-  there; in the walk you stand beside the track; at the table the model does.
+- **Place**: the line as a strip with its curves, its stops and the train, then **Cab**, **In front**, **Walk** and
+  **Table**, and the run's playback. Point at the strip, pull the trigger, and drag if you like: above it you read the
+  chainage and the stops the place is between. Near a stop the stop itself is taken. **Go here** takes you to
+  the place. In the cab the train moves there; in the walk you stand beside the track; at the table the model moves.
+  **List of places** has the start, the stops, the bridges and other structures, and the junctions, in the order of
+  their chainage, and a press takes you there. **Chainage…** opens a number pad for any other place, such as 13.45.
 - **Map**: the [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) of the desktop. Point at a place on the
   map and pull the trigger to go there: on foot you stand beside the track or on the ground, in the cab the train
   moves along its track, and at the table the model does. In the cab, a place off the train's track puts you there on
@@ -197,7 +199,7 @@ are free; **To the wrist** takes it back. It has five pages:
 **Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
 **Cab** and **In front** need a run with a trainset, loaded on the desktop.
 
-![The panel's Go page: cab, walk and table, the places of the line, and playback](../img/30-vr-panel.png)
+![The panel's Place page: the strip of the line with the place chosen, the modes, and playback](../img/30-vr-panel.png)
 
 ![The panel's Map page: the map with the train and the direction of view, and the live figures beside it](../img/30-vr-map.png)
 

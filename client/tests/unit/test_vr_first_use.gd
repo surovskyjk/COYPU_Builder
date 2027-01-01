@@ -641,7 +641,7 @@ func test_every_text_fits_its_place(locale: String, test_parameters := [["en"], 
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_assert_rows_fit(ui.find_child("HelpPage", true, false), "Help %d %s" % [mode, tool])
-	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
+	for page: Array in [[XrPanelUi.GO, "GoPage"], [XrPanelUi.PLACES, "PlacesPage"], [XrPanelUi.KEYPAD, "KeypadPage"], [XrPanelUi.TOOLS, "ToolsPage"], [XrPanelUi.LOOK, "LookPage"],
 			[XrPanelUi.MAP, "MapPage"], [XrPanelUi.FIGURES, "FiguresPage"]]:
 		ui.show_page(page[0])
 		await get_tree().process_frame

@@ -409,10 +409,14 @@ func _draw_curves(plot: Rect2, zero_y: float) -> void:
 	if _curves.size() < 2:
 		return
 	var high := plot.size.y * CURVES_SHARE * 0.5 - LINE_PX
-	var fill := _colour("curve")
 	var points := PackedVector2Array()
 	for point: Vector2 in _curves:
 		points.append(Vector2(x_for_station(point.x), zero_y - point.y * high))
+	paint_curves(self, points, zero_y, _colour("curve"), ink, LINE_PX)
+
+
+## Paints the curvature `points` on `item`, filled to the line at `zero_y`. The strip of the panel in VR paints with it too.
+static func paint_curves(item: CanvasItem, points: PackedVector2Array, zero_y: float, fill: Color, ink: Color, line_px: float) -> void:
 	for k in points.size() - 1:
 		var a := points[k]
 		var b := points[k + 1]
@@ -420,18 +424,18 @@ func _draw_curves(plot: Rect2, zero_y: float) -> void:
 			continue
 		if (a.y - zero_y) * (b.y - zero_y) < 0.0:  # an S curve crosses the line here: two triangles
 			var cross := Vector2(a.x + (b.x - a.x) * (a.y - zero_y) / (a.y - b.y), zero_y)
-			_fill(PackedVector2Array([Vector2(a.x, zero_y), a, cross]), fill)
-			_fill(PackedVector2Array([cross, b, Vector2(b.x, zero_y)]), fill)
+			_fill(item, PackedVector2Array([Vector2(a.x, zero_y), a, cross]), fill)
+			_fill(item, PackedVector2Array([cross, b, Vector2(b.x, zero_y)]), fill)
 		else:
-			_fill(PackedVector2Array([Vector2(a.x, zero_y), a, b, Vector2(b.x, zero_y)]), fill)
-	draw_polyline(points, ink, LINE_PX, true)
+			_fill(item, PackedVector2Array([Vector2(a.x, zero_y), a, b, Vector2(b.x, zero_y)]), fill)
+	item.draw_polyline(points, ink, line_px, true)
 
 
-func _fill(corners: PackedVector2Array, colour: Color) -> void:
+static func _fill(item: CanvasItem, corners: PackedVector2Array, colour: Color) -> void:
 	var colours := PackedColorArray()
 	colours.resize(corners.size())
 	colours.fill(colour)
-	draw_primitive(corners, colours, PackedVector2Array())
+	item.draw_primitive(corners, colours, PackedVector2Array())
 
 
 func _draw_speed(plot: Rect2) -> void:
@@ -467,19 +471,28 @@ func names() -> Array[Dictionary]:
 			wanted.append({"text": text, "at": stop_x(i)})
 	if wanted.size() < 2:
 		wanted = [{"text": Fmt.station(_start_m), "at": x_for_station(_start_m)}, {"text": Fmt.station(_end_m), "at": x_for_station(_end_m)}]
-	wanted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	var plot := plot_rect()
+	return placed_names(wanted, font, CoypuTokens.SIZE_LABEL, plot.position.x, plot.end.x, NAME_GAP_PX)
+
+
+## The `wanted` names, each `{text, at}`, that fit between `left` and `right` at their columns: `{text, at, x, width}`, from the left.
+static func placed_names(wanted: Array[Dictionary], font: Font, font_size: int, left: float, right: float, gap: float) -> Array[Dictionary]:
+	if wanted.is_empty():
+		return []
+	wanted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["at"]) < float(b["at"]))
 	for entry: Dictionary in wanted:
-		var width := font.get_string_size(String(entry["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, CoypuTokens.SIZE_LABEL).x
+		var width := font.get_string_size(String(entry["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		entry["width"] = width
-		entry["x"] = clampf(float(entry["at"]) - width * 0.5, plot.position.x, maxf(plot.end.x - width, plot.position.x))
-	var order: Array[Dictionary] = [wanted[0], wanted[wanted.size() - 1]]
+		entry["x"] = clampf(float(entry["at"]) - width * 0.5, left, maxf(right - width, left))
+	var order: Array[Dictionary] = [wanted[0]]
+	if wanted.size() > 1:
+		order.append(wanted[wanted.size() - 1])
 	order.append_array(wanted.slice(1, wanted.size() - 1))
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in order:
 		var free := out.all(func(other: Dictionary) -> bool:
-			return float(entry["x"]) >= float(other["x"]) + float(other["width"]) + NAME_GAP_PX \
-				or float(other["x"]) >= float(entry["x"]) + float(entry["width"]) + NAME_GAP_PX)
+			return float(entry["x"]) >= float(other["x"]) + float(other["width"]) + gap \
+				or float(other["x"]) >= float(entry["x"]) + float(entry["width"]) + gap)
 		if free:
 			out.append(entry)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["x"]) < float(b["x"]))

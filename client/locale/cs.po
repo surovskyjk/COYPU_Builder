@@ -3063,6 +3063,9 @@ msgstr "Vyberte vzhled"
 msgid "Choose a model to import"
 msgstr "Zvolte model k importu"
 
+msgid "Choose a place on the line first."
+msgstr "Nejdřív vyberte místo na trati."
+
 msgid "Choose a plan"
 msgstr "Zvolte plán"
 
@@ -5592,6 +5595,9 @@ msgstr "Svit"
 msgid "Go"
 msgstr "Přejít"
 
+msgid "Go here"
+msgstr "Jít sem"
+
 msgid "Go on when the headset shows the PC's room or menu, not its own."
 msgstr "Pokračujte, až brýle ukážou prostředí nebo nabídku z počítače, ne svou vlastní."
 
@@ -6974,6 +6980,9 @@ msgstr "Připojené soubory mimo něj: %s."
 
 msgid "Link…"
 msgstr "Připojit odkazem…"
+
+msgid "List of places"
+msgstr "Seznam míst"
 
 msgid "List the cable routes and the cables, with their lengths and what the checks find."
 msgstr "Vypíše kabelové trasy a kabely s délkami a s tím, co našly kontroly."
@@ -9164,6 +9173,9 @@ msgstr "Ukažte na místo a stiskněte spoušť pro bod A."
 
 msgid "Point at the framed object and pull the trigger."
 msgstr "Namiřte na orámovaný objekt a stiskněte spoušť."
+
+msgid "Point at the line to choose a place."
+msgstr "Ukažte na trať a vyberte místo."
 
 msgid "Point at the ring on the ground and pull the trigger."
 msgstr "Namiřte na kroužek na zemi a stiskněte spoušť."
@@ -14112,6 +14124,9 @@ msgstr "Vlak, opakování a přejezdy"
 msgid "Train: %s"
 msgstr "Vlak: %s"
 
+msgid "Train: %s km/h, %s"
+msgstr "Vlak: %s km/h, %s"
+
 msgid "Trains"
 msgstr "Vlaky"
 
@@ -16920,9 +16935,9 @@ msgctxt "the level of the upper end"
 msgid "From [m]"
 msgstr "Od [m]"
 
-msgctxt "the panel's page of places"
-msgid "Go"
-msgstr "Místa"
+msgctxt "the panel's page of a place on the line"
+msgid "Place"
+msgstr "Místo"
 
 msgctxt "the part of a ballast bed under one of two tracks, and the whole"
 msgid "Half of the common bed, %s of %s m²"
