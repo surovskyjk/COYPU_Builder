@@ -380,7 +380,7 @@ excepted; **Close** closes the window.
 | **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
-| **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
+| **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). A typed distance counts when you press **Enter** or leave the field. | **Far** |
 | **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
 | **Diagnostics limits** | **Max cant [mm]**, **Min radius [m]** and **Max gradient [‰]** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
 
@@ -411,7 +411,7 @@ time are the project's own: they are kept in it and can be undone.
 The drawing distance says how far the land, the track and the objects are drawn. At its end the land fades into haze,
 which has the colour of the horizon, so there is no hard edge. In the 3D view the distance counts from the point you
 look at, however far out you zoom; in the cab and in the walk it counts from your eyes. The camera beside the track
-(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole.
+(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole. The default is **Far** everywhere.
 
 A shorter distance loads less land, needs less memory and draws faster; if the view or the headset stutters, try
 **Medium** or **Near** first. Cables, names, trees and buildings, which end sooner than the land, follow the setting.

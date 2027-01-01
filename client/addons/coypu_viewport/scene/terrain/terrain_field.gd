@@ -877,7 +877,7 @@ func _free_beyond_reach() -> void:
 	var centre := Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position))
 	for key: Vector3i in _tiles.keys():
 		var tile: TerrainTile = _tiles[key]
-		if int(_last_used.get(key, -1)) == _frame or TerrainLod.distance_to_tile(centre, tile.edge_m, tile.tile_origin()) <= DrawDistance.reach() * DrawDistance.KEEP:
+		if int(_last_used.get(key, -1)) == _frame or TerrainLod.distance_to_tile(centre, tile.edge_m, tile.tile_origin()) <= DrawDistance.keep():
 			continue
 		tile.queue_free()
 		_tiles.erase(key)
@@ -896,7 +896,7 @@ func _free_all_tiles() -> void:
 
 
 ## Shows the tiles [method TerrainLod.shown_tiles] gives: the selected ones, and one tile over or below for what is still on its way, never
-## two levels in one place (F444).
+## two levels in one place (F444). A tile that is only kept, beyond the drawing distance, does not show, so the cache's limit may free it.
 func _apply_visibility() -> void:
 	_visibility_dirty = false
 	_sources_dirty = true
@@ -909,8 +909,11 @@ func _apply_visibility() -> void:
 			if _tiles.has(key) and not _draped(key) and _imagery_listed(key) and not _imagery_failed.has(key):
 				undraped[key] = true
 	var shown := TerrainLod.shown_tiles(_selected, attached, _failed, undraped, _lists)
+	var centre := Origin.render_to_base_vector(DrawDistance.centre(_camera.global_position)) if _camera != null and is_instance_valid(_camera) else Vector3.ZERO
+	var reach := DrawDistance.reach() if _camera != null and is_instance_valid(_camera) else INF
 	for key: Vector3i in _tiles:
-		(_tiles[key] as TerrainTile).visible = shown.has(key)
+		var tile: TerrainTile = _tiles[key]
+		tile.visible = shown.has(key) and (_selected.has(key) or TerrainLod.distance_to_tile(centre, tile.edge_m, tile.tile_origin()) <= reach)
 
 
 func _draped(key: Vector3i) -> bool:

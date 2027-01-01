@@ -87,7 +87,7 @@ catalogue, ADR 0025 and ADR 0026, `docs/xr/headset_sessions.md`, and the tests o
 - `DrawDistance.MODES = [&"view", &"cab", &"walk", &"table"]`: the 3D view on the PC, the cab (PC and VR), the walk (the wayside camera on
   the PC and Walk in VR; VR before a mode is chosen counts as it), and the table.
 - `PRESETS = {near: 1500, medium: 5000, far: 20000}` metres; any whole number from 500 to 20 000 can be typed.
-  Defaults: view 20 000, cab 5 000, walk 5 000, table 20 000. Kept as `[view] draw_distance_<mode>`.
+  Default: 20 000 in every mode (changed on 2026-12-27, see As built). Kept as `[view] draw_distance_<mode>`.
 - The distance is measured from the eye. The orbit camera adds its distance to what it looks at, so that zooming out never empties the
   view. The table measures it from the middle of the table: the model ends there in a circle when the circle is smaller than the table.
 - `DrawDistance.limit(own_m)` is the limit of a thing that has one of its own (cables, labels, trees, buildings): `own_m` times the cube root
@@ -137,3 +137,27 @@ checklist in `docs/xr/headset_sessions.md`, which only a user with a headset can
 
 The comparison above with any change of mind, the decisions taken, the measurements for near, medium and far, what was seen in pictures and
 what nobody has seen yet, the proposed roadmap rows, and the findings from F590 on.
+
+## As built
+
+Repairs of 2026-12-27, after the review.
+
+- **Every default is the full 20 km**, so whoever chooses nothing sees as far as before this task, in the cab and beside the track too.
+- **The cut changes nothing that is drawn elsewhere.** Every material, a `ShaderMaterial` too, gets a twin that the renderer draws on the
+  world's own instances; no shared material or mesh is written. The renderer has no surface material for a `MultiMesh`, so one whose mesh has
+  several surfaces draws a copy of that mesh while the table is in use. A twin takes its material's values at a change of the look, the
+  layers or the render origin at once, and else within a pass of the sweep.
+- **Finding F594**: thumbnails made at the table could be cut and saved. Their folder is now `library_thumbnails_3`, so all are made anew.
+- **A text** that comes back over the table with its tile is judged by its own anchor in the same frame.
+- **The work per frame.** Parts are judged in blocks, so only those at the edge are looked at one by one. The sweep ends after 0.2 ms. Of more
+  than 128 parts that show, 128 a frame are watched for another mesh or material; all are after a change of the look or the layers. Measured on
+  the PC with 1 500 parts, the model moving, other work running: median 0.9 to 1.3 ms at 1:500 and 0.9 to 1.4 ms at 1:5 000, where all show; before
+  3.0 and 9.4 ms. The test had not moved the model.
+- **The limits of the parts** count from the place the 3D view looks at, up to each part's own limit: at Near and Medium the track stays as far
+  out as at Far, which is 3 km from the eye, as before this task. The way to that place counts in steps of a quarter.
+- **What is loaded stays** at the table within the user's distance, or 0.6 m of the room beyond the edge where that is more; nearer, the caches'
+  own limits free it. A pan of 30 cm there and back at 1:500 on the test's terrain asked for 6 tiles at the start and 2 again on the way back
+  before, and for none again now. A tile that is only kept does not show.
+- **A typed distance** counts on Enter and on leaving the field. One outside the range becomes the nearest in it, and the field shows it.
+- **The horizon's dip** is meant: the haze has the horizon's colour, which must reach down to where the land ends. Its step was rounded up, so
+  the least dip was 2.9 degrees; it is now the nearest step of 0.02, and none for an eye lower than 0.01 of the reach (200 m at Far).
