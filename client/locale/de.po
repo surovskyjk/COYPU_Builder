@@ -13116,8 +13116,8 @@ msgstr "Die Serveradresse ist länger als %s Zeichen."
 msgid "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
 msgstr "Die Serveradresse muss https sein, oder http auf 127.0.0.1 für Tests und eigene Server."
 
-msgid "The service's colour in the diagram"
-msgstr "Die Farbe der Fahrt im Diagramm"
+msgid "The service's colour in the diagram. The first two colours follow the look of the app."
+msgstr "Farbe der Fahrt im Diagramm. Die ersten beiden Farben folgen dem Aussehen der App."
 
 msgid "The sheet could not be made."
 msgstr "Das Blatt ließ sich nicht erstellen."
@@ -13839,6 +13839,9 @@ msgstr "Holz"
 
 msgid "Time"
 msgstr "Zeit"
+
+msgid "Time [h:min:s]"
+msgstr "Zeit [h:min:s]"
 
 msgid "Time [min:s]"
 msgstr "Zeit [min:s]"

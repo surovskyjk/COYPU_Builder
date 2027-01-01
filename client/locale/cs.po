@@ -13206,8 +13206,8 @@ msgstr "Adresa serveru je delší než %s znaků."
 msgid "The server address must be https, or http on 127.0.0.1 for tests and self-hosting."
 msgstr "Adresa serveru musí být https, nebo http na 127.0.0.1 pro testy a vlastní server."
 
-msgid "The service's colour in the diagram"
-msgstr "Barva spoje v diagramu"
+msgid "The service's colour in the diagram. The first two colours follow the look of the app."
+msgstr "Barva spoje v diagramu. První dvě barvy se řídí vzhledem aplikace."
 
 msgid "The sheet could not be made."
 msgstr "List se nepodařilo vytvořit."
@@ -13925,6 +13925,9 @@ msgstr "Dřevo"
 
 msgid "Time"
 msgstr "Čas"
+
+msgid "Time [h:min:s]"
+msgstr "Čas [h:min:s]"
 
 msgid "Time [min:s]"
 msgstr "Čas [min:s]"

@@ -734,7 +734,7 @@ msgid_plural "%s pictures were not PNG files of at most 15 MiB and were left out
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:286
+#: client/addons/coypu_trains/run_plans_panel.gd:292
 msgid "%s place to look at"
 msgid_plural "%s places to look at"
 msgstr[0] ""
@@ -1710,11 +1710,11 @@ msgstr ""
 msgid "A picture of {width} × {height} pixels is too large for this graphics card. Choose a smaller size or no supersampling."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:217
+#: client/addons/coypu_trains/run_plans_panel.gd:219
 msgid "A plan runs several trains at once. Import or compute a run first."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:216
+#: client/addons/coypu_trains/run_plans_panel.gd:218
 msgid "A plan runs several trains at once. Make one from the project's runs."
 msgstr ""
 
@@ -3850,11 +3850,11 @@ msgstr ""
 msgid "Choose a model to import"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:209
+#: client/addons/coypu_trains/run_plans_panel.gd:211
 msgid "Choose a plan"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:219
+#: client/addons/coypu_trains/run_plans_panel.gd:221
 msgid "Choose a plan to see its trains here."
 msgstr ""
 
@@ -5200,7 +5200,7 @@ msgstr ""
 msgid "Delete the markups the tour made (%s)"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:179
+#: client/addons/coypu_trains/run_plans_panel.gd:181
 msgid "Delete the plan"
 msgstr ""
 
@@ -5532,7 +5532,7 @@ msgstr ""
 msgid "Distance %s, horizontal %s, height %s"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:171
+#: client/addons/coypu_trains/run_plans_panel.gd:173
 msgid "Distance across and time down, as in a printed timetable"
 msgstr ""
 
@@ -6040,7 +6040,7 @@ msgstr ""
 msgid "Edit the whole section file: its components, links and daylight rules."
 msgstr ""
 
-#: client/addons/coypu_library/materials_page.gd:62 client/addons/coypu_systems/rule_inspector_section.gd:82 client/addons/coypu_trains/run_plans_panel.gd:81
+#: client/addons/coypu_library/materials_page.gd:62 client/addons/coypu_systems/rule_inspector_section.gd:82 client/addons/coypu_trains/run_plans_panel.gd:82
 msgid "Edit…"
 msgstr ""
 
@@ -6848,7 +6848,7 @@ msgstr ""
 msgid "Foliage"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:98
+#: client/addons/coypu_trains/run_plans_panel.gd:99
 msgid "Followed train"
 msgstr ""
 
@@ -9260,7 +9260,7 @@ msgstr ""
 msgid "Make a plan"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:62 client/addons/coypu_trains/run_plans_panel.gd:165
+#: client/addons/coypu_trains/run_plans_panel.gd:63 client/addons/coypu_trains/run_plans_panel.gd:167
 msgid "Make a plan…"
 msgstr ""
 
@@ -9788,7 +9788,7 @@ msgstr ""
 msgid "More"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:86
+#: client/addons/coypu_trains/run_plans_panel.gd:87
 msgid "More commands of the plan"
 msgstr ""
 
@@ -10732,7 +10732,7 @@ msgstr ""
 msgid "Nothing of this data lies inside the clip — widen the clip or choose none"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:285
+#: client/addons/coypu_trains/run_plans_panel.gd:291
 msgid "Nothing to mark: no trains meet on one track, and none follows too closely."
 msgstr ""
 
@@ -13794,7 +13794,7 @@ msgstr ""
 msgid "Several trains"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:63
+#: client/addons/coypu_trains/run_plans_panel.gd:64
 msgid "Several trains from the project's runs"
 msgstr ""
 
@@ -13914,7 +13914,7 @@ msgstr ""
 msgid "Show again"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:309
+#: client/addons/coypu_trains/run_plans_panel.gd:315
 msgid "Show all (%s)"
 msgstr ""
 
@@ -13934,7 +13934,7 @@ msgstr ""
 msgid "Show editing overlays"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:309
+#: client/addons/coypu_trains/run_plans_panel.gd:315
 msgid "Show fewer"
 msgstr ""
 
@@ -16864,7 +16864,7 @@ msgstr ""
 msgid "The plan met no issue."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:79
+#: client/addons/coypu_trains/run_plans_panel.gd:80
 msgid "The plan to play"
 msgstr ""
 
@@ -17353,7 +17353,7 @@ msgid "The server address must be https, or http on 127.0.0.1 for tests and self
 msgstr ""
 
 #: client/addons/coypu_trains/plan_dialog.gd:196
-msgid "The service's colour in the diagram"
+msgid "The service's colour in the diagram. The first two colours follow the look of the app."
 msgstr ""
 
 #: client/addons/coypu_sheets/wiring_sheet.gd:66
@@ -17644,7 +17644,7 @@ msgstr ""
 msgid "The track the breakpoints split into station ranges"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:173
+#: client/addons/coypu_trains/run_plans_panel.gd:175
 msgid "The track the diagram shows"
 msgstr ""
 
@@ -18310,7 +18310,11 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:129
+#: client/addons/coypu_trains/run_plans_panel.gd:239
+msgid "Time [h:min:s]"
+msgstr ""
+
+#: client/addons/coypu_trains/run_plans_panel.gd:131 client/addons/coypu_trains/run_plans_panel.gd:239
 msgid "Time [min:s]"
 msgstr ""
 
@@ -18738,7 +18742,7 @@ msgstr ""
 msgid "Turn on the spot"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:169
+#: client/addons/coypu_trains/run_plans_panel.gd:171
 msgid "Turn the axes"
 msgstr ""
 
@@ -20116,7 +20120,7 @@ msgstr ""
 msgid "along the track or road"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:201 client/addons/coypu_shell/ui/dialogs/export_issues.gd:182 client/addons/coypu_trains/run_plans_panel.gd:268
+#: client/addons/coypu_checks/checks_session.gd:201 client/addons/coypu_shell/ui/dialogs/export_issues.gd:182 client/addons/coypu_trains/run_plans_panel.gd:272
 msgid "and %s more"
 msgid_plural "and %s more"
 msgstr[0] ""

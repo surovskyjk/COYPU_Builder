@@ -216,6 +216,8 @@ func test_the_controls_of_a_plan_and_the_way_to_the_first_one() -> void:
 	assert_bool(panel.make_button().is_visible_in_tree()).is_false()
 	panel._fill_menu()
 	var menu := panel.more_button().get_popup()
+	for command: int in [RunPlansPanel.Command.MAKE, RunPlansPanel.Command.TURN, RunPlansPanel.Command.DELETE]:
+		assert_int(menu.get_item_index(command)).is_greater_equal(0)
 	menu.id_pressed.emit(RunPlansPanel.Command.TURN)
 	assert_bool(panel.view().is_turned()).is_true()
 	panel._fill_menu()
@@ -237,6 +239,7 @@ func test_a_menu_entry_changes_the_track_of_the_diagram() -> void:
 	panel.show_trains(_followers(3), [_diagram(), other] as Array[PlanDiagram], 120.0, 800.0)
 	assert_int(panel.view().line_count()).is_equal(3)
 	panel._fill_menu()
+	assert_int(panel.more_button().get_popup().get_item_index(RunPlansPanel.Command.TRACK + 1)).is_greater_equal(0)
 	panel.more_button().get_popup().id_pressed.emit(RunPlansPanel.Command.TRACK + 1)
 	assert_int(panel.view().line_count()).is_equal(0)
 
@@ -245,6 +248,25 @@ func test_the_time_stands_beside_the_diagram() -> void:
 	var panel := _panel_of(_followers(2))
 	panel.set_time(127.4)
 	assert_str(panel.clock_text()).is_equal("2:07")
+	panel.show_trains(_followers(2), [_diagram()] as Array[PlanDiagram], 120.0, 5000.0)
+	panel.set_time(127.4)
+	assert_str(panel.clock_text()).is_equal("0:02:07")
+	panel.set_time(4000.0)
+	assert_str(panel.clock_text()).is_equal("1:06:40")
+
+
+func test_the_services_of_the_diagram_are_named_and_past_four_counted() -> void:
+	var trains := _followers(6)
+	for k in trains.size():
+		trains[k].service = k
+		trains[k].service_name = "Line %s" % k
+	var panel := _panel_of(trains)
+	assert_int(panel.services_box().get_child_count()).is_equal(5)
+	var rest: Label = panel.services_box().get_child(4)
+	assert_str(rest.text).contains("2")
+	assert_str(rest.tooltip_text).is_equal("Line 4\nLine 5")
+	panel.show_trains(trains.slice(0, 2), [_diagram()] as Array[PlanDiagram], 120.0, 800.0)
+	assert_int(panel.services_box().get_child_count()).is_equal(2)
 
 
 func test_directions_differ_without_their_colours() -> void:
@@ -254,6 +276,7 @@ func test_directions_differ_without_their_colours() -> void:
 	assert_bool(PlanDiagramView.is_dashed(back)).is_true()
 	var view := _view()
 	assert_object(PlanDiagramView.colour_of(view, Color("#1f77b4"))).is_equal(CoypuLook.of(view, &"accent"))
+	assert_object(PlanDiagramView.colour_of(view, Color("#d1495b"))).is_equal(CoypuLook.of(view, &"ink"))
 	assert_object(PlanDiagramView.colour_of(view, Color("#d62728"))).is_equal(Color("#d62728"))
 
 

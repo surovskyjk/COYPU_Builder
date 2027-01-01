@@ -33,6 +33,7 @@ var _note := Label.new()
 var _marks := VBoxContainer.new()
 var _all := LinkButton.new()
 var _clock := Label.new()
+var _time_title: Label
 
 var _trains: Array[PlanTrain] = []
 var _diagrams: Array[PlanDiagram] = []
@@ -121,14 +122,15 @@ func _build_column() -> void:
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_all.pressed.connect(func() -> void:
 		_all_shown = not _all_shown
-		_list_marks())
+		_list_marks()
+		scroll.ensure_control_visible.call_deferred(_all))
 	found.add_child(_all)
 	_column.add_child(HSeparator.new())
 	var row := _row()
 	_column.add_child(row)
-	var title := _heading(tr("Time [min:s]"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title)
+	_time_title = _heading(tr("Time [min:s]"))
+	_time_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_time_title)
 	_clock.theme_type_variation = &"RowValue"
 	row.add_child(_clock)
 
@@ -225,25 +227,26 @@ func show_plans(plans: Array[Dictionary], shown: String, can_make: bool) -> void
 func show_trains(trains: Array[PlanTrain], diagrams: Array[PlanDiagram], headway_s: float, span_s: float) -> void:
 	_trains = trains
 	_diagrams = diagrams
-	_diagram = 0
 	_headway = headway_s
 	_span = span_s
+	_diagram = 0
 	_all_shown = false
 	_train.clear()
 	for i in trains.size():
 		DataText.add_item(_train, trains[i].name)
 		_train.set_item_metadata(i, i)
 	_column.visible = not trains.is_empty()
+	_time_title.text = tr("Time [h:min:s]") if span_s >= 3600.0 else tr("Time [min:s]")
 	_hint.visible = trains.is_empty()
-	_list_services()
 	_show_diagram()
 
 
-## How the line of each service is drawn, with its name.
-func _list_services() -> void:
+## How the line of each service on the diagram is drawn, with its name.
+func _list_services(diagram: PlanDiagram) -> void:
 	_clear(_services)
 	var seen := {}
-	for train: PlanTrain in _trains:
+	for index: int in diagram.trains_on(_trains) if diagram != null else []:
+		var train := _trains[index]
 		if not seen.has(train.service):
 			seen[train.service] = train
 	var services := seen.keys()
@@ -251,6 +254,7 @@ func _list_services() -> void:
 	for index in mini(services.size(), SERVICES_SHOWN):
 		var train: PlanTrain = seen[services[index]]
 		var row := _row()
+		row.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		row.tooltip_text = train.service_name
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(_Mark.new(train))
@@ -267,6 +271,7 @@ func _list_services() -> void:
 		var more := services.size() - SERVICES_SHOWN
 		var rest := _word(tr_n("and %s more", "and %s more", more) % Fmt.count(more), &"RowUnit")
 		rest.mouse_filter = Control.MOUSE_FILTER_PASS
+		rest.tooltip_auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		rest.tooltip_text = "\n".join(services.slice(SERVICES_SHOWN).map(func(index: int) -> String: return (seen[index] as PlanTrain).service_name))
 		_services.add_child(rest)
 
@@ -276,6 +281,7 @@ func _show_diagram() -> void:
 	var diagram: PlanDiagram = _diagrams[_diagram] if _diagram < _diagrams.size() else null
 	if diagram != null:
 		_found = diagram.marks(_trains, _headway)
+	_list_services(diagram)
 	_list_marks()
 	_view.show_diagram(diagram, _trains, _found, _span)
 
@@ -327,7 +333,8 @@ func set_followed(index: int) -> void:
 
 func set_time(seconds: float) -> void:
 	_view.set_time(seconds)
-	_clock.text = Fmt.duration(seconds, true)
+	# In a plan of an hour or more every time has its hours, as the heading says.
+	_clock.text = ("0:0" if seconds < 600.0 else "0:") + Fmt.duration(seconds, true) if _span >= 3600.0 and seconds < 3600.0 else Fmt.duration(seconds, true)
 
 
 func view() -> PlanDiagramView:
@@ -356,6 +363,10 @@ func more_button() -> MenuButton:
 
 func marks_box() -> VBoxContainer:
 	return _marks
+
+
+func services_box() -> HFlowContainer:
+	return _services
 
 
 func all_button() -> LinkButton:

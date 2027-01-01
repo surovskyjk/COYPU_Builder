@@ -261,7 +261,8 @@ stupněm a vzorem zastavování. Spoj, jehož jízda už neexistuje, se vynechá
 ### Nákresný jízdní řád
 
 Karta **Vlaky** kreslí plán jako nákresný jízdní řád (grafikon): čas běží zleva doprava, vzdálenost zdola
-nahoru a každý vlak je čára v barvě svého spoje. Čárkovaně je vlak, který jede proti staničení; názvy spojů
+nahoru a každý vlak je čára v barvě svého spoje. První dvě barvy nového plánu se řídí vzhledem aplikace: modrá
+a černá, v tmavém vzhledu světle modrá a bílá. Čárkovaně je vlak, který jede proti staničení; názvy spojů
 jsou vlevo. Sledovaný vlak má silnou čáru. Strmá čára znamená rychlý vlak, vodorovná stojící. Šedé pásy
 jsou zastávky. Příkaz **Otočit osy** v nabídce **⋯** dá vzdálenost vodorovně a čas shora dolů, a je tam i
 příkaz **Smazat plán**.

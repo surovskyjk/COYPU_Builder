@@ -264,7 +264,8 @@ direction, tier and pattern. A service whose run is gone is left out, and the st
 ### The time-distance diagram
 
 The **Trains** tab draws the plan as a timetable planner does: time goes across, distance goes up, and each
-train is a line in its service's colour. A dashed line is a train that runs against the stationing; the left
+train is a line in its service's colour. The first two colours of a new plan follow the look of the app: blue
+and black, or light blue and white in a dark look. A dashed line is a train that runs against the stationing; the left
 side names the services. The train you follow has the wide line. A steep line is a fast train and a level one
 stands. The grey bands are the stops. **Turn the axes** in the menu **⋯** puts the distance across and the
 time down, and **Delete the plan** is there too.
