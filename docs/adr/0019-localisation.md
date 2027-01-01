@@ -108,6 +108,27 @@ The keys are `section.target_missing` and `section.no_surface_data`. A client sh
 - **Names from the data** go to their control through `DataText`, which turns the engine's translation off for it: an
   alignment named "Track" stays "Track". A test finds a name that is shown without it.
 
+**Amended 2027-01-01 (T-356).** German is added in parts, as `client/locale/de.po` and `de_engine.po`.
+- **Not complete is allowed for German.** `de.po` holds only the entries that are translated, and a text that is missing shows
+  in English. The check counts them and does not fail; a wrong entry (a placeholder, a line break, a plural form) fails as in Czech.
+  `UserSettings.UNFINISHED_LANGUAGES` lists such a language, and Settings says it. When the last part is in, German becomes
+  complete or red like Czech, and the list becomes empty.
+- **Terms to confirm.** A line `# check: ...` above an entry marks a term that somebody who works with German railway terms has
+  still to confirm. `--update` keeps it, and the mark is deleted once the term is confirmed.
+- **New strings** need a Czech translation, as before. A German one is not required until German is complete.
+- **Files and reports** that the backend writes have English and Czech labels only: the German interface asks for English ones.
+
+**Amended 2027-01-01 (T-357).** `de.po` holds every text of the client. It stays allowed to miss one until the backend's messages
+are in German too, so that a repair made meanwhile needs no German text to pass. The names of the library's built-in items come
+from the backend in English and Czech, and the German interface shows the English ones.
+
+**Amended 2027-01-01 (T-358).** `client/locale/de_messages.po` has every keyed message of the backend in German, by the same rules
+as `cs_messages.po`. German is not required of a new text or message: what is missing shows in English and is counted by the check.
+- A key whose English changed is marked `#, fuzzy` by `--update`. Czech fails until the mark is deleted. In German it counts as
+  missing, because Godot skips such an entry.
+- `UserSettings.PARTLY_ENGLISH_LANGUAGES` (T-356's `UNFINISHED_LANGUAGES`) keeps German, for the library's names, the reports,
+  the drawings and the user manual; Settings says it.
+
 ## Consequences
 
 - English output is unchanged.

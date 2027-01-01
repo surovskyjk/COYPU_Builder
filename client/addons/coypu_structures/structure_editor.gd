@@ -1,6 +1,6 @@
 class_name StructureEditor
 extends Node
-## The structures of the Construct tab (T-195): the Structure… command, its family menu and [StructureTool], the placed structures'
+## The structures of the Model tab (T-195): the Structure… command, its family menu and [StructureTool], the placed structures'
 ## meshes ([StructureMeshes]) and the Inspector's Structures section under a design ([StructureInspectorSection]).
 ##
 ## The rows come from `structure.list`, read again after every `document.changed`: a placement, a change, a deletion, an undo, and a
@@ -65,6 +65,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_request = Callable(Backend, "request")
 	_tool.setup(_request, Callable(self, "_active_camera"))
 	_meshes.set_request(_request)
+	Session.layers().define(StructureMeshes.LAYER_ID, "Structures")
 	if _world != null:
 		_world.add_child(_tool)
 		_world.add_child(_meshes)
@@ -437,6 +438,7 @@ func _on_project_changed() -> void:
 
 func _on_placed(structure_id: String) -> void:
 	_set_card_shown(false)
+	Session.layers().set_visible(StructureMeshes.LAYER_ID, true)
 	EventBus.status_message.emit(tr("Structure placed. Undo removes it."))
 	_refresh_ribbon()
 	await refresh()
@@ -480,8 +482,11 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	if kind == SelectionState.KIND_STRUCTURE and _shell != null and _shell.inspector_panel().content() != null:
 		var picked := StructureInspectorSection.new()
 		picked.set_meta(&"structure", id)
+		picked.hide_title()
 		_shell.inspector_panel().content().add_child(picked)
 		attach_section(picked, String(_row_of(id).get("alignment_id", "")))
+		var shown := _row_of(id)
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(StructureInspectorSection.kind_text(String(shown.get("kind", ""))), String(shown.get("name", ""))))
 		if kept:
 			_reopen_edit()
 		return

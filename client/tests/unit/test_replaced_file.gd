@@ -222,6 +222,22 @@ func test_the_new_file_opens() -> void:
 	assert_int(_reloads).is_equal(1)
 
 
+## A project that another program shows with `--read-only` (T-343) stays one for reading when its new file is opened.
+func test_the_new_file_of_a_read_only_start_opens_for_reading() -> void:
+	var files := _files()
+	var info := _info(_PATH, false)
+	info["read_only"] = true
+	_replies["project.open"] = [_res(info)]
+	await files.open_at_startup(_PATH, true)
+	Session.set_project_info(info)
+	_replies["project.file_state"] = [_state("replaced", _FOUND)]
+	_answers = [ReplacedFileDialog.CHOICE_OPEN]
+	_calls.clear()
+	await files.look_at_file()
+	assert_array(_methods()).is_equal(["project.file_state", "project.open"])
+	assert_bool(bool(_calls[1]["params"].get("read_only", false))).is_true()
+
+
 ## Unsaved changes are asked about before the new file opens, and a Cancel there keeps the project.
 @warning_ignore("unused_parameter")
 func test_unsaved_changes_come_before_the_new_file(answer: StringName, opens: bool, test_parameters := [[&"cancel", false], [&"discard", true]]) -> void:

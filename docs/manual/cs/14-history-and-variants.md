@@ -8,7 +8,7 @@ měníte.
 
 ## Karta Historie
 
-Spodní panel má tři karty: **Časová osa** (Timeline), **Podélný profil** (Profile) a **Historie** (History).
+První karty spodního panelu jsou **Jízda** (Ride), **Podélný profil** (Profile) a **Historie** (History).
 Karta **Historie** vypisuje změny projektu, nejstarší nahoře:
 
 | Sloupec | Ukazuje |
@@ -40,11 +40,11 @@ Karta vypisuje posledních 200 změn. Je-li jich víc, je na druhém řádku **U
 **Varianta** je jedna verze návrhů projektu. Každý projekt má aspoň jednu a jedna varianta je
 **preferovaná**: v té se projekt otevírá. Pracujete vždy v jedné variantě a pohledy ukazují její návrhy.
 
-Stavový řádek ukazuje za trasami variantu, ve které pracujete, například **Varianta: Base**. Kliknutím na ni
+Stavový řádek ukazuje za souřadnicovým systémem variantu, ve které pracujete, například **Varianta: Base**. Kliknutím na ni
 otevřete dialog **Varianty**.
 
-Přepínač variant je rozbalovací seznam variant projektu, preferovaná je označena *(preferovaná)*, a tlačítko
-**Varianty…**. Volbou varianty se do ní přepnete: pohledy ukážou její návrhy a kamera zůstane, kde je.
+Nabídka **Varianty ▾** na kartě **Projekt** uvádí varianty projektu, preferovaná je označena *(preferovaná)*, a pod nimi
+**Varianty…** a **Etapy…**. Volbou varianty se do ní přepnete: pohledy ukážou její návrhy a kamera zůstane, kde je.
 
 ### Dialog Varianty
 
@@ -85,8 +85,8 @@ Když vyberete návrh, Inspektor pod jeho obvyklými poli ukáže tři další o
 
 - **Stav**: **Stávající**, **Nový**, **Upravený** nebo **K odstranění**.
 - **Etapa**: stavební etapa, ve které se objekt staví nebo odstraňuje, nebo **Bez etapy**. Tlačítko
-  **Etapy…** otevře dialog **Etapy výstavby**.
-- **Vlastnosti**: klasifikace, materiál, výrobce a typ výrobku objektu a jeho uživatelské vlastnosti.
+  **…** vedle ní otevře dialog **Etapy výstavby**.
+- **Vlastnosti**, pod tlačítkem **Další vlastnosti**: klasifikace, materiál, výrobce a typ výrobku objektu a jeho uživatelské vlastnosti.
   Vlastnost typu ano/ne je zaškrtávací políčko, u čísla je za polem jednotka.
 
 Změna stavu nebo etapy se uloží hned po volbě. Vlastnost se uloží po stisku `Enter` nebo při opuštění pole;

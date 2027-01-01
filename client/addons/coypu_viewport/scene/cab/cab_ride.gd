@@ -4,16 +4,13 @@ extends Node3D
 ## their inside, and in the leading cab keeps the desk alive: its displays, levers, wipers and keys.
 ##
 ## The displays are one sheet in a small viewport, drawn anew at most five times a second and only while the cab shows. The permitted speeds are
-## read from the project (`speeds.get`) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
+## asked for ([PermittedSpeeds]) when a run is bound and when the project's speeds may have changed, never from a frame (ADR 0007).
 
 const REDRAW_S := 0.2
 const FULL_BEAM := 1.7
 const _NAME_ABOVE_M := 0.055
-const SPEEDS_METHOD := "speeds.get"
-## The speeds are asked for this long after the last change, and again this long after a refusal, so many times in all.
+## The speeds are asked for this long after the last change.
 const _SETTLE_S := 0.3
-const _AGAIN_S := 2.0
-const _TRIES := 4
 
 ## A switch was pressed, by the mouse or by a controller.
 signal pressed(id: StringName)
@@ -25,8 +22,7 @@ var _line: AlignmentTable
 var _camera := Callable()
 var _in_cab := Callable()
 var _by_mouse := Callable()
-var _request := Callable()
-var _permitted: Dictionary = {}
+var _speeds := PermittedSpeeds.new()
 var _asked := 0
 var _to_build: Array[Callable] = []
 var _view: SubViewport
@@ -49,6 +45,7 @@ func _init() -> void:
 	_view.disable_3d = true
 	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_view)
+	add_child(_speeds)
 	_sheet = CabSheet.new()
 	_sheet.switches = switches
 	_view.add_child(_sheet)
@@ -74,10 +71,11 @@ func setup(camera: Callable, in_cab: Callable, by_mouse: Callable, request: Call
 	_camera = camera
 	_in_cab = in_cab
 	_by_mouse = by_mouse
-	_request = request
+	_speeds.set_request_override(request)
 	EventBus.runs_changed.connect(_on_speeds_maybe_changed)
 	EventBus.alignments_changed.connect(_on_speeds_maybe_changed)
 	Backend.document_changed.connect(func(_change: Dictionary) -> void: _on_speeds_maybe_changed())
+	EventBus.project_changed.connect(_on_project_changed)
 
 
 ## Binds the desk to the train of `trainset`, whose run `playback` plays on `line`.
@@ -86,10 +84,17 @@ func bind(trainset: TrainsetNode, playback: PlaybackController, line: AlignmentT
 	_trainset = trainset
 	_playback = playback
 	_line = line
-	_permitted = {}
 	_set_lamps()
 	_to_build = _parts_of(trainset)
-	_read_speeds()
+	_ask_for_speeds()
+
+
+## The models of the cars of the project before are let go. The cars that stay keep theirs, and what their insides need is built again a part at a time.
+func _on_project_changed() -> void:
+	CabKit.forget_all()
+	VehicleModel.forget_all()
+	VehicleRunningGear.forget_all()
+	_to_build = _parts_of(_trainset) if _has_train() else ([] as Array[Callable])
 
 
 ## What the insides of a train need built, each kind of car once. It is built one part a frame after the train came, so that entering the cab, which in VR
@@ -131,61 +136,26 @@ func _has_train() -> bool:
 
 
 func _on_speeds_maybe_changed() -> void:
-	_permitted = {}
-	_read_speeds(_SETTLE_S)
+	_ask_for_speeds(_SETTLE_S)
 
 
-## Coroutine. The permitted speeds of the bound run, asked for after `wait_s`: those of its own tier, while neither the run nor the speeds are out of
-## date. A request that a later change overtakes is dropped, so a row of edits asks once. A busy backend is asked again.
-func _read_speeds(wait_s := 0.0) -> void:
+## Coroutine. Has the speeds of the bound run's track read after `wait_s`. A later change overtakes it, so a row of edits asks once.
+func _ask_for_speeds(wait_s := 0.0) -> void:
 	_asked += 1
 	var asked := _asked
-	_permitted = {}
-	for i in _TRIES:
-		if wait_s > 0.0:
-			await get_tree().create_timer(wait_s).timeout
-			if not is_instance_valid(self) or asked != _asked:
-				return
-		if not _has_train() or _playback == null or not _playback.is_bound() or not _request.is_valid():
+	if wait_s > 0.0:
+		if not is_inside_tree():
 			return
-		var id := _playback.alignment_id()
-		var tier := run_tier(_playback.run_table().run_id(), id)
-		if id.is_empty() or tier.is_empty():
-			return
-		var envelope: IpcEnvelope = await _request.call(SPEEDS_METHOD, {"alignment_id": id})
+		await get_tree().create_timer(wait_s).timeout
 		if not is_instance_valid(self) or asked != _asked:
 			return
-		if envelope != null and envelope.type == "res":
-			_permitted = permitted_of(envelope.result, envelope.blobs, tier)
-			return
-		wait_s = _AGAIN_S
+	if _has_train() and is_instance_valid(_playback) and _playback.is_bound() and not PermittedSpeeds.run_tier(_playback.run_table().run_id(), _playback.alignment_id()).is_empty():
+		_speeds.want(_playback.alignment_id())
 
 
-## The tier the run `run_id` was computed for on the alignment `alignment_id`, or empty when it has none, is out of date or is not known.
-static func run_tier(run_id: String, alignment_id: String) -> String:
-	for run: Dictionary in Session.runs():
-		if String(run.get("run_id", "")) == run_id and String(run.get("alignment_id", "")) == alignment_id and not bool(run.get("stale", false)):
-			var tier: Variant = run.get("tier")
-			return tier if tier is String else ""
-	return ""
-
-
-## The permitted speeds of `tier` in a `speeds.get` reply, as [method CabReadings.read] takes them; empty when there are none or they are stale.
-static func permitted_of(result: Dictionary, blobs: Dictionary, tier: String) -> Dictionary:
-	if bool(result.get("stale", false)):
-		return {}
-	var stations: PackedFloat32Array = blobs.get("station", PackedFloat32Array())
-	var speeds: PackedFloat32Array = blobs.get("speed", PackedFloat32Array())
-	for row: Variant in result.get("tiers", []):
-		if not row is Dictionary or String(row.get("tier", "")) != tier:
-			continue
-		var offset := int(row.get("offset", 0))
-		var count := int(row.get("count", 0))
-		if offset < 0 or count < 2 or offset + count > mini(stations.size(), speeds.size()):
-			return {}
-		return {"tier": tier, "converged": bool(row.get("converged", true)), "station": PackedFloat64Array(Array(stations.slice(offset, offset + count))),
-			"speed_ms": PackedFloat64Array(Array(speeds.slice(offset, offset + count)))}
-	return {}
+## The permitted speeds the project has read so far for the desk.
+func speeds() -> PermittedSpeeds:
+	return _speeds
 
 
 # --- each frame --------------------------------------------------------------------------------------------------------
@@ -220,12 +190,13 @@ func advance(delta: float) -> void:
 		_refresh(lead)
 
 
-## The index of the car the view's camera is in, or −1.
+## The index of the car whose inside the view's camera shows, or −1. Riding in a leading car without a front cab shows none: there is no driver's seat, and
+## the whole train is left out (T-161). So it is for a camera that leaves the insides out, as a camera path's in the cab does.
 func _car_of_view() -> int:
 	if _riding:
-		return 0
+		return 0 if _trainset.car(0).cab_layout() != null else -1
 	var camera := _camera.call() as Camera3D if _camera.is_valid() else null
-	if camera == null or not camera.is_inside_tree():
+	if camera == null or not camera.is_inside_tree() or camera.cull_mask & Car.INSIDE_LAYER == 0:
 		return -1
 	var eye := camera.global_position
 	for i in _trainset.car_count():
@@ -266,8 +237,11 @@ func _leave() -> void:
 func _refresh(lead: CabInterior) -> void:
 	var run := _playback.run_table() if _playback != null and is_instance_valid(_playback) and _playback.is_bound() else null
 	var stops: Array[Dictionary] = _playback.stop_times() if run != null else ([] as Array[Dictionary])
-	_readings = CabReadings.read(run, _line, stops, _playback.time() if run != null else 0.0, _permitted)
+	var id := _playback.alignment_id() if run != null else ""
+	var permitted := _speeds.profile(id, PermittedSpeeds.run_tier(run.run_id(), id)) if run != null else {}
+	_readings = CabReadings.read(run, _line, stops, _playback.time() if run != null else 0.0, permitted)
 	if run != null:
+		_readings["judged"] = PermittedSpeeds.judges(run.run_id(), id)
 		_readings["plan_clock"] = _playback.plan() != null
 		_readings["train"] = _playback.trainset_name()
 	lead.show_readings(_readings, _curvature())

@@ -12,12 +12,17 @@ const WIDE := "part-wide"
 const DITCH := "part-ditch"
 const MANHOLE := "part-manhole"
 const HEADWALL := "part-headwall"
+## The least width of the timeline while a run is on it (test_drainage_live.gd holds the real one to it).
+const TIMELINE_W := 650.0
+const TABLE_MS := 100.0
 
 var _calls: Array = []
 var _snap := {}
 var _refuse := false
 var _no_ground := false
 var _empty := false
+var _straightened: Array = []
+var _many := false
 
 
 func before_test() -> void:
@@ -26,6 +31,8 @@ func before_test() -> void:
 	_refuse = false
 	_no_ground = false
 	_empty = false
+	_straightened = []
+	_many = false
 	Fmt.set_decimal_separator("")
 	Origin.clear_base_point()
 	Origin.shift_to(ORIGIN.x, ORIGIN.y, ORIGIN.z)
@@ -70,6 +77,11 @@ func _list() -> Dictionary:
 		return reply
 	reply["nodes"] = [_node("n-1", "MH1", "manhole", 100.0, 198.0), _node("n-2", "MH2", "manhole", 150.0, 197.75), _node("n-3", "J1", "joint", 200.0, null)]
 	reply["links"] = [_link("k-1", "P1", "n-1", "n-2", 5.0), _link("k-2", "P2", "n-2", "n-3", null)]
+	if _many:
+		for index in 12:
+			reply["nodes"].append(_node("m-%d" % index, "MH%d" % (index + 10), "manhole", 300.0 + index, 1198.0))
+			reply["links"].append(_link("l-%d" % index, "P%d" % (index + 10), "m-%d" % index, "m-%d" % ((index + 1) % 12), -112.5))
+			reply["links"][-1]["length_m"] = 9999.9
 	reply["ditch_ends"] = [{"alignment_id": DESIGN, "side": "L", "s": 400.0, "y": 6.0, "e": 400.0, "n": 6.0, "invert": 198.5}]
 	reply["issues"] = [{"message": {"key": "", "args": {}, "message": "The water of P1 has no way out."}, "node_id": "", "link_id": "k-1", "alignment_id": DESIGN,
 		"s_from": 100.0, "s_to": 150.0}]
@@ -97,6 +109,8 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			return ChecksFakes.envelope("res", {"node_ids": ["n-1", "n-2"], "link_ids": ["k-1"], "revision": 2})
 		"drainage.insert_node":
 			return ChecksFakes.envelope("res", {"node_id": "n-2", "link_id": "k-2", "revision": 2})
+		"drainage.delete":
+			return ChecksFakes.envelope("res", {"ids": params["ids"], "straightened": _straightened, "revision": 2})
 		"drainage.from_sections":
 			return ChecksFakes.envelope("res", {"ids": ["k-1"], "revision": 2})
 	return ChecksFakes.envelope("res", {"id": "k-1", "ids": [], "revision": 2})
@@ -274,24 +288,76 @@ func test_a_culvert_is_drawn_through_a_structure_the_project_has() -> void:
 
 
 func test_a_click_on_a_link_puts_a_node_there_and_the_path_goes_on_from_it() -> void:
-	var rows := _list()
-	assert_float(DrainageEditor.place_on(rows["links"][0], rows["nodes"], 120.0, 9.0)).is_equal_approx(20.0, 1e-6)
-	var along: Dictionary = rows["links"][0].duplicate(true)
-	along["link"]["course"] = "along"
-	assert_float(DrainageEditor.place_on(along, rows["nodes"], 0.0, 0.0, DESIGN, 110.0)).is_equal_approx(10.0, 1e-6)
-	var bent: Dictionary = rows["links"][0].duplicate(true)
-	bent["link"]["points"] = [[100.0, 53.5], [150.0, 53.5]]
-	bent["length_m"] = 150.0
-	assert_float(DrainageEditor.place_on(bent, rows["nodes"], 125.0, 60.0)).is_equal_approx(75.0, 1e-6)
 	var editor := _editor()
 	await editor.start_drawing()
 	editor._hovered_link = {"id": "k-1", "at": Origin.local_of(Origin.to_base64(120.0, 3.5, 198.0))}
 	assert_bool(await editor.insert_on_link()).is_true()
 	var sent: Dictionary = _sent("drainage.insert_node")[0]
 	assert_str(String(sent["link_id"])).is_equal("k-1")
-	assert_float(float(sent["at_m"])).is_equal_approx(20.0, 0.01)
+	assert_array([snappedf(float(sent["e"]), 0.001), snappedf(float(sent["n"]), 0.001)]).override_failure_message(
+		"the point of the click, for the backend to place").is_equal([120.0, 3.5])
+	assert_bool(sent.has("at_m")).is_false()
 	assert_dict(sent["node"]).contains_key_value("kind", "manhole")
 	assert_str(String(editor.tool().stops()[0]["id"])).is_equal("n-2")
+
+
+## A press after a quick move can come before any motion: what lies under the press counts, not what the pointer met before.
+func test_a_press_reads_the_link_under_it_and_not_the_one_the_pointer_left() -> void:
+	var editor := _editor()
+	var view := editor.meshes().get_parent() as SubViewport
+	await editor.start_drawing()
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 20.0
+	view.size = Vector2i(400, 400)
+	view.add_child(camera)
+	camera.look_at_from_position(Vector3(200.2, 50.0, 0.2), Vector3(200.2, 0.0, 0.2), Vector3.FORWARD)
+	camera.make_current()
+	var on_pipe := camera.unproject_position(Vector3(200.2, 1.0, 0.2))
+	var motion := InputEventMouseMotion.new()
+	motion.position = on_pipe
+	editor.handle_world_event(motion)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = on_pipe + Vector2(0.0, 150.0)
+	editor.handle_world_event(press)
+	assert_array(_sent("drainage.insert_node")).override_failure_message("the pointer had left the pipe").is_empty()
+	press.position = on_pipe
+	editor.handle_world_event(press)
+	var sent: Array = _sent("drainage.insert_node")
+	assert_int(sent.size()).is_equal(1)
+	assert_str(String(sent[0]["link_id"])).is_equal("k-1")
+	var placed := Origin.from_render(Vector3(200.2, 1.0, 0.2))
+	assert_float(float(sent[0]["e"])).is_equal_approx(placed[0], 0.01)
+	assert_float(float(sent[0]["n"])).is_equal_approx(placed[1], 0.01)
+
+
+## The ends of the corridors' ditches cost a read of every corridor, so only the tool, which snaps to them, asks for them.
+func test_only_the_drawing_tool_asks_for_the_ends_of_the_ditches() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	assert_array(_sent("drainage.list")).is_equal([{}])
+	await editor.start_drawing()
+	await editor.refresh()
+	assert_array(_sent("drainage.list").slice(1)).is_equal([{"ditch_ends": true}, {"ditch_ends": true}])
+	editor.tool().cancel()
+	await editor.refresh()
+	assert_dict(_sent("drainage.list")[-1]).is_empty()
+
+
+func test_a_joined_link_that_lost_a_corner_is_named() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	var said: Array[String] = []
+	var listen := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(listen)
+	await editor.delete_element("n-2", true)
+	_straightened = ["k-1"]
+	await editor.delete_element("n-2", true)
+	EventBus.status_message.disconnect(listen)
+	assert_str(said[0]).is_equal("Deleted. Undo brings it back.")
+	assert_str(said[1]).contains("P1").contains("no longer passes this point")
 
 
 func test_the_scene_is_placed_and_what_lies_in_the_ground_shows_with_its_layer_or_in_xray() -> void:
@@ -342,12 +408,13 @@ func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copi
 	await editor.refresh()
 	var table := editor.table()
 	var row := table.item_of("k-1")
-	assert_array([row.get_text(0), row.get_text(1), row.get_text(2), row.get_text(3), row.get_text(4), row.get_text(5), row.get_text(6)]).is_equal(
-		["P1", "198.000", "197.750", "5.0", "50.0", "Pipe", "Pipe 300"])
+	assert_array([row.get_text(0), row.get_text(1), row.get_text(2), row.get_text(3), row.get_text(4), row.get_parent().get_text(0)]).is_equal(
+		["P1", "198.000", "197.750", "5.0", "50.0", "Pipe, Pipe 300"])
+	assert_bool(row.get_parent().is_selectable(0)).override_failure_message("a heading is no element").is_false()
 	assert_str(table.item_of("k-2").get_text(3)).is_equal(DrainageText.NONE)
 	var joint := table.item_of("n-3")
-	assert_array([joint.get_text(1), joint.get_text(2), joint.get_text(3), joint.get_text(5)]).is_equal(
-		[DrainageText.NONE, DrainageText.NONE, DrainageText.NONE, DrainageText.NONE])
+	assert_array([joint.get_text(1), joint.get_text(2), joint.get_text(3), joint.get_parent().get_text(0)]).is_equal(
+		[DrainageText.NONE, DrainageText.NONE, DrainageText.NONE, DrainageText.kind_name("joint")])
 	assert_str(joint.get_tooltip_text(1)).contains("corridor")
 	var copied: Array[String] = []
 	table.set_copy_seam(func(text: String) -> void: copied.append(text))
@@ -355,6 +422,7 @@ func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copi
 	var lines := copied[0].split("\n")
 	assert_int(lines.size()).is_equal(8)
 	assert_int(lines[1].split("\t").size()).is_equal(7)
+	assert_str(lines[1]).contains("\tPipe\tPipe 300")
 	assert_str(lines[1]).contains("198.000")
 	assert_str(table.issue_texts()[0]).contains("no way out")
 	joint.select(0)
@@ -447,23 +515,13 @@ func test_a_section_draws_the_parts_and_a_pipe_smaller_than_a_pixel_as_a_dot() -
 	assert_object(DrainageCuts.tint("trench", "backfill")).is_equal(DrainageCuts.TINTS["backfill"])
 
 
-func test_the_group_stands_on_the_model_tab_and_is_one_menu_where_it_does_not_fit() -> void:
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		var shell: UiShell = auto_free((load(_SHELL_SCENE) as PackedScene).instantiate())
-		add_child(shell)
-		shell.apply_preset(preset)
-		var ribbon := shell.ribbon()
-		var group := DrainageGroup.new()
-		ribbon.add_group(Ribbon.DRAINAGE_GROUP, Ribbon.TAB_MODEL, group)
-		ribbon.set_active_tab(Ribbon.TAB_MODEL)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).contains([Ribbon.DRAINAGE_GROUP])
-		var chosen: Array[StringName] = []
-		group.chosen.connect(func(command: StringName) -> void: chosen.append(command))
-		group.menu_button().get_popup().id_pressed.emit(0)
-		assert_array(chosen).is_equal([DrainageGroup.DRAW])
-		assert_float(ribbon.get_combined_minimum_size().x).append_failure_message(String(preset)).is_less_equal(1280.0)
+func test_the_group_gives_the_ribbon_its_commands() -> void:
+	var group: DrainageGroup = auto_free(DrainageGroup.new())
+	assert_array(group.ribbon_controls().keys()).contains_exactly_in_any_order([&"drainage.draw", &"drainage.sections", &"drainage.table"])
+	var chosen: Array[StringName] = []
+	group.chosen.connect(func(command: StringName) -> void: chosen.append(command))
+	RibbonMenu.press(group.button(DrainageGroup.DRAW))
+	assert_array(chosen).is_equal([DrainageGroup.DRAW])
 
 
 func test_every_word_has_its_name() -> void:
@@ -520,3 +578,203 @@ func test_a_link_of_one_track_can_run_beside_it() -> void:
 	course.select(1)
 	course.item_selected.emit(1)
 	assert_str(String(section.change()[1]["link"]["course"])).is_equal("along")
+
+
+## At 1280 × 800 every column of the drainage's table is whole, head and cells, in both styles and languages, and only the panel scrolls (T-330).
+## With a run on it the timeline asks for [constant TIMELINE_W], which leaves a docked table 310 px, the panel's own scroll bar among them.
+func test_every_column_of_the_table_is_whole_in_a_window_1280_wide() -> void:
+	var before := TranslationServer.get_locale()
+	_many = true
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		for locale: String in ["en", "cs", "de"]:
+			TranslationServer.set_locale(locale)
+			var editor := await _docked_table(preset)
+			var table := editor.table()
+			assert_bool(editor._table_dock.scroll().get_v_scroll_bar().visible).override_failure_message("the panel scrolls").is_true()
+			if preset == &"engineering":
+				assert_float(editor._table_dock.size.x).is_equal_approx(310.0, 1.0)
+			for tree_name: String in ["Links", "Nodes"]:
+				var tree := table.find_child(tree_name, true, false) as Tree
+				var what := "%s %s %s" % [preset, locale, tree_name]
+				for bar: Node in tree.get_children(true).filter(func(child: Node) -> bool: return child is ScrollBar):
+					assert_bool((bar as ScrollBar).visible).override_failure_message(what + " scrolls in itself").is_false()
+				var end := 0.0
+				for column in tree.columns:
+					var width := float(tree.get_column_width(column))
+					end += width
+					assert_float(width).append_failure_message("%s: %s" % [what, tree.get_column_title(column)]).is_greater_equal(_needed(tree, column))
+				assert_float(end).append_failure_message(what).is_less_equal(tree.size.x)
+	TranslationServer.set_locale(before)
+
+
+func _docked_table(preset: StringName) -> DrainageEditor:
+	get_window().size = Vector2i(1280, 800)
+	var host: Control = auto_free(Control.new())
+	host.size = Vector2(1280.0, 800.0)
+	add_child(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	shell.panel(UiShell.PANEL_TIMELINE).custom_minimum_size.x = TIMELINE_W
+	shell.apply_preset(preset)
+	var view: SubViewport = auto_free(SubViewport.new())
+	add_child(view)
+	var editor: DrainageEditor = auto_free(DrainageEditor.new())
+	add_child(editor)
+	editor.setup(null, view, shell)
+	editor.set_request_override(_request)
+	await editor.refresh()
+	editor.show_table(true)
+	for index in 4:
+		await get_tree().process_frame
+	return editor
+
+
+## The width that the head of a column and its widest cell take, with the space beside them.
+func _needed(tree: Tree, column: int) -> float:
+	var title := tree.get_theme_stylebox(&"title_button_normal").get_minimum_size().x
+	var needed := title + tree.get_theme_font(&"title_button_font").get_string_size(tree.get_column_title(column), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		tree.get_theme_font_size(&"title_button_font_size")).x
+	var margins := tree.get_theme_constant(&"inner_item_margin_left") + tree.get_theme_constant(&"inner_item_margin_right") \
+		+ tree.get_theme_constant(&"h_separation")
+	for heading: TreeItem in tree.get_root().get_children():
+		for item: TreeItem in heading.get_children():
+			needed = maxf(needed, margins + tree.get_theme_font(&"font").get_string_size(item.get_text(column), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				tree.get_theme_font_size(&"font_size")).x)
+	return needed
+
+
+func test_the_numbers_of_the_card_and_the_section_follow_the_language() -> void:
+	var before := TranslationServer.get_locale()
+	var editor := _editor()  # made before the language is chosen
+	await editor.refresh()
+	TranslationServer.set_locale("cs")
+	editor._depth.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+	assert_str(editor._depth.text).is_equal("1,5")
+	var host: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(host)
+	var section := editor.show_section(host, "k-1")
+	var wall := section.fields()["parameter.wall_m"] as NumberField
+	assert_str(wall.text).is_equal("0,03")
+	for typed: String in ["0,015", "0.02"]:
+		wall.text = typed
+		wall.text_changed.emit(typed)
+		assert_float(wall.value()).is_equal(typed.replace(",", ".").to_float())
+	for field: String in section.fields():
+		if section.fields()[field] is NumberField:
+			assert_str((section.fields()[field] as NumberField).shown_text(0.5)).override_failure_message(field).starts_with("0,5")
+	TranslationServer.set_locale(before)
+
+
+## The lists show all their rows, so the wheel over a row and the choice of an element far down scroll the panel.
+func test_the_panel_scrolls_to_the_row_that_is_chosen_and_under_the_wheel() -> void:
+	_many = true
+	var editor := await _docked_table(&"engineering")
+	var scroll := editor._table_dock.scroll()
+	assert_int(scroll.scroll_vertical).is_equal(0)
+	Session.selection().select(SelectionState.KIND_DRAINAGE, "m-11")
+	for index in 3:
+		await get_tree().process_frame
+	var tree := editor.table().find_child("Nodes", true, false) as Tree
+	var row := tree.get_item_area_rect(editor.table().item_of("m-11"))
+	var top := tree.global_position.y + row.position.y - scroll.global_position.y
+	assert_float(top).is_between(0.0, scroll.size.y - row.size.y)
+	var there := scroll.scroll_vertical
+	assert_int(there).is_greater(0)
+	await editor.refresh()
+	assert_int(scroll.scroll_vertical).override_failure_message("a refresh leaves the panel where it is").is_equal(there)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.factor = 1.0
+	wheel.position = scroll.global_position + scroll.size * 0.5
+	wheel.global_position = wheel.position
+	get_viewport().push_input(wheel)
+	assert_int(scroll.scroll_vertical).is_less(there)
+
+
+## An element chosen while the table is hidden is in sight once the table shows.
+func test_a_row_chosen_while_the_table_is_hidden_is_shown_later() -> void:
+	_many = true
+	var editor := await _docked_table(&"engineering")
+	editor.table().visible = false
+	editor.table().select("m-11")
+	for index in 2:
+		await get_tree().process_frame
+	assert_int(editor._table_dock.scroll().scroll_vertical).is_equal(0)
+	editor.table().visible = true
+	for index in 3:
+		await get_tree().process_frame
+	assert_int(editor._table_dock.scroll().scroll_vertical).is_greater(0)
+
+
+func test_the_headings_of_the_table_follow_the_theme() -> void:
+	var table := (await _docked_table(&"engineering")).table()
+	var heading := (table.find_child("Links", true, false) as Tree).get_root().get_child(0)
+	var other := Theme.new()
+	other.set_color(&"font_color", &"Label", Color.CORAL)
+	table.theme = other
+	await get_tree().process_frame
+	assert_that(heading.get_custom_color(0)).is_equal(Color.CORAL)
+
+
+## 200 links and their nodes are listed again after every change, here one that moves a level and adds a link and its manhole.
+func test_the_table_of_200_links_is_filled_in_time() -> void:
+	var listed := _list()
+	for index in 200:
+		listed["nodes"].append(_node("m-%d" % index, "MH%d" % (index + 10), "manhole", 300.0 + index, 198.0))
+		listed["links"].append(_link("l-%d" % index, "P%d" % (index + 10), "m-%d" % index, "m-%d" % ((index + 1) % 200), 5.0))
+	var table := (await _docked_table(&"engineering")).table()
+	table.show_list(listed)
+	await get_tree().process_frame
+	var samples: Array[float] = []
+	for index in 12:
+		var changed := listed.duplicate(true)
+		changed["links"][20]["invert_from"] = 150.0 + index
+		changed["nodes"].append(_node("new-%d" % index, "MH%d-new" % (index + 50), "manhole", 300.0, 198.0))
+		changed["links"].append(_link("new-link-%d" % index, "P%d-new" % (index + 50), "m-1", "new-%d" % index, 5.0))
+		var started := Time.get_ticks_usec()
+		table.show_list(changed)
+		await get_tree().process_frame
+		samples.append((Time.get_ticks_usec() - started) / 1000.0)
+		assert_str(table.item_of(changed["links"][20]["id"]).get_text(1)).is_equal(Fmt.number(150.0 + index, 3))
+		assert_object(table.item_of("new-link-%d" % index)).is_not_null()
+		assert_object(table.item_of("new-link-%d" % (index - 1))).is_null()
+	TimingBudget.assert_within_budget(self, samples, TABLE_MS, "a table of 200 links filled and laid out")
+	assert_float((table.find_child("Links", true, false) as Tree).size.y).is_greater(200.0 * 20.0)
+
+
+## A table that showed another list stands as one filled for the first time: order, headings, texts and tooltips.
+func test_a_table_listed_again_stands_as_a_new_one() -> void:
+	var first := _list()
+	var second := _list()
+	second["links"].reverse()
+	for index in second["links"].size():
+		second["links"][index]["link"]["name"] = "R%d" % index
+	second["links"][0]["link"]["kind"] = "ditch"
+	second["links"][0]["link"]["part"] = ""
+	second["links"].append(_link("added", "A1", "a", "b", 5.0))
+	second["nodes"].pop_front()
+	var again: DrainageTable = auto_free(DrainageTable.new())
+	add_child(again)
+	for listed: Dictionary in [first, second, first, {}, second]:
+		again.show_list(listed)
+		var anew: DrainageTable = auto_free(DrainageTable.new())
+		add_child(anew)
+		anew.show_list(listed)
+		for list: String in ["Links", "Nodes"]:
+			assert_array(_rows_of(again, list)).is_equal(_rows_of(anew, list))
+	assert_array(_rows_of(again, "Links")).is_not_empty()
+
+
+func _rows_of(table: DrainageTable, list: String) -> Array:
+	var tree := table.find_child(list, true, false) as Tree
+	var rows := []
+	for heading: TreeItem in tree.get_root().get_children():
+		rows.append([heading.get_text(0), heading.is_selectable(0)])
+		for item: TreeItem in heading.get_children():
+			var row := [item.get_metadata(0), item.is_selectable(0)]
+			for column in tree.columns:
+				row.append_array([item.get_text(column), item.get_tooltip_text(column), item.get_text_alignment(column)])
+			rows.append(row)
+	return rows

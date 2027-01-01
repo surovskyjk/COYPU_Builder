@@ -8,10 +8,10 @@ placed objects, with their stages and properties. It checks the file offline, so
 send it. It reads the alignments of an IFC 4.3 file back as alignments you can design from, and it shows another
 party's IFC model as context in the view.
 
-## The IFC group
+## The IFC menu
 
-The **Model** tab holds the **IFC** group after the **Snap** group. Its one button, **IFC ▾**, opens a menu with four
-commands:
+The menu **IFC ▾** closes the **Model** tab. It has four commands, which are also on the **Project** tab, the exports in
+**Export ▾** and the import beside **Import…**:
 
 - **Export IFC…** opens the export dialog.
 - **Export glTF…** writes the 3D model for a viewer or another 3D program (see
@@ -105,7 +105,7 @@ from one of three places, in this order:
 2. **The item's own class**, which an item of the library declares.
 3. **The mapping table**, the class the export gives each kind of object.
 
-Select a placed object, a junction or a design: the Inspector shows its **IFC** section with the class, the
+Select a placed object, a junction or a design: under **More properties** the Inspector shows its **IFC** section with the class, the
 predefined type, where they come from, and the GlobalId the export writes for it, with **Copy**.
 
 To change the class, search the list of IFC 4.3 classes under **Override the class**, pick one, then pick a

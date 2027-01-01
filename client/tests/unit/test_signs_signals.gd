@@ -112,7 +112,7 @@ func test_a_parameter_with_choices_offers_them_and_a_choice_is_one_command() -> 
 	section.show_object({"id": "o1", "ref": SIGNAL, "placement": {"kind": "world", "e": 0.0, "n": 0.0, "h": 0.0}, "parameters": {}}, entry)
 	assert_object(section.choices_of("parameter.label")).is_null()
 	# The texts stand before the sizes.
-	assert_int(section.field("parameter.aspect").get_parent().get_index()).is_less(section.field("parameter.height").get_parent().get_index())
+	assert_int(section.field("parameter.aspect").get_parent().get_parent().get_index()).is_less(section.field("parameter.height").get_parent().get_parent().get_index())
 	var list := section.choices_of("parameter.aspect")
 	assert_int(list.get_popup().item_count).is_equal(2)
 	assert_str(list.text).is_equal("stop")

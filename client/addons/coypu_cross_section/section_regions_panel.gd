@@ -39,7 +39,6 @@ signal _turn()
 const OTHER_TRACK_ROLE := "other_track"
 const MIN_LENGTH_M := 1.0
 const CURSOR_SOURCE := &"section_regions"
-const SELECTED_COLOUR := Color(0.16, 0.42, 0.75)
 ## A target picker's width: it lists every alignment, and a long name is cut with an ellipsis rather than widening the Inspector.
 const PICKER_W := 140.0
 ## How many stations' values are kept until the regions change.
@@ -391,6 +390,12 @@ func regions() -> Array:
 	return _regions
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and _list != null:
+		for index in _regions.size():
+			_mark_pick(_list.get_node_or_null("Region%d/Head/Pick" % index) as Button, index == _selected)
+
+
 ## The regions drawn hold `region`'s pick pressed and coloured.
 static func _mark_pick(pick: Button, on: bool) -> void:
 	if pick == null:
@@ -398,7 +403,7 @@ static func _mark_pick(pick: Button, on: bool) -> void:
 	pick.set_pressed_no_signal(on)
 	for colour: StringName in [&"font_color", &"font_pressed_color"]:
 		if on:
-			pick.add_theme_color_override(colour, SELECTED_COLOUR)
+			pick.add_theme_color_override(colour, CoypuLook.of(pick, &"accent"))
 		else:
 			pick.remove_theme_color_override(colour)
 

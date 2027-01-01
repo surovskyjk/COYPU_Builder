@@ -87,13 +87,13 @@ func test_an_objects_parameter_shows_its_source_typical_tag_and_overridden_mark(
 	var section := _inspector({"height": 1.5, "board": 0.03})
 	assert_str(section.caption_tooltip("parameter.height")).is_equal(
 		"Height\nSource: %s\nOverridden: this value replaces the one the source gives" % REFERENCE)
-	var height_row := section.field("parameter.height").get_parent()
+	var height_row := section.field("parameter.height").get_parent().get_parent()
 	assert_str((height_row.get_node("Overridden") as Label).text).is_equal("overridden")
-	var board_row := section.field("parameter.board").get_parent()
+	var board_row := section.field("parameter.board").get_parent().get_parent()
 	assert_str((board_row.get_node("Typical") as Label).text).is_equal("typical")
 	assert_object(board_row.get_node_or_null("Overridden")).append_failure_message("the object keeps the default").is_null()
 	assert_str(section.caption_tooltip("parameter.width")).is_equal("Width")
-	assert_int(section.field("parameter.width").get_parent().get_child_count()).is_equal(2)
+	assert_int(section.field("parameter.width").get_parent().get_parent().get_child_count()).is_equal(2)
 
 
 # --- T-268: the section parameter form, the assembly editor and the layout-rule dialog ------------------------------------

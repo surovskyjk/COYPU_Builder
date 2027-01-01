@@ -1,0 +1,251 @@
+{
+  "schema": "coypu/drainage_request/1",
+  "app": {
+    "name": "COYPU Builder",
+    "version": "0.1.0"
+  },
+  "project": {
+    "id": "cd0ae355-25f9-5a6b-8fb2-8fdfc61d7099",
+    "name": "Two systems, one without a roughness",
+    "variant_id": "9e3bd22a-5fb7-5d92-9e6f-ad1a9fd2b685",
+    "variant": "A"
+  },
+  "request_id": "b7596623-83aa-5ab0-beb5-d2091eab69ee",
+  "crs": "EPSG:5514",
+  "height_system": "EPSG:5705",
+  "language": "en",
+  "case": {
+    "sha256": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5",
+    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  section_ditch: 0.035\n  culvert: 0.013\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
+  },
+  "limits": {
+    "drainage.fill.max": {
+      "value": 0.7,
+      "unit": "",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.min": {
+      "value": 0.5,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    },
+    "drainage.velocity.max": {
+      "value": 4.0,
+      "unit": "m/s",
+      "source": "Made up for this file"
+    }
+  },
+  "proposals_from": [
+    {
+      "part": "eda4c75d6ba7b87ded2bd2c341c46a888b07b8f426fa6aecf7e40c8d67fbbd68",
+      "form": "pipe",
+      "name": "example_pipe_200",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.2,
+        "wall_m": 0.05,
+        "trench_width_m": 0.9,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "00a847e87398cc019a0bdac4dbc88b320c7a96bb5ca7983d99fc415d38d3bc50",
+      "form": "pipe",
+      "name": "example_pipe_300",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.3,
+        "wall_m": 0.05,
+        "trench_width_m": 1.0,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    },
+    {
+      "part": "03984cea148b229d73ad1777c917d28950c3cf44ec447c571284b11b82acc3b6",
+      "form": "pipe",
+      "name": "example_pipe_400",
+      "material": "concrete",
+      "parameters": {
+        "inner_diameter_m": 0.4,
+        "wall_m": 0.05,
+        "trench_width_m": 1.1,
+        "bed_m": 0.1,
+        "surround_m": 0.3
+      }
+    }
+  ],
+  "systems": [
+    {
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-5c582ac469b386a5de9c3f99bce4a091a22c8ae3b37cafb1751282615809244f-6e87ef051c639b12c7c5bec301c056e40f86c8ecd8ef73ff26d9ecd69346e2ea",
+      "outlet_id": "08117169-fdad-57b4-a027-d2d78b3c4b59",
+      "node_ids": [
+        "ae42ddc9-a050-5e3d-9cc4-72000259115e",
+        "08117169-fdad-57b4-a027-d2d78b3c4b59"
+      ],
+      "link_ids": [
+        "5ad1de6d-3240-5f39-a787-9a0588fc1a33"
+      ]
+    },
+    {
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-f97cf52d4b224bb79e4baf19ddc495b02d3b14160df341c40634d23ac8851751-24f6d6de4ad1968ed626130dcaaa2f83795254030c969b1d06663afb8470b0a6",
+      "outlet_id": "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+      "node_ids": [
+        "00068b9d-017d-5692-8352-23de6df94782",
+        "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+        "86776c5e-2c6d-513c-97fb-0ce5030ebea0"
+      ],
+      "link_ids": [
+        "384241cd-c7b8-58d8-b2b5-c8317369387f",
+        "1a763d81-a899-5f1b-93ec-89d758695f6c"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ae42ddc9-a050-5e3d-9cc4-72000259115e",
+      "name": "Inlet 1",
+      "kind": "inlet",
+      "e": -745000.0,
+      "n": -1025000.0,
+      "top": 301.4,
+      "invert": 300.0,
+      "part": "0da8d784aa14b1bcbb4d2c03c6132b920247dcfe0b112ffb182384711978a5e4",
+      "parameters": {
+        "inner_width_m": 0.5,
+        "inner_length_m": 0.5,
+        "wall_m": 0.1,
+        "base_m": 0.15,
+        "sump_m": 0.0,
+        "cover_m": 0.1
+      }
+    },
+    {
+      "id": "08117169-fdad-57b4-a027-d2d78b3c4b59",
+      "name": "Outfall 1",
+      "kind": "outfall",
+      "e": -744970.0,
+      "n": -1025000.0,
+      "top": 300.1,
+      "invert": 299.7,
+      "part": "a98a0296d9107aad3ad187d678c014b21263909c8f667ad8eb254aae1d383ec0",
+      "parameters": {}
+    },
+    {
+      "id": "00068b9d-017d-5692-8352-23de6df94782",
+      "name": "Ditch 1, start",
+      "kind": "joint",
+      "e": -745000.0,
+      "n": -1024900.0,
+      "top": 305.0,
+      "invert": 304.6,
+      "part": "",
+      "parameters": {}
+    },
+    {
+      "id": "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+      "name": "Soakaway 1",
+      "kind": "soakaway",
+      "e": -744940.0,
+      "n": -1024900.0,
+      "top": 304.4,
+      "invert": 302.4,
+      "part": "7ea6dd36845b061f65c5b969fd8ab16a6b5b79cdc25e70b334371e70eca4c1b9",
+      "parameters": {
+        "length_m": 8.0,
+        "width_m": 2.0,
+        "depth_m": 1.5,
+        "porosity": 0.35
+      }
+    },
+    {
+      "id": "86776c5e-2c6d-513c-97fb-0ce5030ebea0",
+      "name": "Outfall 2",
+      "kind": "outfall",
+      "e": -744915.0,
+      "n": -1024900.0,
+      "top": 304.0,
+      "invert": 303.6,
+      "part": "a98a0296d9107aad3ad187d678c014b21263909c8f667ad8eb254aae1d383ec0",
+      "parameters": {}
+    }
+  ],
+  "links": [
+    {
+      "id": "5ad1de6d-3240-5f39-a787-9a0588fc1a33",
+      "name": "Pipe 1",
+      "kind": "pipe",
+      "from": "ae42ddc9-a050-5e3d-9cc4-72000259115e",
+      "to": "08117169-fdad-57b4-a027-d2d78b3c4b59",
+      "length_m": 30.0,
+      "invert_from": 300.0,
+      "invert_to": 299.7,
+      "material": "plastic",
+      "profile": {
+        "shape": "circle",
+        "diameter_m": 0.3
+      },
+      "inflow_per_m": false
+    },
+    {
+      "id": "384241cd-c7b8-58d8-b2b5-c8317369387f",
+      "name": "Ditch 1",
+      "kind": "ditch",
+      "from": "00068b9d-017d-5692-8352-23de6df94782",
+      "to": "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+      "length_m": 60.0,
+      "invert_from": 304.6,
+      "invert_to": 304.0,
+      "material": "grass",
+      "profile": {
+        "shape": "trapezoid",
+        "bottom_width_m": 0.3,
+        "depth_m": 0.4,
+        "slope_left": 1.0,
+        "slope_right": 1.5
+      },
+      "inflow_per_m": false
+    },
+    {
+      "id": "1a763d81-a899-5f1b-93ec-89d758695f6c",
+      "name": "Overflow 1",
+      "kind": "pipe",
+      "from": "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+      "to": "86776c5e-2c6d-513c-97fb-0ce5030ebea0",
+      "length_m": 25.0,
+      "invert_from": 303.9,
+      "invert_to": 303.6,
+      "material": "plastic",
+      "profile": {
+        "shape": "circle",
+        "diameter_m": 0.2
+      },
+      "inflow_per_m": false
+    }
+  ],
+  "areas": [
+    {
+      "receiver": "ae42ddc9-a050-5e3d-9cc4-72000259115e",
+      "side": "",
+      "class": "roof",
+      "area_m2": 600.0,
+      "path_m": 20.0,
+      "drop_m": 0.4,
+      "cut_off": false,
+      "s_from": null,
+      "s_to": null
+    },
+    {
+      "receiver": "384241cd-c7b8-58d8-b2b5-c8317369387f",
+      "side": "",
+      "class": "slope",
+      "area_m2": 900.0,
+      "path_m": 15.0,
+      "drop_m": 6.0,
+      "cut_off": false,
+      "s_from": null,
+      "s_to": null
+    }
+  ]
+}

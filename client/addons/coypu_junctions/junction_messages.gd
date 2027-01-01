@@ -11,6 +11,8 @@ extends RefCounted
 const TRACK_ARGS: Array[String] = ["track", "main", "second", "design", "alignment"]
 const STATION_ARGS: Array[String] = ["station", "stations", "lo", "hi", "track_end"]
 
+static var _family_name: RegEx
+
 
 ## The text of a keyed reference: a `MessageRef`, an `ErrorInfo` or a `TopologyWarningDTO` as a dictionary (`key`, `args`, `message`).
 static func text_of(ref: Dictionary) -> String:
@@ -198,6 +200,24 @@ static func kind_title(kind: String) -> String:
 		"double_slip":
 			return TranslationServer.translate("Double slip")
 	return kind
+
+
+## A junction's type in words, as "Turnout 1:9-300" (T-346): its kind, the ratio of its angle and its radius in metres, read from the name
+## of a built-in family such as "heavy_rail_turnout_r300_1in9". A family the user named keeps its own name.
+static func family_title(junction: Dictionary) -> String:
+	var name := String(junction.get("family_name", ""))
+	if _family_name == null:
+		_family_name = RegEx.create_from_string("^(?:heavy_rail|tram)_[a-z_]+?(?=_r\\d|_1in)(?:_r(?<radius>\\d+)|_1in(?<ratio>\\d+(?:_\\d+)?)){1,2}(?<metre>_metre)?$")
+	var found := _family_name.search(name)
+	var kind := kind_title(String(junction.get("kind", "")))
+	if found == null or kind.is_empty():
+		return name
+	var ratio := found.get_string("ratio").replace("_", ".")
+	var size := "" if ratio.is_empty() else "1:" + Fmt.number(ratio.to_float(), -1)
+	if not found.get_string("radius").is_empty():
+		size += ("R " if size.is_empty() else "-") + found.get_string("radius")
+	var title := "%s %s" % [kind, size]
+	return title if found.get_string("metre").is_empty() else TranslationServer.translate("%s, metre gauge") % title
 
 
 ## The name of a mode, as the topology dialog's title names the network.

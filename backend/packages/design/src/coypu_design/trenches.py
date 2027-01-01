@@ -33,9 +33,9 @@ Ring = tuple[tuple[float, float], ...]
 # --- lines -------------------------------------------------------------------------------------------------
 
 
-def stations_between(alignment: Alignment, lo: float, hi: float) -> np.ndarray:
-    """The steps along a design from `lo` to `hi`: at most `STEP_M`, and every element's end between them."""
-    steps = max(1, math.ceil((hi - lo) / STEP_M))
+def stations_between(alignment: Alignment, lo: float, hi: float, step: float = STEP_M) -> np.ndarray:
+    """The steps along a design from `lo` to `hi`: at most `step`, and every element's end between them."""
+    steps = max(1, math.ceil((hi - lo) / step))
     elements = np.asarray(alignment.horizontal.stations, dtype=np.float64)
     inside = elements[(elements > lo) & (elements < hi)]
     grid = np.unique(np.concatenate([np.linspace(lo, hi, steps + 1), inside]))

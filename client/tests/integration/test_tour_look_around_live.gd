@@ -15,8 +15,8 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 600000) -
 				await get_tree().process_frame,
 		"move": func() -> void: await drag(view_centre(), Vector2(200, 60), MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_MASK_MIDDLE),
 		"play": func() -> void: await press(shell().timeline_bar().play_button()),
-		"cab": func() -> void: await command(&"view.camera_cab"),
-		"outside": func() -> void: await command(&"view.camera_orbit"),
+		"cab": func() -> void: await press(shell().ribbon().button(&"view.camera_cab")),
+		"outside": func() -> void: await press(shell().ribbon().button(&"view.camera_orbit")),
 		"look": func() -> void:
 			await press(shell().ribbon().button(&"view.mode"))
 			await choose(shell().ribbon().view_mode_popup(), "Presentation"),
@@ -49,7 +49,7 @@ func test_every_name_in_the_lessons_exists_in_the_app() -> void:
 			assert_bool(registry.has_action(step.get("begin", "make_room"))).append_failure_message("%s: nothing does its beginning" % at).is_true()
 			if step.get("show_me", "connect_headset") != "connect_headset":  # the button of the headset's helper is optional
 				assert_bool(registry.has_action(step["show_me"])).append_failure_message("%s: nothing does %s" % [at, step["show_me"]]).is_true()
-	assert_bool(registry.has_action("connect_headset")).is_equal(bar.added_group(&"view").find_child("ConnectHeadset", true, false) != null)
+	assert_bool(registry.has_action("connect_headset")).is_equal((bar.added_group(Ribbon.XR_GROUP) as XrRibbonGroup).connect_button().visible)
 
 
 ## Limit: the tutorial adds at most 5 ms to the start of the app.

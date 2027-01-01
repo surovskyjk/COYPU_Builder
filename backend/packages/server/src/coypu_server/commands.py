@@ -59,6 +59,11 @@ CORRIDOR_SPANS_KEY = "_corridor_spans"
 """A reply may carry this key too: station ranges whose corridor sections a command changed without changing
 the design (a structure placed, moved or deleted, or followed through an edit; T-195). `run` takes it out of
 the reply and adds the ranges to the corridor builds' spans, so the next build rebuilds them."""
+JOURNAL_KEY = "_journal"
+"""A reply may carry this key too: params the history keeps beside the request's (T-330). A command that read
+something no step of a recipe makes, such as a built corridor, keeps in them what it read, and takes them when
+the step runs again (ADR 0028 §3). `run` takes the key out of the reply. `id_scope.DERIVED_PARAMS` names these
+params."""
 LIVE_CHECKS_PREFIX = (
     "design.",
     "junction.place",
@@ -393,9 +398,10 @@ def run(
     result, keys = cmd.execute(session, project, req)
     spans: tuple[SpanChange, ...] = tuple(result.pop(SPANS_KEY, ()))
     corridor_spans: tuple[SpanChange, ...] = tuple(result.pop(CORRIDOR_SPANS_KEY, ()))
+    derived: dict[str, Any] = result.pop(JOURNAL_KEY, {})
     if not keys:
         return result
-    kept = {key: value for key, value in (raw or {}).items() if key not in cmd.private}
+    kept = {key: value for key, value in (raw or {}).items() if key not in cmd.private} | derived
     params = json.dumps(kept, sort_keys=True, ensure_ascii=False)
     group_open = _OPEN_GROUP.get()
     if group_open is not None:

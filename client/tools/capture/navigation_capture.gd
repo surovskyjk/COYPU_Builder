@@ -25,6 +25,15 @@ func run(block: Dictionary) -> void:
 		return
 	_shell.set_chrome_visible(true)
 	_main.playback().pause()
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		_shell.apply_preset(preset)
+		for pin: Array in [[NavigationCard.Pin.NO, "closed"], [NavigationCard.Pin.RIGHT, "right"], [NavigationCard.Pin.LEFT, "left"], [NavigationCard.Pin.HERE, "here"]]:
+			_wiring.navigation().set_pin(pin[0])
+			await _shot("navigation_%s_%s" % [pin[1], preset])
+	_shell.apply_preset(&"engineering")
+	_wiring.card()._open_pin_menu()
+	await _shot("navigation_pin_menu")
+	_wiring.card().pin_menu().hide()
 	_main.playback().seek(float(block["time_s"]))
 	var cameras: CameraManager = _main.camera_manager()
 	var map := _wiring.card().map()

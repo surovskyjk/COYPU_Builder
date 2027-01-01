@@ -394,14 +394,19 @@ func test_runs_changed_only_when_the_runs_changed() -> void:
 
 
 func test_a_switch_to_an_opened_file_stages_its_warnings_and_names_the_open_for_the_reloaded_shell() -> void:
-	_switch_extra = {"path": "Kralupy.coypub", "name": "Kralupy", "warnings": ["'terrain' is not available: gone"]}
+	_switch_extra = {"path": "Kralupy.coypub", "name": "Kralupy", "warnings": ["it is read-only"],
+		"warning_refs": [{"key": "open.read_only_folder", "args": {"name": "Kralupy.coypub"}, "message": "it is read-only"}]}
 	var files := ProjectFiles.new()
 	files.set_request_override(Callable(self, "_answer_switch"))
 	files.set_reload_override(Callable(self, "_count_reload"))
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("cs")
 	await files.follow_switch()
+	TranslationServer.set_locale(locale)
 	assert_int(_reloads).is_equal(1)
 	assert_int(Session.project_warnings().size()).is_equal(1)
-	assert_str(Session.take_pending_status()).is_equal("An assistant opened Kralupy.")
+	assert_str(Session.project_warnings()[0]).contains("„Kralupy.coypub“ otevřen jen pro čtení")
+	assert_str(Session.take_pending_status()).is_equal("Asistent otevřel Kralupy.")
 
 
 func test_a_switch_to_a_project_without_a_file_says_an_assistant_created_it() -> void:

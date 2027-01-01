@@ -48,15 +48,19 @@ def excess(speed_kmh: float, radius_m: float, cant_mm: float, base_mm: float = B
     return cant_mm - coefficient(base_mm) * speed_kmh**2 / radius_m
 
 
-def deficiency_along(alignment: Alignment, stations: np.ndarray, speed_ms: np.ndarray) -> np.ndarray:
+def deficiency_along(
+    alignment: Alignment, stations: np.ndarray, speed_ms: np.ndarray, cant_mm: np.ndarray | None = None
+) -> np.ndarray:
     """The cant deficiency in mm of a train at `stations` with `speed_ms`: `deficiency` with the track's own
-    curvature, cant and base. Positive is a deficiency, negative an excess; on a straight it is minus the
-    cant. A station beyond the alignment's end takes the values of the end."""
+    curvature and base, and its own cant or `cant_mm`, one value per station. Positive is a deficiency,
+    negative an excess; on a straight it is minus the cant. A station beyond the alignment's end takes the
+    values of the end."""
     s = np.clip(np.asarray(stations, dtype=np.float64), alignment.station_start, alignment.station_end)
     speed_kmh = np.asarray(speed_ms, dtype=np.float64) * 3.6
     cant = alignment.cant
     curvature = np.abs(alignment.horizontal.curvature(s))
-    return coefficient(cant.superelevation_base_mm) * speed_kmh**2 * curvature - cant.cant(s)
+    taken_off = cant.cant(s) if cant_mm is None else cant_mm
+    return coefficient(cant.superelevation_base_mm) * speed_kmh**2 * curvature - taken_off
 
 
 def curve_speed(

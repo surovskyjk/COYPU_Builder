@@ -135,6 +135,7 @@ func test_a_refusal_shows_its_sentence_under_the_field_and_keeps_the_old_value()
 	_sent.clear()
 	_refusal = "the curves at PI 1 and PI 2 overlap by 23.4 m"
 	var section := _section(_session())
+	assert_array(SignedLabels.without_words(section)).is_empty()
 	var field := section.field("e")
 	field.text = "400"
 	field.text_changed.emit("400")

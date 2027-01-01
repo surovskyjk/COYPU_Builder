@@ -15,7 +15,6 @@ signal change_wanted()
 signal station_picked(station: float)
 
 const VALUE_W := 76.0
-const WRONG_COLOUR := Color(0.80, 0.16, 0.14)
 
 ## Coroutine `(op: Callable, quiet: bool) -> IpcEnvelope`: applies the change `op` to the region's table and sends it. `quiet`: this node says
 ## the refusal itself. Null: nothing was to change.
@@ -271,7 +270,7 @@ func _refuse(row: Dictionary, texts: Array, sentence: String, field: LineEdit) -
 	label.visible = true
 	(row["station"] as LineEdit).remove_theme_color_override(&"font_color")
 	(row["value"] as LineEdit).remove_theme_color_override(&"font_color")
-	field.add_theme_color_override(&"font_color", WRONG_COLOUR)
+	field.add_theme_color_override(&"font_color", CoypuLook.of(self, &"error"))
 
 
 func _clear_refusal(row: Dictionary) -> void:

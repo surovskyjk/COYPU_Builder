@@ -24,6 +24,8 @@ var arrow_step := 1.0
 ## [Fmt], so a comma separates the decimals in cs. The stored value is never rounded: typing replaces it, and Enter or leaving
 ## the field shows the value again in this form.
 var display_decimals := -1
+## Whether the exact text has the decimal separator of the language, as [Fmt] writes it. Either separator can be typed in any case.
+var in_language := false
 
 const MAX_DIGITS := 17
 const FIXED_LOW := 0.0001
@@ -46,6 +48,12 @@ func _init() -> void:
 	gui_input.connect(_on_gui_input)
 
 
+## The language can come after the value: a field made with its panel shows its value again.
+func _notification(what: int) -> void:
+	if in_language and _valid and not has_focus() and what in [NOTIFICATION_TRANSLATION_CHANGED, NOTIFICATION_ENTER_TREE]:
+		text = shown_text(_value)
+
+
 ## Stores `new_value` exactly and shows it. Nothing is emitted: this is the owner's value, not the user's edit.
 func set_value(new_value: float) -> void:
 	_value = new_value
@@ -55,7 +63,9 @@ func set_value(new_value: float) -> void:
 
 ## The text `v` is shown as: the exact text, or the value rounded to [member display_decimals].
 func shown_text(v: float) -> String:
-	return exact_text(v) if display_decimals < 0 else Fmt.number(v, display_decimals)
+	if display_decimals >= 0:
+		return Fmt.number(v, display_decimals)
+	return Fmt.in_language(exact_text(v)) if in_language else exact_text(v)
 
 
 ## The stored float: the last valid value the user typed or the owner set.
@@ -80,7 +90,7 @@ func _plain_of(typed: String) -> String:
 
 ## The text with its decimal comma read as a point, the form Godot parses.
 static func plain(typed: String) -> String:
-	return typed.strip_edges().replace(",", ".")
+	return typed.strip_edges().replace(",", ".").replace(Fmt.MINUS, "-")
 
 
 ## The shortest text that reads back as exactly `v`. The digits are the exact decimal digits of the float, rounded
@@ -271,7 +281,7 @@ func _on_gui_input(event: InputEvent) -> void:
 		return
 	var direction := 1.0 if key.keycode == KEY_UP else -1.0
 	var base := _value
-	var shown := shown_text(_value)
+	var shown := plain(shown_text(_value))
 	if is_number():
 		shown = _plain_of(text)
 		base = shown.to_float()
