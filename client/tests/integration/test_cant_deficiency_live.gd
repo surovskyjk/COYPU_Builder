@@ -34,13 +34,24 @@ func _run_file(direction: int) -> String:
 	return ProjectSettings.globalize_path(path)
 
 
+## The track's table once the project keeps it, or null. The notice of the import can come while the table is on its way: that answer is not kept,
+## and the figures would have no track (the app asks again after [constant DrivenLine.ASK_AFTER_MS]).
+func _kept_table(id: String) -> AlignmentTable:
+	var started := Time.get_ticks_msec()
+	while Session.alignment_table(id) == null and Time.get_ticks_msec() - started < _ready_s * 1000.0:
+		await Session.fetch_alignment_table(id)
+		await get_tree().process_frame
+	return Session.alignment_table(id)
+
+
 func test_the_cant_is_taken_off_in_both_turns_and_both_directions() -> void:
 	assert_int(Backend.state()).is_equal(Backend.State.READY)
 	assert_str((await Backend.request("project.new", {"crs": "EPSG:5514"})).type).is_equal("res")
 	var imported := await Backend.request("import.landxml", {"path": ProjectSettings.globalize_path(TRACK)})
 	assert_str(imported.type).append_failure_message(str(imported.error)).is_equal("res")
 	var id: String = imported.result["alignments"][0]["alignment_id"]
-	var table := await Session.fetch_alignment_table(id)
+	var table := await _kept_table(id)
+	assert_object(table).is_not_null()
 	var model: NavModel = auto_free(NavModel.new())
 	model.setup(func() -> Array: return [{"id": id, "name": "Line", "road": false, "table": table}], Callable(), Callable())
 	var figures: LiveFigures = auto_free(LiveFigures.new())
