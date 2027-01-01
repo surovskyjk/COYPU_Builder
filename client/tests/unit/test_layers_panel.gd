@@ -656,13 +656,13 @@ func _row_local(panel: LayersPanel, item: TreeItem) -> Vector2:
 	return panel.tree().get_item_area_rect(item, 0).get_center()
 
 
-## A point on a row's eye, in the tree's own coordinates: the first point from the right of the row's cell at which the tree itself
+## A point on a row's eye, in the tree's own coordinates: the first point from the right of the row at which the tree itself
 ## reports the eye button of this row. (-1, -1) when the row has no eye in view.
 func _eye_local(panel: LayersPanel, item: TreeItem) -> Vector2:
 	var tree := panel.tree()
 	var area := tree.get_item_area_rect(item, 0)
 	var y := int(area.get_center().y)
-	for x in range(int(area.end.x) - 1, int(area.position.x), -1):
+	for x in range(int(tree.size.x) - 1, int(area.position.x), -1):
 		var local := Vector2i(x, y)
 		if tree.get_item_at_position(local) == item and tree.get_button_id_at_position(local) == LayersPanel.EYE_BUTTON_ID:
 			return Vector2(local)
@@ -1951,3 +1951,13 @@ func test_a_low_panel_folds_the_terrain_until_it_is_unfolded_or_selected_in() ->
 	await _settle()
 	assert_str(tip.call()).is_equal("Fold")
 	assert_bool(panel.row(LayersPanel.ROW_LAYER, "terrain").collapsed).is_false()
+
+
+## One unavailable source puts its word into the second column; the other rows keep their whole width, and their eye at its right end works.
+func test_an_unavailable_source_does_not_cut_the_other_names_short() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	assert_bool(panel.row(LayersPanel.ROW_SOURCE, "t-cutting").get_expand_right(0)).is_false()
+	var item := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
+	assert_bool(item.get_expand_right(0)).is_true()
+	assert_float(_eye_local(panel, item).x).is_greater(panel.tree().get_item_area_rect(item, 0).end.x)

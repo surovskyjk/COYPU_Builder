@@ -1045,6 +1045,11 @@ func _rebuild() -> void:
 			layer = {"layer_id": group_id, "visible": _structures_shown()} if not _place_rows.is_empty() else {}
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
+	# A name takes the word column's width too where its row has no word, or one unavailable source would cut every name short.
+	var item := root.get_next_in_tree()
+	while item != null:
+		item.set_expand_right(0, item.get_text(1).is_empty())
+		item = item.get_next_in_tree()
 	_hint.visible = alignments.is_empty() and sources.is_empty()
 	_sync_selection_highlight()
 	_sync_imagery_opacity()

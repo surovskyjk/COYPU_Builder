@@ -570,6 +570,7 @@ func _on_dialog_visibility_changed(dialog: Window) -> void:
 
 ## A project opened (T-162): the view takes the focus, whatever had it before.
 func _on_project_opened_focus() -> void:
+	_settings_dialog.hide()  # its sun and its date for rules are the other project's
 	_focus_view()
 
 
@@ -1412,6 +1413,7 @@ func open_settings() -> void:
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.show_overpass(_settings.overpass_endpoint())
 	_settings_dialog.popup_centered()
+	_settings_dialog.grab_focus()  # it may be open already, behind a click in the main window
 
 
 ## Dialogs by the name the capture scenarios use. `offset` moves the opened window (capture use: to put it over

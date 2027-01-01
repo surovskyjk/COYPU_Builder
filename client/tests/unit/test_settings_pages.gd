@@ -147,3 +147,11 @@ func test_tab_goes_from_the_list_into_the_page() -> void:
 	press.pressed = true
 	dialog.push_input(press)
 	assert_bool(dialog.look_rows().is_ancestor_of(dialog.gui_get_focus_owner())).is_true()
+
+
+## An exclusive window would swallow the close button of the main window.
+func test_the_main_window_can_be_closed_and_another_project_closes_the_settings() -> void:
+	var dialog := (await _make_shell()).settings_dialog()
+	assert_bool(dialog.exclusive).is_false()
+	EventBus.project_changed.emit()
+	assert_bool(dialog.visible).is_false()

@@ -68,7 +68,7 @@ var _program_settings: UserSettings  # T-236 B: the settings the program paths a
 func _init() -> void:
 	title = tr("Settings")
 	ok_button_text = tr("Close")
-	exclusive = true
+	exclusive = false  # every choice applies at once, and the main window can be closed meanwhile
 	_build()
 	show_page(PAGE_LOOK)
 	about_to_popup.connect(_focus_list, CONNECT_DEFERRED)
