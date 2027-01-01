@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from coypu_design.placement import errors
-from coypu_design.placement.assembly import Assembly, flatten, flatten_full, load_any, load_assembly
+from coypu_design.placement.assembly import flatten, flatten_full, load_any, load_assembly
 from coypu_design.placement.errors import PlacementError
 from coypu_design.placement.item import Item, load_item
 from coypu_design.placement.pose import as_matrix, rotation
@@ -226,7 +226,7 @@ def test_the_starter_mast_assembly_stands_on_its_foundation():
     folder = resources.files("coypu_design.placement") / "catalogue"
     texts = [path.read_bytes().decode("utf-8") for path in folder.iterdir() if path.name.endswith(".yaml")]
     loaded, resolve = _library(*texts)
-    assembly = next(d for d in loaded if isinstance(d, Assembly))
+    assembly = next(d for d in loaded if d.name == "catenary_mast_assembly")
     flat = flatten_full(assembly, None, resolve)
     pairs = [
         ("mast.base", "foundation.top"),
