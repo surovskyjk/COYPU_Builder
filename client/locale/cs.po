@@ -4371,8 +4371,8 @@ msgstr "Svah příkopu u koleje"
 msgid "Ditches"
 msgstr "Příkopy"
 
-msgid "Ditches without a corridor"
-msgstr "Příkopy bez koridoru"
+msgid "Ditches without a built corridor"
+msgstr "Příkopy bez sestaveného koridoru"
 
 msgid "Do step 1 first. What to press then stands here."
 msgstr "Nejdřív udělejte krok 1. Potom tu bude, co stisknout."
@@ -4461,6 +4461,9 @@ msgstr "Trativod 150"
 msgid "Drainage"
 msgstr "Odvodnění"
 
+msgid "Drainage cut by a structure"
+msgstr "Odvodnění přerušené stavbou"
+
 msgid "Drainage gradient"
 msgstr "Sklon odvodnění"
 
@@ -4471,16 +4474,16 @@ msgid "Drainage table"
 msgstr "Tabulka odvodnění"
 
 msgid "Drainage that lost its track"
-msgstr "Odvodnění, které ztratilo kolej"
+msgstr "Odvodnění, které ztratilo svou kolej"
 
 msgid "Drainage that rises in the direction of flow"
 msgstr "Odvodnění stoupající ve směru toku"
 
 msgid "Drainage that runs in a circle"
-msgstr "Odvodnění tekoucí v kruhu"
+msgstr "Odvodnění vedené dokola"
 
-msgid "Drainage through a structure"
-msgstr "Odvodnění skrz stavební objekt"
+msgid "Drainage where the section has no ditch"
+msgstr "Odvodnění v místě, kde řez nemá příkop"
 
 msgid "Drainage without an outlet"
 msgstr "Odvodnění bez vyústění"
@@ -7089,8 +7092,8 @@ msgstr "Nízký bod (šum)"
 msgid "Low Vegetation"
 msgstr "Nízká vegetace"
 
-msgid "Low points of the ditches"
-msgstr "Nejnižší místa příkopů"
+msgid "Low points where water stands"
+msgstr "Nejnižší místa, kde stojí voda"
 
 msgid "Low-voltage power"
 msgstr "Silnoproud NN"
@@ -7753,7 +7756,7 @@ msgid "Next stop %s"
 msgstr "Příští zastávka %s"
 
 msgid "Next stop (Ctrl+Right)"
-msgstr "Další zastavení (Ctrl+šipka vpravo)"
+msgstr "Příští zastávka (Ctrl+šipka vpravo)"
 
 msgid "Next stop: %s"
 msgstr "Příští: %s"
@@ -9234,9 +9237,6 @@ msgstr "Body"
 msgid "Points drawn"
 msgstr "Kreslené body"
 
-msgid "Points where the section has no ditch"
-msgstr "Body, kde řez nemá příkop"
-
 msgid "Points' colour"
 msgstr "Barva bodů"
 
@@ -9379,7 +9379,7 @@ msgid "Preview"
 msgstr "Náhled"
 
 msgid "Previous stop (Ctrl+Left)"
-msgstr "Předchozí zastavení (Ctrl+šipka vlevo)"
+msgstr "Předchozí zastávka (Ctrl+šipka vlevo)"
 
 msgid "Price list imported: %s"
 msgstr "Ceník je importován: %s"
@@ -10472,6 +10472,9 @@ msgstr "Nejdřív vyberte kolej, jejíž příkopy chcete převzít."
 
 msgid "Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."
 msgstr "Vybírejte, posouvejte a zvětšujte výřezy na papíře, táhněte popisky a upravujte kóty. Posun a zvětšení pohledu fungují jako dřív."
+
+msgid "Selected. Its place is not known, so the view stays."
+msgstr "Vybráno. Jeho místo není známé, proto pohled zůstává."
 
 msgid "Selects the leg's design."
 msgstr "Vybere návrh větve."
@@ -16412,6 +16415,10 @@ msgstr "Čas plánu %s"
 msgctxt "cab"
 msgid "Radio"
 msgstr "Radiostanice"
+
+msgctxt "cab"
+msgid "Run out of date"
+msgstr "Zastaralá jízda"
 
 msgctxt "cab"
 msgid "Run time %s"

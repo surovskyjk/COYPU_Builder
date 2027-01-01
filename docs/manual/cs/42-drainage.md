@@ -40,7 +40,7 @@ je jeden krok příkazu **Zpět**.
 
 Příkopy, žlaby, mříže a čela vyústění jsou vidět vždy. Co leží v zemi, je vidět, když je v panelu vrstev zapnutá vrstva
 **Odvodnění**, nebo v zobrazení **Rentgen**: trubky modře, trativody zeleně, šachty šedě a bílé šipky ve směru toku. Kreslení
-vrstvu zapne. Příčný řez ukazuje každý příkop, rýhu, trubku a šachtu ve svém staničení.
+vrstvu zapne. Uvnitř vlaku se nekreslí. Příčný řez ukazuje každý příkop, rýhu, trubku a šachtu ve svém staničení.
 
 ## Úpravy
 

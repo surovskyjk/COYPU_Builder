@@ -1,7 +1,7 @@
 class_name NavigationCapture
 extends RefCounted
 ## The pictures of the map and the live figures (T-328, scenarios `navigation_1280` and its Czech twin): on the desktop in every view and both
-## styles, with the figures of the train and of a place, turned with the view, and hidden; and in VR, through [MockXRInterface].
+## styles, with the figures of the train and of a place, turned with the view, and hidden, in the cab folded, opened and with an old run; and in VR, through [MockXRInterface].
 
 const CHECK := "navigation"
 
@@ -43,8 +43,12 @@ func run(block: Dictionary) -> void:
 		_wiring.navigation().set_turning(preset == &"sandbox")
 		cameras.set_mode(CameraManager.Mode.CAB)
 		await _shot("navigation_cab_%s" % preset)
-		_check_figures("navigation_cab_%s" % preset, true)
+		_wiring.card().open()
+		await _shot("navigation_cab_open_%s" % preset)
+		_check_figures("navigation_cab_open_%s" % preset, true)
+		_wiring.card().close()
 	_shell.apply_preset(&"engineering")
+	await _shot_stale()
 	_wiring.navigation().set_turning(false)
 	map.set_width_m(4000.0)
 	cameras.set_mode(CameraManager.Mode.ORBIT)
@@ -113,6 +117,15 @@ func _run_vr(block: Dictionary) -> void:
 	session.leave()
 	await _driver._frames(5)
 	MockXRInterface.unregister()
+
+
+## The desk while its run is older than the project.
+func _shot_stale() -> void:
+	var summary := DrivenLine.summary_of(_main.playback().run_id())
+	var before: Variant = summary.get("stale", false)
+	summary["stale"] = true
+	await _shot("navigation_cab_stale")
+	summary["stale"] = before
 
 
 func _shot(shot: String) -> void:

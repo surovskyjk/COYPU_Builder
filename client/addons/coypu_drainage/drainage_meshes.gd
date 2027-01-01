@@ -8,6 +8,9 @@ extends Node3D
 ## the view is in X-ray ([method underground_shown]). Every group of one kind shares a material, and a group fades out past
 ## [constant FAR_M] by the drawing distance ([method DrawDistance.limit], T-340).
 ##
+## Inside the train nothing of that is drawn, nor the ghost or the mark of the selection, since they would lie over the desk and the walls
+## ([method set_inside_train]).
+##
 ## A group holds the elements of a tile one after the other; [method pick_ray] reads the element of the triangle a ray meets, and
 ## [method highlight] draws the selected element again in the selection's colour.
 
@@ -39,6 +42,8 @@ var _below := Node3D.new()
 var _ghost := Node3D.new()
 var _marked := Node3D.new()
 var _materials := {}
+var _wanted := false
+var _inside_train := false
 var _generation := 0
 var _in_flight := 0
 var _groups: Array = []
@@ -222,7 +227,20 @@ func follow_draw_distance() -> void:
 
 ## Shows or hides what lies in the ground.
 func set_underground(shown: bool) -> void:
-	_below.visible = shown
+	_wanted = shown
+	_show_overlays()
+
+
+## Whether the view is taken inside the train: what is drawn without a depth test is left out there, and is as it was after it.
+func set_inside_train(inside: bool) -> void:
+	_inside_train = inside
+	_show_overlays()
+
+
+func _show_overlays() -> void:
+	_below.visible = _wanted and not _inside_train
+	_ghost.visible = not _inside_train
+	_marked.visible = not _inside_train
 
 
 func underground_shown() -> bool:

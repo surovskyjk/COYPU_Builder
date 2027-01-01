@@ -159,7 +159,8 @@ Sedíte na místě řidiče čelního vozidla. Vlaky, lokomotivy, tramvaje, trol
 každý svou kabinu s čelním sklem, pultem, sedadlem a bočními okny. Pohled se naklání spolu s vozidlem, takže je
 v obloucích vidět převýšení. Čelní vozidlo bez kabiny, například osobní nebo nákladní vůz, místo řidiče nemá:
 z jeho čela pak vidíte trať bez vlaku. Tažením levým tlačítkem se rozhlížíte. Kolečkem myši se nakloníte k tomu, co je
-uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu.
+uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled dopředu. Ve stylu Sandbox, kde se časová osa vznáší nad pohledem,
+se díváte o něco víc dolů, aby klávesy na pultu zůstaly nad ní.
 
 ![Kabina: kolej za čelním sklem, pult s ukazateli, displej řidiče, seznam zastávek a pět kláves](../img/04-cab.png)
 
@@ -169,6 +170,9 @@ uprostřed pohledu, abyste přečetli displej; `F` vás vrátí zpět a pohled d
 - vzdálenost k tomu, co přijde: k nižší dovolené rychlosti, nebo k další zastávce;
 - pás příštích 4 km se sklony, se změnami dovolené rychlosti a se zastávkami;
 - staničení, sklon a čas jízdy, nebo čas plánu, když se přehrává provozní plán.
+
+Když změníte kolej, platí sklony hned pro kolej, jaká je teď, stejně jako na [kartě s mapou](#mapa-a-údaje-o-trati). Rychlost,
+zastávky a čas jsou dál z načtené jízdy a nad ciferníkem je nápis **Zastaralá jízda**.
 
 Dovolená rychlost je rychlost koleje: ta, která je pro kolej spočítaná ([kapitola 5](05-kinematic-playback.md#pás-rychlosti-v-profilu)) pro stupeň
 nedostatku převýšení, se kterým je jízda vedena, a nikdy není vyšší než traťová rychlost návrhu. Neznamená to,
@@ -294,7 +298,7 @@ z vašich zdrojů. Od popisku vede čára k jeho místu. Můžete přidat i vlas
 ![3D pohled s popisky nad kolejí: stanice, vesnice, most, přejezd, potok a kilometry](../img/04-place-labels.png)
 
 - Popisky se nikdy nepřekrývají. Zůstane ten důležitější a bližší, další se objeví, když se přiblížíte. Popisek
-  zmizí, když jeho místo zakryje terén.
+  zmizí, když jeho místo zakryje terén. V kabině žádný popisek neleží přes pult ani přes stěny.
 - V panelu **Vrstvy** skryje oko u **Popisky** všechny, oko u řádku pod ním jeden druh, například
   **Kilometry** nebo **Vlak**.
 - Kliknutím na popisek vyberete to, co pojmenovává. Dvojklikem pohled přesunete k danému místu.
@@ -318,7 +322,12 @@ Tlačítkem se špendlíkem necháte kartu otevřenou: **Nechat otevřenou zde**
 
 Klávesou `N` mapu skryjete a znovu zobrazíte; když je skrytá nebo když se do pohledu nevejde, zůstane v rohu jen její tlačítko.
 V příliš malém pohledu tlačítko otevře výběr údajů, protože méně údajů zabere méně místa. Když v pohledu kreslíte, umisťujete nebo
-měříte, mapa v rohu se složí do svého tlačítka; vrátí se, až nástroj skončí.
+měříte, mapa v rohu se složí do svého tlačítka; vrátí se, až nástroj skončí. Složí se také, když se karta
+výuky jinam nevejde.
+
+V [kabině](#kabina-3) stojí mapa v pravém horním rohu, nad pultem a stranou od středu pohledu. Karta, kterou necháváte otevřenou v rohu,
+se tam otevře jen tehdy, když se nad pult vejde; v menším okně, například 1280 × 800, zůstane malá mapa a kartu otevřete ukazatelem
+nebo klávesou `F6`. Mimo kabinu je karta zase taková, jakou jste ji tam nechali.
 
 ![Mapa s vlakem, směrem pohledu a zastávkami a pod ní údaje o trati](../img/04-map.png)
 
@@ -339,7 +348,7 @@ dole na kartě.
 
 Údaje jsou staničení, rychlost, dovolená rychlost, sklon, oblouk, převýšení, nedostatek nebo přebytek převýšení a
 příští zastávka se vzdáleností a časem. Tlačítkem se třemi tečkami vyberete, které se zobrazují; přidat lze i zrychlení, výšku a
-souřadnice. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
+souřadnice. Vzdálenosti od 100 m se zaokrouhlují na desítky metrů, stejně jako na displeji řidiče. Výběr zůstane uložený a platí i [ve VR](30-vr-review.md#panel).
 
 Ve stejné nabídce určíte, čí údaje to jsou. **Automaticky** ukazuje údaje vlaku, dokud pohled jede s vlakem nebo ho
 sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vlak** a **Mé místo** zůstanou u jednoho z nich.

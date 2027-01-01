@@ -4274,8 +4274,8 @@ msgstr "Grabenböschung, Gleisseite"
 msgid "Ditches"
 msgstr "Gräben"
 
-msgid "Ditches without a corridor"
-msgstr "Gräben ohne Korridor"
+msgid "Ditches without a built corridor"
+msgstr "Gräben ohne erzeugten Korridor"
 
 msgid "Do step 1 first. What to press then stands here."
 msgstr "Erledigen Sie zuerst Schritt 1. Dann steht hier, was zu drücken ist."
@@ -4364,6 +4364,9 @@ msgstr "Sickerrohr 150"
 msgid "Drainage"
 msgstr "Entwässerung"
 
+msgid "Drainage cut by a structure"
+msgstr "Entwässerung von einem Bauwerk unterbrochen"
+
 msgid "Drainage gradient"
 msgstr "Gefälle der Entwässerung"
 
@@ -4382,8 +4385,8 @@ msgstr "Entwässerung, die in Fließrichtung ansteigt"
 msgid "Drainage that runs in a circle"
 msgstr "Entwässerung, die im Kreis läuft"
 
-msgid "Drainage through a structure"
-msgstr "Entwässerung durch ein Bauwerk"
+msgid "Drainage where the section has no ditch"
+msgstr "Entwässerung, wo der Querschnitt keinen Graben hat"
 
 msgid "Drainage without an outlet"
 msgstr "Entwässerung ohne Auslauf"
@@ -6992,8 +6995,8 @@ msgstr "Ausreißer unten"
 msgid "Low Vegetation"
 msgstr "Niedriger Bewuchs"
 
-msgid "Low points of the ditches"
-msgstr "Tiefpunkte der Gräben"
+msgid "Low points where water stands"
+msgstr "Tiefpunkte, an denen Wasser steht"
 
 msgid "Low-voltage power"
 msgstr "Niederspannung"
@@ -9144,9 +9147,6 @@ msgstr "Punkte"
 msgid "Points drawn"
 msgstr "Gezeichnete Punkte"
 
-msgid "Points where the section has no ditch"
-msgstr "Stellen, an denen der Querschnitt keinen Graben hat"
-
 msgid "Points' colour"
 msgstr "Farbe der Punkte"
 
@@ -10386,6 +10386,9 @@ msgstr "Wählen Sie zuerst das Gleis aus, dessen Gräben Sie übernehmen möchte
 
 msgid "Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."
 msgstr "Die Ansichtsfenster auf dem Papier auswählen, verschieben und in der Größe ändern, Beschriftungen ziehen und Maße bearbeiten. Verschieben der Ansicht und Zoomen gehen wie zuvor."
+
+msgid "Selected. Its place is not known, so the view stays."
+msgstr "Ausgewählt. Der Ort ist nicht bekannt, deshalb bleibt die Ansicht stehen."
 
 msgid "Selects the leg's design."
 msgstr "Wählt den Entwurf des Strangs aus."
@@ -16328,6 +16331,10 @@ msgstr "Zeit nach Fahrplan %s"
 msgctxt "cab"
 msgid "Radio"
 msgstr "Funk"
+
+msgctxt "cab"
+msgid "Run out of date"
+msgstr "Fahrt veraltet"
 
 msgctxt "cab"
 msgid "Run time %s"

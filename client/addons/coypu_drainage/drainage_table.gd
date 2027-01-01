@@ -259,18 +259,20 @@ func _reveal_soon() -> void:
 		get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
 
 
-## Scrolls the panel the table stands in until the marked row is in sight.
+## Scrolls the panel the table stands in until the row chosen now is in sight. A table that left the tree meanwhile stays as it is.
 func _reveal() -> void:
-	var id := _marked
+	if not is_inside_tree() or not is_visible_in_tree() or not _items.has(_marked):
+		return
+	var item := _items[_marked] as TreeItem
 	var scroll: Node = get_parent()
 	while scroll != null and not scroll is ScrollContainer:
 		scroll = scroll.get_parent()
-	if scroll == null or not _items.has(id) or not is_visible_in_tree():
+	if scroll == null:
 		return
 	_unseen = false
 	var panel := scroll as ScrollContainer
-	var tree := (_items[id] as TreeItem).get_tree()
-	var row := tree.get_item_area_rect(_items[id] as TreeItem)
+	var tree := item.get_tree()
+	var row := tree.get_item_area_rect(item)
 	var top := tree.global_position.y + row.position.y - panel.global_position.y
 	if top < 0.0:
 		panel.scroll_vertical += int(floorf(top))

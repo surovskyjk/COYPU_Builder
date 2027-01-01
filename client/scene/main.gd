@@ -384,6 +384,9 @@ func _ready() -> void:
 	add_child(_drainage_editor)
 	_drainage_editor.setup(self, _world as SubViewport, _shell)
 	_context.add_pick_source(_drainage_editor.pick)
+	var buried := BuriedWiring.new()
+	add_child(buried)
+	buried.setup(is_inside_train, [_drainage_editor, _cable_editor])
 	_systems_editor.set_playback(func() -> PlaybackController: return _playback)
 	_shell.timeline_bar().crossings_toggled.connect(_systems_editor.crossing_playback().set_enabled)
 	_systems_editor.crossing_playback().crossings_found.connect(_shell.timeline_bar().set_crossings_shown)
@@ -513,6 +516,16 @@ func wire_cab_ride() -> void:
 
 func cab_ride() -> CabRide:
 	return _cab_ride
+
+
+## Whether the view is taken inside the train, in the cab or in a car behind it, on the desktop or in VR: the inside of a car is drawn.
+func is_inside_train() -> bool:
+	if not is_instance_valid(_trainset_node):
+		return false
+	for index in _trainset_node.car_count():
+		if _trainset_node.car(index).is_inside_shown():
+			return true
+	return false
 
 
 ## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the right end of the ribbon. With `mock`
@@ -1626,14 +1639,28 @@ func checked_table(object_id: String) -> AlignmentTable:
 
 ## Goes to `issue` (T-190, contract item 2): its object is selected, the station cursor moves to the start of its range, and the view shown
 ## frames the range: the plan view centres on it and fits its length, the 3D view flies to its middle and holds there. An object check's
-## issue (T-203) selects its first placed object (T-193's selection) and frames that object's position.
+## issue (T-203) selects its first placed object (T-193's selection) and frames that object's position. An issue of the drainage selects
+## and frames its node or link; one of a cable selects the cable or its route, and frames its stations or, off every design, the route.
 func go_to_issue(issue: Dictionary) -> void:
-	if not ChecksSession.issue_objects(issue).is_empty() and await _go_to_object(issue):
+	var named: Array = issue.get("objects", [])
+	var element := _drainage_editor.element_in(named) if _drainage_editor != null else ""
+	if not element.is_empty():
+		_drainage_editor.select_element(element)
+		_frame_place(issue, _drainage_editor.place_of(element))
+		return
+	var cable := _cable_editor.element_in(named) if _cable_editor != null else ""
+	if cable.is_empty() and not ChecksSession.issue_objects(issue).is_empty() and await _go_to_object(issue):
 		return
 	var object_id := ChecksSession.issue_design(issue)
-	if object_id.is_empty():
+	if not cable.is_empty():
+		_cable_editor.select_cable(cable)
+		if object_id.is_empty() or issue.get("s_from") == null:
+			_frame_place(issue, _cable_editor.place_of(cable))
+			return
+	elif object_id.is_empty():
 		return
-	Session.selection().select(SelectionState.KIND_ALIGNMENT, object_id)
+	else:
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, object_id)
 	var table := checked_table(object_id)
 	if table == null:
 		table = await Session.fetch_alignment_table(object_id)
@@ -1643,6 +1670,28 @@ func go_to_issue(issue: Dictionary) -> void:
 	var s_from: float = float(issue["s_from"]) if has_range else table.station_start()
 	var s_to: float = float(issue["s_to"]) if has_range else s_from
 	_frame_range(object_id, table, s_from, s_to)
+
+
+## Frames `place`, `{at, size_m}` of an element of the drainage or of a cable, and moves the station cursor to the issue's start where it
+## has one. An empty place says that nothing can be framed.
+func _frame_place(issue: Dictionary, place: Dictionary) -> void:
+	var design_id := ChecksSession.issue_design(issue)
+	if not design_id.is_empty() and issue.get("s_from") != null:
+		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
+	if place.is_empty():
+		EventBus.status_message.emit(tr("Selected. Its place is not known, so the view stays."))
+		return
+	_frame_at(place["at"], maxf(float(place["size_m"]) * ISSUE_FRAME_MARGIN, OBJECT_FRAME_M))
+
+
+func _frame_at(at: PackedFloat64Array, size_m: float) -> void:
+	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+		_plan_view.frame_point(at, size_m)
+		return
+	var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	if orbit != null:
+		orbit.set_view(orbit.yaw(), orbit.pitch(), size_m)
+	_shell.frame_point(at)
 
 
 ## Coroutine. Selects the first object of an object check's issue that the object layer draws, moves the station cursor to the issue's
@@ -1665,14 +1714,7 @@ func _go_to_object(issue: Dictionary) -> bool:
 		Session.selection().select(SelectionState.KIND_OBJECT, chosen)
 	if not design_id.is_empty() and issue.get("s_from") != null:
 		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
-	var at: PackedFloat64Array = position
-	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
-		_plan_view.frame_point(at, OBJECT_FRAME_M)
-	else:
-		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
-		if orbit != null:
-			orbit.set_view(orbit.yaw(), orbit.pitch(), OBJECT_FRAME_M)
-		_shell.frame_point(at)
+	_frame_at(position, OBJECT_FRAME_M)
 	return true
 
 

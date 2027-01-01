@@ -47,6 +47,22 @@ static func in_language(machine_text: String) -> String:
 	return machine_text.replace(".", _decimal_separator()).replace("-", MINUS)
 
 
+## A number that says its sign when it is not nought: signed(0.94, 1) is "+0.9".
+static func signed(value: float, decimals: int) -> String:
+	var text := number(value, decimals)
+	return text if text.begins_with(MINUS) or text == number(0.0, decimals) else "+" + text
+
+
+## A distance as one reads it on the way, the same on the driver's desk and on the map's card: "85 m", from 100 m to ten metres "850 m", from 1 km up
+## "1.25 km", from 10 km up "12.3 km".
+static func distance(metres: float) -> String:
+	if metres < 99.5:
+		return count(roundi(metres)) + " m"
+	if metres < 995.0:
+		return count(roundi(metres / 10.0) * 10) + " m"
+	return number(metres / 1000.0, 2 if metres < 9995.0 else 1) + " km"
+
+
 ## A length in metres with a fixed number of decimals: length_m(12.345) is "12.35 m".
 static func length_m(value: float, decimals := 2) -> String:
 	return number(value, decimals) + " m"

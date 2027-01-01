@@ -158,7 +158,8 @@ You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams,
 each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
 you see the cant in curves. A leading vehicle without a cab, such as a coach or a wagon, has no driver's seat: you then see the line from its
 front without the train. Drag with the left button to look around. The mouse wheel leans you
-in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
+in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again. In the Sandbox style, where the
+timeline floats over the view, you look a little further down, so that the keys of the desk stand above it.
 
 ![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
 
@@ -168,6 +169,10 @@ in on what is in the middle of the view, to read the display; **F** looks ahead 
 - the distance to what comes next: a lower permitted speed, or the next stop;
 - a strip of the 4 km ahead with the gradients, the changes of the permitted speed and the stops;
 - the chainage, the gradient and the time of the run, or the plan's time when an operating plan is played.
+
+After you change the track, the gradients are at once those of the track as it is now, the same as on
+[the map's card](#the-map-and-the-live-figures). The speed, the stops and the time stay those of the run you loaded, and **Run out of date** stands over
+the dial.
 
 The permitted speed is the track's: the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile))
 for the cant design tier of the run, and never above the line speed of the design. It does not say that the run was computed with it: a run
@@ -295,7 +300,7 @@ sources. A line leads from each card to its place. You can add names of your own
 ![The 3D view with name cards over a track: a station, a village, a bridge, a crossing, a stream and the kilometres](../img/04-place-labels.png)
 
 - Cards never cover each other. The more important and the nearer one stays, and others appear as you move closer. A
-  card fades when the terrain hides its place.
+  card fades when the terrain hides its place. In the cab no card lies over the desk or the walls.
 - In the **Layers** panel, the eye of **Labels** hides all of them, and the eye of a row under it one kind, such as
   **Kilometres** or **Train**.
 - Click a card to select what it names. Double-click it to move the view there.
@@ -319,7 +324,12 @@ The button with the pin keeps the card open: **Keep open here** in the corner, *
 
 **N** hides the map and shows it again; hidden, or where the view is too small for it, only its button stays in the corner. In a view
 that is too small the button opens the choice of the figures, because fewer of them need less room. While you draw, place or measure
-something in the view, the map in the corner folds to its button; it comes back when the tool ends.
+something in the view, the map in the corner folds to its button; it comes back when the tool ends. It also folds while the
+tutorial's card has no other place.
+
+In the [cab](#cab-3) the map stands in the upper right corner, over the desk and beside the middle of the view. A card that you keep open in the
+corner opens there only where it fits over the desk; in a smaller window, such as 1280 × 800, the small map stays, and you open the card with the
+pointer or with **F6**. Outside the cab the card is again as you left it.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
@@ -340,7 +350,7 @@ has imagery, it lies under the lines, and whose it is stands at the foot of the 
 
 The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
 excess, and the next stop with its distance and time. The button with the three dots chooses which ones show, and adds the
-acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
+acceleration, the height and the coordinates. From 100 m up, distances are rounded to ten metres, as on the driver's display. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
 
 The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
 those of the nearest place on a track while you look elsewhere. **The train** and **My place** keep to one of them.

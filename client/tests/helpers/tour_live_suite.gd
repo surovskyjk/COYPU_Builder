@@ -159,9 +159,22 @@ func press(control: Control) -> void:
 	if control == null or not control.is_visible_in_tree():
 		return
 	if control.get_window() == get_window():
+		await _stand_still(control)
 		await click_at(control.get_global_rect().get_center())
 	else:
 		await _click_dialog(control.get_screen_position() + control.size * 0.5)
+
+
+## The tutorial's card goes to a new place when its step's target comes into view, so a click waits for it as the user does.
+func _stand_still(control: Control) -> void:
+	var at := control.global_position
+	var still := 0
+	for frame in 300:
+		await get_tree().process_frame
+		if not is_instance_valid(control) or still >= 15:
+			return
+		still = still + 1 if control.global_position == at else 0
+		at = control.global_position
 
 
 ## A dialog is a window of its own, so its clicks go the way the system delivers them: at the screen point, where the pointer is warped.

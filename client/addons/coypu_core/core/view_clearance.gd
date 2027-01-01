@@ -6,11 +6,29 @@ extends RefCounted
 ## view's own pixels, the same space an overlay of the view draws in.
 
 const SHELL_GROUP := &"ui_shell"
+## The nodes that know what of the 3D scene stands before the view's own camera (`view_cover() -> Array[Rect2]`): the driver's desk and the walls of the cab.
+const COVER_GROUP := &"view_cover"
+
+
+## Where an overlay of the view draws nothing: under the panels, and over the cab's desk and walls.
+static func blocked(from: Node) -> Array[Rect2]:
+	var rects := panels(from)
+	rects.append_array(before_view(from))
+	return rects
+
+
+## What of the scene stands before the camera, in the view's pixels. A name or a mark lies on something behind it, so it is not drawn there.
+static func before_view(from: Node) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if from != null and from.is_inside_tree():
+		for node in from.get_tree().get_nodes_in_group(COVER_GROUP):
+			rects.append_array(node.call(&"view_cover"))
+	return rects
 
 
 ## The rectangles the floating panels and open windows cover over the view, in the view's pixels. Empty when no shell is in the tree, so an
 ## overlay drawn alone (a test, or Engineering's docked layout with nothing over the view) keeps everything it draws.
-static func blocked(from: Node) -> Array[Rect2]:
+static func panels(from: Node) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	if from == null or not from.is_inside_tree():
 		return rects

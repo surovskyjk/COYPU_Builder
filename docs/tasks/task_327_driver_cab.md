@@ -67,7 +67,8 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=value�
 
 - A cab is modelled from the car's own shell, once per kind of car, and built one part a frame after a train comes, so entering it halts nothing.
 - The driver's seat is in the middle of a train's or a tram's cab and on the left of a road vehicle's. The PC's camera looks 9° down, so that the desk's
-  keys are in the picture; dragging looks round, up to 150° to each side, and F looks ahead. In VR the view never turns by itself.
+  keys are in the picture, and up to 20° where a panel floats over the lower part of the view (Sandbox), so that the keys stand over it. That is reckoned
+  as the cab is entered and with F, not while a panel opens. Dragging looks round, up to 150° to each side, and F looks ahead. In VR the view never turns by itself.
 - The headlights begin dimmed, as they burned before; *full* is 1.7 times as bright. The switches keep their positions when another train comes.
 - The clock on the display is the run's or the plan's and is named so. Builder has no time of the day.
 - The gauges show force and acceleration, not brake pressure: the project has no brake pressure.
@@ -87,6 +88,11 @@ A shot is `<catalogue file>/<cab|front|saloon|outside>/<day|evening>/key=value�
 - The multiple unit's nose got a window on each side, in the rear part of its black mask: its cab lies wholly in the nose, before the first window of the side
   wall, and would have had no side window. The windscreen is that of T-310. The locomotive's nose is as it was: its driver looks out through the window of the door.
 - The models of the vehicles and of their insides are let go when the project changes.
+- The gradients on the display are those of the track as it is now, and *Run out of date* stands over the dial when the card of T-328 says so: `DrivenLine` is the one
+  source for both, `Fmt.distance` the one rounding of a distance. The speed, the stops, the time and the train's own place stay the run's.
+- `CabRide.view_cover()` tells what of the desktop's view the desk and the walls take up, found with rays from the eye in cells of 1/24 × 1/15 of the view.
+  Through `ViewClearance` every 2D overlay of the view keeps off it: the names (T-275) with their leaders, and the marks of the checks. It errs by up to a
+  cell towards the window. The sun blind counts as glass.
 
 ## Out of scope
 

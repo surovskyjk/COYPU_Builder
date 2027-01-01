@@ -137,6 +137,7 @@ come back with the live checks of the stations the objects stand on, before and 
 
 In the issue list, **Go to** (or **Enter**) on an object's issue selects the object and flies the 3D view to
 it; a clash selects the first of its two objects. In the view, such an issue is a round marker at the object.
+On an issue of the drainage or of a cable it selects the pipe, the ditch, the manhole or the cable and shows it.
 
 ## The line speed of a design
 

@@ -41,7 +41,7 @@ one step for **Undo**.
 
 Ditches, channels, gratings and headwalls are always shown. What lies in the ground is shown while the **Drainage** layer
 is on in the Layers panel, or in the **X-ray** view: pipes in blue, drains in green, manholes in grey, and white arrows in
-the direction of flow. Drawing turns the layer on. The cross-section shows each ditch, trench, pipe and manhole at its
+the direction of flow. Drawing turns the layer on. Inside the train it is not drawn. The cross-section shows each ditch, trench, pipe and manhole at its
 station.
 
 ## Changing it

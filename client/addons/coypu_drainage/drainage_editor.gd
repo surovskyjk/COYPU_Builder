@@ -399,6 +399,43 @@ func select_element(id: String) -> void:
 	Session.selection().select(SelectionState.KIND_DRAINAGE, id)
 
 
+## The node or the link that `ids`, the objects of an issue, name: the last of them that is in the project, or "".
+func element_in(ids: Array) -> String:
+	for index in range(ids.size() - 1, -1, -1):
+		var id := String(ids[index])
+		if not _link_row(id).is_empty() or not _node_row(id).is_empty():
+			return id
+	return ""
+
+
+## Where the element `id` is, `{at, size_m}`: a node's point, or the middle between a link's ends and the distance between them. A node
+## that lost its place is looked for where its links go on, a link that lost one end at the other. Empty when no place is known.
+func place_of(id: String) -> Dictionary:
+	var link := _link_row(id)
+	if link.is_empty():
+		var own := _anchor_of(id)
+		if not own.is_empty():
+			return {"at": own, "size_m": 0.0}
+		for row: Dictionary in _listed.get("links", []):
+			var ends: Array = [String(row["link"]["from_id"]), String(row["link"]["to_id"])]
+			if ends.has(id):
+				var other := _anchor_of(ends[1 - ends.find(id)])
+				if not other.is_empty():
+					return {"at": other, "size_m": 0.0}
+		return {}
+	var from := _anchor_of(String(link["link"]["from_id"]))
+	var to := _anchor_of(String(link["link"]["to_id"]))
+	if from.is_empty() or to.is_empty():
+		return {} if from.is_empty() and to.is_empty() else {"at": to if from.is_empty() else from, "size_m": 0.0}
+	return {"at": PackedFloat64Array([(from[0] + to[0]) * 0.5, (from[1] + to[1]) * 0.5, (from[2] + to[2]) * 0.5]),
+		"size_m": Origin.length64(Origin.diff64(to, from))}
+
+
+func _anchor_of(node_id: String) -> PackedFloat64Array:
+	var stop := _node_stop(node_id)
+	return PackedFloat64Array() if stop.is_empty() else DrainageDrawTool.anchor_of(stop)
+
+
 ## Coroutine. Deletes a node or a link; `join` makes one link of the two at a node.
 func delete_element(id: String, join: bool) -> void:
 	var envelope: IpcEnvelope = await _send("drainage.delete", {"ids": [id], "join": join})
@@ -459,9 +496,14 @@ func _link_row(id: String) -> Dictionary:
 
 ## The stop of the node `id`, or an empty dictionary when its place is not known.
 func _node_stop(id: String) -> Dictionary:
+	var row := _node_row(id)
+	return {} if row.get("e") == null else _stop_of(row)
+
+
+func _node_row(id: String) -> Dictionary:
 	for row: Dictionary in _listed.get("nodes", []):
-		if String(row["id"]) == id and row.get("e") != null:
-			return _stop_of(row)
+		if String(row["id"]) == id:
+			return row
 	return {}
 
 
@@ -608,6 +650,13 @@ func _show_underground() -> void:
 		if String(layer.get("layer_id", "")) == DrainageMeshes.LAYER_ID:
 			on = bool(layer.get("visible", false))
 	_meshes.set_underground(on or Session.view().mode() == ViewState.XRAY)
+
+
+## Whether the view is taken inside the train. The meshes and the tool's line, drawn without a depth test, are left out there; the layer
+## keeps its state.
+func set_inside_train(inside: bool) -> void:
+	_meshes.set_inside_train(inside)
+	_tool.visible = _tool.is_active() and not inside
 
 
 func _on_project_changed(_info: Variant = null) -> void:
