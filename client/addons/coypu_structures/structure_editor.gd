@@ -65,6 +65,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_request = Callable(Backend, "request")
 	_tool.setup(_request, Callable(self, "_active_camera"))
 	_meshes.set_request(_request)
+	Session.layers().define(StructureMeshes.LAYER_ID, "Structures")
 	if _world != null:
 		_world.add_child(_tool)
 		_world.add_child(_meshes)
@@ -437,6 +438,7 @@ func _on_project_changed() -> void:
 
 func _on_placed(structure_id: String) -> void:
 	_set_card_shown(false)
+	Session.layers().set_visible(StructureMeshes.LAYER_ID, true)
 	EventBus.status_message.emit(tr("Structure placed. Undo removes it."))
 	_refresh_ribbon()
 	await refresh()

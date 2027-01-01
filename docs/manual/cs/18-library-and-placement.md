@@ -63,7 +63,7 @@ Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se s
 - **Při přehrávání jízdy** ukazuje hlavní návěstidlo, které vlak minul, návěst Stůj a návěstidlo před ním Volno.
   Platí to pro návěstidla na koleji vlaku, která jsou obrácená proti němu. Je to jen zobrazení: vybrané
   návěstidlo ukazuje svou vlastní návěst a na začátku jízdy ji ukazují všechna. Vypnete to řádkem **Návěstidla
-  se řídí vlakem** ve skupině **Objekty** v panelu **Vrstvy**.
+  se řídí vlakem** ve skupině **Zařízení** v panelu **Vrstvy**.
 
 ### Vestavěné vybavení
 
@@ -233,7 +233,7 @@ na kolej. Pokud je jeho kolej smazána, objekt se nevykresluje, dokud jej nepře
 
 ## Vrstvy
 
-Panel **Vrstvy** má skupinu **Objekty** s jedním řádkem pro každý druh, který má objekty, například **Části
+Panel **Vrstvy** má skupinu **Zařízení** s jedním řádkem pro každý druh, který má objekty, například **Části
 konstrukcí** nebo **Vegetace**. Ikona oka je skryje nebo zobrazí.
 
 ## Klávesnice

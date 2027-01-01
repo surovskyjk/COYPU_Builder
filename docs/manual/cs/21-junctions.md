@@ -120,7 +120,7 @@ Kliknutím na řádek vyberete spojení nebo kolej, kterou uvádí; kurzor stani
 
 ## Vrstvy
 
-Panel **Vrstvy** má skupinu **Kolejová spojení** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
+Panel **Vrstvy** má skupinu **Výhybky** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
 zobrazí; řádek označeného spojení má výstražnou ikonu.
 
 ## Styl rozhraní Sandbox

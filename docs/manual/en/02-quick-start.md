@@ -51,7 +51,7 @@ and colour (see [chapter 5](05-kinematic-playback.md#how-the-vehicles-look)).*
 Check what the window tells you:
 
 - The status bar shows **Project: Untitled**, **CRS: EPSG:5514** and **Alignment: Track 1, 18.18 km**.
-- The **Layers** panel lists **Track 1** under **Track**.
+- The **Layers** panel lists **Track 1** under **Tracks**.
 - The **Inspector** panel shows the project: its name, its coordinate system, the **Base point** and the
   **Contents** (*1 alignment · 2 runs · 0 sources*). The view plays the first run.
 - The **Timeline** tab under the 3D view shows the run: the speed curve, the stops as orange markers and

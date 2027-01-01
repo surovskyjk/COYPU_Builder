@@ -692,11 +692,20 @@ func layer_rows() -> Array[Dictionary]:
 	for record: Dictionary in _layer.junctions():
 		rows.append({
 			"id": String(record.get("id", "")),
-			"text": JunctionPlanMarks.label_of(record),
+			"text": row_text(record),
 			"flagged": String(record.get("status", "")) == "flagged",
 			"tooltip": JunctionInspectorSection.status_sentence(record),
 		})
 	return rows
+
+
+## A junction as its row in the Layers panel, which is narrow (T-349): "Crossover 1:9-300, km 13.300".
+static func row_text(record: Dictionary) -> String:
+	var title := JunctionMessages.family_title(record)
+	if String(record.get("kind", "")) == "crossover":
+		title = title.replace(JunctionMessages.kind_title("crossover"), TranslationServer.translate("Crossover", "ribbon command"))
+	var placement: Dictionary = record.get("placement", {})
+	return TranslationServer.translate("%s, %s", "a place and its chainage") % [title, Fmt.station(float(placement.get("station", 0.0)))]
 
 
 ## The name each leg's design is listed by (T-264): its junction's kind and number among the junctions of that kind, in the list's order,

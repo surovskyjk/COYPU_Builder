@@ -156,6 +156,7 @@ func _make_panel(size: Vector2 = Vector2(300.0, 480.0)) -> LayersPanel:
 	add_child(host)
 	auto_free(host)
 	var panel := LayersPanel.new()
+	panel.fold_below_px = 0.0
 	host.add_child(panel)
 	panel.position = Vector2.ZERO
 	panel.size = size
@@ -219,7 +220,7 @@ func test_groups_and_their_children_follow_the_inputs_in_order() -> void:
 	var panel := await _make_panel()
 	var groups := _top_items(panel)
 	assert_int(groups.size()).is_equal(3)
-	assert_str(groups[0].get_text(0)).is_equal("Track")
+	assert_str(groups[0].get_text(0)).is_equal("Tracks")
 	assert_str(groups[1].get_text(0)).is_equal("Terrain")
 	assert_str(groups[2].get_text(0)).is_equal("Imagery")
 	var track := groups[0].get_children()
@@ -285,7 +286,7 @@ func test_a_group_whose_layer_is_not_defined_has_no_row() -> void:
 	var panel := await _make_panel()
 	var groups := _top_items(panel)
 	assert_int(groups.size()).is_equal(2)
-	assert_str(groups[0].get_text(0)).is_equal("Track")
+	assert_str(groups[0].get_text(0)).is_equal("Tracks")
 	assert_str(groups[1].get_text(0)).is_equal("Terrain")
 	assert_object(panel.row(LayersPanel.ROW_SOURCE, "i-ortho")).is_null()
 	assert_object(panel.row(LayersPanel.ROW_LAYER, "imagery")).is_null()
@@ -300,7 +301,7 @@ func test_a_derived_parallel_track_is_listed_by_its_own_name() -> void:
 	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1, derived], "runs": []})
 	var panel := await _make_panel()
 	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1").get_text(0)).is_equal(String(_ALIGNMENT_1["name"]))
-	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1-left").get_text(0)).is_equal(String(derived["name"]) + " · design")
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "al-1-left").get_text(0)).is_equal(String(derived["name"]) + ", design")
 
 
 func test_texts_tooltips_and_suffix_are_right() -> void:
@@ -1068,12 +1069,12 @@ func test_a_theme_switch_redraws_the_eye_tint_and_the_dimmed_colour() -> void:
 	host.theme = sandbox
 	await _settle()
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(sandbox.get_color("dimmed", "LayersPanel"))
-	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(sandbox.get_color("font_color", "Tree"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_button_color(0, 0)).is_equal(sandbox.get_color("font_color", "Tree"))
 	var engineering := load(_THEME) as Theme
 	host.theme = engineering
 	await _settle()
 	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_custom_color(0)).is_equal(engineering.get_color("dimmed", "LayersPanel"))
-	assert_that(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0)).is_equal(engineering.get_color("font_color", "Tree"))
+	assert_that(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_button_color(0, 0)).is_equal(engineering.get_color("font_color", "Tree"))
 
 
 func test_the_group_rows_take_the_theme_font_and_the_tree_draws_no_guides() -> void:
@@ -1819,10 +1820,131 @@ func test_the_focus_boxes_of_the_tree_the_slider_and_the_tab_bar_are_in_both_pre
 
 
 func test_a_layer_heading_is_translated_by_its_id_and_an_unknown_id_keeps_its_name() -> void:
-	assert_str(LayersPanel.layer_title("track", "Track")).is_equal("Track")
+	assert_str(LayersPanel.layer_title("track", "Track")).is_equal("Tracks")
 	assert_str(LayersPanel.layer_title("terrain", "anything")).is_equal("Terrain")
 	assert_str(LayersPanel.layer_title("road-kind", "Road")).is_equal("Road")
 	TranslationServer.set_pseudolocalization_enabled(true)
 	var shown := LayersPanel.layer_title("water", "Water")
 	TranslationServer.set_pseudolocalization_enabled(false)
 	assert_bool(shown.begins_with("[")).is_true()
+
+
+# --- T-349: the structures, the findings, the quiet eyes and the folding ----------------------------------------
+
+func test_structures_are_rows_and_their_eye_hides_them() -> void:
+	_seed_fixture()
+	Session.layers().define("structures", "Structures")
+	Session.layers().define("objects.structure_part", "Structure part")
+	var panel := await _make_panel()
+	assert_object(panel.row(LayersPanel.ROW_LAYER, LayersPanel.STRUCTURES_GROUP)).is_null()
+	panel.set_place_rows([{"id": "p-1", "select": SelectionState.KIND_OBJECT, "layer": "objects.structure_part", "text": "Platform 1", "tooltip": "Platform 1\nkm 1.000"},
+		{"id": "s-1", "select": SelectionState.KIND_STRUCTURE, "layer": "structures", "text": "Bridge, km 2.000", "tooltip": ""}] as Array[Dictionary])
+	await _settle()
+	panel.select_row(panel.row(LayersPanel.ROW_PLACE, "s-1"))
+	assert_that(Session.selection().kind()).is_equal(SelectionState.KIND_STRUCTURE)
+	assert_str(Session.selection().id()).is_equal("s-1")
+	Session.selection().select(SelectionState.KIND_OBJECT, "p-1")
+	await _settle()
+	assert_object(panel.tree().get_selected()).is_same(panel.row(LayersPanel.ROW_PLACE, "p-1"))
+	panel.press_eye(panel.row(LayersPanel.ROW_LAYER, LayersPanel.STRUCTURES_GROUP))
+	assert_bool(Session.layers().is_visible("structures")).is_false()
+	assert_bool(Session.layers().is_visible("objects.structure_part")).is_false()
+	await _settle()
+	assert_str(_eye_tip(panel.row(LayersPanel.ROW_LAYER, LayersPanel.STRUCTURES_GROUP))).is_equal("Show")
+	# Hidden elsewhere, one of the two is enough for the eye to offer to show them, and with them the Objects group.
+	Session.layers().set_visible("structures", true)
+	Session.layers().define("objects", "Objects", false)
+	await _settle()
+	panel.press_eye(panel.row(LayersPanel.ROW_LAYER, LayersPanel.STRUCTURES_GROUP))
+	for layer_id: String in ["structures", "objects", "objects.structure_part"]:
+		assert_bool(Session.layers().is_visible(layer_id)).append_failure_message(layer_id).is_true()
+	Session.layers().undefine("objects")
+	Session.selection().clear()
+	Session.layers().undefine("structures")
+	Session.layers().undefine("objects.structure_part")
+
+
+func test_a_row_with_findings_has_a_sign_that_asks_for_them() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var id := String(Session.alignments()[0]["alignment_id"])
+	var item := panel.row(LayersPanel.ROW_ALIGNMENT, id)
+	assert_int(item.get_button_by_id(0, LayersPanel.FINDINGS_BUTTON_ID)).is_equal(-1)
+	panel.set_findings({id: "Too little cant"})
+	await _settle()
+	item = panel.row(LayersPanel.ROW_ALIGNMENT, id)
+	var index := item.get_button_by_id(0, LayersPanel.FINDINGS_BUTTON_ID)
+	assert_str(item.get_button_tooltip_text(0, index)).is_equal("Too little cant")
+	assert_that(item.get_button_color(0, index)).is_equal(_theme_colour("warning"))
+	var asked := []
+	panel.findings_requested.connect(func(object_id: String) -> void: asked.append(object_id))
+	panel.tree().button_clicked.emit(item, 0, LayersPanel.FINDINGS_BUTTON_ID, MOUSE_BUTTON_LEFT)
+	assert_array(asked).is_equal([id])
+	Session.selection().select(SelectionState.KIND_ALIGNMENT, id)
+	await _settle()
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.shift_pressed = true
+	enter.pressed = true
+	panel.tree().gui_input.emit(enter)
+	assert_array(asked).is_equal([id, id])
+	Session.selection().clear()
+
+
+## T-349: the shell takes the findings of the checks to the rows, and a sign opens the list, not the report, with the object in its filter.
+func test_the_shell_shows_the_issues_of_a_signed_row() -> void:
+	var shell: UiShell = await _make_shell()
+	var found := ChecksFakes.issue("w", "design-9", 5.0, 6.0, "warning")
+	found["objects"] = ["platform-1", "design-9"]
+	shell.checks().apply_issues({"issues": [found], "not_checked": [], "revision": 3, "stale": false, "packs": []})
+	assert_bool((shell.layers_panel()._findings as Dictionary).has("platform-1")).is_true()
+	shell._check_report.show_report(true)
+	shell.layers_panel().findings_requested.emit("platform-1")
+	assert_bool(shell.is_issue_list_open()).is_true()
+	assert_bool(shell._check_report.visible).is_false()
+	assert_str(String(shell.issue_list().filters()["object"])).is_equal("platform-1")
+	assert_int(shell.issue_list().filter_controls()[3].selected).is_greater(0)
+	EventBus.project_changed.emit()
+	assert_str(String(shell.issue_list().filters()["object"])).is_empty()
+	shell.show_issue_list(false)
+
+
+func test_the_eye_of_a_shown_row_is_drawn_under_the_pointer_and_on_the_selected_row() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	var coarse := panel.row(LayersPanel.ROW_SOURCE, "t-coarse")
+	assert_float(coarse.get_button_color(0, 0).a).is_equal(0.0)
+	assert_float(panel.row(LayersPanel.ROW_SOURCE, "i-hidden").get_button_color(0, 0).a).is_equal(1.0)
+	panel._hover(coarse)
+	assert_float(coarse.get_button_color(0, 0).a).is_equal(1.0)
+	panel._hover(null)
+	assert_float(coarse.get_button_color(0, 0).a).is_equal(0.0)
+	Session.selection().select(SelectionState.KIND_SOURCE, "t-coarse")
+	await _settle()
+	assert_float(panel.row(LayersPanel.ROW_SOURCE, "t-coarse").get_button_color(0, 0).a).is_equal(1.0)
+	Session.selection().clear()
+
+
+func test_a_low_panel_folds_the_terrain_until_it_is_unfolded_or_selected_in() -> void:
+	_seed_fixture()
+	var panel := await _make_panel()
+	panel.fold_below_px = LayersPanel.FOLD_BELOW_PX
+	panel._queue_rebuild()
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "track").collapsed).is_false()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "terrain").collapsed).is_true()
+	Session.selection().select(SelectionState.KIND_SOURCE, "t-coarse")
+	await _settle()
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "terrain").collapsed).is_false()
+	Session.selection().clear()
+	await _settle()
+	var terrain := panel.row(LayersPanel.ROW_LAYER, "terrain")
+	assert_bool(terrain.collapsed).is_true()
+	var tip := func() -> String:
+		var row := panel.row(LayersPanel.ROW_LAYER, "terrain")
+		return row.get_button_tooltip_text(0, row.get_button_by_id(0, LayersPanel.FOLD_BUTTON_ID))
+	assert_str(tip.call()).is_equal("Unfold")
+	panel.tree().button_clicked.emit(terrain, 0, LayersPanel.FOLD_BUTTON_ID, MOUSE_BUTTON_LEFT)
+	await _settle()
+	assert_str(tip.call()).is_equal("Fold")
+	assert_bool(panel.row(LayersPanel.ROW_LAYER, "terrain").collapsed).is_false()

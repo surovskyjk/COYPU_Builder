@@ -300,6 +300,8 @@ func _lists() -> void:
 	set_font(&"title_button_font", &"Tree", CoypuLook.font(true))
 	set_font_size(&"title_button_font_size", &"Tree", CoypuTokens.SIZE_LABEL)
 	set_constant(&"draw_guides", &"Tree", 0)
+	set_stylebox(&"button_hover", &"Tree", _box(_c.hover, _c.hover, [0, 0, 0, 0], [2, 1]))
+	set_stylebox(&"button_pressed", &"Tree", _box(_c.soft, _c.soft, [0, 0, 0, 0], [2, 1]))
 	set_stylebox(&"title_button_normal", &"Tree", _box(_c.surface, _c.line_strong, [0, 0, 0, 1], [4, 4], 0))
 	for state: StringName in [&"title_button_hover", &"title_button_pressed"]:
 		set_stylebox(state, &"Tree", _box(_c.hover, _c.line_strong, [0, 0, 0, 1], [4, 4], 0))
@@ -340,7 +342,7 @@ func _drawings() -> void:
 	var values := {
 		&"ProfilePanel": CoypuLook.profile(_c),
 		&"TimelineScrub": CoypuLook.timeline(_c),
-		&"LayersPanel": {&"dimmed": _c.ink_soft, &"swatch_outline": _c.line_strong, &"warning": _c.error},
+		&"LayersPanel": {&"dimmed": _c.ink_soft, &"swatch_outline": _c.line_strong, &"warning": _c.warning},
 		&"InspectorPanel": {&"caption": _c.ink_soft, &"error": _c.error, &"danger": _c.error},
 		&"DiagnosticsLegend": {&"card": Color(_c.surface, 0.94), &"ink": _c.ink, &"caption": _c.ink_soft},
 	}

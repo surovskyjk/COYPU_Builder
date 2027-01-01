@@ -12,7 +12,7 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 | Část | Kde | Co dělá |
 |---|---|---|
 | Pás karet | nahoře | Příkazy na kartách **Projekt** (Project), **Osa a výhybky** (Track and junctions), **Model**, **Kontrola** (Review), **Jízda** (Run) a **Výkresy** (Drawings). Nad nimi je název projektu, **Zpět** a **Znovu**. Každé tlačítko má nápovědu s plným názvem a klávesovou zkratkou. |
-| **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a komunikace, výhybky a křížení, stavební objekty, koridor, terén, snímky, další importovaná data a štítky. Pod nimi je posuvník **Neprůhlednost terénu**. |
+| **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a komunikace, výhybky, stavby, zařízení, koridor, terén, snímky, další importovaná data a popisky. Pod nimi je posuvník **Neprůhlednost terénu**. |
 | 3D pohled | uprostřed | Trať, vlak a vše kolem nich. |
 | **Inspektor** (Inspector) | vpravo | Vlastnosti toho, co je vybráno v panelu **Vrstvy** nebo v pohledu; když není vybráno nic, vlastnosti projektu. |
 | **Časová osa** (Timeline) / **Podélný profil** (Profile) / **Historie** (History) | pod 3D pohledem | Tři karty: ovládání přehrávání jízdy ([kapitola 5](05-kinematic-playback.md)), podélný profil trasy a terénu ([kapitola 6](06-terrain-and-imagery.md#karta-podélný-profil); jeho úpravy popisuje [kapitola 15](15-profile-and-plan-view.md)) a změny projektu ([kapitola 14](14-history-and-variants.md#karta-historie)). |
@@ -82,9 +82,14 @@ Zleva doprava ukazuje:
 
 ### Panel Vrstvy
 
-- Kliknutím na oko vedle **Kolej**, **Terén** nebo **Snímky** skryjete nebo zobrazíte celou skupinu. Jde
-  jen o nastavení pohledu; projekt se tím nemění.
-- Kliknutím na řádek trasy nebo zdroje jej vyberete; **Inspektor** pak ukáže jeho vlastnosti.
+- Když ukážete na řádek skupiny, zdroje nebo druhu objektů, objeví se u něj oko; kliknutím na ně řádek skryjete nebo zobrazíte. Oko vedle **Koleje**, **Terén**
+  nebo **Snímky** skryje nebo zobrazí celou skupinu. U skrytých položek je oko vidět pořád. Skrytí skupiny je jen nastavení pohledu;
+  projekt se tím nemění.
+- Kliknutím na řádek jej vyberete, například trasu, most, nástupiště nebo zdroj; **Inspektor** pak ukáže jeho vlastnosti.
+- Výstražná značka u řádku znamená, že u něj kontroly něco našly. Co to je, ukáže nápověda u značky, a kliknutím na značku
+  otevřete seznam vad tohoto objektu ([kapitola 17](17-checks.md)).
+- Skupinu sbalíte nebo rozbalíte šipkou vpravo od jejího nadpisu. V nízkém okně jsou terén, snímky a popisky
+  na začátku sbalené.
 - Kliknutím na nadpis skupiny výběr zrušíte; **Inspektor** pak ukáže projekt.
 - Tažením posuvníku **Neprůhlednost terénu** (0 až 100 %, po krocích 5 %) uděláte terén průhledným.
 

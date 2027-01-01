@@ -12,7 +12,7 @@ window. The screenshots show the default **Engineering** interface style.
 | Part | Where | What it does |
 |---|---|---|
 | Ribbon | top | The commands, on the tabs **Project**, **Track and junctions**, **Model**, **Review**, **Run** and **Drawings**. Above them the project's name, **Undo** and **Redo**. Every button has a tooltip with its full name and its shortcut. |
-| **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
+| **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, structures, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
 | 3D view | middle | The line, the train and everything around them. |
 | **Inspector** | right | The properties of what is selected, in the **Layers** panel or in the view; with nothing selected, the project. |
 | **Timeline** / **Profile** / **History** | below the 3D view | Three tabs: the playback controls of the run ([chapter 5](05-kinematic-playback.md)), the profile of the alignment over the ground ([chapter 6](06-terrain-and-imagery.md#the-profile-tab), and [15](15-profile-and-plan-view.md) for editing it), and the project's changes ([chapter 14](14-history-and-variants.md#the-history-tab)). |
@@ -80,9 +80,14 @@ From left to right:
 
 ### The Layers panel
 
-- Click the eye beside **Track**, **Terrain** or **Imagery** to hide or show the whole group. This is a view
-  setting only; it does not change the project.
-- Click an alignment or a source row to select it; the **Inspector** then shows its properties.
+- Point at the row of a group, a source or a kind of objects and its eye appears; click it to hide or show the row. The eye beside **Tracks**, **Terrain** or **Imagery**
+  hides or shows the whole group. The eye of something hidden is always drawn. Hiding a group is a view setting only; it does not change
+  the project.
+- Click a row to select it, for example an alignment, a bridge, a platform or a source; the **Inspector** then shows its properties.
+- A warning sign at a row says that the checks found something about it. Rest the pointer on the sign to read what, and click it
+  to open the list of issues of that object ([chapter 17](17-checks.md)).
+- Point at a group heading and click the arrow at its right to fold or unfold the group. In a low window the terrain, the imagery and the labels
+  start folded.
 - Click a group heading to clear the selection; the **Inspector** then shows the project.
 - Drag the **Terrain opacity** slider (0 to 100 %, in steps of 5 %) to make the terrain see-through.
 

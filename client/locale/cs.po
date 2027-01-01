@@ -1005,6 +1005,9 @@ msgstr "%s, přesnost %s m"
 msgid "%s, count"
 msgstr "%s, počet"
 
+msgid "%s, design"
+msgstr "%s, návrh"
+
 msgid "%s, from %s"
 msgstr "%s, z %s"
 
@@ -14268,6 +14271,9 @@ msgstr "Zpět"
 msgid "Undone: Enter redoes the changes up to here."
 msgstr "Vráceno zpět: Enter provede znovu změny až sem."
 
+msgid "Unfold"
+msgstr "Rozbalit"
+
 msgid "Unit"
 msgstr "Jednotka"
 
@@ -16074,6 +16080,10 @@ msgctxt "a parameter: its plain name and its name in the file"
 msgid "%s (%s)"
 msgstr "%s (%s)"
 
+msgctxt "a place and its chainage"
+msgid "%s, %s"
+msgstr "%s, %s"
+
 msgctxt "a point of a table: its station and its value"
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -16425,6 +16435,22 @@ msgstr "Pohled"
 msgctxt "kind and family"
 msgid "%s — %s"
 msgstr "%s – %s"
+
+msgctxt "layer group"
+msgid "Junctions"
+msgstr "Výhybky"
+
+msgctxt "layer group"
+msgid "Objects"
+msgstr "Zařízení"
+
+msgctxt "layer group"
+msgid "Structures"
+msgstr "Stavby"
+
+msgctxt "layer group"
+msgid "Tracks"
+msgstr "Koleje"
 
 msgctxt "level crossing"
 msgid "Ramp"

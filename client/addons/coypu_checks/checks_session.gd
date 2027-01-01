@@ -30,6 +30,7 @@ signal run_changed()
 signal go_requested(issue: Dictionary)
 
 const ERROR := "error"
+const MAX_FINDING_LINES := 5
 const WARNING := "warning"
 const INFO := "info"
 const SEVERITIES: Array[String] = [ERROR, WARNING, INFO]
@@ -180,6 +181,25 @@ func open_counts() -> Dictionary:
 		var severity := String(item.get("severity", ERROR))
 		counts[severity] = int(counts.get(severity, 0)) + 1
 	return counts
+
+
+## What the open errors and warnings say, by the id of each object they name: one sentence a line (T-349).
+func findings() -> Dictionary:
+	var out := {}
+	for item: Dictionary in _merged:
+		if bool(item.get("accepted", false)) or String(item.get("severity", ERROR)) == INFO:
+			continue
+		for id: Variant in item.get("objects", []):
+			var lines: PackedStringArray = out.get_or_add(String(id), PackedStringArray())
+			lines.append(sentence(item))
+			out[String(id)] = lines
+	for id: String in out:
+		var lines: PackedStringArray = out[id]
+		var more := lines.size() - MAX_FINDING_LINES
+		out[id] = "\n".join(lines.slice(0, MAX_FINDING_LINES))
+		if more > 0:
+			out[id] += "\n" + TranslationServer.translate_plural("and %s more", "and %s more", more) % Fmt.count(more)
+	return out
 
 
 ## The counts of [method open_counts] in words, each noun in the form its count takes: "1 error, 2 warnings, 3 info".

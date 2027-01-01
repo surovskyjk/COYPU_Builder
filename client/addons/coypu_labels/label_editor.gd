@@ -161,6 +161,7 @@ func _on_document_changed(change: Dictionary) -> void:
 func _on_store_changed() -> void:
 	if _shell != null:
 		_shell.layers_panel().set_label_rows(_store.unplaced_rows())
+		_shell.layers_panel().set_place_rows(_store.place_rows())
 	_items_dirty = true
 	_focus_seen = PackedFloat64Array()
 	if section() != null:

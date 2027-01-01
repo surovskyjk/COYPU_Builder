@@ -1663,6 +1663,8 @@ func _build_layers_dock() -> void:
 	_layers_panel.remove_requested.connect(request_remove_source)
 	_layers_panel.reimport_requested.connect(_on_reimport_requested)
 	_layers_panel.changes_requested.connect(_on_changes_requested)
+	_layers_panel.findings_requested.connect(_show_issues_of)
+	_checks.changed.connect(func() -> void: _layers_panel.set_findings(_checks.findings()))
 	_layers_panel.hidden_objects_requested.connect(_on_hidden_objects_requested)
 	layers.body().add_child(_layers_panel)
 	# The terrain opacity slider (T-144 B): the value is kept as the user moves it, and written to the settings file 0.5 s after the last change
@@ -2187,6 +2189,7 @@ func _build_issue_list() -> void:
 	_issues_panel.body().add_child(_issue_list)
 	_issue_list.setup(_checks)
 	_issue_list.close_requested.connect(show_issue_list.bind(false))
+	EventBus.project_changed.connect(_issue_list.set_filter.bind("object", ""))
 	_check_report = CheckReportView.beside(_issue_list, _checks)
 	_check_report.shown_changed.connect(_relayout)
 	_issue_list.set_details_size(_settings.issue_details_size())
@@ -2247,6 +2250,14 @@ func show_issue_list(on: bool) -> void:
 		_focus.focus(REGION_ISSUES)
 	elif _focus.current() == REGION_ISSUES or _focus.current().is_empty():
 		_focus.focus(REGION_VIEW)
+
+
+## The list of issues with those of one object (T-349).
+func _show_issues_of(object_id: String) -> void:
+	show_issue_list(true)
+	if _check_report.visible:
+		_check_report.show_report(false)
+	_issue_list.set_filter("object", object_id)
 
 
 func is_issue_list_open() -> bool:

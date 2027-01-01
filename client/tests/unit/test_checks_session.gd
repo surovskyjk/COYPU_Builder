@@ -225,6 +225,10 @@ func test_accepted_issues_are_not_counted_as_open() -> void:
 	accepted["accepted"] = true
 	_base(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0), ChecksFakes.issue("w", DESIGN_A, 5.0, 6.0, "warning"), accepted, ChecksFakes.issue("i", DESIGN_B, 1.0, 2.0, "info")], 3)
 	assert_dict(checks.open_counts()).is_equal({"error": 1, "warning": 1, "info": 1})
+	var lines := 0
+	for sentence: String in checks.findings().values():
+		lines += sentence.split("\n").size()
+	assert_int(lines).is_equal(2)  # T-349: one line for the error and one for the warning, none for the note or the accepted one
 	assert_int(checks.open_count()).is_equal(3)
 
 

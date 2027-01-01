@@ -52,7 +52,7 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 Zkontrolujte, co okno ukazuje:
 
 - Stavový řádek uvádí **Projekt: Bez názvu**, **Souř. systém: EPSG:5514** a **Trasa: Track 1, 18,18 km**.
-- Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Kolej**.
+- Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Koleje**.
 - Panel **Inspektor** (Inspector) ukazuje projekt: jeho název, souřadnicový systém, **Základní bod** a **Obsah**
   (*1 trasa · 2 jízdy · 0 zdrojů*). Pohled přehrává první jízdu.
 - Karta **Časová osa** (Timeline) pod 3D pohledem ukazuje jízdu: průběh rychlosti, zastavení jako oranžové
