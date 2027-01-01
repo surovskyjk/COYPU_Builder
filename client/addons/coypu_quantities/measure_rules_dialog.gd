@@ -120,7 +120,7 @@ func apply() -> bool:
 		var envelope: IpcEnvelope = await _session.send("project.set_setting", params)
 		_busy = false
 		if envelope == null or envelope.type != "res":
-			_show_note(tr("No answer from the backend.") if envelope == null else Messages.of_error(envelope.error), true)
+			_show_note(tr("No answer from the calculation service.") if envelope == null else Messages.of_error(envelope.error), true)
 			return false
 		_held.merge(changed, true)
 	hide()

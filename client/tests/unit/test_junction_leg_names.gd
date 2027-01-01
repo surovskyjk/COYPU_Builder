@@ -56,7 +56,7 @@ func test_the_layers_panel_lists_a_leg_design_by_its_leg_name() -> void:
 	panel.size = Vector2(300.0, 480.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "leg-a").get_text(0)).is_equal("Main line · design")
+	assert_str(panel.row(LayersPanel.ROW_ALIGNMENT, "leg-a").get_text(0)).is_equal("Main line, design")
 	panel.set_leg_names(JunctionEditor.leg_names(_junctions()))
 	await get_tree().process_frame
 	await get_tree().process_frame

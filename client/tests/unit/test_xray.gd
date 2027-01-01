@@ -218,7 +218,7 @@ func test_xray_is_the_third_radio_item_of_the_mode_menu() -> void:
 		[ViewState.REALISTIC, ViewState.WIREFRAME, ViewState.XRAY, ViewState.DIAGNOSTICS, ViewState.CHECKS])
 	_shell = await _make_shell()
 	var popup := _shell.ribbon().view_mode_popup()
-	assert_int(popup.item_count).is_equal(18)
+	assert_int(popup.item_count).is_equal(19)
 	assert_str(popup.get_item_text(2)).is_equal("X-ray")
 	assert_bool(popup.is_item_radio_checkable(2)).is_true()
 
@@ -230,7 +230,7 @@ func test_choosing_xray_in_the_menu_with_real_clicks_sets_the_view() -> void:
 	await _click_at(menu.get_global_rect().get_center())
 	await _click_at(_popup_item_point(menu.get_popup(), 2))
 	assert_str(String(Session.view().mode())).is_equal("xray")
-	assert_str(menu.text).is_equal("X-ray ▾")
+	assert_str(menu.text).is_equal("View: X-ray ▾")
 
 
 ## V cycles Realistic, Wireframe, X-ray and back to Realistic.
@@ -240,7 +240,7 @@ func test_v_cycles_through_xray() -> void:
 	assert_str(String(Session.view().mode())).is_equal("wireframe")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("xray")
-	assert_str(_shell.ribbon().button(Ribbon.CMD_VIEW_MODE).text).is_equal("X-ray ▾")
+	assert_str(_shell.ribbon().button(Ribbon.CMD_VIEW_MODE).text).is_equal("View: X-ray ▾")
 	await _press_key(KEY_V)
 	assert_str(String(Session.view().mode())).is_equal("diagnostics")
 	await _press_key(KEY_V)

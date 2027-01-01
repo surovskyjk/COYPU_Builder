@@ -202,7 +202,7 @@ func _send(path: String, overwrite: bool) -> IpcEnvelope:
 	_busy = false
 	get_ok_button().disabled = false
 	if envelope == null:
-		_show_problem(tr("The backend did not answer."))
+		_show_problem(tr("The calculation service did not answer."))
 		return null
 	if envelope.type != "res":
 		_last_error = envelope.error

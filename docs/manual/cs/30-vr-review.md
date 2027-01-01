@@ -10,8 +10,7 @@ na ploše počítače.
 
 ## Připojení brýlí
 
-Klikněte na **Připojit brýle…**, malé tlačítko vedle **VR** na kartě **Domů** (Home). Najdete ho i v nabídce
-**Nápověda** a v každém hlášení, které říká, proč VR nezačala. Řádek nahoře v okně vždy říká to jediné, co máte
+Zvolte **Připojit brýle…** v nabídce **Nápověda ▾** na kartě **Projekt**. Najdete ho i v každém hlášení, které říká, proč VR nezačala. Řádek nahoře v okně vždy říká to jediné, co máte
 udělat teď, a provede to modré tlačítko. Pod ním je pět kroků a každý má svou značku: *Hotovo*, *Zbývá*,
 *Závada* nebo *Není známo*.
 
@@ -40,8 +39,8 @@ nejsou. Během VR totéž okno ukazuje obnovovací frekvenci, čas na jeden sní
 ## Prvních pět minut
 
 1. **Připojte brýle k počítači** podle části [Připojení brýlí](#připojení-brýlí). Vezměte si do rukou oba ovladače.
-2. Na ploše počítače otevřete projekt a klikněte na **VR** (nápověda tlačítka: **Vstoupit do VR**) na konci
-   skupiny **Zobrazení** na kartě **Domů** (Home). Builder oznámí, že se musí znovu spustit v režimu VR, a
+2. Na ploše počítače otevřete projekt a klikněte na **Vstoupit do VR…** na pravém konci
+   pásu karet. Builder oznámí, že se musí znovu spustit v režimu VR, a
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
    projektem a stejným pohledem.
 3. **Nasaďte si brýle.** Stojíte vedle koleje a před sebou máte vlak. Není-li v projektu vlak, stojíte vedle koleje
@@ -158,13 +157,13 @@ panel to oznámí.
 ## Když VR nezačne
 
 OpenXR se může spustit jen zároveň s aplikací a při běžném spuštění Builder brýle nehledá. Proto se po
-stisknutí tlačítka **VR** spustí znovu. Když něco chybí, hlášení řekne co. Jeho tlačítko
+stisknutí tlačítka **Vstoupit do VR…** spustí znovu. Když něco chybí, hlášení řekne co. Jeho tlačítko
 **Připojit brýle…** vás provede vším ostatním krok za krokem a najde, co chybí
 ([Připojení brýlí](#připojení-brýlí)):
 
 | Hlášení | Co udělat |
 |---|---|
-| *V tomto počítači není běhové prostředí OpenXR. …* | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu klikněte na **VR**. |
+| *V tomto počítači není běhové prostředí OpenXR. …* | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu klikněte na **Vstoupit do VR…**. |
 | *Brýle pro VR se při spuštění aplikace neozvaly. …* | Připojte brýle, u bezdrátových spusťte přenos obrazu, nasaďte si je a klikněte na **Restartovat v režimu VR**. |
 | *Nasaďte si brýle pro VR. Prohlídka začne, jakmile budou připravené.* | Nasaďte si brýle a probuďte je. Prohlídka začne sama. **Zrušit** v liště nad 3D pohledem čekání ukončí. |
 | *Brýle neodpovídají. …* | Software brýlí ukončil spojení, například po vypadnutí kabelu, nebo se brýle neozvaly 30 sekund. Připojte je znovu. Když prohlídka nezačne, klikněte v téže liště na **Restartovat v režimu VR**. |
@@ -173,7 +172,7 @@ Projekt, který ještě nemá soubor, se po restartu neotevře: když se Builder
 
 V režimu VR můžete začít i rovnou. Ve složce `<checkout>` spusťte `tools\run_dev.ps1 -VR`. Spouštíte-li klienta
 sami, uveďte `--xr-mode on` před oddělovač `--`, za kterým začínají vlastní parametry Builderu, a `--vr` za něj.
-Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete projekt a klikněte na **VR**.
+Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete projekt a klikněte na **Vstoupit do VR…**.
 
 ## Panel
 
@@ -211,7 +210,7 @@ paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízd
 kabiny na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon vnímáte ve skutečné velikosti a okraje
 pohledu ztmavnou, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. **Vycentrovat** vás vrátí
 na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Kabina se kolem
-vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#kabina-3).
+vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#z-kabiny-3).
 
 Pět kláves na pultu ovládáte paprskem: namiřte na klávesu, nad ní si přečtěte její název a stiskněte spoušť. Jsou to
 reflektory, světlo v kabině, stěrače, roleta a jas displeje. Páka se pohybuje podle jízdy a pohnout s ní nelze.
@@ -383,7 +382,7 @@ programy, které na pozadí hodně počítají, a po zapnutí počítače mu dej
 ## Bez brýlí
 
 Pro vývoj nahradí parametr `--xr-mock` mezi vlastními parametry Builderu (za `--`) prostředí OpenXR
-simulovanými brýlemi: hlásí dvě oči o 2 064 × 2 208 pixelech a běžící relaci, takže tlačítko **VR** funguje a
+simulovanými brýlemi: hlásí dvě oči o 2 064 × 2 208 pixelech a běžící relaci, takže tlačítko **Vstoupit do VR…** funguje a
 plocha počítače ukazuje levé oko tak, jak by je dostaly brýle. Nepotřebuje žádné běhové prostředí OpenXR.
 
 ```powershell

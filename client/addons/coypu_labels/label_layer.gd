@@ -39,8 +39,9 @@ const FONT_PX := 13
 const DETAIL_PX := 11
 const PAD := Vector2(8.0, 4.0)
 const DOT_PX := 8.0
-const TEXT_COLOUR := Color(0.96, 0.97, 0.98)
-const DETAIL_COLOUR := Color(0.72, 0.76, 0.8)
+static var TEXT_COLOUR := CoypuLook.dark(&"ink")
+## Between the two inks: over the 3D view the soft one alone is too weak.
+static var DETAIL_COLOUR := CoypuLook.dark(&"ink_soft").lerp(CoypuLook.dark(&"ink"), 0.4)
 const LEADER_COLOUR := Color(0.95, 0.96, 0.97, 0.9)
 const LEADER_SHADE := Color(0.05, 0.06, 0.08, 0.45)
 ## A sight line that meets the terrain within this of the label's top still reaches it.

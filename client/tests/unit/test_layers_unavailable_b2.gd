@@ -69,6 +69,7 @@ func _panel(theme_path: String, width := 300.0) -> LayersPanel:
 	add_child(host)
 	auto_free(host)
 	var panel := LayersPanel.new()
+	panel.fold_below_px = 0.0
 	host.add_child(panel)
 	panel.position = Vector2.ZERO
 	panel.size = Vector2(width, 480.0)

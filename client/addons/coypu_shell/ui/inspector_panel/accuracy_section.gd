@@ -13,7 +13,6 @@ signal edit_finished()
 ## `func(method: String, params: Dictionary) -> IpcEnvelope` (a coroutine). Tests replace it with a stub.
 var requester: Callable = func(method: String, params: Dictionary) -> IpcEnvelope: return await Backend.request(method, params)
 
-const CAPTION_PX := 27.0
 
 var _scale: Label
 var _heights: LineEdit
@@ -25,26 +24,21 @@ var _asked := 0
 func _init() -> void:
 	name = "Accuracy"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override(&"separation", 2)
+	add_theme_constant_override(&"separation", 8)
 	visible = false
-	add_child(_caption(tr("Map scale")))
 	_scale = Label.new()
 	_scale.name = "Scale"
-	_scale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_scale.theme_type_variation = &"ValueLabel"
 	_scale.mouse_filter = Control.MOUSE_FILTER_STOP
 	_scale.tooltip_text = tr("Coordinates, stations and design lengths are map lengths. In the middle of the longest track, a kilometre on the ground is this much longer or shorter on the map.")
-	add_child(_scale)
-	var heights_caption := _caption(tr("Height system"))
-	heights_caption.custom_minimum_size.y = CAPTION_PX  # as far from the row above as the panel's own rows
-	heights_caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	add_child(heights_caption)
+	add_child(PropertyRow.build(tr("Map scale"), _scale))
 	_heights = LineEdit.new()
 	_heights.name = "Heights"
 	_heights.max_length = 64
 	_heights.tooltip_text = tr("The system the project's heights are in. The name goes to LandXML, IFC, the sheets and the setting-out table; no height is changed. Empty: the name that goes with the coordinate system.")
 	_heights.text_submitted.connect(func(_text: String) -> void: commit())
 	_heights.focus_exited.connect(_on_focus_exited)
-	add_child(_heights)
+	add_child(PropertyRow.build(tr("Height system"), _heights))
 	_error = Label.new()
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -118,17 +112,10 @@ func commit() -> void:
 		return
 	_stored = before
 	_heights.text = before
-	_error.text = tr("No answer from the backend.") if reply == null else Messages.of_error(reply.error)
+	_error.text = tr("No answer from the calculation service.") if reply == null else Messages.of_error(reply.error)
 	_error.visible = true
 
 
 func _on_focus_exited() -> void:
 	edit_finished.emit()
 	commit()
-
-
-func _caption(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.theme_type_variation = &"MutedLabel"
-	return label

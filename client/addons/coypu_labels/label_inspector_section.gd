@@ -6,7 +6,6 @@ extends VBoxContainer
 ##
 ## The owner binds [method bind] to a Callable `(method, params) -> IpcEnvelope`.
 
-const CAPTION_WIDTH_PX := 110.0
 const MAX_CHARS := 80
 const MAX_LAYER_CHARS := 100
 const MAX_HEIGHT_M := 500.0
@@ -31,6 +30,7 @@ func _init() -> void:
 	_message.theme_type_variation = &"ErrorLabel"
 	for label: Label in [_heading, _flags, _message]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading.visible = false  # T-350: the panel's header says it
 	for child: Control in [_heading, _flags, _rows, _message]:
 		add_child(child)
 
@@ -185,11 +185,8 @@ func _field_row(caption: String, field: String, value: Control, tip := "") -> vo
 	label.text = caption
 	label.tooltip_text = caption if tip.is_empty() else tip
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(label)
-	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(value)
 	_controls[field] = value
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, value)

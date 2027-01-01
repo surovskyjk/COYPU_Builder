@@ -12,8 +12,8 @@ const SYMBOL_PX := 12.0
 const LABEL_GAP_PX := 4.0
 const SYMBOL_COLOUR := Color(0.2, 0.86, 1.0)
 const FLAGGED_COLOUR := Color(1.0, 0.62, 0.12)
-const TEXT_COLOUR := Color(1.0, 1.0, 1.0)
-const PLATE_COLOUR := Color(0.08, 0.09, 0.11, 0.72)
+static var TEXT_COLOUR := CoypuLook.dark(&"ink")
+static var PLATE_COLOUR := CoypuLook.dark(&"surface", 0.85)
 
 var _layer: JunctionLayer
 var _camera := Callable()
@@ -64,10 +64,10 @@ static func symbol_of(kind: String) -> StringName:
 	return &"x" if JunctionTool.is_crossing(kind) else &"fork"
 
 
-## The label of a junction: its family's name and its station.
+## The label of a junction: its kind and size, and its station.
 static func label_of(junction: Dictionary) -> String:
 	var placement: Dictionary = junction.get("placement", {})
-	return TranslationServer.translate("%s · %s") % [String(junction.get("family_name", "")), Fmt.station(float(placement.get("station", 0.0)))]
+	return TranslationServer.translate("%s · %s") % [JunctionMessages.family_title(junction), Fmt.station(float(placement.get("station", 0.0)))]
 
 
 func _draw() -> void:

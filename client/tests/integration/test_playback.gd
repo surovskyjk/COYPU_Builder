@@ -311,7 +311,7 @@ func test_the_run_picker_rebinds_the_playback_at_zero_and_a_reload_starts_at_the
 	var second_stops := await _run_stop_count(String(listed[1]["run_id"]))
 	assert_int(controller.stop_times().size()).is_equal(second_stops)
 	assert_int(bar.scrub().stop_count()).append_failure_message("the stop markers are not the new run's").is_equal(second_stops)
-	assert_bool(bar.time_label().text.begins_with("0:00.0 /")).append_failure_message(bar.time_label().text).is_true()
+	assert_bool(bar.time_label().text.begins_with("0:00")).append_failure_message(bar.time_label().text).is_true()
 	await get_tree().process_frame
 	assert_int(_trainset_nodes(main)).append_failure_message("the previous run's consist is still in the world").is_equal(1)
 
@@ -402,12 +402,16 @@ func _choose_second_run(bar: TimelineBar) -> void:
 	await _choose_run(bar, 1)
 
 
-## Opens the picker with a click and chooses item `index` with a click on the open list. The list's items share its height, so the click
+## Opens the run's choices and their picker with a click each, and chooses item `index` with a click on the open list. The list's items share its height, so the click
 ## lands on the middle of the item.
 func _choose_run(bar: TimelineBar, index: int) -> void:
 	var picker := bar.run_picker()
-	_click_at(picker.get_global_rect().get_center())
-	for _frame in 2:
+	if not bar.options_popup().visible:
+		_click_at(bar.options_button().get_global_rect().get_center())
+		for _frame in 3:
+			await get_tree().process_frame
+	_click_at(Vector2(bar.options_popup().position) + picker.get_global_rect().get_center())
+	for _frame in 3:
 		await get_tree().process_frame
 	assert_bool(picker.get_popup().visible).append_failure_message("a click did not open the picker").is_true()
 	var popup := picker.get_popup()

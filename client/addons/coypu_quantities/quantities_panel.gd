@@ -45,7 +45,7 @@ const TAB_COMPARE := 2
 ## The reason of a corridor's length whose layers a structure takes the place of.
 const STRUCTURE := "structure"
 const COMPARE_W := 120.0
-const HIGHLIGHT_COLOUR := Color(0.95, 0.62, 0.1, 0.28)
+static var HIGHLIGHT_COLOUR := CoypuLook.anywhere(0.25)
 ## The keys of the grouping bar's dropdowns, in their order: WBS whole and at each depth, then the other keys.
 ## The reasons of a design with a section whose layers and earthworks are not measured (T-302, T-317): a terrain of the project is not
 ## available, its corridor is not built, or it is out of date.
@@ -563,7 +563,7 @@ func _fill_table() -> void:
 					_code_row(parent, labels, item_sum as Dictionary, false, priced)
 	var total := _table.create_item(root)
 	total.set_text(COL_CODE, tr("Total"))
-	total.set_tooltip_text(COL_CODE, tr("The total of every record shown, as the backend sums them"))
+	total.set_tooltip_text(COL_CODE, tr("The total of every record shown, as the program sums them"))
 	total.set_metadata(COL_CODE, {"labels": PackedStringArray(), "code": "", "total": true})
 	if priced:
 		_money(total, COL_AMOUNT, String(_session.estimate().get("priced_total", "")))
@@ -799,7 +799,7 @@ func _fill_estimate() -> void:
 		row.set_metadata(COL_CODE, {"kind": "adjustment", "code": String(adjustment.get("code", ""))})
 	var total := _estimate.create_item(root)
 	total.set_text(COL_CODE, tr("Total"))
-	total.set_tooltip_text(COL_CODE, tr("The priced total and the adjustments, as the backend sums them"))
+	total.set_tooltip_text(COL_CODE, tr("The priced total and the adjustments, as the program sums them"))
 	total.set_metadata(COL_CODE, {"kind": "total"})
 	_estimate_money(total, COL_AMOUNT, String(found.get("total", "")))
 	if unpriced.is_empty():

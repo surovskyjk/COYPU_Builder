@@ -428,7 +428,7 @@ func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	accepted["accepted"] = true
 	_result(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0), ChecksFakes.issue("w", DESIGN_A, 5.0, 6.0, "warning"), accepted])
 	var group := shell.ribbon().checks_group()
-	assert_dict(group.count_texts()).is_equal({"error": "1", "warning": "1", "info": "0"})
+	assert_str(group.count_button().text).contains("2")
 	assert_bool(shell.is_issue_list_open()).is_false()
 	group.count_button().pressed.emit()
 	await get_tree().process_frame

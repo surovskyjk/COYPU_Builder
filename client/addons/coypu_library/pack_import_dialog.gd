@@ -150,9 +150,9 @@ static func refusal_text(error: Dictionary) -> String:
 		"E_READ_ONLY":
 			return TranslationServer.translate("The project is open read-only, so no pack can be imported into it.")
 		"E_BUSY":
-			return TranslationServer.translate("The backend is busy. Try again in a moment.")
+			return TranslationServer.translate("The calculation service is busy. Try again in a moment.")
 		"E_TIMEOUT", "E_DISCONNECTED":
-			return TranslationServer.translate("The backend did not answer. Wait for it to reconnect, then try again.")
+			return TranslationServer.translate("The calculation service did not answer. Wait for it to reconnect, then try again.")
 	return Messages.of_error(error)
 
 

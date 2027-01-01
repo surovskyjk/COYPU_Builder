@@ -9,7 +9,7 @@ from and written to CSV files. Every way ends with the design selected and in ed
 
 ## The New project dialog
 
-Press **New** in the ribbon's File group, or Ctrl+N. Unsaved changes are asked about first. The dialog asks
+Press **New** on the **Project** tab, or Ctrl+N. Unsaved changes are asked about first. The dialog asks
 how to start:
 
 | Start | What you choose | What happens |
@@ -50,7 +50,7 @@ affected. The project keeps a copy of its template, so a later change to the fil
 
 ## Drawing a design
 
-On the **Construct** tab, in the Alignment group, press **Draw design**. With no project open it opens the New
+On the **Track and junctions** tab, press **Draw design**. With no project open it opens the New
 project dialog first. An empty project is shown from above, wide enough for a curve of the template's radius.
 Then, in the 3D view:
 
@@ -72,7 +72,7 @@ fit; 640 m does*, and your points stay: remove the last ones with Backspace and 
 
 ## Importing and exporting CSV
 
-**Import CSV…** and **Export CSV…** are on the Construct tab, in the Alignment group. A design is two files:
+**Import CSV…** and **Export CSV…** are in the menu **Table ▾** on the **Track and junctions** tab. A design is two files:
 one of PIs and one of VPIs. The file format is described in `docs/data-contracts/design-csv.md`.
 
 - **Import CSV…** reads a file of PIs, a file of VPIs or both. Without a selected design it makes a new one

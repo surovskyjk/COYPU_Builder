@@ -26,7 +26,7 @@ jeho soubor `.mtl`, obrázky a soubor s posunem: sdílejte celou složku. Změn�
 
 ## Okno Odkazy
 
-Okno otevře tlačítko **Odkazy** (References) ve skupině **Import** na kartě **Domů** (Home). Když se tlačítko
+Okno otevře tlačítko **Odkazy** (References) na kartě **Projekt** (Project). Když se tlačítko
 na pás karet nevejde, je v nabídce **Další ▾**. Okno se otevírá i z okna **Zdroje dat**, z místní nabídky
 zdroje v panelu **Vrstvy** (Layers) a z karty zdroje v Inspektoru.
 
@@ -87,8 +87,8 @@ složce ve vašem počítači.
 
 ## Zabalení projektu
 
-**Zabalit projekt…** zapíše kopii projektu s připojenými soubory, k odeslání nebo archivaci. Příkaz je ve
-skupině **Soubor**, případně v její nabídce **Další ▾**, a v okně **Odkazy**. Váš vlastní projekt se nezmění.
+**Zabalit projekt…** zapíše kopii projektu s připojenými soubory, k odeslání nebo archivaci. Příkaz je na
+kartě **Projekt** vedle **Uložit** a v okně **Odkazy**. Váš vlastní projekt se nezmění.
 
 - **Jeden soubor ZIP**: projekt a jeho soubory v jednom souboru. Příjemce ho rozbalí a otevře projekt.
 - **Složka**: totéž v nové nebo prázdné složce.
