@@ -80,7 +80,7 @@ func _plain_of(typed: String) -> String:
 
 ## The text with its decimal comma read as a point, the form Godot parses.
 static func plain(typed: String) -> String:
-	return typed.strip_edges().replace(",", ".")
+	return typed.strip_edges().replace(",", ".").replace(Fmt.MINUS, "-")
 
 
 ## The shortest text that reads back as exactly `v`. The digits are the exact decimal digits of the float, rounded

@@ -50,7 +50,7 @@ func _ready() -> void:
 	column.add_child(height_row)
 	var height_caption := Label.new()
 	height_caption.name = "HeightCaption"
-	height_caption.text = tr("Height (m)")
+	height_caption.text = tr("Height [m]")
 	height_row.add_child(height_caption)
 	_height = LineEdit.new()
 	_height.name = "Height"

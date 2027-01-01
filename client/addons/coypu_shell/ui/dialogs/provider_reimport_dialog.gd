@@ -86,7 +86,7 @@ static func lead_text(offer: Offer, source_name: String, server: String, provide
 				TranslationServer.translate("Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings.") % source_name
 			)
 		Offer.RETRY:
-			return TranslationServer.translate("The backend did not answer, so the server of “%s” is not known. Retry asks the backend again.") % source_name
+			return TranslationServer.translate("The calculation service did not answer, so the server of “%s” is not known. Retry asks again.") % source_name
 		Offer.UNKNOWN:
 			return (
 				TranslationServer.translate("This version of Builder does not know the provider “%s”, so “%s” cannot be fetched again. Update Builder, or remove the source from the project.")

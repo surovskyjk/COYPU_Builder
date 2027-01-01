@@ -104,7 +104,7 @@ static func _signed(amount: float, decimals: int, unit: String) -> String:
 		return DASH
 	var text := Fmt.number(amount, decimals)
 	var nought := text == Fmt.number(0.0, decimals)
-	return "%s%s %s" % ["" if nought or text.begins_with("-") else "+", text, unit]
+	return "%s%s %s" % ["" if nought or text.begins_with(Fmt.MINUS) else "+", text, unit]
 
 
 static func _curve(figures: FigureSet) -> String:

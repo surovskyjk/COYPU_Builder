@@ -85,7 +85,7 @@ Click a junction to select it. The Inspector shows:
 
 | Row | Does |
 |---|---|
-| Family | The family's name and kind |
+| Family | The kind and the size, such as *Turnout 1:9-300*. A family of your own shows its name and kind |
 | Station | The station on the main track; type a value and press Enter to move the junction |
 | Hand, **Flip hand** | Which side the leg leaves to, and a button that changes it |
 | Direction, **Flip direction** | Which way the junction faces, and a button that turns it |
@@ -113,7 +113,7 @@ Undo the edit, or move the junction to where it fits, and the flag goes.
 ## Plan view
 
 In the plan view ([chapter 15](15-profile-and-plan-view.md)) each junction has a symbol, a fork for a
-turnout and an X for a crossing, and a label with its family and station. Labels that would overlap another
+turnout and an X for a crossing, and a label with its kind, size and station. Labels that would overlap another
 label are left out.
 
 ## Validating the topology

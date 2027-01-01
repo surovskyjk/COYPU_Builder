@@ -18,16 +18,18 @@ konzoli, ze které jste spustili klienta.
 | *Godot not installed; run tools\install_godot.ps1 first* (Godot není nainstalován; nejprve spusťte tools\install_godot.ps1) | Spusťte `tools\install_godot.ps1` ([kapitola 1](01-installation.md#nastavení-krok-za-krokem)). |
 | *the backend did not publish a discovery record on port 8765 within 60 s* (backend do 60 s nezveřejnil záznam pro vyhledání na portu 8765) | Backend se nespustil. Přečtěte si jeho soubor protokolu, jehož cestu uvádí hlášení i konzole. Obvyklé příčiny: nebylo vytvořeno prostředí backendu ([kapitola 1](01-installation.md#nastavení-krok-za-krokem)) nebo port používá jiný program; spusťte s jiným portem: `tools\run_dev.ps1 -Port 8766`. |
 
-### Stavový řádek nedospěje k „Backend: připraven“
+### Stavový řádek stále ukazuje „Výpočetní část“
+
+Výpočetní část je backend.
 
 | Stav | Význam a co dělat |
 |---|---|
-| **Backend: spouští se**, **Backend: připojuje se** | Klient spouští backend nebo se k němu připojuje. Počkejte; první spuštění po aktualizaci trvá déle. |
-| **Backend: obnovuje spojení** | Spojení se přerušilo a klient to zkouší znovu. Pokud backend spustil klient sám, zkusí to pětkrát (po 1, 2, 4, 8 a 10 s) a pak ukáže **Backend: selhal**. Pokud se připojil k běžícímu backendu (`run_dev.ps1`, `--attach`), zkouší to tak dlouho, dokud se tento backend nevrátí. |
-| **Backend: selhal** | Klient to vzdal. Zavřete okno a spusťte aplikaci znovu. Pokud klient nemůže najít `uv`, jeho konzole ukáže *Backend: could not locate the 'uv' executable* (nelze najít spustitelný soubor uv): nainstalujte `uv` ([kapitola 1](01-installation.md)). Klient hledá `uv` v proměnné `PATH` a ve složkách nástroje winget pod `%LOCALAPPDATA%\Microsoft\WinGet`. |
-| **Backend: odpojen** | Žádný backend. S volbou `--attach` nejprve nějaký spusťte (`tools\run_dev.ps1` to udělá za vás). |
+| **Výpočetní část: spouští se**, **Výpočetní část: připojuje se** | Klient spouští backend nebo se k němu připojuje. Počkejte; první spuštění po aktualizaci trvá déle. |
+| **Výpočetní část: obnovuje spojení** | Spojení se přerušilo a klient to zkouší znovu. Pokud backend spustil klient sám, zkusí to pětkrát (po 1, 2, 4, 8 a 10 s) a pak ukáže **Výpočetní část: selhala**. Pokud se připojil k běžícímu backendu (`run_dev.ps1`, `--attach`), zkouší to tak dlouho, dokud se tento backend nevrátí. |
+| **Výpočetní část: selhala** | Klient to vzdal. Zavřete okno a spusťte aplikaci znovu. Pokud klient nemůže najít `uv`, jeho konzole ukáže *Backend: could not locate the 'uv' executable* (nelze najít spustitelný soubor uv): nainstalujte `uv` ([kapitola 1](01-installation.md)). Klient hledá `uv` v proměnné `PATH` a ve složkách nástroje winget pod `%LOCALAPPDATA%\Microsoft\WinGet`. |
+| **Výpočetní část: odpojena** | Žádný backend. S volbou `--attach` nejprve nějaký spusťte (`tools\run_dev.ps1` to udělá za vás). |
 
-Hlášení *Backend se restartoval, proto se projekt zavřel.* znamená, že se backend zastavil a byl spuštěn znovu; otevřete
+Hlášení *Výpočetní část se restartovala, proto se projekt zavřel.* znamená, že se backend zastavil a byl spuštěn znovu; otevřete
 projekt znovu. Pokud v něm byly neuložené změny, Builder nabídne, že je otevře
 ([Zachované neuložené změny](03-projects-and-alignments.md#zachované-neuložené-změny)). Jen když se je nepodařilo
 zachovat, doplní *Změny od posledního uložení jsou ztracené.*
@@ -44,8 +46,8 @@ zachovat, doplní *Změny od posledního uložení jsou ztracené.*
 | *Soubor „…“ vytvořil novější COYPU Builder (schéma …, tato verze čte nejvýše …)* | Aktualizujte COYPU Builder ([kapitola 1](01-installation.md#aktualizace)). |
 | *… už neexistuje* | Soubor ze seznamu **Nedávné** byl přesunut nebo smazán; ze seznamu se odstraní. |
 | *Otevřeno s N varováními – viz Zdroje dat* | Projekt se otevřel, ale něco se nenačetlo úplně, obvykle online zdroj v době, kdy nebyla k dispozici síť. Klikněte na uvedení autorství ve stavovém řádku (nebo stiskněte `Ctrl+Shift+D`) a přečtěte si **Varování projektu**. Online zdroje se vrátí při příštím otevření projektu, kdy bude služba dosažitelná. |
-| *Backend neodpověděl včas.* | Otevírání a ukládání čeká až deset minut. U velmi velkých importovaných souborů to zkuste znovu, až skončí jiná práce. |
-| *Backend je zaneprázdněn jinou prací; zkuste to, až skončí.* | Ještě běží import. Počkejte na jeho dokončení. |
+| *Výpočetní část neodpověděla včas.* | Otevírání a ukládání čeká až deset minut. U velmi velkých importovaných souborů to zkuste znovu, až skončí jiná práce. |
+| *Výpočetní část je zaneprázdněna jinou prací; zkuste to, až skončí.* | Ještě běží import. Počkejte na jeho dokončení. |
 
 ### Příkaz Otevřít jízdu skončí prázdným projektem
 
@@ -81,13 +83,13 @@ atributem `epsgCode`.
 | *Není uveden souřadnicový systém – zvolte ho na kroku Nastavení* / *Soubor neuvádí souřadnicový systém – zvolte ho* | V kroku 3 zvolte **Polohový souřadnicový systém**. |
 | *V ořezu neleží žádná část těchto dat – zvětšete ořez, nebo zvolte žádný* | Data leží mimo koridor nebo obdélník. Nejprve zkontrolujte **Polohový souřadnicový systém** a **Pořadí souřadnic**; pak ořez zvětšete nebo zvolte **Žádný**. |
 | *Některý soubor nelze najít – zvolte ho znovu* | Soubor byl po výběru přesunut nebo smazán. |
-| *Backend je zaneprázdněn, zkouší se to znovu…* | Dialog to zkouší znovu sám. |
-| *Backend je stále zaneprázdněn – zkuste to za chvíli znovu.* | Zkuste to o něco později. |
+| *Výpočetní část je zaneprázdněna, zkouší se to znovu…* | Dialog to zkouší znovu sám. |
+| *Výpočetní část je stále zaneprázdněna – zkuste to za chvíli znovu.* | Zkuste to o něco později. |
 | *Import trvá déle, než se čekalo – ještě může skončit; než budete importovat znovu, podívejte se do zdrojů dat* | Nespouštějte hned stejný import znovu; podívejte se do panelu **Vrstvy** (Layers), zda se zdroj objevil. |
-| *Backend neodpověděl včas – zkuste to znovu, nebo importujte méně souborů* | Importujte najednou méně souborů nebo použijte užší ořez. |
-| *Seznam online zdrojů se nepodařilo získat – backend neodpověděl.* | Počkejte, až stavový řádek ukáže **Backend: připraven**, a dialog otevřete znovu. |
+| *Výpočetní část neodpověděla včas – zkuste to znovu, nebo importujte méně souborů* | Importujte najednou méně souborů nebo použijte užší ořez. |
+| *Seznam online zdrojů se nepodařilo získat – výpočetní část neodpověděla.* | Počkejte, až stavový řádek ukáže **Připraveno**, **Uloženo** nebo **Neuloženo**, a dialog otevřete znovu. |
 | hlášení, které uvádí `uv sync --extra …` | Chybí doplněk backendu. Spusťte celý příkaz `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` ve složce `<checkout>\backend` a aplikaci restartujte. Kratší příkaz by odebral ostatní doplňky. |
-| *V backendu se něco pokazilo – podrobnosti jsou v protokolu* | Přečtěte si okno konzole backendu. |
+| *Při výpočtu se něco pokazilo – podrobnosti jsou v protokolu* | Přečtěte si okno konzole backendu. |
 
 U online zdroje, který se stahuje předem, může limit stahování import zastavit dřív, než se cokoli stáhne.
 Zvyšte v kroku 3 **Limit stahování** nebo koridor zužte.

@@ -1020,6 +1020,9 @@ msgstr "%s, délka"
 msgid "%s, limit %s"
 msgstr "%s, mez %s"
 
+msgid "%s, metre gauge"
+msgstr "%s, metrový rozchod"
+
 msgid "%s, offset %s, %s above the top of rail"
 msgstr "%s, odsazení %s, %s nad temenem kolejnice"
 
@@ -1161,8 +1164,8 @@ msgstr "%s: zapište čas, například 6:30."
 msgid "%s; %s"
 msgstr "%s; %s"
 
-msgid "%s; the backend's last output:\n%s"
-msgstr "%s; poslední výstup backendu:\n%s"
+msgid "%s; the calculation service's last output:\n%s"
+msgstr "%s; poslední výstup výpočetní části:\n%s"
 
 msgid "%s|%s"
 msgstr "%s|%s"
@@ -2025,8 +2028,8 @@ msgstr "Plocha"
 msgid "Area %s"
 msgstr "Plocha %s"
 
-msgid "Area at %s (m²)"
-msgstr "Plocha v %s (m²)"
+msgid "Area at %s [m²]"
+msgstr "Plocha v %s [m²]"
 
 msgid "Area: %s."
 msgstr "Plocha: %s."
@@ -2250,8 +2253,8 @@ msgstr "Osa"
 msgid "B"
 msgstr "B"
 
-msgid "B − A, as the backend computes it"
-msgstr "B − A, jak to vypočítal backend"
+msgid "B − A, as the program computes it"
+msgstr "B − A, jak to vypočítal program"
 
 msgid "BCF files"
 msgstr "Soubory BCF"
@@ -2273,12 +2276,6 @@ msgstr "Zpět na mapu"
 
 msgid "Back to where you are"
 msgstr "Zpět na vaše místo"
-
-msgid "Backend busy, retrying…"
-msgstr "Backend je zaneprázdněn, zkouší se to znovu…"
-
-msgid "Backend: %s"
-msgstr "Backend: %s"
 
 msgid "Balance %s m³"
 msgstr "Δ %s m³"
@@ -2808,6 +2805,12 @@ msgstr "Kabely bez konce"
 msgid "Cadastral area"
 msgstr "Katastrální území"
 
+msgid "Calculation service busy, retrying…"
+msgstr "Výpočetní část je zaneprázdněna, zkouší se to znovu…"
+
+msgid "Calculation service: %s"
+msgstr "Výpočetní část: %s"
+
 msgid "Camera held at the object. Press %s to follow the train again."
 msgstr "Kamera zůstává u objektu. Klávesa %s ji vrátí k vlaku."
 
@@ -2853,8 +2856,8 @@ msgstr "Výška korun"
 msgid "Cant"
 msgstr "Převýšení"
 
-msgid "Cant (mm)"
-msgstr "Převýšení (mm)"
+msgid "Cant [mm]"
+msgstr "Převýšení [mm]"
 
 msgid "Cant deficiency"
 msgstr "Nedostatek převýšení"
@@ -3876,8 +3879,8 @@ msgstr "Proud každého [A]"
 msgid "Curvature"
 msgstr "Křivost"
 
-msgid "Curvature (1/m)"
-msgstr "Křivost (1/m)"
+msgid "Curvature [1/m]"
+msgstr "Křivost [1/m]"
 
 msgid "Curve"
 msgstr "Oblouk"
@@ -4869,8 +4872,8 @@ msgstr "Všechny objekty v rozsahu už byly připojené."
 msgid "Every place where the design breaks a rule"
 msgstr "Každé místo, kde návrh porušuje pravidlo"
 
-msgid "Every record of each variant, as the backend sums them"
-msgstr "Všechny výměry každé varianty, jak je sečetl backend"
+msgid "Every record of each variant, as the program sums them"
+msgstr "Všechny výměry každé varianty, jak je sečetl program"
 
 msgid "Every region of this section"
 msgstr "Všechny úseky s tímto řezem"
@@ -5586,8 +5589,8 @@ msgstr "Sklon za %s %%"
 msgid "Gradient"
 msgstr "Sklon"
 
-msgid "Gradient (‰)"
-msgstr "Sklon (‰)"
+msgid "Gradient [‰]"
+msgstr "Sklon [‰]"
 
 msgid "Gradient board"
 msgstr "Sklonovník"
@@ -5762,9 +5765,6 @@ msgstr "Hektometrovníky"
 
 msgid "Height"
 msgstr "Výška"
-
-msgid "Height (m)"
-msgstr "Výška (m)"
 
 msgid "Height [m]"
 msgstr "Výška [m]"
@@ -6312,8 +6312,8 @@ msgstr "Inspektor"
 msgid "Interface style"
 msgstr "Styl rozhraní"
 
-msgid "Interval, m"
-msgstr "Krok, m"
+msgid "Interval [m]"
+msgstr "Krok [m]"
 
 msgid "Invert"
 msgstr "Dno"
@@ -7194,11 +7194,11 @@ msgstr "Max. E"
 msgid "Max N"
 msgstr "Max. N"
 
-msgid "Max cant (mm)"
-msgstr "Největší převýšení (mm)"
+msgid "Max cant [mm]"
+msgstr "Největší převýšení [mm]"
 
-msgid "Max gradient (‰)"
-msgstr "Největší sklon (‰)"
+msgid "Max gradient [‰]"
+msgstr "Největší sklon [‰]"
 
 msgid "Maximum cant"
 msgstr "Největší převýšení"
@@ -7323,8 +7323,8 @@ msgstr "Min. E"
 msgid "Min N"
 msgstr "Min. N"
 
-msgid "Min radius (m)"
-msgstr "Nejmenší poloměr (m)"
+msgid "Min radius [m]"
+msgstr "Nejmenší poloměr [m]"
 
 msgid "Minimum angle of a level crossing"
 msgstr "Nejmenší úhel křížení přejezdu"
@@ -7671,8 +7671,8 @@ msgstr "Objekt není v žádném uzlu WBS"
 msgid "No anchors from radius"
 msgstr "Bez kotev od poloměru"
 
-msgid "No answer from the backend."
-msgstr "Backend neodpověděl."
+msgid "No answer from the calculation service."
+msgstr "Výpočetní část neodpověděla."
 
 msgid "No answer within %s seconds. The VR software may still be starting. Wait until it shows the headset as connected, then test again."
 msgstr "Do %s sekund nepřišla odpověď. Software pro VR se možná ještě spouští. Počkejte, až ukáže připojené brýle, a test zopakujte."
@@ -7784,6 +7784,9 @@ msgstr "V tomto zdroji není skrytý žádný objekt."
 
 msgid "No object of this kind stands on the range."
 msgstr "V rozsahu nestojí žádný objekt tohoto druhu."
+
+msgid "No online sources are available."
+msgstr "Nejsou k dispozici žádné online zdroje."
 
 msgid "No parameter is called “%s”."
 msgstr "Žádný parametr se nejmenuje „%s“."
@@ -8151,8 +8154,8 @@ msgstr "Nic se nezměnilo: zdroj je, jaký byl."
 msgid "Nothing was left out."
 msgstr "Nic se nevynechalo."
 
-msgid "Nothing was sent to the backend, so the project is unchanged."
-msgstr "Backendu se nic neodeslalo, projekt je tedy beze změny."
+msgid "Nothing was sent, so the project is unchanged."
+msgstr "Nic se neodeslalo, projekt je tedy beze změny."
 
 msgid "Nothing was written: the file is kept."
 msgstr "Nic se nezapsalo: soubor zůstal."
@@ -8241,8 +8244,8 @@ msgstr "Odsazení od osy"
 msgid "Offset: click a point to read its station, offset and height on the design. Esc leaves the tool."
 msgstr "Odsazení: klikněte na bod, přečte se jeho staničení, odsazení a výška na návrhu. Esc nástroj ukončí."
 
-msgid "Offsets, m"
-msgstr "Odsazení, m"
+msgid "Offsets [m]"
+msgstr "Odsazení [m]"
 
 msgid "Older than the design"
 msgstr "Starší než návrh"
@@ -10827,8 +10830,8 @@ msgstr "Některé stromy se nekreslí: dlaždice má plný počet stromů. Vět�
 msgid "Something is missing here"
 msgstr "Tady něco chybí"
 
-msgid "Something went wrong in the backend — the log has the details"
-msgstr "V backendu se něco pokazilo – podrobnosti jsou v protokolu"
+msgid "Something went wrong in the calculation — the log has the details"
+msgstr "Při výpočtu se něco pokazilo – podrobnosti jsou v protokolu"
 
 msgid "Sort by time"
 msgstr "Seřadit podle času"
@@ -10856,9 +10859,6 @@ msgstr "Zdroje"
 
 msgid "Spacing"
 msgstr "Osová vzdálenost"
-
-msgid "Spacing (m)"
-msgstr "Osová vzdálenost (m)"
 
 msgid "Spacing [m]"
 msgstr "Rozteč [m]"
@@ -11499,65 +11499,8 @@ msgstr "Sestava nemá díl s názvem {part}."
 msgid "The assembly would contain itself through the part {part}. An assembly cannot be a part of itself."
 msgstr "Sestava by přes díl {part} obsahovala sama sebe. Sestava nemůže být svým vlastním dílem."
 
-msgid "The backend did not accept those settings — check them and try again."
-msgstr "Backend toto nastavení nepřijal – zkontrolujte ho a zkuste to znovu."
-
-msgid "The backend did not accept those settings. Check the values and try again."
-msgstr "Backend toto nastavení nepřijal. Zkontrolujte hodnoty a zkuste to znovu."
-
-msgid "The backend did not answer in time — try again, or import fewer files"
-msgstr "Backend neodpověděl včas – zkuste to znovu, nebo importujte méně souborů"
-
-msgid "The backend did not answer in time."
-msgstr "Backend neodpověděl včas."
-
-msgid "The backend did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long."
-msgstr "Backend neodpověděl včas. Zkuste to znovu, u dlouhého koridoru s menší poloviční šířkou nebo s rozsahem staničení."
-
-msgid "The backend did not answer, so the server of “%s” is not known. Retry asks the backend again."
-msgstr "Backend neodpověděl, proto server zdroje „%s“ není známý. Zkusit znovu se backendu zeptá ještě jednou."
-
-msgid "The backend did not answer."
-msgstr "Backend neodpověděl."
-
-msgid "The backend did not answer. Wait for it to reconnect, then try again."
-msgstr "Backend neodpověděl. Počkejte, až se znovu připojí, a zkuste to znovu."
-
-msgid "The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log."
-msgstr "Backend narazil na neočekávaný problém a soubor nezapsal. Zkuste to znovu; když se to opakuje, podívejte se do protokolu backendu."
-
-msgid "The backend is busy with other work. Wait a moment, then export again."
-msgstr "Backend je zaneprázdněn jinou prací. Chvíli počkejte a exportujte znovu."
-
-msgid "The backend is busy with other work; try again when it finishes."
-msgstr "Backend je zaneprázdněn jinou prací; zkuste to, až skončí."
-
-msgid "The backend is busy. Try again in a moment."
-msgstr "Backend je zaneprázdněn. Zkuste to za chvíli znovu."
-
 msgid "The backend is missing its GIS add-on. Run \"uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx\" in the backend folder, restart, then try again."
 msgstr "Backendu chybí doplněk GIS. Ve složce backend spusťte „uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx“, restartujte a zkuste to znovu."
-
-msgid "The backend is not connected."
-msgstr "Backend není připojen."
-
-msgid "The backend is not running — wait for it to reconnect, then try again"
-msgstr "Backend neběží – počkejte, až se znovu připojí, a zkuste to znovu"
-
-msgid "The backend is not running, so nothing was exported. Wait for it to reconnect, then try again."
-msgstr "Backend neběží, proto se nic neexportovalo. Počkejte, až se znovu připojí, a zkuste to znovu."
-
-msgid "The backend lists no online sources."
-msgstr "Backend neuvádí žádné online zdroje."
-
-msgid "The backend restarted, so the project was closed."
-msgstr "Backend se restartoval, proto se projekt zavřel."
-
-msgid "The backend restarted, so the project was closed. Changes since the last save are lost."
-msgstr "Backend se restartoval, proto se projekt zavřel. Změny od posledního uložení jsou ztracené."
-
-msgid "The backend stayed busy — try again in a moment."
-msgstr "Backend je stále zaneprázdněn – zkuste to za chvíli znovu."
 
 msgid "The ballast beds are %s %% apart"
 msgstr "Kolejová lože jsou oddělená na %s %%"
@@ -11618,6 +11561,54 @@ msgstr "Kabely trasy {route} leží ve staničení {at} příliš mělko"
 
 msgid "The cables {cable} and {other} run too close to each other at {at}"
 msgstr "Kabely {cable} a {other} vedou ve staničení {at} příliš blízko sebe"
+
+msgid "The calculation service did not answer in time — try again, or import fewer files"
+msgstr "Výpočetní část neodpověděla včas – zkuste to znovu, nebo importujte méně souborů"
+
+msgid "The calculation service did not answer in time."
+msgstr "Výpočetní část neodpověděla včas."
+
+msgid "The calculation service did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long."
+msgstr "Výpočetní část neodpověděla včas. Zkuste to znovu, u dlouhého koridoru s menší poloviční šířkou nebo s rozsahem staničení."
+
+msgid "The calculation service did not answer, so the server of “%s” is not known. Retry asks again."
+msgstr "Výpočetní část neodpověděla, proto server zdroje „%s“ není známý. Tlačítko Zkusit znovu se zeptá ještě jednou."
+
+msgid "The calculation service did not answer."
+msgstr "Výpočetní část neodpověděla."
+
+msgid "The calculation service did not answer. Wait for it to reconnect, then try again."
+msgstr "Výpočetní část neodpověděla. Počkejte, až se znovu připojí, a zkuste to znovu."
+
+msgid "The calculation service hit an unexpected problem and did not write the file. Try again; if it repeats, check the calculation service log."
+msgstr "Výpočetní část narazila na neočekávaný problém a soubor nezapsala. Zkuste to znovu; když se to opakuje, podívejte se do jejího protokolu."
+
+msgid "The calculation service is busy with other work. Wait a moment, then export again."
+msgstr "Výpočetní část je zaneprázdněna jinou prací. Chvíli počkejte a exportujte znovu."
+
+msgid "The calculation service is busy with other work; try again when it finishes."
+msgstr "Výpočetní část je zaneprázdněna jinou prací; zkuste to, až skončí."
+
+msgid "The calculation service is busy. Try again in a moment."
+msgstr "Výpočetní část je zaneprázdněna. Zkuste to za chvíli znovu."
+
+msgid "The calculation service is not connected."
+msgstr "Výpočetní část není připojena."
+
+msgid "The calculation service is not running — wait for it to reconnect, then try again"
+msgstr "Výpočetní část neběží – počkejte, až se znovu připojí, a zkuste to znovu"
+
+msgid "The calculation service is not running, so nothing was exported. Wait for it to reconnect, then try again."
+msgstr "Výpočetní část neběží, proto se nic neexportovalo. Počkejte, až se znovu připojí, a zkuste to znovu."
+
+msgid "The calculation service restarted, so the project was closed."
+msgstr "Výpočetní část se restartovala, proto se projekt zavřel."
+
+msgid "The calculation service restarted, so the project was closed. Changes since the last save are lost."
+msgstr "Výpočetní část se restartovala, proto se projekt zavřel. Změny od posledního uložení jsou ztracené."
+
+msgid "The calculation service stayed busy — try again in a moment."
+msgstr "Výpočetní část je stále zaneprázdněna – zkuste to za chvíli znovu."
 
 msgid "The camera paths of the active variant."
 msgstr "Kamerové dráhy aktivní varianty."
@@ -11925,8 +11916,8 @@ msgstr "Výpočet čte vlastní geometrii Builderu, ne importovaný soubor, prot
 msgid "The envelope is a buffer polygon around the track. Load it in the ČÚZK Geoprohlížeč to find the terrain and imagery sheets that cover your corridor."
 msgstr "Obálka je polygon kolem trati. Načtěte ho do Geoprohlížeče ČÚZK a najděte mapové listy terénu a snímků, které koridor pokrývají."
 
-msgid "The export failed. Try again; if it repeats, check the backend log."
-msgstr "Export selhal. Zkuste to znovu; když se to opakuje, podívejte se do protokolu backendu."
+msgid "The export failed. Try again; if it repeats, check the calculation service log."
+msgstr "Export se nepovedl. Zkuste to znovu; když se to opakuje, podívejte se do protokolu výpočetní části."
 
 msgid "The export was cancelled; no file was written."
 msgstr "Export byl zrušen; žádný soubor se nezapsal."
@@ -12234,11 +12225,11 @@ msgstr "Vodorovná plocha mnohoúhelníku: klikejte na rohy, Enter nebo dvojklik
 msgid "The id “{id}” is used twice in the network."
 msgstr "Identifikátor „{id}“ je v síti použit dvakrát."
 
-msgid "The import failed in the backend. Its log has the details."
-msgstr "Import v backendu selhal. Podrobnosti jsou v jeho protokolu."
+msgid "The import failed — try again; if it repeats, check the calculation service log"
+msgstr "Import se nepovedl – zkuste to znovu; když se to opakuje, podívejte se do protokolu výpočetní části"
 
-msgid "The import failed — try again; if it repeats, check the backend log"
-msgstr "Import selhal – zkuste to znovu; když se to opakuje, podívejte se do protokolu backendu"
+msgid "The import failed. The log of the calculation service has the details."
+msgstr "Import se nepovedl. Podrobnosti jsou v protokolu výpočetní části."
 
 msgid "The import is running"
 msgstr "Import běží"
@@ -12642,8 +12633,8 @@ msgstr "Online zdroj dodává několik druhů dat. Zvolte, který se má importo
 msgid "The online source supplies this kind of data."
 msgstr "Tento druh dat dodává online zdroj."
 
-msgid "The online sources could not be listed — the backend did not answer."
-msgstr "Seznam online zdrojů se nepodařilo získat – backend neodpověděl."
+msgid "The online sources could not be listed — the calculation service did not answer."
+msgstr "Seznam online zdrojů se nepodařilo získat – výpočetní část neodpověděla."
 
 msgid "The opacity could not be changed. Try again."
 msgstr "Neprůhlednost se nepodařilo změnit. Zkuste to znovu."
@@ -12768,8 +12759,8 @@ msgstr "Preferovaná varianta"
 msgid "The price list the estimate is priced with"
 msgstr "Ceník, kterým se oceňuje rozpočet"
 
-msgid "The priced total and the adjustments, as the backend sums them"
-msgstr "Oceněný součet a přirážky, jak je sečetl backend"
+msgid "The priced total and the adjustments, as the program sums them"
+msgstr "Oceněný součet a přirážky, jak je sečetl program"
 
 msgid "The profile's heights are drawn at this scale, its stations at the scale above."
 msgstr "Výšky profilu se kreslí v tomto měřítku, staničení v měřítku výše."
@@ -12944,6 +12935,9 @@ msgstr "Úseky sahají až na konec návrhu: další přidáte rozdělením u ku
 
 msgid "The report on the headset is on the clipboard."
 msgstr "Zpráva o brýlích je ve schránce."
+
+msgid "The request could not be sent to the calculation service."
+msgstr "Dotaz se nepodařilo odeslat výpočetní části."
 
 msgid "The resolution of the PNG pictures, in dots per inch."
 msgstr "Rozlišení obrázků PNG v bodech na palec."
@@ -13278,8 +13272,8 @@ msgstr "Topologii se nepodařilo zkontrolovat."
 msgid "The topsoil is taken off before the fill is laid, so the material needed reaches down to the stripped ground."
 msgstr "Ornice se odstraní, než se násyp sype, takže potřebný materiál sahá až na terén po skrývce."
 
-msgid "The total of every record shown, as the backend sums them"
-msgstr "Součet všech ukázaných výměr, jak ho vypočítal backend"
+msgid "The total of every record shown, as the program sums them"
+msgstr "Součet všech ukázaných výměr, jak ho sečetl program"
 
 msgid "The track body still has the old shape. Press [Build corridor]: only the changed places are computed."
 msgstr "Těleso trati má ještě starý tvar. Stiskněte [Build corridor]: počítají se jen změněná místa."
@@ -13752,6 +13746,12 @@ msgstr "Tato varianta zatím nemá listy. Příkaz Vytvořit sadu… na kartě V
 msgid "This version of Builder does not know the provider “%s”, so “%s” cannot be fetched again. Update Builder, or remove the source from the project."
 msgstr "Tato verze Builderu nezná poskytovatele „%s“, proto „%s“ nelze znovu stáhnout. Aktualizujte Builder, nebo zdroj z projektu odeberte."
 
+msgid "Those settings cannot be used — check them and try again."
+msgstr "Toto nastavení nelze použít – zkontrolujte ho a zkuste to znovu."
+
+msgid "Those settings cannot be used. Check the values and try again."
+msgstr "Toto nastavení nelze použít. Zkontrolujte hodnoty a zkuste to znovu."
+
 msgid "Three-stripe board"
 msgstr "Deska se třemi pruhy"
 
@@ -13872,8 +13872,8 @@ msgstr "Ovladač probudíte stisknutím kteréhokoli tlačítka; pak ho podržte
 msgid "To: %s"
 msgstr "Do: %s"
 
-msgid "Tolerance (mm)"
-msgstr "Tolerance (mm)"
+msgid "Tolerance [mm]"
+msgstr "Tolerance [mm]"
 
 msgid "Too far: aim nearer"
 msgstr "Příliš daleko: miřte blíž"
@@ -14472,11 +14472,11 @@ msgstr "Možnosti výřezu…"
 msgid "Virtual reality"
 msgstr "Virtuální realita"
 
-msgid "Volume (m³)"
-msgstr "Objem (m³)"
+msgid "Volume [m³]"
+msgstr "Objem [m³]"
 
-msgid "Volume by the other rule (m³)"
-msgstr "Objem podle druhého pravidla (m³)"
+msgid "Volume by the other rule [m³]"
+msgstr "Objem podle druhého pravidla [m³]"
 
 msgid "Volumes"
 msgstr "Kubatury"
@@ -15414,9 +15414,6 @@ msgstr "chybí jízda"
 msgid "no sleepers"
 msgstr "bez pražců"
 
-msgid "not connected to backend"
-msgstr "výpočetní část není připojena"
-
 msgid "nothing"
 msgstr "nic"
 
@@ -15633,9 +15630,6 @@ msgstr "nástupiště v {station} nemá název. Napište název stanice, nebo po
 msgid "the project's coordinate system"
 msgstr "souřadnicový systém projektu"
 
-msgid "the request could not be sent to the backend"
-msgstr "dotaz se nepodařilo odeslat výpočetní části"
-
 msgid "the rotation"
 msgstr "Otočení"
 
@@ -15685,7 +15679,7 @@ msgid "timber sleepers"
 msgstr "dřevěné pražce"
 
 msgid "timed out waiting for the backend to report its port (waited %s s)"
-msgstr "vypršel čas čekání na port backendu (čekalo se %s s)"
+msgstr "vypršel čas čekání na port výpočetní části (čekalo se %s s)"
 
 msgid "to"
 msgstr "do"
@@ -16096,15 +16090,11 @@ msgstr "připojuje se"
 
 msgctxt "backend state"
 msgid "disconnected"
-msgstr "odpojen"
+msgstr "odpojena"
 
 msgctxt "backend state"
 msgid "failed"
-msgstr "selhal"
-
-msgctxt "backend state"
-msgid "ready"
-msgstr "připraven"
+msgstr "selhala"
 
 msgctxt "backend state"
 msgid "reconnecting"
@@ -16122,6 +16112,10 @@ msgctxt "bands caption"
 msgid "Str."
 msgstr "Obj."
 
+msgctxt "between two tracks"
+msgid "Spacing [m]"
+msgstr "Osová vzdálenost [m]"
+
 msgctxt "cab"
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -16131,8 +16125,8 @@ msgid "Acceleration"
 msgstr "Zrychlení"
 
 msgctxt "cab"
-msgid "Ahead, m"
-msgstr "Výhled, m"
+msgid "Ahead [m]"
+msgstr "Výhled [m]"
 
 msgctxt "cab"
 msgid "At the stop"
@@ -16649,6 +16643,18 @@ msgstr "od"
 msgctxt "station range"
 msgid "to"
 msgstr "do"
+
+msgctxt "status of the project"
+msgid "Not saved"
+msgstr "Neuloženo"
+
+msgctxt "status of the project"
+msgid "Ready"
+msgstr "Připraveno"
+
+msgctxt "status of the project"
+msgid "Saved"
+msgstr "Uloženo"
 
 msgctxt "status value"
 msgid "none"

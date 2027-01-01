@@ -64,8 +64,9 @@ projekt otevírá či ukládá.
 
 Zleva doprava ukazuje:
 
-- Stav backendu: **Backend: připraven**, když je připojen. Další stavy jsou *spouští se*, *připojuje se* a
-  *obnovuje spojení* (oranžově) a *odpojen* nebo *selhal* (červeně); viz [Řešení
+- **Uloženo** (zeleně), **Neuloženo** (šedě), když má projekt změny, které nejsou v jeho souboru, nebo **Připraveno**
+  (zeleně) bez projektu nebo s projektem, který ještě nebyl uložen. Dokud backend není připojen, je tu **Výpočetní část:**
+  a stav *spouští se*, *připojuje se* nebo *obnovuje spojení* (oranžově), *odpojena* nebo *selhala* (červeně); viz [Řešení
   problémů](10-troubleshooting.md). Když na údaj najedete ukazatelem myši, zobrazí se verze backendu a číslo
   protokolu.
 - **Projekt:** a název projektu; nápověda ukazuje cestu k souboru nebo *Zatím neuloženo*.
@@ -329,11 +330,11 @@ okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 | **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
 | **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
 | **Datum pro pravidla** | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
-| **Meze diagnostiky** | **Největší převýšení (mm)**, **Nejmenší poloměr (m)** a **Největší sklon (‰)** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
+| **Meze diagnostiky** | **Největší převýšení [mm]**, **Nejmenší poloměr [m]** a **Největší sklon [‰]** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
 
 Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nastavte si vlastní.
 
-| Druh dopravy | Největší převýšení (mm) | Nejmenší poloměr (m) | Největší sklon (‰) |
+| Druh dopravy | Největší převýšení [mm] | Nejmenší poloměr [m] | Největší sklon [‰] |
 |---|---|---|---|
 | **Železnice** | 160 | 150 | 40 |
 | **Tramvaj** | 150 | 20 | 80 |

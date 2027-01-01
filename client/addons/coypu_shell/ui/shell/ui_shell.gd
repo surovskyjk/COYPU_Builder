@@ -3110,10 +3110,17 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
+## What the user wants to know once everything runs: whether the work is saved (T-346).
+static func work_word(project: Dictionary) -> String:
+	if bool(project.get("dirty", false)):
+		return TranslationServer.translate("Not saved", "status of the project")
+	if String(project.get("project_id", "")).is_empty() or project.get("path") == null:
+		return TranslationServer.translate("Ready", "status of the project")
+	return TranslationServer.translate("Saved", "status of the project")
+
+
 func _state_word(state: Backend.State) -> String:
 	match state:
-		Backend.State.READY:
-			return tr("ready", "backend state")
 		Backend.State.SPAWNING:
 			return tr("starting", "backend state")
 		Backend.State.CONNECTING, Backend.State.HANDSHAKING:
@@ -3139,8 +3146,9 @@ func _refresh_status() -> void:
 	if _status_backend == null:
 		return
 	var state := Backend.state()
-	_status_backend.text = tr("Backend: %s") % _state_word(state)
-	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
+	var unsaved := state == Backend.State.READY and bool(Session.project_state().get("dirty", false))
+	_status_backend.text = work_word(Session.project_state()) if state == Backend.State.READY else tr("Calculation service: %s") % _state_word(state)
+	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, &"StatusLabel" if unsaved else _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).

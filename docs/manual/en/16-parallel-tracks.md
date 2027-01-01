@@ -15,7 +15,7 @@ Select a design, or open it in edit mode (see [Editing an alignment](12-editing-
 | Field | Meaning |
 |---|---|
 | **Side** | left or right of the reference's direction of travel |
-| **Spacing (m)** | the distance between the two tracks' centre lines on straights |
+| **Spacing [m]** | the distance between the two tracks' centre lines on straights |
 
 The spacing starts at the project template's `track_spacing_m`, and the line under it names the template. If
 you keep that value, the track also takes the template's widening table. If you change it, the template's
