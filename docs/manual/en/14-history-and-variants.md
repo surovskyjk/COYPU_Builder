@@ -43,8 +43,8 @@ A **variant** is one version of the project's designs. Every project has at leas
 The status bar shows the variant you work in after the alignments, for example **Variant: Base**. Click it
 to open the **Variants** dialog.
 
-The variant switcher is a dropdown with the project's variants, the preferred one marked "(preferred)", and a
-**Variants…** button. Choosing a variant switches to it: the views show its designs, and the camera stays
+The menu **Variants ▾** on the **Project** tab lists the project's variants, the preferred one marked "(preferred)", and
+below them **Variants…** and **Stages…**. Choosing a variant switches to it: the views show its designs, and the camera stays
 where it is.
 
 ### The Variants dialog

@@ -32,7 +32,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
 | `Home`, `End` | Přejde na začátek nebo na konec jízdy |
 | `[`, `]` | Zpomalí nebo zrychlí přehrávání |
-| `1`, `2`, `3`, `4` | Kamera **Orbit**, **U trati**, **Kabina**, **Čelo** |
+| `1`, `2`, `3`, `4` | Kamera **Volně**, **Od trati**, **Z kabiny**, **Čelo** |
 | `F` | Kamera sleduje vlak; v kabině a před vlakem vrátí pohled dopředu |
 | `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
 | `B` | Zobrazí nebo skryje hranice zdrojů |

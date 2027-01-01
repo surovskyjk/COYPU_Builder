@@ -98,7 +98,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.DRAINAGE_GROUP, Ribbon.TAB_MODEL, _group)
+		_shell.ribbon().add_group(Ribbon.DRAINAGE_GROUP, _group)
 		_shell.side_cards().add(DRAW_CARD, _draw_dock, SideCards.Column.LEFT,
 			{"order": CARD_ORDER, "size": DRAW_CARD_SIZE, "docked_width": DRAW_DOCKED_W})
 		_shell.side_cards().add(TABLE_CARD, _table_dock, SideCards.Column.LEFT,
@@ -308,7 +308,7 @@ func _show_progress() -> void:
 	if not _tool.error_text().is_empty():
 		lines.append(_tool.error_text())
 	if CableForm.chosen(_kind) == "culvert" and _culverts.is_empty():
-		lines.append(tr("The project has no culvert. Place one with Structure… on the Construct tab."))
+		lines.append(tr("The project has no culvert. Place one with Structure… on the Model tab."))
 	_progress.text = "\n".join(lines)
 	_finish.disabled = count < 2
 	_back.disabled = count == 0

@@ -8,11 +8,11 @@ const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN_SCRIPT := "res://scene/main.gd"
 const _ABSOLUTE_PROJECT := "user://t145_unit_project.coypub"
 const _ENGINEERING_LABEL_WIDTH := 1280.0
-const _SENTENCE_TIMEOUT := "The backend did not answer in time."
-const _SENTENCE_BUSY := "The backend is busy with other work; try again when it finishes."
-const _SENTENCE_DISCONNECTED := "The backend is not connected."
-const _SENTENCE_DIRTY_RESTART := "The backend restarted, so the project was closed. Changes since the last save are lost."
-const _SENTENCE_CLEAN_RESTART := "The backend restarted, so the project was closed."
+const _SENTENCE_TIMEOUT := "The calculation service did not answer in time."
+const _SENTENCE_BUSY := "The calculation service is busy with other work; try again when it finishes."
+const _SENTENCE_DISCONNECTED := "The calculation service is not connected."
+const _SENTENCE_DIRTY_RESTART := "The calculation service restarted, so the project was closed. Changes since the last save are lost."
+const _SENTENCE_CLEAN_RESTART := "The calculation service restarted, so the project was closed."
 
 var _paths: Array[String] = []
 var _dirs: Array[String] = []
@@ -213,16 +213,15 @@ func _contrast(a: Color, b: Color) -> float:
 
 # --- the File group and its shortcuts -------------------------------------------------------------------------
 
-func test_the_file_group_comes_first_in_both_presets() -> void:
+func test_the_file_commands_come_first_in_both_presets() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
 	ribbon.set_project_open(true)
-	var row := ribbon.find_child("Groups", true, false)
-	assert_object(row).is_not_null()
 	for preset in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
 		await get_tree().process_frame
-		assert_str((row.get_child(0) as Node).name).is_equal("FileGroup")
+		assert_str(String(ribbon.tab_ids()[0])).is_equal(String(Ribbon.TAB_HOME))
+		assert_bool(ribbon.button(Ribbon.CMD_FILE_NEW).is_visible_in_tree()).is_true()
 		for id in [Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 				Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT]:
 			var button := ribbon.button(id)
@@ -1275,7 +1274,7 @@ func test_a_long_failure_sentence_wraps_inside_the_window() -> void:
 	assert_float(float(dialog.size.x)).is_equal(float(ProjectFiles.FAILURE_WIDTH_PX))
 	assert_float(float(dialog.size.y)).append_failure_message("the failure window (%d px) is shorter than its contents (%d px)" % [dialog.size.y, dialog.get_contents_minimum_size().y]).is_greater_equal(dialog.get_contents_minimum_size().y)
 	assert_int(dialog.size.y).append_failure_message("the failure window is %d px tall" % dialog.size.y).is_greater_equal(60)
-	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(201)
+	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(178)
 	files.dismiss_failure()
 
 

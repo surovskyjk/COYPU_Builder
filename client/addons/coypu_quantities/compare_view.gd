@@ -91,7 +91,7 @@ func refresh() -> void:
 	var titles := [tr("Code"), tr("A"), tr("B"), tr("Difference"), tr("Change"),
 		tr("ΔAmount (%s)") % String(found.get("currency", "")) if found.get("currency") != null else tr("ΔAmount")]
 	var tips := [tr("The quantity code, or the price item"), tr("Variant A: %s") % a_name, tr("Variant B: %s") % b_name,
-		tr("B − A, as the backend computes it"), tr("How B differs from A"), tr("The amount of B less the amount of A, exact")]
+		tr("B − A, as the program computes it"), tr("How B differs from A"), tr("The amount of B less the amount of A, exact")]
 	for column in _tree.columns:
 		_tree.set_column_title(column, titles[column])
 		_tree.set_column_title_tooltip_text(column, tips[column])
@@ -125,7 +125,7 @@ func refresh() -> void:
 				_amount_row(parent, amount as Dictionary, String(found.get("currency", "")))
 	var total := _tree.create_item(root)
 	total.set_text(COL_CODE, tr("Total"))
-	total.set_tooltip_text(COL_CODE, tr("Every record of each variant, as the backend sums them"))
+	total.set_tooltip_text(COL_CODE, tr("Every record of each variant, as the program sums them"))
 	total.set_metadata(COL_CODE, {"kind": "total", "labels": PackedStringArray()})
 	if priced:
 		var difference: Variant = found.get("amount_total_difference")

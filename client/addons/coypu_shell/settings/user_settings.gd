@@ -24,7 +24,7 @@ extends RefCounted
 ## The library's favourites (T-193) are in `[library]`: the SHA-256 of each favourite catalogue entry, at most
 ## [constant FAVOURITES_MAX], in the order they were marked.
 ##
-## The junction family the Junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
+## The junction family the Track and junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
 ##
 ## The width the sheet list was dragged to (T-284) is in `[sheets]`, in pixels; without one the list takes its default width.
 ##

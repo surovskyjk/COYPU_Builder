@@ -99,11 +99,7 @@ static func headings() -> Dictionary:
 		"imagery": TranslationServer.translate("Imagery source"),
 	}
 ## The colours when the theme has no `InspectorPanel` token, so the panel reads the same without a theme.
-const FALLBACK_COLOURS := {
-	&"caption": Color(0.3569, 0.4039, 0.451, 1.0),
-	&"error": Color(0.7059, 0.1373, 0.0941, 1.0),
-	&"danger": Color(0.7059, 0.1373, 0.0941, 1.0),
-}
+static var FALLBACK_COLOURS := {&"caption": CoypuLook.light(&"ink_soft"), &"error": CoypuLook.light(&"error"), &"danger": CoypuLook.light(&"error")}
 
 var _heading: Label
 var _content: VBoxContainer

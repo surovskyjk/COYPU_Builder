@@ -13,7 +13,7 @@
       "ui": "visible",
       "preset": "engineering",
       "time_s": 812.0,
-      "ribbon_tab": "junctions",
+      "ribbon_tab": "construct",
       "select_alignment": "Track 2",
       "orbit_view": {
         "yaw": 0.6,

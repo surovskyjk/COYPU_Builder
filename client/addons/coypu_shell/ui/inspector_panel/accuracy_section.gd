@@ -118,7 +118,7 @@ func commit() -> void:
 		return
 	_stored = before
 	_heights.text = before
-	_error.text = tr("No answer from the backend.") if reply == null else Messages.of_error(reply.error)
+	_error.text = tr("No answer from the calculation service.") if reply == null else Messages.of_error(reply.error)
 	_error.visible = true
 
 

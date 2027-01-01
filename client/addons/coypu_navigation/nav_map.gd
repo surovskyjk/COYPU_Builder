@@ -29,12 +29,12 @@ const STRUCTURES := {"bridge": Color(0.0, 0.62, 0.62), "tunnel": Color(0.45, 0.3
 	"wall": Color(0.6, 0.45, 0.35)}
 const SCALE_STEPS: Array[float] = [1.0, 2.0, 5.0]
 ## The map's colours in a light style and in a dark one.
-const LIGHT := {"ground": Color(0.925, 0.935, 0.915), "grid": Color(0.0, 0.05, 0.1, 0.06), "casing": Color(1.0, 1.0, 1.0), "line": Color(0.14, 0.18, 0.24),
-	"other": Color(0.42, 0.47, 0.53), "road": Color(0.82, 0.72, 0.5), "ink": Color(0.1, 0.13, 0.17), "halo": Color(1.0, 1.0, 1.0, 0.9),
-	"plate": Color(1.0, 1.0, 1.0, 0.88)}
-const DARK := {"ground": Color(0.135, 0.155, 0.185), "grid": Color(1.0, 1.0, 1.0, 0.05), "casing": Color(0.05, 0.06, 0.08), "line": Color(0.95, 0.97, 1.0),
-	"other": Color(0.6, 0.66, 0.73), "road": Color(0.62, 0.53, 0.34), "ink": Color(0.95, 0.97, 1.0), "halo": Color(0.05, 0.06, 0.08, 0.9),
-	"plate": Color(0.08, 0.1, 0.13, 0.85)}
+static var LIGHT := {"ground": CoypuLook.light(&"sunken"), "grid": CoypuLook.light(&"grid_minor"), "casing": CoypuLook.light(&"surface"), "line": CoypuLook.light(&"ink"),
+	"other": CoypuLook.light(&"ink_soft"), "road": CoypuLook.light(&"line_strong", 0.6), "ink": CoypuLook.light(&"ink"),
+	"halo": CoypuLook.light(&"surface", 0.9), "plate": CoypuLook.light(&"surface", 0.9)}
+static var DARK := {"ground": CoypuLook.dark(&"sunken"), "grid": CoypuLook.dark(&"grid_minor"), "casing": CoypuLook.dark(&"surface"), "line": CoypuLook.dark(&"ink"),
+	"other": CoypuLook.dark(&"ink_soft"), "road": CoypuLook.dark(&"line_strong", 0.6), "ink": CoypuLook.dark(&"ink"),
+	"halo": CoypuLook.dark(&"surface", 0.9), "plate": CoypuLook.dark(&"surface", 0.9)}
 
 ## The size of the map's texts; every mark is in proportion to it.
 var font_px := FONT_PX:

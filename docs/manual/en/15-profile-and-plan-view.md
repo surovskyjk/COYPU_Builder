@@ -67,7 +67,7 @@ the application's text.
 
 ## The plan view
 
-Press **Plan view** on the ribbon's **Construct** tab. The 3D view becomes a drawing of the plan, seen from
+Press **Plan view** on the ribbon's **Track and junctions** tab. The 3D view becomes a drawing of the plan, seen from
 straight above:
 
 - North is up. The **↺** and **↻** buttons under the north arrow turn the drawing a quarter turn at a time,
@@ -82,7 +82,7 @@ straight above:
 
 In edit mode the PI handles of [chapter 12](12-editing-an-alignment.md) work in the plan view as they do in
 3D: a drag there sends the same edit. To go back to 3D, choose another camera: **Orbit**, **Wayside** or
-**Cab** on the **Home** tab. The selection and the station cursor are kept.
+**Cab** over the view. The selection and the station cursor are kept.
 
 ## The shared cursor
 

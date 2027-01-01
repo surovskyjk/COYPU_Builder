@@ -94,7 +94,7 @@ func show_rows(rows: Array) -> void:
 		child.free()
 	if rows.is_empty():
 		var none := Label.new()
-		none.text = tr("No structure on this track. Place one with Structure… on the Construct tab.")
+		none.text = tr("No structure on this track. Place one with Structure… on the Model tab.")
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_list.add_child(none)
 		return

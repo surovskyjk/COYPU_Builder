@@ -8,10 +8,10 @@ placed objects, with their stages and properties. It checks the file offline, so
 send it. It reads the alignments of an IFC 4.3 file back as alignments you can design from, and it shows another
 party's IFC model as context in the view.
 
-## The IFC group
+## The IFC menu
 
-The **Model** tab holds the **IFC** group after the **Snap** group. Its one button, **IFC ▾**, opens a menu with four
-commands:
+The menu **IFC ▾** closes the **Model** tab. It has four commands, which are also on the **Project** tab, the exports in
+**Export ▾** and the import beside **Import…**:
 
 - **Export IFC…** opens the export dialog.
 - **Export glTF…** writes the 3D model for a viewer or another 3D program (see

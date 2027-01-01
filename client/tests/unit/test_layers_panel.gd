@@ -539,7 +539,7 @@ func test_the_empty_state_hint_shows_with_no_alignment_and_no_source() -> void:
 	Session.set_import_coypu_result({"alignments": [], "runs": []})
 	var panel := await _make_panel()
 	assert_bool(panel.hint_label().visible).is_true()
-	assert_str(panel.hint_label().text).is_equal("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
+	assert_str(panel.hint_label().text).is_equal("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab.")
 	Session.set_import_coypu_result({"alignments": [_ALIGNMENT_1], "runs": []})
 	await _settle()
 	assert_bool(panel.hint_label().visible).is_false()

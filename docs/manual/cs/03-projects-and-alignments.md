@@ -18,7 +18,7 @@ uložení se zapíše do jednoho souboru `<name>.coypub`.
 
 ### Otevření jízdy z programu COYPU (`.coypu`)
 
-1. Klikněte na **Otevřít jízdu…** ve skupině **Soubor**.
+1. Na kartě **Projekt** klikněte na šipku vedle **Otevřít…** a zvolte **Otevřít jízdu…**.
 2. V dialogu **Otevřít jízdu COYPU** vyberte soubor `.coypu` a potvrďte.
 3. Pokud má otevřený projekt neuložené změny, odpovězte na otázku *Uložit změny v projektu …?* (viz [Neuložené
    změny](#neuložené-změny)).

@@ -420,7 +420,7 @@ func _add_corridor() -> void:
 		tr("The offer is closed. Press [Build corridor] again."))
 	_registry.add_condition("section.offered", func(_base: Variant) -> bool: return corridor.region_offer().visible or _is_built())
 	_registry.add_condition("corridor.built", func(_base: Variant) -> bool: return _is_built(), Callable(),
-		tr("The line has no body yet. Press [Build corridor] on the tab [Construct] first."))
+		tr("The line has no body yet. Press [Build corridor] on the tab [Track and junctions] first."))
 	_registry.add_action("take_section", _build_body)
 
 
