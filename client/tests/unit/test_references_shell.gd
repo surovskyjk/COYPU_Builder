@@ -81,10 +81,10 @@ func test_the_popover_and_the_inspector_say_how_a_source_is_kept() -> void:
 	_shell.close_data_sources()
 	Session.selection().select(SelectionState.KIND_SOURCE, "s-2")
 	await _settle()
-	var storage := _shell.inspector_panel().find_child("Row_storage", true, false).get_node("Value") as Label
+	var storage := _shell.inspector_panel().find_child("Row_storage", true, false).get_node("Line/Value") as Label
 	assert_str(storage.text).is_equal("Linked · 18.4 MB · Changed on disk")
 	assert_str(String(storage.theme_type_variation)).is_equal(String(ThemeText.WARNING))
-	assert_str((_shell.inspector_panel().find_child("Row_revision", true, false).get_node("Value") as Label).text).is_equal("P05 · Work in progress")
+	assert_str((_shell.inspector_panel().find_child("Row_revision", true, false).get_node("Line/Value") as Label).text).is_equal("P05 · Work in progress")
 	(_shell.inspector_panel().find_child("Row_references", true, false).get_node("Value") as Button).pressed.emit()
 	assert_str(_shell.references().panel().selected_id()).is_equal("s-2")
 

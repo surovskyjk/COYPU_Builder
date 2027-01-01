@@ -64,6 +64,20 @@ func _labels() -> void:
 			set_font_size(&"font_size", kind[0], kind[2])
 	for name: StringName in [&"PanelTitle", &"AppName"]:
 		set_font(&"font", name, CoypuLook.font(true))
+	for name: StringName in [&"ValueLabel", &"ValueNumber"]:
+		set_type_variation(name, &"Label")
+		set_color(&"font_color", name, _c.ink)
+		set_stylebox(&"normal", name, _box(_c.sunken, _c.sunken, [1, 1, 1, 1], [8, 5]))
+	set_font(&"font", &"ValueNumber", CoypuLook.font(true))
+	# The words beside a value stand on the line of its first row of text.
+	for kind: Array in [[&"RowLabel", _c.ink], [&"SymbolLabel", _c.ink_soft], [&"UnitLabel", _c.ink_soft]]:
+		var beside := StyleBoxEmpty.new()
+		beside.content_margin_top = 6
+		beside.content_margin_bottom = 6
+		set_type_variation(kind[0], &"Label")
+		set_color(&"font_color", kind[0], kind[1])
+		set_stylebox(&"normal", kind[0], beside)
+	set_font(&"font", &"SymbolLabel", CoypuLook.italic())
 
 
 func _panels() -> void:
@@ -208,6 +222,8 @@ func _fields() -> void:
 		set_color(&"selection_color", kind, _c.fill)
 		set_color(&"font_placeholder_color", kind, _c.ink_soft)
 	set_color(&"font_uneditable_color", &"LineEdit", _c.ink_soft)
+	set_type_variation(&"NumberEdit", &"LineEdit")
+	set_font(&"font", &"NumberEdit", CoypuLook.font(true))
 	set_color(&"font_readonly_color", &"TextEdit", _c.ink_soft)
 	set_color(&"clear_button_color", &"LineEdit", _c.ink_soft)
 	set_color(&"clear_button_color_pressed", &"LineEdit", _c.ink)
@@ -343,7 +359,7 @@ func _drawings() -> void:
 		&"ProfilePanel": CoypuLook.profile(_c),
 		&"TimelineScrub": CoypuLook.timeline(_c),
 		&"LayersPanel": {&"dimmed": _c.ink_soft, &"swatch_outline": _c.line_strong, &"warning": _c.warning},
-		&"InspectorPanel": {&"caption": _c.ink_soft, &"error": _c.error, &"danger": _c.error},
+		&"InspectorPanel": {&"caption": _c.ink, &"error": _c.error, &"danger": _c.error},
 		&"DiagnosticsLegend": {&"card": Color(_c.surface, 0.94), &"ink": _c.ink, &"caption": _c.ink_soft},
 	}
 	for name: StringName in _c:

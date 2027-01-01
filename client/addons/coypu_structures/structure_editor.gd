@@ -482,8 +482,11 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	if kind == SelectionState.KIND_STRUCTURE and _shell != null and _shell.inspector_panel().content() != null:
 		var picked := StructureInspectorSection.new()
 		picked.set_meta(&"structure", id)
+		picked.hide_title()
 		_shell.inspector_panel().content().add_child(picked)
 		attach_section(picked, String(_row_of(id).get("alignment_id", "")))
+		var shown := _row_of(id)
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(StructureInspectorSection.kind_text(String(shown.get("kind", ""))), String(shown.get("name", ""))))
 		if kept:
 			_reopen_edit()
 		return

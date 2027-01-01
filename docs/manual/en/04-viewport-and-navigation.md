@@ -96,11 +96,16 @@ The source rows, their eyes and the right-click menu are described in
 
 ### The Inspector panel
 
-With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **Base point** and **Contents**
+The header says what is selected, its kind and its name. With nothing selected it shows the **Project**: **Name**, **File**, **CRS**, **Base point** and **Contents**
 (the numbers of alignments, runs and sources). The alignment view is described in
 [chapter 3](03-projects-and-alignments.md#looking-at-an-alignment), the source view in
-[chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **Details ▸** opens further rows, such as
-internal identifiers; **Details ▾** closes them again.
+[chapter 6](06-terrain-and-imagery.md#the-inspector-for-a-source). **More properties** opens further rows, such as
+internal identifiers, the IFC class or the work breakdown; **Fewer properties** closes them again.
+
+Each row has its name, its value and its unit. A value in a frame can be changed; a value on a grey ground only says what is.
+
+Below the properties, **Checks** shows up to three open issues, those of the selected object first. Press the kilometre under an issue
+to go there, and **All issues** to open the whole list ([chapter 17](17-checks.md)).
 
 ## The four cameras
 

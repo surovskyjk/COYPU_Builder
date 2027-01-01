@@ -1901,7 +1901,7 @@ func _check_panel_clicks(preset: StringName) -> void:
 	await _settle()
 	await _settle()
 	await _focus_on(shell, &"view")
-	_click(shell.inspector_panel().heading())
+	_click(shell.inspector_panel().field(&"name").get_parent().get_node("Caption"))
 	await _settle()
 	assert_str(String(shell.focus_regions().current())).append_failure_message("%s: a click on the Inspector heading" % preset).is_equal("inspector")
 	var title := _label_titled(shell.panel(UiShell.PANEL_LAYERS), "Layers")
@@ -1942,7 +1942,7 @@ func test_region_at_answers_the_smallest_region_under_the_point() -> void:
 	await _settle()
 	await _settle()
 	var inside_view := shell.view_rect().position + Vector2(4.0, 4.0)
-	assert_str(String(shell._region_at(shell.inspector_panel().heading().get_global_rect().get_center()))).is_equal("inspector")
+	assert_str(String(shell._region_at(shell.inspector_panel().field(&"name").get_parent().get_node("Caption").get_global_rect().get_center()))).is_equal("inspector")
 	assert_str(String(shell._region_at(inside_view))).is_equal("view")
 
 

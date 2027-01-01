@@ -85,8 +85,8 @@ Když vyberete návrh, Inspektor pod jeho obvyklými poli ukáže tři další o
 
 - **Stav**: **Stávající**, **Nový**, **Upravený** nebo **K odstranění**.
 - **Etapa**: stavební etapa, ve které se objekt staví nebo odstraňuje, nebo **Bez etapy**. Tlačítko
-  **Etapy…** otevře dialog **Etapy výstavby**.
-- **Vlastnosti**: klasifikace, materiál, výrobce a typ výrobku objektu a jeho uživatelské vlastnosti.
+  **…** vedle ní otevře dialog **Etapy výstavby**.
+- **Vlastnosti**, pod tlačítkem **Další vlastnosti**: klasifikace, materiál, výrobce a typ výrobku objektu a jeho uživatelské vlastnosti.
   Vlastnost typu ano/ne je zaškrtávací políčko, u čísla je za polem jednotka.
 
 Změna stavu nebo etapy se uloží hned po volbě. Vlastnost se uloží po stisku `Enter` nebo při opuštění pole;

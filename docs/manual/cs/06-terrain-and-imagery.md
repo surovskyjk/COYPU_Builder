@@ -284,7 +284,7 @@ Klikněte na zdroj v panelu **Vrstvy**.
 | **Výšky** | Pouze terén: zaškrtávací políčko **Model povrchu** (koruny stromů a střechy, ne holý terén; výpočet zemních prací takový zdroj nebere v úvahu). U vlastních souborů je lze upravit. |
 | **Importováno** | Datum a čas importu (UTC). |
 | **Uložení** | Vloženo, odkaz, nebo online, s velikostí a stavem připojeného souboru. **Odkazy…** otevře [okno Odkazy](38-working-in-a-team.md#okno-odkazy). |
-| **Podrobnosti ▸** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
+| **Další vlastnosti** | Původ dat, uvedený a platný souřadnicový systém, transformace, ořez, rozlišení, počet objektů a další nastavení importu. |
 
 Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je změnou projektu, kterou je třeba uložit.
 

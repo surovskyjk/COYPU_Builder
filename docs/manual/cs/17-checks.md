@@ -5,7 +5,7 @@
 Builder kontroluje každý návrh podle **balíčku pravidel**: souboru mezních hodnot, jako je nejmenší poloměr,
 největší převýšení nebo nejmenší osová vzdálenost dvou kolejí. Kontroly vypíšou každé místo, kde návrh mez
 nesplňuje, vyznačí ho ve 3D pohledu, v půdorysu i v pásech pod profilem a přepočítávají se průběžně při
-úpravách. Vady hledá backend; okno je jen zobrazuje.
+úpravách. Nálezy hledá backend; okno je jen zobrazuje.
 
 ## Balíčky pravidel
 
@@ -29,8 +29,8 @@ Než se na kontrolu spolehnete, naimportujte ho a nastavte jako aktivní.
 
 - **Zkontrolovat** zkontroluje všechny návrhy podle aktivních balíčků. Dokud kontroly běží, ukazuje tlačítko
   jejich postup a slouží ke zrušení (**Zrušit**); po zrušení zůstane předchozí výsledek.
-- Tlačítko vedle ukazuje otevřené vady podle závažnosti: červené chyby, oranžová varování a modré informace.
-  Stisknutím otevřete seznam vad.
+- Tlačítko vedle ukazuje otevřené nálezy podle závažnosti: červené chyby, oranžová varování a modré informace.
+  Stisknutím otevřete seznam nálezů.
 - Je-li aktivní některý balíček, spustí se kontroly chvíli po každé změně projektu samy.
 - Některé meze balíčku se od určitého dne mění. V okně **Nastavení…** je pole **Datum pro pravidla**: kontroly
   použijí meze platné k tomuto datu. Napište ho jako `2027-01-01` a stiskněte **Nastavit**. Je-li pole prázdné,
@@ -40,16 +40,16 @@ Než se na kontrolu spolehnete, naimportujte ho a nastavte jako aktivní.
 
 Každá úprava návrhu, například tažení PI, poloměr, převýšení nebo traťová rychlost, hned zkontroluje úsek,
 kterého se dotkla. Výsledek je ihned vidět v seznamu, v pohledu i v pásech. Zbytek výsledku je označen
-**zastaralé**, dokud nedoběhne další běh celého projektu. `Ctrl+Z` vrátí s úpravou i vady, které vznikly její
+**zastaralé**, dokud nedoběhne další běh celého projektu. `Ctrl+Z` vrátí s úpravou i nálezy, které vznikly její
 průběžnou kontrolou.
 
-## Seznam vad
+## Seznam nálezů
 
 Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téhož sloupce.
 
 - Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi, a dokud je výsledek starší než
   projekt, také **zastaralé**.
-- Každý řádek ukazuje závažnost, co je špatně (například *Poloměr u PI 4 je pod minimem*) a staničení, kde vada
+- Každý řádek ukazuje závažnost, co je špatně (například *Poloměr u PI 4 je pod minimem*) a staničení, kde nález
   začíná.
 - Vyberte řádek a pod řádky si přečtete podrobnosti: návrh nebo objekt, staničení v km, hodnotu a mez s
   jednotkami, pravidlo s jeho zdrojem a svou poznámku. Tažením dělicí čáry dáte podrobnostem víc místa; její
@@ -57,9 +57,9 @@ Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téh
 - Řádky jsou seřazeny podle závažnosti, návrhu a staničení. **Filtr** otevře čtyři seznamy, kterými omezíte
   seznam na jeden druh dopravy, jednu skupinu kontrol, jednu závažnost nebo jeden návrh. Popisek tlačítka uvádí,
   kolik filtrů je použito.
-- **Přejít** (nebo `Enter`) vybere návrh, přesune kurzor staničení na začátek vady a ukáže její úsek: 3D pohled
+- **Přejít** (nebo `Enter`) vybere návrh, přesune kurzor staničení na začátek nálezu a ukáže jeho úsek: 3D pohled
   k němu přeletí, půdorys ho vystředí.
-- **Přijmout…** požádá o poznámku a označí vadu jako přijatou. Přijatá vada zešedne, přesune se na konec
+- **Přijmout…** požádá o poznámku a označí nález jako přijatý. Přijatý nález zešedne, přesune se na konec
   a nepočítá se mezi otevřené. **Znovu otevřít…** přijetí zruší. Obojí lze vrátit.
 - **Nezkontrolováno** dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
   Také to jsou kontroly, které čtou koridor, když koridor návrhu není sestaven, je zastaralý, nebo se nedá sestavit,
@@ -77,11 +77,11 @@ vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
 
 ![Protokol o kontrolách pod Inspektorem s vybraným pravidlem](../img/17-check-report.png)
 
-- Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovuje**), pravidla s vadami (**S vadami**) a pravidla
+- Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovuje**), pravidla s nálezy (**S nálezy**) a pravidla
   nezkontrolovaná (**Nezkontrolováno**).
-- Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet vad. Má-li kontrola více pravidel,
+- Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet nálezů. Má-li kontrola více pravidel,
   například podle rychlosti, je uvedena jako nadpis nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh
-  vadu a pomlčka nezkontrolované pravidlo.
+  nález a pomlčka nezkontrolované pravidlo.
 - Dva rozbalovací seznamy ukážou jen jeden výsledek nebo jeden balíček pravidel. Kliknutí na záhlaví sloupce podle
   něj seřadí, druhé kliknutí pořadí obrátí a třetí vrátí původní.
 - Kliknutí na pravidlo (nebo `Enter`) přejde na místo jeho nejhorší hodnoty. Text dole uvádí výsledek, místo,
@@ -99,11 +99,11 @@ Stejný protokol dá i [příkazový řádek](08-command-line-tools.md#check--ko
 
 ## Kontroly v pohledu a v pásech
 
-- Ve 3D pohledu i v půdorysném pohledu je vada se staničením vyznačena pásem podél příslušného úseku návrhu, v
-  barvě své závažnosti. Vada bez staničení je kulatá značka. Když na vadu ukážete, přečtete si, co je špatně.
+- Ve 3D pohledu i v půdorysném pohledu je nález se staničením vyznačen pásem podél příslušného úseku návrhu, v
+  barvě své závažnosti. Nález bez staničení je kulatá značka. Když na nález ukážete, přečtete si, co je špatně.
 - **Kontroly** v nabídce režimů zobrazení (přejdete na ně i klávesou `V`) ztlumí scénu a ukáže jen značku u každé
-  vady.
-- V režimu úprav končí pásy pod profilem řádkem **Kontroly**: každá vada je barevný úsek ve svém staničení.
+  nálezu.
+- V režimu úprav končí pásy pod profilem řádkem **Kontroly**: každý nález je barevný úsek ve svém staničení.
   Skryjete ho v nabídce **Pásy** jako kterýkoli jiný pás.
 
 ## Objekty: průjezdný průřez a kolize
@@ -114,9 +114,9 @@ prostor vedle koleje, pokud pro ně balíček stanoví meze.
 
 - **Volnost průjezdného průřezu** vede každým objektem u návrhu řezy kolmé ke koleji, na jeho koncích a nejméně
   po metru, s převýšením koleje, a porovná je s obrysem průjezdného průřezu z balíčku. Objekt, který se k obrysu
-  přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je vadou v příslušném úseku staničení.
-  Hodnotou vady je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Obsahuje-li balíček rozšíření v
-  obloucích, obrys se o ně rozšíří; jinak se použije obrys tak, jak je, a vada to uvádí. Každá část objektu se
+  přiblíží víc, než dovoluje volnost z balíčku, nebo do něj zasáhne, je nálezem v příslušném úseku staničení.
+  Hodnotou nálezu je nejmenší vzdálenost v metrech, uvnitř obrysu záporná. Obsahuje-li balíček rozšíření v
+  obloucích, obrys se o ně rozšíří; jinak se použije obrys tak, jak je, a nález to uvádí. Každá část objektu se
   měří vlastním tvarem, takže se například nájezd šikmého přejezdu nehlásí jen kvůli prázdným rohům kvádru,
   který by ho opsal. Zarážedla, zarážky a přejezdová konstrukce mají na koleji stát: kontrolují se jen vůči
   sousedním kolejím.
@@ -132,7 +132,7 @@ vzdálenost silových kabelů od zabezpečovacích a sdělovacích, vzdálenost 
 kabel bez objektu na konci, úsek, který ztratil svou kolej, a úsek v zemi skrz most nebo tunel. Je-li aktivních
 balíčků víc, platí nejpřísnější mez a protokol uvede její balíček a zdroj. Chybí-li v balíčku mez pro kabely,
 zůstane její řádek mezi nezkontrolovanými. České balíčky ji neuvádějí, proto si meze svého správce zapište do
-vlastního balíčku. Vada stojí na svém místě u nejbližšího návrhu. Průběžné kontroly při úpravách kabely
+vlastního balíčku. Nález stojí na svém místě u nejbližšího návrhu. Průběžné kontroly při úpravách kabely
 vynechávají: ověří je až další úplné spuštění.
 
 ## Průběžné kontroly objektů
@@ -140,8 +140,8 @@ vynechávají: ověří je až další úplné spuštění.
 Po umístění, posunutí, změně nebo smazání objektu, po použití systému podle pravidla i po umístění nebo změně
 stavebního objektu se průběžně zkontroluje úsek, na kterém objekty stály před změnou i po ní.
 
-V seznamu vad **Přejít** (nebo `Enter`) u vady objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
-první ze svých dvou objektů. V pohledu je taková vada kulatá značka u objektu.
+V seznamu nálezů **Přejít** (nebo `Enter`) u nálezu objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
+první ze svých dvou objektů. V pohledu je takový nález kulatá značka u objektu.
 
 ## Traťová rychlost návrhu
 
@@ -152,11 +152,11 @@ se návrh průběžně zkontroluje.
 
 ## Klávesy
 
-| Klávesa | V seznamu vad |
+| Klávesa | V seznamu nálezů |
 |---|---|
-| `F6` | Přesouvá klávesnici mezi oblastmi okna; otevřený seznam vad je jednou z nich |
+| `F6` | Přesouvá klávesnici mezi oblastmi okna; otevřený seznam nálezů je jednou z nich |
 | šipka nahoru, šipka dolů | Pohyb mezi řádky |
-| `Enter` | Přejde na vadu řádku |
+| `Enter` | Přejde na nález řádku |
 | `Esc` | Vrátí klávesnici pohledu |
 
 ---

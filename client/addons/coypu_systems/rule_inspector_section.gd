@@ -25,7 +25,6 @@ signal edit_requested(generator: Dictionary)
 ## "Run outdated rules again" was pressed (T-317): the owner sends one `generator.rerun_outdated`.
 signal rerun_requested()
 
-const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
 const ROAD_KEY := "input.road"
 const PROTECTION_KEY := "input.protection"
@@ -518,12 +517,10 @@ func _add_row(caption: String, control: Control) -> void:
 	label.text = caption
 	label.tooltip_text = caption
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, control)
 
 
 ## Keeps the field of the row just added under `key`, with the label below it where a refusal is shown.

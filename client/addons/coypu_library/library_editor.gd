@@ -915,6 +915,7 @@ func _show_section() -> void:
 	if object.get("generator") != null:
 		generator = _layer.generator(String(object["generator"]))
 	_section.show_object(object, _catalogue.entry(String(object.get("ref", ""))), generator)
+	_shell.inspector_panel().set_subject_title(_section.heading_text())
 	_section.show_materials(_materials.definitions(), _layer.material_names_of(String(object.get("id", ""))))
 
 

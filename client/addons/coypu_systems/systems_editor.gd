@@ -484,7 +484,17 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 		return
 	if _rules.is_empty():
 		await refresh_rules()
-	show_section(content, generator)
+	var rule_kind := String(rule_of(SystemsText.rule_sha(generator)).get("kind", ""))
+	if rule_kind in [SystemsText.PLATFORM, SystemsText.CROSSING]:
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(SystemsText.kind_title(rule_kind), String(generator.get("name", ""))))
+	show_section(_shell.inspector_panel().more() if (generator.get("flags", []) as Array).is_empty() else content, generator)
+	_section.status_changed.connect(_bring_up.bind(_section, content))
+
+
+## What the rule could not do is not left behind "More properties" (T-350): the section moves up among the rows, and stays there.
+func _bring_up(section: RuleInspectorSection, content: Node) -> void:
+	if section.get_parent() == _shell.inspector_panel().more() and (not section.not_placed().is_empty() or not section.flag_text().is_empty()):
+		section.reparent(content, false)
 
 
 ## Shows the rule section of `generator` in `parent` (the Inspector's column, or a test's).

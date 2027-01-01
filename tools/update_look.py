@@ -19,6 +19,7 @@ COPIES = {
     "dist/coypu_tokens.gd": "coypu_tokens.gd",
     "fonts/IBMPlexSans-Regular.ttf": "fonts/IBMPlexSans-Regular.ttf",
     "fonts/IBMPlexSans-SemiBold.ttf": "fonts/IBMPlexSans-SemiBold.ttf",
+    "fonts/IBMPlexSans-Italic.ttf": "fonts/IBMPlexSans-Italic.ttf",
     "fonts/OFL.txt": "fonts/OFL.txt",
     "logo/icon/builder.svg": "logo/builder.svg",
 }

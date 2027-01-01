@@ -278,7 +278,7 @@ Click a source in the **Layers** panel.
 | **Heights** | Terrain only: the checkbox **Surface model** (treetops and rooftops, not bare ground; earthworks ignore it). Editable for your own files. |
 | **Imported** | The date and time of the import (UTC). |
 | **Storage** | Embedded, linked or online, with the size and the state of a linked file. **References…** opens the [References window](38-working-in-a-team.md#the-references-window). |
-| **Details ▸** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
+| **More properties** | The origin of the data, the declared and the effective coordinate system, the transformation, the clip, the resolution, the number of objects and further settings of the import. |
 
 Changing the name, the attribution, the licence or the surface-model flag makes the project unsaved.
 

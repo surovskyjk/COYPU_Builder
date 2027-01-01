@@ -87,7 +87,7 @@ Zleva doprava ukazuje:
   projekt se tím nemění.
 - Kliknutím na řádek jej vyberete, například trasu, most, nástupiště nebo zdroj; **Inspektor** pak ukáže jeho vlastnosti.
 - Výstražná značka u řádku znamená, že u něj kontroly něco našly. Co to je, ukáže nápověda u značky, a kliknutím na značku
-  otevřete seznam vad tohoto objektu ([kapitola 17](17-checks.md)).
+  otevřete seznam nálezů tohoto objektu ([kapitola 17](17-checks.md)).
 - Skupinu sbalíte nebo rozbalíte šipkou vpravo od jejího nadpisu. V nízkém okně jsou terén, snímky a popisky
   na začátku sbalené.
 - Kliknutím na nadpis skupiny výběr zrušíte; **Inspektor** pak ukáže projekt.
@@ -98,10 +98,15 @@ Zleva doprava ukazuje:
 
 ### Panel Inspektor
 
-Když není vybráno nic, ukazuje **Projekt**: **Název**, **Soubor**, **Souř. systém**, **Základní bod** a
+V záhlaví stojí, co je vybráno: druh a název. Když není vybráno nic, ukazuje **Projekt**: **Název**, **Soubor**, **Souř. systém**, **Základní bod** a
 **Obsah**. Co ukazuje u trasy, popisuje [kapitola 3](03-projects-and-alignments.md#prohlížení-trasy), co u
-zdroje, [kapitola 6](06-terrain-and-imagery.md#inspektor-u-zdroje). **Podrobnosti ▸** otevře další řádky,
-například interní identifikátory; **Podrobnosti ▾** je opět zavře.
+zdroje, [kapitola 6](06-terrain-and-imagery.md#inspektor-u-zdroje). **Další vlastnosti** otevře další řádky,
+například interní identifikátory, třídu IFC nebo zařazení do WBS; **Méně vlastností** je opět zavře.
+
+Každý řádek má název, hodnotu a jednotku. Hodnotu v rámečku můžete změnit, hodnota na šedém podkladu je jen informace.
+
+Pod vlastnostmi ukazuje **Kontrola** nejvýš tři otevřené nálezy, nejdřív ty vybraného objektu. Kliknutím na kilometr pod nálezem
+přejdete na jeho místo, **Všechny nálezy** otevřou celý seznam ([kapitola 17](17-checks.md)).
 
 ## Čtyři kamery
 
@@ -219,7 +224,7 @@ jeho název nestojí. Kliknutím ji otevřete, klávesou `V` přepnete na dalš�
 | **Drátový model** | Místo vyplněných ploch jen jejich hrany. |
 | **Rentgen** | Terén se v kruhu kolem bodu, na který se kamera dívá, stane průhledným, takže je vidět kolej i tam, kde vede v zářezu nebo v tunelu. Kruh roste se vzdáleností kamery (60 % této vzdálenosti, v rozmezí 40 m až 1500 m). |
 | **Diagnostika** | Kolej je obarvena podle křivosti, převýšení nebo sklonu a vykreslena nad vším ostatním; terén zešedne. Vlevo dole ve 3D pohledu se objeví legenda. |
-| **Kontroly** | Scéna ztmavne a ukazuje jen značku u každé vady, kterou kontroly našly ([kapitola 17](17-checks.md#kontroly-v-pohledu-a-v-pásech)). |
+| **Kontroly** | Scéna ztmavne a ukazuje jen značku u každého nálezu kontrol ([kapitola 17](17-checks.md#kontroly-v-pohledu-a-v-pásech)). |
 
 Druhá část nabídky volí, co **Diagnostika** ukazuje: **Křivost**, **Převýšení** nebo **Sklon**. Třetí část volí
 způsob obarvení. Poslední část, **Vzhled**, popisuje [kapitola

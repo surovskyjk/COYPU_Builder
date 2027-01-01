@@ -6,7 +6,7 @@ files. What is missing or wrong in them goes to the manual.
 | Here | What |
 |---|---|
 | `coypu_tokens.gd` | Colours, sizes and a ready theme, class `CoypuTokens` |
-| `fonts/` | IBM Plex Sans Regular and SemiBold, SIL Open Font License in `OFL.txt` |
+| `fonts/` | IBM Plex Sans Regular, Italic and SemiBold, SIL Open Font License in `OFL.txt` |
 | `logo/builder.svg` | The icon of the app |
 
 The shared icons stay in the `assets/icons` folder of the addon that uses them, under Builder's names. `tools/update_look.py` says which ones they are.

@@ -272,9 +272,9 @@ msgstr[2] "%s změněných"
 
 msgid "%s check issue"
 msgid_plural "%s check issues"
-msgstr[0] "%s vada z kontrol"
-msgstr[1] "%s vady z kontrol"
-msgstr[2] "%s vad z kontrol"
+msgstr[0] "%s nález z kontrol"
+msgstr[1] "%s nálezy z kontrol"
+msgstr[2] "%s nálezů z kontrol"
 
 msgid "%s code no price item prices"
 msgid_plural "%s codes no price item prices"
@@ -482,9 +482,9 @@ msgstr[2] "%s nálezů"
 
 msgid "%s issue. Click it to go there."
 msgid_plural "%s issues. Click one to go there."
-msgstr[0] "%s vada. Kliknutím na ni přejdete na místo."
-msgstr[1] "%s vady. Kliknutím na vadu přejdete na místo."
-msgstr[2] "%s vad. Kliknutím na vadu přejdete na místo."
+msgstr[0] "%s nález. Kliknutím na něj přejdete na místo."
+msgstr[1] "%s nálezy. Kliknutím na nález přejdete na místo."
+msgstr[2] "%s nálezů. Kliknutím na nález přejdete na místo."
 
 msgid "%s item"
 msgid_plural "%s items"
@@ -1621,10 +1621,10 @@ msgid "Accept"
 msgstr "Přijmout"
 
 msgid "Accept the issue"
-msgstr "Přijmout vadu"
+msgstr "Přijmout nález"
 
 msgid "Accept the issue with a note, or reopen it; the note is kept with the project and can be undone"
-msgstr "Přijme vadu s poznámkou, nebo ji znovu otevře; poznámka se ukládá do projektu a lze ji vrátit zpět"
+msgstr "Přijme nález s poznámkou, nebo ho znovu otevře; poznámka se ukládá do projektu a lze ji vrátit zpět"
 
 msgid "Accepted"
 msgstr "Přijato"
@@ -1847,6 +1847,9 @@ msgstr "Všechny snímky"
 
 msgid "All groups"
 msgstr "Skupina"
+
+msgid "All issues (%s)"
+msgstr "Všechny nálezy (%s)"
 
 msgid "All kinds"
 msgstr "Druh"
@@ -2346,6 +2349,9 @@ msgstr "Odsazení závory"
 msgid "Bars to %s m³"
 msgstr "Sloupce do %s m³"
 
+msgid "Base level"
+msgstr "Úroveň základu"
+
 msgid "Base map"
 msgstr "Podkladová mapa"
 
@@ -2459,6 +2465,15 @@ msgstr "Soubor programu Blender"
 
 msgid "Bloss"
 msgstr "Blossova"
+
+msgid "Board above the ground"
+msgstr "Tabule nad zemí"
+
+msgid "Board height"
+msgstr "Výška tabule"
+
+msgid "Board width"
+msgstr "Šířka tabule"
 
 msgid "Boards"
 msgstr "Tabule"
@@ -3319,7 +3334,7 @@ msgid "Click a second point of the drawing, or press Enter to shift it only."
 msgstr "Klikněte na druhý bod výkresu, nebo stiskněte Enter a výkres se jen posune."
 
 msgid "Click an issue in the list: under it you read what is wrong and by how much. [Go to] flies to the place."
-msgstr "Klikněte v seznamu na vadu: pod ním si přečtete, co je špatně a o kolik. [Go to] vás na to místo přenese."
+msgstr "Klikněte v seznamu na nález: pod ním si přečtete, co je špatně a o kolik. [Go to] vás na to místo přenese."
 
 msgid "Click an object to select it. Ends the tool that is on, as Esc does."
 msgstr "Kliknutím vyberete objekt. Ukončí zapnutý nástroj, stejně jako Esc."
@@ -3433,7 +3448,7 @@ msgid "Close the check report"
 msgstr "Zavřít protokol o kontrolách"
 
 msgid "Close the issue list"
-msgstr "Zavřít seznam vad"
+msgstr "Zavřít seznam nálezů"
 
 msgid "Close the open project and start an empty one. Unsaved changes are asked about first."
 msgstr "Zavře otevřený projekt a začne prázdný. Na neuložené změny se nejdřív zeptá."
@@ -3634,7 +3649,7 @@ msgid "Construction stages"
 msgstr "Etapy výstavby"
 
 msgid "Contact wire height"
-msgstr "Výška trolejového vodiče"
+msgstr "Výška trolejového drátu"
 
 msgid "Containers"
 msgstr "Nadřazené prvky"
@@ -4218,12 +4233,6 @@ msgstr "Podrobnosti se nepodařilo načíst."
 msgid "Details of “%s”"
 msgstr "Podrobnosti – „%s“"
 
-msgid "Details ▸"
-msgstr "Podrobnosti ▸"
-
-msgid "Details ▾"
-msgstr "Podrobnosti ▾"
-
 msgid "Details…"
 msgstr "Podrobnosti…"
 
@@ -4585,7 +4594,7 @@ msgid "Each of the pack's rule packs becomes the active one of its modes, and th
 msgstr "Každý balíček pravidel se stane aktivním pro své druhy dopravy a pravidla rozmístění těchto druhů se spustí znovu."
 
 msgid "Each open issue of the newest check run becomes a topic; a second export names the same topics"
-msgstr "Každá otevřená vada posledního běhu kontrol se stane připomínkou; druhý export uvede tytéž připomínky"
+msgstr "Každý otevřený nález posledního běhu kontrol se stane připomínkou; druhý export uvede tytéž připomínky"
 
 msgid "Each part under the part it attaches to. Choose one to see its properties; Delete removes it."
 msgstr "Každý díl pod dílem, ke kterému je připojen. Kliknutím ukážete jeho vlastnosti; Delete ho odebere."
@@ -4860,6 +4869,9 @@ msgstr "Všechny dny"
 msgid "Every day type"
 msgstr "Všechny typy dnů"
 
+msgid "Every issue is accepted."
+msgstr "Všechny nálezy jsou přijaté."
+
 msgid "Every kind is mapped."
 msgstr "Každý druh je přiřazen."
 
@@ -4954,7 +4966,7 @@ msgid "Export BCF…"
 msgstr "Exportovat BCF…"
 
 msgid "Export BCF…\nWrite the topics, and the open check issues if you choose, to a BCF 3.0 file."
-msgstr "Exportovat BCF…\nZapíše připomínky, a pokud chcete, i otevřené vady z kontrol, do souboru BCF 3.0."
+msgstr "Exportovat BCF…\nZapíše připomínky, a pokud chcete, i otevřené nálezy z kontrol, do souboru BCF 3.0."
 
 msgid "Export CSV…"
 msgstr "Do CSV…"
@@ -5108,6 +5120,9 @@ msgstr "Stáhnout dnešní data pro „%s“ z:\n%s?"
 
 msgid "Fetch today’s data for “%s”? No server is set for it, so it cannot be fetched yet. Set its address under “OpenStreetMap server (Overpass)” in Settings."
 msgstr "Stáhnout dnešní data pro „%s“? Není pro ně nastaven server, proto je zatím stáhnout nelze. Nastavte jeho adresu pod nadpisem „Server OpenStreetMap (Overpass)“ v okně Nastavení."
+
+msgid "Fewer properties"
+msgstr "Méně vlastností"
 
 msgid "Figures of"
 msgstr "Údaje pro"
@@ -5276,6 +5291,9 @@ msgstr "Výška paty"
 
 msgid "Foot of the basic bed"
 msgstr "Pata základního lože"
+
+msgid "Footing"
+msgstr "Základ"
 
 msgid "For %s that is %s, or the maker's own program %s. One of them is enough."
 msgstr "Pro %s je to %s, nebo program výrobce %s. Stačí jeden z nich."
@@ -5568,6 +5586,9 @@ msgstr "Přesuňte se do další zastávky"
 msgid "Go to the place"
 msgstr "Jděte na to místo"
 
+msgid "Go to the place of this issue."
+msgstr "Přejít na místo nálezu."
+
 msgid "Go to the view this comment was written in"
 msgstr "Přejde na pohled, ve kterém byl komentář napsán"
 
@@ -5699,6 +5720,9 @@ msgstr "Strana: %s"
 
 msgid "Haul %s m³"
 msgstr "Hmotnice %s m³"
+
+msgid "Head height"
+msgstr "Výška hlavy"
 
 msgid "Heading"
 msgstr "Nadpis"
@@ -6217,7 +6241,7 @@ msgid "Inches"
 msgstr "Palce"
 
 msgid "Include open check issues"
-msgstr "Včetně otevřených vad z kontrol"
+msgstr "Včetně otevřených nálezů z kontrol"
 
 msgid "Increasing stations"
 msgstr "Rostoucí staničení"
@@ -6334,10 +6358,10 @@ msgid "Is this a number or %s? Type the difference with its unit, such as +1 %s.
 msgstr "Je to číslo, nebo %s? Napište rozdíl i s jednotkou, například +1 %s."
 
 msgid "Issues"
-msgstr "Vady"
+msgstr "Nálezy"
 
 msgid "Issues (%s)"
-msgstr "Vady (%s)"
+msgstr "Nálezy (%s)"
 
 msgid "It cannot be shown until the file is found."
 msgstr "Dokud se soubor nenajde, nelze jej zobrazit."
@@ -7179,6 +7203,9 @@ msgstr "Stožár"
 msgid "Mast %s"
 msgstr "Stožár %s"
 
+msgid "Mast height"
+msgstr "Výška stožáru"
+
 msgid "Mast offset"
 msgstr "Odsazení stožáru"
 
@@ -7460,6 +7487,9 @@ msgstr "Další"
 
 msgid "More of this command"
 msgstr "Další možnosti příkazu"
+
+msgid "More properties"
+msgstr "Další vlastnosti"
 
 msgid "More than %s; the family's value is %s."
 msgstr "Víc než %s; hodnota rodiny je %s."
@@ -7774,10 +7804,10 @@ msgid "No headset is connected yet, or its software did not start. Do what step 
 msgstr "Brýle ještě nejsou připojené, nebo se nespustil jejich software. Udělejte, co je vypsáno v kroku 2, až brýle ukážou prostředí z počítače, a test zopakujte."
 
 msgid "No issue found."
-msgstr "Žádná vada."
+msgstr "Žádný nález."
 
 msgid "No issue matches the filters."
-msgstr "Filtrům neodpovídá žádná vada."
+msgstr "Filtrům neodpovídá žádný nález."
 
 msgid "No item matches the search and the filters."
 msgstr "Hledání a filtrům neodpovídá žádná položka."
@@ -7886,6 +7916,9 @@ msgstr "Není vybraný balíček pravidel, takže se nic nekontroluje. Tlačítk
 
 msgid "No rule pack is chosen, so nothing would be checked. Choose the one under [Example packs (made-up values)] in this list first."
 msgstr "Není vybraný balíček pravidel, takže by se nic nekontrolovalo. Nejdřív v tomto seznamu vyberte ten pod nadpisem [Example packs (made-up values)]."
+
+msgid "No rules are chosen, so nothing is checked."
+msgstr "Nejsou vybraná pravidla, proto se nic nekontroluje."
 
 msgid "No section region on this design. Add one to build its corridor."
 msgstr "Návrh nemá žádný úsek řezu. Přidejte ho, aby šlo sestavit koridor."
@@ -8110,7 +8143,7 @@ msgid "Note"
 msgstr "Poznámka"
 
 msgid "Note (why the issue is accepted):"
-msgstr "Poznámka (proč se vada přijímá):"
+msgstr "Poznámka (proč se nález přijímá):"
 
 msgid "Note for later"
 msgstr "Na později"
@@ -8443,10 +8476,10 @@ msgid "Open folder"
 msgstr "Otevřít složku"
 
 msgid "Open issues: %s"
-msgstr "Otevřené vady: %s"
+msgstr "Otevřené nálezy: %s"
 
 msgid "Open issues: %s. Show the issue list."
-msgstr "Otevřené vady: %s. Ukázat seznam vad."
+msgstr "Otevřené nálezy: %s. Ukázat seznam nálezů."
 
 msgid "Open or create a project first"
 msgstr "Nejdřív otevřete nebo vytvořte projekt"
@@ -8474,6 +8507,9 @@ msgstr "Otevře složku, do které se protokol zapsal"
 
 msgid "Open the library"
 msgstr "Otevřete knihovnu"
+
+msgid "Open the list of issues"
+msgstr "Otevřít seznam nálezů"
 
 msgid "Open the menu beside the cameras and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast."
 msgstr "Otevřete nabídku vedle kamer a pod nadpisem [Look] vyberte [Presentation]. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě [Engineering], která je jednoduchá a rychlá."
@@ -9165,6 +9201,9 @@ msgstr "Délka portálu"
 msgid "Position tolerance"
 msgstr "Polohová tolerance"
 
+msgid "Post radius"
+msgstr "Poloměr sloupku"
+
 msgid "Post spacing"
 msgstr "Rozteč sloupků"
 
@@ -9407,9 +9446,6 @@ msgstr "Výměry jsou vypočítány: %s"
 
 msgid "Quantity"
 msgstr "Množství"
-
-msgid "R"
-msgstr "R"
 
 msgid "R %s"
 msgstr "R %s"
@@ -9805,7 +9841,7 @@ msgid "Reopen one of the last eight project files."
 msgstr "Znovu otevře jeden z posledních osmi souborů projektů."
 
 msgid "Reopen the issue"
-msgstr "Znovu otevřít vadu"
+msgstr "Znovu otevřít nález"
 
 msgid "Reopen…"
 msgstr "Znovu otevřít…"
@@ -10348,7 +10384,7 @@ msgid "Select an imported alignment to derive a design from."
 msgstr "Vyberte importovanou trasu, ze které se má návrh odvodit."
 
 msgid "Select an issue to see its details."
-msgstr "Vyberte vadu, ukážou se její podrobnosti."
+msgstr "Vyberte nález, ukážou se jeho podrobnosti."
 
 msgid "Select in view"
 msgstr "Vybrat v pohledu"
@@ -10363,7 +10399,7 @@ msgid "Select objects in the view or a row of the Quantities panel first"
 msgstr "Nejdřív vyberte objekty v pohledu nebo řádek panelu Výměry"
 
 msgid "Select the issue's object and show its stations (Enter)"
-msgstr "Vybere objekt vady a ukáže její staničení (Enter)"
+msgstr "Vybere objekt nálezu a ukáže jeho staničení (Enter)"
 
 msgid "Select the line and press [Edit design]: its handles appear."
 msgstr "Vyberte trasu a stiskněte [Edit design]: objeví se její úchyty."
@@ -10552,7 +10588,10 @@ msgid "Show in folder"
 msgstr "Zobrazit ve složce"
 
 msgid "Show issue"
-msgstr "Ukázat vadu"
+msgstr "Ukázat nález"
+
+msgid "Show it"
+msgstr "Ukázat"
 
 msgid "Show me"
 msgstr "Ukázat"
@@ -10591,7 +10630,7 @@ msgid "Show the assembly's text again, without the changes typed since the last 
 msgstr "Ukáže znovu text sestavy, bez změn napsaných od posledního použití."
 
 msgid "Show the check issue this topic was made from in the issue list"
-msgstr "Ukáže v seznamu vad tu, ze které připomínka vznikla"
+msgstr "Ukáže v seznamu nálezů ten, ze kterého připomínka vznikla"
 
 msgid "Show the cross-section at the cursor's station. The wheel steps along the track, Shift+wheel by 100 m."
 msgstr "Ukáže příčný řez ve staničení kurzoru. Kolečko posouvá podél koleje, Shift+kolečko po 100 m."
@@ -10600,16 +10639,16 @@ msgid "Show the filters: mode, family of checks, severity and object"
 msgstr "Ukázat filtry: druh dopravy, skupina kontrol, závažnost a objekt"
 
 msgid "Show the issues of one family of checks"
-msgstr "Ukázat vady jedné skupiny kontrol"
+msgstr "Ukázat nálezy jedné skupiny kontrol"
 
 msgid "Show the issues of one mode"
-msgstr "Ukázat vady jednoho druhu dopravy"
+msgstr "Ukázat nálezy jednoho druhu dopravy"
 
 msgid "Show the issues of one object"
-msgstr "Ukázat vady jednoho objektu"
+msgstr "Ukázat nálezy jednoho objektu"
 
 msgid "Show the issues of one severity"
-msgstr "Ukázat vady jedné závažnosti"
+msgstr "Ukázat nálezy jedné závažnosti"
 
 msgid "Show the items of one mode"
 msgstr "Ukázat položky jednoho druhu dopravy"
@@ -12292,7 +12331,7 @@ msgid "The interval must be from %s to %s m."
 msgstr "Krok musí být od %s do %s m."
 
 msgid "The issue is not in the newest check run: run the checks again to see it"
-msgstr "Vada není v posledním běhu kontrol: spusťte kontroly znovu, aby se ukázala"
+msgstr "Nález není v posledním běhu kontrol: spusťte kontroly znovu, aby se ukázal"
 
 msgid "The item placed for “{role}” has no text parameter “{parameter}”, which the rule writes to."
 msgstr "Položka pro „{role}“ nemá textový parametr „{parameter}“, do kterého pravidlo píše."
@@ -12527,6 +12566,9 @@ msgstr "Měření je vymazané. Pokračujte tlačítkem Další."
 
 msgid "The model"
 msgstr "Model"
+
+msgid "The model has changed since the last check."
+msgstr "Model se od poslední kontroly změnil."
 
 msgid "The model has no triangles to import."
 msgstr "Model nemá trojúhelníky, které by šlo importovat."
@@ -14857,10 +14899,10 @@ msgid "Wiring scheme"
 msgstr "Schéma zapojení"
 
 msgid "With issues"
-msgstr "S vadami"
+msgstr "S nálezy"
 
 msgid "With issues: %s"
-msgstr "S vadami: %s"
+msgstr "S nálezy: %s"
 
 msgid "With the current view"
 msgstr "Se současným pohledem"
@@ -16400,6 +16442,14 @@ msgctxt "file name"
 msgid "project"
 msgstr "projekt"
 
+msgctxt "finding"
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgctxt "findings"
+msgid "Checks"
+msgstr "Kontrola"
+
 msgctxt "hand"
 msgid "Left"
 msgstr "Levá"
@@ -16435,6 +16485,10 @@ msgstr "Pohled"
 msgctxt "kind and family"
 msgid "%s — %s"
 msgstr "%s – %s"
+
+msgctxt "kind and name"
+msgid "%s %s"
+msgstr "%s %s"
 
 msgctxt "layer group"
 msgid "Junctions"
@@ -16723,6 +16777,10 @@ msgstr "Přebytek"
 msgctxt "short figure"
 msgid "Permitted"
 msgstr "Dovolená"
+
+msgctxt "signal"
+msgid "Aspect"
+msgstr "Návěst"
 
 msgctxt "station range"
 msgid "from"

@@ -193,7 +193,7 @@ Stožáry, troleje a nástupiště, které umísťují pravidla, dostanou etapu 
 pravidlo umístí znovu, takže při seskupení podle etapy jsou jejich výměry v této etapě. Stožár, kterému potom
 dáte vlastní etapu, si ji ponechá, dokud znovu nenastavíte etapu pravidla.
 
-![Karta Rozpočet seskupená podle etapy a WBS: řádky etap Stage 2 a Stage 1 s položkami, množstvími a jednotkami, a vedle panel Vady](../img/32-estimate.png)
+![Karta Rozpočet seskupená podle etapy a WBS: řádky etap Stage 2 a Stage 1 s položkami, množstvími a jednotkami, a vedle panel Nálezy](../img/32-estimate.png)
 
 ## Výkresy
 
@@ -216,7 +216,7 @@ s odbočkou a s větví výhybky, na kterou odbočka navazuje, až od místa, kd
 křížení dosáhne 2,8 m podle tramvajového balíčku nebo přestane růst. Dvě koleje, které by za tím místem vedly
 příliš blízko sebe, by chybou byly i nadále.
 
-![Karta Kontrola po kontrolách: u Zkontrolovat žádná chyba, žádné varování ani informace a v panelu Vady prázdný seznam](../img/32-checks.png)
+![Karta Kontrola po kontrolách: u Zkontrolovat žádná chyba, žádné varování ani informace a v panelu Nálezy prázdný seznam](../img/32-checks.png)
 
 Exporty z předpisu a kde je najdete v aplikaci:
 

@@ -776,6 +776,7 @@ func _add_section(id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_junction(record, _leg_names(record))
+	_shell.inspector_panel().set_subject_title(_section.heading_text())
 
 
 func _leg_names(record: Dictionary) -> Dictionary:

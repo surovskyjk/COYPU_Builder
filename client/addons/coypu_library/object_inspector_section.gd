@@ -15,7 +15,6 @@ extends VBoxContainer
 ## A command the section sent was answered.
 signal committed(method: String, envelope: IpcEnvelope)
 
-const CAPTION_WIDTH_PX := 130.0
 ## The dimension `catalogue.list` gives a text parameter.
 const TEXT_DIMENSION := "text"
 
@@ -29,6 +28,7 @@ var _rows := VBoxContainer.new()
 var _message := Label.new()
 var _material_menu: MenuButton
 var _fields := {}  # "placement.s", "parameter.<name>", "generator.offset_y", … -> LineEdit
+var _captions := {}  # the caption Label of each field
 var _choices := {}  # the keys of the parameters that take one of a few texts -> OptionButton (T-281)
 
 
@@ -36,6 +36,7 @@ func _init() -> void:
 	name = "ObjectSection"
 	_heading.name = "Heading"
 	_heading.theme_type_variation = &"PanelTitle"
+	_heading.visible = false  # T-350: the panel's header says it
 	add_child(_heading)
 	_flags.name = "Flags"
 	_flags.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -69,6 +70,10 @@ func object_id() -> String:
 ## The field of `key` ("placement.s", "parameter.height", "generator.offset_y", …), or null.
 func field(key: String) -> LineEdit:
 	return _fields.get(key)
+
+
+func heading_text() -> String:
+	return _heading.text
 
 
 func flag_text() -> String:
@@ -152,6 +157,7 @@ func _build() -> void:
 		child.queue_free()
 	_fields.clear()
 	_choices.clear()
+	_captions.clear()
 	_message.text = ""
 	var title := ItemTitle.of_object(_object, _entry)
 	_heading.text = title if not title.is_empty() else tr("Placed object")
@@ -185,11 +191,12 @@ func _build() -> void:
 			var parameter_name := String(parameter.get("name", ""))
 			var held: Variant = parameters.get(parameter_name, 0.0)
 			if held is String:
-				_text(parameter_name.capitalize(), "parameter." + parameter_name, held)
+				_text(ParameterText.title(parameter_name), "parameter." + parameter_name, held)
 				(_fields["parameter." + parameter_name] as LineEdit).max_length = int(parameter.get("max_length", 0))
 				_offer("parameter." + parameter_name, parameter.get("choices", []))
 			else:
-				_number(parameter_name.capitalize(), "parameter." + parameter_name, float(held))
+				_number(ParameterText.title(parameter_name), "parameter." + parameter_name, float(held), -1,
+					PropertyRow.unit_of(String(parameter.get("dimension", ""))), PropertyRow.symbol_of(parameter_name))
 			_annotate("parameter." + parameter_name, parameter.get("source"), _overrides(parameter))
 	# A rule generator's fields are the Systems addon's own section (T-198).
 	var spec_kind := String((_generator.get("spec", {}) as Dictionary).get("kind", ""))
@@ -295,19 +302,19 @@ func _caption(text: String) -> void:
 	_rows.add_child(label)
 
 
-func _number(caption: String, key: String, value: float, decimals := -1) -> void:
+func _number(caption: String, key: String, value: float, decimals := -1, unit := "", symbol := "") -> void:
 	var field := NumberField.new()
 	field.display_decimals = decimals
-	_number_row(caption, key, value, field)
+	_number_row(caption, key, value, field, unit, symbol)
 
 
 func _station(caption: String, key: String, value: float) -> void:
 	_number_row(caption, key, value, StationField.new())
 
 
-func _number_row(caption: String, key: String, value: float, field: NumberField) -> void:
+func _number_row(caption: String, key: String, value: float, field: NumberField, unit := "", symbol := "") -> void:
 	field.set_value(value)
-	_add_row(caption, key, field)
+	_add_row(caption, key, field, unit, symbol)
 	field.text_submitted.connect(func(_text: String) -> void:
 		if field.is_valid():
 			commit(key, field.value()))
@@ -321,7 +328,7 @@ func _text(caption: String, key: String, value: String) -> void:
 
 
 ## T-281: a parameter whose definition names the texts it takes, such as a signal's aspect, is a list of them in place of the
-## text field, on a row of its own under the caption, where the longest text fits; choosing one commits it.
+## text field; its tooltip gives a text the column is too narrow for. Choosing one commits it.
 func _offer(key: String, choices: Array) -> void:
 	if choices.is_empty():
 		return
@@ -332,7 +339,7 @@ func _offer(key: String, choices: Array) -> void:
 	button.fit_to_longest_item = false
 	button.clip_text = true
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.x = PropertyRow.WIDE_PX
 	for choice: Variant in choices:
 		button.add_item(String(choice))
 	button.select(choices.find(field.text))
@@ -342,12 +349,7 @@ func _offer(key: String, choices: Array) -> void:
 		button.tooltip_text = "\n".join(PackedStringArray([String(choices[index]), hint]))
 		field.text = String(choices[index])
 		commit(key, field.text))
-	var row := HBoxContainer.new()
-	var space := Control.new()
-	space.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	row.add_child(space)
-	row.add_child(button)
-	_rows.add_child(row)
+	field.get_parent().add_child(button)
 	_choices[key] = button
 
 
@@ -376,8 +378,8 @@ func _annotate(key: String, source: Variant, overridden: bool) -> void:
 	var field := _fields.get(key) as LineEdit
 	if field == null:
 		return
-	var row := field.get_parent()
-	var label := row.get_child(0) as Label
+	var label: Label = _captions[key]
+	var row := label.get_parent()
 	label.tooltip_text = "\n".join(PackedStringArray([label.text, SourceText.tooltip(source, overridden)]))
 	var at := 1
 	if bool((source as Dictionary).get("typical", false)):
@@ -394,22 +396,23 @@ func _annotate(key: String, source: Variant, overridden: bool) -> void:
 ## The caption's tooltip of the field of `key`: what a test reads.
 func caption_tooltip(key: String) -> String:
 	var field := _fields.get(key) as LineEdit
-	return "" if field == null else (field.get_parent().get_child(0) as Label).tooltip_text
+	return "" if field == null else (_captions[key] as Label).tooltip_text
 
 
 ## One row: the caption, the tags of [method _annotate] and the field. The row flows (T-272, F391): where the card is too narrow for a
 ## caption with its tags and the field side by side, the field takes the next line over the whole width.
-func _add_row(caption: String, key: String, field: LineEdit) -> void:
+func _add_row(caption: String, key: String, field: LineEdit, unit := "", symbol := "") -> void:
 	var row := HFlowContainer.new()
 	var label := Label.new()
 	label.text = caption
 	label.tooltip_text = caption
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
 	field.name = key.replace(".", "_")
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(field)
+	var box := HBoxContainer.new()
+	box.add_child(field)
+	row.add_child(box)
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, field, {"unit": unit, "symbol": symbol})
+	_captions[key] = label
 	_fields[key] = field

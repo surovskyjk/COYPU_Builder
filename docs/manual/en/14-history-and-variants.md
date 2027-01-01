@@ -84,9 +84,9 @@ object (the second one; the first one for a removed object), selects the object 
 When you select a design, the Inspector shows three more sections below its usual fields:
 
 - **Status**: Existing, New, Modified or To be removed.
-- **Stage**: the construction stage the object is built or removed in, or **No stage**. The **Stages…**
-  button opens the Stages dialog.
-- **Properties**: the object's classification, material, manufacturer and product type, and the user
+- **Stage**: the construction stage the object is built or removed in, or **No stage**. The button **…**
+  beside it opens the **Stages…** dialog.
+- **Properties**, under **More properties**: the object's classification, material, manufacturer and product type, and the user
   properties it has. A yes/no property is a check box, and a number shows its unit after the field.
 
 A change of the status or the stage is saved as soon as you choose it. A property is saved when you press

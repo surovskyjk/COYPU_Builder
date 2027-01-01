@@ -58,7 +58,7 @@ Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se s
 - **Texty na tabuli** jsou parametry v Inspektoru: vyberte tabuli, napište nový text, například `80` nebo název
   stanice, a stiskněte `Enter`. Příliš dlouhý název se na tabuli zúží; když tabuli rozšíříte, písmena zůstanou
   stejně široká. Tabule s názvem stanice stojí podél nástupiště, při umístění ji proto otočte o 90°.
-- **Co návěstidlo ukazuje**, určuje parametr **Aspect** (návěst): vyberte ji ze seznamu, například *stop*
+- **Co návěstidlo ukazuje**, určuje parametr **Návěst**: vyberte ji ze seznamu, například *stop*
   (Stůj), *clear* (Volno) nebo *caution* (Výstraha).
 - **Při přehrávání jízdy** ukazuje hlavní návěstidlo, které vlak minul, návěst Stůj a návěstidlo před ním Volno.
   Platí to pro návěstidla na koleji vlaku, která jsou obrácená proti němu. Je to jen zobrazení: vybrané

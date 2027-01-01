@@ -53,6 +53,14 @@ func title() -> String:
 	return _title_label.text
 
 
+## The header's text, where the panel names what it shows (T-350).
+func set_title(text: String) -> void:
+	_title_label.text = text
+	_title_label.tooltip_text = text
+	_title_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
 ## The vertical container the owning task adds its content to.
 func body() -> VBoxContainer:
 	return _body

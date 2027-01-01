@@ -454,6 +454,7 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_label(_store.entry(id))
+	_shell.inspector_panel().set_subject_title(InspectorPanel.titled(tr("Place label"), String((_store.entry(id).get("label", {}) as Dictionary).get("text", ""))))
 
 
 ## Reads the pointer in the view's own tree, as the other editors do. It is added last, so it sees a press first.

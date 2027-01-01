@@ -1165,6 +1165,15 @@ func _sign_findings(item: TreeItem) -> void:
 		_badge(item, sentence, FINDINGS_BUTTON_ID)
 
 
+## Selects what the structures' row named `text` stands for; false when there is none (T-350, the captures).
+func select_place(text: String) -> bool:
+	for row: Dictionary in _place_rows:
+		if String(row.get("text", "")).begins_with(text):
+			Session.selection().select(StringName(row["select"]), String(row["id"]))
+			return true
+	return false
+
+
 ## The structures, platforms and crossings (T-349), each `{id, select, layer, text, tooltip}`; `select` is the kind a click selects it as.
 func set_place_rows(rows: Array[Dictionary]) -> void:
 	if rows == _place_rows:

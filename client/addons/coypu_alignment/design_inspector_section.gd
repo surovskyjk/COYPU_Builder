@@ -13,7 +13,7 @@ signal keep_chainage_toggled(on: bool)
 const TRANSITION_KINDS: Array[String] = ["none", "clothoid", "cubic_parabola", "bloss"]
 const SHAPES: Array[String] = ["", "linear", "bloss"]
 const CAPTION_WIDTH_PX := 120.0
-const FIELD_WIDTH_PX := 110.0
+const FIELD_WIDTH_PX := PropertyRow.WIDE_PX
 ## The room a picker's arrow takes beside its longest item (T-199 item 3).
 const CHOICE_ARROW_PX := 40.0
 ## The widest the section may be: the caption column, the field and the row's separation, under the narrowest Inspector (T-174 round 3).
@@ -222,13 +222,13 @@ func _build_pi() -> void:
 	_add_number("e", tr("E"), float(pi.get("e", 0.0)), 3)
 	_add_number("n", tr("N"), float(pi.get("n", 0.0)), 3)
 	var radius: Variant = pi.get("radius")
-	_add_number("radius", tr("R"), float(radius) if radius != null else 0.0, 3, radius == null)
+	_add_number("radius", tr("Radius"), float(radius) if radius != null else 0.0, 3, radius == null, "m", "R")
 	_add_choice("entry_kind", tr("Entry transition"), pi.get("entry"), TRANSITION_KINDS, "kind")
-	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 3)
+	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 3, false, "m", "L")
 	_add_choice("exit_kind", tr("Exit transition"), pi.get("exit"), TRANSITION_KINDS, "kind")
-	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 3)
+	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 3, false, "m", "L")
 	var row := _session.cant_of(_index)
-	_add_number("cant", tr("Cant"), float(row.get("cant_mm", 0.0)), 1)
+	_add_number("cant", tr("Cant"), float(row.get("cant_mm", 0.0)), 1, false, "mm", "D")
 	_add_choice("ramp_in_shape", tr("Entry ramp shape"), row.get("ramp_in"), SHAPES, "shape")
 	_add_choice("ramp_out_shape", tr("Exit ramp shape"), row.get("ramp_out"), SHAPES, "shape")
 
@@ -237,21 +237,19 @@ func _build_vpi() -> void:
 	_heading.text = tr("VPI %d") % _index
 	var vpi := _session.vpi(_index)
 	_add_number("station", tr("Station"), float(vpi.get("station", 0.0)), 3)
-	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 3)
+	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 3, false, "m")
 	var radius: Variant = vpi.get("radius")
-	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 3, radius == null)
+	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 3, radius == null, "m", "R")
 
 
-func _add_number(key: String, caption: String, value: float, decimals: int, blank := false) -> void:
+func _add_number(key: String, caption: String, value: float, decimals: int, blank := false, unit := "", symbol := "") -> void:
 	var row := HBoxContainer.new()
 	row.name = "Row_" + key
 	var label := Label.new()
 	label.text = caption
-	_fit_caption(label)
 	row.add_child(label)
 	var edit: NumberField = StationField.new() if key == "station" else NumberField.new()
 	edit.name = "Field"
-	edit.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
 	edit.display_decimals = decimals
 	if blank:
 		edit.text = ""
@@ -260,6 +258,7 @@ func _add_number(key: String, caption: String, value: float, decimals: int, blan
 	edit.text_submitted.connect(func(_text: String) -> void: _commit_number(key))
 	edit.focus_exited.connect(func() -> void: _commit_number(key))
 	row.add_child(edit)
+	PropertyRow.dress(row, label, edit, {"unit": unit, "symbol": symbol})
 	_rows.add_child(row)
 	_fields[key] = edit
 	_errors[key] = _add_error_label(key)
@@ -283,12 +282,11 @@ func _add_choice(key: String, caption: String, current: Variant, options: Array[
 	row.add_child(label)
 	if stacked:
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	else:
-		picker.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
-		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.select(_choice_index(current, options, field_name))
 	picker.item_selected.connect(func(item: int) -> void: _commit_choice(key, options[item]))
 	row.add_child(picker)
+	if not stacked:
+		PropertyRow.dress(row, label, picker)
 	_rows.add_child(row)
 	_choices[key] = picker
 	_errors[key] = _add_error_label(key)

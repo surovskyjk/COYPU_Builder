@@ -137,6 +137,8 @@ func test_export_validate_override_and_undo_the_override() -> void:
 	var inspector := shell.inspector_panel()
 	Session.selection().select(SelectionState.KIND_OBJECT, _mast_id)
 	var section := inspector.ifc_section()
+	await _wait_until(func() -> bool: return inspector.subject_id() == _mast_id)
+	inspector.set_details_open(true)  # T-350: the section is under "More properties"
 	assert_bool(await _wait_until(func() -> bool: return section.is_visible_in_tree() and not section.entries().is_empty())) \
 		.append_failure_message("the IFC section of the mast is not shown").is_true()
 	assert_array(Array(section.ids())).is_equal([_mast_id])

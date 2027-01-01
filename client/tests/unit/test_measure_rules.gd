@@ -401,10 +401,12 @@ func test_the_inspector_gets_the_section_for_a_corridor_and_for_a_design() -> vo
 	auto_free(editor)
 	editor.setup(null, null, shell)
 	editor.set_request_override(_fake)
+	shell.inspector_panel().set_details_open(true)
+	await get_tree().process_frame
 	shell.inspector_panel().rebuilt.emit(InspectorPanel.SUBJECT_ALIGNMENT, DESIGN)
 	var section := editor.solids_section()
 	await await_millis(QUIET_MS)
-	assert_object(section.get_parent()).is_same(shell.inspector_panel().content())
+	assert_object(section.get_parent()).is_same(shell.inspector_panel().more())
 	assert_bool(section.visible).is_true()
 	assert_str(section.design_id()).is_equal(DESIGN)
 	# A rebuilt Inspector keeps the range the user chose and the cursor's station; another subject has its own.

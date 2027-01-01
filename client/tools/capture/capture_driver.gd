@@ -1119,6 +1119,10 @@ func _select_for_shot(block: Dictionary, shot_name: String) -> void:
 		if not id.is_empty():
 			Session.selection().select(SelectionState.KIND_ALIGNMENT, id)
 		return
+	if block.has("select_row"):
+		if not _shell.layers_panel().select_place(String(block["select_row"])):
+			_errors.append("shot '%s': no row named '%s' in the Layers panel" % [shot_name, String(block["select_row"])])
+		return
 	if not block.has("select_source"):
 		Session.selection().clear()
 		return
@@ -7230,17 +7234,17 @@ func _show_sheet_for_shot(prefix: String, shot_name: String, zoom := Vector3.ZER
 	await _frames(6)
 
 
-## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `quantities` and `estimate` open the quantities panel on
+## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `findings` (T-350) runs them and leaves it closed; `quantities` and `estimate` open the quantities panel on
 ## that tab, grouped by stage and then by WBS, computing first when the project holds no result.
 func _show_panel_for_shot(panel_name: String, shot_name: String) -> void:
-	if panel_name == "checks":
+	if panel_name in ["checks", "findings"]:
 		var checks := _shell.checks()
 		var run := await checks.run_checks()
 		if run == null or run.type != "res":
 			_errors.append("shot '%s': the checks failed: %s" % [shot_name, str(run.error) if run != null else "no reply"])
 			return
 		await _wait_until(func() -> bool: return not checks.is_stale(), _TUTORIAL_SHEET_WAIT_S)
-		_shell.show_issue_list(true)
+		_shell.show_issue_list(panel_name == "checks")
 		await _frames(10)
 		return
 	var editor: QuantitiesEditor = _main.quantities_editor()

@@ -144,7 +144,7 @@ To see the base point, click one of the group headings in the **Layers** panel (
 | **Length** | The length in metres. |
 | **Profile** | The checkbox **Vertical profile is idealised**. Tick it when the heights of the alignment are a design approximation and not measured. The **Profile** tab then says so. The option `--profile-idealised` sets the same mark at start. |
 | **Warnings** | What the import noticed about this alignment, when there is anything. |
-| **Details ▸** | Opens further rows: the alignment's internal id and its exact start and end stations. |
+| **More properties** | Opens further rows: the alignment's internal id and its exact start and end stations. |
 
 **Typing a station.** Every field that takes a station shows it in kilometres, `km 13.306`, and reads each of these
 as the same place: `13.306`, `km 13.306`, `13306` and `13 306 m`. A whole number is metres, and a number with

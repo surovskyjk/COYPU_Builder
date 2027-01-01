@@ -148,7 +148,7 @@ jeho řádek **Základní bod** zní například *E -733000,000 · N -1024800,00
 | **Délka** | Délka v metrech. |
 | **Podélný profil** (Profile) | Zaškrtávací políčko **Výškové řešení je idealizované**. Zaškrtněte je, když jsou výšky trasy návrhovým přiblížením, a ne zaměřením. Karta **Podélný profil** to pak uvede. Volba `--profile-idealised` nastaví stejné označení při spuštění. |
 | **Varování** | Co import u této trasy zaznamenal, je-li co hlásit. |
-| **Podrobnosti ▸** | Otevře další řádky: interní identifikátor trasy a její přesné počáteční a koncové staničení. |
+| **Další vlastnosti** | Otevře další řádky: interní identifikátor trasy a její přesné počáteční a koncové staničení. |
 
 **Zápis staničení.** Každé pole pro staničení je ukazuje v kilometrech, `km 13,306`, a všechny tyto zápisy čte
 jako stejné místo: `13,306`, `13.306`, `km 13,306`, `13306` a `13 306 m`. Celé číslo jsou metry, číslo s

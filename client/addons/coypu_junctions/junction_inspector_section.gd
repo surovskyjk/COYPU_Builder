@@ -11,7 +11,6 @@ extends VBoxContainer
 ## A command the section sent was answered.
 signal committed(method: String, envelope: IpcEnvelope)
 
-const CAPTION_WIDTH_PX := 110.0
 ## Metres to the millimetre in the station field; the chainage in km to the metre's thousandth, which is the millimetre (T-199 item 12).
 const CHAINAGE_KM_DECIMALS := 6
 
@@ -35,6 +34,7 @@ func _init() -> void:
 	_heading.name = "Heading"
 	_heading.theme_type_variation = &"PanelTitle"
 	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading.visible = false  # T-350: the panel's header says it
 	add_child(_heading)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -239,9 +239,7 @@ func _row(caption: String, field: Control) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = caption
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, field)

@@ -17,7 +17,7 @@ Karta **Kontrola** (Review) má nabídku **Připomínky ▾**:
 | **Přidat připomínku** | Uloží současný pohled a otevře malý dialog pro novou připomínku. |
 | **Připomínky** | Otevře nebo zavře panel připomínek. Číslo u názvu je počet otevřených připomínek. |
 | **Importovat BCF…** | Načte soubor BCF do projektu. |
-| **Exportovat BCF…** | Zapíše připomínky, případně i otevřené vady z kontrol, do souboru BCF. Během exportu příkaz ukazuje jeho postup; dalším stisknutím export zrušíte. |
+| **Exportovat BCF…** | Zapíše připomínky, případně i otevřené nálezy z kontrol, do souboru BCF. Během exportu příkaz ukazuje jeho postup; dalším stisknutím export zrušíte. |
 
 ## Přidání připomínky
 
@@ -52,8 +52,8 @@ Kliknutím na řádek nebo klávesou `Enter` na něm připomínku otevřete pod 
 - **Prvky.** Objekty, kterých se připomínka týká. Kliknutím objekt vyberete a pohled k němu přeletí. Prvek,
   který je v souboru BCF, ale v projektu není, je šedý a ukazuje své IFC GlobalId; jeho nápověda uvádí, že v
   projektu nebyl nalezen.
-- **Ukázat vadu**. Toto tlačítko má připomínka, která vznikla z vady nalezené kontrolami: otevře seznam vad a
-  danou vadu v něm vybere.
+- **Ukázat nález**. Toto tlačítko má připomínka, která vznikla z nálezu kontrol: otevře seznam nálezů a
+  daný nález v něm vybere.
 - **Uložené pohledy.** Obrázek každého pohledu uloženého v připomínce. Kliknutím na něj do pohledu přejdete (viz
   níže).
 - **Komentáře.** Komentáře v pořadí, v jakém vznikly, každý s autorem a časem. Komentář napsaný i s pohledem
@@ -93,8 +93,8 @@ kolik jich bylo.
 **Exportovat BCF…** otevře dialog:
 
 - *Všechny připomínky*, nebo *Vybrané připomínky*, tedy řádky vybrané v panelu;
-- **Včetně otevřených vad z kontrol**: každá vada z posledního běhu kontrol, která není přijatá, se zapíše jako
-  samostatná připomínka s pohledem na její staničení. Táž vada dostane vždy tutéž připomínku, takže se k ní
+- **Včetně otevřených nálezů z kontrol**: každý nález z posledního běhu kontrol, který není přijatý, se zapíše jako
+  samostatná připomínka s pohledem na její staničení. Týž nález dostane vždy tutéž připomínku, takže se k ní
   odpověď posuzovatele přiřadí;
 - soubor, napsaný nebo vybraný tlačítkem **Procházet…**. Existující soubor se nahradí, jen když to
   potvrdíte.

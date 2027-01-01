@@ -151,7 +151,7 @@ krokem 5 m.
 
 ## 9. Stavební etapy
 
-Otevřete **Etapy…** z řádku **Etapa** v Inspektoru (viz [Historie, varianty a stavební
+Otevřete **Etapy…** tlačítkem **…** v řádku **Etapa** v Inspektoru (viz [Historie, varianty a stavební
 etapy](14-history-and-variants.md)) a tlačítkem **Nová…** přidejte *Etapa 1* a *Etapa 2*. V předpisu mají etapy
 i termíny: první od 2027-04-01 do 2027-10-31, druhá od 2027-11-01 do 2028-06-30. **Termíny etapy v aplikaci
 zatím zadat nelze**: dialog uchovává jen název a pořadí každé etapy. Předpis je zadává v kroku `stage.create`.
@@ -207,7 +207,7 @@ můžete vrátit celým postupem zpět.
 - **Exportovat…** v nabídce **Výměry ▾**: CSV a XLSX se souhrnem, výměrami, rozpočtem a
   neoceněnými kódy, a CSV s porovnáním s variantou *Variant B*.
 - **Exportovat…** na kartě **Výkresy**: sada jako PDF, DXF a SVG.
-- **Exportovat BCF…** na kartě **Kontrola**, se zapnutým **Včetně otevřených vad z kontrol** (viz [Připomínky k
+- **Exportovat BCF…** na kartě **Kontrola**, se zapnutým **Včetně otevřených nálezů z kontrol** (viz [Připomínky k
   revizi](27-review-topics.md)).
 - **Exportovat glTF…** v nabídce **IFC** na kartě **Model**: scéna v barvách aplikace.
 - **Export Track 2 do LandXML v aplikaci zatím není.** Z uloženého projektu ho zapíše příkazový řádek:

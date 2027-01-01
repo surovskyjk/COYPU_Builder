@@ -15,11 +15,11 @@ static func caption(text: String, control: Control, hint := "") -> HBoxContainer
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.tooltip_text = hint
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not hint.is_empty() and control.tooltip_text.is_empty():
 		control.tooltip_text = hint
 	row.add_child(label)
 	row.add_child(control)
+	PropertyRow.dress(row, label, control)
 	return row
 
 

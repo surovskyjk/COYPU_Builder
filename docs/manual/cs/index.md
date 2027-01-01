@@ -81,7 +81,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
     půdorysný pohled a jeho popisy, sdílený kurzor
 16. [Souběžné koleje](16-parallel-tracks.md) — přidání odvozené koleje, osová vzdálenost a rozšíření, zamčené úchyty, odpojení
 17. [Kontroly](17-checks.md) — balíčky pravidel a ukázkové balíčky, spuštění kontrol, průběžné kontroly při
-    úpravách, seznam vad, kontroly v pohledu a v pásech, traťová rychlost návrhu
+    úpravách, seznam nálezů, kontroly v pohledu a v pásech, traťová rychlost návrhu
 18. [Knihovna a umísťování objektů](18-library-and-placement.md) — panel knihovny, import modelu, umístění jednoho
     objektu, řada podél koleje, rozptýlení v ploše, úchyty, objekty sledující úpravu koleje
 19. [Stavební objekty](19-structures.md) — umístění mostu, tunelu, propustku nebo zdi dvěma kliknutími, vliv na
@@ -101,7 +101,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 26. [IFC](26-ifc.md) — export IFC 4.3 a jeho volby, ověření a `ifc validate`, třída IFC objektu a její přepsání,
     import tras z IFC a jejich nový import, modely IFC jako okolí
 27. [Připomínky k revizi](27-review-topics.md) — přidání připomínky z pohledu, panel připomínek, komentáře,
-    přechod do pohledu, import a export souborů BCF i s otevřenými vadami z kontrol
+    přechod do pohledu, import a export souborů BCF i s otevřenými nálezy z kontrol
 28. [Prezentace a výstupy](28-presentation-and-output.md) — prezentační vzhled, slunce, panel Výstup, snímky,
     panoramata 360°, kamerové dráhy a jejich náhled, video jako řada obrázků PNG
 29. [Vykreslování v Blenderu](29-offline-rendering.md) — instalace Blenderu, podporované verze, fotorealistické
@@ -120,7 +120,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 34. [Cíle řezu a výběr v koridoru](34-targets-and-picking.md) — body, které sledují čáru, plocha, na které končí
     svahy úseku, kliknutí na koridor nebo do příčného řezu, jeho určující parametry v Inspektoru, výběr objektu
 35. [České balíčky a odkud pocházejí jejich hodnoty](35-czech-pack.md) — balíčky dodávané s aplikací, zdroje
-    jejich hodnot u parametru řezu, pod vadou a v okně Podrobnosti balíčku…, průjezdné průřezy a stavební
+    jejich hodnot u parametru řezu, pod nálezem a v okně Podrobnosti balíčku…, průjezdné průřezy a stavební
     pravidla, která kontrolují
 36. [Materiály a textury](36-materials-and-textures.md) — import obrázku, jeho velikost a mapování, použití pro
     povrch nebo objekt, ukázkové materiály

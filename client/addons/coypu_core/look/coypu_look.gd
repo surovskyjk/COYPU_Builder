@@ -8,6 +8,7 @@ const ACCENTS: Array[StringName] = [&"blue", &"teal", &"violet", &"graphite"]
 const PALETTES: Array[StringName] = [&"calm", &"colourful", &"mono"]
 
 const _REGULAR := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Regular.ttf")
+const _ITALIC := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Italic.ttf")
 const _STRONG := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-SemiBold.ttf")
 
 ## The light theme with the blue accent: what a panel falls back to before it has a theme.
@@ -25,6 +26,16 @@ static func font(strong := false) -> Font:
 		made.fallbacks = [ThemeDB.fallback_font]
 		_fonts[strong] = made
 	return _fonts[strong]
+
+
+## The italic of the symbols of quantities (T-350).
+static func italic() -> Font:
+	if not _fonts.has(&"italic"):
+		var made := FontVariation.new()
+		made.base_font = _ITALIC
+		made.fallbacks = [ThemeDB.fallback_font]
+		_fonts[&"italic"] = made
+	return _fonts[&"italic"]
 
 
 static func light(name: StringName, alpha := 1.0) -> Color:

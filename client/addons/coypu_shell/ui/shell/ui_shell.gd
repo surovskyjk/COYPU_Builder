@@ -247,6 +247,7 @@ var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 var _opacity_save_timer: Timer
 const OPACITY_SAVE_DELAY_S := 0.5
 var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
+var _findings: FindingsSection  # the checks' findings under it (T-350)
 var _checks: ChecksSession  # the checks' results, packs and run (T-190)
 var _issues_panel: DockPanel  # the issue list's panel: docked under the Inspector, or a floating card (T-190)
 var _issue_list: IssueList
@@ -975,6 +976,11 @@ func inspector_panel() -> InspectorPanel:
 	return _inspector_panel
 
 
+## The findings under the properties (T-350).
+func findings() -> FindingsSection:
+	return _findings
+
+
 ## The confirmation before a source leaves the project (T-142).
 func remove_source_dialog() -> RemoveSourceDialog:
 	return _remove_dialog
@@ -1691,6 +1697,13 @@ func _build_inspector_dock() -> void:
 	_inspector_panel.height_requested.connect(_on_height_requested)
 	_inspector_panel.stages_requested.connect(open_stages)
 	inspector.body().add_child(_inspector_panel)
+	_inspector_panel.size_flags_vertical = Control.SIZE_FILL  # the findings follow right below
+	inspector.set_title(_inspector_panel.title())
+	_inspector_panel.title_changed.connect(inspector.set_title)
+	_findings = FindingsSection.new()
+	inspector.body().add_child(_findings)
+	_findings.setup(_checks)
+	_findings.all_requested.connect(_show_issues_of.bind(""))
 
 
 ## The removal the user confirmed (T-142): the source leaves the project, and the status bar says so, or says why not. The sentence goes
@@ -2242,6 +2255,7 @@ func show_issue_list(on: bool) -> void:
 	if _issues_panel.visible == on:
 		return
 	_issues_panel.visible = on
+	_findings.visible = not on
 	_relayout()
 	if on:
 		_issue_list.refresh()

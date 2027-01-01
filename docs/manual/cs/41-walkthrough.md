@@ -121,9 +121,9 @@ Umístíte lampu, pravidlem postavíte řadu stožárů, spustíte kontroly a po
 7. **Chtějte po ní příliš.** Teď po trase chtějte víc, než zvládne. V panelu **Inspektor** napište do pole
    **Traťová rychlost** hodnotu 60 a stiskněte Enter. Oblouky jsou na takovou rychlost příliš ostré a aplikace
    to sama zjistí.
-8. **Podívejte se, co se našlo.** **Vady** počítá, co se našlo. Stiskněte tlačítko a otevře se seznam: chyby
+8. **Podívejte se, co se našlo.** **Nálezy** počítá, co se našlo. Stiskněte tlačítko a otevře se seznam: chyby
    jsou červené, varování oranžová.
-9. **Jděte na to místo.** Klikněte v seznamu na vadu: pod ním si přečtete, co je špatně a o kolik. **Přejít**
+9. **Jděte na to místo.** Klikněte v seznamu na nález: pod ním si přečtete, co je špatně a o kolik. **Přejít**
    vás na to místo přenese.
 
 ![Lekce 4: karta kroku „Jděte na to místo“ vedle prvku, kterého se týká](../img/41-along-the-line.png)

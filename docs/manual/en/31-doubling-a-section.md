@@ -150,7 +150,7 @@ then the siding. Build them once every section, junction and structure is in pla
 
 ## 9. The construction stages
 
-Open **Stages…** from the Inspector's **Stage** row (see [History, variants and construction
+Open **Stages…** with the button **…** in the Inspector's **Stage** row (see [History, variants and construction
 stages](14-history-and-variants.md)) and add **Stage 1** and **Stage 2** with **New…**. The recipe also plans
 Stage 1 from 2027-04-01 to 2027-10-31 and Stage 2 from 2027-11-01 to 2028-06-30. **A stage's planned dates
 have no tool yet**: the dialog keeps each stage's name and order. The recipe gives the dates in

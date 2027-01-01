@@ -70,14 +70,14 @@ const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "
 const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
-const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
+const TUTORIAL_PANELS: Array[String] = ["checks", "findings", "quantities", "estimate"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "first_look", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
 	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
-	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
+	"select_alignment", "select_row", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
 	"mast_present", "pick_context", "wait_settled",
 	# T-245: the context-shadow check.
@@ -1211,7 +1211,7 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 			_errors.append("%s: focus must be one of %s, got %s" % [label, ", ".join(FOCUS_REGIONS), JSON.stringify(raw["focus"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
 		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
-				"inspector_details", "pick_context"]:
+				"select_row", "inspector_details", "pick_context"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
 
@@ -1225,7 +1225,13 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 ## `inspector_details: true` opens the Details of the shown subject before the shot and waits for a source's detail reply.
 ## T-226: `pick_context` names a context kind; once the context has settled, the driver picks the object of that kind nearest the
 ## view's centre, as a click on it does, so the Inspector shows its card.
+## T-350: `select_row` names a row of the Layers panel's structures, which the driver selects.
 func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("select_row"):
+		if raw["select_row"] is String and not String(raw["select_row"]).is_empty():
+			target["select_row"] = raw["select_row"]
+		else:
+			_errors.append("%s: select_row must be a row's name" % label)
 	if raw.has("select_alignment"):
 		var value: Variant = raw["select_alignment"]
 		if value is String:
