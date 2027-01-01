@@ -204,19 +204,18 @@ func test_a_user_who_walks_on_is_not_pulled_back() -> void:
 	assert_bool(_rig().map_jump().is_waiting()).is_false()
 
 
-func test_in_the_cab_the_train_goes_there_and_off_its_track_one_walks() -> void:
-	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
-	assert_bool(_rig().nav_place().rides).is_true()
-	assert_bool(_rig().set_mode(XrRig.Mode.FRONT)).is_true()
-	assert_bool(_rig().nav_place().rides).is_true()
-	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
-	_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
-	assert_int(_rig().mode).is_equal(XrRig.Mode.CAB)
-	assert_float(_playback.station).is_equal_approx(1200.0, NEAR)
-	_page().place_chosen.emit(Vector2(150.0, -1200.0), 20.0)
-	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
-	_stands(150.0, 0.0, -1200.0)
-	assert_bool(_rig().nav_place().rides).is_false()
+func test_on_the_train_it_goes_there_and_off_its_track_one_walks() -> void:
+	for ride in XrRig.RIDES:
+		assert_bool(_rig().set_mode(ride)).is_true()
+		assert_bool(_rig().nav_place().rides).is_true()
+		_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
+		assert_int(_rig().mode).is_equal(ride)
+		assert_float(_playback.station).is_equal_approx(1200.0, NEAR)
+		_page().place_chosen.emit(Vector2(150.0, -1200.0), 20.0)
+		assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
+		_stands(150.0, 0.0, -1200.0)
+		assert_bool(_rig().nav_place().rides).is_false()
+		_playback.station = 0.0
 
 
 func test_at_the_table_the_model_moves() -> void:

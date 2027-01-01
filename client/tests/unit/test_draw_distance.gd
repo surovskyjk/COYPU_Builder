@@ -79,11 +79,14 @@ func test_the_track_shows_across_the_whole_table() -> void:
 func test_the_mode_in_use_decides() -> void:
 	assert_that(DistanceWiring.mode_of(CameraManager.Mode.ORBIT, null, false)).is_equal(DrawDistance.VIEW)
 	assert_that(DistanceWiring.mode_of(CameraManager.Mode.CAB, null, false)).is_equal(DrawDistance.CAB)
+	assert_that(DistanceWiring.mode_of(CameraManager.Mode.FRONT, null, false)).is_equal(DrawDistance.CAB)
 	assert_that(DistanceWiring.mode_of(CameraManager.Mode.WAYSIDE, null, false)).is_equal(DrawDistance.WALK)
 	assert_that(DistanceWiring.mode_of(CameraManager.Mode.CAB, null, true)).append_failure_message("a camera path").is_equal(DrawDistance.VIEW)
 	var rig: XrRig = auto_free(XrRig.new())
-	for pair: Array in [[XrRig.Mode.CAB, DrawDistance.CAB], [XrRig.Mode.TABLE, DrawDistance.TABLE], [XrRig.Mode.WALK, DrawDistance.WALK]]:
+	for pair: Array in [[XrRig.Mode.CAB, DrawDistance.CAB], [XrRig.Mode.FRONT, DrawDistance.CAB], [XrRig.Mode.TABLE, DrawDistance.TABLE],
+			[XrRig.Mode.WALK, DrawDistance.WALK]]:
 		rig.mode = pair[0]
+		assert_that(rig.distance_mode()).append_failure_message("the panel's button").is_equal(pair[1])
 		assert_that(DistanceWiring.mode_of(CameraManager.Mode.ORBIT, rig, false)).is_equal(pair[1])
 
 
