@@ -1,6 +1,6 @@
 class_name RunCompute
 extends RefCounted
-## Compute runs (T-170 B2), on the ribbon's Animate tab: the shared COYPU engines run on the selected alignment, or the project's only
+## Compute runs (T-170 B2), on the ribbon's Run tab: the shared COYPU engines run on the selected alignment, or the project's only
 ## one, with the project's vehicles, as a job ([method Session.compute_runs]). [UiShell] owns one and routes the command to
 ## [method toggle]. While the compute runs, the command reads "Stop computing" and a second press cancels the job, which ends the
 ## engines' child process. The progress and the outcome go to the status bar.

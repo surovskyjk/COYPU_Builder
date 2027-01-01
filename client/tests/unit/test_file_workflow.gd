@@ -8,11 +8,11 @@ const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
 const _MAIN_SCRIPT := "res://scene/main.gd"
 const _ABSOLUTE_PROJECT := "user://t145_unit_project.coypub"
 const _ENGINEERING_LABEL_WIDTH := 1280.0
-const _SENTENCE_TIMEOUT := "The backend did not answer in time."
-const _SENTENCE_BUSY := "The backend is busy with other work; try again when it finishes."
-const _SENTENCE_DISCONNECTED := "The backend is not connected."
-const _SENTENCE_DIRTY_RESTART := "The backend restarted, so the project was closed. Changes since the last save are lost."
-const _SENTENCE_CLEAN_RESTART := "The backend restarted, so the project was closed."
+const _SENTENCE_TIMEOUT := "The calculation service did not answer in time."
+const _SENTENCE_BUSY := "The calculation service is busy with other work; try again when it finishes."
+const _SENTENCE_DISCONNECTED := "The calculation service is not connected."
+const _SENTENCE_DIRTY_RESTART := "The calculation service restarted, so the project was closed. Changes since the last save are lost."
+const _SENTENCE_CLEAN_RESTART := "The calculation service restarted, so the project was closed."
 
 var _paths: Array[String] = []
 var _dirs: Array[String] = []
@@ -213,16 +213,15 @@ func _contrast(a: Color, b: Color) -> float:
 
 # --- the File group and its shortcuts -------------------------------------------------------------------------
 
-func test_the_file_group_comes_first_in_both_presets() -> void:
+func test_the_file_commands_come_first_in_both_presets() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
 	ribbon.set_project_open(true)
-	var row := ribbon.find_child("Groups", true, false)
-	assert_object(row).is_not_null()
 	for preset in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
 		await get_tree().process_frame
-		assert_str((row.get_child(0) as Node).name).is_equal("FileGroup")
+		assert_str(String(ribbon.tab_ids()[0])).is_equal(String(Ribbon.TAB_HOME))
+		assert_bool(ribbon.button(Ribbon.CMD_FILE_NEW).is_visible_in_tree()).is_true()
 		for id in [Ribbon.CMD_FILE_NEW, Ribbon.CMD_FILE_OPEN, Ribbon.CMD_FILE_SAVE, Ribbon.CMD_FILE_SAVE_AS,
 				Ribbon.CMD_FILE_OPEN_RUN, Ribbon.CMD_FILE_RECENT]:
 			var button := ribbon.button(id)
@@ -494,7 +493,7 @@ func test_save_on_a_saved_project_saves_without_a_picker() -> void:
 	assert_bool(_params[0].has("path")).is_false()
 
 
-## A failed save names its reason in the status bar and in the message dialog, and keeps the project dirty (decision 3).
+## A failed save names its reason in the status bar and in the notice above the work, and keeps the project dirty (decision 3, T-354).
 func test_a_failed_save_keeps_the_project_and_says_why() -> void:
 	var files := _files()
 	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
@@ -502,10 +501,90 @@ func test_a_failed_save_keeps_the_project_and_says_why() -> void:
 	EventBus.status_message.connect(_record_status)
 	await files.save_project()
 	assert_array(_statuses).contains(["could not save: the disk is full"])
-	assert_str(files.failure_dialog().dialog_text).is_equal("could not save: the disk is full")
-	assert_bool(files.failure_dialog().visible).is_true()
+	assert_str(files.save_failure()).is_equal("could not save: the disk is full")
+	assert_bool(files.failure_dialog().visible).append_failure_message("no window while the user goes on working").is_false()
 	assert_int(_reloads).is_equal(0)
 	assert_bool(Session.project_state()["dirty"]).is_true()
+
+
+## The notice stays until the project is saved, here or at another place, and its buttons do that.
+func test_the_notice_of_a_failed_save_stays_until_a_save_succeeds() -> void:
+	var shell := await _make_shell()
+	var files := shell.project_files()
+	var notice := shell.save_notice()
+	assert_bool(notice.visible).is_false()
+	files.set_request_override(func(method: String, params: Dictionary, _timeout: float) -> IpcEnvelope:
+		_methods.append(method)
+		_params.append(params)
+		return _replies.get(method, _envelope("res", {"project_id": Session.project_id()})))
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project()
+	await get_tree().process_frame
+	assert_bool(notice.is_visible_in_tree()).is_true()
+	assert_str(notice.text).contains("could not save: the disk is full").contains("Your changes are kept here")
+	assert_object(notice.sign_texture()).is_same(CoypuLook.sign_of(&"error"))
+	assert_bool(shell.view_rect().encloses(notice.get_global_rect())).append_failure_message(str(notice.get_global_rect())).is_true()
+	EventBus.status_message.emit("something else")
+	EventBus.project_state_changed.emit()
+	assert_bool(notice.visible).is_true()
+	_replies["project.save"] = _envelope("res", _saved_result(_ABSOLUTE_PROJECT))
+	(notice.find_child("SaveAgain", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_bool(notice.visible).is_false()
+	assert_str(files.save_failure()).is_empty()
+
+
+func test_no_sign_in_the_shell_and_its_windows_stands_without_words() -> void:
+	var shell := await _make_shell()
+	assert_array(SignedLabels.without_words(shell)).is_empty()
+
+
+## Save again repeats the save that failed: after Save As it writes the copy, never the project's own file.
+func test_save_again_after_a_failed_save_as_goes_to_the_same_place() -> void:
+	var files := _files()
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	var copy := _ABSOLUTE_PROJECT.get_base_dir().path_join("copy.coypub")
+	assert_bool(await files.save_to(copy)).is_false()
+	_params.clear()
+	_methods.clear()
+	_replies["project.save"] = _envelope("res", _saved_result(copy))
+	await files.retry_save()
+	assert_array(_methods).is_equal(["project.save"])
+	assert_str(String(_params[0].get("path", ""))).is_equal(copy)
+	assert_str(files.save_failure()).is_empty()
+
+
+## Without changes a failed Save As loses nothing, so the notice says no more than why and can be closed.
+func test_the_notice_can_be_closed_when_nothing_is_unsaved() -> void:
+	var shell := await _make_shell()
+	var files := shell.project_files()
+	files.set_request_override(func(method: String, _params_: Dictionary, _timeout: float) -> IpcEnvelope:
+		return _failed("E_BAD_PARAMS", "no room") if method == "project.save" else _envelope("res", {"project_id": Session.project_id()}))
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project()
+	var close := shell.save_notice().find_child("Close", true, false) as Button
+	assert_bool(close.visible).is_false()
+	_set_project(false, _ABSOLUTE_PROJECT)  # an assistant saved it
+	assert_bool(shell.save_notice().visible).is_false()
+	await files.save_project()
+	assert_str(shell.save_notice().text).is_equal("no room")
+	assert_bool(close.visible).is_true()
+	close.pressed.emit()
+	assert_bool(shell.save_notice().visible).is_false()
+
+
+## A window over the main one would hide the notice, so a save asked there says in a window that it failed.
+func test_a_failed_save_asked_from_a_window_is_told_in_a_window() -> void:
+	var files := _files()
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project(true)
+	assert_bool(files.failure_dialog().visible).is_true()
+	files.dismiss_failure()
+	await files.save_project()
+	assert_bool(files.failure_dialog().visible).is_false()
 
 
 func test_a_save_refreshes_the_project_state_from_its_result() -> void:
@@ -1094,16 +1173,15 @@ func test_the_window_title_follows_the_project_state() -> void:
 	assert_str(shell.get_window().title).is_equal("Kralupy — COYPU Builder")
 
 
-func test_the_status_bar_project_field_shows_the_name_and_the_path_as_tooltip() -> void:
+func test_the_name_in_the_header_tells_the_projects_file_under_the_pointer() -> void:
 	var shell := await _make_shell()
-	var field := shell.get("_status_project") as Label
+	var field := shell.ribbon().get("_project_name") as Control
 	_set_project(false, null)
 	await get_tree().process_frame
-	assert_str(field.text).is_equal("Project: Kralupy")
-	assert_str(field.tooltip_text).is_equal("Not saved yet")
+	assert_str(field.tooltip_text).contains("Not saved yet")
 	Session.set_project_state({"project_id": "p-1", "name": "Kralupy", "path": _ABSOLUTE_PROJECT, "dirty": false})
 	await get_tree().process_frame
-	assert_str(field.tooltip_text).is_equal(_ABSOLUTE_PROJECT)
+	assert_str(field.tooltip_text).contains(_ABSOLUTE_PROJECT)
 
 
 func test_the_project_state_event_updates_the_session() -> void:
@@ -1275,7 +1353,7 @@ func test_a_long_failure_sentence_wraps_inside_the_window() -> void:
 	assert_float(float(dialog.size.x)).is_equal(float(ProjectFiles.FAILURE_WIDTH_PX))
 	assert_float(float(dialog.size.y)).append_failure_message("the failure window (%d px) is shorter than its contents (%d px)" % [dialog.size.y, dialog.get_contents_minimum_size().y]).is_greater_equal(dialog.get_contents_minimum_size().y)
 	assert_int(dialog.size.y).append_failure_message("the failure window is %d px tall" % dialog.size.y).is_greater_equal(60)
-	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(201)
+	assert_int(dialog.size.y).append_failure_message("the 400-character window is %d px tall" % dialog.size.y).is_equal(178)
 	files.dismiss_failure()
 
 

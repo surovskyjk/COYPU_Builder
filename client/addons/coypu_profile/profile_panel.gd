@@ -27,27 +27,37 @@ const DEFAULT_WINDOW_INDEX := 1
 ## The vertical exaggerations of the selector; 0 is "Fit", which fits the data. "Fit" is the last item, so the three ratios
 ## keep their indices.
 const EXAGGERATIONS := [1.0, 5.0, 10.0, 0.0]
-const DEFAULT_EXAGGERATION_INDEX := 2
+const DEFAULT_EXAGGERATION_INDEX := FIT_INDEX  # the shape of the line is read first; its factor stands beside the choice (T-359)
 const FIT_INDEX := 3
 ## The range shown is the data's range plus this share of its span on each side.
 const MARGIN_FRACTION := 0.1
-## A fitted range this much larger than a chosen ratio's range shows as the factor it gives, in the label beside the selector.
+## A fitted range this much larger than a chosen ratio's range shows as the factor it gives, in the selector.
 const OVERRIDE_SHARE := 0.05
 const MIN_VERTICAL_SPAN_M := 1.0
 const FIT_MIN_SPAN_M := 2.0
-const READOUT_WIDTH_PX := 250.0
-const READOUT_MARGIN_PX := 4.0
+## The left column: the name of each row and its values. The height labels stand between it and the plot.
+const COLUMN_WIDTH_PX := 172.0
+const COLUMN_X_PX := 4.0
+const RIGHT_MARGIN_PX := 4.0
 const GAP_PX := 8.0
 ## The plot keeps this height above its axis; the band strip scrolls in what is left (T-199 item 14).
 const PLOT_MIN_H_PX := 120.0
 const STRIP_MIN_H_PX := 40.0
-const AXIS_LEFT_PX := 56.0
-const AXIS_BOTTOM_PX := 22.0
+const AXIS_LEFT_PX := 216.0
+## The row of the stations under the plot: two lines of the left column.
+const AXIS_BOTTOM_PX := 40.0
+const AXIS_TEXT_PX := 16.0
+const ROW_GAP_PX := 6.0
+const LINE_PX := 18.0
+const HANDLE_PX := 8.0
+const GROUND_DASH_PX := 5.0
+## The formation line is drawn where it stands at least this far under the rail: nearer, the two read as one thick line.
+const FORMATION_CLEAR_PX := 5.0
 const UNIT_GAP_PX := 6.0
 const HATCH_SPACING_PX := 8.0
 const GROUND_WIDTH_PX := 2.0
 const RAIL_WIDTH_PX := 3.0
-const CURSOR_WIDTH_PX := 1.5
+const CURSOR_WIDTH_PX := 2.0
 const FORMATION_DEPTH_M := 0.8
 const FLAG_NO_GROUND := 1
 ## Flag 8 comes only with flag 1: the row has no bare ground, but a surface model covers it (T-137 Part C).
@@ -75,6 +85,7 @@ const EPS_PIXELS := 1e-4
 ## The no-ground label: its padding inside a span, its gap beside one, its plate's padding and alpha, and the clearance of two labels.
 const LABEL_PAD_PX := 6.0
 const LABEL_GAP_PX := 6.0
+const KM_LABEL_GAP_PX := 30.0
 const LABEL_PLATE_PAD_PX := 3.0
 const LABEL_PLATE_ALPHA := 0.85
 const LABEL_CLEAR_PX := 2.0
@@ -87,21 +98,8 @@ const BANDS_SETTINGS_PATH := "user://profile_panel.cfg"
 const HOVER_SOURCE := &"profile"
 const MINUS := "−"
 
-## Theme colours of the ProfilePanel type; the fallbacks are used when a theme lacks one. The no-ground colour reaches 4.5:1
-## against the light panel background.
-const _COLOURS := {
-	"rail": Color(0.12, 0.16, 0.2),
-	"ground": Color(0.6, 0.36, 0.1),
-	"cut": Color(0.89, 0.42, 0.18, 0.42),
-	"fill": Color(0.18, 0.42, 0.89, 0.42),
-	"no_ground": Color(0.3725, 0.4118, 0.4667),
-	"grid": Color(0.5, 0.5, 0.5, 0.22),
-	"cursor": Color(0.15, 0.39, 0.92),
-	"hover": Color(0.3725, 0.4118, 0.4667, 0.9),
-	"formation": Color(0.3, 0.55, 0.35),
-	"background": Color(1.0, 1.0, 1.0),
-	"structure": Color(0.36, 0.38, 0.44),
-}
+## Theme colours of the ProfilePanel type; the light look is used when a theme lacks one.
+static var _COLOURS := CoypuLook.profile()
 
 var _controller: PlaybackController
 var _has_cursor := false
@@ -132,15 +130,18 @@ var _vertical_computes := 0
 ## The vertices the last drawing handed to the engine as shading (see [method shading_vertex_count]).
 var _shading_vertices := 0
 
-var _controls: HFlowContainer
+var _controls: HBoxContainer  # the tab's controls: in the row of the tabs, or over the plot while no shell has taken them
 var _window_choice: OptionButton
 var _exaggeration_choice: OptionButton
-var _factor_label: Label
-var _legend_items: Array[Control] = []
-## The legend's swatches by the theme colour key they show, so a theme change can refresh them.
-var _legend_swatches := {}
+var _factor_shown := ""
+var _plan_row: PlanRow
+var _plan_cell: VBoxContainer
 var _readout: VBoxContainer
+var _station_cell: VBoxContainer
 var _readout_labels := {}
+var _readout_full := {}  # key -> the whole sentence of a value, its tooltip
+var _plan_value: HBoxContainer  # the radius of a curve or the parameter of a transition
+var _plan_word: Label  # the kind of the element, and its side
 var _idealised_note: Label
 var _status: Label
 var _retry: Button
@@ -192,6 +193,8 @@ func _enter_tree() -> void:
 		EventBus.playback_time_changed.connect(_on_playback_time_changed)
 	if not EventBus.station_hovered.is_connected(_on_station_hovered):
 		EventBus.station_hovered.connect(_on_station_hovered)
+	if not EventBus.alignment_table_ready.is_connected(_on_table_ready):
+		EventBus.alignment_table_ready.connect(_on_table_ready)
 	if not Backend.document_changed.is_connected(_on_document_changed):
 		Backend.document_changed.connect(_on_document_changed)
 
@@ -207,6 +210,8 @@ func _exit_tree() -> void:
 		EventBus.playback_time_changed.disconnect(_on_playback_time_changed)
 	if EventBus.station_hovered.is_connected(_on_station_hovered):
 		EventBus.station_hovered.disconnect(_on_station_hovered)
+	if EventBus.alignment_table_ready.is_connected(_on_table_ready):
+		EventBus.alignment_table_ready.disconnect(_on_table_ready)
 	if Backend.document_changed.is_connected(_on_document_changed):
 		Backend.document_changed.disconnect(_on_document_changed)
 
@@ -249,9 +254,7 @@ func profile() -> Dictionary:
 func show_profile(data: Dictionary, alignment_id: String) -> void:
 	_generation += 1
 	if alignment_id != _alignment_id:
-		_bands = {}
-		_strip.set_bands({})
-		_strip.visible = false
+		_clear_bands()
 	_alignment_id = alignment_id
 	_store_profile(data)
 	_error = ""
@@ -342,22 +345,39 @@ func readout_label(key: String) -> Label:
 	return _readout_labels.get(key)
 
 
+## A value of the left column as a sentence, "Rail 179.83 m": what its tooltip says. Also `difference` and `source`, which only the
+## ground's tooltip has.
+func readout_text(key: String) -> String:
+	return _readout_full.get(key, "")
+
+
+func plan_row() -> PlanRow:
+	return _plan_row
+
+
 func readout_column() -> Control:
 	return _readout
 
 
-func factor_label() -> Label:
-	return _factor_label
+## The factor the closed vertical selector shows in place of its choice: see [method factor_text]. Empty while the choice is the factor.
+func factor_shown() -> String:
+	return _factor_shown
 
 
-## The legend's items, in order (a swatch and a label each); they sit in the controls row with the selectors.
-func legend_items() -> Array:
-	return _legend_items
-
-
-## The row of the selectors and the legend: its height is the height of the rows it wraps to.
-func controls_row() -> Control:
+## The tab's own controls, which the shell places in the row of the tabs (T-359).
+func tab_head() -> Control:
 	return _controls
+
+
+## Leaves the list of the speed tiers out while the row has less than `room` for the controls: beside a wide card of the left column.
+func fit_tab_head(room: float) -> void:
+	var tiers := _speed_band.selector()
+	var wanted := _controls.get_combined_minimum_size().x
+	if not tiers.visible:
+		wanted += tiers.get_combined_minimum_size().x + _controls.get_theme_constant(&"separation")
+	var shown := is_editing() and wanted <= room
+	if tiers.visible != shown:
+		tiers.visible = shown
 
 
 ## How many times the vertical range was computed: a cursor move and the redraw after it compute it once.
@@ -410,16 +430,31 @@ func vertical_span_m() -> float:
 	return extent.y - extent.x
 
 
-## The drawing area in the panel's own coordinates: right of the axis labels, below the controls, left of the readout
-## column, and above the station labels.
+## The top of the row Plan: 0, or under the controls while they are in the panel.
+func _rows_top() -> float:
+	return _controls.size.y + GAP_PX if _controls.get_parent() == self else 0.0
+
+
+## The drawing area in the panel's own coordinates: right of the left column and the height labels, under the row Plan, and above the
+## row of the stations.
 func plot_rect() -> Rect2:
 	if _controls == null:
 		return Rect2()
-	var top := _controls.size.y + GAP_PX
+	var top := _plot_top()
 	var left := AXIS_LEFT_PX
-	var right := size.x - READOUT_WIDTH_PX - GAP_PX
+	var right := size.x - RIGHT_MARGIN_PX
 	var bottom := size.y - AXIS_BOTTOM_PX - strip_height()
 	return Rect2(left, top, maxf(right - left, 0.0), maxf(bottom - top, 0.0))
+
+
+func _plot_top() -> float:
+	return _rows_top() + (PlanRow.HEIGHT_PX if _plan_row.visible else 0.0) + ROW_GAP_PX
+
+
+## Where the pointer reads a station: the plot and the row Plan over it.
+func _pointer_rect() -> Rect2:
+	var plot := plot_rect()
+	return Rect2(plot.position.x, _rows_top(), plot.size.x, plot.end.y - _rows_top())
 
 
 ## The part of the drawing area over the stations `from` to `to`, in the panel's own coordinates; empty where the window shows none of them.
@@ -433,10 +468,9 @@ func stretch_rect(from: float, to: float) -> Rect2:
 
 ## The height the bands take under the station axis: none outside edit mode.
 func strip_height() -> float:
-	if _strip == null or not _strip.visible:
+	if _strip == null or not _strip.visible or _strip.strip_height() <= 0.0:
 		return 0.0
-	var top := _controls.size.y + GAP_PX if _controls != null else 0.0
-	return maxf(STRIP_MIN_H_PX, minf(_strip.strip_height(), size.y - AXIS_BOTTOM_PX - top - PLOT_MIN_H_PX))
+	return maxf(STRIP_MIN_H_PX, minf(_strip.strip_height(), size.y - AXIS_BOTTOM_PX - _plot_top() - PLOT_MIN_H_PX))
 
 
 ## What the capture records for a shot: the state, the window, the cursor and the readout at the cursor.
@@ -453,10 +487,10 @@ func summary() -> Dictionary:
 		"window_m": window_width_m(),
 		"exaggeration": exaggeration(),
 		"effective_factor": effective_factor(),
-		"factor_text": _factor_label.text if _factor_label != null else "",
+		"factor_text": _factor_shown,
 		"idealised_note": _idealised_note.visible,
 		"readout": clean,
-		"difference_text": _readout_labels["difference"].text if _readout_labels.has("difference") else "",
+		"difference_text": readout_text("difference"),
 		"terrain_revision": int(_profile.get("terrain_revision", -1)),
 		"cut_volume_m3": _profile.get("cut_volume_m3", null),
 		"fill_volume_m3": _profile.get("fill_volume_m3", null),
@@ -472,6 +506,13 @@ static func signed_length_text(value: float) -> String:
 	if value < 0.0:
 		return "−" + Fmt.length_m(-value)
 	return "+" + Fmt.length_m(value)
+
+
+## A gradient in per mille to one decimal, with the true minus sign, and a dash where there is none.
+static func gradient_text(permille: float) -> String:
+	if is_nan(permille):
+		return "—"
+	return (MINUS if permille <= -0.05 else "") + Fmt.number(absf(permille), 1)
 
 
 static func window_labels() -> Array[String]:
@@ -525,7 +566,7 @@ static func factor_for_span(span: float, window_m: float, plot_w: float, plot_h:
 	return plot_h * window_m / (span * plot_w)
 
 
-## The label beside the vertical selector: the effective factor ("≈ 38×") when Fit is chosen (`chosen` 0), or when the range the
+## The text of the vertical selector: the effective factor ("≈ 38×") when Fit is chosen (`chosen` 0), or when the range the
 ## data needs is more than [constant OVERRIDE_SHARE] larger than the chosen ratio gives. Empty otherwise.
 static func factor_text(chosen: float, span: float, window_m: float, plot_w: float, plot_h: float) -> String:
 	var factor := factor_for_span(span, window_m, plot_w, plot_h)
@@ -936,18 +977,14 @@ static func _surface_flagged(flags: PackedByteArray, index: int) -> bool:
 # --- building -----------------------------------------------------------------------------------------------------
 
 func _build() -> void:
-	# One flow row for the selectors and the legend: it no wider than the plot, so it wraps to a second row when the plot is narrow
-	# and never reaches the readout column.
-	_controls = HFlowContainer.new()
-	_controls.name = "Controls"
-	_controls.add_theme_constant_override(&"h_separation", 8)
-	_controls.add_theme_constant_override(&"v_separation", 4)
+	_controls = HBoxContainer.new()
+	_controls.name = "ProfileControls"
+	_controls.add_theme_constant_override(&"separation", 6)
 	add_child(_controls)
 
-	# No keyboard focus (T-141): a focused OptionButton takes Space and the arrows, so a click on the Profile tab would keep the keys from
-	# the transport.
 	_window_choice = OptionButton.new()
 	_window_choice.name = "Window"
+	_window_choice.fit_to_longest_item = false
 	_window_choice.focus_mode = Control.FOCUS_ALL
 	_window_choice.tooltip_text = tr("Window width")
 	for i in window_labels().size():
@@ -958,6 +995,7 @@ func _build() -> void:
 
 	_exaggeration_choice = OptionButton.new()
 	_exaggeration_choice.name = "Exaggeration"
+	_exaggeration_choice.fit_to_longest_item = false
 	_exaggeration_choice.focus_mode = Control.FOCUS_ALL
 	_exaggeration_choice.tooltip_text = tr("Vertical exaggeration")
 	for i in exaggeration_labels().size():
@@ -966,42 +1004,17 @@ func _build() -> void:
 	_exaggeration_choice.item_selected.connect(_on_exaggeration_selected)
 	_controls.add_child(_exaggeration_choice)
 
-	_factor_label = Label.new()
-	_factor_label.name = "Factor"
-	_factor_label.theme_type_variation = &"MutedLabel"
-	_factor_label.visible = false
-	_controls.add_child(_factor_label)
-	# The flow container sorts its children when it is laid out, so its minimum height is final only after that: lay out again then.
 	_controls.minimum_size_changed.connect(_on_controls_minimum_changed)
 
-	_legend_items.clear()
-	_add_legend_item("cut", tr("Cut", "earthworks"), "")
-	_add_legend_item("fill", tr("Fill"), "")
-	_add_legend_item("no_ground", tr("No ground data"), tr("No ground data, e.g. water under a bridge"))
-
-	_readout = VBoxContainer.new()
-	_readout.name = "Readout"
-	_readout.add_theme_constant_override(&"separation", 2)
-	add_child(_readout)
-	for key: String in ["station", "rail", "ground", "difference", "cut", "fill", "source"]:
-		var label := Label.new()
-		label.name = key.capitalize()
-		# A value too long for the column ends in an ellipsis, and its full text is the tooltip (see _set_readout).
-		label.clip_text = true
-		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label.mouse_filter = Control.MOUSE_FILTER_PASS
-		_readout.add_child(label)
-		_readout_labels[key] = label
-	_idealised_note = Label.new()
-	_idealised_note.name = "IdealisedNote"
-	_idealised_note.theme_type_variation = &"HintLabel"
-	_idealised_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_idealised_note.text = tr("Vertical profile is idealised in this dataset")
-	_idealised_note.visible = false
-	_readout.add_child(_idealised_note)
+	_plan_row = PlanRow.new()
+	_plan_row.name = "PlanRow"
+	_plan_row.visible = false
+	add_child(_plan_row)
+	_build_column()
 
 	_status = Label.new()
 	_status.name = "Status"
+	_status.mouse_filter = Control.MOUSE_FILTER_PASS
 	_status.theme_type_variation = &"MutedLabel"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1021,32 +1034,82 @@ func _build() -> void:
 	_build_edit()
 
 
-func _add_legend_item(key: String, text: String, tooltip: String) -> void:
+## The left column: a cell beside each row of the drawing, with its name and its values.
+func _build_column() -> void:
+	_plan_cell = _add_cell("PlanCell", tr("Plan", "row of the profile"))
+	var plan := _add_value(_plan_cell, "plan", "R", null, "m")
+	_plan_value = plan
+	_plan_word = Label.new()
+	_plan_word.theme_type_variation = &"RowName"
+	_plan_word.clip_text = true
+	_plan_word.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_plan_cell.add_child(_plan_word)
+	_plan_cell.visible = false
+	_readout = _add_cell("Readout", tr("Rail and ground [m a.s.l.]"))
+	_add_value(_readout, "rail", tr("Rail"), _Mark.new(&"rail", _Mark.Kind.LINE), "")
+	_add_value(_readout, "ground", tr("Ground"), _Mark.new(&"ground", _Mark.Kind.DASHED), "")
+	_add_value(_readout, "gradient", "s", null, "‰")
+	_add_value(_readout, "cut", tr("Cut", "area of a section"), _Mark.new(&"cut", _Mark.Kind.AREA), "m²")
+	_add_value(_readout, "fill", tr("Fill"), _Mark.new(&"fill", _Mark.Kind.AREA), "m²")
+	_station_cell = _add_cell("StationCell", tr("Stationing [km]"))
+	_add_value(_station_cell, "station", "km", null, tr("pointer"))
+	_idealised_note = Label.new()
+	_idealised_note.name = "IdealisedNote"
+	_idealised_note.theme_type_variation = &"HintLabel"
+	_idealised_note.clip_text = true
+	_idealised_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_idealised_note.mouse_filter = Control.MOUSE_FILTER_PASS
+	_idealised_note.text = tr("Vertical profile is idealised in this dataset")
+	_idealised_note.tooltip_text = _idealised_note.text
+	_idealised_note.visible = false
+	add_child(_idealised_note)
+
+
+func _add_cell(node_name: String, title: String) -> VBoxContainer:
+	var cell := VBoxContainer.new()
+	cell.name = node_name
+	cell.add_theme_constant_override(&"separation", 0)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cell)
+	var heading := Label.new()
+	heading.theme_type_variation = &"RowHeading"
+	heading.custom_minimum_size.y = LINE_PX
+	# A name too long for the column ends in an ellipsis, and its tooltip has all of it.
+	heading.clip_text = true
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.mouse_filter = Control.MOUSE_FILTER_PASS
+	heading.text = title
+	heading.tooltip_text = title
+	cell.add_child(heading)
+	return cell
+
+
+## A line of a cell: how it is drawn, its name, its value in strong type and its unit. A name without a mark is a symbol, in italics.
+func _add_value(cell: VBoxContainer, key: String, title: String, mark: Control, unit: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.name = "Legend" + text.replace(" ", "")
-	row.add_theme_constant_override(&"separation", 4)
-	row.tooltip_text = tooltip
-	var swatch := ColorRect.new()
-	swatch.color = _colour(key)
-	swatch.custom_minimum_size = Vector2(12.0, 12.0)
-	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(swatch)
-	_legend_swatches[key] = swatch
-	var label := Label.new()
-	label.text = text
-	row.add_child(label)
-	_legend_items.append(row)
-	_controls.add_child(row)
+	row.name = key.capitalize()
+	row.custom_minimum_size.y = LINE_PX
+	row.add_theme_constant_override(&"separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.add_child(row)
+	if mark != null:
+		row.add_child(mark)
+	var parts: Array[Label] = []
+	for text: String in [title, "—", unit]:
+		var label := Label.new()
+		label.text = text
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(label)
+		parts.append(label)
+	parts[0].theme_type_variation = &"RowName" if mark != null else &"RowSymbol"
+	parts[1].theme_type_variation = &"RowValue"
+	parts[2].theme_type_variation = &"RowUnit"
+	_readout_labels[key] = parts[1]
+	return row
 
 
-## The theme arrives after the panel is built, so the swatches take their colours again with each theme change.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED:
-		for key: String in _legend_swatches.keys():
-			var swatch: ColorRect = _legend_swatches[key]
-			swatch.color = _colour(key)
-	elif what == NOTIFICATION_MOUSE_EXIT:
+	if what == NOTIFICATION_MOUSE_EXIT:
 		pointer_leave()
 
 
@@ -1065,25 +1128,36 @@ func _layout() -> void:
 	if not is_node_ready():
 		return
 	_hover_layer.size = size
-	# The controls take the plot's width first: their height is the height of the rows they wrap to at that width.
-	var width := maxf(size.x - AXIS_LEFT_PX - READOUT_WIDTH_PX - GAP_PX, 0.0)
-	_controls.position = Vector2(AXIS_LEFT_PX, 0.0)
-	_controls.size = Vector2(width, 0.0)
-	_controls.size = Vector2(width, _controls.get_combined_minimum_size().y)
-	_readout.position = Vector2(size.x - READOUT_WIDTH_PX, 0.0)
-	_readout.size = Vector2(READOUT_WIDTH_PX, size.y)
+	# In the panel itself the controls stand over the plot; the shell takes them into the row of the tabs.
+	if _controls.get_parent() == self:
+		_controls.size = _controls.get_combined_minimum_size()
+		_controls.position = Vector2(maxf(size.x - RIGHT_MARGIN_PX - _controls.size.x, 0.0), 0.0)
+	_plan_row.visible = _strip.is_band_visible(BandsStrip.PLAN_ROW) and not _bands.is_empty() and _state == State.READY
+	_plan_cell.visible = _plan_row.visible
+	_plan_row.position = Vector2(0.0, _rows_top())
+	_plan_row.size = Vector2(size.x, PlanRow.HEIGHT_PX)
+	_plan_cell.position = Vector2(COLUMN_X_PX, _rows_top())
+	_readout.position = Vector2(COLUMN_X_PX, _plot_top() - ROW_GAP_PX + 1.0)
+	_station_cell.position = Vector2(COLUMN_X_PX, plot_rect().end.y + 1.0)
+	for cell: Control in [_plan_cell, _readout, _station_cell]:
+		cell.size = Vector2(COLUMN_WIDTH_PX, 0.0)
+	_idealised_note.position = Vector2(AXIS_LEFT_PX, plot_rect().end.y + AXIS_BOTTOM_PX * 0.5)
+	_idealised_note.size = Vector2(plot_rect().size.x, AXIS_BOTTOM_PX * 0.5)
 	var plot := plot_rect()
 	var status_min := _status.get_combined_minimum_size()
 	if _state == State.READY:
-		_status.position = plot.position + Vector2(GAP_PX, GAP_PX)
-		_status.size = Vector2(maxf(plot.size.x - 2.0 * GAP_PX, 0.0), status_min.y)
+		# What the drawing cannot show stands under it, so it covers no line; the note of an idealised profile shares the line.
+		var share := 0.5 if _idealised_note.visible and _status.visible else 1.0
+		_idealised_note.size.x = plot.size.x * share - (GAP_PX if share < 1.0 else 0.0)
+		_status.position = Vector2(plot.position.x + plot.size.x * (1.0 - share), _idealised_note.position.y)
+		_status.size = Vector2(plot.size.x * share, _idealised_note.size.y)
 	else:
 		_status.position = plot.position + Vector2(0.0, plot.size.y * 0.5 - status_min.y)
 		_status.size = Vector2(plot.size.x, status_min.y)
 	_retry.position = _status.position + Vector2((_status.size.x - _retry.get_combined_minimum_size().x) * 0.5, _status.size.y + 6.0)
 	_retry.size = _retry.get_combined_minimum_size()
 	_layout_edit()
-	_refresh_factor_label()
+	_refresh_factor()
 	queue_redraw()
 
 
@@ -1106,6 +1180,12 @@ func _on_inputs_changed() -> void:
 func _on_sources_changed(kind: String) -> void:
 	if kind == "terrain":
 		_on_inputs_changed()
+
+
+## The gradient in the left column is the table's.
+func _on_table_ready(alignment_id: String) -> void:
+	if alignment_id == _alignment_id:
+		_refresh_readout()
 
 
 func _on_window_selected(index: int) -> void:
@@ -1134,6 +1214,7 @@ func _refresh_alignment() -> void:
 		return
 	_generation += 1
 	_alignment_id = id
+	_clear_bands()
 	_hovering = false
 	_store_profile({})
 	_dirty = true
@@ -1176,6 +1257,8 @@ func _request() -> void:
 		_store_profile(fetched)
 		_error = ""
 		_state = State.READY
+		if _design_id.is_empty():
+			refresh_bands()
 	_refresh_bounds()
 	_refresh_note()
 	_update_status()
@@ -1218,6 +1301,14 @@ func _update_status() -> void:
 		State.READY:
 			text = _no_bare_ground_text()
 	_status.text = text
+	_status.tooltip_text = text
+	# Under the drawing it is one line, which ends in an ellipsis where it is too long; in an empty panel it is a paragraph.
+	var under := _state == State.READY
+	_status.theme_type_variation = &"HintLabel" if under else &"MutedLabel"
+	_status.autowrap_mode = TextServer.AUTOWRAP_OFF if under else TextServer.AUTOWRAP_WORD_SMART
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if under else TextServer.OVERRUN_NO_TRIMMING
+	_status.clip_text = under
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if under else HORIZONTAL_ALIGNMENT_CENTER
 	_status.visible = not text.is_empty()
 	_retry.visible = _state == State.FAILED
 	_layout()
@@ -1270,61 +1361,123 @@ func _refresh_readout() -> void:
 	if _readout_labels.is_empty():
 		return
 	var shown := _shown_station()
-	_set_readout("station", Fmt.station(shown) + (tr(" (pointer)") if _hovering else ""))
+	_set_readout("station", Fmt.number(shown / 1000.0, 3), Fmt.station(shown) + (tr(" (pointer)") if _hovering else ""))
+	(_readout_labels["station"].get_parent().get_child(2) as Label).visible = _hovering
+	_refresh_plan(shown)
+	if _alignment_id.is_empty():
+		_set_readout("station", "—", "—")
 	if _state != State.READY:
-		for key: String in ["rail", "ground", "difference", "cut", "fill", "source"]:
-			_set_readout(key, "—")
-		_refresh_factor_label()
+		(_readout_labels["ground"].get_parent().get_child(3) as Label).text = ""
+		for key: String in ["rail", "ground", "difference", "gradient", "cut", "fill", "source"]:
+			_set_readout(key, "—", "—")
+		_refresh_factor()
 		return
 	var readout := readout_at(_profile, shown)
-	_set_readout("rail", tr("Rail %s m") % Fmt.number(float(readout["rail_h"]), 2))
+	var rail := Fmt.number(float(readout["rail_h"]), 2)
+	_set_readout("rail", rail, tr("Rail %s m") % rail)
+	var no_ground := ""
+	var no_difference := tr("Ground − rail —")
 	if bool(readout["has_ground"]):
-		_set_readout("ground", tr("Ground %s m") % Fmt.number(float(readout["ground_h"]), 2))
-		_set_readout("difference", tr("Ground − rail %s") % ProfilePanel.signed_length_text(float(readout["difference"])))
+		var ground := Fmt.number(float(readout["ground_h"]), 2)
+		_set_readout("ground", ground, tr("Ground %s m") % ground)
+		_set_readout("difference", "", tr("Ground − rail %s") % ProfilePanel.signed_length_text(float(readout["difference"])))
 	elif bool(readout["surface_model"]):
 		# The source line names the surface model, as it names every row's source.
-		_set_readout("ground", tr("Ground surface model only"))
-		_set_readout("difference", tr("Ground − rail —"))
+		_set_readout("ground", "—", tr("Ground surface model only"))
+		no_ground = tr("surface only", "ground")
+		_set_readout("difference", "", no_difference)
 	else:
-		_set_readout("ground", tr("Ground no ground data"))
-		_set_readout("difference", tr("Ground − rail —"))
+		_set_readout("ground", "—", tr("Ground no ground data"))
+		no_ground = tr("no data", "ground")
+		_set_readout("difference", "", no_difference)
+	(_readout_labels["ground"].get_parent().get_child(3) as Label).text = no_ground
+	var gradient := _gradient_at(shown)
+	var gradient_text := ProfilePanel.gradient_text(gradient)
+	_set_readout("gradient", gradient_text, tr("Gradient %s ‰") % gradient_text)
 	# A row with no bare ground has no cut or fill to report, so its areas read "—", not 0.0 m², and neither has a row a bridge or a
 	# tunnel clears (T-195).
 	if _flagged(_profile["flags"], int(readout["row"])) or structure_flagged(_profile["flags"], int(readout["row"])):
-		_set_readout("cut", tr("Cut —"))
-		_set_readout("fill", tr("Fill —"))
+		_set_readout("cut", "—", tr("Cut —"))
+		_set_readout("fill", "—", tr("Fill —"))
 	else:
-		_set_readout("cut", tr("Cut %s m²") % Fmt.number(float(readout["cut_area"]), 1))
-		_set_readout("fill", tr("Fill %s m²") % Fmt.number(float(readout["fill_area"]), 1))
+		var cut := Fmt.number(float(readout["cut_area"]), 1)
+		var fill := Fmt.number(float(readout["fill_area"]), 1)
+		_set_readout("cut", cut, tr("Cut %s m²") % cut)
+		_set_readout("fill", fill, tr("Fill %s m²") % fill)
 	var source := String(readout["source_name"])
-	_set_readout("source", tr("Source %s") % (source if not source.is_empty() else tr("none", "status value")))
+	_set_readout("source", "", tr("Source %s") % (source if not source.is_empty() else tr("none", "status value")))
+	(_readout_labels["ground"].get_parent() as Control).tooltip_text = "\n".join([readout_text("ground"), readout_text("difference"), readout_text("source")])
 	tooltip_text = tr("Terrain revision %s") % Fmt.count(int(_profile.get("terrain_revision", -1)))
-	_refresh_factor_label()
+	_refresh_factor()
 
 
-## Sets one readout value and its tooltip, which is its full text: a value the column cuts short is then still readable.
-func _set_readout(key: String, text: String) -> void:
+## The element of the plan at `station`: R and the side of a curve, A and the side of a transition, or the word for a straight.
+func _refresh_plan(station: float) -> void:
+	var row := PlanRow.element_at(_bands.get("horizontal", []), station)
+	var kind := String(row.get("kind", ""))
+	var right := String(row.get("direction", "")) == "right"
+	var value: Variant = row.get("radius") if kind == "arc" else row.get("a")
+	var word := "—"
+	match kind:
+		"line":
+			word = tr("Straight", "element of the plan")
+		"arc":
+			word = tr("Curve to the right") if right else tr("Curve to the left")
+		"":
+			pass
+		_:  # a clothoid, a Bloss curve or a cubic parabola
+			word = tr("Transition to the right") if right else tr("Transition to the left")
+	_plan_word.text = word
+	_plan_value.visible = value != null
+	var number := "" if value == null else Fmt.number(float(value), 0)
+	var sentence := word
+	if value != null and kind == "arc":
+		(_plan_value.get_child(0) as Label).text = tr("R", "symbol of a radius")
+		sentence = tr("%s, R %s m") % [word, number]
+	elif value != null:
+		(_plan_value.get_child(0) as Label).text = tr("A", "symbol of a transition")
+		sentence = tr("%s, A %s m") % [word, number]
+	_set_readout("plan", number, sentence)
+
+
+## The gradient at `station` in per mille: of the alignment's frame table, else of the grade of the bands it lies in, else NAN. While a
+## design is edited its bands are newer than the table, so a grade of theirs goes first.
+func _gradient_at(station: float) -> float:
+	var grade := NAN
+	for row: Dictionary in _bands.get("vertical", []):
+		if String(row["kind"]) == "grade" and station >= float(row["s0"]) and station <= float(row["s1"]):
+			grade = float(row["grade_permille"])
+	if is_editing() and not is_nan(grade):
+		return grade
+	var table := Session.alignment_table(_alignment_id)
+	return table.sample(station).gradient * 1000.0 if table != null and table.row_count() > 0 else grade
+
+
+## Sets one value of the left column and the sentence its tooltip says.
+func _set_readout(key: String, text: String, sentence: String) -> void:
+	_readout_full[key] = sentence
+	if not _readout_labels.has(key):
+		return
 	var label: Label = _readout_labels[key]
 	label.text = text
-	label.tooltip_text = text
+	(label.get_parent() as Control).tooltip_text = sentence
 
 
-## The label beside the vertical selector: the factor the drawing shows, when it is Fit or the data's range overrides the choice.
-func _refresh_factor_label() -> void:
-	if _factor_label == null:
+## The closed vertical selector reads the factor the drawing shows when that is not the choice: with Fit, or when the data's range
+## overrides a ratio.
+func _refresh_factor() -> void:
+	if _exaggeration_choice == null:
 		return
-	var text := ""
+	_factor_shown = ""
 	if _state == State.READY and not _profile.is_empty():
 		var plot := plot_rect()
 		var extent := _view_vertical()
 		var window := _window_bounds()
-		text = factor_text(exaggeration(), extent.y - extent.x, window.y - window.x, plot.size.x, plot.size.y)
-	if _factor_label.text == text and _factor_label.visible == not text.is_empty():
-		return
-	# The label may wrap the controls onto another row, which moves the plot: lay out again (the second pass finds no change).
-	_factor_label.text = text
-	_factor_label.visible = not text.is_empty()
-	_layout()
+		_factor_shown = factor_text(exaggeration(), extent.y - extent.x, window.y - window.x, plot.size.x, plot.size.y)
+	var text := _exaggeration_choice.get_item_text(_exaggeration_index) if _factor_shown.is_empty() else _factor_shown
+	if _exaggeration_choice.text != text:
+		_exaggeration_choice.text = text
+		_exaggeration_choice.custom_minimum_size.x = maxf(_exaggeration_choice.custom_minimum_size.x, _exaggeration_choice.get_combined_minimum_size().x)
 
 
 ## The vertical range the drawing uses now: the rows of the window, at the plot's size. It is memoised on the window, the plot, the
@@ -1388,8 +1541,7 @@ func hover_station() -> float:
 ## A pointer at `at` (the panel's own coordinates) over the plot: the hover line and the readout follow the station under it. Outside
 ## the plot, or with no profile to read, the readout returns to the cursor. Nothing is fetched and the ground is not redrawn.
 func pointer_hover(at: Vector2) -> void:
-	var plot := plot_rect()
-	if _state != State.READY or not plot.has_point(at):
+	if _state != State.READY or not _pointer_rect().has_point(at):
 		pointer_leave()
 		return
 	_hovering = true
@@ -1440,8 +1592,7 @@ func is_hover_remote() -> bool:
 ## A click on the plot (T-141): with a bound playback, the playback seeks to the station clicked, and the cursor follows the lead. With
 ## none, the cursor is set there, so the profile can be browsed without a run.
 func pointer_click(at: Vector2) -> void:
-	var plot := plot_rect()
-	if _state != State.READY or not plot.has_point(at):
+	if _state != State.READY or not _pointer_rect().has_point(at):
 		return
 	var station := _station_at_pixel(at)
 	if _controller != null and is_instance_valid(_controller) and _controller.is_bound():
@@ -1483,7 +1634,49 @@ func _paint_hover(canvas: CanvasItem) -> void:
 	var window := _window_bounds()
 	var x := _x_of(_hover_station, plot, window)
 	var bottom := plot.end.y if strip_height() <= 0.0 else size.y
-	canvas.draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, bottom), _colour("hover"), 1.0, HOVER_DASH_PX, true)
+	canvas.draw_dashed_line(Vector2(x, _rows_top()), Vector2(x, bottom), _colour("hover"), 1.0, HOVER_DASH_PX, true)
+
+
+## The cursor: one line through the row Plan and the plot, with a handle at its top.
+func _paint_cursor(canvas: CanvasItem) -> void:
+	var plot := plot_rect()
+	if not _has_cursor or _state != State.READY or not plot.has_area():
+		return
+	var x := _x_of(_cursor, plot, _window_bounds())
+	if x < plot.position.x - 0.5 or x > plot.end.x + 0.5:
+		return
+	var top := _rows_top()
+	canvas.draw_line(Vector2(x, top), Vector2(x, plot.end.y), _colour("cursor"), CURSOR_WIDTH_PX, true)
+	canvas.draw_rect(Rect2(x - HANDLE_PX * 0.5, top, HANDLE_PX, HANDLE_PX), _colour("cursor"))
+
+
+## How a value is drawn, before its name: a line, a dashed line or a filled area.
+class _Mark extends Control:
+	enum Kind { LINE, DASHED, AREA }
+	var _item: StringName
+	var _kind: Kind
+
+	func _init(item: StringName, kind: Kind) -> void:
+		_item = item
+		_kind = kind
+		custom_minimum_size = Vector2(16.0, 10.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _colour(item: StringName) -> Color:
+		return get_theme_color(item, &"ProfilePanel") if has_theme_color(item, &"ProfilePanel") else ProfilePanel._COLOURS[item]
+
+	func _draw() -> void:
+		var middle := size.y * 0.5
+		match _kind:
+			Kind.LINE:
+				draw_line(Vector2(0.0, middle), Vector2(size.x, middle), _colour(_item), ProfilePanel.RAIL_WIDTH_PX)
+			Kind.DASHED:
+				draw_dashed_line(Vector2(0.0, middle), Vector2(size.x, middle), _colour(_item), ProfilePanel.GROUND_WIDTH_PX, 4.0)
+			Kind.AREA:
+				var box := Rect2(Vector2(0.5, 0.5), size - Vector2.ONE)
+				draw_rect(box, _colour(_item))
+				draw_rect(box, _colour(&"axis"), false, 1.0)
 
 
 ## The layer that paints the hover line. It draws what [method _paint_hover] gives it, so only it is redrawn on a hover.
@@ -1495,6 +1688,7 @@ class _HoverLayer extends Control:
 
 	func _draw() -> void:
 		if panel != null:
+			panel._paint_cursor(self)
 			panel._paint_hover(self)
 
 
@@ -1525,6 +1719,7 @@ func _draw() -> void:
 	_drawn_plates.clear()
 	_drawn_hatches.clear()
 	_shading_vertices = 0
+	_hover_layer.queue_redraw()
 	if _state != State.READY or _profile.is_empty():
 		return
 	var plot := plot_rect()
@@ -1546,14 +1741,15 @@ func _draw() -> void:
 	_draw_spans(plot, window, vertical, stations)
 	_draw_shading(plot, window, vertical, drawn, rail, depth)
 	for run: PackedVector2Array in sampled_runs(stations, ground, flags, drawn):
-		_draw_line(run, plot, window, vertical, _colour("ground"), GROUND_WIDTH_PX)
+		_draw_dashes(run, plot, window, vertical, _colour("ground"), GROUND_WIDTH_PX)
 	_draw_line(_line_points(stations, rail, 0.0, drawn), plot, window, vertical, _colour("rail"), RAIL_WIDTH_PX)
-	_draw_line(_line_points(stations, rail, -depth, drawn), plot, window, vertical, _colour("formation"), 1.0)
+	if depth / maxf(vertical.y - vertical.x, 1e-9) * plot.size.y >= FORMATION_CLEAR_PX:
+		_draw_line(_line_points(stations, rail, -depth, drawn), plot, window, vertical, _colour("formation"), 1.0)
 	_draw_structures(plot, window, vertical)
-	if _has_cursor:
-		var x := _x_of(_cursor, plot, window)
-		draw_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), _colour("cursor"), CURSOR_WIDTH_PX, true)
 	_draw_axes(plot, window, vertical)
+	for y: float in [_plot_top() - ROW_GAP_PX if _plan_row.visible else -1.0, plot.end.y]:
+		if y > 0.0:
+			draw_line(Vector2(0.0, y), Vector2(size.x, y), _colour("grid"), 1.0)
 	_sync_edit_view()
 
 
@@ -1729,6 +1925,38 @@ func _draw_line(points: PackedVector2Array, plot: Rect2, window: Vector2, vertic
 		draw_polyline(_to_pixels(clipped, plot, window, vertical), colour, width, true)
 
 
+## Draws a polyline of (station, height) points as dashes that run on over its corners.
+func _draw_dashes(points: PackedVector2Array, plot: Rect2, window: Vector2, vertical: Vector2, colour: Color, width: float) -> void:
+	var clipped := clip_polyline_x(points, window.x, window.y)
+	if clipped.size() < 2:
+		return
+	var dashes := dash_segments(_to_pixels(clipped, plot, window, vertical), GROUND_DASH_PX, GROUND_DASH_PX * 0.6)
+	if dashes.size() >= 2:
+		draw_multiline(dashes, colour, width, true)
+
+
+## The dashes of a polyline, as pairs of points: `dash` long with `gap` between them, measured along the line.
+static func dash_segments(points: PackedVector2Array, dash: float, gap: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var left := dash
+	var on := true
+	for i in range(1, points.size()):
+		var at := points[i - 1]
+		var length := at.distance_to(points[i])
+		while length > left:
+			var next := at.move_toward(points[i], left)
+			if on:
+				out.append_array([at, next])
+			length -= left
+			at = next
+			on = not on
+			left = dash if on else gap
+		if on and length > 0.0:
+			out.append_array([at, points[i]])
+		left -= length
+	return out
+
+
 ## Spans of no ground in the window, hatched from the valid station before each to the one after it. Nothing is hatched when
 ## no ground exists anywhere, as then the whole line is one span.
 func _draw_spans(plot: Rect2, window: Vector2, vertical: Vector2, stations: PackedFloat64Array) -> void:
@@ -1751,12 +1979,12 @@ func _draw_spans(plot: Rect2, window: Vector2, vertical: Vector2, stations: Pack
 		_drawn_hatches.append(rect)
 		var lines := hatch_segments(rect, HATCH_SPACING_PX)
 		for k in range(0, lines.size(), 2):
-			draw_line(lines[k], lines[k + 1], colour, 1.0, true)
+			draw_line(lines[k], lines[k + 1], _colour("axis"), 1.0)
 		_draw_span_label(plot, rect, font, font_size, colour, placed)
 
 
 ## The no-ground label of a span, only over the range it hatches (T-264): the whole label when the span is wide enough for it, else the
-## short one, else none (the legend still names the hatching). A label that would overlap one already placed is skipped. The label sits
+## short one, else none (the left column says there is no data). A label that would overlap one already placed is skipped. The label sits
 ## on a plate of the panel's background, so the hatching does not run through it.
 func _draw_span_label(_plot: Rect2, rect: Rect2, font: Font, font_size: int, colour: Color, placed: Array[Rect2]) -> void:
 	var text := span_label_text(rect.size.x, func(candidate: String) -> float:
@@ -1795,18 +2023,18 @@ func _draw_text(font: Font, baseline: Vector2, text: String, font_size: int, col
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, colour)
 
 
-## The step of the km ticks of the window, in km: the finest round step whose labels keep [constant LABEL_GAP_PX] between them,
+## The step of the km ticks of the window, in km: the finest round step whose labels keep [constant KM_LABEL_GAP_PX] between them,
 ## measured with the widest label the window's decimals give.
 func _km_step(window: Vector2, plot: Rect2) -> float:
 	var sample := "13." + "0".repeat(km_decimals(window.y - window.x))
-	var width := get_theme_default_font().get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_default_font_size()).x
-	return spaced_step(window.x / 1000.0, window.y / 1000.0, plot.size.x, width + LABEL_GAP_PX, [1.0, 2.0, 5.0])
+	var width := get_theme_default_font().get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, CoypuTokens.SIZE_NOTE).x
+	return spaced_step(window.x / 1000.0, window.y / 1000.0, plot.size.x, width + KM_LABEL_GAP_PX, [1.0, 2.0, 5.0])
 
 
 ## The step of the metre ticks, in metres: the finest of 1, 2, 2.5 or 5 times a power of ten whose labels are at least 1.2 label
 ## heights apart. At the 5 km window and 10x in a 150 px plot this gives 20 m or 25 m.
 func _metre_step(vertical: Vector2, plot: Rect2) -> float:
-	var line := get_theme_default_font().get_height(get_theme_default_font_size())
+	var line := get_theme_default_font().get_height(CoypuTokens.SIZE_NOTE)
 	return spaced_step(vertical.x, vertical.y, plot.size.y, line * METRE_LABEL_SPACING, [1.0, 2.0, 2.5, 5.0])
 
 
@@ -1822,34 +2050,21 @@ func _draw_grid(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 
 func _draw_axes(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 	var font := get_theme_default_font()
-	var font_size := get_theme_default_font_size()
-	var text_colour := _colour("rail")
-	# Each axis has the decimals its tick step needs; the km axis keeps the decimals of its window width as well.
+	var font_size := CoypuTokens.SIZE_NOTE
+	var text_colour := _colour("label")
+	# Each axis has the decimals its tick step needs.
 	var km_step := _km_step(window, plot)
-	var km_digits := maxi(km_decimals(window.y - window.x), tick_decimals(km_step))
-	# A km label is centred on its tick, so the spacing of the step keeps the labels apart. One that would reach the axis column or
-	# the readout column is left out (its grid line stays); none is moved, since a moved label could land on its neighbour.
-	var limit := size.x - READOUT_WIDTH_PX - READOUT_MARGIN_PX
+	var km_digits := tick_decimals(km_step)
+	# A km label is centred on its tick, so the spacing of the step keeps the labels apart. One that would leave the plot is left out
+	# (its grid line stays); none is moved, since a moved label could land on its neighbour. The left column names both axes' units.
 	for km: float in ticks_at(window.x / 1000.0, window.y / 1000.0, km_step):
 		var x := _x_of(km * 1000.0, plot, window)
 		var label := Fmt.number(km, km_digits)
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var left := x - width * 0.5
-		if left < plot.position.x or left + width > limit:
+		if left < plot.position.x or left + width > size.x:
 			continue
-		_draw_text(font, Vector2(left, plot.end.y + font_size + 4.0), label, font_size, text_colour)
-	# The units sit in the axis column, right-aligned like the tick labels: metres at the top, above every tick, and km on the
-	# km labels' row, left of the first label. They are placed first, so a metre label that would touch one is left out.
-	var line := font.get_height(font_size)
-	var ascent := font.get_ascent(font_size)
-	var metre_width := font.get_string_size("m", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var metre_base := Vector2(plot.position.x - metre_width - UNIT_GAP_PX, font_size + 2.0)
-	var km_width := font.get_string_size("km", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var km_base := Vector2(plot.position.x - km_width - UNIT_GAP_PX, plot.end.y + font_size + 4.0)
-	var unit_boxes: Array[Rect2] = [
-		Rect2(metre_base.x, metre_base.y - ascent, metre_width, line),
-		Rect2(km_base.x, km_base.y - ascent, km_width, line),
-	]
+		_draw_text(font, Vector2(left, plot.end.y + AXIS_TEXT_PX), label, font_size, text_colour)
 	var metre_step := _metre_step(vertical, plot)
 	var metre_digits := tick_decimals(metre_step)
 	for value: float in ticks_at(vertical.x, vertical.y, metre_step):
@@ -1857,14 +2072,8 @@ func _draw_axes(plot: Rect2, window: Vector2, vertical: Vector2) -> void:
 		var label := Fmt.number(value, metre_digits)
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		var baseline := Vector2(plot.position.x - width - UNIT_GAP_PX, y + font_size * 0.35)
-		var box := Rect2(baseline.x, baseline.y - ascent, width, line)
-		var clear := true
-		for unit: Rect2 in unit_boxes:
-			clear = clear and not unit.grow(LABEL_CLEAR_PX).intersects(box)
-		if clear:
+		if baseline.y - font.get_ascent(font_size) >= _plot_top() - ROW_GAP_PX and baseline.y <= plot.end.y:
 			_draw_text(font, baseline, label, font_size, text_colour)
-	_draw_text(font, metre_base, "m", font_size, text_colour)
-	_draw_text(font, km_base, "km", font_size, text_colour)
 
 
 
@@ -1877,6 +2086,7 @@ func enter_design(design_id: String) -> void:
 		return
 	_design_id = design_id
 	_bands = {}
+	_load_band_choice()
 	_editor.show_design("", {})
 	_editor.visible = true
 	_strip.visible = true
@@ -1894,6 +2104,7 @@ func leave_design() -> void:
 		return
 	_design_id = ""
 	_bands = {}
+	_load_band_choice()
 	_bands_generation += 1
 	_editor.clear()
 	_editor.visible = false
@@ -1988,13 +2199,24 @@ func refresh_bands() -> void:
 	_bands = envelope.result
 	_bands_applied += 1
 	_strip.set_bands(_bands)
+	_plan_row.set_rows(_bands.get("horizontal", []))
 	_strip.visible = true
 	_bands_menu.visible = true
+	_refresh_readout()
 	if not _design_id.is_empty():
 		_editor.show_design(subject, _bands)
 		_editor.note_applied()
 	_layout()
 	queue_redraw()
+
+
+## Forgets the bands of the alignment shown before, and a reply for them still on its way.
+func _clear_bands() -> void:
+	_bands_generation += 1
+	_bands = {}
+	_strip.set_bands({})
+	_strip.visible = false
+	_plan_row.set_rows([])
 
 
 ## The alignment whose bands are shown: the design edited, else the alignment shown.
@@ -2005,15 +2227,16 @@ func _bands_subject() -> String:
 func set_band_visible(key: StringName, on: bool) -> void:
 	_strip.set_band_visible(key, on)
 	_sync_band_menu()
-	_save_band_choice()
+	_save_band_choice(key)
 	_layout()
 
 
 func _build_edit() -> void:
 	_bands_menu = MenuButton.new()
 	_bands_menu.name = "Bands"
-	_bands_menu.text = tr("Bands")
+	_bands_menu.text = tr("Bands ▾")
 	_bands_menu.flat = false
+	_bands_menu.focus_mode = Control.FOCUS_ALL
 	_bands_menu.tooltip_text = tr("The bands shown under the profile")
 	_bands_menu.visible = false
 	var popup := _bands_menu.get_popup()
@@ -2073,21 +2296,22 @@ func _sync_band_menu() -> void:
 		popup.set_item_checked(popup.get_item_index(i), _strip.is_band_visible(keys[i]))
 
 
+## The saved choice of every band; one nobody has switched is shown while a design is edited, and the row
+## Plan always. The stations are not: the axis has them.
 func _load_band_choice() -> void:
 	var config := ConfigFile.new()
+	config.load(_settings_path)
 	var choice := {}
-	var loaded := config.load(_settings_path) == OK
 	for key: StringName in _strip.row_keys():
-		choice[key] = bool(config.get_value("bands", String(key), true)) if loaded else true
+		choice[key] = bool(config.get_value("bands", String(key), (is_editing() and key != &"stations") or key == BandsStrip.PLAN_ROW))
 	_strip.set_visibility(choice)
 	_sync_band_menu()
 
 
-func _save_band_choice() -> void:
+func _save_band_choice(key: StringName) -> void:
 	var config := ConfigFile.new()
 	config.load(_settings_path)
-	for key: StringName in _strip.row_keys():
-		config.set_value("bands", String(key), _strip.is_band_visible(key))
+	config.set_value("bands", String(key), _strip.is_band_visible(key))
 	config.save(_settings_path)
 
 
@@ -2098,7 +2322,7 @@ func _layout_edit() -> void:
 	_editor.size = size
 	var plot := plot_rect()
 	var h := strip_height()
-	_strip_scroll.visible = _strip.visible
+	_strip_scroll.visible = h > 0.0
 	_strip_scroll.position = Vector2(0.0, size.y - h)
 	_strip_scroll.size = Vector2(plot.end.x, h)
 	_strip.position = Vector2.ZERO
@@ -2111,6 +2335,7 @@ func _sync_edit_view() -> void:
 	if _strip == null or not _strip.visible:
 		return
 	var plot := plot_rect()
+	_plan_row.set_view(_window_bounds(), plot.position.x, plot.size.x)
 	_strip.set_view(_window_bounds(), plot.position.x, plot.size.x)
 	_editor.queue_redraw()
 

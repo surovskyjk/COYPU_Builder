@@ -25,7 +25,7 @@ offset file are linked with it: share the whole folder. When one of them changes
 
 ## The References window
 
-**References** in the **Import** group of the ribbon opens it. When there is no room for the button, it is in the
+**References** on the **Project** tab opens it. When there is no room for the button, it is in the
 **More** menu. The **Data sources** window, the menu of a source in the Layers panel and the source's card in the
 Inspector lead there too.
 
@@ -88,7 +88,7 @@ path of a folder on your computer.
 ## Packing a project
 
 **Pack project…** writes a copy of the project with its linked files, to send or to archive. It is in the
-**File** group or its **More** menu, and in the References window. Your own project is not changed.
+**Project** tab, beside **Save**, and in the References window. Your own project is not changed.
 
 - **One ZIP file** — the project and its files in one file. The receiver unpacks it and opens the project.
 - **A folder** — the same in a new or empty folder.

@@ -12,14 +12,14 @@ Runs come from two places:
   ([chapter 3](03-projects-and-alignments.md#opening-a-coypu-run-coypu));
 - **Compute runs** computes them in Builder, with the same engines ([below](#computing-runs)).
 
-Until the project has a run, the **Timeline** tab says *Compute runs on the Animate tab, or open a COYPU run, to play
+Until the project has a run, the **Ride** tab under the 3D view says *Compute runs on the Run tab, or open a COYPU run, to play
 a train here*.
 
 ## Which run is played
 
 A COYPU project can hold several runs; the **Inspector** shows their number under **Contents** (for example
 *1 alignment · 2 runs · 0 sources*). The window starts with the first run. To play another one, choose it in the
-run picker, at the left of the scrub row in the **Timeline** tab ([below](#runs-grouped-by-vehicle)).
+run picker: click the train in the status bar, or the last button of the row in the **Ride** tab ([below](#runs-grouped-by-vehicle)).
 
 Every vehicle of the COYPU project becomes a train of the project, named as COYPU named it, whether COYPU
 saved a run for it or not. The train is drawn from Builder's built-in vehicle catalogue when the name matches
@@ -27,7 +27,7 @@ one of its vehicles: *DMU BR 650 (CD 840)*, *Generic BEMU*, *Generic low-floor t
 (an electric unit, a locomotive with coaches, a freight train, trams, a trolleybus, a bus and a service car).
 Any other vehicle is drawn as a generic consist of its length. The engines always run a vehicle with the driving
 data COYPU stored for it, so the drawing does not change its runs (see also
-[Troubleshooting](10-troubleshooting.md#the-timeline-stays-empty-after-open-run)).
+[Troubleshooting](10-troubleshooting.md#the-ride-tab-stays-empty-after-open-run)).
 
 ### How the vehicles look
 
@@ -47,7 +47,7 @@ width and height come from the catalogue, so a body never takes more room than t
 drawn in full detail within 30 m of the camera, more simply within 150 m and as a plain shape beyond. The VR look
 starts with the second step.
 
-**Livery**, in the **Runs** group of the **Animate** tab, paints the train you see in one of six patterns: **Band**,
+**Livery ▾** on the **Run** tab paints the train you see in one of six patterns: **Band**,
 **Sweep**, **Halves**, **Ribbon**, **Lined** or **Slats**. The pattern keeps the vehicle's own colour, and **Usual for
 the vehicle** brings back the one Builder chose. The choice is saved with the vehicle in the project, and **Undo**
 takes it back.
@@ -60,8 +60,8 @@ with Compute runs*. A project that saved only part of a run is refused, because 
 
 ## Computing runs
 
-Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** in
-the **Runs** group of the ribbon's **Animate** tab (in the Sandbox style it reads **Compute**).
+Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** on
+the ribbon's **Run** tab (in the Sandbox style it reads **Compute**).
 
 1. Select an alignment in the **Layers** panel. A project with one alignment needs no selection.
 2. Click **Compute runs**. The **Compute runs** dialog opens with the alignment's name and what to compute:
@@ -123,7 +123,7 @@ bit.*
 
 ### Computed and stale runs in the run picker
 
-The run picker at the left of the scrub row lists the computed runs after the imported ones, each with a mark
+The run picker lists the computed runs after the imported ones, each with a mark
 after its name:
 
 - **computed**: the engines computed this run from the project as it is now;
@@ -164,21 +164,21 @@ bands draws the permissible speeds the engines computed for the design, in km/h:
 - the design's line speed as a dashed line, labelled for example *Line speed 120 km/h*;
 - the number at the top left is the top of the band's speed axis, which starts at 0.
 
-The tier list above the profile (**All tiers**, **Tier I150**, …) shows one tier or all of them. Point at the
+The tier list in the row of the tabs (**All tiers**, **Tier I150**, …) shows one tier or all of them. Point at the
 band to read the station and the speed of the nearest line. The band follows the shared station cursor too,
 and reads each tier's speed there.
 
 When the design has no computed speeds, the band says *No speeds computed for this design.* and offers
-**Compute speeds** right of it, which computes the design as **Compute runs** does. After an edit, an undo or
+**Compute speeds**, which computes the design as **Compute runs** does. After an edit, an undo or
 a redo, the lines turn faint and the band says *Stale: compute again*, with **Compute speeds** beside it; an
-undo back to the computed state makes them current again. Hide the band from the **Bands** menu like any
+undo back to the computed state makes them current again. Hide the band from the **Bands ▾** menu like any
 other band.
 
-## The Timeline tab
+## The Ride tab
 
-![The Timeline tab: transport buttons, the rate list showing 1×, the loop button, the readout 3:05.3 / 19:19.1, km 3.082, 104.7 km/h, and below it the scrub row with the speed curve and the stop markers; a tooltip names the stop Neratovice, km 0.376, dwell 30 s](../img/05-timeline.png)
+![The Ride tab: the tabs, the transport buttons, the readout km, v and t, the playback rate and the button for the train, and below them the strip with the curves, the speed, the stops as rings with their names and the cursor at the train](../img/05-timeline.png)
 
-The upper row, from left to right (the buttons show icons; their tooltips name them):
+The row beside the tabs, from left to right (the buttons show icons; their tooltips name them):
 
 | Button (tooltip) | Key | Action |
 |---|---|---|
@@ -187,12 +187,9 @@ The upper row, from left to right (the buttons show icons; their tooltips name t
 | **Play (Space)** / **Pause (Space)** | **Space** | Play or pause. |
 | **Next stop (Ctrl+Right)** | **Ctrl+Right** | Go to the arrival at the next stop. |
 | **To end (End)** | **End** | Go to the end of the run. |
+| readout | — | *km*: the station of the leading vehicle. *v*: its speed in km/h. *t*: the time since the start, and the time of the whole run where there is room. |
 | rate list, **Playback rate ([ and ] step through them)** | **[** slower, **]** faster | Choose the playback rate. |
-| **Loop the run** | — | Start the run again from the beginning when it ends. |
-
-Then the readout: the time of the run and its total length (*minutes:seconds.tenths*, or
-*hours:minutes:seconds* from one hour), the station of the leading vehicle (*km 3.082*) and its speed
-(*104.7 km/h*). When the window is wide enough, the name of the run follows.
+| **Train, loop and level crossings** | — | Opens the choice of the train with its **Filter**, **Loop the run**, which starts the run again when it ends, and **Level crossings close for the train**, which is there while the run meets a crossing. |
 
 The playback rates are **0.25×**, **0.5×**, **1×**, **2×**, **4×**, **8×** and **16×**. At **1×** the run takes
 as long as the real journey.
@@ -209,26 +206,27 @@ On a Czech keyboard, **[** and **]** are typed with **AltGr+F** and **AltGr+G**;
 The keys do not work while a text field has the focus, while a dialog or a menu is open, or while a project is
 being opened or saved. Click into the 3D view first if a field has the focus.
 
-### The scrub row
+### The strip along the line
 
-The lower row is the time axis of the whole run:
+Under the row is the line the run goes over, from its lowest chainage on the left to its highest on the right:
 
-- the faint curve is the speed of the train over time;
-- each stop is an orange tick at the arrival and a shaded span until the departure. Hold the pointer over it
-  to see the stop's name, its station and its dwell time, for example *Neratovice — km 0.376, dwell 30 s*;
-- the blue line is the current time (the playhead).
+- the black line is the curvature. It is on the zero line on straight track, above it in right curves and below it in left ones;
+- each ring is a stop, with its name at the bottom where there is room for it. Hold the pointer over it to see its name, its
+  station and its dwell time, for example *Neratovice — km 0.376, dwell 30 s*;
+- the blue curve is the speed of the train there. It comes down to zero at each stop;
+- the blue upright line with a handle is the train.
 
-Hold the pointer anywhere else over the row to see the time and the station at that point, for example
+Hold the pointer anywhere else over the strip to see the time and the station at that point, for example
 *10:00.0 · km 9.690*.
 
-To move in time:
+To move the train:
 
-1. Click a point of the row to jump to that time.
-2. Or drag along the row. While you drag, a playing run pauses; when you release the mouse button, it plays on.
+1. Click a place on the strip. The run jumps to the time the train first gets there.
+2. Or drag along the strip. While you drag, a playing run pauses; when you release the mouse button, it plays on.
 
 ### At the end of the run
 
-At the end the clock stops. **Play** then starts the run again from the beginning. With the loop button on,
+At the end the clock stops. **Play** then starts the run again from the beginning. With **Loop the run** on,
 the run starts again by itself.
 
 ## Several trains at once
@@ -238,7 +236,7 @@ It is part of the project: every change of it is one undo step, and it is saved 
 computes nothing. Each of its **services** is one of the project's runs, computed or imported, that starts
 at a time you give and may repeat.
 
-![Two trams stand at the platforms of a stop in opposite directions, with the plan named in the picker of the Timeline tab](../img/05-several-trains.png)
+![Two trams stand at the platforms of a stop in opposite directions, with the plan named under the 3D view](../img/05-several-trains.png)
 
 1. Compute or import the runs, one for each direction. On a double track, compute the reverse run on the
    second track ([Computing runs](#computing-runs)).
@@ -292,7 +290,7 @@ is and what the track does there.
 
 ## Following the run in the Profile tab
 
-The **Profile** tab beside **Timeline** shows the ground and the rail level around the train, with a cursor at
+The **Profile** tab beside **Ride** shows the ground and the rail level around the train, with a cursor at
 the leading vehicle that moves with the playback. Click into the profile to move the run to the moment when
 the train first reaches the station you clicked. See [chapter 6](06-terrain-and-imagery.md#the-profile-tab).
 

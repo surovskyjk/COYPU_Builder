@@ -189,7 +189,7 @@ func _build() -> void:
 	var other_row := HBoxContainer.new()
 	other_row.name = "OtherRow"
 	var other_label := Label.new()
-	other_label.text = tr("Tolerance (mm)")
+	other_label.text = tr("Tolerance [mm]")
 	other_label.custom_minimum_size.x = 160.0
 	other_row.add_child(other_label)
 	_other = SpinBox.new()

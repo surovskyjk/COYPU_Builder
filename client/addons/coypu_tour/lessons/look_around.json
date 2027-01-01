@@ -42,7 +42,7 @@
     {
       "id": "play",
       "title": "Start the train",
-      "text": "Press the play button under the view, or the space bar. The curve beside it is the train's speed, and the orange marks are its stops.",
+      "text": "Press the play button under the view, or the space bar. Under it is the line: the blue curve is the train's speed, and the rings are its stops.",
       "targets": ["timeline.play", "tab.timeline"],
       "until": "train.runs",
       "show_me": "play_train"
@@ -50,7 +50,7 @@
     {
       "id": "cab",
       "title": "Ride in the cab",
-      "text": "Press [Cab]. You see the line as the driver does.",
+      "text": "Press [Cab|ribbon command]. You see the line as the driver does.",
       "targets": ["command:view.camera_cab"],
       "until": "camera.cab",
       "show_me": "command:view.camera_cab"
@@ -66,7 +66,7 @@
     {
       "id": "look",
       "title": "Choose a look",
-      "text": "Open the menu beside the cameras, on the tab [Home], and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast.",
+      "text": "Open the menu beside the cameras and choose [Presentation] under [Look]. It adds the sky, the sun and real surfaces. For work go back to [Engineering], which is plain and fast.",
       "targets": ["command:view.mode"],
       "until": "look.changed",
       "show_me": "presentation_look"

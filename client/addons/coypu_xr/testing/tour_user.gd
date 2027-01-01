@@ -127,6 +127,17 @@ func follow_hint(button_name: String) -> bool:
 	return false
 
 
+## Coroutine. Follows the hint to the place at `station_m`, turning the list of the places until it shows.
+func follow_to_place(station_m: float) -> bool:
+	for turn in 8:
+		var wanted := rig.panel().ui().place_button(station_m)
+		if wanted.is_empty() or not await follow_hint(wanted):
+			return false
+		if not wanted in ["PlacesNext", "PlacesBack"]:
+			return true
+	return false
+
+
 ## Coroutine. Presses `button_name` on the panel, wherever the panel is.
 func press_panel(button_name: String) -> bool:
 	if not rig.panel().visible:

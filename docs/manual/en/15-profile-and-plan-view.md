@@ -46,13 +46,13 @@ also be typed in the Inspector.
 
 ## The bands
 
-The bands under the profile share its stations: a station is at the same place in the profile and in every
-band. From the top:
+The bands share the stations of the profile: a station is at the same place in the profile and in every
+band. Plan is above the profile, the others under it, each with its name and unit in the left column:
 
 | Band | Shows |
 |---|---|
 | Stations | A label every 100 m, with the kilometres marked |
-| Horizontal | The curvature diagram: straights on the axis, left curves above it, right curves below, with R and A |
+| Plan | The curvature diagram above the profile: straights on the line, right curves above it, left curves below, with R |
 | Gradients | Each grade in per mille with its length, and the radius of each vertical curve |
 | Cant | The cant diagram, with the cant in millimetres where it is constant |
 | Heights | The design height at each tick, and the ground height under it, or a dash where there is no terrain |
@@ -60,20 +60,21 @@ band. From the top:
 | Structures | Each bridge, tunnel, culvert and wall as a bar over its range, with its kind (see [Structures](19-structures.md)) |
 | Speeds | The permissible speed of each cant design tier and the line speed (see [The Speeds band in the profile](05-kinematic-playback.md#the-speeds-band-in-the-profile)) |
 
-Press **Bands** above the profile to show or hide each band. The choice is kept for the next session. When
+Press **Bands ▾** in the row of the tabs to show or hide each band. The choice is kept for the next session. Until
+you choose, edit mode shows all of them but the stations, and the profile otherwise only Plan. When
 labels would overlap, the less important ones are left out first: a 100 m label before a 500 m label, and
 that before a kilometre. Zoom the profile in to see them all. The text never gets smaller than the rest of
 the application's text.
 
 ## The plan view
 
-Press **Plan view** on the ribbon's **Construct** tab. The 3D view becomes a drawing of the plan, seen from
+Press **Plan view** on the ribbon's **Track and junctions** tab. The 3D view becomes a drawing of the plan, seen from
 straight above:
 
 - North is up. The **↺** and **↻** buttons under the north arrow turn the drawing a quarter turn at a time,
   and **N** puts north up again. The drawing cannot be turned by other angles.
 - Drag with the middle mouse button, or hold **Space** and drag with the left button, to move the drawing.
-  In the plan view Space does not start or stop the run; use the play button of the timeline.
+  In the plan view Space does not start or stop the run; use the play button of the **Ride** tab.
 - The mouse wheel zooms in and out about the point under the pointer.
 - The track is drawn as its centre line with the outline of its formation. Ticks mark every 100 m, or every
   500 m or kilometre when zoomed out, and the stations are labelled every 500 m or every kilometre.
@@ -82,7 +83,7 @@ straight above:
 
 In edit mode the PI handles of [chapter 12](12-editing-an-alignment.md) work in the plan view as they do in
 3D: a drag there sends the same edit. To go back to 3D, choose another camera: **Orbit**, **Wayside** or
-**Cab** on the **Home** tab. The selection and the station cursor are kept.
+**Cab** over the view. The selection and the station cursor are kept.
 
 ## The shared cursor
 

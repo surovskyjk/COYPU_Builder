@@ -7,9 +7,8 @@ const _MARKS: Array[Color] = [
 	GhostLine.GHOST_COLOUR, GhostLine.WARNING_COLOUR, DrawDesignTool.LINE_COLOUR, DrawDesignTool.POINT_COLOUR, PiHandles.INNER_COLOUR,
 	PiHandles.END_COLOUR, PiHandles.SELECTED_COLOUR, PiHandles.TANGENT_COLOUR, PiHandles.TICK_COLOUR, PiHandles.LOCKED_COLOUR,
 	JunctionLayer.WARNING_COLOUR, JunctionLayer.SELECTED_COLOUR, MeasureGhost.LINE_COLOUR, MeasureGhost.NEXT_COLOUR,
-	CrossingMarks.RING_COLOUR, CrossingMarks.TAKEN_COLOUR, CrossingMarks.HOVER_COLOUR, ObjectPin.COLOUR, LabelLayer.LEADER_COLOUR,
+	CrossingMarks.RING_COLOUR, CrossingMarks.TAKEN_COLOUR, CrossingMarks.HOVER_COLOUR, ObjectPin.COLOUR,
 ]
-const _TEXTS: Array[Color] = [LabelLayer.TEXT_COLOUR, LabelLayer.DETAIL_COLOUR]
 
 var _shell: UiShell
 
@@ -272,7 +271,7 @@ func test_the_ribbon_and_the_settings_keep_the_grid_switch() -> void:
 	add_child(ribbon)
 	ribbon.build(Ribbon.default_commands())
 	var menu := ribbon.view_mode_popup()
-	var index := menu.item_count - 1
+	var index := menu.item_count - 2  # the source boundaries come after it (T-347)
 	assert_str(menu.get_item_text(index)).is_equal("Show ground grid")
 	assert_bool(menu.is_item_checked(index)).is_true()
 	var chosen := []
@@ -297,8 +296,7 @@ func test_every_mark_and_text_reads_on_every_colour_of_both_gradients() -> void:
 	for background: Color in BackgroundGradient.DARK + BackgroundGradient.LIGHT:
 		for mark in _MARKS:
 			assert_float(BackgroundGradient.contrast(mark, background)).append_failure_message("%s on %s" % [mark, background]).is_greater_equal(3.0)
-		for text in _TEXTS:
-			assert_float(BackgroundGradient.contrast(text, background)).append_failure_message("%s on %s" % [text, background]).is_greater_equal(4.5)
+		assert_float(BackgroundGradient.contrast(LabelArt.CASING, background)).append_failure_message("the labels' leaders on %s" % background).is_greater_equal(3.0)
 
 
 func test_the_gradient_follows_the_style_and_is_lighter_in_the_light_one() -> void:
