@@ -34,13 +34,14 @@ func _backend_with_fake_socket(token: String) -> Node:
 
 
 func test_the_handshake_sends_the_app_role_in_its_hello() -> void:
+	var kept := [Fmt._offsets_since.duplicate(), Fmt._offsets_minutes.duplicate()]
 	var backend := _backend_with_fake_socket("token-value")
 	var socket: FakeSocket = backend._client
 	socket.answer = func(id: String) -> void:
 		var reply := IpcEnvelope.new()
 		reply.id = id
 		reply.type = "res"
-		reply.result = {"server_version": "0.0.0", "protocol_version": 2}
+		reply.result = {"server_version": "0.0.0", "protocol_version": 2, "utc_offsets": [[0, 60], [1000, 120]]}
 		reply.blobs = {}
 		backend._on_envelope_received(reply)
 
@@ -53,6 +54,11 @@ func test_the_handshake_sends_the_app_role_in_its_hello() -> void:
 	assert_str(params.get("token")).is_equal("token-value")
 	assert_str(params.get("client")).is_equal("coypu-builder-client")
 	assert_bool(params.has("join")).is_false()
+	# the local time by date comes with the reply (T-400)
+	assert_array(Array(Fmt._offsets_since)).is_equal([0, 1000])
+	assert_array(Array(Fmt._offsets_minutes)).is_equal([60, 120])
+	Fmt._offsets_since = kept[0]
+	Fmt._offsets_minutes = kept[1]
 	backend.free()
 
 

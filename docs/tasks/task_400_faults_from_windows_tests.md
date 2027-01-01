@@ -1,0 +1,80 @@
+# T-400: Faults from the Windows tests
+
+**Milestone:** P4.M4. **Depends on:** nothing. **ADRs:** 0003, 0019. **Beside it:** the redesign (T-345 to T-363) and the repairs of T-384 change
+other parts of `fmt.gd` and `backend.gd`, so the edits there stay small. The fonts of part C come with T-345 and T-350.
+
+## Context
+
+Jakub ran the tests on Windows 11 on 2027-01-01 and reported faults that are on master too:
+
+- **F700.** `Fmt.local_time` uses today's offset from UTC for every date. In winter the sun time `2026-06-21T13:00:00Z` reads 14:00 instead
+  of 15:00 in Prague.
+- **F701.** `test_network_guard`, "the guard is lifted for a network test and put back", fails on every run with `pytest -n`.
+- **F702.** Godot 4.7.2 crashed in two first imports of the client, at `IBMPlexSans-Italic.ttf`.
+- **F703.** The preview of a catenary runs at 16.5 updates a second on the laptop, 54.5 on GitHub's Windows computer. 30 are asked for.
+
+## Preconditions
+
+`Fmt.local_time` (T-182), the network guard (T-242 A), `test_systems_live.gd` (T-198).
+
+## Deliverables
+
+- A: `backend/packages/server/src/coypu_server/local_offsets.py` (new), `handlers.py`, `backend/packages/protocol/src/coypu_protocol/messages.py`,
+  `docs/protocol/ipc.md` (generated), `client/addons/coypu_core/core/fmt.gd`, `core/backend.gd`; tests `backend/tests/test_local_offsets.py` (new),
+  `client/tests/unit/test_fmt.gd`, `test_backend_hello.gd`
+- B: `backend/tests/network_guard.py`, `test_network_guard.py`
+- C: `client/project.godot`, `client/tests/unit/test_import_threads.gd` (new)
+- D: `client/tests/integration/test_systems_live.gd`
+
+## Contract
+
+1. **A, local time.** A UTC time is shown with the offset that the computer's zone has at that time, not today.
+   - Godot knows only today's offset. So `session.hello` with the role `app` answers `utc_offsets`: the changes of the computer's offset from 1990
+     to 2070, oldest first, each `[unix second it holds from, minutes east of UTC]`. Every other hello gets an empty list.
+   - `Fmt.set_utc_offsets(pairs)` takes them. `Fmt.local_time(iso, bias_minutes)` keeps its signature.
+   - Today's offset is used, as before, until the hello has come, and when the list does not give today's offset for now: then the zone was
+     changed while the app runs.
+   - Before 1990 and after 2070 the first and the last offset hold.
+2. **B, the guard.** A guard installed in a process that inherited a guarded environment puts back the proxies from before the first guard. The
+   first guard leaves them in `COYPU_TEST_PROXIES_BEFORE_GUARD`.
+3. **C, the import.** The engine imports files one after another: `editor/import/use_multiple_threads=false`.
+4. **D, the preview.** The cause is measured, not guessed. The live test prints what a slow rate consists of: the time of a frame, and the median
+   time of a snap's and of a preview's reply.
+
+## Invariants
+
+No dependency is added. No limit or test is loosened. The protocol version stays: the field has a default. No user-visible text changes.
+
+## Acceptance criteria
+
+- With Prague's offsets, June reads two hours ahead of UTC and December one, whether today is in summer or winter.
+- `test_network_guard.py` passes with and without `-n`.
+- The client's first import makes the same files as before.
+- `test_systems_live.gd` prints the new line.
+
+## Out of scope
+
+A faster preview, before the laptop's figures are known. `test_drainage` and the small points of the same report, which other threads have.
+
+## Verification
+
+From `backend/`: `uv run pytest tests/test_local_offsets.py tests/test_network_guard.py`, the same with
+`uv run --with pytest-xdist pytest -n 2`, the tests of the protocol, `uv run python ../tools/run_client_tests.py -a <suite>` for the suites above,
+and the gates of `ci.yml`.
+
+## Report back
+
+What was measured for C and D, and what Jakub should run on Windows.
+
+## As built
+
+- **C.** It is a fault of Godot, [issue 111039](https://github.com/godotengine/godot/issues/111039), seen there with 4.7.2 on Windows too:
+  files imported at the same time look up the defaults of their class without a lock. The setting can go once Builder uses a Godot that has
+  the repair, expected in 4.8.
+  - Reproduced on Linux with only the three fonts: 1 of 421 first imports ended in a segmentation fault, and its last line was
+    `IBMPlexSans-Italic.ttf`, as on the laptop. With one thread none of 301 did, which alone proves little at that rate; that only one file is
+    imported at a time does.
+  - The client's whole first import takes 16.7 s with one thread and 17.0 s with several, on 4 processors.
+- **D.** Not slow here: 55 to 63 updates a second on Linux. One preview takes the backend about 4 ms and a snap about 2 ms, and neither reads a
+  file. The rest is waiting for the client's next frame, which a run without a window draws every 6.9 ms. With frames of 15.6 ms, Windows'
+  coarse timer, the rate here fell to 46, so the timer alone does not explain 16.5.

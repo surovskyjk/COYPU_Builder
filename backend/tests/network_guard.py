@@ -10,6 +10,9 @@ could fetch real data. The conftest installs this guard for the whole session un
   `sock_connect` refuse a host that is not loopback with `NetworkBlocked`, an `OSError` that names the marker.
 
 `getaddrinfo` also lets through no host and the unspecified addresses, which a server binds to.
+
+A process started under the guard, such as a worker of `pytest -n`, inherits the blocked proxies. So the guard
+leaves the values it replaced in `SAVED_VARIABLE`, and the guard of such a process puts those back (T-400).
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from __future__ import annotations
 import asyncio.proactor_events
 import asyncio.selector_events
 import ipaddress
+import json
 import os
 import socket
 from contextlib import contextmanager
@@ -25,6 +29,7 @@ from typing import Final
 BLOCKED_PROXY: Final = "http://127.0.0.1:9"
 PROXY_VARIABLES: Final = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
 NO_PROXY_VARIABLES: Final = ("NO_PROXY", "no_proxy")
+SAVED_VARIABLE: Final = "COYPU_TEST_PROXIES_BEFORE_GUARD"
 LOOPBACK_HOSTS: Final = ("localhost", "127.0.0.1", "::1")
 _UNSPECIFIED: Final = ("", "0.0.0.0", "::")
 _LOOPS: Final = (asyncio.proactor_events.BaseProactorEventLoop, asyncio.selector_events.BaseSelectorEventLoop)
@@ -81,7 +86,13 @@ class NetworkGuard:
     def install(self) -> None:
         if self.active:
             return
-        self._saved_env = {name: os.environ.get(name) for name in (*PROXY_VARIABLES, *NO_PROXY_VARIABLES)}
+        inherited = os.environ.get(SAVED_VARIABLE)
+        if inherited is None:
+            names = (*PROXY_VARIABLES, *NO_PROXY_VARIABLES)
+            self._saved_env = {name: os.environ.get(name) for name in names}
+            os.environ[SAVED_VARIABLE] = json.dumps(self._saved_env)
+        else:
+            self._saved_env = json.loads(inherited)
         os.environ.update(proxy_environment())
         getaddrinfo = socket.getaddrinfo
         connect = socket.socket.connect
@@ -127,6 +138,7 @@ class NetworkGuard:
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
+        os.environ.pop(SAVED_VARIABLE, None)
         self.active = False
 
     @contextmanager

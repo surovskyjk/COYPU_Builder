@@ -136,8 +136,18 @@ func after_test() -> void:
 
 ## Every request of the systems editor, recorded, then sent as the editor sends it.
 func _record(method: String, params: Dictionary) -> IpcEnvelope:
-	_sent.append({"method": method, "params": params.duplicate(true)})
-	return await Backend.request(method, params)
+	var call := {"method": method, "params": params.duplicate(true)}
+	_sent.append(call)
+	var started := Time.get_ticks_usec()
+	var envelope := await Backend.request(method, params)
+	call["ms"] = (Time.get_ticks_usec() - started) / 1000.0
+	return envelope
+
+
+## The median time from sending a request of `method` to its reply, in milliseconds (T-400).
+func _median_reply_ms(method: String) -> float:
+	return TimingBudget.median(_sent_methods(method).filter(func(call: Dictionary) -> bool: return call.has("ms")).map(
+		func(call: Dictionary) -> float: return call["ms"]))
 
 
 func _sent_methods(method: String) -> Array:
@@ -415,6 +425,9 @@ func test_a_catenary_range_picked_with_two_clicks_is_ghosted_committed_followed_
 	var rate := float(_editor.ghost().updates() - updates) / seconds
 	print("T-198 live: catenary ghost %.1f updates/s over %.2f s, %d pointer moves, %d previews sent" % [
 		rate, seconds, step, _editor.ghost().rule_loop().previews_sent()])
+	# What a slow rate comes from (T-400): frames that come late, or replies that do.
+	print("T-400 live: a frame took %.1f ms, a snap's reply %.1f ms, a preview's %.1f ms" % [
+		1000.0 * seconds / step, _median_reply_ms("object.preview"), _median_reply_ms("generator.preview")])
 	assert_float(rate).is_greater_equal(TimingBudget.min_rate(self, _GHOST_RATE_MIN))
 	assert_int(_editor.ghost().rule_loop().max_in_flight()).is_equal(1)
 	assert_int(_editor.ghost().snap_loop().max_in_flight()).is_equal(1)

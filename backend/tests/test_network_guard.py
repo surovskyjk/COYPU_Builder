@@ -14,7 +14,14 @@ import sys
 
 import pytest
 
-from network_guard import BLOCKED_PROXY, NO_PROXY_VARIABLES, PROXY_VARIABLES, NetworkBlocked, is_loopback
+from network_guard import (
+    BLOCKED_PROXY,
+    NO_PROXY_VARIABLES,
+    PROXY_VARIABLES,
+    NetworkBlocked,
+    NetworkGuard,
+    is_loopback,
+)
 
 TEST_NET = "192.0.2.1"
 PUBLIC_HOST = "example.com"
@@ -122,3 +129,24 @@ def test_the_guard_is_lifted_for_a_network_test_and_put_back(network_guard):
     with pytest.raises(NetworkBlocked):
         socket.getaddrinfo(PUBLIC_HOST, 443)
     assert os.environ["HTTPS_PROXY"] == BLOCKED_PROXY
+
+
+def test_a_guard_under_a_guard_puts_back_what_was_there_before_the_first(network_guard):
+    """A worker of `pytest -n` inherits the environment of a process whose guard is on (T-400)."""
+    with network_guard.lifted(), pytest.MonkeyPatch.context() as patch:
+        patch.setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
+        patch.delenv("HTTP_PROXY", raising=False)
+        first, worker = NetworkGuard(), NetworkGuard()
+        first.install()
+        try:
+            worker.install()
+            try:
+                for _ in range(2):
+                    with worker.lifted():
+                        assert os.environ["HTTPS_PROXY"] == "http://127.0.0.1:3128"
+                        assert "HTTP_PROXY" not in os.environ
+                    assert os.environ["HTTPS_PROXY"] == BLOCKED_PROXY
+            finally:
+                worker.remove()
+        finally:
+            first.remove()

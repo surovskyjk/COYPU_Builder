@@ -124,6 +124,9 @@ class SessionHelloResult(msgspec.Struct, frozen=True):
     server_version: str
     joined: bool = False  # true when this connection shares the app's session
     scope: str = "full"
+    # Only with the role "app": the computer's local time by date (T-400), as the changes of its offset,
+    # oldest first, each (unix second it holds from, minutes east of UTC).
+    utc_offsets: tuple[tuple[int, int], ...] = ()
 
 
 class SessionEndedEvent(msgspec.Struct, frozen=True):
