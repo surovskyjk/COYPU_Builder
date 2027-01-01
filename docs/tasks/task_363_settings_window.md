@@ -31,8 +31,9 @@ opens at the page somebody asks for and says where its choices are kept.
 - **VR** has a page of its own. The approved picture had no place for its choices.
 - The **Date for rules** stands on the page Diagnostics limits: both concern limits. Its heading says that it belongs to the project.
 - The page is called **Named folders** ("Pojmenované složky"), as the folders are called elsewhere in the app and in the manual.
-- The window is **not exclusive**: an exclusive window makes the engine drop the close request of the main window. The shortcuts still
-  wait while it is open, and another project closes it.
+- The window is **not exclusive**: an exclusive window makes the engine drop the close request of the main window. Instead
+  `OutsidePress.guard(window)` takes the input of the main window while Settings is open. A press outside closes Settings, keeps what was
+  typed and goes no further. A prompt that blocks the main window, and another project, close it too.
 
 ## Added after the tests on Windows (2027-01-01)
 

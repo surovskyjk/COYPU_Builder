@@ -149,9 +149,64 @@ func test_tab_goes_from_the_list_into_the_page() -> void:
 	assert_bool(dialog.look_rows().is_ancestor_of(dialog.gui_get_focus_owner())).is_true()
 
 
-## An exclusive window would swallow the close button of the main window.
-func test_the_main_window_can_be_closed_and_another_project_closes_the_settings() -> void:
-	var dialog := (await _make_shell()).settings_dialog()
+## An exclusive window would block the close button of the main window (T-363).
+func test_a_press_outside_closes_the_settings_and_keeps_what_was_typed() -> void:
+	var size_was := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	var shell := await _make_shell()
+	var dialog := shell.settings_dialog()
 	assert_bool(dialog.exclusive).is_false()
-	EventBus.project_changed.emit()
+	dialog.reveal(dialog.overpass_field())
+	dialog.overpass_field().grab_focus()
+	dialog.overpass_field().text = "https://example.org/api/interpreter"
+	shell.open_settings()
+	assert_str(dialog.overpass_field().text).append_failure_message("a second opening read the field again").contains("example.org")
+	var reached := [false]
+	var behind := Button.new()
+	shell.add_child(behind)
+	behind.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	behind.button_down.connect(func() -> void: reached[0] = true)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(2.0, 2.0)
+	press.global_position = press.position
+	get_tree().root.push_input(press)
+	await _settle()
 	assert_bool(dialog.visible).is_false()
+	assert_bool(reached[0]).append_failure_message("the press that closes the window went on to what is behind it").is_false()
+	assert_str(shell.settings().overpass_endpoint()).is_equal("https://example.org/api/interpreter")
+	assert_object(get_tree().root.find_child("OutsidePress", false, false)).is_null()
+	get_window().size = size_was
+
+
+func test_a_key_outside_does_nothing_and_escape_closes() -> void:
+	var dialog := (await _make_shell()).settings_dialog()
+	for code: Key in [KEY_DELETE, KEY_ESCAPE]:
+		assert_bool(dialog.visible).is_true()
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = true
+		(get_tree().root.find_child("OutsidePress", false, false) as OutsidePress)._input(key)
+		assert_bool(get_tree().root.is_input_handled()).is_true()
+	assert_bool(dialog.visible).is_false()
+
+
+func test_a_prompt_that_blocks_the_window_closes_the_settings() -> void:
+	var shell := await _make_shell()
+	var prompt := ConfirmationDialog.new()
+	shell.add_child(prompt)
+	prompt.popup_centered()
+	await _settle()
+	assert_bool(shell.settings_dialog().visible).is_false()
+	assert_bool(prompt.visible).is_true()
+	prompt.hide()
+
+
+func test_another_project_closes_the_settings_and_the_same_one_does_not() -> void:
+	var shell := await _make_shell()
+	EventBus.project_changed.emit()
+	assert_bool(shell.settings_dialog().visible).is_true()
+	shell._settings_project = "another"
+	EventBus.project_changed.emit()
+	assert_bool(shell.settings_dialog().visible).is_false()

@@ -243,6 +243,7 @@ var _gltf_export_dialog: GltfExportDialog
 var _setting_out_dialog: SettingOutExportDialog
 var _ifc_import: IfcAlignmentImport
 var _settings_dialog: SettingsDialog
+var _settings_project := ""  # the project the settings were opened in
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
 var _save_notice: SaveNotice
 var _start_page: StartPage  # the card shown while no project is open (T-306)
@@ -570,7 +571,8 @@ func _on_dialog_visibility_changed(dialog: Window) -> void:
 
 ## A project opened (T-162): the view takes the focus, whatever had it before.
 func _on_project_opened_focus() -> void:
-	_settings_dialog.hide()  # its sun and its date for rules are the other project's
+	if Session.project_id() != _settings_project:
+		_settings_dialog.hide()  # its sun and its date for rules are the other project's
 	_focus_view()
 
 
@@ -1408,12 +1410,15 @@ func _floating_opacity() -> float:
 
 
 func open_settings() -> void:
+	if _settings_dialog.visible:  # what is being typed there stays
+		_settings_dialog.grab_focus()
+		return
+	_settings_project = Session.project_id()
 	_show_look(_settings_dialog.look_rows())
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.show_overpass(_settings.overpass_endpoint())
 	_settings_dialog.popup_centered()
-	_settings_dialog.grab_focus()  # it may be open already, behind a click in the main window
 
 
 ## Dialogs by the name the capture scenarios use. `offset` moves the opened window (capture use: to put it over

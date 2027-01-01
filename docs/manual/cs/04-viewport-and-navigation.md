@@ -376,7 +376,7 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 
 Klikněte na **Nastavení…** na kartě **Projekt** (nebo stiskněte `Ctrl+,`). Vlevo je seznam stránek; stránku vyberete
 kliknutím nebo šipkami. Změny se uplatní okamžitě, kromě jazyka, a řádek dole říká, kam se ukládají. Okno zavře
-**Zavřít** nebo `Esc`. Příště se otevře na stránce, kterou jste opustili.
+**Zavřít**, `Esc` nebo kliknutí vedle; co jste napsali, zůstane. Příště se otevře na stránce, kterou jste opustili.
 
 ![Okno Nastavení: vlevo seznam osmi stránek, vpravo stránka Vzhled s jazykem, motivem, barvami, panely a ukázkou](../img/04-settings.png)
 

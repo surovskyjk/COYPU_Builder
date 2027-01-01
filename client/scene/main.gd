@@ -1534,9 +1534,9 @@ func _notification(what: int) -> void:
 
 
 func _close_requested() -> void:
+	_shell.settings_dialog().hide()  # it keeps what is typed in it, and would cover the prompt
 	if not await _shell.project_files().confirm_close():
 		return
-	_shell.settings_dialog().hide()  # an open Settings window keeps its choices as it closes
 	await _shell.project_files().leave_project()
 	if _quit_seam.is_valid():
 		_quit_seam.call()
