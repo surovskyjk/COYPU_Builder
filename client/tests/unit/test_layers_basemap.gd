@@ -19,6 +19,8 @@ func before_test() -> void:
 func after_test() -> void:
 	Session.set_source_request_override(Callable())
 	Session.set_data_sources([] as Array[Dictionary])
+	Session.layers().undefine("basemap")
+	Session._drop_project_caches()  # the base map would stay in the project for the suites after this one
 
 
 static func _res(result: Dictionary) -> IpcEnvelope:

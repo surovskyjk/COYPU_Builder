@@ -18,6 +18,7 @@ const _SECTION: Array[Vector2] = [Vector2(0.15, -0.34), Vector2(0.10, -0.08), Ve
 	Vector2(0.018, 0.0), Vector2(0.33, 0.03), Vector2(0.45, 0.24), Vector2(0.455, 0.262), Vector2(0.475, 0.270), Vector2(0.60, 0.262), Vector2(0.62, 0.24), Vector2(0.62, -0.12)]
 const _WORKTOP := 6
 const _SLOPE := 7
+const _HOOD := 9
 const KEY_SIZE := Vector3(0.074, 0.016, 0.060)
 const DISPLAY_SIZE := Vector2(0.300, 0.225)
 
@@ -41,6 +42,8 @@ var lamp_at := Vector3.ZERO
 var display_at := Transform3D.IDENTITY
 ## Its size, in parts of [constant DISPLAY_SIZE].
 var display_scale := 1.0
+## The lines along the top of the desk, and along that of a display that stands on it: what a view from the seat ends at.
+var top_lines: Array[PackedVector3Array] = []
 
 var _shape: CabShape
 var _frames: Array[Transform3D] = []
@@ -86,6 +89,7 @@ func _draw_desk() -> void:
 	_shape.sweep(VehicleShape.MATTE, _frames, PackedVector2Array(_SECTION.slice(0, 5)), DARK, _rises, 0.03, layout.fit)
 	_shape.sweep(VehicleShape.PAINT, _frames, PackedVector2Array(_SECTION.slice(4, 7)), PLASTIC, _rises, 0.03, layout.fit)
 	_shape.sweep(VehicleShape.MATTE, _frames, PackedVector2Array(_SECTION.slice(6)), DESK, _rises, 0.03, layout.fit)
+	_keep_top(PackedVector2Array(_SECTION))
 	# The cupboards under the wings; the driver's knees go between them.
 	var depth := layout.desk_y - layout.floor_y
 	var under := PackedVector2Array([Vector2(0.13, -depth), Vector2(0.13, -0.06)])
@@ -111,6 +115,15 @@ func _draw_desk() -> void:
 	# A grip along the worktop's edge, and the pad the hand rests on.
 	_shape.cushion(VehicleShape.MATTE, at * Transform3D(Basis.IDENTITY, Vector3(0, 0.012, -0.055)), Vector3(0.13, 0.03, 0.07), 0.013, DARK)
 	_draw_footwell(0.62)
+
+
+## Keeps the two edges of the hood, which [method CabShape.sweep] has drawn with the same section.
+func _keep_top(section: PackedVector2Array) -> void:
+	for p: Vector2 in [section[_HOOD], section[_HOOD + 1]]:
+		var line := PackedVector3Array()
+		for i in _frames.size():
+			line.append(layout.fit(_frames[i] * Vector3(0, CabShape.risen(p.y, _rises[i], 0.03), -p.x)))
+		top_lines.append(line)
 
 
 static func _rise(angle: float) -> float:
@@ -296,6 +309,9 @@ func _draw_dashboard() -> void:
 	_shape.cushion(VehicleShape.MATTE, at, Vector3(size.x + 0.03, size.y + 0.03, 0.05), 0.010, DARK)
 	display_at = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0256))
 	_shape.picture(display_at, size, CabSheet.part(CabSheet.DRIVER))
+	_keep_top(section)
+	var corner := size * 0.5 + Vector2.ONE * 0.015
+	top_lines.append(PackedVector3Array([at * Vector3(-corner.x, corner.y, 0), at * Vector3(corner.x, corner.y, 0)]))
 	var aside := minf(half - layout.eye.x - 0.34, 0.62)
 	_draw_keys(_frame(0.0, Vector2(aside, edge)), 0.17, 0.082 if small else 0.092)
 	# The hand brake's lever, and the emergency button beside the keys on a bus.

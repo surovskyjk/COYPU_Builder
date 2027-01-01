@@ -156,8 +156,10 @@ the line.
 
 You sit in the driver's seat of the leading vehicle. Trains, locomotives, trams, trolleybuses, buses and service cars
 each have a cab of their kind, with a windscreen, a desk, a seat and side windows. The view tilts with the vehicle, so
-you see the cant in curves. Drag with the left button to look around. The mouse wheel leans you
-in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again.
+you see the cant in curves. A leading vehicle without a cab, such as a coach or a wagon, has no driver's seat: you then see the line from its
+front without the train. Drag with the left button to look around. The mouse wheel leans you
+in on what is in the middle of the view, to read the display; **F** looks ahead and sits back again. In the Sandbox style, where the
+timeline floats over the view, you look a little further down, so that the keys of the desk stand above it.
 
 ![The driver's cab: the track through the windscreen, the desk with gauges, the driver's display, the list of stops and five keys](../img/04-cab.png)
 
@@ -168,8 +170,15 @@ in on what is in the middle of the view, to read the display; **F** looks ahead 
 - a strip of the 4 km ahead with the gradients, the changes of the permitted speed and the stops;
 - the chainage, the gradient and the time of the run, or the plan's time when an operating plan is played.
 
-The permitted speed is there only when speeds are computed for the design the run was computed for, for the same speed
-category, and nothing has changed since. Otherwise the display says that there is none. The gauges show the tractive and
+After you change the track, the gradients are at once those of the track as it is now, the same as on
+[the map's card](#the-map-and-the-live-figures). The speed, the stops and the time stay those of the run you loaded, and **Run out of date** stands over
+the dial.
+
+The permitted speed is the track's: the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile))
+for the cant design tier of the run, and never above the line speed of the design. It does not say that the run was computed with it: a run
+imported from elsewhere may go faster. The dial therefore marks a speed as too high, in orange, only for a run that Builder computed for the
+design as it is now. A run that is out of date has no permitted speed, nor has one whose tier has no computed speeds; the display then says
+so. The gauges show the tractive and
 braking force, when the run has forces, and the acceleration. The display is an illustration of what a driver
 sees. It is not a certified display, and it is no proof of what a real one would show.
 
@@ -291,7 +300,7 @@ sources. A line leads from each card to its place. You can add names of your own
 ![The 3D view with name cards over a track: a station, a village, a bridge, a crossing, a stream and the kilometres](../img/04-place-labels.png)
 
 - Cards never cover each other. The more important and the nearer one stays, and others appear as you move closer. A
-  card fades when the terrain hides its place.
+  card fades when the terrain hides its place. In the cab no card lies over the desk or the walls.
 - In the **Layers** panel, the eye of **Labels** hides all of them, and the eye of a row under it one kind, such as
   **Kilometres** or **Train**.
 - Click a card to select what it names. Double-click it to move the view there.
@@ -315,7 +324,12 @@ The button with the pin keeps the card open: **Keep open here** in the corner, *
 
 **N** hides the map and shows it again; hidden, or where the view is too small for it, only its button stays in the corner. In a view
 that is too small the button opens the choice of the figures, because fewer of them need less room. While you draw, place or measure
-something in the view, the map in the corner folds to its button; it comes back when the tool ends.
+something in the view, the map in the corner folds to its button; it comes back when the tool ends. It also folds while the
+tutorial's card has no other place.
+
+In the [cab](#cab-3) the map stands in the upper right corner, over the desk and beside the middle of the view. A card that you keep open in the
+corner opens there only where it fits over the desk; in a smaller window, such as 1280 × 800, the small map stays, and you open the card with the
+pointer or with **F6**. Outside the cab the card is again as you left it.
 
 ![The map with the train, the direction of view and the stops, and the live figures under it](../img/04-map.png)
 
@@ -336,20 +350,31 @@ has imagery, it lies under the lines, and whose it is stands at the foot of the 
 
 The figures are the chainage, the speed, the permitted speed, the gradient, the curve, the cant, the cant deficiency or
 excess, and the next stop with its distance and time. The button with the three dots chooses which ones show, and adds the
-acceleration, the height and the coordinates. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
+acceleration, the height and the coordinates. From 100 m up, distances are rounded to ten metres, as on the driver's display. The choice is kept, and it is the same [in VR](30-vr-review.md#the-panel).
 
 The same menu says whose figures they are. **Automatic** shows the train's while the view rides or goes with the train, and
 those of the nearest place on a track while you look elsewhere. **The train** and **My place** keep to one of them.
 
 - The train's gradient is positive uphill in the direction it runs, and left and right are the driver's. Those of
   a place are along the increasing chainage.
-- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant
-  base. A cant excess is named so. After you change the curves or the cant of the track, it shows again when the run is
-  loaded anew: choose another run and then this one.
+- The cant deficiency is computed for the run by Builder's own engine, at the train's speed and with the track's own cant.
+  A cant excess is named so. Some files bring a track without any cant. For such a track Builder takes the cant designed for
+  the run's speed tier, once the speeds are [computed](05-kinematic-playback.md#the-speeds-band-in-the-profile) and while they
+  are up to date: the cant is then called **Designed cant**, with the tier beside it, and the deficiency says
+  **(designed, I150)**. Without such a design it says **(without cant)**, and the value is what the train would feel on
+  a track with no cant.
+- After you change the track, the curve, the cant, the gradient, the height and the coordinates are at once those of the track
+  as it is now. The speed, the acceleration and the stops are still those of the run you loaded, so the title says **The train
+  (run out of date)**. After a change of the curves or the cant, the cant deficiency is a dash until the run is loaded anew: choose
+  another run and then this one, or compute the runs again.
+- At the end of its run the train still stands at its last stop, and the card says so.
 - The permitted speed is the one computed for the track ([chapter 5](05-kinematic-playback.md#the-speeds-band-in-the-profile)), and
-  never above the line speed of the design.
+  never above the line speed of the design. The train's is that of the cant design tier of its run, as on the driver's display, and it does not
+  say that the run was computed with it. A place's is that of the tier I100, whatever run plays.
 - A dash (–) means that the value does not exist: a place has no speed, and a track without computed speeds
-  has no permitted one.
+  has no permitted one, and neither has a run that is out of date or whose tier has no computed speeds.
+- The chainage is the distance along the track from its start value. Where the kilometrage of a line jumps, the drawings
+  follow the jump and this figure does not.
 
 ## Settings
 
@@ -404,10 +429,11 @@ time are the project's own: they are kept in it and can be undone.
 
 The drawing distance says how far the land, the track and the objects are drawn. Choose **Near** (1,500 m), **Medium**
 (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the
-**Table in VR** each. At first it is **Far** for the 3D view and the table and **Medium** for the cab and the walk. At its end the land fades into haze,
+**Table in VR** each. A typed distance counts
+when you press **Enter** or leave the field. At its end the land fades into haze,
 which has the colour of the horizon, so there is no hard edge. In the 3D view the distance counts from the point you
 look at, however far out you zoom; in the cab and in the walk it counts from your eyes. The camera beside the track
-(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole.
+(**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole. The default is **Far** everywhere.
 
 A shorter distance loads less land, needs less memory and draws faster; if the view or the headset stutters, try
 **Medium** or **Near** first. Cables, names, trees and buildings, which end sooner than the land, follow the setting.

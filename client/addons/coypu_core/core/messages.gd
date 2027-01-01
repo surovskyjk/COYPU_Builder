@@ -73,6 +73,17 @@ static func ref_lines(refs: Array) -> String:
 	return "\n".join(lines)
 
 
+## The warnings of a project's state (`warnings`, and `warning_refs` parallel to it), each by its key where it has one.
+static func warnings_of(state: Dictionary) -> PackedStringArray:
+	var refs: Array = state.get("warning_refs", [])
+	var warnings: Array = state.get("warnings", [])
+	var lines := PackedStringArray()
+	for index in warnings.size():
+		var ref: Dictionary = refs[index] if index < refs.size() and refs[index] is Dictionary else {}
+		lines.append(text(String(ref.get("key", "")), ref.get("args", {}), String(warnings[index])))
+	return lines
+
+
 ## The sentence of an issue or reason dictionary (`key`, `args`, `sentence`): the client's template for its key, else the
 ## backend's English `sentence`.
 static func sentence_of(item: Dictionary) -> String:

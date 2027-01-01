@@ -21,6 +21,7 @@ from websockets.sync.client import connect as sync_connect
 from backend_process import (
     DEADLINE_EXIT_CODE,
     ON_WINDOWS,
+    SERVE_WITHOUT_WARM_UP,
     close_backend,
     finish_backend,
     read_stderr,
@@ -280,15 +281,13 @@ def test_a_clean_stop_exits_zero_quickly_with_no_stack_dump(runtime_root):
 
 @pytest.mark.skipif(ON_WINDOWS, reason="Windows has no SIGUSR1")
 def test_sigusr1_writes_every_stack_and_the_backend_keeps_serving(runtime_root):
-    proc = spawn_backend(runtime_root)
+    proc = spawn_backend(runtime_root, SERVE_WITHOUT_WARM_UP)
     guard = threading.Timer(120, proc.kill)
     guard.start()
     try:
         started = json.loads(proc.stdout.readline())
         token = started["token"]
         url = f"ws://127.0.0.1:{started['port']}"
-        # The warm-up thread starts just after the started line (T-201). A dump that meets a thread still
-        # being set up stops at it, so the signal waits for a first reply: by then that thread has started.
         assert _hello(url, token).type == "res"
         proc.send_signal(signal.SIGUSR1)
         time.sleep(1.0)

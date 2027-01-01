@@ -142,6 +142,7 @@ stavebního objektu se průběžně zkontroluje úsek, na kterém objekty stály
 
 V seznamu nálezů **Přejít** (nebo `Enter`) u nálezu objektu vybere objekt a 3D pohled k němu přeletí; kolize vybere
 první ze svých dvou objektů. V pohledu je takový nález kulatá značka u objektu.
+U nálezu odvodnění nebo kabelu vybere trubku, příkop, šachtu nebo kabel a ukáže je.
 
 ## Traťová rychlost návrhu
 

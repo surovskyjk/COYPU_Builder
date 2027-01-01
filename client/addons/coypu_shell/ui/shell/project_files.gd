@@ -64,6 +64,12 @@ const FILE_REPLACED := "E_FILE_REPLACED"
 const CLOSE_TIMEOUT_SEC := 3.0
 ## [method close_project] kept nothing, since nothing was unsaved.
 const NO_COPY := "none"
+## The same for a new project without a file and without a change: nothing of it goes to the next start.
+const NEW_PROJECT := "new"
+## There was unsaved work, and [method close_project] got no copy of it: the backend could not make one now and keeps the work for the next
+## start, or could not keep it at all. The words of `project.close`'s `unkept`.
+const WORK_WAITS := "waiting"
+const WORK_LOST := "lost"
 ## How long before this start the backend of the app that ended may have made its last copy.
 const BEFORE_START_S := 15.0
 
@@ -103,6 +109,8 @@ static var _offer_due := true
 static var _changes_at_risk := false
 
 var _host: Node
+## The backend holds unsaved work that it could not make a copy of yet (`recovery.list`'s `waiting`), or a copy that did not open.
+var _work_waits := false
 var _busy := false
 var _reloading := false
 var _follow_pending := false  # a joined switch that waited for the command in flight (F70)
@@ -643,11 +651,12 @@ func look_at_file() -> void:
 	if not _begin():
 		return
 	_noticed = found
+	var for_reading := is_read_only_start()
 	var choice := await _ask_replaced(false, _file_name(path))
 	if choice == ReplacedFileDialog.CHOICE_OPEN and await _confirm_discard():
 		# A save in the unsaved-changes question may have overwritten the new file: then there is none to open.
 		if _own_path() != path or _noticed == found:
-			await _open_path(path, true)
+			await _open_path(path, true, for_reading)
 	_end()
 
 
@@ -680,12 +689,20 @@ func leave_project() -> void:
 
 
 ## The end of the project before the app ends (T-326): the backend lets its file go, and keeps unsaved changes when `keep` says so.
-## Returns the id of the copy that was made, [constant NO_COPY] when there was nothing to keep, or "" when the backend did not say in time.
+## Returns the id of the copy that was made, [constant NO_COPY] or [constant NEW_PROJECT] when there was nothing to keep, [constant WORK_WAITS]
+## or [constant WORK_LOST] when unsaved work has no copy, or "" when the backend did not say in time.
 func close_project(keep: bool, timeout_sec: float = CLOSE_TIMEOUT_SEC) -> String:
+	var path: Variant = Session.project_state().get("path")
+	var is_new := not Session.project_id().is_empty() and (path == null or String(path).is_empty())
 	var closed := await _call("project.close", {"keep": keep}, timeout_sec)
 	if closed.type != "res":
 		return ""
-	return String(closed.result.get("recovery_id", "")) if bool(closed.result.get("kept", false)) else NO_COPY
+	if bool(closed.result.get("kept", false)):
+		return String(closed.result.get("recovery_id", ""))
+	var unkept := String(closed.result.get("unkept", ""))
+	if not unkept.is_empty():
+		return unkept
+	return NEW_PROJECT if is_new else NO_COPY
 
 
 ## Offers the newest work that an earlier start, or a backend that stopped by itself, left unsaved (T-326).
@@ -697,7 +714,8 @@ func offer_recovery() -> void:
 	if copies.is_empty():
 		_end()
 		if _changes_at_risk:
-			show_failure(tr("The calculation service restarted, so the project was closed. Changes since the last save are lost."))
+			show_failure(tr("The calculation service restarted, so the project was closed. The unsaved changes could not be kept now. They are offered at the next start.")
+					if _work_waits else tr("The calculation service restarted, so the project was closed. Changes since the last save are lost."))
 		_changes_at_risk = false
 		return
 	_changes_at_risk = false
@@ -717,18 +735,46 @@ func offer_recovery() -> void:
 ## Opens, without a question, the work that the end of the VR software left unsaved in the project at `path` ("" for one without a file).
 ## `left` is what [method close_project] said in the app that ended. When its backend did not answer, this start has made the copy, or that
 ## backend did at its very end: an older copy is somebody's *Later* and is not touched. Returns false when no work was left: the file itself
-## then holds the project.
+## then holds the project. Either way this start has nothing more to offer: a New or an Open after it would else be met by an older copy.
 func open_left_work(path: String, left: String) -> bool:
-	if left == NO_COPY:
+	_offer_due = false
+	if left == NO_COPY or left == NEW_PROJECT:
 		return false
 	var started := Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1000.0
 	for copy: Dictionary in await _kept_copies():
 		var is_it := String(copy.get("recovery_id", "")) == left
-		if left.is_empty():
+		if left.is_empty() or left == WORK_WAITS or left == WORK_LOST:
 			is_it = String(copy.get("path", "")) == path and float(copy.get("kept_at", 0.0)) >= started - BEFORE_START_S
 		if is_it:
-			return await _open_kept(copy, false)
+			var opened := await _open_kept(copy, false)
+			_work_waits = _work_waits or not opened
+			return opened
 	return false
+
+
+## Tells the user what became of the project after the VR software ended (T-326): `left` as in [method open_left_work], and `opened` what
+## that returned. Work that is not in the project now is said in a dialog too, so that nobody takes the project for whole.
+func tell_taken_over(left: String, opened: bool) -> void:
+	var missing := not opened and (_work_waits or not (left.is_empty() or left == NO_COPY or left == NEW_PROJECT))
+	var text := taken_over_text(left, opened, _work_waits, not Session.project_id().is_empty())
+	if missing and not _failure.visible:  # a copy that did not open has said why already
+		show_failure(text)
+	else:
+		EventBus.status_message.emit(text)
+
+
+## The sentence of [method tell_taken_over]. `waits` says that unsaved work is still to be offered, `shown` that a project is open.
+static func taken_over_text(left: String, opened: bool, waits: bool, shown: bool) -> String:
+	if not opened:
+		if left == WORK_LOST and not waits:
+			return TranslationServer.translate("The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be kept.")
+		if waits or not (left.is_empty() or left == NO_COPY or left == NEW_PROJECT):
+			return TranslationServer.translate("The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be opened now. They are offered at the next start.")
+		if left == NEW_PROJECT:
+			return TranslationServer.translate("The VR software was closed, so Builder started again on the desktop. The new project had no changes yet, so it was not kept.")
+		if not shown:
+			return TranslationServer.translate("The VR software was closed, so Builder started again on the desktop.")
+	return TranslationServer.translate("The VR software was closed, so Builder started again on the desktop. The project is as it was.")
 
 
 ## Whether a backend that stopped by itself held unsaved changes, and nobody has been asked about them yet.
@@ -739,6 +785,7 @@ static func has_changes_at_risk() -> bool:
 ## The kept work, newest first (`recovery.list`). Empty when the backend cannot say.
 func _kept_copies() -> Array:
 	var listed := await _call("recovery.list", {}, OPEN_TIMEOUT_SEC)
+	_work_waits = listed.type == "res" and int(listed.result.get("waiting", 0)) > 0
 	return listed.result.get("copies", []) if listed.type == "res" else []
 
 
@@ -804,7 +851,7 @@ func follow_switch() -> void:
 		return
 	var got := await _call("project.get", {})
 	if got.type == "res":
-		var warnings := PackedStringArray(got.result.get("warnings", []))
+		var warnings := Messages.warnings_of(got.result)
 		Session.stage_project_switch(got.result, warnings)
 		Session.set_pending_status(assistant_switch_note(got.result))
 		_reload()
@@ -1023,7 +1070,7 @@ func _opened(envelope: IpcEnvelope, reload: bool, asked_path: String = "") -> bo
 		await _after_failure(envelope, reload, true)
 		return false
 	_noticed = ""
-	var warnings := PackedStringArray(envelope.result.get("warnings", []))
+	var warnings := Messages.warnings_of(envelope.result)
 	if reload:
 		Session.stage_project_switch(envelope.result, warnings)
 	else:

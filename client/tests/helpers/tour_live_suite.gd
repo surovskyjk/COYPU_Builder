@@ -8,6 +8,10 @@ const WAIT_SEC := 60.0
 ## 1280 × 680 is the smallest window the app allows; the last size is that of the walk.
 const SIZES: Array[Vector2i] = [Vector2i(1280, 680), Vector2i(1536, 864), Vector2i(1920, 1080), Vector2i(1280, 800)]
 const MAIN_SCENE_PATH := "res://scene/main.tscn"
+## What is clicked has stood still for so many frames and so long.
+const STILL_FRAMES := 15
+const STILL_MS := 200
+const TRIES := 3
 
 var main: Node
 var reloads := 0
@@ -154,14 +158,49 @@ func type_text(text: String) -> void:
 		await get_tree().process_frame
 
 
+## Clicks `control` as the user does: once it stands still, and again when it moved away under the pointer.
 func press(control: Control) -> void:
 	assert_bool(control != null and control.is_visible_in_tree()).append_failure_message("%s is not shown" % control).is_true()
 	if control == null or not control.is_visible_in_tree():
 		return
-	if control.get_window() == get_window():
-		await click_at(control.get_global_rect().get_center())
-	else:
+	if control.get_window() != get_window():
 		await _click_dialog(control.get_screen_position() + control.size * 0.5)
+		return
+	var path := control.get_path()
+	var under := ""
+	for time in TRIES:
+		control = await _stood_still(path)
+		if control == null or not control.is_visible_in_tree():
+			fail("%s went away before the click" % path)
+			return
+		var got := [not control is BaseButton]
+		if control is BaseButton:
+			(control as BaseButton).pressed.connect(func() -> void: got[0] = true)
+		await click_at(control.get_global_rect().get_center())
+		if got[0]:
+			return
+		under = str(get_viewport().gui_get_hovered_control())
+		print("tour test: the click %s of %s did not reach %s, the pointer is on %s" % [time + 1, TRIES, path, under])
+	fail("%s did not get the click, the pointer is on %s" % [path, under])
+
+
+## What is at `path` once it has stood still. The tutorial's card goes to a new place when its step's target comes into view, and makes its
+## buttons new when they change. Frames alone are no measure: on a fast computer without a window many of them pass in a moment.
+func _stood_still(path: NodePath) -> Control:
+	var at := Vector2.INF
+	var still := 0
+	var since := Time.get_ticks_msec()
+	var last := since + 5000
+	var found: Control = null
+	while (still < STILL_FRAMES or Time.get_ticks_msec() - since < STILL_MS) and Time.get_ticks_msec() < last:
+		await get_tree().process_frame
+		found = get_node_or_null(path) as Control
+		var now := found.global_position if found != null else Vector2.INF
+		still = still + 1 if now == at else 0
+		if now != at:
+			since = Time.get_ticks_msec()
+		at = now
+	return found
 
 
 ## A dialog is a window of its own, so its clicks go the way the system delivers them: at the screen point, where the pointer is warped.
@@ -233,9 +272,12 @@ func click_row(tree: Tree, row: TreeItem, double := false) -> void:
 func ring_centre() -> Vector2:
 	var seen := Rect2()
 	var still := 0
-	while still < 15:
+	var since := Time.get_ticks_msec()
+	while still < STILL_FRAMES or Time.get_ticks_msec() - since < STILL_MS:
 		await get_tree().process_frame
 		still = still + 1 if tour().ring().pointed_at() == seen else 0
+		if still == 0:
+			since = Time.get_ticks_msec()
 		seen = tour().ring().pointed_at()
 	return seen.get_center()
 

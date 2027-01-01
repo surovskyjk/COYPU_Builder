@@ -113,7 +113,7 @@ jejich délkou v sekundách.
 - **Podél koleje** — kamera jede podél trasy, kterou ukazuje přehrávání (nebo podél první trasy), 3 m nad
   kolejí, od místa vlaku 1 km rychlostí 20 m/s, a dívá se 50 m dopředu.
 - **S jízdou, v kabině** — kamera jede v kabině přehrávané jízdy od jejího času 30
-  sekund. Exportovaný obraz ukazuje trať bez kabiny kolem.
+  sekund. Náhled i exportovaný obraz ukazují trať bez vlaku.
 
 Dráhu, se kterou chcete pracovat, zvolte v seznamu. Nový název napište do pole vedle **Nová** a stiskněte
 `Enter`; **Smazat** dráhu odstraní. Každá změna je jeden krok historie, takže ji `Ctrl+Z` vrátí.

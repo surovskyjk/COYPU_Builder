@@ -179,9 +179,9 @@ pás.
 | Tlačítko (nápověda) | Klávesa | Činnost |
 |---|---|---|
 | **Na začátek (Home)** | `Home` | Přejít na začátek jízdy. |
-| **Předchozí zastavení (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozího zastavení. |
+| **Předchozí zastávka (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozí zastávky. |
 | **Přehrát (mezerník)** / **Pozastavit (mezerník)** | mezerník | Přehrát nebo pozastavit. |
-| **Další zastavení (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do dalšího zastavení. |
+| **Příští zastávka (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do příští zastávky. |
 | **Na konec (End)** | `End` | Přejít na konec jízdy. |
 | údaje | — | *km*: staničení čelního vozidla. *v*: jeho rychlost v km/h. *t*: čas od začátku a tam, kde je místo, i doba celé jízdy. |
 | seznam rychlostí, **Rychlost přehrávání (mění ji klávesy [ a ])** | `[` pomaleji, `]` rychleji | Zvolit rychlost přehrávání. |

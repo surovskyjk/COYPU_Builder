@@ -99,6 +99,13 @@ func _click(at: Vector2) -> void:
 		get_viewport().push_input(event)
 
 
+## Opens the small map as the keyboard does, by reaching it.
+func _open_by_keys() -> void:
+	_wiring().card()._clicked = false
+	_wiring().card()._closed.grab_focus()
+	assert_bool(await _until(func() -> bool: return _wiring().card().is_open())).append_failure_message("the small map did not open").is_true()
+
+
 func test_a_click_on_the_map_takes_the_view_there() -> void:
 	if not await _scene():
 		return
@@ -107,6 +114,9 @@ func test_a_click_on_the_map_takes_the_view_there() -> void:
 	var map := _wiring().card().map()
 	playback.seek(playback.duration() * 0.5)
 	cameras.set_mode(CameraManager.Mode.CAB)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _open_by_keys()  # in the cab of this window the card is small, so that the desk stays free
 	map.set_width_m(3000.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -158,12 +168,40 @@ func test_what_a_frame_of_the_map_costs() -> void:
 	_main.camera_manager().set_mode(CameraManager.Mode.CAB)
 	var playback: PlaybackController = _main.playback()
 	var card := _wiring().card()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _open_by_keys()
 	var samples: Array[float] = []
 	for index in FRAMES:
 		playback.seek(playback.duration() * 0.4 + index / 60.0)
 		var started := Time.get_ticks_usec()
 		_figures()._made = -LiveFigures.REFRESH_MS
+		_wiring()._process(1.0 / 60.0)  # the room over the desk
 		card._process(1.0 / 60.0)
 		samples.append((Time.get_ticks_usec() - started) / 1000.0)
 		await get_tree().process_frame
 	TimingBudget.assert_within_budget(self, samples, FRAME_MS, "the map and the figures of a frame")
+
+
+## The file of the line has no cant, and its run was made with the one designed for its tier. Until the speeds are computed the deficiency is said
+## to be without cant; the compute brings the designed one to the run that is bound.
+func test_a_compute_gives_the_line_without_cant_its_designed_cant() -> void:
+	if not await _scene():
+		return
+	var playback: PlaybackController = _main.playback()
+	assert_str(playback.run_table().cant_source()).is_equal(RunTable.WITHOUT_CANT)
+	assert_bool(_figures().of_train(playback).without_cant).is_true()
+	var reply := await Backend.request("kinematics.compute", {"alignment_id": playback.alignment_id(), "job_id": Session.new_job_id()})
+	assert_str(reply.type).append_failure_message(str(reply.error)).is_equal("res")
+	assert_bool(await Session.fetch_runs()).is_true()
+	assert_bool(await _until(func() -> bool: return not _figures().of_train(playback).without_cant)).is_true()
+	var most := 0.0
+	var designed := 0.0
+	for step in 200:
+		playback.seek(playback.duration() * step / 200.0)
+		var figures := _figures().of_train(playback)
+		assert_str(figures.cant_tier).is_equal("I150")
+		most = maxf(most, figures.deficiency_mm)
+		designed = maxf(designed, figures.cant_mm)
+	assert_float(designed).is_greater(50.0)
+	assert_float(most).is_between(20.0, 155.0)

@@ -10,6 +10,7 @@ var _opened: Array = []
 func before_test() -> void:
 	_opened = []
 	UiShell.open_url_seam = func(url: String) -> void: _opened.append(url)
+	Session.set_data_sources([] as Array[Dictionary])  # an earlier suite's ground would stand in the list too
 
 
 func after_test() -> void:

@@ -63,6 +63,7 @@ is the addon `coypu_labels` above the shell. The data contract is in `entity-mod
 - **Drawing.** Labels are canvas items over the view, from one atlas of cards, so they keep their size and stay sharp. The
   choice of the labels is spread over frames, with one terrain ray a frame. A label that is shown keeps its place until
   another one is clearly more important or nearer. The kilometres give way to every name, the round ones last.
+- **In the cab.** Neither a card nor its leader lies over the desk or a wall (`ViewClearance.before_view`, T-327); such a label goes at once, without fading.
 - **On a track.** "Add label" puts the label on a design within 3 m of the click; Alt keeps it on the ground.
 - **The ribbon.** The Model tab had 26 px to spare at 1280 px, so the button reads "Label" (its tooltip "Add a place label")
   and "Import model…" became "Import…", an icon alone in the Sandbox style. The tab now has 11 px to spare.

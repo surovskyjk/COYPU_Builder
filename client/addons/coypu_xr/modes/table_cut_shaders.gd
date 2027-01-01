@@ -7,7 +7,8 @@ extends RefCounted
 ## the table's rectangle, or farther from its middle than the drawing distance, is discarded. The test also runs in the shadow pass, so
 ## what is cut casts no shadow. A shader drawn with alpha to coverage gets a soft edge one pixel wide. [method standard] makes the same for
 ## a [BaseMaterial3D], whose own shader the engine does not hand out: a shader of the properties such materials use here, and a material
-## with their values.
+## with their values. A [ShaderMaterial] gets a twin with the variant of its shader ([method twin_of]); no material is changed itself, since
+## it may be drawn elsewhere too.
 ##
 ## Where the table is comes from two global parameters ([method place]), so no material is written while the model moves.
 
@@ -15,6 +16,12 @@ const PLACE_PARAM := &"coypu_table_place"
 const SIZE_PARAM := &"coypu_table_size"
 ## Half a side of a table without an edge: the circle of the drawing distance alone cuts.
 const NO_EDGE_M := 1.0e6
+## On a twin: the values it was given last, which are compared at once.
+const _TAKEN := &"coypu_taken"
+const _STANDARD_PARAMS: Array[StringName] = [
+	&"albedo", &"metallic", &"roughness", &"specular", &"uv1_scale", &"uv1_offset", &"albedo_texture", &"roughness_texture", &"metallic_texture",
+	&"normal_texture", &"normal_scale", &"emission", &"emission_energy", &"emission_texture", &"scissor", &"grow_m", &"point_size",
+]
 
 const _TEST := """
 global uniform vec4 coypu_table_place;  // the middle of the table (x, z), and the way of its long side (x, z)
@@ -42,6 +49,7 @@ const _SOFT_END := "	ALPHA *= clamp(coypu_inside / coypu_edge + 0.5, 0.0, 1.0);\
 
 static var _registered := false
 static var _variants := {}  # shader's instance id -> its variant
+static var _names := {}  # shader's instance id -> the names of its parameters
 static var _standard := {}  # the key of a standard material's shader -> Shader
 static var _place := Vector4.ZERO
 static var _size := Vector4.ZERO
@@ -69,6 +77,20 @@ static func place(middle: Vector3, way: Vector2, half: Vector2, radius_m: float)
 		RenderingServer.global_shader_parameter_set(SIZE_PARAM, sides)
 
 
+## Makes the shader that a twin of `source` needs, unless there is one, and lets the renderer's threads compile it. Returns whether it made
+## one. A material that first draws with it a few frames later waits for nothing.
+static func prepare(source: Material) -> bool:
+	if source is BaseMaterial3D:
+		var before := _standard.size()
+		_standard_shader(source).get_rid()
+		return _standard.size() > before
+	var own := (source as ShaderMaterial).shader if source is ShaderMaterial else null
+	if own == null or _variants.has(own.get_instance_id()) or own.get_mode() != Shader.MODE_SPATIAL:
+		return false
+	variant_of(own).get_rid()
+	return true
+
+
 ## The variant of `shader` with the cut, made once and kept; it follows a change of the shader's code.
 static func variant_of(shader: Shader) -> Shader:
 	var id := shader.get_instance_id()
@@ -82,6 +104,7 @@ static func variant_of(shader: Shader) -> Shader:
 
 
 static func _rewrite(id: int) -> void:
+	_names.erase(id)
 	_write(_variants[id], instance_from_id(id) as Shader)
 
 
@@ -125,18 +148,71 @@ static func _closing(code: String, from: int) -> int:
 	return code.length()
 
 
+## The material with the cut to draw in the place of `source`, or null for one that has none. [method take_values] takes its values again.
+static func twin_of(source: Material) -> ShaderMaterial:
+	if source is BaseMaterial3D:
+		return standard(source)
+	var own := (source as ShaderMaterial).shader if source is ShaderMaterial else null
+	if own == null or own.get_mode() != Shader.MODE_SPATIAL:
+		return null
+	var made := ShaderMaterial.new()
+	take_values(source, made)
+	return made
+
+
+## Gives the twin `made` what `source` has now; only what differs is written.
+static func take_values(source: Material, made: ShaderMaterial) -> void:
+	if source is BaseMaterial3D:
+		copy_values(source, made)
+		return
+	var from := source as ShaderMaterial
+	if from.shader == null or from.shader.get_mode() != Shader.MODE_SPATIAL:
+		return
+	var variant := variant_of(from.shader)
+	if made.shader != variant:
+		made.shader = variant
+	if made.render_priority != from.render_priority:
+		made.render_priority = from.render_priority
+	var names := _names_of(from.shader)
+	var values := []
+	for param: StringName in names:
+		values.append(from.get_shader_parameter(param))
+	_give(made, names, values)
+
+
+## Gives `made` the `values` of the parameters `names`, but those it was given before.
+static func _give(made: ShaderMaterial, names: Array, values: Array) -> void:
+	if made.has_meta(_TAKEN) and made.get_meta(_TAKEN) == values:
+		return
+	made.set_meta(_TAKEN, values)
+	for index in names.size():
+		if made.get_shader_parameter(names[index]) != values[index]:
+			made.set_shader_parameter(names[index], values[index])
+
+
+static func _names_of(shader: Shader) -> Array:
+	var id := shader.get_instance_id()
+	if not _names.has(id):
+		_names[id] = shader.get_shader_uniform_list().map(func(one: Dictionary) -> StringName: return StringName(one["name"]))
+	return _names[id]
+
+
 ## A material that draws as `source` does, with the cut. [method copy_values] takes its values over again.
 static func standard(source: BaseMaterial3D) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = _standard_shader(source)
+	copy_values(source, made)
+	return made
+
+
+static func _standard_shader(source: BaseMaterial3D) -> Shader:
 	register()
 	var code := standard_code(source)
 	if not _standard.has(code):
 		var shader := Shader.new()
 		shader.code = with_cut(code)
 		_standard[code] = shader
-	var made := ShaderMaterial.new()
-	made.shader = _standard[code]
-	copy_values(source, made)
-	return made
+	return _standard[code]
 
 
 ## The shader of a standard material with the properties `source` uses, without the cut.
@@ -207,14 +283,8 @@ static func _channel(channel: BaseMaterial3D.TextureChannel) -> String:
 ## Gives `made` the values `source` has now.
 static func copy_values(source: BaseMaterial3D, made: ShaderMaterial) -> void:
 	made.render_priority = source.render_priority
-	var values := {
-		&"albedo": source.albedo_color, &"metallic": source.metallic, &"roughness": source.roughness, &"specular": source.metallic_specular,
-		&"uv1_scale": source.uv1_scale, &"uv1_offset": source.uv1_offset, &"albedo_texture": source.albedo_texture,
-		&"roughness_texture": source.roughness_texture, &"metallic_texture": source.metallic_texture, &"normal_texture": source.normal_texture,
-		&"normal_scale": source.normal_scale, &"emission": source.emission, &"emission_energy": source.emission_energy_multiplier,
-		&"emission_texture": source.emission_texture, &"scissor": source.alpha_scissor_threshold, &"grow_m": source.grow_amount,
-		&"point_size": source.point_size,
-	}
-	for param: StringName in values:
-		if values[param] != null and made.get_shader_parameter(param) != values[param]:
-			made.set_shader_parameter(param, values[param])
+	_give(made, _STANDARD_PARAMS, [
+		source.albedo_color, source.metallic, source.roughness, source.metallic_specular, source.uv1_scale, source.uv1_offset,
+		source.albedo_texture, source.roughness_texture, source.metallic_texture, source.normal_texture, source.normal_scale, source.emission,
+		source.emission_energy_multiplier, source.emission_texture, source.alpha_scissor_threshold, source.grow_amount, source.point_size,
+	])
