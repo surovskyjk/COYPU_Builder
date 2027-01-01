@@ -24,7 +24,7 @@ from jsonschema import Draft202012Validator
 
 REPO = Path(__file__).resolve().parents[2]
 FOLDER = REPO / "shared" / "exchange" / "drainage"
-NAMES = ("ditch_culvert", "one_pipe", "overloaded_pipe", "soakaway", "three_pipes")
+NAMES = ("ditch_culvert", "missing_roughness", "one_pipe", "overloaded_pipe", "soakaway", "three_pipes")
 AGREEMENT = 0.005
 
 
@@ -38,6 +38,7 @@ def pair(name: str) -> tuple[dict, dict]:
 
 REQUESTS = Draft202012Validator(read("request_1.schema.json"))
 RESULTS = Draft202012Validator(read("result_1.schema.json"))
+CASES = Draft202012Validator(read("case_1.schema.json"))
 
 
 @pytest.fixture(scope="module")
@@ -53,7 +54,7 @@ def tool():
 # --- The files
 
 
-def test_the_folder_holds_the_five_pairs_as_the_tool_makes_them(tool):
+def test_the_folder_holds_the_pairs_as_the_tool_makes_them(tool):
     assert sorted(path.name for path in (FOLDER / "examples").iterdir()) == sorted(
         f"{name}.{kind}.json" for name in NAMES for kind in ("request", "result")
     )
@@ -74,7 +75,7 @@ def test_the_check_reports_a_changed_a_missing_and_a_foreign_file(tool, tmp_path
     ]
 
 
-@pytest.mark.parametrize("validator", [REQUESTS, RESULTS])
+@pytest.mark.parametrize("validator", [REQUESTS, RESULTS, CASES])
 def test_the_schemas_are_schemas(validator):
     Draft202012Validator.check_schema(validator.schema)
 
@@ -85,6 +86,8 @@ def undeclared(value, schema: dict, root: dict, where: str = "") -> list[str]:
         return undeclared(value, root["$defs"][schema["$ref"].rsplit("/", 1)[1]], root, where)
     if "shape" in str(schema.get("oneOf", "")) and isinstance(value, dict):
         schema = next(s for s in schema["oneOf"] if s["properties"]["shape"]["const"] == value["shape"])
+    if "anyOf" in schema and "properties" not in schema and isinstance(value, dict):
+        schema = next(s for s in schema["anyOf"] if s.get("type") == "object")
     if isinstance(value, list):
         return [x for item in value for x in undeclared(item, schema.get("items", {}), root, where + "[]")]
     if not isinstance(value, dict):
@@ -101,9 +104,17 @@ def undeclared(value, schema: dict, root: dict, where: str = "") -> list[str]:
 
 @pytest.mark.parametrize("name", NAMES)
 def test_an_example_keeps_its_schemas_and_names_no_member_beyond_them(name):
-    for validator, value in zip((REQUESTS, RESULTS), pair(name), strict=True):
+    request, result = pair(name)
+    case = yaml.safe_load(request["case"]["text"])
+    for validator, value in ((REQUESTS, request), (RESULTS, result), (CASES, case)):
         assert [error.message for error in validator.iter_errors(value)] == []
         assert undeclared(value, validator.schema, validator.schema) == []
+
+
+def outlets(system: dict, nodes: dict, links: dict) -> list[str]:
+    """Every way out of a system, found as the README tells a calculation to find it."""
+    entered = {links[link_id]["to"] for link_id in system["link_ids"]}
+    return sorted(x for x in entered if nodes[x]["kind"] in {"outfall", "soakaway"})
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -115,7 +126,7 @@ def test_an_example_is_whole(name):
     assert sorted(x for system in request["systems"] for x in system["node_ids"]) == sorted(nodes)
     assert sorted(x for system in request["systems"] for x in system["link_ids"]) == sorted(links)
     for system in request["systems"]:
-        assert nodes[system["outlet_id"]]["kind"] in {"outfall", "soakaway"}
+        assert system["outlet_id"] == outlets(system, nodes, links)[0]
     for link in links.values():
         a, b = nodes[link["from"]], nodes[link["to"]]
         assert math.dist((a["e"], a["n"]), (b["e"], b["n"])) == pytest.approx(link["length_m"], abs=2e-3)
@@ -125,9 +136,15 @@ def test_an_example_is_whole(name):
 
     assert result["request_id"] == request["request_id"]
     assert result["project"] == {key: request["project"][key] for key in ("id", "variant_id")}
-    assert [x["token"] for x in result["systems"]] == [x["token"] for x in request["systems"]]
-    assert [row["id"] for row in result["links"]] == list(links)
-    assert [row["id"] for row in result["nodes"]] == list(nodes)
+    for ours, theirs in zip(result["systems"], request["systems"], strict=True):
+        assert (ours["token"], ours["outlet_id"]) == (theirs["token"], theirs["outlet_id"])
+    done = [
+        asked
+        for asked, answered in zip(request["systems"], result["systems"], strict=True)
+        if answered["state"] == "done"
+    ]
+    assert [row["id"] for row in result["links"]] == [x for system in done for x in system["link_ids"]]
+    assert [row["id"] for row in result["nodes"]] == [x for system in done for x in system["node_ids"]]
     parts = {part["part"] for part in request["proposals_from"]}
     for proposal in result["proposals"]:
         assert proposal["part"] in parts and proposal["link_id"] in links
@@ -142,6 +159,7 @@ def test_the_examples_show_what_the_readme_says():
     assert first["to"] == second["from"] == f"{whole}@1"
     assert [link["kind"] for link in ditch["links"]] == ["section_ditch", "section_ditch", "culvert"]
     assert culvert["profile"]["shape"] == "rectangle"
+    assert [link["material"] for link in ditch["links"]] == [link["kind"] for link in ditch["links"]]
     assert any(area["cut_off"] for area in ditch["areas"])
     assert any(link["inflow_per_m"] for link in requests["soakaway"]["links"])
     assert requests["three_pipes"]["language"] == "cs"
@@ -149,6 +167,21 @@ def test_the_examples_show_what_the_readme_says():
     assert set(
         re.findall(r"^\| `(\w+)` \| .*(?:pipe|ditch|drain)", text.split("## The examples")[1], re.M)
     ) == set(NAMES)
+
+
+def test_a_missing_roughness_fails_its_system_alone():
+    request, result = pair("missing_roughness")
+    nodes = {node["id"]: node for node in request["nodes"]}
+    links = {link["id"]: link for link in request["links"]}
+    roughness = yaml.safe_load(request["case"]["text"])["roughness"]
+    good, bad = result["systems"]
+    assert (good["state"], bad["state"]) == ("done", "failed")
+    lacking = [link["id"] for link in links.values() if link["material"] not in roughness]
+    (error,) = bad["messages"]
+    assert (error["level"], error["ids"]) == ("error", lacking) and "grass" in error["text"]
+    assert lacking[0] in request["systems"][1]["link_ids"]
+    ways_out = outlets(request["systems"][1], nodes, links)
+    assert {nodes[node_id]["kind"] for node_id in ways_out} == {"soakaway", "outfall"}
 
 
 # --- What the schemas refuse
@@ -179,6 +212,12 @@ def set_at(value: dict, path: tuple, member) -> dict:
         (("links", 0, "profile"), {"shape": "circle", "width_m": 1.0}),
         (("links", 0, "profile"), {"shape": "egg", "diameter_m": 1.0}),
         (("links", 0, "inflow_per_m"), 0.002),
+        (("links", 0, "material"), ""),
+        (("proposals_from", 0, "material"), ""),
+        (("proposals_from", 0, "form"), "canal"),
+        (("nodes", 0, "kind"), "pump"),
+        (("systems", 0, "outlet_id"), KeyError),
+        (("systems", 0, "token"), "0" * 64),
         (("areas", 0, "class"), "tarmac"),
         (("areas", 0, "area_m2"), -1.0),
         (("systems", 0, "token"), "ABC"),
@@ -210,8 +249,14 @@ def test_the_request_schema_wants_the_size_of_a_soakaway():
         (("nodes", 0, "water_level"), None),
         (("nodes", 0, "spilled_m3"), -1.0),
         (("systems", 0, "state"), "ok"),
+        (("systems", 0, "state"), "failed"),
+        (("systems", 0, "outlet_id"), KeyError),
+        (("systems", 0, "messages", 0, "level"), "fatal"),
         (("calculation", "file_name"), "folder/a.file"),
         (("calculation", "file_name"), "folder\\a.file"),
+        (("calculation", "file_name"), ".."),
+        (("calculation", "file_name"), "C:a.file"),
+        (("calculation", "file_name"), "a.file."),
         (("calculation", "file_sha256"), ""),
         (("created",), "2026-12-26"),
         (("proposals", 0, "link_id"), KeyError),
@@ -224,6 +269,72 @@ def test_the_result_schema_refuses(path, member):
     assert not RESULTS.is_valid(set_at(result, path, member))
 
 
+@pytest.mark.parametrize("name", ["", "a", "calculation 1.v2.file", "Výpočet.file"])
+def test_the_result_schema_takes_a_plain_file_name(name):
+    assert RESULTS.is_valid(set_at(pair("one_pipe")[1], ("calculation", "file_name"), name))
+
+
+def example_case() -> dict:
+    return yaml.safe_load(pair("one_pipe")[0]["case"]["text"])
+
+
+@pytest.mark.parametrize(
+    ("path", "member"),
+    [
+        (("schema",), "coypu/drainage_case/2"),
+        (("name",), "Two words"),
+        (("method",), ""),
+        (("settings", "infiltration_m_s"), None),
+        (("rainfall",), None),
+        (("rainfall", 0, "duration_min"), 0),
+        (("rainfall", 0, "intensity_l_s_ha"), "300"),
+        (("rainfall", 0, "intensity_l_s_ha"), KeyError),
+        (("runoff", "tarmac"), 0.9),
+        (("runoff", "paved"), 1.1),
+        (("roughness", "concrete"), 0),
+        (("entry_time_min",), -1),
+        (("sources", "rainfall"), {"note": "neither a reference nor typical"}),
+        (("sources", "rainfall"), {"typical": False}),
+        *(((key,), KeyError) for key in ("schema", "name", "method", "settings", "rainfall", "runoff")),
+        *(((key,), KeyError) for key in ("roughness", "entry_time_min", "drain_inflow_l_s_m")),
+    ],
+)
+def test_the_case_schema_refuses(path, member):
+    assert not CASES.is_valid(set_at(example_case(), path, member))
+
+
+@pytest.mark.parametrize(
+    ("path", "member"),
+    [
+        (("rainfall",), []),
+        (("runoff",), {}),
+        (("roughness",), {}),
+        (("settings",), {}),
+        (("sources", "rainfall"), "A text"),
+        (("sources", "rainfall"), {"ref": "A text"}),
+        *(((key,), KeyError) for key in ("title", "return_period_years", "sources")),
+    ],
+)
+def test_the_case_schema_takes(path, member):
+    assert CASES.is_valid(set_at(example_case(), path, member))
+
+
+def test_the_fixed_values_are_the_same_wherever_they_stand():
+    areas = REQUESTS.schema["properties"]["areas"]["items"]["properties"]
+    assert CASES.schema["properties"]["runoff"]["propertyNames"]["enum"] == areas["class"]["enum"]
+    assert REQUESTS.schema["$defs"]["token"] == RESULTS.schema["$defs"]["token"]
+
+
+def test_the_schemas_know_the_kinds_the_network_has():
+    from coypu_design.drainage.network import LINK_KINDS, NODE_KINDS
+    from coypu_design.drainage.schema import FORMS
+
+    members = REQUESTS.schema["properties"]
+    assert set(members["nodes"]["items"]["properties"]["kind"]["enum"]) == set(NODE_KINDS)
+    assert set(members["links"]["items"]["properties"]["kind"]["enum"]) == set(LINK_KINDS)
+    assert set(members["proposals_from"]["items"]["properties"]["form"]["enum"]) == set(FORMS)
+
+
 def test_unknown_members_pass_and_a_node_says_only_what_applies():
     request, result = pair("one_pipe")
     assert REQUESTS.is_valid({**request, "later": 1})
@@ -232,6 +343,8 @@ def test_unknown_members_pass_and_a_node_says_only_what_applies():
 
 
 # --- The token
+
+PARTS = ("case", "limits", "network", "areas")
 
 
 def places_of(name: str) -> str:
@@ -242,7 +355,7 @@ def places_of(name: str) -> str:
 
 
 def written(value, name: str = "") -> str:
-    """The canonical text by the README's four steps, written out by hand."""
+    """The canonical text by the README's rules, written out by hand."""
     if isinstance(value, dict):
         return "{" + ",".join(f'"{key}":{written(value[key], key)}' for key in sorted(value)) + "}"
     if isinstance(value, list):
@@ -263,11 +376,10 @@ def second_token(request: dict, system: dict) -> str:
 
     areas = sorted(written(area) for area in request["areas"] if area["receiver"] in ids)
     limits = {k: {"unit": v["unit"], "value": v["value"]} for k, v in request["limits"].items()}
-    text = (
-        f'{{"areas":[{",".join(areas)}],"case":"{request["case"]["sha256"]}","limits":{written(limits)},'
-        f'"links":{rows("links", "name")},"nodes":{rows("nodes", "name", "part")}}}'
-    )
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    network = f'{{"links":{rows("links", "name")},"nodes":{rows("nodes", "name", "part")}}}'
+    texts = written(limits), network, f"[{','.join(areas)}]"
+    hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
+    return "-".join([request["case"]["sha256"], *hashes])
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -325,9 +437,23 @@ def test_the_token_changes_with_what_matters_and_with_nothing_else(tool, two_sys
     edited = set_at(two_systems, path, change(value))
     for make in (tool.token, second_token):
         tokens = [make(edited, system) for system in edited["systems"]]
-        assert [
-            new != old["token"] for new, old in zip(tokens, two_systems["systems"], strict=True)
-        ] == changed
+        parts = [
+            {
+                part
+                for part, a, b in zip(PARTS, new.split("-"), old["token"].split("-"), strict=True)
+                if a != b
+            }
+            for new, old in zip(tokens, two_systems["systems"], strict=True)
+        ]
+        own = {"case": "case", "limits": "limits", "areas": "areas"}.get(path[0], "network")
+        assert parts == [{own} if differs else set() for differs in changed]
+
+
+def test_a_member_added_later_is_not_in_the_token(tool, two_systems):
+    for kind in ("nodes", "links", "areas"):
+        two_systems[kind][0]["later"] = 1.0
+    for system in two_systems["systems"]:
+        assert tool.token(two_systems, system) == system["token"]
 
 
 # --- The numbers, a second time
@@ -468,9 +594,15 @@ def recompute(request: dict) -> tuple[dict, dict]:
         }
         return rows[link["id"]]
 
-    for link in request["links"]:
-        solve(link)
-    for node in nodes.values():
+    for system in request["systems"]:
+        own = [link for link in request["links"] if link["id"] in system["link_ids"]]
+        if any(link["material"] not in case["roughness"] for link in own):
+            for node_id in system["node_ids"]:
+                del points[node_id]
+            continue
+        for link in own:
+            solve(link)
+    for node in (nodes[node_id] for node_id in points):
         if node["kind"] != "soakaway":
             points[node["id"]]["water_level"] = max(levels[node["id"]])
             continue
@@ -497,6 +629,8 @@ def test_a_second_calculation_agrees(name):
     request, result = pair(name)
     links, nodes = recompute(request)
     inverts = {node["id"]: node["invert"] for node in request["nodes"]}
+    assert {row["id"] for row in result["links"]} == set(links)
+    assert {row["id"] for row in result["nodes"]} == set(nodes)
     for row in result["links"]:
         ours = links[row["id"]]
         assert row["full"] is bool(ours["full"])

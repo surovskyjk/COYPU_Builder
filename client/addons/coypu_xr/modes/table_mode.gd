@@ -27,6 +27,9 @@ extends RefCounted
 ## the tile. A node is hidden only while it would be shown, and only those it hid are shown again when they come back inside, or on
 ## leaving.
 ##
+## **Opening.** To take up a large scene for the cut takes longer than a frame, so it is spread over a few, under the black of the walk's
+## jump; the model then shows whole. The shaders it needs are made ahead, while VR is in another mode ([XrTableCutWarmup]).
+##
 ## **The edge** (T-340). With [member edge] on, the model ends exactly at the table's edge: [XrTableCut] draws nothing of it outside, and
 ## [XrTableSides] closes the cut sides of the ground. The drawing distance ends it in a circle where that is smaller. Off, and with a
 ## distance that reaches as far, the whole tiles are hidden as above and nothing is cut. The table box goes down under the lowest ground, so
@@ -44,6 +47,10 @@ const SINK_TAU_S := 0.3
 const TOP_HEIGHT_M := 0.9
 const DISTANCE_M := 0.6
 const FOOTPRINT_MARGIN_M := 256.0
+## So much of a frame, in microseconds, goes into taking up the scene for the cut while the table opens; and so much of the frame in which it
+## is entered, which has all that the model draws to move.
+const OPEN_USEC := 9000
+const ENTER_USEC := 1000
 ## The box's top lies this far below the model's ground at the focus, so the two never fight over the same depth.
 const TOP_CLEARANCE_M := 0.002
 ## The list of placed nodes is walked again this often: a node placed meanwhile is classified from the next walk.
@@ -57,6 +64,8 @@ var edge := true
 var closest := TableGesture.MIN_DENOMINATOR
 
 var _cut := XrTableCut.new()
+var _warmup := XrTableCutWarmup.new()
+var _covered := false  # the view is black, or clears, over the opening of the cut
 var _sides := XrTableSides.new()
 var _gesture := TableGesture.new()
 var _sunk_m := 0.0  # how far the table box stands under the focus
@@ -113,7 +122,7 @@ func room() -> Transform3D:
 	return _room
 
 
-## The table box, or null before the first entry.
+## The table box, hidden while the table is not in use; null in the first frame of VR.
 func table_node() -> MeshInstance3D:
 	return _table_node
 
@@ -223,6 +232,7 @@ func leave(rig: XrRig) -> void:
 	if not _active:
 		return
 	_active = false
+	_uncover(rig)
 	_cut.end()
 	_sides.hide_sides()
 	_show_all()
@@ -346,6 +356,33 @@ func _show_all() -> void:
 	_hidden.clear()
 
 
+## A frame of VR away from the table: what the table needs is made ahead, a little at a time. The renderer compiles for the box as soon as it
+## is there, though it is hidden.
+func prepare(rig: XrRig) -> void:
+	if _table_node == null:
+		_make_table(rig)
+		return
+	var world := Origin.world_node()
+	if world != null and is_instance_valid(world):
+		_warmup.step(world, rig)
+
+
+## Black before the eyes while the cut takes up a scene that is too large for a frame, as in a jump of the walk; then the model shows whole.
+func _cover(rig: XrRig, delta: float) -> void:
+	if _cut.is_opening():
+		_covered = true
+		rig.set_fade(1.0)
+	elif _covered:
+		rig.set_fade(maxf(rig.fade() - delta / XrWalkMode.FADE_S, 0.0))
+		_covered = rig.fade() > 0.0
+
+
+func _uncover(rig: XrRig) -> void:
+	if _covered:
+		_covered = false
+		rig.set_fade(0.0)
+
+
 ## The cut of this frame, begun or ended where the choices changed.
 func _refresh_cut(rig: XrRig, delta: float) -> void:
 	if not _cut.is_active():
@@ -354,7 +391,9 @@ func _refresh_cut(rig: XrRig, delta: float) -> void:
 		roots.append_array(_beside)
 		_cut.begin(_world, roots, rig)
 	_place_cut()
+	_cut.step_usec = OPEN_USEC if delta > 0.0 else ENTER_USEC
 	_cut.update(delta)
+	_cover(rig, delta)
 	var half := TABLE_SIZE_M * 0.5 if edge else Vector2.ONE * XrTableCutShaders.NO_EDGE_M
 	_sides.follow(_gesture, _table_basis, half, drawn_radius() / _gesture.denominator, delta)
 	_sink_table(0.0 if is_nan(_sides.bottom()) else table_top().y - TOP_CLEARANCE_M - _sides.bottom(), delta)
@@ -377,6 +416,7 @@ func refresh_shown(rig: XrRig, delta: float) -> void:
 	for ghost in ghosts_beside(_world):
 		ghost.visible = false
 	if _cut.is_active() and not is_cut():
+		_uncover(rig)
 		_cut.end()
 		_sides.hide_sides()
 		_sunk_m = 0.0
@@ -479,21 +519,26 @@ func room64(tracking: Vector3) -> PackedFloat64Array:
 
 
 ## The table box, a child of the rig drawn in the room ([member Node3D.top_level]).
+func _make_table(rig: XrRig) -> void:
+	_table_node = MeshInstance3D.new()
+	_table_node.name = "Table"
+	_table_node.top_level = true
+	_table_node.visible = false
+	var box := BoxMesh.new()
+	box.size = Vector3(TABLE_SIZE_M.x, TOP_HEIGHT_M - TOP_CLEARANCE_M, TABLE_SIZE_M.y)
+	_table_node.mesh = box
+	var material := ShaderMaterial.new()
+	material.shader = TABLE_SHADER
+	material.render_priority = Material.RENDER_PRIORITY_MIN
+	material.set_shader_parameter(&"colour", TABLE_COLOUR)
+	_table_node.material_override = material
+	_table_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rig.add_child(_table_node)
+
+
 func _place_table(rig: XrRig) -> void:
 	if _table_node == null or not is_instance_valid(_table_node):
-		_table_node = MeshInstance3D.new()
-		_table_node.name = "Table"
-		_table_node.top_level = true
-		var box := BoxMesh.new()
-		box.size = Vector3(TABLE_SIZE_M.x, TOP_HEIGHT_M - TOP_CLEARANCE_M, TABLE_SIZE_M.y)
-		_table_node.mesh = box
-		var material := ShaderMaterial.new()
-		material.shader = TABLE_SHADER
-		material.render_priority = Material.RENDER_PRIORITY_MIN
-		material.set_shader_parameter(&"colour", TABLE_COLOUR)
-		_table_node.material_override = material
-		_table_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		rig.add_child(_table_node)
+		_make_table(rig)
 	_sunk_m = 0.0
 	_stand_table()
 	_table_node.visible = true

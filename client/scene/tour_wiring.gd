@@ -155,7 +155,7 @@ func _add_view() -> void:
 	_registry.add_target("view", func() -> Variant: return view_target() if cameras.mode() == CameraManager.Mode.ORBIT else null,
 		func() -> String: return tr("Press [Orbit] first: the other cameras move by themselves.") if _shell.shown_view_page() == UiShell.WORLD_PAGE \
 			else tr("The sheets cover the 3D view. Press [Sheets] on the tab [Drawings] to see it again."))
-	_registry.add_target("timeline.play", func() -> Control: return _shell.timeline_bar().play_button(), tr("The play button is on the tab [Timeline]."))
+	_registry.add_target("timeline.play", func() -> Control: return _shell.timeline_bar().play_button(), tr("The play button is on the tab [Ride|bottom tab]."))
 	_registry.add_target("tab.timeline", func() -> Variant: return _bottom_tab_rect(UiShell.BOTTOM_TAB_TIMELINE))
 	_registry.add_target("tab.profile", func() -> Variant: return _bottom_tab_rect(UiShell.BOTTOM_TAB_PROFILE))
 	_registry.add_condition("view.turned",
@@ -229,11 +229,7 @@ func _bottom_tab_rect(tab: StringName) -> Variant:
 	var tabs := _shell.bottom_tabs()
 	if not tabs.is_visible_in_tree() or _shell.bottom_tab() == tab:
 		return null
-	var bar := tabs.get_tab_bar()
-	var index := {UiShell.BOTTOM_TAB_TIMELINE: 0, UiShell.BOTTOM_TAB_PROFILE: 1}[tab] as int
-	var rect := bar.get_tab_rect(index)
-	rect.position += bar.get_global_rect().position
-	return rect
+	return _shell.bottom_tab_rect({UiShell.BOTTOM_TAB_TIMELINE: 0, UiShell.BOTTOM_TAB_PROFILE: 1}[tab] as int)
 
 
 ## Turns, tilts and zooms the view while the user watches. It is a movement, not a wait: the step ends when the view has moved enough.
@@ -420,7 +416,7 @@ func _add_corridor() -> void:
 		tr("The offer is closed. Press [Build corridor] again."))
 	_registry.add_condition("section.offered", func(_base: Variant) -> bool: return corridor.region_offer().visible or _is_built())
 	_registry.add_condition("corridor.built", func(_base: Variant) -> bool: return _is_built(), Callable(),
-		tr("The line has no body yet. Press [Build corridor] on the tab [Construct] first."))
+		tr("The line has no body yet. Press [Build corridor] on the tab [Track and junctions] first."))
 	_registry.add_action("take_section", _build_body)
 
 

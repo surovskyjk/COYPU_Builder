@@ -52,7 +52,7 @@ func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> 
 	auto_free(dialog)
 	var choice := dialog.language_choice()
 	var names := range(choice.item_count).map(func(index: int) -> String: return choice.get_item_text(index))
-	assert_array(names).is_equal(["As the system", "English", "Čeština"])
+	assert_array(names).is_equal(["As the system", "English", "Čeština", "Deutsch"])
 	dialog.show_language("system")
 	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
 	var sent: Array[String] = []
@@ -61,6 +61,9 @@ func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> 
 	choice.item_selected.emit(2)
 	assert_array(sent).is_equal(["cs"])
 	assert_str(dialog.language_note().text).is_equal("Close COYPU Builder and start it again to change the language.")
+	choice.select(3)
+	choice.item_selected.emit(3)
+	assert_str(dialog.language_note().text).ends_with("\nIn German, the library's names, the reports, the drawings and the manual are in English.")
 	choice.select(0)
 	choice.item_selected.emit(0)
 	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
@@ -86,6 +89,37 @@ func test_the_engines_own_controls_are_czech() -> void:
 	assert_str(translated.call("Create Folder")).is_equal("Vytvořit složku")
 
 
+## T-356: "As the system" on a German system says it too.
+func test_the_note_on_what_german_leaves_english_shows_for_a_german_system() -> void:
+	TranslationServer.set_locale("de_DE")
+	var dialog: SettingsDialog = auto_free(SettingsDialog.new())
+	add_child(dialog)
+	dialog.show_language("system")
+	assert_str(dialog.language_note().text).contains(tr("In German, the library's names, the reports, the drawings and the manual are in English."))
+
+
+## T-356.
+func test_german_has_contexts_two_plural_forms_and_the_engines_own_controls() -> void:
+	TranslationServer.set_locale("de_AT")
+	assert_str(tr("Save")).is_equal("Speichern")
+	assert_str(tr("Open")).is_equal("Öffnen")
+	assert_str(tr("Open", "review topic status")).is_equal("Offen")
+	var forms: Array[String] = []
+	for count: int in [1, 2, 0]:
+		forms.append(tr_n("%s object", "%s objects", count) % count)
+	assert_array(forms).is_equal(["1 Objekt", "2 Objekte", "0 Objekte"])
+	assert_str(Callable(TranslationServer, "translate").call("Create Folder")).is_equal("Ordner erstellen")
+
+
 func test_a_decimal_comma_is_read_where_a_number_is_typed() -> void:
 	assert_str(ObjectHeightDialog.height_error("12,5")).is_empty()
 	assert_float(NumberField.plain(" 12,5 ").to_float()).is_equal_approx(12.5, 1e-9)
+
+
+## T-358: the backend's messages, with a count, a word of the backend and a value's own text.
+func test_the_backends_messages_are_german() -> void:
+	TranslationServer.set_locale("de")
+	assert_str(Messages.text("step.object.move", {"count": 1}, "")).is_equal("1 Objekt verschieben")
+	assert_str(Messages.text("step.object.move", {"count": 3}, "")).is_equal("3 Objekte verschieben")
+	assert_str(Messages.text("step.generator.create", {"kind": "array", "ref": "item/bench"}, "")).is_equal("Reihe erstellen: item/bench")
+	assert_str(Messages.text("vector.features_skipped", {"count": 2, "reason": "has no geometry"}, "")).is_equal("2 Objekte ausgelassen: ohne Geometrie")

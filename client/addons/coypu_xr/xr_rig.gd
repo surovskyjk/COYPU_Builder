@@ -659,6 +659,8 @@ func advance(delta: float) -> void:
 		Mode.TABLE:
 			_table_mode.update(self, _input)
 			_table_mode.level(self, delta)
+	if mode != Mode.TABLE:
+		_table_mode.prepare(self)
 	_comfort.update(self, _input, delta)
 	var trigger := &"trigger_click"
 	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
@@ -895,6 +897,7 @@ func _refresh_panel() -> void:
 	var bound := _playback != null and is_instance_valid(_playback) and _playback.is_bound()
 	ui.set_playing(bound and _playback.is_playing())
 	ui.set_rate(_playback.rate() if bound else 1.0)
+	ui.set_train(_playback.lead_station() if bound else NAN, _playback.current_speed() if bound else 0.0)
 	var refusal := mode_refusal(Mode.CAB)
 	ui.set_cab_enabled(refusal.is_empty(), reason_text(refusal))
 	ui.set_viewpoint(MODE_NAMES[mode])
@@ -1247,7 +1250,14 @@ func nav_place() -> NavPlace:
 
 func refresh_places() -> void:
 	if _places.is_valid():
-		_panel.ui().set_places(_places.call())
+		var places: Array[Dictionary] = _places.call()
+		var line := table()
+		_panel.ui().set_places(places)
+		if line == null or line.row_count() < 2:
+			_panel.ui().set_line(0.0, 0.0, PackedVector2Array(), [])
+		else:
+			_panel.ui().set_line(line.station_start(), line.station_end(), TimelineScrub.curve_points(line.stations(), line.curvature_column(),
+					line.station_start(), line.station_end()), places)
 
 
 ## A short vibration of the controller `side`: `strength` is one of the BUZZ constants.

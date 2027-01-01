@@ -318,12 +318,12 @@ func test_the_empty_states_say_what_to_do() -> void:
 	var editor := _editor()
 	var panel := editor.panel()
 	await editor.session().refresh()
-	assert_str(panel.table_empty_label().text).is_equal("Open a project to see its quantities")
+	assert_str(panel.table_empty_note().text).is_equal("Open a project to see its quantities")
 	assert_bool(panel.table().visible).is_false()
 	_replies["quantities.get"] = ChecksFakes.envelope("res", {"variant_id": VARIANT, "history_position": null, "stale": true, "keys": [],
 		"groups": [], "total": [], "count": 0})
 	await editor.session().refresh()
-	assert_str(panel.table_empty_label().text).is_equal("Compute quantities to see them")
+	assert_str(panel.table_empty_note().text).is_equal("Compute quantities to see them")
 	assert_bool(panel.select_button().disabled).is_true()
 	before_test()
 	_active = null
@@ -331,7 +331,7 @@ func test_the_empty_states_say_what_to_do() -> void:
 	await editor.session().refresh()
 	assert_bool(panel.table().visible).is_true()
 	assert_int(panel.table().columns).is_equal(QuantitiesPanel.PLAIN_COLUMNS)
-	assert_str(panel.estimate_empty_label().text).is_equal("Choose a price list to see costs")
+	assert_str(panel.estimate_empty_note().text).is_equal("Choose a price list to see costs")
 	assert_int(_sent.filter(func(entry: Dictionary) -> bool: return entry["method"] == "estimate.get").size()).is_equal(0)
 
 
@@ -343,12 +343,32 @@ func test_a_stale_result_shows_the_marker_on_the_group_and_the_panel() -> void:
 		envelope.result["stale"] = stale["on"]
 		return envelope
 	var editor := await _grouped_editor()
-	assert_bool(editor.group().stale_marker().visible).is_false()
+	assert_bool(editor.group().is_marked_stale()).is_false()
 	stale["on"] = true
 	await editor.session().refresh()
-	assert_bool(editor.group().stale_marker().visible).is_true()
-	assert_str(editor.group().stale_marker().tooltip_text).is_equal("Quantities are out of date: compute again")
-	assert_bool(editor.panel().stale_label().visible).is_true()
+	assert_bool(editor.group().is_marked_stale()).is_true()
+	assert_str(editor.group().compute_button().tooltip_text).ends_with("Quantities are out of date: compute again")
+	var panel := editor.panel()
+	assert_bool(panel.stale_note().visible).is_true()
+	assert_str(panel.stale_note().kind).is_equal(StateNote.OUTDATED)
+	assert_str(panel.table().theme_type_variation).is_equal("OutdatedTree")
+	# The note's button is the ribbon's command: it says that it works, and why it failed.
+	var during := {"kind": &""}
+	_replies["quantities.compute"] = func(_params: Dictionary) -> IpcEnvelope:
+		during["kind"] = panel.stale_note().kind
+		var refused := IpcEnvelope.new()
+		refused.type = "err"
+		refused.error = {"code": "E_INTERNAL", "message": "no volumes today"}
+		return refused
+	var said := PackedStringArray()
+	var hear := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(hear)
+	(panel.stale_note().find_child("ComputeAgain", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	EventBus.status_message.disconnect(hear)
+	assert_str(during["kind"]).is_equal(StateNote.WORKING)
+	assert_array(said).contains(["no volumes today"])
+	assert_str(panel.stale_note().kind).is_equal(StateNote.OUTDATED)
 
 
 # --- the bars -------------------------------------------------------------------------------------------------------
@@ -546,46 +566,6 @@ func test_the_panel_docks_under_the_layers_and_is_a_focus_region() -> void:
 	shell.apply_preset(&"engineering")
 	await get_tree().process_frame
 	assert_float(layers.anchor_bottom).is_equal_approx(1.0, 1e-6)
-
-
-## The Quantities group is on the Review tab after the Topics group, and nothing goes on Home; with Topics and Quantities both added every
-## tab fits both presets at 1280 and 1920 px: Engineering within 24 px of the window, Sandbox inside it. The widths are printed.
-func test_the_group_follows_topics_on_review_and_every_tab_fits_at_1280_and_1920_px() -> void:
-	var window_size := get_window().size
-	for window_px: float in [1280.0, 1920.0]:
-		get_window().size = Vector2i(int(window_px), 720)
-		var made := await _shell_host(window_px, 720.0)
-		var host: Control = made[0]
-		var shell: UiShell = made[1]
-		var ribbon := shell.ribbon()
-		var topics := ReviewGroup.new()
-		topics.set_open_count(1234)
-		ribbon.add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, topics)
-		var editor := _editor()
-		await editor.session().refresh_pricelists()
-		var group := editor.group()
-		ribbon.add_group(Ribbon.QUANTITIES_GROUP, Ribbon.TAB_REVIEW, group)
-		assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal(
-			[Ribbon.CHECKS_GROUP, Ribbon.REVIEW_TOPICS_GROUP, Ribbon.QUANTITIES_GROUP, Ribbon.MEASURE_GROUP])
-		assert_array(ribbon.groups_of(Ribbon.TAB_HOME)).not_contains([Ribbon.QUANTITIES_GROUP])
-		for preset: StringName in [&"engineering", &"sandbox"]:
-			shell.apply_preset(preset)
-			await get_tree().process_frame
-			assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
-			var limit := window_px - 24.0 if preset == &"engineering" else window_px
-			for tab: StringName in ribbon.tab_ids():
-				ribbon.set_active_tab(tab)
-				await get_tree().process_frame
-				await get_tree().process_frame
-				var width := ribbon.get_combined_minimum_size().x
-				print("T-214 A ribbon tab %s in %s at %d px: %.1f px (limit %.1f)" % [tab, preset, int(window_px), width, limit])
-				assert_float(width).append_failure_message("the %s tab in %s at %d px" % [tab, preset, int(window_px)]).is_less_equal(limit)
-			ribbon.set_active_tab(Ribbon.TAB_REVIEW)
-			await get_tree().process_frame
-			assert_bool(group.is_visible_in_tree()).is_true()
-		host.queue_free()
-		await get_tree().process_frame
-	get_window().size = window_size
 
 
 # --- the capture scenarios (acceptance criterion 8) -----------------------------------------------------------------

@@ -1,7 +1,8 @@
 class_name XrPlaces
 extends RefCounted
 ## The places of a line that the panel in VR goes to (T-313, contract 4): its start, the stops of the run, the structures and the
-## junctions, in the order of their chainage. Each is `{name, station_m}`.
+## junctions, in the order of their chainage. Each is `{name, station_m}`, and a
+## stop of the run has `stop` too, which the strip of the panel names.
 
 const NEAR_M := 1.0
 
@@ -13,7 +14,7 @@ static func gather(alignment_id: String, start_m: float, end_m: float, stops: Ar
 	for stop: Dictionary in stops:
 		var called := String(stop.get("name", ""))
 		out.append({"name": called if not called.is_empty() else TranslationServer.translate("Stop"),
-			"station_m": float(stop.get("station_m", start_m))})
+			"station_m": float(stop.get("station_m", start_m)), "stop": true})
 	for structure: Dictionary in structures:
 		if String(structure.get("alignment_id", "")) == alignment_id:
 			out.append({"name": String(structure.get("name", structure.get("kind", ""))),

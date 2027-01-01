@@ -44,11 +44,11 @@ Otevřete soubor příkazem **Otevřít** a kapitolu můžete sledovat v hotové
 1. Stiskněte **Nový** a zvolte **Ze šablony**, pak `tram` (viz [Začátek návrhu](13-starting-a-design.md)).
    Projekt převezme EPSG:5514 a z tramvajové šablony rozchod, osovou vzdálenost kolejí a výchozí hodnoty
    oblouků.
-2. Klikněte na **Importovat…** ve skupině **Import**, zvolte online zdroj ČÚZK DMR 5G a v kroku **Nastavení**
+2. Klikněte na **Importovat…** na kartě **Projekt**, zvolte online zdroj ČÚZK DMR 5G a v kroku **Nastavení**
    nastavte **Ořez** na **Ohraničující obdélník**: **Min. E** −746 200, **Min. N** −1 026 300, **Max. E** −744
    650, **Max. N** −1 024 900, s **Limit stahování** 500 MB. Výškový systém je EPSG:5705. Viz [Terén, letecké
    snímky a podélný řez terénem](06-terrain-and-imagery.md).
-3. Na kartě **Kontrola** (Review) ve skupině **Kontroly** zvolte ukázkový balíček pravidel pro tramvaj
+3. Na kartě **Kontrola** (Review) v nabídce **Pravidla ▾** zvolte ukázkový balíček pravidel pro tramvaj
    (viz [Kontroly](17-checks.md)). Později vyberte trolejbusový návrh a zvolte ukázkový balíček pro trolejbus, a
    pro obslužnou komunikaci její balíček. Pravidla zastávky, trolejového vedení a trolejí čtou své meze z těchto
    balíčků, proto je předpis aktivuje už tady, dřív než cokoli umístí.
@@ -62,7 +62,7 @@ rozmístění](33-catalogue-packs.md)).
 
 ## Blok 2: tramvajová trať
 
-1. Na kartě **Návrh** (Construct) stiskněte **Nakreslit návrh** a klikněte v půdorysu na čtyři body koleje Track 1, od
+1. Na kartě **Osa a výhybky** (Track and junctions) stiskněte **Nakreslit osu** a klikněte v půdorysu na čtyři body koleje Track 1, od
    západu k východu: (−745 990, −1 025 700), (−745 380, −1 025 720), (−745 080, −1 025 540) a
    (−744 870, −1 025 530). Stiskněte `Enter` a v Inspektoru pojmenujte návrh `Track 1`.
 2. V režimu úprav vyberte postupně oba vrcholy PI a nastavte jeho **Poloměr** na 200 m a každou přechodnici na
@@ -84,11 +84,11 @@ Příčná ulice je trolejbusový návrh z (−745 659,411, −1 025 805,360) do
 460 m, který kříží tramvajovou trať pod úhlem 81,9°. Její niveleta vede od 179,893 m do 179,414 m a její řez je
 `trolleybus_road`.
 
-**Bez nástroje:** **Nakreslit návrh** kreslí návrh podle šablony projektu, tady tramvajový. Trolejbusový návrh v
+**Bez nástroje:** **Nakreslit osu** kreslí návrh podle šablony projektu, tady tramvajový. Trolejbusový návrh v
 tramvajovém projektu nakreslit nelze. Předpis ho vytvoří krokem `design.create_from_points` s
 `template: trolleybus`.
 
-Tam, kde každá kolej kříží ulici, umístěte křížení s ulicí: na kartě **Výhybky** (Junctions) zvolte
+Tam, kde každá kolej kříží ulici, umístěte křížení s ulicí: na kartě **Osa a výhybky** zvolte
 `tram_street_crossing`, klikněte na **Křížení** a umístěte ho na kolej Track 1 v 347 m s příčnou ulicí jako
 druhou kolejí, potom na kolej Track 2 v 347 m (viz [Výhybky a křížení](21-junctions.md)). Každé převádí
 kolejnice své koleje přes 7,0 m širokou vozovku ulice, 3,535 m na každou stranu od křížení pod úhlem 81,9°.
@@ -103,7 +103,7 @@ rodiny musí být tramvajová, takže komunikaci odmítne s chybou `junction.mod
 
 ## Blok 4: odbočení do ulice
 
-1. Na kartě **Výhybky** zvolte `tram_turnout_r50_1in5`, klikněte na **Výhybka** a umístěte výhybku na kolej
+1. Na kartě **Osa a výhybky** zvolte `tram_turnout_r50_1in5`, klikněte na **Výhybka** a umístěte výhybku na kolej
    Track 1 v 300 m, s odbočnou větví vlevo, ve směru rostoucího staničení (viz [Výhybky a
    křížení](21-junctions.md)). Její odbočná větev je kolej dlouhá 14,968 m, kterou výhybka vytvoří.
 2. Odbočka navazuje na konec větve: přímá 0,5 m, oblouk R 30 m stáčející se k severu a přímá až ke konci 12 m
@@ -120,7 +120,7 @@ rodiny musí být tramvajová, takže komunikaci odmítne s chybou `junction.mod
 
 ## Blok 5: zastávka
 
-Na kartě **Vybavení** (Equip) ve skupině **Systémy** zvolte **Nástupiště ▾** a **Nástupiště** a
+Na kartě **Model** zvolte **Nástupiště** a
 vyberte pravidlo `tram_platform` (viz [Systémy podle pravidla](20-systems.md)). Vyberte úsek 760 až 820 m na
 koleji Track 1, zvolte pravou stranu a stiskněte **Umístit**. Totéž udělejte na koleji Track 2 s levou stranou.
 Každé nástupiště je dlouhé 60 m, na vnější straně své koleje.
@@ -176,14 +176,14 @@ krokem 5 m. Každá pláň leží v násypu, protože každá niveleta je na kon
 
 ## Blok 9: etapy, WBS a ceny
 
-1. Otevřete dialog etap tlačítkem **Etapy…** v řádku **Etapa** v Inspektoru a přidejte `Stage 1` a `Stage 2`
+1. Otevřete dialog etap tlačítkem **…** v řádku **Etapa** v Inspektoru a přidejte `Stage 1` a `Stage 2`
    (viz [Historie, varianty a stavební etapy](14-history-and-variants.md)). **Bez nástroje:** v dialogu lze
    etapu pojmenovat, ale ne jí zadat termíny. Krok předpisu `stage.create` dává etapě Stage 1 termín od
    2027-04-01 do 2028-03-31 a etapě Stage 2 od 2028-04-01 do 2028-10-31; export IFC je zapíše jako své úlohy.
 2. Vyberte tramvajové koleje, odbočku, příčnou ulici, všechna čtyři spojení, zarážedlo, nástupiště a trolejové
    vedení a nastavte jejich pole **Etapa** na `Stage 1`. Spojku, její troleje a obslužnou komunikaci nastavte na
    `Stage 2`. Příčná ulice je v etapě Stage 1, protože odbočka vede podél ní.
-3. Na kartě **Kontrola** otevřete **▾** a **Členění WBS…** a použijte ukázkovou šablonu (viz
+3. Na kartě **Kontrola** otevřete **Výměry ▾** a **Členění WBS…** a použijte ukázkovou šablonu (viz
    [Výkaz výměr a náklady](24-quantities-and-cost.md)).
 4. V poli ceníku zvolte **Importovat ceník…** a načtěte soubor scénáře `prices.yaml`: ukázkový ceník se třemi
    cenami přidanými na konec, pro svahy, příkopy a zarážedlo, takže žádný řádek rozpočtu nezůstane neoceněný.
@@ -193,7 +193,7 @@ Stožáry, troleje a nástupiště, které umísťují pravidla, dostanou etapu 
 pravidlo umístí znovu, takže při seskupení podle etapy jsou jejich výměry v této etapě. Stožár, kterému potom
 dáte vlastní etapu, si ji ponechá, dokud znovu nenastavíte etapu pravidla.
 
-![Karta Rozpočet seskupená podle etapy a WBS: řádky etap Stage 2 a Stage 1 s položkami, množstvími a jednotkami, a vedle panel Vady](../img/32-estimate.png)
+![Karta Rozpočet seskupená podle etapy a WBS: řádky etap Stage 2 a Stage 1 s položkami, množstvími a jednotkami, a vedle panel Nálezy](../img/32-estimate.png)
 
 ## Výkresy
 
@@ -210,19 +210,19 @@ jehož rozvržení přebírají názvy listů, dostane druhé a další z nich p
 
 ## Kontroly a výsledky
 
-Stiskněte **Spustit kontroly** ve skupině **Kontroly**. Závěrečná kontrola nenajde žádnou chybu ani varování a
+Stiskněte **Zkontrolovat** na kartě **Kontrola**. Závěrečná kontrola nenajde žádnou chybu ani varování a
 meze zůstávají beze změny. Koleje v křížení se kříží záměrně: kontrola osové vzdálenosti porovnává kolej Track 2
 s odbočkou a s větví výhybky, na kterou odbočka navazuje, až od místa, kde jejich osová vzdálenost směrem od
 křížení dosáhne 2,8 m podle tramvajového balíčku nebo přestane růst. Dvě koleje, které by za tím místem vedly
 příliš blízko sebe, by chybou byly i nadále.
 
-![Karta Kontrola po kontrolách: u Spustit kontroly žádná chyba, žádné varování ani informace a v panelu Vady prázdný seznam](../img/32-checks.png)
+![Karta Kontrola po kontrolách: u Zkontrolovat žádná chyba, žádné varování ani informace a v panelu Nálezy prázdný seznam](../img/32-checks.png)
 
 Exporty z předpisu a kde je najdete v aplikaci:
 
 - IFC 4.3 bez terénu, s etapami jako úlohami: **Exportovat IFC…** v nabídce **IFC** na kartě **Model** (viz
   [IFC](26-ifc.md)). Jeho validace projde.
-- Výměry jako CSV a XLSX: **Exportovat…** v nabídce **▾** skupiny **Výměry**.
+- Výměry jako CSV a XLSX: **Exportovat…** v nabídce **Výměry ▾**.
 - Listy jako PDF a DXF: **Exportovat…** na kartě **Výkresy**.
 - Model území glTF k prohlížení jinde: **Exportovat glTF…** v nabídce **IFC** na kartě **Model**.
 

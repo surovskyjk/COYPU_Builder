@@ -45,7 +45,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 		"play": func() -> void:
 			await press_target("tab.timeline")
 			await press(shell().timeline_bar().play_button()),
-		"timetable": func() -> void: await press_target("tab.timetable"),
+		"timetable": func() -> void: await press_tab("tab.timetable", tr("Timetable")),
 		"make": func() -> void:
 			await press(_panel().empty_button())
 			await until(func() -> bool: return _panel().dialogs()[0].visible)

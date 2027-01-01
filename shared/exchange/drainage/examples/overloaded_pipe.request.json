@@ -15,8 +15,8 @@
   "height_system": "EPSG:5705",
   "language": "en",
   "case": {
-    "sha256": "223e6867baf372512334d002e019a1608215f7009bbe2b2879eceecc3cafc92c",
-    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  earth: 0.035\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
+    "sha256": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5",
+    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  section_ditch: 0.035\n  culvert: 0.013\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
   },
   "limits": {
     "drainage.fill.max": {
@@ -78,7 +78,7 @@
   ],
   "systems": [
     {
-      "token": "65186fd5fe4f1ec4370efcce4e1e32d1e557dcc4e4c56fa635505109b7b73dd2",
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-5ebe5174c4b16c37f4b29acc2d022353942e383261f12a03b620eafa2d2cb300-cda92b72304545922bf9bb172f0c47807b0617bb105fa2addba4a05d0e45ac61",
       "outlet_id": "7ba5ae0d-638a-5c0a-851b-6c80a16db5f4",
       "node_ids": [
         "3cae9e2c-eb23-5604-adee-ea031ef48dde",

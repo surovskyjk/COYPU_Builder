@@ -26,7 +26,7 @@ func test_a_pi_preview_shows_its_length_change_radius_and_deflection_with_their_
 	}, &"pi", 3)
 	assert_str(card.title_text()).is_equal("Dragging PI 3")
 	assert_str(card.readout_text()).contains("Length 1234.57 m")
-	assert_str(card.readout_text()).contains("Change -12.00 m")
+	assert_str(card.readout_text()).contains("Change −12.00 m")
 	assert_str(card.readout_text()).contains("R 400.00 m")
 	assert_str(card.readout_text()).contains("A 120.00 m")
 	assert_str(card.readout_text()).contains("Deflection 22.92°")
@@ -40,7 +40,7 @@ func test_a_vpi_preview_shows_the_grades_and_the_vertical_curve() -> void:
 		"feasible": true, "issues": [],
 	}, &"vpi", 2)
 	assert_str(card.readout_text()).contains("Grade in 2.50 %")
-	assert_str(card.readout_text()).contains("Grade out -1.00 %")
+	assert_str(card.readout_text()).contains("Grade out −1.00 %")
 	assert_str(card.readout_text()).contains("Vertical curve 600.00 m")
 
 
@@ -52,14 +52,14 @@ func test_a_warning_shows_its_sentence_and_the_warning_colour() -> void:
 	}, &"pi", 1)
 	assert_str(card.issue_text()).is_equal("the cubic parabola at PI 1 passes 24.09 degrees")
 	assert_bool(card.get_node("Column/IssueRow/Mark").visible).is_true()
-	assert_bool(card.get_node("Column/IssueRow/Mark").color.is_equal_approx(ReadoutCard.WARNING_MARK_COLOUR)).is_true()
+	assert_bool(card.get_node("Column/IssueRow/Mark").color.is_equal_approx(CoypuLook.light(&"warning"))).is_true()
 
 
 func test_a_refusal_shows_its_sentence_in_the_refusal_colour() -> void:
 	var card := _card()
 	card.show_refusal("the curves at PI 1 and PI 2 overlap by 23.4 m")
 	assert_str(card.issue_text()).is_equal("the curves at PI 1 and PI 2 overlap by 23.4 m")
-	assert_bool(card.get_node("Column/IssueRow/Mark").color.is_equal_approx(ReadoutCard.REFUSAL_COLOUR)).is_true()
+	assert_bool(card.get_node("Column/IssueRow/Mark").color.is_equal_approx(CoypuLook.light(&"error"))).is_true()
 
 
 func test_the_card_follows_the_pointer_and_stays_inside_the_view() -> void:

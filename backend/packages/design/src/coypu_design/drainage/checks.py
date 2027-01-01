@@ -193,7 +193,8 @@ def _low_points(view: DrainageView, at: Mapping[str, Sequence[str]]) -> list[Dra
 def _opens(view: DrainageView, node_id: str, at: Mapping[str, Sequence[str]]) -> bool:
     """Whether a pipe comes to light at a node: an outfall, or an open ditch or channel that starts there."""
     return view.nodes[node_id].kind == OUTFALL or any(
-        view.links[link_id].kind in OPEN_KINDS for link_id in at[node_id]
+        view.links[link_id].kind in OPEN_KINDS and view.links[link_id].from_id == node_id
+        for link_id in at[node_id]
     )
 
 

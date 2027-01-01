@@ -25,7 +25,8 @@
   },
   "systems": [
     {
-      "token": "682acec54250e3832f97162f729cffc05bdfc41638bcb38cce5a2020cbe67dfc",
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-5c54f954306cce0235cf2c97719615ae0c4084789386970d110c402c78ccae26-ee4dbc2c06ca4d8ecb1fc1a233cbb683ee10f2cfbc6ed957a9808f1ce27d34bd",
+      "outlet_id": "81a5b7dc-3b41-5de9-8984-8dd89f04f146",
       "state": "done",
       "messages": []
     }

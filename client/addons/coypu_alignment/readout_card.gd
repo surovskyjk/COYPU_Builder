@@ -8,8 +8,6 @@ extends PanelContainer
 signal keep_chainage_toggled(on: bool)
 
 const OFFSET_PX := Vector2(28.0, 22.0)
-const WARNING_MARK_COLOUR := ThemeText.ON_DARK_WARNING
-const REFUSAL_COLOUR := ThemeText.ON_DARK_ERROR
 
 var _title: Label
 var _readouts: Label
@@ -70,9 +68,9 @@ func show_preview(reply: Dictionary, kind: StringName, index: int) -> void:
 func show_refusal(sentence: String) -> void:
 	_readouts.text = ""
 	_issues.text = sentence
-	_issues.add_theme_color_override(&"font_color", REFUSAL_COLOUR)
+	_issues.add_theme_color_override(&"font_color", CoypuLook.of(self, &"error"))
 	_mark.visible = true
-	_mark.color = REFUSAL_COLOUR
+	_mark.color = CoypuLook.of(self, &"error")
 	visible = true
 
 
@@ -164,7 +162,7 @@ func _show_issues(issues: Array, feasible: bool) -> void:
 		refused = refused or String(issue.get("severity", "")) == "error"
 	_issues.text = "\n".join(sentences)
 	_mark.visible = true
-	_mark.color = REFUSAL_COLOUR if refused or not feasible else WARNING_MARK_COLOUR
+	_mark.color = CoypuLook.of(self, &"error") if refused or not feasible else CoypuLook.of(self, &"warning")
 	_issues.add_theme_color_override(&"font_color", _mark.color)
 
 
@@ -173,7 +171,7 @@ static func _signed_metres(value: float) -> String:
 	if value > 0.0:
 		return "+" + text
 	if value < 0.0:
-		return "-" + text
+		return Fmt.MINUS + text
 	return text
 
 

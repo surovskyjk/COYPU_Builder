@@ -66,7 +66,7 @@
     {
       "id": "issues",
       "title": "See what was found",
-      "text": "The button beside [Run checks] counts the issues: errors in red, warnings in amber. Press it to open the list.",
+      "text": "[Issues] counts what was found. Press it to open the list: errors are red, warnings are amber.",
       "targets": ["checks.count"],
       "until": "issues.shown",
       "show_me": "open_issues"

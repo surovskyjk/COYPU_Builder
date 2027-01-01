@@ -35,7 +35,11 @@ async def handle_project_file_state(
         state, found = await handlers._offload(session, _look, path, known)
         if project.file_stamp is known:
             break  # otherwise a save has written the file meanwhile: look again, with its stamp
-    if state == "same":
+    if state == "same" and found is not None and found != known:
         project.file_stamp = found  # a touched file is not read again at the next look
+        if project.recovery_note is not None and project.recovery_note.path is not None:
+            project.recovery_note = project.recovery_note.with_stamp(found)
+            project.recovery_noted = False
+            handlers.renew_note(project)  # or a recovery would take the touched file for another one (T-326)
     sha256 = found.sha256 if state == "replaced" and found is not None else ""
     return msgspec.to_builtins(ProjectFileStateResult(path, state, sha256)), {}

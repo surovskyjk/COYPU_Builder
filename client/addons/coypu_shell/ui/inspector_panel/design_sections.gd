@@ -37,6 +37,10 @@ var _status_error: Label
 var _stage: OptionButton
 var _stage_error: Label
 var _stages_button: Button
+## Narrower than the other captions: the button "…" stands beside it in the narrow panel.
+const STAGE_CAPTION_PX := 40.0
+
+var _props_section: VBoxContainer
 var _props_box: VBoxContainer
 var _line_speed: NumberField
 var _line_speed_error: Label
@@ -92,30 +96,26 @@ func _ready() -> void:
 	_status.item_selected.connect(_on_status_selected)
 	_status_error = _error_label()
 	_add_section(&"status", tr("Status"), _status, _status_error)
-	var stage_row := HBoxContainer.new()
-	stage_row.name = "StageRow"
 	_stage = OptionButton.new()
 	_stage.name = "Stage"
 	_stage.focus_mode = Control.FOCUS_ALL
-	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# A stage's name is clipped, its whole text the tooltip: the row's width must not grow with the longest name (T-207 A, F119 Stages button).
 	_stage.fit_to_longest_item = false
 	_stage.clip_text = true
 	_stage.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_stage.tooltip_text = _stage_hint()
 	_stage.item_selected.connect(_on_stage_selected)
-	stage_row.add_child(_stage)
 	_stages_button = Button.new()
 	_stages_button.name = "StagesButton"
-	_stages_button.text = tr("Stages…")
-	_stages_button.tooltip_text = tr("Create, rename, reorder and delete the construction stages.")
+	_stages_button.text = "…"
+	_stages_button.tooltip_text = "\n".join(PackedStringArray([tr("Stages…"), tr("Create, rename, reorder and delete the construction stages.")]))
 	_stages_button.focus_mode = Control.FOCUS_ALL
 	_stages_button.pressed.connect(stages_requested.emit)
-	stage_row.add_child(_stages_button)
 	_stage_error = _error_label()
-	_add_section(&"stage", tr("Stage"), stage_row, _stage_error)
-	var speed_row := HBoxContainer.new()
-	speed_row.name = "LineSpeedRow"
+	_add_section(&"stage", tr("Stage"), _stage, _stage_error)
+	_stage.add_sibling(_stages_button)
+	_stage.get_parent().move_child(_stages_button, _stage.get_index())
+	(_stage.get_parent().get_node("Caption") as Label).custom_minimum_size.x = STAGE_CAPTION_PX
 	_line_speed = NumberField.new()
 	_line_speed.name = "LineSpeed"
 	_line_speed.minimum = 0.0
@@ -123,18 +123,12 @@ func _ready() -> void:
 	_line_speed.maximum = MAX_LINE_SPEED_KMH
 	_line_speed.arrow_step = 10.0
 	_line_speed.focus_mode = Control.FOCUS_ALL
-	_line_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_line_speed.placeholder_text = tr("None")
 	_line_speed.tooltip_text = tr("The speed every check of this design takes. Empty: each curve's speed comes from the rule pack.")
 	_line_speed.text_submitted.connect(func(_text: String) -> void: _commit_line_speed())
 	_line_speed.focus_exited.connect(_commit_line_speed)
-	speed_row.add_child(_line_speed)
-	var speed_unit := Label.new()
-	speed_unit.name = "Unit"
-	speed_unit.text = tr("km/h")
-	speed_row.add_child(speed_unit)
 	_line_speed_error = _error_label()
-	_add_section(&"line_speed", tr("Line speed"), speed_row, _line_speed_error)
+	_add_section(&"line_speed", tr("Line speed"), _line_speed, _line_speed_error, tr("km/h"))
 	_line_speed_section = get_node("Section_line_speed")
 	_line_speed_section.visible = false
 	_track_use = TrackUseSection.new()
@@ -144,11 +138,14 @@ func _ready() -> void:
 	heading.name = "PropertiesHeading"
 	heading.text = tr("Properties")
 	heading.theme_type_variation = &"PanelTitle"
-	add_child(heading)
+	_props_section = VBoxContainer.new()
+	_props_section.name = "PropertiesSection"
+	add_child(_props_section)
+	_props_section.add_child(heading)
 	_props_box = VBoxContainer.new()
 	_props_box.name = "Properties"
 	_props_box.add_theme_constant_override(&"separation", 4)
-	add_child(_props_box)
+	_props_section.add_child(_props_box)
 	Backend.document_changed.connect(_on_document_changed)
 
 
@@ -158,6 +155,12 @@ func _on_document_changed(_change: Dictionary) -> void:
 	if _object_id.is_empty() or not is_visible_in_tree() or has_field_focus() or _pending > 0:
 		return
 	reload()
+
+
+## The object's property sets with their heading: the Inspector shows them under "More properties" (T-350) and brings them back before
+## a rebuild.
+func properties_section() -> VBoxContainer:
+	return _props_section
 
 
 ## The id of the object shown, or "".
@@ -231,7 +234,12 @@ func has_field_focus() -> bool:
 	if not is_inside_tree():
 		return false
 	var owner := get_viewport().gui_get_focus_owner()
-	return owner is LineEdit and is_ancestor_of(owner)
+	return owner is LineEdit and owns(owner)
+
+
+## Whether `control` is one of the sections' own, the properties included, which stand apart while a design is shown (T-350).
+func owns(control: Control) -> bool:
+	return is_ancestor_of(control) or _props_section.is_ancestor_of(control)
 
 
 ## Coroutine. Shows the design object `object_id`: its columns, its kind's schema and the stages.
@@ -415,9 +423,6 @@ func _add_prop(set_name: String, key: String, spec: Dictionary, value: Variant) 
 	var label := Label.new()
 	var words := key.replace("_", " ")
 	label.text = words.left(1).to_upper() + words.substr(1)
-	label.custom_minimum_size = Vector2(110, 0)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.tooltip_text = "\n".join(PackedStringArray([label.text, key]))
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(label)
@@ -456,15 +461,9 @@ func _add_prop(set_name: String, key: String, spec: Dictionary, value: Variant) 
 			control = edit
 	control.name = "Value"
 	control.focus_mode = Control.FOCUS_ALL
-	if not (control is BaseButton):
-		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)
 	var unit := unit_of(spec, key) if type == "number" else ""
-	if not unit.is_empty():
-		var unit_label := Label.new()
-		unit_label.name = "Unit"
-		unit_label.text = unit
-		row.add_child(unit_label)
+	PropertyRow.dress(row, label, control, {"unit": unit})
 	_props_box.add_child(row)
 	var error := _error_label()
 	_props_box.add_child(error)
@@ -624,16 +623,11 @@ func _show_error(label: Label, text: String) -> void:
 	label.visible = not text.is_empty()
 
 
-func _add_section(key: StringName, caption: String, value: Control, error: Label) -> void:
+func _add_section(key: StringName, caption: String, value: Control, error: Label, unit := "") -> void:
 	var box := VBoxContainer.new()
 	box.name = "Section_%s" % String(key)
 	box.add_theme_constant_override(&"separation", 2)
-	var label := Label.new()
-	label.name = "Caption"
-	label.text = caption
-	label.theme_type_variation = &"MutedLabel"
-	box.add_child(label)
-	box.add_child(value)
+	box.add_child(PropertyRow.build(caption, value, {"unit": unit}))
 	box.add_child(error)
 	add_child(box)
 

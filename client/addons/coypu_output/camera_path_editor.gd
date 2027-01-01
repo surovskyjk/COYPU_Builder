@@ -294,6 +294,7 @@ func start_preview() -> bool:
 			_preview_camera.environment = view.environment
 			_preview_camera.attributes = view.attributes
 			_preview_camera.cull_mask = view.cull_mask
+	_preview_camera.cull_mask = Car.mask_of(_preview_camera.cull_mask, VideoWriter.view_of(selected_entry().get("spec", {})) == VideoWriter.CAB_VIEW)
 	_previewing = true
 	_preview.set_pressed_no_signal(true)
 	_timeline.set_duration(_table.duration_s)

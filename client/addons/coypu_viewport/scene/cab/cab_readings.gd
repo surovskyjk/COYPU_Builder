@@ -14,14 +14,15 @@ const TO_SPEED := &"speed"
 const TO_STOP := &"stop"
 
 const EMPTY := {
-	"bound": false, "speed_ms": 0.0, "accel": 0.0, "force_kn": NAN, "force_top_kn": NAN, "permitted_ms": NAN, "tier": "", "provisional": false,
+	"bound": false, "speed_ms": 0.0, "accel": 0.0, "force_kn": NAN, "force_top_kn": NAN, "permitted_ms": NAN, "tier": "", "provisional": false, "judged": false,
 	"target": NO_TARGET, "target_m": NAN, "target_ms": NAN, "stop_name": "", "stop_m": NAN, "at_stop": false, "gradient": NAN,
 	"gradients": [], "speeds": [], "stops_ahead": [], "stops": [], "time_s": 0.0, "plan_clock": false, "station_m": NAN, "top_ms": 0.0, "train": "",
 }
 
 
 ## The readings of `run` on `line` at the clock's time `t`. `stops` are [method RunTable.stop_times]. `permitted` is `{tier, converged,
-## station: PackedFloat64Array, speed_ms: PackedFloat64Array}`, or empty when the project has no permitted speed for this run.
+## station: PackedFloat64Array, speed_ms: PackedFloat64Array}`, or empty when the project has no permitted speed for this run's tier
+## ([PermittedSpeeds]).
 static func read(run: RunTable, line: AlignmentTable, stops: Array[Dictionary], t: float, permitted := {}) -> Dictionary:
 	var out := EMPTY.duplicate(true)
 	if run == null or line == null or run.row_count() == 0:

@@ -22,7 +22,6 @@ const DRAW_CARD_SIZE := Vector2(330.0, 420.0)
 const TABLE_CARD_SIZE := Vector2(600.0, 540.0)
 const TABLE_DOCKED_W := 560.0
 const DRAW_DOCKED_W := 330.0
-const LEAST_INSERT_M := 0.5
 
 var _main: Node
 var _world: SubViewport
@@ -44,7 +43,9 @@ var _refresh_again := false
 var _refreshes := 0
 var _table_shown := false
 var _inserting := false
+var _drawing := false  # the Draw… tool starts or runs, so the ends of the corridors' ditches are asked for
 var _hovered_link := {}  # the link under the pointer while the tool runs: `{id, at}`
+var _pointed := Vector2.INF  # where the pointer was read last, in pixels of the view
 var _pick_y := 0.0
 var _pick_y_held := false
 var _designs_override: Variant = null
@@ -98,7 +99,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.DRAINAGE_GROUP, Ribbon.TAB_MODEL, _group)
+		_shell.ribbon().add_group(Ribbon.DRAINAGE_GROUP, _group)
 		_shell.side_cards().add(DRAW_CARD, _draw_dock, SideCards.Column.LEFT,
 			{"order": CARD_ORDER, "size": DRAW_CARD_SIZE, "docked_width": DRAW_DOCKED_W})
 		_shell.side_cards().add(TABLE_CARD, _table_dock, SideCards.Column.LEFT,
@@ -232,6 +233,7 @@ func on_command(command: StringName) -> void:
 ## Coroutine. Starts the Draw… tool.
 func start_drawing() -> void:
 	EventBus.tool_started.emit(self)
+	_drawing = true
 	await refresh()
 	var structures := await _send("structure.list", {})
 	_culverts = []
@@ -308,7 +310,7 @@ func _show_progress() -> void:
 	if not _tool.error_text().is_empty():
 		lines.append(_tool.error_text())
 	if CableForm.chosen(_kind) == "culvert" and _culverts.is_empty():
-		lines.append(tr("The project has no culvert. Place one with Structure… on the Construct tab."))
+		lines.append(tr("The project has no culvert. Place one with Structure… on the Model tab."))
 	_progress.text = "\n".join(lines)
 	_finish.disabled = count < 2
 	_back.disabled = count == 0
@@ -334,6 +336,7 @@ func _on_draft_previewed(envelope: IpcEnvelope) -> void:
 
 
 func _on_tool_ended() -> void:
+	_drawing = false
 	_hovered_link = {}
 	_group.set_on(DrainageGroup.DRAW, false)
 	if _shell != null:
@@ -402,7 +405,12 @@ func delete_element(id: String, join: bool) -> void:
 	if envelope == null or envelope.type != "res":
 		EventBus.status_message.emit(Messages.of_error(envelope.error) if envelope != null else tr("It could not be deleted."))
 		return
-	EventBus.status_message.emit(tr("Deleted. Undo brings it back."))
+	var straightened: Array = envelope.result.get("straightened", [])
+	if straightened.is_empty():
+		EventBus.status_message.emit(tr("Deleted. Undo brings it back."))
+	else:
+		EventBus.status_message.emit(tr("Deleted. %s runs directly between its ends now and no longer passes this point. Undo brings it back.")
+			% name_of(String(straightened[0])))
 
 
 func name_of(id: String) -> String:
@@ -415,57 +423,20 @@ func name_of(id: String) -> String:
 
 # --- a node put on a link ----------------------------------------------------------------------------------------------
 
-## How far along the link `row` the plan point (`e`, `n`) or the station `s` lies, in metres from its upper end, for
-## `drainage.insert_node`: the user's click, not a computed place, so a link beside a track is read by the share of its stations.
-static func place_on(row: Dictionary, nodes: Array, e: float, n: float, track := "", s := 0.0) -> float:
-	var link: Dictionary = row["link"]
-	var ends := {}
-	for node: Dictionary in nodes:
-		ends[String(node["id"])] = node
-	var from: Dictionary = ends[String(link["from_id"])]
-	var to: Dictionary = ends[String(link["to_id"])]
-	var length := float(row["length_m"])
-	var beside: bool = String(link["kind"]) == "section_ditch" or String(link["course"]) == "along"
-	if beside and not track.is_empty() and track == String((from["node"] as Dictionary)["alignment_id"]):
-		var first := float((from["node"] as Dictionary)["s"])
-		return clampf((s - first) / (float((to["node"] as Dictionary)["s"]) - first), 0.0, 1.0) * length
-	var line: Array = [[from["e"], from["n"]]] + (link.get("points", []) as Array) + [[to["e"], to["n"]]]
-	var best := INF
-	var place := 0.0
-	var walked := 0.0
-	for index in range(1, line.size()):
-		var de := float(line[index][0]) - float(line[index - 1][0])
-		var dn := float(line[index][1]) - float(line[index - 1][1])
-		var span := sqrt(de * de + dn * dn)
-		var pe := e - float(line[index - 1][0])
-		var pn := n - float(line[index - 1][1])
-		var share := clampf((pe * de + pn * dn) / maxf(span * span, 1e-9), 0.0, 1.0)
-		var miss := (pe - share * de) * (pe - share * de) + (pn - share * dn) * (pn - share * dn)
-		if miss < best:
-			best = miss
-			place = walked + share * span
-		walked += span
-	return place * length / maxf(walked, 1e-9)
-
-
-## Coroutine. Puts a node of the card's kind on the hovered link, and goes on drawing from it. False when the link refused it.
+## Coroutine. Puts a node of the card's kind on the hovered link, and goes on drawing from it. The backend finds the place on the link
+## that is nearest to the point of the click. False when the link refused it.
 func insert_on_link() -> bool:
 	if _hovered_link.is_empty() or _inserting:
 		return false
 	var row := _link_row(String(_hovered_link["id"]))
-	if row.is_empty() or row.get("length_m") == null:
+	if row.is_empty():
 		return false
-	var at: Vector3 = _hovered_link["at"]
-	var hit := Origin.from_render(at)
-	var pointer := _tool.pointer()
-	var length := float(row["length_m"])
-	var place := place_on(row, _listed["nodes"], hit[0], hit[1], String(pointer.get("track", "")), float(pointer.get("s", 0.0)))
+	var hit := Origin.from_render(_hovered_link["at"] as Vector3)
 	var node := {"kind": "joint", "part": ""}
 	if String((row["link"] as Dictionary)["kind"]) in ["pipe", "drain"] and _tool.node_kind != "joint":
 		node = {"kind": _tool.node_kind, "part": _tool.node_part}
 	_inserting = true
-	var envelope := await _send("drainage.insert_node", {"link_id": row["id"], "at_m": clampf(place, minf(LEAST_INSERT_M, length * 0.5),
-		maxf(length - LEAST_INSERT_M, length * 0.5)), "node": node})
+	var envelope := await _send("drainage.insert_node", {"link_id": row["id"], "e": hit[0], "n": hit[1], "node": node})
 	_inserting = false
 	if envelope == null or envelope.type != "res":
 		EventBus.status_message.emit(Messages.of_error(envelope.error) if envelope != null else tr("The point could not be put there."))
@@ -581,7 +552,8 @@ static func _pixels_to(camera: Camera3D, stop: Dictionary, screen: Vector2) -> f
 
 # --- the state read from the backend ---------------------------------------------------------------------------------
 
-## Coroutine. Reads `drainage.list`, and the meshes when there is drainage. While another refresh runs, that one reads again and this
+## Coroutine. Reads `drainage.list`, and the meshes when there is drainage. A project without drainage is answered at once, and with the
+## ends of the corridors' ditches only while the tool runs, which snaps to them. While another refresh runs, that one reads again and this
 ## one waits for it, so the caller always goes on with a list that holds its own change.
 func refresh() -> void:
 	if _refreshing:
@@ -599,7 +571,7 @@ func refresh() -> void:
 
 
 func _refresh_once() -> void:
-	var envelope: IpcEnvelope = await _send("drainage.list", {})
+	var envelope: IpcEnvelope = await _send("drainage.list", {"ditch_ends": true} if _drawing else {})
 	if not is_instance_valid(self) or envelope == null or envelope.type != "res":
 		return
 	_refreshes += 1
@@ -681,6 +653,8 @@ func _fill_section() -> void:
 	var id := String(_section.get_meta(&"drainage"))
 	if not _section.show_subject(id, _listed) and not _listed.is_empty() and Session.selection().is_selected(SelectionState.KIND_DRAINAGE, id):
 		Session.selection().clear()
+	if _shell != null and not _section.title.is_empty():
+		_shell.inspector_panel().set_subject_title(_section.title)
 
 
 ## The Inspector's edit as a ghost, before it is applied.
@@ -736,6 +710,7 @@ func _focus_height() -> float:
 
 ## Moves the tool's pointer to `screen`: a node, a ditch's end, a link, or the place under it.
 func move_pointer(screen: Vector2) -> void:
+	_pointed = screen
 	_hovered_link = {}
 	var snapped := snap_at(screen)
 	if not snapped.is_empty():
@@ -762,6 +737,8 @@ func handle_world_event(event: InputEvent) -> bool:
 	var button := event as InputEventMouseButton
 	if button == null or button.button_index != MOUSE_BUTTON_LEFT or not button.pressed:
 		return false
+	if button.position != _pointed:  # a press after a quick move may come without a motion before it
+		move_pointer(button.position)
 	if button.double_click:
 		finish_path()
 	elif not _hovered_link.is_empty():

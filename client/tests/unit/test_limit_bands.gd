@@ -103,6 +103,8 @@ func test_the_row_hides_and_is_kept_like_the_other_bands() -> void:
 	assert_int(popup.item_count).is_equal(panel.strip().row_keys().size())
 	assert_str(String(panel.strip().row_keys()[-1])).is_equal(String(LimitBands.ROW_KEY))
 	assert_str(popup.get_item_text(popup.item_count - 1)).is_equal("Checks")
+	panel.set_band_visible(&"cant", true)
+	panel.set_band_visible(LimitBands.ROW_KEY, true)
 	var full := panel.strip().strip_height()
 	panel.set_band_visible(LimitBands.ROW_KEY, false)
 	assert_float(panel.strip().strip_height()).is_equal_approx(full - panel.strip().band_height(LimitBands.ROW_KEY), 1e-6)
