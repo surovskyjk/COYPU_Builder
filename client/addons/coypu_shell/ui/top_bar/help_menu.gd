@@ -1,15 +1,9 @@
 class_name HelpMenu
 extends MenuButton
-## The ribbon's Help menu (T-323): at the right end of the tab headers, a question mark in the compact ribbon. It is filled as it opens:
+## The ribbon's Help menu (T-323), the last command of the tab Project (T-347). It is filled as it opens:
 ## each part of the app that has help to offer adds its own entries ([method add_source]), and an entry's metadata is what it calls.
 
-const COMPACT_TEXT := "?"
-## The space left and right of the question mark: the compact ribbon has no pixel to spare on its fullest tab.
-const COMPACT_MARGIN_PX := 5.0
-
 var _sources: Array[Callable] = []
-var _compact := false
-var _styling := false
 
 
 func _init() -> void:
@@ -18,11 +12,12 @@ func _init() -> void:
 	theme_type_variation = &"RibbonButton"
 	focus_mode = Control.FOCUS_NONE
 	flat = false
-	size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	text = tr("Help") + RibbonMenu.MARK
+	icon = Ribbon.load_icon("help")
+	tooltip_text = tr("Help: the tutorial and the manual")
 	get_popup().auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	get_popup().index_pressed.connect(_on_pressed)
 	about_to_popup.connect(fill)
-	set_compact(false)
 
 
 ## `source` is `func(menu: HelpMenu) -> void` and adds entries with [method entry]; `first` puts it before the others.
@@ -54,33 +49,6 @@ func fill() -> void:
 	for source in _sources:
 		if source.is_valid():
 			source.call(self)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
-		_style()
-
-
-func set_compact(compact: bool) -> void:
-	_compact = compact
-	text = COMPACT_TEXT if compact else tr("Help") + Ribbon.MENU_MARK
-	tooltip_text = tr("Help: the tutorial and the manual")
-	size_flags_horizontal = Control.SIZE_FILL if compact else Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-	_style()
-
-
-func _style() -> void:
-	if _styling:  # an override changes the theme again
-		return
-	_styling = true
-	for style: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
-		remove_theme_stylebox_override(style)
-		if _compact:
-			var box: StyleBox = get_theme_stylebox(style).duplicate()
-			box.content_margin_left = COMPACT_MARGIN_PX
-			box.content_margin_right = COMPACT_MARGIN_PX
-			add_theme_stylebox_override(style, box)
-	_styling = false
 
 
 func _on_pressed(index: int) -> void:

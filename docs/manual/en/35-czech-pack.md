@@ -103,7 +103,7 @@ The rule and source go with the issue into a review topic: its description has a
 
 ![Pack details of CZ heavy rail: its description, then each limit with its value and source, and the gauges by name with their points and source](../img/35-pack-details.png)
 
-**Pack details…** in the Checks group's rule-pack menu (on the **Review** tab) lists the active pack of the
+**Pack details…** in **Rules ▾** (on the **Review** tab) lists the active pack of the
 selected mode: its description, each limit with its value as the pack writes it and its source, and each gauge by
 name with its number of points and its source. The list is read-only. **Copy** puts it on the clipboard as
 tab-separated text, with a header line, to paste into a spreadsheet.
@@ -120,7 +120,7 @@ pack; the README lists it among the open points.
 
 ![The Issues panel with the Czech heavy-rail pack active: issues of the platform edge, the station gradient and a level crossing, each with its rule and source](../img/35-building-checks.png)
 
-The rule packs of the three modes are offered without an import: in the Checks group's rule-pack menu, under
+The rule packs of the three modes are offered without an import: in **Rules ▾**, under
 **Bundled packs (values with sources)**, for a design of their mode. Pick one to make it active; the project then
 keeps its own copy.
 

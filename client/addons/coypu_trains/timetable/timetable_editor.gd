@@ -102,7 +102,7 @@ func _on_document_changed(change: Dictionary) -> void:
 func save_project() -> void:
 	_panel.grid().end_edit()
 	await _store.drained()
-	_shell.project_files().save_project()
+	_shell.project_files().save_project(_window.visible)
 
 
 func _on_plan_made(plan_id: String) -> void:

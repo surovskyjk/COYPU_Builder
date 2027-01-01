@@ -350,54 +350,23 @@ func test_the_yaw_of_a_view_is_its_turn_about_the_vertical() -> void:
 		assert_float(angle_difference(XrSession.yaw_of(view), yaw)).is_equal_approx(0.0, 1e-5)
 
 
-## The ribbon group joins the Home tab's View group, under its one caption, and every Home tab still fits at 1280 px in both presets.
-func test_the_vr_buttons_sit_in_the_view_group_and_the_home_tab_fits() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
+## Enter VR stands at the right end of every tab, and is short where the row is full.
+func test_enter_vr_stands_at_the_end_of_every_tab() -> void:
+	var before := get_window().size
+	var shell := await FullRibbon.shell(self, Vector2(1600.0, 900.0))
 	var ribbon := shell.ribbon()
-	var group := XrRibbonGroup.new()
+	var group := ribbon.added_group(Ribbon.XR_GROUP) as XrRibbonGroup
 	group.setup(_session)
-	ribbon.add_group(&"view", Ribbon.TAB_HOME, group)
-	var view_column := group.get_parent().get_parent()
-	assert_str(String(view_column.get_meta(&"group"))).is_equal("view")
-	assert_str(String(group.get_parent().name)).is_equal("Commands")
-	var captions := 0
-	for column: Node in view_column.get_parent().get_children():
-		if column.has_meta(&"group") and column.get_meta(&"group") == &"view":
-			captions += 1
-	assert_int(captions).is_equal(1)
-	# The buttons take the ribbon buttons' own styles (not the default theme's), with narrower side margins.
-	await get_tree().process_frame
-	var orbit := ribbon.button(Ribbon.CMD_CAMERA_ORBIT)
-	for style in XrRibbonGroup.STYLES:
-		var own := orbit.get_theme_stylebox(style) as StyleBoxFlat
-		var vr := group.enter_button().get_theme_stylebox(style) as StyleBoxFlat
-		if own == null:
-			continue
-		assert_object(vr).is_not_null()
-		assert_that(vr.bg_color).override_failure_message("%s colour" % style).is_equal(own.bg_color)
-		assert_float(vr.content_margin_left).is_equal(minf(own.content_margin_left, XrRibbonGroup.SIDE_MARGIN_PX))
-		assert_float(vr.content_margin_top).is_equal(own.content_margin_top)
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		ribbon.set_active_tab(Ribbon.TAB_HOME)
+	for tab in ribbon.tab_ids():
+		ribbon.set_active_tab(tab)
 		await get_tree().process_frame
-		await get_tree().process_frame
-		assert_object(group.get_parent()).is_not_null()
-		assert_str(group.enter_button().text).is_equal("VR" if preset == &"engineering" else "")
-		var limit := 1256.0 if preset == &"engineering" else 1280.0
-		var width := ribbon.get_combined_minimum_size().x
-		print("T-237 ribbon Home tab in %s at 1280 px: %.1f px (limit %.1f)" % [preset, width, limit])
-		assert_float(width).append_failure_message("the Home tab is %.1f px wide in %s" % [width, preset]).is_less_equal(limit)
-	host.free()
-	get_window().size = window_size
+		assert_bool(group.enter_button().is_visible_in_tree()).is_true()
+		assert_float(group.enter_button().get_global_rect().end.x).is_greater(1500.0)
+		assert_bool(group.leave_button().visible).is_false()
+	assert_str(group.enter_button().text).is_equal("Enter VR…")
+	group.set_narrow(true)
+	assert_str(group.enter_button().text).is_equal("VR…")
+	get_window().size = before
 
 
 ## T-240: entering asks the runtime for 90 Hz when it lists that rate, and the rate it got is reported (and logged).

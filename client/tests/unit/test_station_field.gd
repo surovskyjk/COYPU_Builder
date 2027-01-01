@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 
 
 func after_test() -> void:
-	Fmt.set_decimal_separator(".")
+	Fmt.set_decimal_separator("")
 
 
 func test_every_form_of_a_station_names_the_same_place() -> void:

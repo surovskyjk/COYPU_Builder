@@ -189,25 +189,28 @@ func _editor(shell: UiShell) -> JunctionEditor:
 	return editor
 
 
-## The picker sits in the ribbon's family slot, the choice goes to the settings, and each tool is enabled only for a family of its kind.
-func test_the_tools_follow_the_kind_of_the_chosen_family() -> void:
+## The picker sits in the ribbon's family slot, the choice goes to the settings, and each tool is enabled once a family of its kind is there; it takes
+## the chosen one when that fits, else the first that does (T-347).
+func test_each_tool_takes_a_family_of_its_kind() -> void:
 	var shell := await _make_shell()
 	var editor := _editor(shell)
 	var ribbon := shell.ribbon()
 	await editor.refresh_families()
-	assert_object(editor.picker().get_parent()).is_same(ribbon.family_slot())
+	assert_object(ribbon.added_group(Ribbon.JUNCTION_FAMILY_GROUP)).is_same(editor.picker())
 	assert_str(String(editor.picker().chosen()["sha256"])).is_equal(TURNOUT_SHA)
 	assert_str(shell.settings().junction_family()).is_equal(TURNOUT_SHA)
-	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_TURNOUT)).is_true()
-	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_CROSSOVER)).is_false()
-	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_DIAMOND)).is_false()
+	for id: StringName in [Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_DIAMOND]:
+		assert_bool(ribbon.is_command_enabled(id)).append_failure_message(String(id)).is_true()
+	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_SLIP)).is_false()
 	editor.picker().choose(DIAMOND_SHA)
-	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_TURNOUT)).is_false()
-	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_DIAMOND)).is_true()
+	assert_bool(ribbon.is_command_enabled(Ribbon.CMD_JUNCTION_TURNOUT)).is_true()
 	assert_str(shell.settings().junction_family()).is_equal(DIAMOND_SHA)
-	assert_bool(await editor.start_tool(JunctionTool.TOOL_TURNOUT)).is_false()
 	await editor.refresh_families()
 	assert_str(String(editor.picker().chosen()["sha256"])).is_equal(DIAMOND_SHA)
+	assert_bool(await editor.start_tool(JunctionTool.TOOL_SLIP)).is_false()
+	assert_bool(await editor.start_tool(JunctionTool.TOOL_TURNOUT)).is_true()
+	assert_str(String(editor.picker().chosen()["sha256"])).is_equal(TURNOUT_SHA)
+	editor.end_tool()
 	await get_tree().process_frame
 
 

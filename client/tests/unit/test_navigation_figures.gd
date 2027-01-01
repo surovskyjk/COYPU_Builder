@@ -17,6 +17,7 @@ func before_test() -> void:
 	_playback = null
 	_place = NavPlace.new()
 	Session._alignment_tables.erase("a")
+	Session._run_tables.erase("r")
 	_model = auto_free(NavModel.new())
 	_model.setup(func() -> Array: return _lines(), func() -> Array: return [], func() -> PlaybackController: return _playback)
 	_figures = auto_free(LiveFigures.new())
@@ -29,6 +30,7 @@ func after_test() -> void:
 	Session._alignment_tables.erase("a")
 	Session._run_tables.erase("r")
 	Session._runs = [] as Array[Dictionary]
+	Session.set_table_request_override(Callable())
 
 
 func _lines() -> Array:
@@ -64,19 +66,26 @@ func _near(value: float, wanted: float, tolerance: float) -> void:
 	assert_float(value).is_equal_approx(wanted, tolerance)
 
 
+## Binds a train to `run`. The project holds the same table of the track, as after a run was chosen.
 func _bind(run: RunTable, table: AlignmentTable) -> void:
+	_hold(table)
 	var node := TrainsetNode.build({"trainset_id": "t", "cars": [], "length_m": 20.0})
 	auto_free(node)
 	_playback = auto_free(PlaybackController.new())
 	_playback.bind(table, run, node, TimelineState.new())
 
 
+func _hold(table: AlignmentTable) -> void:
+	Session._alignment_tables["a"] = {"spacing_m": 1.0, "table": table}
+
+
 ## A run at 10 m/s with a stop, and a column of cant deficiency of `deficiency_mm`.
-func _run(direction: int, from: float, deficiency_mm: float) -> RunTable:
+## `source` and `tier` say which cant that is with, and `cant_mm` is the designed one.
+func _run(direction: int, from: float, deficiency_mm: float, source := "track", tier := "", cant_mm := NAN) -> RunTable:
 	var plain := PlanFixture.run("r", direction, from, 1000.0, 400.0, 30.0, "Mill")
 	var envelope := IpcEnvelope.new()
 	envelope.result = {"run_id": "r", "dt": PlanFixture.DT, "row_count": plain.row_count(), "duration_s": plain.duration(), "direction": direction,
-		"stops": plain.stops()}
+		"stops": plain.stops(), "cant_source": source, "cant_tier": tier if not tier.is_empty() else null}
 	var station := PackedFloat32Array()
 	var speed := PackedFloat32Array()
 	var accel := PackedFloat32Array()
@@ -87,6 +96,11 @@ func _run(direction: int, from: float, deficiency_mm: float) -> RunTable:
 		accel.append(-0.25)
 		deficiency.append(deficiency_mm)
 	envelope.blobs = {"station": station, "speed": speed, "accel": accel, "cant_deficiency": deficiency}
+	if not is_nan(cant_mm):
+		var cant := PackedFloat32Array()
+		cant.resize(plain.row_count())
+		cant.fill(cant_mm)
+		envelope.blobs["cant"] = cant
 	return RunTable.from_envelope(envelope)
 
 
@@ -224,6 +238,122 @@ func test_an_edited_track_takes_the_old_deficiency_away() -> void:
 		var figures := _figures.of_train(_playback)
 		assert_bool(is_nan(figures.deficiency_mm)).is_true()
 		assert_str(FigureText.value(FigureText.DEFICIENCY, figures)).is_equal(FigureText.DASH)
+
+
+## What the track does is read from its table of now, and the title says that the run is of before.
+func test_after_an_edit_the_track_is_the_one_of_now_and_the_run_is_marked() -> void:
+	_tables["a"] = _curve("a")
+	_bind(_run(1, 100.0, 35.0), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	assert_str(FigureText.title(_figures.of_train(_playback))).is_equal("The train")
+	_hold(_curve("a", 40.0, 80.0, -1.0 / 500.0))
+	var figures := _figures.of_train(_playback)
+	_near(figures.station_m, 300.0, 0.01)
+	_near(figures.radius_m, 500.0, 0.01)
+	assert_int(figures.turn).is_equal(-1)
+	_near(figures.cant_mm, 80.0, NEAR)
+	assert_str(FigureText.title(figures)).is_equal("The train (run out of date)")
+	assert_str(FigureText.title_tip(figures)).starts_with("Line a\n")
+	# Moved aside only, the track is the same for the run; but the backend can call the run stale.
+	_hold(_curve("a", 40.0))
+	assert_bool(_figures.of_train(_playback).run_is_old).is_false()
+	Session._runs = [{"run_id": "r", "alignment_id": "a", "stale": true}] as Array[Dictionary]
+	assert_bool(_figures.of_train(_playback).run_is_old).is_true()
+
+
+## Between an edit and the new table nothing of the track is known: no value, and none that is old. A table that does not come is asked for once.
+func test_while_the_new_table_is_missing_the_track_has_dashes() -> void:
+	_tables["a"] = _curve("a")
+	_bind(_run(1, 100.0, 35.0), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	var asked := []
+	Session.set_table_request_override(func(params: Dictionary) -> IpcEnvelope:
+		asked.append(params["alignment_id"])
+		return IpcEnvelope.new())
+	Session._alignment_tables.erase("a")
+	for _again in 2:
+		var figures := _figures.of_train(_playback)
+		for id: StringName in [FigureText.DEFICIENCY, FigureText.CANT, FigureText.RADIUS, FigureText.GRADIENT, FigureText.HEIGHT]:
+			assert_str(FigureText.value(id, figures)).append_failure_message(String(id)).is_equal(FigureText.DASH)
+		assert_bool(is_nan(figures.easting)).is_true()
+		_near(figures.station_m, 300.0, 0.01)
+		_near(figures.speed_ms, 10.0, NEAR)
+	assert_array(asked).is_empty()
+	_figures._missing["since"] -= LiveFigures.ASK_AFTER_MS
+	for _again in 3:
+		_figures.of_train(_playback)
+	assert_array(asked).is_equal(["a"])
+	_hold(_curve("a"))
+	_near(_figures.of_train(_playback).deficiency_mm, 35.0, NEAR)
+
+
+## A track without any cant: the cant designed for the run's tier for both figures, and else none, and the words say which.
+func test_the_words_say_which_cant_the_deficiency_is_with() -> void:
+	_tables["a"] = _curve("a", 0.0, 0.0)
+	_bind(_run(1, 100.0, 47.0, "design", "I130", 85.0), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	var designed := _figures.of_train(_playback)
+	assert_str(FigureText.caption(FigureText.CANT, designed)).is_equal("Designed cant")
+	assert_str(FigureText.value(FigureText.CANT, designed)).is_equal("85 mm (I130)")
+	assert_str(FigureText.caption(FigureText.DEFICIENCY, designed)).is_equal("Cant deficiency (designed, I130)")
+	assert_str(FigureText.value(FigureText.DEFICIENCY, designed)).is_equal("47 mm")
+	_bind(_run(1, 100.0, -9.0, "design", "I130", 85.0), _tables["a"])
+	assert_str(FigureText.caption(FigureText.DEFICIENCY, _figures.of_train(_playback))).is_equal("Cant excess (designed, I130)")
+	_bind(_run(1, 100.0, 132.0, "none"), _tables["a"])
+	_playback.seek(20.0)
+	var without := _figures.of_train(_playback)
+	assert_str(FigureText.caption(FigureText.CANT, without)).is_equal("Cant")
+	assert_str(FigureText.value(FigureText.CANT, without)).is_equal("0 mm")
+	assert_str(FigureText.caption(FigureText.DEFICIENCY, without)).is_equal("Cant deficiency (without cant)")
+	# On its clock among other trains the run has the same columns.
+	var shifted := _run(1, 100.0, 47.0, "design", "I130", 85.0).shifted(100.0, 1000.0)
+	_near(shifted.design_cant_at(110.0), 85.0, NEAR)
+	assert_bool(is_nan(shifted.design_cant_at(50.0))).is_true()
+	assert_str(shifted.cant_tier()).is_equal("I130")
+
+
+## A compute designs a cant for the track of the bound run: the run's columns are read again, without binding it anew.
+func test_a_compute_brings_the_designed_cant_to_the_bound_run() -> void:
+	_tables["a"] = _curve("a", 0.0, 0.0)
+	_bind(_run(1, 100.0, 132.0, "none"), _tables["a"])
+	_playback.seek(20.0)
+	_model.refresh(10000)
+	assert_bool(_figures.of_train(_playback).without_cant).is_true()
+	Session._runs = [{"run_id": "r", "alignment_id": "a"}] as Array[Dictionary]
+	Session._run_tables["r"] = {"dt": PlanFixture.DT, "table": _run(1, 100.0, 47.0, "design", "I130", 85.0)}
+	assert_bool(_figures.of_train(_playback).without_cant).is_true()
+	EventBus.runs_changed.emit()
+	_figures.of_train(_playback)
+	await get_tree().process_frame
+	var figures := _figures.of_train(_playback)
+	assert_bool(figures.without_cant).is_false()
+	_near(figures.cant_mm, 85.0, NEAR)
+	_near(figures.deficiency_mm, 47.0, NEAR)
+
+
+## A run that ends as it departs from its last stop, or at the end of its stand there, still stands at it.
+func test_at_the_end_of_the_run_the_train_stands_at_its_last_stop() -> void:
+	_tables["a"] = _curve("a")
+	for case: Array in [[400.0, true], [401.5, true], [390.0, false]]:
+		var envelope := IpcEnvelope.new()
+		envelope.result = {"run_id": "r", "dt": 10.0, "row_count": 5, "duration_s": 40.0, "direction": 1,
+			"stops": [{"station_m": case[0], "name": "Terminus", "arrive_s": 40.0, "depart_s": 40.0}]}
+		envelope.blobs = {"station": PackedFloat32Array([0.0, 100.0, 200.0, 300.0, 400.0]), "speed": PackedFloat32Array([10.0, 10.0, 10.0, 10.0, 0.0]),
+			"accel": PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])}
+		_bind(RunTable.from_envelope(envelope), _tables["a"])
+		_model.refresh(10000)
+		_playback.seek(39.9)
+		assert_bool(_figures.of_train(_playback).at_stop).is_false()
+		assert_str(_figures.of_train(_playback).next_stop).is_equal("Terminus")
+		_playback.seek(40.0)
+		var figures := _figures.of_train(_playback)
+		assert_bool(figures.at_stop).append_failure_message(str(case)).is_equal(case[1])
+		if case[1]:
+			assert_str(FigureText.caption(FigureText.NEXT_STOP, figures)).is_equal("Standing at Terminus")
+			assert_str(FigureText.value(FigureText.NEXT_STOP, figures)).is_equal("0 m · %s" % Fmt.duration(0.0, true))
 
 
 ## Bound again, the run must not come from the cache with the column of the old curves.

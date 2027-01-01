@@ -1,27 +1,30 @@
 class_name DrainageTable
 extends VBoxContainer
 ## The table of the drainage (T-330, contract 8): the links with their inverts, length, fall and part, the nodes with their top, invert and
-## depth, and under them what the checks find. A row's choice selects its element, so the Inspector and the 3D view show it. **Copy as a
-## table** puts both lists on the clipboard. Every value is the backend's; one it does not know shows as a dash.
+## depth, and under them what the checks find. The rows stand under a heading of their kind and part, so a narrow dock shows every column
+## whole; the unit of the levels and the lengths stands over each list. The lists show all their rows, so only the panel scrolls. A row's choice selects its element, so the Inspector and the 3D view show it. **Copy as a table** puts both lists on the
+## clipboard, with the kind and the part in each row. Every value is the backend's; one it does not know shows as a dash.
 
 signal chosen(id: String)
 
-## A narrow dock shows the name, the levels and the fall or the depth whole, and scrolls to the rest.
-const LINK_W: Array[int] = [52, 62, 62, 58, 72, 110, 110]
-const NODE_W: Array[int] = [52, 62, 62, 62, 110, 172]
-const TREE_H := 150.0
+## The least widths, which a head that takes more widens: together they fit the 278 px that the dock has in a window 1280 wide while a run
+## is on the timeline.
+const LINK_W: Array[int] = [48, 62, 62, 51, 53]
+const NODE_W: Array[int] = [48, 68, 64, 60]
 
 var _links := Tree.new()
 var _nodes := Tree.new()
 var _links_title := Label.new()
 var _nodes_title := Label.new()
 var _issues := VBoxContainer.new()
-var _empty := CableForm.note("")
+var _empty := StateNote.new()
 var _copy := Button.new()
 var _copy_seam := Callable()
 var _items := {}
 var _listed := {}
 var _selecting := false
+var _marked := ""
+var _unseen := false  # the marked row has still to be brought into view
 
 
 func _init() -> void:
@@ -29,8 +32,8 @@ func _init() -> void:
 	add_theme_constant_override(&"separation", 6)
 	_empty.text = tr("No drainage yet. Draw it with Draw…, or take the ditches of a corridor with From the sections, on the Model tab.")
 	add_child(_empty)
-	_links_title.text = tr("Pipes, drains and ditches")
-	_nodes_title.text = tr("Manholes and other points")
+	_links_title.text = tr("Pipes, drains and ditches [m]")
+	_nodes_title.text = tr("Manholes and other points [m]")
 	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links", link_heads()], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes", node_heads()]]:
 		var tree := part[1] as Tree
 		tree.name = part[4]
@@ -48,20 +51,20 @@ func _init() -> void:
 
 ## `heads` stand over the columns; `titles` say the same in full in their tooltips and in the copied table.
 func _set_up(tree: Tree, heads: PackedStringArray, titles: PackedStringArray, widths: Array[int]) -> void:
-	tree.columns = titles.size()
+	tree.columns = heads.size()
 	tree.hide_root = true
 	tree.hide_folding = true
 	tree.column_titles_visible = true
-	tree.custom_minimum_size.y = TREE_H
-	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.scroll_vertical_enabled = false
 	tree.select_mode = Tree.SELECT_ROW
-	for column in titles.size():
+	tree.add_theme_constant_override(&"item_margin", 0)
+	for column in heads.size():
 		tree.set_column_title(column, heads[column])
 		tree.set_column_title_tooltip_text(column, titles[column])
 		tree.set_column_title_alignment(column, HORIZONTAL_ALIGNMENT_LEFT)
 		tree.set_column_clip_content(column, true)
 		tree.set_column_custom_minimum_width(column, widths[column])
-		tree.set_column_expand(column, column == titles.size() - 1)
+		tree.set_column_expand(column, column == 0)
 	tree.item_selected.connect(_on_selected.bind(tree))
 
 
@@ -71,12 +74,10 @@ static func link_titles() -> PackedStringArray:
 		TranslationServer.translate("Kind"), TranslationServer.translate("Part")])
 
 
-## The heads of the links' columns, short enough for a narrow dock.
+## The heads of the links' columns, short enough for a narrow dock; the kind and the part stand in the headings of the rows.
 static func link_heads() -> PackedStringArray:
-	var heads := link_titles()
-	heads[1] = String(TranslationServer.translate("From [m]", "the level of the upper end"))
-	heads[2] = String(TranslationServer.translate("To [m]", "the level of the lower end"))
-	return heads
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("From", "the level of the upper end"),
+		TranslationServer.translate("To", "the level of the lower end"), "‰", TranslationServer.translate("Length")])
 
 
 static func node_titles() -> PackedStringArray:
@@ -89,9 +90,8 @@ static func _number(value: Variant, decimals: int) -> String:
 
 
 static func node_heads() -> PackedStringArray:
-	var heads := node_titles()
-	heads[3] = String(TranslationServer.translate("Depth [m]", "a short head of a table's column"))
-	return heads
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Invert"), TranslationServer.translate("Top"),
+		TranslationServer.translate("Depth")])
 
 
 static func link_cells(row: Dictionary, parts: Array) -> PackedStringArray:
@@ -119,8 +119,8 @@ func show_list(listed: Dictionary) -> void:
 	var parts: Array = listed.get("parts", [])
 	var links := by_name(listed.get("links", []), "link")
 	var nodes := by_name(listed.get("nodes", []), "node")
-	_fill(_links, links, func(row: Dictionary) -> PackedStringArray: return link_cells(row, parts), 4)
-	_fill(_nodes, nodes, func(row: Dictionary) -> PackedStringArray: return node_cells(row, parts), 3)
+	_fill(_links, links, func(row: Dictionary) -> PackedStringArray: return link_cells(row, parts))
+	_fill(_nodes, nodes, func(row: Dictionary) -> PackedStringArray: return node_cells(row, parts))
 	var any := not nodes.is_empty()
 	_empty.visible = not any
 	for part: Control in [_links, _links_title, _nodes, _nodes_title, _copy]:
@@ -137,23 +137,86 @@ static func by_name(rows: Array, kind: String) -> Array:
 	return sorted
 
 
-## The columns after the name, up to `last`, hold numbers and stand to the right.
-func _fill(tree: Tree, rows: Array, cells_of: Callable, last: int) -> void:
-	tree.clear()
-	var root := tree.create_item()
+## The rows under a heading for each kind and part, in the order of their first names. A row's last two cells are its kind and its part;
+## those after the name hold numbers and stand to the right. A row that stays where it is keeps its item, so a change of one link does not lay
+## out the texts of all the others again.
+func _fill(tree: Tree, rows: Array, cells_of: Callable) -> void:
+	tree.deselect_all()
+	var root := tree.get_root()
+	if root == null:
+		root = tree.create_item()
+	var headings := PackedStringArray()
+	var under := {}
 	for row: Dictionary in rows:
-		var item := tree.create_item(root)
 		var cells: PackedStringArray = cells_of.call(row)
-		for column in cells.size():
+		var heading := heading_of(cells)
+		if not under.has(heading):
+			headings.append(heading)
+			under[heading] = {}
+		under[heading][String(row["id"])] = [row, cells]
+	var heads := _match(tree, root, headings)
+	for index in headings.size():
+		var shown: Dictionary = under[headings[index]]
+		if heads[index].get_text(0) != headings[index]:
+			_dress_heading(tree, heads[index], headings[index])
+		var items := _match(tree, heads[index], PackedStringArray(shown.keys()))
+		for place in items.size():
+			var item := items[place]
+			var id := String(item.get_metadata(0))
+			_show_row(tree, item, shown[id][0], shown[id][1])
+			_items[id] = item
+
+
+## The items under `parent` for `keys`, in their order: an item whose key stands in the right order is kept, the others are freed and made anew.
+## An item's key is its metadata.
+static func _match(tree: Tree, parent: TreeItem, keys: PackedStringArray) -> Array[TreeItem]:
+	var place_of := {}
+	for place in keys.size():
+		place_of[keys[place]] = place
+	var kept := {}
+	var last := -1
+	for item: TreeItem in parent.get_children():
+		var place: int = place_of.get(String(item.get_metadata(0)), -1)
+		if place > last:
+			kept[place] = item
+			last = place
+		else:
+			item.free()
+	var items: Array[TreeItem] = []
+	for place in keys.size():
+		var item: TreeItem = kept.get(place)
+		if item == null:
+			item = tree.create_item(parent, place)
+			item.set_metadata(0, keys[place])
+		items.append(item)
+	return items
+
+
+static func _show_row(tree: Tree, item: TreeItem, row: Dictionary, cells: PackedStringArray) -> void:
+	for column in tree.columns:
+		if item.get_text(column) != cells[column]:
 			item.set_text(column, cells[column])
-			item.set_tooltip_text(column, cells[column])
-			if column >= 1 and column <= last:
-				item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
-		var reason := DrainageText.reason_text(String(row.get("reason", "")))
-		if not reason.is_empty():
-			item.set_tooltip_text(1, reason)
-		item.set_metadata(0, String(row["id"]))
-		_items[String(row["id"])] = item
+		item.set_tooltip_text(column, cells[column])
+		if column >= 1:
+			item.set_text_alignment(column, HORIZONTAL_ALIGNMENT_RIGHT)
+	var reason := DrainageText.reason_text(String(row.get("reason", "")))
+	if not reason.is_empty():
+		item.set_tooltip_text(1, reason)
+
+
+## "Pipe, Pipe 300", or the kind alone for what has no part.
+static func heading_of(cells: PackedStringArray) -> String:
+	var kind := cells[-2]
+	return kind if cells[-1] == DrainageText.NONE else "%s, %s" % [kind, cells[-1]]
+
+
+func _dress_heading(tree: Tree, item: TreeItem, text: String) -> void:
+	item.set_text(0, text)
+	item.set_tooltip_text(0, text)
+	item.set_expand_right(0, true)
+	item.set_custom_color(0, get_theme_color(&"font_color", &"Label"))
+	for column in tree.columns:
+		item.set_selectable(column, false)
 
 
 func _show_issues(listed: Dictionary) -> void:
@@ -202,7 +265,7 @@ func copy_table() -> void:
 	if _copy_seam.is_valid():
 		_copy_seam.call(table_text())
 	else:
-		DisplayServer.clipboard_set(table_text())
+		DisplayServer.clipboard_set(table_text().replace(Fmt.MINUS, "-"))
 	EventBus.status_message.emit(tr("The drainage was copied as a table."))
 
 
@@ -214,8 +277,46 @@ func select(id: String) -> void:
 	if _items.has(id):
 		var item := _items[id] as TreeItem
 		item.select(0)
-		item.get_tree().scroll_to_item(item)
+	if id != _marked:
+		_marked = id
+		_unseen = true
+	_reveal_soon()
 	_selecting = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_reveal_soon()
+	elif what == NOTIFICATION_THEME_CHANGED:
+		for tree: Tree in [_links, _nodes]:
+			if tree != null and tree.get_root() != null:
+				for heading: TreeItem in tree.get_root().get_children():
+					heading.set_custom_color(0, get_theme_color(&"font_color", &"Label"))
+
+
+## The rows have their places in the next frame.
+func _reveal_soon() -> void:
+	if _unseen and is_visible_in_tree() and not get_tree().process_frame.is_connected(_reveal):
+		get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
+
+
+## Scrolls the panel the table stands in until the marked row is in sight.
+func _reveal() -> void:
+	var id := _marked
+	var scroll: Node = get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll == null or not _items.has(id) or not is_visible_in_tree():
+		return
+	_unseen = false
+	var panel := scroll as ScrollContainer
+	var tree := (_items[id] as TreeItem).get_tree()
+	var row := tree.get_item_area_rect(_items[id] as TreeItem)
+	var top := tree.global_position.y + row.position.y - panel.global_position.y
+	if top < 0.0:
+		panel.scroll_vertical += int(floorf(top))
+	elif top + row.size.y > panel.size.y:
+		panel.scroll_vertical += int(ceilf(top + row.size.y - panel.size.y))
 
 
 func _on_selected(tree: Tree) -> void:

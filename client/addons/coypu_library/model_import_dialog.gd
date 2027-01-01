@@ -120,9 +120,9 @@ static func refusal_text(error: Dictionary) -> String:
 		"E_DEADLINE":
 			return TranslationServer.translate("Reading the model took too long, so it was stopped. Nothing was stored.")
 		"E_BUSY":
-			return TranslationServer.translate("The backend is busy. Try again in a moment.")
+			return TranslationServer.translate("The calculation service is busy. Try again in a moment.")
 		"E_TIMEOUT", "E_DISCONNECTED":
-			return TranslationServer.translate("The backend did not answer. Wait for it to reconnect, then try again.")
+			return TranslationServer.translate("The calculation service did not answer. Wait for it to reconnect, then try again.")
 	return Messages.of_error(error)
 
 
@@ -176,7 +176,7 @@ static func template_of(key: String, args: Dictionary) -> String:
 		"model.read_failed":
 			return TranslationServer.translate("The file {name} could not be read as a model.")
 		"model.worker_failed", "model.blob":
-			return TranslationServer.translate("The import failed in the backend. Its log has the details.")
+			return TranslationServer.translate("The import failed. The log of the calculation service has the details.")
 		"model.item_field":
 			return TranslationServer.translate("The item's {field} cannot be “{value}”.")
 		"model.unknown":

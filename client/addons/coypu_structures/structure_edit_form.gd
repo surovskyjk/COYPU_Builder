@@ -117,6 +117,7 @@ func _station_row(key: String, caption: String, tip: String) -> NumberField:
 	field.value_edited.connect(func(_value: float) -> void: _emit_edited())
 	field.text_submitted.connect(func(_text: String) -> void: field.set_value(StructureTool.snap(field.value())))
 	row.add_child(field)
+	PropertyRow.dress(row, label, field)
 	add_child(row)
 	return field
 

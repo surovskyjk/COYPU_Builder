@@ -11,7 +11,7 @@ signal place_chosen(at: Vector2, reach_m: float)
 const UPDATE_S := 1.0 / 30.0
 ## A held ray is never still: a press that moves less than this, in pixels, is a point and not a drag.
 const DRAG_PX := 44.0
-## With more lines than this the title gives its place to the figures, and they stand closer. Whose imagery is shown always has its line.
+## With more lines than this the figures stand closer.
 const MOST_LINES := 11
 const ROW_PX := Vector2(152, 76)
 
@@ -27,6 +27,7 @@ var _ticks := {}  # figure id -> Button
 var _turn: Button
 var _follow: Button
 var _since := INF
+var _shown_figures: FigureSet
 
 
 ## Builds the page with the makers of `ui`, so its buttons are the panel's.
@@ -34,10 +35,21 @@ func build(ui: XrPanelUi) -> void:
 	name = "MapRows"
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override(&"separation", 16)
+	var ground := VBoxContainer.new()
+	ground.name = "MapGround"
+	ground.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ground.size_flags_stretch_ratio = 1.12
+	ground.add_theme_constant_override(&"separation", 4)
+	add_child(ground)
 	_frame.name = "MapFrame"
-	_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frame.size_flags_stretch_ratio = 1.12
-	add_child(_frame)
+	_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ground.add_child(_frame)
+	# Under the map, as wide as it: the map gives way, so the whole credit can be read.
+	_source = _line(ui, ground, "MapSource", XrPanelStyle.DIM)
+	_source.clip_text = false
+	_source.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_source.visible = false
 	var tools := VBoxContainer.new()
 	tools.name = "MapTools"
 	tools.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
@@ -58,7 +70,6 @@ func build(ui: XrPanelUi) -> void:
 	_figures.setup(true, XrPanelStyle.NOTE_PX, XrPanelStyle.NOTE_PX)
 	_figures.set_colours(XrPanelStyle.DIM, XrPanelStyle.TEXT)
 	_side.add_child(_figures)
-	_source = _line(ui, _side, "MapSource", XrPanelStyle.DIM)
 
 
 ## The page of the choice, in `rows`: whose figures, and which, one press each, marked while it is chosen.
@@ -135,13 +146,18 @@ func _line(ui: XrPanelUi, parent: Control, line_name: String, colour: Color) -> 
 	return line
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_shown_figures = null
+
+
 func _show_choices() -> void:
 	var chosen := _navigation.chosen()
 	_figures.set_ids(chosen)
+	_shown_figures = null
 	var lines := chosen.size()
 	for id in FigureText.WIDE:
 		lines += int(chosen.has(id))
-	_title.visible = lines <= MOST_LINES
 	_figures.add_theme_constant_override(&"separation", clampi((MOST_LINES - lines) * 4, -4, 12))
 	(_turn.get_child(0) as MapGlyph).glyph = MapButton.TURNING if _navigation.is_turning() else MapButton.NORTH
 	for one: LiveFigures.Whose in _whose:
@@ -163,7 +179,11 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	var figures := _navigation.figures.now()
 	_map.show_place(_navigation.place())
-	_figures.show_figures(figures)
-	_title.text = FigureText.title(figures)
-	_source.text = _map.attribution()
-	_source.visible = not _source.text.is_empty()
+	if figures != _shown_figures:
+		_shown_figures = figures
+		_figures.show_figures(figures)
+		_title.text = FigureText.title(figures)
+	var source := _map.attribution()
+	if source != _source.text:
+		_source.text = source
+		_source.visible = not source.is_empty()

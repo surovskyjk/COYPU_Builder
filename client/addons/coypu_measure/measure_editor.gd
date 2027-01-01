@@ -440,6 +440,9 @@ func view_blocked() -> Array[Rect2]:
 	var ribbon := _shell.ribbon().get_global_rect().intersection(view)
 	if ribbon.has_area():
 		blocked.append(Rect2(ribbon.position - view.position, ribbon.size))
+	var bar := _shell.ribbon().view_bar()
+	if bar.is_visible_in_tree():  # the panel stands under the cameras, not beside them, where other panels open
+		blocked.append(Rect2(0.0, bar.get_global_rect().position.y - view.position.y, view.size.x, bar.size.y))
 	if _extra_blocked.is_valid():
 		for rect: Rect2 in _extra_blocked.call():
 			blocked.append(rect)
