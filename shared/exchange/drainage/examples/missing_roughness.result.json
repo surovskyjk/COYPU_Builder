@@ -1,0 +1,72 @@
+{
+  "schema": "coypu/drainage_result/1",
+  "app": {
+    "name": "COYPU Builder, tool of the examples",
+    "version": "1"
+  },
+  "method": {
+    "name": "rational",
+    "settings": {
+      "time_of_entry": "kirpich",
+      "infiltration_m_s": 2e-05
+    }
+  },
+  "created": "2026-12-26T12:00:00Z",
+  "request_id": "b7596623-83aa-5ab0-beb5-d2091eab69ee",
+  "project": {
+    "id": "cd0ae355-25f9-5a6b-8fb2-8fdfc61d7099",
+    "variant_id": "9e3bd22a-5fb7-5d92-9e6f-ad1a9fd2b685"
+  },
+  "calculation": {
+    "id": "238123a0-eba0-54c8-b377-2e6532de4dbd",
+    "name": "Two systems, one without a roughness",
+    "file_name": "",
+    "file_sha256": null
+  },
+  "systems": [
+    {
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-5c582ac469b386a5de9c3f99bce4a091a22c8ae3b37cafb1751282615809244f-6e87ef051c639b12c7c5bec301c056e40f86c8ecd8ef73ff26d9ecd69346e2ea",
+      "outlet_id": "08117169-fdad-57b4-a027-d2d78b3c4b59",
+      "state": "done",
+      "messages": []
+    },
+    {
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-f97cf52d4b224bb79e4baf19ddc495b02d3b14160df341c40634d23ac8851751-24f6d6de4ad1968ed626130dcaaa2f83795254030c969b1d06663afb8470b0a6",
+      "outlet_id": "0fe29b88-cc8d-543b-9a8e-ec2f2abbcb21",
+      "state": "failed",
+      "messages": [
+        {
+          "level": "error",
+          "ids": [
+            "384241cd-c7b8-58d8-b2b5-c8317369387f"
+          ],
+          "text": "The case has no roughness for: grass."
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "id": "5ad1de6d-3240-5f39-a787-9a0588fc1a33",
+      "flow_m3_s": 0.018,
+      "capacity_m3_s": 0.114283,
+      "velocity_m_s": 1.17927,
+      "depth_m": 0.0804951,
+      "fill": 0.268317,
+      "full": false,
+      "duration_min": 5.0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ae42ddc9-a050-5e3d-9cc4-72000259115e",
+      "water_level": 300.0805
+    },
+    {
+      "id": "08117169-fdad-57b4-a027-d2d78b3c4b59",
+      "water_level": 299.7805
+    }
+  ],
+  "messages": [],
+  "proposals": []
+}

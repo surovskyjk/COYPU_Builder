@@ -159,9 +159,22 @@ func press(control: Control) -> void:
 	if control == null or not control.is_visible_in_tree():
 		return
 	if control.get_window() == get_window():
+		await _stand_still(control)
 		await click_at(control.get_global_rect().get_center())
 	else:
 		await _click_dialog(control.get_screen_position() + control.size * 0.5)
+
+
+## The tutorial's card goes to a new place when its step's target comes into view, so a click waits for it as the user does.
+func _stand_still(control: Control) -> void:
+	var at := control.global_position
+	var still := 0
+	for frame in 300:
+		await get_tree().process_frame
+		if not is_instance_valid(control) or still >= 15:
+			return
+		still = still + 1 if control.global_position == at else 0
+		at = control.global_position
 
 
 ## A dialog is a window of its own, so its clicks go the way the system delivers them: at the screen point, where the pointer is warped.
@@ -270,6 +283,20 @@ func press_target(name: String) -> void:
 	if (found["rect"] as Rect2).has_area():
 		await click_at((found["rect"] as Rect2).get_center())
 		await frames(10)
+
+
+## Presses the tab of the bottom panel that the target `name` rings. Where the row has no room for the tab, its menu opens, and the tab is
+## chosen there.
+func press_tab(name: String, title: String) -> void:
+	await press_target(name)
+	var popup := main.shell().more_tabs().get_popup() as PopupMenu
+	if not popup.visible:
+		return
+	for index in popup.item_count:
+		if popup.get_item_text(index) == title:
+			await click_at(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, (index + 0.5) / popup.item_count))
+			await frames(10)
+			return
 
 
 ## The card of `lesson` offers to make the practice project, and its button makes it, with the line and its body.

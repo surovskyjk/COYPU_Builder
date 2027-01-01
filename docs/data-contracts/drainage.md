@@ -73,15 +73,28 @@ gets a copy of its network with new ids.
 |---|---|
 | `drainage.add_path` | adds nodes and the links between them, or between nodes that exist |
 | `drainage.set_node`, `drainage.set_link` | replace one row's values |
-| `drainage.insert_node` | splits a link `at_m` metres from its upper end; no line and no level changes, and the upper part keeps the id |
+| `drainage.insert_node` | splits a link at its point nearest to `e`, `n` (0.5 m from its ends at least), or `at_m` metres from its upper end; no line and no level changes, and the upper part keeps the id. The new node's `invert` is of the kind both nodes beside it have, else over the track |
 | `drainage.from_sections` | makes a `section_ditch` for each stretch of a design's ditches between a high and a low point; a stretch that is there already is left out |
-| `drainage.delete` | deletes rows; `join` makes one link of the two at a node |
+| `drainage.delete` | deletes rows; `join` makes one link of the two at a node. `straightened` names the joined links that pass more than 0.05 m beside the place of a node that went; a ditch drawn through points keeps the corner |
 
 Each is one history entry. `drainage.list` gives the rows with their values as they are now, the parts, the systems
 with their outlets, the ends of the corridors' ditches (`ditch_ends`, for the drawing tool), the issues and what was
 not checked. `drainage.preview` gives the rows and the meshes of nodes and links as they would be; a newer preview
 supersedes an older one. It alone takes an `invert` over the `surface`, for a point drawn by its depth below the ground,
 and answers it as the `absolute` one to store; without ground it answers `drainage.no_ground`.
+
+**Limits.** A node beside no track needs both `e` and `n` (`drainage.no_place`). A link with a line of its own is at most
+10 km long (`drainage.link_too_long`); that of a `section_ditch` or a `culvert` ends with its design or its structure. A
+longer one that a file holds is still listed and drawn, in at most 10 000 steps and with at most 500 arrows.
+
+**What a history step holds besides the request.** A corridor is a result that no step of a recipe makes. So
+`drainage.from_sections` writes the stretches it found into its step as `ditches` (side, and the station and offset of
+both ends), and `drainage.insert_node` writes the place it found as `placed` (the place, the `invert`, and how many of the
+link's points lie before and after it). A request that has them reads no corridor and no ground, so a recipe rebuilds the
+same rows (`build-recipe.md`).
+
+`drainage.list` answers a variant without drainage at once, with the parts and no `ditch_ends`. The drawing tool asks for
+them there with `ditch_ends: true`.
 
 ## Checks
 
@@ -122,6 +135,6 @@ lengthwise. Parts: `ditch`, `lining`, `channel`, `cover`, `trench`, `filter`, `s
 
 ## What is not here yet
 
-Gradients along a path and a longitudinal section (T-331), sizes from COYPU Designer (T-339), quantities (T-333), sheets
-(T-332), IFC (T-336). Until then the glTF export says that the drainage is left out, and the quantities list its rows
-as having no measure.
+Gradients along a path and a longitudinal section (T-331), sizes from COYPU Designer (T-336, T-337), quantities (T-333), sheets
+(T-332), IFC (T-333). Until then both exports name the nodes and the links they leave out, glTF as `gltf.drainage` and IFC
+as `ifc.unmapped`, and the quantities list the rows as having no measure.

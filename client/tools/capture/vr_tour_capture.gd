@@ -162,7 +162,7 @@ func _ride() -> void:
 	_user.hold(_user.pointing(), &"ax_button")
 	await _done(Step.STOP)
 	var next := _tour().steps()._next_stop()
-	await _user.follow_hint(_rig.panel().ui().place_button(float(next.get("station_m", 0.0))))
+	await _user.follow_to_place(float(next.get("station_m", 0.0)))
 	await _done(Step.NEXT_STOP)
 	await _user.follow_hint("Walk")
 	await _done(Step.GET_OUT)

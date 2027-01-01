@@ -65,7 +65,13 @@ async def test_rounds_of_open_and_close_leave_the_counts_where_they_were(server_
             await _ok(app, "alignment.frame_table", {"alignment_id": opened["alignments"][0]["alignment_id"]})
             await _ok(app, "project.close", {"keep": False})
             app.events.clear()
-            counts.append(_counts())
+            # The worker thread lets go of the closed project a moment after the reply is out.
+            for _ in range(100):
+                count = _counts()
+                if count[1] == 0:
+                    break
+                await asyncio.sleep(0.05)
+            counts.append(count)
         first, last = counts[WARM_UP - 1], counts[-1]
         assert last[1] == first[1], counts
         assert last[0] - first[0] < 5 * ROUNDS, counts

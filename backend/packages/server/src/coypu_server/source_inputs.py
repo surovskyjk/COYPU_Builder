@@ -12,7 +12,7 @@ from coypu_document.store import aliased_inputs, staged_from_files
 from coypu_kernel.messages import keyed
 from coypu_server import reference_files
 from coypu_server.message_keys import MESSAGES
-from coypu_server.session import ProjectState, SourceEntry
+from coypu_server.session import ProjectState, SourceEntry, links_path
 
 
 @contextmanager
@@ -23,7 +23,7 @@ def readable_inputs(project: ProjectState, entry: SourceEntry) -> Iterator[list[
     files it was imported from that are still there."""
     files = entry.files
     if any(file.linked for file in files):
-        looker = reference_files.Looker(reference_files.context_of(project.project_id, project.path))
+        looker = reference_files.Looker(reference_files.context_of(project.project_id, links_path(project)))
         states = looker.look_all(entry.dataset.format_id, files)
         looker.finish()
         placed = reference_files.with_paths(files, states)

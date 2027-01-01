@@ -16,16 +16,18 @@ with `tools\run_dev.ps1`, which prints its path) or in the console from which yo
 | *Godot not installed; run tools\install_godot.ps1 first* | Run `tools\install_godot.ps1` ([chapter 1](01-installation.md#set-up-step-by-step)). |
 | *the backend did not publish a discovery record on port 8765 within 60 s* | The backend did not start. Read its log file, whose path the message and the console name. Usual causes: the backend environment was not created ([chapter 1](01-installation.md#set-up-step-by-step)), or another program uses the port; start with another port: `tools\run_dev.ps1 -Port 8766`. |
 
-### The status bar does not reach "Backend: ready"
+### The status bar keeps reading "Calculation service"
+
+The calculation service is the backend.
 
 | Status | Meaning and what to do |
 |---|---|
-| **Backend: starting**, **connecting** | The client is starting the backend or connecting to it. Wait; the first start after an update takes longer. |
-| **Backend: reconnecting** | The connection was lost and the client tries again. When the client started the backend itself, it tries five times (after 1, 2, 4, 8 and 10 s) and then shows **Backend: failed**. When it attached to a running backend (`run_dev.ps1`, `--attach`), it keeps trying until that backend is back. |
-| **Backend: failed** | The client gave up. Close the window and start again. If the client cannot find `uv`, its console shows *Backend: could not locate the 'uv' executable*: install `uv` ([chapter 1](01-installation.md)). The client looks for `uv` on the `PATH` and in the winget folders under `%LOCALAPPDATA%\Microsoft\WinGet`. |
-| **Backend: disconnected** | No backend. With `--attach`, start one first (`tools\run_dev.ps1` does it for you). |
+| **Calculation service: starting**, **connecting** | The client is starting the backend or connecting to it. Wait; the first start after an update takes longer. |
+| **Calculation service: reconnecting** | The connection was lost and the client tries again. When the client started the backend itself, it tries five times (after 1, 2, 4, 8 and 10 s) and then shows **Calculation service: failed**. When it attached to a running backend (`run_dev.ps1`, `--attach`), it keeps trying until that backend is back. |
+| **Calculation service: failed** | The client gave up. Close the window and start again. If the client cannot find `uv`, its console shows *Backend: could not locate the 'uv' executable*: install `uv` ([chapter 1](01-installation.md)). The client looks for `uv` on the `PATH` and in the winget folders under `%LOCALAPPDATA%\Microsoft\WinGet`. |
+| **Calculation service: disconnected** | No backend. With `--attach`, start one first (`tools\run_dev.ps1` does it for you). |
 
-The message *The backend restarted, so the project was closed.* means that the backend stopped and was started again;
+The message *The calculation service restarted, so the project was closed.* means that the backend stopped and was started again;
 open the project again. If there were unsaved changes, Builder offers to open them
 ([Unsaved changes that were kept](03-projects-and-alignments.md#unsaved-changes-that-were-kept)). Only when they could
 not be kept does it add *Changes since the last save are lost.*
@@ -42,29 +44,29 @@ not be kept does it add *Changes since the last save are lost.*
 | *'…' was made by a newer COYPU Builder (schema …, this version reads up to …)* | Update COYPU Builder ([chapter 1](01-installation.md#updating)). |
 | *… no longer exists* | A file in the **Recent** list was moved or deleted; it is removed from the list. |
 | *Opened with N warnings — see Data sources* | The project opened, but something did not load completely, typically an online source while the network was not available. Click the attribution in the status bar (or press **Ctrl+Shift+D**) and read **Project warnings**. Online sources come back the next time the project is opened with the service reachable. |
-| *The backend did not answer in time.* | Opening and saving wait up to ten minutes. With very large imported files, try again when other work has finished. |
-| *The backend is busy with other work; try again when it finishes.* | An import is still running. Wait for it. |
+| *The calculation service did not answer in time.* | Opening and saving wait up to ten minutes. With very large imported files, try again when other work has finished. |
+| *The calculation service is busy with other work; try again when it finishes.* | An import is still running. Wait for it. |
 
 ### Open run… gives an empty project
 
 After a failed **Open run…**, Builder keeps the new, empty project and shows the reason in the status bar. The
 message *not a COYPU project file* means that the file is not a `.coypu` project of COYPU.
 
-### The timeline stays empty after Open run…
+### The Ride tab stays empty after Open run…
 
-The **Timeline** tab still says *Compute runs on the Animate tab, or open a COYPU run, to play a train here* although
+The **Ride** tab still says *Compute runs on the Run tab, or open a COYPU run, to play a train here* although
 the file opened and the track is drawn: the COYPU project was saved without its runs, and the status bar said so when
-it opened. Compute them in Builder: select the alignment and click **Compute runs** on the **Animate** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
+it opened. Compute them in Builder: select the alignment and click **Compute runs** on the **Run** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
 
 The runs you compute in Builder are not saved in the project file. After you open the project again, compute them
 again.
 
-A vehicle that is not in Builder's catalogue is no reason for an empty timeline: it is drawn as a generic train of its
+A vehicle that is not in Builder's catalogue is no reason for an empty **Ride** tab: it is drawn as a generic train of its
 length.
 
 ### A LandXML file named with --project shows nothing
 
-The status bar reads **Alignments: none**. The reason is printed only in the client's console. Check the file
+The **Layers** panel lists no track. The reason is printed only in the client's console. Check the file
 with `uv run coypu-builder-backend inspect <file>` ([chapter 8](08-command-line-tools.md#inspect--check-a-landxml-file)).
 The most frequent reason is a file without a coordinate system (*file carries no CRS; pass --crs*): add a
 `CoordinateSystem` element with an `epsgCode` to the file.
@@ -78,13 +80,13 @@ The most frequent reason is a file without a coordinate system (*file carries no
 | *No coordinate system declared — choose one in Settings* / *This file declares no coordinate system — choose one* | Choose the **Horizontal CRS** in step 3. |
 | *Nothing of this data lies inside the clip — widen the clip or choose none* | The data lies outside the corridor or the box. Check the **Horizontal CRS** and the **Coordinate order** first; then widen the clip or choose **None**. |
 | *A file could not be found — choose it again* | The file was moved or deleted after you chose it. |
-| *Backend busy, retrying…* | The dialog retries by itself. |
-| *The backend stayed busy — try again in a moment.* | Try again a little later. |
+| *Calculation service busy, retrying…* | The dialog retries by itself. |
+| *The calculation service stayed busy — try again in a moment.* | Try again a little later. |
 | *The import is taking longer than expected — it may still finish; check the data sources before importing again* | Do not start the same import again at once; look in the **Layers** panel whether the source has appeared. |
-| *The backend did not answer in time — try again, or import fewer files* | Import fewer files at once, or use a narrower clip. |
-| *The online sources could not be listed — the backend did not answer.* | Wait until the status bar reads **Backend: ready** and open the dialog again. |
+| *The calculation service did not answer in time — try again, or import fewer files* | Import fewer files at once, or use a narrower clip. |
+| *The online sources could not be listed — the calculation service did not answer.* | Wait until the status bar reads **Ready**, **Saved** or **Not saved** and open the dialog again. |
 | a message that names `uv sync --extra …` | An add-on of the backend is missing. Run the whole command `uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx` in `<checkout>\backend` and restart: a shorter one would remove the other add-ons. |
-| *Something went wrong in the backend — the log has the details* | Read the backend's console window. |
+| *Something went wrong in the calculation — the log has the details* | Read the backend's console window. |
 
 For an online source that is downloaded in advance, the download limit can stop the import before anything is
 downloaded. Raise **Download limit** in step 3, or make the corridor narrower.
@@ -139,7 +141,7 @@ Yes: **Export IFC…** in the **IFC** menu on the **Model** tab writes an IFC 4.
 [IFC](26-ifc.md).
 
 **Can I play the second run of a project?**
-Yes: choose it in the run picker, at the left of the scrub row in the **Timeline** tab
+Yes: choose it in the run picker, which opens from the train in the status bar or from the last button of the **Ride** tab
 ([chapter 5](05-kinematic-playback.md#runs-grouped-by-vehicle)).
 
 **Where is my data sent?**

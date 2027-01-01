@@ -22,6 +22,7 @@ FIELD = re.compile(r"\{[^}]*\}")
 
 ALLOWED = {
     "e.g": "an abbreviation",
+    "a.s.l": "an abbreviation, above sea level",
     "bcf.version": "a file of a BCF archive",
     "frame_000000.png": "the name of a rendered picture",
     "FID_ZBG": "an attribute of a data set",

@@ -124,7 +124,7 @@ func reread() -> void:
 	if generation != _generation:
 		return
 	if reply == null or reply.type != "res":
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 		return
 	_render(reply.result)
 
@@ -146,7 +146,7 @@ func submit() -> bool:
 	_busy = false
 	get_ok_button().disabled = false
 	if reply == null or reply.type != "res":
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 		return false
 	hide()
 	made.emit(String(reply.result.get("design_id", "")), reply.result)
@@ -187,7 +187,7 @@ func _build() -> void:
 	_tolerance.value = DEFAULT_TOLERANCE_MM
 	_tolerance.tooltip_text = tr("How far a straight or an arc may lie from the line's vertices. A line drawn by hand needs more.")
 	_tolerance.value_changed.connect(func(_value: float) -> void: _timer.start())
-	box.add_child(_row(tr("Tolerance (mm)"), _tolerance))
+	box.add_child(_row(tr("Tolerance [mm]"), _tolerance))
 	_reverse = CheckBox.new()
 	_reverse.name = "Reverse"
 	_reverse.text = tr("Start the stations at the line's other end")

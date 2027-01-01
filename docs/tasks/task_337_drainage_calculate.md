@@ -24,8 +24,8 @@ T-336's files. `io-render`'s `discovery.py` and `process.py` find and run a prog
        exit code 0: written; 1: could not calculate, the result says why; 2: the request was refused; the reason as one line on stderr
 
 2. **Finding it**: the user's setting, then `COYPU_DESIGNER`, then the `PATH`, then its usual install folders. `designer.status` gives the version, what it reads and writes, or the reason it cannot be used and where it was looked for.
-3. **The job** writes the request to a folder of its own under the app's cache, runs the program without a shell, reads the result by T-336's reader and stores it as `drainage.import_result` does, with the calculation linked (T-339), one undo step named *Calculate drainage*. Deadline 120 s, cancel within 1 s, the process and its children ended. A result that comes after the document has moved on is
-   stored and shown as out of date.
+3. **The job** first builds the corridors and runs `drainage.areas` with its last parameters where they are missing or out of date, since a request and the state of its result need them (T-336, contract 2). It then writes the request to a folder of its own under the app's cache, runs the program without a shell, reads the result by T-336's reader and stores it as `drainage.import_result` does, with the calculation linked (T-339), one undo step named *Calculate drainage*. Deadline 120 s, cancel within 1 s, the process and its children ended. A result that comes after the document has moved on is
+   stored and shown with the state its token gives: out of date, or not known until the areas are run again.
 4. **Client.** *Calculate* in the Drainage group, with progress and *Cancel*. Without Designer it says so in one sentence, with the two ways out: choose the program, or export the file. Automatic runs after each change are a switch, off by default.
    *Open in Designer* on a linked calculation starts its window, detached, with the present request.
 

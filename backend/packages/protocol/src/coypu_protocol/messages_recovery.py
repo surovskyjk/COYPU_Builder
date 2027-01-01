@@ -11,6 +11,7 @@ import msgspec
 from coypu_protocol.spec import ErrorCode, MethodSpec, Stability
 
 FILE_STATES = ("same", "changed", "missing", "none")
+UNKEPT = ("", "waiting", "lost")
 
 
 class ProjectCloseParams(msgspec.Struct, frozen=True):
@@ -20,6 +21,9 @@ class ProjectCloseParams(msgspec.Struct, frozen=True):
 class ProjectCloseResult(msgspec.Struct, frozen=True):
     kept: bool  # whether there was unsaved work and a copy of it was made
     recovery_id: str = ""  # that copy
+    # One of UNKEPT: why unsaved work has no copy. "waiting": it could not be moved now, and stays where the
+    # next start keeps and offers it; "lost": it could not be kept at all; "": nothing was unsaved, or kept
+    unkept: str = ""
 
 
 class RecoveryCopyDTO(msgspec.Struct, frozen=True):
@@ -28,11 +32,16 @@ class RecoveryCopyDTO(msgspec.Struct, frozen=True):
     path: str  # the project's file, or "" for one that was never saved
     kept_at: float  # seconds since 1970
     size_bytes: int
-    file_state: str  # one of FILE_STATES: the project's file now, against the one the work began from
+    # one of FILE_STATES: the project's file now, against the one the work began from; "missing" also when its
+    # drive does not answer
+    file_state: str
 
 
 class RecoveryListResult(msgspec.Struct, frozen=True):
     copies: tuple[RecoveryCopyDTO, ...]
+    waiting: int = (
+        0  # projects whose unsaved work could not be moved to a copy yet; the next start tries again
+    )
 
 
 class RecoveryParams(msgspec.Struct, frozen=True):
@@ -51,7 +60,8 @@ def recovery_methods(project_result: type) -> tuple[MethodSpec, ...]:
             name="project.close",
             summary=(
                 "Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a "
-                "recovery copy, which the next start offers; without it they are dropped. The file's lock is "
+                "recovery copy, which the next start offers; without it they are dropped. `unkept` says why "
+                "unsaved changes have no copy. The file's lock is "
                 "released. The app's own connection only."
             ),
             stability=Stability.INTERNAL,

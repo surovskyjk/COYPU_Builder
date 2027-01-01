@@ -110,3 +110,23 @@ func test_in_engineering_at_1280_a_dock_under_the_layers_stays_in_the_left_colum
 	assert_float(library.get_global_rect().end.x).append_failure_message("the Library draws to %.1f, into the 3D view from %.1f" %
 		[library.get_global_rect().end.x, view.position.x]).is_less_equal(view.position.x)
 	assert_float(library.get_global_rect().end.x).append_failure_message("the Library leaves its column").is_less_equal(column_rect.end.x)
+
+
+## T-357: when the body needs more height its rows are laid out once more, after the sort that may be running.
+func test_a_body_that_needs_more_height_is_laid_out_again() -> void:
+	var dock := auto_free(DockPanel.create(&"rows", "Rows", "")) as DockPanel
+	add_child(dock)
+	dock.size = Vector2(320.0, 600.0)
+	dock.bound_width()
+	var upper := Control.new()
+	upper.custom_minimum_size.y = 90.0
+	var lower := Label.new()
+	dock.body().add_child(upper)
+	dock.body().add_child(lower)
+	for _frame in 3:
+		await get_tree().process_frame
+	lower.position.y = 20.0
+	dock.body().minimum_size_changed.emit()
+	for _frame in 3:
+		await get_tree().process_frame
+	assert_float(lower.position.y).is_greater_equal(90.0)

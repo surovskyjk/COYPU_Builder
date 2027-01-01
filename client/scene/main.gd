@@ -42,11 +42,11 @@ extends Node
 ## reload. This node also owns the window's close request: `auto_accept_quit` is off, and a confirmed close is the only thing
 ## that shuts the backend down.
 ##
-## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR in the ribbon's View group. `--xr-mock`
+## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR at the right end of the ribbon. `--xr-mock`
 ## registers the scripted XR interface first, and the scene removes it again when it leaves.
 ##
 ## T-235 A adds real-time output ([method wire_output]): the view's settling over every streaming source, and the Output mode behind the
-## Animate tab's Output entry.
+## Run tab's Output entry.
 ##
 ## T-238 A adds VR's review ([method wire_xr_review]): the pointing collision's sources, and the pick dispatcher [method pick_ray], which
 ## resolves a ray to an entity the way the desktop's picks do. The bound run is handed to the session for the cab.
@@ -152,7 +152,7 @@ var _scene_ready_emitted := false
 var _wireframe_seam := Callable()
 
 ## The smallest window the interface fits in (T-145 B, review item 5): 1280 × 680, the client area of a 1366 × 768 laptop screen with
-## the taskbar. The Engineering ribbon fits its width with its File group, and Settings… stays on the screen.
+## the taskbar. The Engineering ribbon fits its width with its longest tab, and Settings… stays on the screen.
 const MIN_WINDOW_SIZE := Vector2i(1280, 680)
 ## The Profile tab's height while a design is edited (T-175): the plot keeps about the height it has at 260 px, and the bands go under it.
 const PROFILE_EDIT_H := 480.0
@@ -374,6 +374,8 @@ func _ready() -> void:
 	add_child(_systems_editor)
 	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
 	_systems_editor.go_requested.connect(frame_station)
+	_shell.command_field().station_asked.connect(frame_station)
+	_shell.shown_track = annotated_alignment_id
 	_cable_editor = CableEditor.new()  # T-282
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)
@@ -382,6 +384,9 @@ func _ready() -> void:
 	add_child(_drainage_editor)
 	_drainage_editor.setup(self, _world as SubViewport, _shell)
 	_context.add_pick_source(_drainage_editor.pick)
+	var buried := BuriedWiring.new()
+	add_child(buried)
+	buried.setup(is_inside_train, [_drainage_editor, _cable_editor])
 	_systems_editor.set_playback(func() -> PlaybackController: return _playback)
 	_shell.timeline_bar().crossings_toggled.connect(_systems_editor.crossing_playback().set_enabled)
 	_systems_editor.crossing_playback().crossings_found.connect(_shell.timeline_bar().set_crossings_shown)
@@ -446,7 +451,7 @@ func set_first_look(on: bool) -> void:
 
 
 ## The presentation look (T-234, ADR 0025 §2 and §3): the sun, and the look applied to the 3D view on every view change. The look's
-## choice is the Look menu in the ribbon's View group, which the shell wires. The look changes how the scene is drawn, so this only
+## choice is in the menu View over the 3D view, which the shell wires. The look changes how the scene is drawn, so this only
 ## wires them; it never changes the scene's content.
 func wire_look() -> void:
 	_sun_light = SunLight.new()
@@ -513,7 +518,17 @@ func cab_ride() -> CabRide:
 	return _cab_ride
 
 
-## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the end of the Home tab's View group. With `mock`
+## Whether the view is taken inside the train, in the cab or in a car behind it, on the desktop or in VR: the inside of a car is drawn.
+func is_inside_train() -> bool:
+	if not is_instance_valid(_trainset_node):
+		return false
+	for index in _trainset_node.car_count():
+		if _trainset_node.car(index).is_inside_shown():
+			return true
+	return false
+
+
+## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the right end of the ribbon. With `mock`
 ## (`--xr-mock`), the scripted XR interface is registered first, with its session running, so VR renders without a headset. While in
 ## VR the terrain and the context choose their tiles from the headset's camera.
 func wire_xr(mock: bool) -> void:
@@ -529,7 +544,7 @@ func wire_xr(mock: bool) -> void:
 	_xr.left.connect(_follow_view_camera)
 	var group := XrRibbonGroup.new()
 	group.setup(_xr)
-	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
+	_shell.ribbon().add_group(Ribbon.XR_GROUP, group)
 	wire_xr_review()
 	wire_xr_table()
 	wire_xr_markup()
@@ -669,7 +684,7 @@ func _pick_context(camera: Camera3D, screen: Vector2) -> PackedFloat64Array:
 ## Real-time output (T-235 A, ADR 0025 §5). [ViewSettle] gets every streaming source of the view: the terrain, the context, the track,
 ## the corridor's surfaces, the placed objects, the structures, the junctions and the swept platform sections, and every source that
 ## enters the scene later (a base map with its source, the corridor of a drawn track or of a junction's leg). The Output mode sits over
-## the 3D view, opened and closed by the Animate tab's Output entry.
+## the 3D view, opened and closed by the Run tab's Output entry.
 func wire_output() -> void:
 	_view_settle = ViewSettle.new()
 	_view_settle.name = "ViewSettle"
@@ -1128,7 +1143,7 @@ func wire_review() -> void:
 	add_child(_review_editor)
 	_review_editor.setup(self, _world as SubViewport, _shell)
 	_review_editor.set_component_source(Callable(self, "review_component"))
-	_shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, _review_editor.group())
+	_shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, _review_editor.group())
 
 
 func review_editor() -> ReviewEditor:
@@ -1144,7 +1159,7 @@ func wire_quantities() -> void:
 	add_child(_quantities_editor)
 	_quantities_editor.setup(self, _world as SubViewport, _shell)
 	_quantities_editor.set_component_source(Callable(self, "review_component"))
-	_shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, Ribbon.TAB_REVIEW, _quantities_editor.group())
+	_shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, _quantities_editor.group())
 
 
 func quantities_editor() -> QuantitiesEditor:
@@ -1214,6 +1229,7 @@ func drawn_table(object_id: String) -> AlignmentTable:
 func wire_labels(occlusion: TerrainOcclusion) -> void:
 	_label_editor = LabelEditor.new()
 	add_child(_label_editor)
+	_label_editor.train = func() -> PlaybackController: return _playback
 	_label_editor.setup(self, _world as SubViewport, _shell, _world_node, frame_place, occlusion)
 	_shell.ribbon().command_invoked.connect(_label_editor.on_command)
 	_label_editor.register_in_ring.call_deferred(self)
@@ -1276,11 +1292,11 @@ func navigation() -> NavigationWiring:
 
 var _livery: LiveryMenu
 
-## The bound train's livery, beside Compute runs on the Animate tab.
+## The bound train's livery, beside Compute runs on the Run tab.
 func wire_livery() -> void:
 	_livery = LiveryMenu.new()
 	_livery.setup(func() -> String: return _playback.trainset_id() if _playback != null else "")
-	_shell.ribbon().add_group(Ribbon.RUNS_GROUP, Ribbon.TAB_ANIMATE, _livery)
+	_shell.ribbon().add_group(Ribbon.RUNS_GROUP, _livery)
 
 # --- end T-310 ---
 
@@ -1411,7 +1427,7 @@ func shell() -> UiShell:
 	return _shell
 
 
-## The structures of the Construct tab (T-195): the capture driver places a bridge through it.
+## The structures of the Model tab (T-195): the capture driver places a bridge through it.
 func structure_editor() -> StructureEditor:
 	return _structure_editor
 
@@ -1623,14 +1639,28 @@ func checked_table(object_id: String) -> AlignmentTable:
 
 ## Goes to `issue` (T-190, contract item 2): its object is selected, the station cursor moves to the start of its range, and the view shown
 ## frames the range: the plan view centres on it and fits its length, the 3D view flies to its middle and holds there. An object check's
-## issue (T-203) selects its first placed object (T-193's selection) and frames that object's position.
+## issue (T-203) selects its first placed object (T-193's selection) and frames that object's position. An issue of the drainage selects
+## and frames its node or link; one of a cable selects the cable or its route, and frames its stations or, off every design, the route.
 func go_to_issue(issue: Dictionary) -> void:
-	if not ChecksSession.issue_objects(issue).is_empty() and await _go_to_object(issue):
+	var named: Array = issue.get("objects", [])
+	var element := _drainage_editor.element_in(named) if _drainage_editor != null else ""
+	if not element.is_empty():
+		_drainage_editor.select_element(element)
+		_frame_place(issue, _drainage_editor.place_of(element))
+		return
+	var cable := _cable_editor.element_in(named) if _cable_editor != null else ""
+	if cable.is_empty() and not ChecksSession.issue_objects(issue).is_empty() and await _go_to_object(issue):
 		return
 	var object_id := ChecksSession.issue_design(issue)
-	if object_id.is_empty():
+	if not cable.is_empty():
+		_cable_editor.select_cable(cable)
+		if object_id.is_empty() or issue.get("s_from") == null:
+			_frame_place(issue, _cable_editor.place_of(cable))
+			return
+	elif object_id.is_empty():
 		return
-	Session.selection().select(SelectionState.KIND_ALIGNMENT, object_id)
+	else:
+		Session.selection().select(SelectionState.KIND_ALIGNMENT, object_id)
 	var table := checked_table(object_id)
 	if table == null:
 		table = await Session.fetch_alignment_table(object_id)
@@ -1640,6 +1670,28 @@ func go_to_issue(issue: Dictionary) -> void:
 	var s_from: float = float(issue["s_from"]) if has_range else table.station_start()
 	var s_to: float = float(issue["s_to"]) if has_range else s_from
 	_frame_range(object_id, table, s_from, s_to)
+
+
+## Frames `place`, `{at, size_m}` of an element of the drainage or of a cable, and moves the station cursor to the issue's start where it
+## has one. An empty place says that nothing can be framed.
+func _frame_place(issue: Dictionary, place: Dictionary) -> void:
+	var design_id := ChecksSession.issue_design(issue)
+	if not design_id.is_empty() and issue.get("s_from") != null:
+		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
+	if place.is_empty():
+		EventBus.status_message.emit(tr("Selected. Its place is not known, so the view stays."))
+		return
+	_frame_at(place["at"], maxf(float(place["size_m"]) * ISSUE_FRAME_MARGIN, OBJECT_FRAME_M))
+
+
+func _frame_at(at: PackedFloat64Array, size_m: float) -> void:
+	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
+		_plan_view.frame_point(at, size_m)
+		return
+	var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
+	if orbit != null:
+		orbit.set_view(orbit.yaw(), orbit.pitch(), size_m)
+	_shell.frame_point(at)
 
 
 ## Coroutine. Selects the first object of an object check's issue that the object layer draws, moves the station cursor to the issue's
@@ -1662,14 +1714,7 @@ func _go_to_object(issue: Dictionary) -> bool:
 		Session.selection().select(SelectionState.KIND_OBJECT, chosen)
 	if not design_id.is_empty() and issue.get("s_from") != null:
 		EventBus.station_hovered.emit(design_id, float(issue["s_from"]), ChecksSession.CURSOR_SOURCE)
-	var at: PackedFloat64Array = position
-	if _camera_manager.mode() == CameraManager.Mode.PLAN and _plan_view != null:
-		_plan_view.frame_point(at, OBJECT_FRAME_M)
-	else:
-		var orbit := _camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
-		if orbit != null:
-			orbit.set_view(orbit.yaw(), orbit.pitch(), OBJECT_FRAME_M)
-		_shell.frame_point(at)
+	_frame_at(position, OBJECT_FRAME_M)
 	return true
 
 
@@ -1980,9 +2025,12 @@ func _bootstrap_session() -> void:
 	var startup := Session.take_startup_project()
 	# The VR software ended (T-326): the project comes with its unsaved work if it had any, and nothing is asked. Only this process's first scene.
 	var took_over := not _took_over and CliArgs.from_cmdline().has("vr_left")
+	var left := String(CliArgs.from_cmdline().get("vr_left_work", ""))
+	var left_opened := false
 	if took_over:
 		_took_over = true
-		if await _shell.project_files().open_left_work(startup, String(CliArgs.from_cmdline().get("vr_left_work", ""))):
+		left_opened = await _shell.project_files().open_left_work(startup, left)
+		if left_opened:
 			startup = ""
 			_shell.show_switch_notices()
 	match CliArgs.project_kind(startup):
@@ -2022,7 +2070,7 @@ func _bootstrap_session() -> void:
 	if not start.is_empty() and _alignment_editor != null:
 		await _alignment_editor.resume_start(start)
 	if took_over:
-		_shell.show_message(tr("The VR software was closed, so Builder started again on the desktop. The project is as it was."))
+		_shell.project_files().tell_taken_over(left, left_opened)
 	elif is_inside_tree() and _asks_at_start():
 		_shell.project_files().offer_recovery()
 

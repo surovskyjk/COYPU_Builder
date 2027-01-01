@@ -5,13 +5,18 @@ extends RefCounted
 ## search — `t = i * dt` reconstructs the row index directly. Force blobs
 ## (`f_traction`/`f_braking`/`f_resistance`) are omitted from the wire entirely, never zero-filled, when
 ## the source run carries none; [method has_forces] reports that, and [method traction_at] returns `0.0`
-## rather than faking a value when it does. `cant_deficiency` is omitted the same way when the backend holds no track for the run (T-328).
+## rather than faking a value when it does. `cant_deficiency` is omitted the same way when the backend holds no track for the run (T-328), and
+## [method cant_source] says which cant it was worked out with.
 ##
 ## Pinned to `shared/golden/run_table.json` by `client/tests/unit/test_run_table.gd`.
 
 ## The tolerance of [method time_at_station], in metres (T-141, architect 2026-12-03): the column is float32, whose step near 100 km is
 ## about 8 mm.
 const STATION_TOL_M := 0.01
+## [method cant_source]: the track's own cant, the one designed for [method cant_tier], or none.
+const CANT_OF_TRACK := "track"
+const CANT_OF_DESIGN := "design"
+const WITHOUT_CANT := "none"
 
 var _run_id := ""
 var _dt := 0.0
@@ -27,6 +32,9 @@ var _traction: PackedFloat32Array
 var _braking: PackedFloat32Array
 var _resistance: PackedFloat32Array
 var _deficiency: PackedFloat32Array
+var _design_cant: PackedFloat32Array
+var _cant_source := ""
+var _cant_tier := ""
 var _has_forces := false
 ## Where the run lies on the clock (T-295): it starts at `_start` of a clock `_span` long. An unshifted run is its own clock.
 var _start := 0.0
@@ -55,6 +63,11 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 	table._resistance = envelope.blobs.get("f_resistance", PackedFloat32Array())
 	table._has_forces = envelope.blobs.has("f_traction")
 	table._deficiency = envelope.blobs.get("cant_deficiency", PackedFloat32Array())
+	table._design_cant = envelope.blobs.get("cant", PackedFloat32Array())
+	var source: Variant = envelope.result.get("cant_source")
+	table._cant_source = source if source is String else ""
+	var tier: Variant = envelope.result.get("cant_tier")
+	table._cant_tier = tier if tier is String else ""
 	return table
 
 
@@ -64,7 +77,7 @@ static func from_envelope(envelope: IpcEnvelope) -> RunTable:
 func shifted(start_s: float, span_s: float) -> RunTable:
 	var out := RunTable.new()
 	for field: String in ["_run_id", "_dt", "_duration", "_row_count", "_direction", "_stops", "_station", "_speed", "_accel", "_traction",
-			"_braking", "_resistance", "_deficiency", "_has_forces"]:
+			"_braking", "_resistance", "_deficiency", "_design_cant", "_cant_source", "_cant_tier", "_has_forces"]:
 		out.set(field, get(field))
 	out._start = _start + start_s
 	out._span = maxf(span_s, out._start + _duration)
@@ -137,6 +150,24 @@ func cant_deficiency_at(t: float) -> float:
 	if _deficiency.is_empty() or is_shifted() and not is_under_way(t):
 		return NAN
 	return _sample(_deficiency, t)
+
+
+## The cant that [method cant_deficiency_at] was worked out with: [constant CANT_OF_TRACK], [constant CANT_OF_DESIGN] or
+## [constant WITHOUT_CANT]; "" without the column, or from a backend that does not say.
+func cant_source() -> String:
+	return _cant_source
+
+
+## The tier whose designed cant [method design_cant_at] gives, or "".
+func cant_tier() -> String:
+	return _cant_tier
+
+
+## The cant in mm designed for [method cant_tier], at `t`; NAN where [method cant_deficiency_at] has none or another cant was taken.
+func design_cant_at(t: float) -> float:
+	if _design_cant.is_empty() or is_shifted() and not is_under_way(t):
+		return NAN
+	return _sample(_design_cant, t)
 
 
 ## The first time at which the lead station reaches `s` (T-141), interpolated between the two rows that bracket it. For

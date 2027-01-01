@@ -54,7 +54,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 			await press(offer.get_ok_button()),
 		"see": func() -> void:
 			await frames(60)
-			await drag(shell().view_rect().position + Vector2(60.0, 40.0), Vector2(60, 160), MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MASK_LEFT),
+			await drag(shell().view_rect().position + Vector2(60.0, 120.0), Vector2(60, 160), MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MASK_LEFT),
 	})
 	assert_bool(GuidedTour.is_practice(Session.project_id())).is_true()
 
@@ -87,3 +87,25 @@ func test_a_straight_line_is_no_dead_end(timeout := 900000) -> void:
 	await until(func() -> bool: return not tour().is_busy())
 	await press_card(TourCard.SHOW_ME)
 	assert_bool(await until(func() -> bool: return GuidedTour.step_index() == 4)).append_failure_message(str(tour().card().shown_model())).is_true()
+
+
+## An opening that fails, or that ends late on a busy PC, does not leave *Show me* without its bend.
+func test_show_me_picks_the_bend_though_an_opening_fails(timeout := 900000) -> void:
+	await start_over("en")
+	tour().start("own_line")
+	for step in 3:
+		await until(func() -> bool: return not tour().is_busy())
+		tour().show_me()
+		assert_bool(await until(func() -> bool: return GuidedTour.step_index() == step + 1)).is_true()
+	await until(func() -> bool: return not tour().is_busy())
+	var editor: AlignmentEditor = main.alignment_editor()
+	await until(func() -> bool: return editor.is_active())
+	editor.leave()
+	var asked := [0]
+	editor.set_request_override(func(method: String, params: Dictionary = {}) -> IpcEnvelope:
+		asked[0] += 1
+		return null if asked[0] == 1 else await Backend.request(method, params))
+	tour().show_me()
+	assert_bool(await until(func() -> bool: return GuidedTour.step_index() == 4)).append_failure_message(str(tour().card().shown_model())).is_true()
+	assert_int(asked[0]).is_greater(1)
+	editor.set_request_override(Callable())

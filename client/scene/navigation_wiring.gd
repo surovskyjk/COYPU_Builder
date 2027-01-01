@@ -5,6 +5,11 @@ extends Node
 
 ## The height of the plan view's compass and its buttons, at the top right.
 const PLAN_FURNITURE_PX := 110.0
+## The part of the view's width on each side of its middle half, and how far over the desk the card ends.
+const SIDE_SHARE := 0.25
+const OVER_DESK_PX := 8.0
+## The room over the desk is told in steps, so that looking round does not place the card in every frame.
+const ROOM_STEP_PX := 8.0
 
 var _main: Node
 var _shell: UiShell
@@ -13,6 +18,7 @@ var _card := NavigationCard.new()
 var _tool_works := Callable()
 ## In VR, the user's place there; else null.
 var _view_in_vr := Callable()
+var _pill_shown := false
 
 
 func setup(main: Node, shell: UiShell, terrain: TerrainField, structures: Callable) -> void:
@@ -22,7 +28,10 @@ func setup(main: Node, shell: UiShell, terrain: TerrainField, structures: Callab
 	add_child(_navigation)
 	_navigation.setup(shell.settings(), terrain, {"lines": _lines, "structures": structures, "playback": main.playback, "view": _place})
 	_card.setup(_navigation, shell, func() -> float:
-		return PLAN_FURNITURE_PX if main.camera_manager().mode() == CameraManager.Mode.PLAN else 0.0)
+		if _is_in_cab():
+			var pill := _tour_pill()
+			return pill.size.y + GuidedTour.PILL_EDGE_PX if pill != null else 0.0
+		return maxf(0.0, PLAN_FURNITURE_PX - shell.view_bar_px()) if main.camera_manager().mode() == CameraManager.Mode.PLAN else 0.0)
 	main.camera_manager().mode_changed.connect(func(_mode: CameraManager.Mode) -> void: shell.place_corner_card())
 	_card.place_chosen.connect(go_to)
 	shell.set_corner_card(_card)
@@ -39,9 +48,41 @@ func card() -> NavigationCard:
 	return _card
 
 
-## A tool that takes the pointer in the 3D view has the whole view: the card folds to its button until the tool has ended.
+## A tool that takes the pointer in the 3D view has the whole view: the card folds to its button until the tool has ended. So it does while the tutorial's
+## card has no other place than over it. In the cab the card keeps off the desk.
 func _process(_delta: float) -> void:
-	_card.set_aside(_tool_works.is_valid() and _tool_works.call())
+	_card.set_in_cab(_is_in_cab(), _cab_room() if _is_in_cab() else Vector2.INF)
+	if _pill_shown != (_tour_pill() != null):
+		_pill_shown = not _pill_shown
+		_shell.place_corner_card()
+	_card.set_aside(_tool_works.is_valid() and _tool_works.call() or _is_under_the_tour())
+
+
+func _is_in_cab() -> bool:
+	return _main.camera_manager().mode() == CameraManager.Mode.CAB and not _main.xr_session().is_in_vr()
+
+
+## What the upper right corner has in the cab: the width beside the middle half of the view, and the height over the desk there.
+func _cab_room() -> Vector2:
+	var view := _shell.view_rect().size
+	var free := _shell.corner_room()
+	var from := view.x * (1.0 - SIDE_SHARE)
+	var ride: CabRide = _main.cab_ride()
+	var desk := ride.desk_top(1.0 - SIDE_SHARE, free.end.x / maxf(view.x, 1.0)) * view.y
+	return Vector2(free.end.x - from, floorf((desk - OVER_DESK_PX - free.position.y) / ROOM_STEP_PX) * ROOM_STEP_PX)
+
+
+## The tutorial's small button while it shows: it stands in the same corner as the card in the cab.
+func _tour_pill() -> Button:
+	var wiring: TourWiring = _main.tour()
+	return wiring.tour().pill() if wiring != null and wiring.tour().pill().visible else null
+
+
+func _is_under_the_tour() -> bool:
+	var wiring: TourWiring = _main.tour()
+	if wiring == null or not wiring.tour().card().is_visible_in_tree():
+		return false
+	return wiring.tour().card().get_global_rect().intersects(_card.claimed_rect())
 
 
 func set_tool_check(works: Callable) -> void:

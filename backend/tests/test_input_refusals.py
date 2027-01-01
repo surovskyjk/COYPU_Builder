@@ -4,13 +4,15 @@ file, and a design's name."""
 
 from __future__ import annotations
 
+import os
 import stat
 from pathlib import Path
 
 import pytest
 
-from coypu_server.handlers import READ_ONLY_FILE_WARNING
+from coypu_server import input_checks
 from coypu_server.inproc import InProcessError, InProcessSession
+from coypu_server.message_keys import MESSAGES
 
 KRALUPY = Path(__file__).resolve().parent / "fixtures" / "kralupy" / "kralupy_neratovice_092.xml"
 TWO_PIS = [{"e": 0.0, "n": 0.0}, {"e": 300.0, "n": 0.0}]
@@ -102,6 +104,18 @@ def test_a_folder_is_refused_as_a_folder(session, tmp_path, method):
     assert "survey" in error.message
 
 
+@pytest.fixture
+def marks_count(monkeypatch):
+    """The system lets an administrator write a file marked read-only, so for one the mark itself is read."""
+    if getattr(os, "geteuid", lambda: 1)() == 0:
+        monkeypatch.setattr(
+            input_checks,
+            "is_read_only",
+            lambda path: path.is_file() and not path.stat().st_mode & stat.S_IWUSR,
+        )
+
+
+@pytest.mark.usefixtures("marks_count")
 def test_a_read_only_file_opens_read_only_and_is_saved_under_another_name(session, tmp_path):
     path = tmp_path / "line.coypub"
     session.new_project(crs="EPSG:5514")
@@ -112,7 +126,8 @@ def test_a_read_only_file_opens_read_only_and_is_saved_under_another_name(sessio
         assert (error.code, error.key) == ("E_BAD_PARAMS", "project.file_read_only")
         opened = session.call("project.open", {"path": str(path)})
         assert opened["read_only"] is True
-        assert READ_ONLY_FILE_WARNING.format(name=path.name) in opened["warnings"]
+        assert [ref["key"] for ref in opened["warning_refs"]] == ["open.read_only_file"]
+        assert MESSAGES["open.read_only_file"].format(name=path.name) in opened["warnings"]
         create = {"name": "A", "mode": "heavy_rail", "pis": TWO_PIS, "vpis": LEVEL}
         saved = session.call("project.save", {"path": str(tmp_path / "copy.coypub")})
         assert saved["read_only"] is False

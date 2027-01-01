@@ -97,6 +97,7 @@ static func language_names() -> Dictionary:
 		UserSettings.LANGUAGE_SYSTEM: TranslationServer.translate("As the system"),
 		"en": "English",
 		"cs": "Čeština",
+		"de": "Deutsch",
 	}
 
 
@@ -133,6 +134,15 @@ func _refresh_language_note() -> void:
 		_language_note.text = tr("Close COYPU Builder and start it again to change the language.")
 	else:
 		_language_note.text = tr("A change of the language shows after the next start.")
+	if UserSettings.PARTLY_ENGLISH_LANGUAGES.has(_shown_language(chosen)):
+		_language_note.text += "\n" + tr("In German, the library's names, the reports, the drawings and the manual are in English.")
+
+
+## The language the choice `code` gives the interface (T-356): the system's own is the one that shows now when the app started with it.
+static func _shown_language(code: String) -> String:
+	if code != UserSettings.LANGUAGE_SYSTEM:
+		return code
+	return (TranslationServer.get_locale() if UserSettings.started_language() == code else OS.get_locale()).left(2)
 
 
 ## The Sun block (T-234): a heading, the sun time in UTC with its Set button, and the sun's answer. The time is saved through the
@@ -706,9 +716,9 @@ static func diagnostic_mode_names() -> Dictionary:
 ## The heading of each diagnostic limit column.
 static func diagnostic_column_labels() -> Dictionary:
 	return {
-		"cant_mm": TranslationServer.translate("Max cant (mm)"),
-		"min_radius_m": TranslationServer.translate("Min radius (m)"),
-		"gradient_permille": TranslationServer.translate("Max gradient (‰)"),
+		"cant_mm": TranslationServer.translate("Max cant [mm]"),
+		"min_radius_m": TranslationServer.translate("Min radius [m]"),
+		"gradient_permille": TranslationServer.translate("Max gradient [‰]"),
 	}
 
 

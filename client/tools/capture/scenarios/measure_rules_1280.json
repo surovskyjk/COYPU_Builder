@@ -23,7 +23,7 @@
       "settle_frames": 30,
       "ui": "visible",
       "preset": "engineering",
-      "ribbon_tab": "review"
+      "ribbon_tab": "model"
     }
   ],
   "measure_rules": {

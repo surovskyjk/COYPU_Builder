@@ -440,7 +440,7 @@ func _update() -> void:
 	var dialogs := _open_dialogs(needed)
 	var blocked := dialogs + _registry.clear_places()
 	_card.size = needed
-	_place_card(TourPlacement.place(window, here, needed, blocked), window, here, dialogs)
+	_place_card(TourPlacement.place(window, here, needed, blocked, _registry.places_giving_way()), window, here, dialogs)
 
 
 ## The card goes to its place at once in a new step, and when it would cover the target or lie under a dialog. Otherwise it waits until the

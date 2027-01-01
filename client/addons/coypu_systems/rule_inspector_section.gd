@@ -25,7 +25,6 @@ signal edit_requested(generator: Dictionary)
 ## "Run outdated rules again" was pressed (T-317): the owner sends one `generator.rerun_outdated`.
 signal rerun_requested()
 
-const CAPTION_WIDTH_PX := 130.0
 const SIDE_KEY := "input.side"
 const ROAD_KEY := "input.road"
 const PROTECTION_KEY := "input.protection"
@@ -96,6 +95,7 @@ func _init() -> void:
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.theme_type_variation = &"ErrorLabel"
+	_message.visible = false
 	add_child(_message)
 	_status_loop = PlacementPreviewLoop.new(Callable(self, "_status_request"), "generator.preview", Callable(self, "_on_status"))
 
@@ -255,7 +255,7 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 		_show_error(concerned, SystemsText.refusal(envelope.error))
 		_put_back(key)
 	elif envelope != null:
-		_message.text = ""
+		ThemeText.say(_message, "")
 		set_not_placed(envelope.result.get("not_placed", []))
 	committed.emit("generator.set", envelope)
 	return envelope
@@ -301,7 +301,7 @@ func _build() -> void:
 	_drop_children(_rows)
 	_fields.clear()
 	_errors.clear()
-	_message.text = ""
+	ThemeText.say(_message, "")
 	var kind := String(_rule.get("kind", ""))
 	_heading.text = tr("Systems: %s") % String(_generator.get("name", _rule.get("name", "")))
 	_summary.text = tr("Rule %s · %s · %s") % [String(_rule.get("name", "")), SystemsText.kind_title(kind),
@@ -518,12 +518,10 @@ func _add_row(caption: String, control: Control) -> void:
 	label.text = caption
 	label.tooltip_text = caption
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(control)
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, control)
 
 
 ## Keeps the field of the row just added under `key`, with the label below it where a refusal is shown.
@@ -542,7 +540,7 @@ func _keep_field(key: String, control: Control) -> void:
 func _show_error(key: String, text: String) -> void:
 	var label: Label = _errors.get(key)
 	if label == null:
-		_message.text = text
+		ThemeText.say(_message, text)
 		return
 	label.text = text
 	label.visible = not text.is_empty()
@@ -552,7 +550,7 @@ func _clear_errors() -> void:
 	for label: Label in _errors.values():
 		label.text = ""
 		label.visible = false
-	_message.text = ""
+	ThemeText.say(_message, "")
 
 
 ## Puts the value the field showed before the edit back.

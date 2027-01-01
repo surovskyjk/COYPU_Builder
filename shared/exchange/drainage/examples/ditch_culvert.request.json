@@ -15,8 +15,8 @@
   "height_system": "EPSG:5705",
   "language": "en",
   "case": {
-    "sha256": "223e6867baf372512334d002e019a1608215f7009bbe2b2879eceecc3cafc92c",
-    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  earth: 0.035\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
+    "sha256": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5",
+    "text": "schema: coypu/drainage_case/1\nname: made_up_example\ntitle: Made-up values for the worked examples, of no place and no authority\nmethod: rational\nsettings:\n  infiltration_m_s: 0.00002\nreturn_period_years: 10\nrainfall:\n  - {duration_min: 5, intensity_l_s_ha: 300}\n  - {duration_min: 10, intensity_l_s_ha: 200}\n  - {duration_min: 15, intensity_l_s_ha: 160}\n  - {duration_min: 30, intensity_l_s_ha: 100}\n  - {duration_min: 60, intensity_l_s_ha: 60}\n  - {duration_min: 120, intensity_l_s_ha: 36}\n  - {duration_min: 360, intensity_l_s_ha: 15}\n  - {duration_min: 1440, intensity_l_s_ha: 5}\nrunoff:\n  ballast: 0.5\n  formation: 0.6\n  slope: 0.4\n  paved: 0.9\n  roof: 1.0\n  grass: 0.2\n  woodland: 0.1\n  open_ground: 0.2\n  water: 1.0\nroughness:\n  concrete: 0.013\n  plastic: 0.011\n  section_ditch: 0.035\n  culvert: 0.013\nentry_time_min: 5\ndrain_inflow_l_s_m: 0.002\nsources:\n  rainfall: {typical: true, note: Round values made up for this file}\n"
   },
   "limits": {
     "drainage.fill.max": {
@@ -78,7 +78,7 @@
   ],
   "systems": [
     {
-      "token": "9082695a3dd09ff2a1b4ca69ba3ca729cce0b552ea55e955f938902d7959fc45",
+      "token": "ab72769b8303aeb9b746053f95462d17f44ab60a6e436081dfe5da1f7f0165e5-58960b23bf6baf2d6c659114e11666002a0663e8f8f2b7a92616de22ebed12cb-326a583978ca13c1dfec30403eabbeefe5cc1e443e68dd90af665b12292c14b7-f82690a0d7a753639eebb2dd1d61fc6fa2b71ac73fd95f725d440c213242a4db",
       "outlet_id": "31a6476b-629a-514d-ad6a-b8ef4b88f7f8",
       "node_ids": [
         "42d911c7-6690-5004-b027-8d8431714aa3",
@@ -149,7 +149,7 @@
       "length_m": 120.0,
       "invert_from": 250.0,
       "invert_to": 249.4,
-      "material": "earth",
+      "material": "section_ditch",
       "profile": {
         "shape": "trapezoid",
         "bottom_width_m": 0.4,
@@ -168,7 +168,7 @@
       "length_m": 80.0,
       "invert_from": 249.4,
       "invert_to": 249.08,
-      "material": "earth",
+      "material": "section_ditch",
       "profile": {
         "shape": "trapezoid",
         "bottom_width_m": 0.4,
@@ -187,7 +187,7 @@
       "length_m": 14.0,
       "invert_from": 249.08,
       "invert_to": 248.94,
-      "material": "concrete",
+      "material": "culvert",
       "profile": {
         "shape": "rectangle",
         "width_m": 1.0,
