@@ -3,7 +3,7 @@
 [Obsah](index.md) · [English](../en/04-viewport-and-navigation.md)
 
 Tato kapitola popisuje části okna, čtyři kamery, režimy zobrazení a okno **Nastavení**.
-Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
+Snímky obrazovky ukazují světlý motiv s panely vedle 3D pohledu, se kterým COYPU Builder začíná.
 
 ## Části okna
 
@@ -23,7 +23,7 @@ Nejmenší velikost okna je 1280 × 680 pixelů.
 ### Pás karet
 
 Kliknutím na kartu zobrazíte její příkazy. Šipka **▾** v názvu otevře nabídku a šipka vedle tlačítka obsahuje příkazy, které
-k němu patří. Ve stylu Sandbox jsou karty jedním tlačítkem s nabídkou, které ukazuje název aktuální karty.
+k němu patří. S panely přes 3D pohled jsou karty jedním tlačítkem s nabídkou, které ukazuje název aktuální karty.
 
 | Karta | K čemu slouží | Popsáno v kapitole |
 |---|---|---|
@@ -63,7 +63,7 @@ projekt otevírá či ukládá.
 ### Pole příkazů
 
 Pole **Příkaz, objekt nebo km** na pravém konci záhlaví hledá podle názvu. Klikněte na něj, nebo stiskněte `Ctrl+K`, i když právě
-píšete do jiného pole, a napište část názvu, s diakritikou i bez ní. Ve stylu Sandbox, který záhlaví nemá, ho otevře `Ctrl+K`
+píšete do jiného pole, a napište část názvu, s diakritikou i bez ní. S panely přes 3D pohled záhlaví chybí a pole otevře `Ctrl+K`
 nebo **Najít příkaz…** v nabídce **Nápověda**.
 
 | Co najde | Co udělá `Enter` nebo kliknutí |
@@ -97,7 +97,7 @@ Zleva doprava ukazuje:
 - Na pravém konci, když proběhly kontroly: počet otevřených nálezů, například *4 nálezy*, a slovo *neaktuální*, když se projekt
   od té doby změnil. Kliknutím otevřete jejich seznam ([kapitola 17](17-checks.md)).
 
-Název projektu je v záhlaví a ve stylu Sandbox vlevo ve stavovém řádku. Jeho nápověda ukazuje cestu k souboru, nebo *Zatím neuloženo*, a trasy s jejich délkou.
+Název projektu je v záhlaví, s panely přes 3D pohled vlevo ve stavovém řádku. Jeho nápověda ukazuje cestu k souboru, nebo *Zatím neuloženo*, a trasy s jejich délkou.
 
 ### Panel Vrstvy
 
@@ -279,7 +279,7 @@ by splynuly, vynechá.
   se pamatuje.
 - Snímek nebo video rastr obsahuje, jen když je zapnutý. V prezentačním vzhledu, ve VR ani v exportech není nikdy.
 
-Pozadí je klidný barevný přechod, ve stylu rozhraní **Technický** světlejší než ve stylu **Sandbox**.
+Pozadí je klidný barevný přechod, v motivu **Tmavý** tmavší než v ostatních.
 
 ## Jména ve 3D pohledu
 
@@ -354,13 +354,13 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 Klikněte na **Nastavení…** na kartě **Projekt** (nebo stiskněte `Ctrl+,`). Změny se uplatní
 okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
 
-![Okno Nastavení: styl rozhraní, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze diagnostiky](../img/04-settings.png)
+![Okno Nastavení: jazyk, panely, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze diagnostiky](../img/04-settings.png)
 
 | Nastavení | Možnosti | Výchozí hodnota |
 |---|---|---|
 | **Jazyk** | **Podle systému**, **English**, **Čeština**, **Deutsch**. V němčině jsou názvy v knihovně, texty protokolů a výkresů a tato příručka anglicky. Změna se projeví, až COYPU Builder zavřete a znovu spustíte; okno to připomene. Přeložena jsou i chybová hlášení, výsledky kontrol a názvy kroků v historii; jen několik vzácných hlášení, například o poškozeném souboru, zůstává anglicky. Názvy z vašich dat se nepřekládají. | **Podle systému** |
-| **Styl rozhraní** | **Technický**: světlý motiv s pásem karet a ukotvenými panely kolem 3D pohledu. **Sandbox**: 3D pohled vyplní celé okno a panely se nad ním vznášejí jako průsvitné karty. | **Technický** |
-| **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro plovoucí panely stylu **Sandbox**. | 72 % pro **Sandbox** |
+| **Panely** | **Vedle 3D pohledu**: panely stojí kolem něj. **Přes 3D pohled**: 3D pohled vyplní celé okno a panely leží na něm. Motivy a barvy jsou v nabídce [**Vzhled ▾**](#vzhled). | **Vedle 3D pohledu** |
+| **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro panely **Přes 3D pohled**. | 72 % |
 | **Vyhlazování hran** | **Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |
 | **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
 | **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
@@ -402,13 +402,30 @@ brýlích trhá, zkuste nejdřív **Střední** nebo **Blízký**. Kabely, názv
 krajina, se nastavení přizpůsobí. Mění se jen to, co vidíte, a to i na obrázcích a videích: než je začnete tvořit,
 zvolte **Daleký**. Měření, kontroly a exporty dat pracují vždy s celým projektem.
 
-### Styl Sandbox
+### Vzhled
 
-Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s názvy vedle ikon;
-některé příkazy mají jen ikonu a název v nápovědě. Co se nevejde, je v nabídce **Další ▾**. Panely se vznášejí nad
-3D pohledem.
+**Vzhled ▾** je na pravém konci každé karty pásu. Okno zůstane otevřené, dokud volby zkoušíte; každá se
+projeví hned, kromě jazyka, a uloží se v tomto počítači, nikdy v projektu. Zavře ho `Esc` nebo kliknutí vedle.
 
-![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole karta Jízda jako plovoucí lišta. Uvedení autorství vpravo ve stavového řádku.](../img/04-sandbox.png)
+| Volba | Hodnoty |
+|---|---|
+| **Jazyk** | jazyky rozhraní, stejné jako v okně **Nastavení…** |
+| **Motiv** | **Světlý**, **Papír** (teplejší a měkčí), **Tmavý**, **Kontrast** (černé čáry a text na bílé) nebo **Podle systému**, který sleduje světlý nebo tmavý režim počítače |
+| **Barva ovládání** | **Modrá**, **Tyrkysová**, **Fialová** nebo **Grafitová**: co je vybrané a co lze stisknout |
+| **Barvy grafů** | **Klid**, **Barvy** nebo **Černobílé**, pro podélný profil a pás podél trati |
+| **Panely** | **Vedle 3D pohledu** nebo **Přes 3D pohled**, kde se ukáže i **Průsvitnost panelů** |
+
+Varování a chyby mají v každé volbě stejné barvy. Popisky ve 3D pohledu se řídí motivem, panely ve VR zůstávají tmavé.
+
+![Otevřená nabídka Vzhled na pravém konci pásu karet: řádky pro jazyk, motiv, barvu ovládání, barvy grafů a panely](../img/04-appearance.png)
+
+### Panely přes 3D pohled
+
+S panely **Přes 3D pohled** se pás karet změní v jednu plovoucí lištu nahoře s názvy vedle ikon;
+některé příkazy mají jen ikonu a název v nápovědě. Co se nevejde, je v nabídce **Další ▾**. Panely leží na
+3D pohledu.
+
+![Panely přes 3D pohled v tmavém motivu: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole karta Jízda jako plovoucí lišta. Uvedení autorství vpravo ve stavového řádku.](../img/04-sandbox.png)
 
 ---
 

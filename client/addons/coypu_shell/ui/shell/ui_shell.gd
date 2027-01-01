@@ -186,6 +186,10 @@ const REOPEN_GUARD_MSEC := 200
 
 var _preset: UiPreset
 var _opacity := 1.0
+# T-362: the colours, apart from the panels' place. No theme is the preset's own.
+var _theme_choice := &""
+var _accent: StringName = CoypuLook.ACCENTS[0]
+var _chart_colours: StringName = CoypuLook.PALETTES[0]
 var _settings := UserSettings.new()
 var _chrome_visible := true
 var _relayout_queued := false
@@ -290,6 +294,7 @@ var _pointer_focus := false
 
 func _ready() -> void:
 	add_to_group(UI_SHELL_GROUP)
+	DisplayServer.set_system_theme_change_callback(_on_system_theme_changed)
 	# A slot clips what it holds to its own rectangle (T-199 item 4): a dock wider than its column never draws into the 3D view.
 	for slot: Control in [_left_slot, _right_slot, _bottom_slot]:
 		slot.clip_contents = true
@@ -441,7 +446,7 @@ func _ready() -> void:
 	resized.connect(_queue_relayout)
 	_side_cards.changed.connect(_relayout)
 
-	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+	_apply_kept_style()
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	_on_data_sources_changed()
 	_on_project_state_changed()
@@ -910,6 +915,13 @@ func _build_start_page() -> void:
 	var help := ManualHelp.new()
 	help.name = "ManualHelp"
 	add_child(help)
+	var look_menu := _ribbon.look_menu()  # T-362
+	look_menu.about_to_show.connect(func() -> void: _show_look(look_menu.rows()))
+	look_menu.rows().chosen.connect(_on_look_chosen)
+	look_menu.rows().opacity_changed.connect(_on_settings_opacity_changed)
+	look_menu.rows().opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
+	look_menu.popup().popup_hide.connect(func() -> void: _settings.save())  # the keyboard and the wheel move the slider without a drag
+	look_menu.settings_requested.connect(open_settings)
 	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:  # T-323
 		menu.entry(tr("Connect a headset…"), tr("Gets a VR headset ready step by step, and finds the fault when VR does not start"),
 			func() -> void: _ribbon.command_invoked.emit(&"vr.connect"))
@@ -1041,7 +1053,7 @@ func use_settings(settings: UserSettings) -> void:
 		_project_files.publish_recent()
 	if _layers_panel != null:
 		_layers_panel.dxf_files().use_settings(settings)
-	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+	_apply_kept_style()
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	apply_view_settings()
 	if _issue_list != null:
@@ -1190,6 +1202,14 @@ func bind_context_field(field: ContextField) -> void:
 	_context_field = field
 
 
+## The panels' place and the colours the settings hold.
+func _apply_kept_style() -> void:
+	_theme_choice = _settings.theme()
+	_accent = _settings.accent()
+	_chart_colours = _settings.chart_colours()
+	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+
+
 # --- presets ----------------------------------------------------------------------------------------------
 
 ## Switches the interface style: sets the theme, moves the panels and the ribbon between the dock slots and the
@@ -1202,6 +1222,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	elif _preset == null:
 		_opacity = next.panel_opacity
 	_preset = next
+	_preset.theme = ShellTheme.of(look(), _accent, _chart_colours, _preset.panel_mode == UiPreset.PanelMode.FLOATING)
 	theme = _preset.theme
 	# The attribution button copies the status label's theme tokens, so it is restyled with each theme.
 	if _status_sources != null:
@@ -1240,7 +1261,37 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	_view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	_relayout()
+	if _ribbon.look_menu().is_open():
+		_show_look(_ribbon.look_menu().rows())
 	preset_changed.emit(_preset.id)
+
+
+## Gives the interface its colours (T-362): a theme of [method UserSettings.themes] or &"", an accent and a palette of [CoypuLook]. Writes no
+## settings. Who follows the style hears [signal preset_changed].
+func apply_colours(theme_choice: StringName, accent: StringName, chart_colours: StringName) -> void:
+	_theme_choice = theme_choice
+	_accent = accent
+	_chart_colours = chart_colours
+	if _preset != null:
+		apply_preset(_preset.id)
+
+
+## The theme in effect, one of [constant CoypuLook.THEMES].
+func look() -> StringName:
+	if _theme_choice == UserSettings.THEME_SYSTEM:
+		return &"dark" if DisplayServer.is_dark_mode() else &"light"
+	if _theme_choice != &"":
+		return _theme_choice
+	return &"dark" if _preset != null and _preset.panel_mode == UiPreset.PanelMode.FLOATING else &"light"
+
+
+func is_dark() -> bool:
+	return look() == &"dark"
+
+
+func _on_system_theme_changed() -> void:
+	if _theme_choice == UserSettings.THEME_SYSTEM and _preset != null:
+		apply_preset(_preset.id)
 
 
 ## Changes only the floating-panel opacity (live, from the settings slider). Writes no settings.
@@ -1339,13 +1390,15 @@ func open_ifc_alignment_import() -> void:
 	await _ifc_import.run()
 
 
-func open_settings() -> void:
-	var shown_opacity := UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
+## The opacity the panels have or would have over the 3D view.
+func _floating_opacity() -> float:
 	if _preset.panel_mode == UiPreset.PanelMode.FLOATING:
-		shown_opacity = _opacity
-	elif _settings.has_panel_opacity():
-		shown_opacity = _settings.panel_opacity()
-	_settings_dialog.show_values(_preset.id, shown_opacity)
+		return _opacity
+	return _settings.panel_opacity() if _settings.has_panel_opacity() else UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
+
+
+func open_settings() -> void:
+	_settings_dialog.show_values(_preset.id, _floating_opacity())
 	_settings_dialog.show_language(_settings.language())
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
@@ -3178,10 +3231,45 @@ func _on_settings_overpass_endpoint_changed(endpoint: String) -> void:
 	_settings.save()
 
 
+## The panels' place. The theme stays as it is seen, also for a user who never chose one (T-362).
 func _on_settings_preset_selected(id: StringName) -> void:
+	if _settings.theme() == &"":
+		_settings.set_theme(look())
+		_theme_choice = _settings.theme()
 	_settings.set_preset_id(id)
 	_settings.save()
 	apply_preset(id, _settings.panel_opacity())
+
+
+## A choice of the menu Appearance (T-362), which shows at once and is kept.
+func _on_look_chosen(what: StringName, id: StringName) -> void:
+	match what:
+		LookRows.LANGUAGE:
+			_on_settings_language_selected(String(id))
+			_show_look(_ribbon.look_menu().rows())
+		LookRows.PANELS:
+			# The ribbon moves to its other place with the menu, which takes the keyboard from the segment.
+			var pressed := _ribbon.look_menu().rows().segment(what, id)
+			var by_keyboard := pressed.has_focus(true)
+			_on_settings_preset_selected(id)
+			if _ribbon.look_menu().is_open():
+				pressed.grab_focus(not by_keyboard)
+		_:
+			if what == LookRows.THEME:
+				_settings.set_theme(id)
+			elif what == LookRows.ACCENT:
+				_settings.set_accent(id)
+			else:
+				_settings.set_chart_colours(id)
+			_settings.save()
+			_apply_kept_style()
+
+
+func _show_look(rows: LookRows) -> void:
+	rows.show_values({
+		LookRows.LANGUAGE: StringName(_settings.language()), LookRows.THEME: _theme_choice if _theme_choice != &"" else look(),
+		LookRows.ACCENT: _accent, LookRows.CHARTS: _chart_colours, LookRows.PANELS: _preset.id,
+	}, look(), _floating_opacity())
 
 
 func _on_settings_opacity_changed(value: float) -> void:

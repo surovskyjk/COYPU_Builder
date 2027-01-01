@@ -61,7 +61,7 @@ jízdy*. Projekt, ve kterém je uložena jen část jízdy, Builder odmítne, pr
 ## Výpočet jízd
 
 Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry, jaká používá COYPU. Příkaz **Vypočítat
-jízdy** najdete na kartě pásu karet **Jízda**; ve stylu Sandbox se jmenuje
+jízdy** najdete na kartě pásu karet **Jízda**; s panely přes 3D pohled se jmenuje
 **Vypočítat**.
 
 1. Vyberte trasu na panelu **Vrstvy** (Layers). V projektu s jedinou trasou není výběr potřeba.

@@ -214,7 +214,7 @@ následujícího a pak koridor sestavte znovu:
 
 ## Panel Příčný řez
 
-**Příčný řez** otevře panel pod Inspektorem (ve stylu **Sandbox** jako kartu vedle Inspektoru). Ukazuje příčný
+**Příčný řez** otevře panel pod Inspektorem (s panely přes 3D pohled jako kartu vedle Inspektoru). Ukazuje příčný
 řez vybraného návrhu ve staničení sdíleného kurzoru: veďte ukazatel po podélném profilu nebo po koleji ve 3D či
 půdorysném pohledu a panel ho sleduje.
 

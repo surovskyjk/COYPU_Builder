@@ -142,6 +142,7 @@ const LOOK_ITEMS: Array[StringName] = [ViewState.ENGINEERING, ViewState.PRESENTA
 const OVERLAYS_ITEM := &"overlays"
 const GROUND_GRID_ITEM := &"ground_grid"
 const CMD_SOURCE_BOUNDARIES := &"view.source_boundaries"
+const CMD_LOOK := &"app.look"
 const CMD_SETTINGS := &"app.settings"
 
 ## The Mode menu's mode items, in order, which V cycles through too (Realistic, Wireframe, X-ray, Diagnostics; T-144 A to C).
@@ -174,7 +175,7 @@ const CAMERA_COMMANDS := {
 const WITHOUT_PROJECT: Array[StringName] = [
 	CMD_FILE_NEW, CMD_FILE_OPEN, CMD_FILE_OPEN_RUN, CMD_FILE_RECENT, CMD_DRAW_DESIGN, CMD_SNAP_TRACK, CMD_SNAP_HEIGHT, CMD_SNAP_ATTACH,
 	CMD_CAMERA_ORBIT, CMD_CAMERA_WAYSIDE, CMD_CAMERA_CAB, CMD_CAMERA_FRONT, CMD_CAMERA_PLAN, CMD_VIEW_MODE, CMD_SOURCE_BOUNDARIES,
-	CMD_SETTINGS, CMD_SELECT, &"app.help", &"vr.enter", &"vr.leave", &"vr.connect",
+	CMD_SETTINGS, CMD_LOOK, CMD_SELECT, &"app.help", &"vr.enter", &"vr.leave", &"vr.connect",
 ]
 const NO_PROJECT_ALPHA := 0.5
 
@@ -212,6 +213,7 @@ var _variant_picker: VariantPicker
 var _checks_group: ChecksGroup
 ## The compact ribbon's tab headers as one menu (T-188, contract 9): it names the current tab and lists the tabs.
 var _tab_menu: MenuButton
+var _look_menu := LookMenu.new()  # T-362; kept as the Help menu is
 var _help := HelpMenu.new()  # T-323; one for the ribbon's life, so a rebuild keeps its sources
 var _fit_queued := false
 
@@ -521,7 +523,7 @@ static func default_commands() -> Array[Dictionary]:
 			# The compact (Sandbox) ribbon shows the gear alone: its one row holds the tab headers (T-170 B2, T-193, integration 7) and must
 			# fit 1280 px.
 			"action": "shell_open_settings", "icon_only": true,
-			"tip": TranslationServer.translate("Language, interface style, panel translucency and other settings."),
+			"tip": TranslationServer.translate("Language, panels, 3D view, folders and other settings."),
 		},
 	]
 
@@ -570,7 +572,7 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_PREDELETE:
-			for loose: Variant in [_help, _park, _view_bar]:  # each may be gone already
+			for loose: Variant in [_help, _look_menu, _park, _view_bar]:  # each may be gone already
 				if is_instance_valid(loose) and loose.get_parent() == null:
 					loose.free()
 		NOTIFICATION_RESIZED:
@@ -588,7 +590,7 @@ func build(commands: Array[Dictionary]) -> void:
 		if child != _park:
 			remove_child(child)
 			child.free()
-	var brought: Array = _holders.values() + [_help]
+	var brought: Array = _holders.values() + [_help, _look_menu]
 	for holder: Control in _holders.values():
 		brought.append_array((holder.call(&"ribbon_controls") as Dictionary).values())
 	for child in _park.get_children():
@@ -599,8 +601,9 @@ func build(commands: Array[Dictionary]) -> void:
 		_park.name = "Parked"
 		_park.visible = false
 		add_child(_park)
-	if _help.get_parent() == null:
-		_park.add_child(_help)
+	for own: Control in [_help, _look_menu]:
+		if own.get_parent() == null:
+			_park.add_child(own)
 	_buttons.clear()
 	_controls.clear()
 	_tab_buttons.clear()
@@ -615,6 +618,7 @@ func build(commands: Array[Dictionary]) -> void:
 		_controls[command["id"]] = made
 		_park.add_child(made)
 	_controls[&"app.help"] = _help
+	_controls[CMD_LOOK] = _look_menu
 	_build_own_groups()
 	for holder: Control in _holders.values():
 		_controls.merge(holder.call(&"ribbon_controls"), true)
@@ -990,6 +994,8 @@ func anchor_of(id: StringName) -> Control:
 
 ## Whether a menu of the ribbon or of the view is open: it holds the keyboard as a dialog does.
 func has_open_menu() -> bool:
+	if _look_menu.is_open():
+		return true
 	for root: Node in [self, _view_bar]:
 		for found: Node in root.find_children("*", "MenuButton", true, false):
 			if (found as MenuButton).get_popup().visible:
@@ -1080,6 +1086,11 @@ func tab_menu() -> MenuButton:
 ## The Help menu, the last command of the tab Project (T-323).
 func help_menu() -> HelpMenu:
 	return _help
+
+
+## The menu Appearance, at the right end of every tab (T-362).
+func look_menu() -> LookMenu:
+	return _look_menu
 
 
 ## The field of the header (T-352), which the Sandbox style leaves out.

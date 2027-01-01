@@ -506,7 +506,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 	items.append([Fmt.number(top_kmh, 0) + " km/h", muted])
 	for entry: Dictionary in shown:
 		var tier := String(entry["tier"])
-		items.append([tier if bool(entry["converged"]) else tr("%s (provisional)") % tier, _faded(tier_colour(strip, tier).lerp(ink, 0.35))])
+		items.append([_sample(strip, tier) + tier if bool(entry["converged"]) else _sample(strip, tier) + tr("%s (provisional)") % tier, _faded(tier_colour(strip, tier).lerp(ink, 0.35))])
 	if shown.is_empty():
 		items.append([tr("No speeds for this tier."), muted])
 	var x := left + PAD_PX
@@ -543,9 +543,27 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 		var colour := _faded(tier_colour(strip, tier))
 		var clipped := ProfilePanel.clip_polyline_x(points, left, right)
 		if clipped.size() >= 2:
-			strip.draw_polyline(clipped, colour, LINE_WIDTH_PX, true)
+			if is_mono(strip) and not (CoypuTokens.DASH[tier_index(tier)] as Array).is_empty():
+				var dash: Array = CoypuTokens.DASH[tier_index(tier)]
+				strip.draw_multiline(CoypuLook.dashes(clipped, dash[0], dash[1]), colour, LINE_WIDTH_PX, true)
+			else:
+				strip.draw_polyline(clipped, colour, LINE_WIDTH_PX, true)
 		_drawn.append({"tier": tier, "stale": _stale, "colour": colour, "points": points, "stations": kept})
 	_draw_hover(strip, font, font_size, shown, y_of, Vector2(left, right), text_top + ascent)
+
+
+## In black and white the tiers differ by their dashes (T-362), as the manual's [constant CoypuTokens.DASH] has them.
+static func is_mono(strip: BandsStrip) -> bool:
+	return tier_colour(strip, "I100").s < 0.01
+
+
+static func tier_index(tier: String) -> int:
+	return maxi(["I100", "I130", "I150", "K"].find(tier), 0)
+
+
+## The dashes of a tier before its name in the legend, only in black and white.
+static func _sample(strip: BandsStrip, tier: String) -> String:
+	return ["— ", "– – ", "· · ", "– · "][tier_index(tier)] if is_mono(strip) else ""
 
 
 ## The shared cursor's marks and the readout: the speed of each tier shown at the cursor's station, or, with the pointer over the row,

@@ -38,7 +38,7 @@ se žádný. **Přidat připomínku** připomínku uloží i s obrázkem. Jedno 
 
 ## Panel připomínek
 
-**Připomínky** otevře panel pod **Inspektorem** (Inspector); ve stylu **Sandbox** plave vlevo od Inspektoru.
+**Připomínky** otevře panel pod **Inspektorem** (Inspector); s panely přes 3D pohled plave vlevo od Inspektoru.
 Horní část vypisuje připomínky od nejnovější. Každý řádek má tečku v barvě stavu, název, počet komentářů, typ,
 prioritu a datum poslední změny. Seznamy nad ním omezí výpis na jeden stav nebo jeden štítek a pole vedle nich
 najde část názvu. Připomínky smažete tak, že vyberete řádky a stisknete **Smazat** (`Delete`); jedno `Ctrl+Z` je

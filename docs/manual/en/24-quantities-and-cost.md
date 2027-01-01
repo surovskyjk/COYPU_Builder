@@ -107,7 +107,7 @@ clicked.
 ## The Quantities panel
 
 **Table** or **Compute quantities** opens the panel under the **Layers** panel, and the left column widens while it
-is open; in the Sandbox style it floats right of the Layers card. The panels that open beside the Layers and the
+is open; with the panels over the 3D view it floats right of the Layers card. The panels that open beside the Layers and the
 Inspector panels (the library, the quantities, the review topics and the cross-section) share their column: none
 covers another. The panel's top part has the bars, its lower part three tabs.
 

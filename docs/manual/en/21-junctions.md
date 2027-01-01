@@ -123,10 +123,10 @@ a row to select the junction or the track it names; the station cursor moves the
 The Layers panel has a **Junctions** group with one row per junction. The eye hides or shows them; a flagged
 junction's row has the warning icon.
 
-## The Sandbox layout
+## With the panels over the 3D view
 
-In the Sandbox layout the ribbon is one row. Its tabs are one menu button at its left end that names the
-current tab; click it and choose another tab. The Engineering layout keeps the row of tab headers.
+With the panels over the 3D view the ribbon is one row. Its tabs are one menu button at its left end that names the
+current tab; click it and choose another tab. With the panels beside the 3D view the row of tab headers stays.
 
 ## Keyboard
 

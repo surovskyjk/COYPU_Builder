@@ -123,10 +123,10 @@ Kliknutím na řádek vyberete spojení nebo kolej, kterou uvádí; kurzor stani
 Panel **Vrstvy** má skupinu **Výhybky** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
 zobrazí; řádek označeného spojení má výstražnou ikonu.
 
-## Styl rozhraní Sandbox
+## S panely přes 3D pohled
 
-Ve stylu **Sandbox** má pás karet jen jeden řádek. Místo záhlaví karet je na jeho levém konci tlačítko s názvem
-aktuální karty; klikněte na ně a vyberte jinou kartu. Styl **Technický** má řadu záhlaví karet.
+S panely přes 3D pohled má pás karet jen jeden řádek. Místo záhlaví karet je na jeho levém konci tlačítko s názvem
+aktuální karty; klikněte na ně a vyberte jinou kartu. S panely vedle 3D pohledu zůstává řada záhlaví karet.
 
 ## Klávesnice
 

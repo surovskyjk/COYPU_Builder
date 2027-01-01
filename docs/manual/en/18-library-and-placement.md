@@ -26,7 +26,7 @@ rules](33-catalogue-packs.md)).
 
 ## The library panel
 
-In the Engineering layout the panel sits below the Layers panel; in the Sandbox layout it opens under the
+Beside the 3D view the panel sits below the Layers panel; with the panels over the 3D view it opens under the
 **Library** button. It lists every item with a small picture, its title and its licence. The titles are in the
 language of the interface, English or Czech. A long title takes two lines and ends in an ellipsis. Point at the
 item to read it whole, with the item's own name, such as `platform_lamp_double`, and the pack it comes from. The

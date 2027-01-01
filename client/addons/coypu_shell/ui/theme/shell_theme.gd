@@ -28,6 +28,31 @@ const _SHELL_ICONS := "res://addons/coypu_shell/assets/icons/"
 const _TITLE_BAR_PX := 36
 
 var _c := {}
+var _waiting := false  # while [method of] sets several properties
+
+## The themes made by [method of], by their choices: a panel keeps its theme when the same look comes back.
+static var _made := {}
+
+
+## The theme of these choices (T-362). The two that name no choice of the user are the `.tres` files.
+static func of(look_name: StringName, accent_name: StringName, palette_name: StringName, over_view: bool) -> ShellTheme:
+	if accent_name == &"blue" and palette_name == &"calm":
+		if look_name == &"light" and not over_view:
+			return load(UiPreset.THEME_PATHS[UiPreset.ENGINEERING]) as ShellTheme
+		if look_name == &"dark" and over_view:
+			return load(UiPreset.THEME_PATHS[UiPreset.SANDBOX]) as ShellTheme
+	var key := [look_name, accent_name, palette_name, over_view]
+	if not _made.has(key):
+		var theme := ShellTheme.new()
+		theme._waiting = true
+		theme.look = look_name
+		theme.accent = accent_name
+		theme.palette = palette_name
+		theme.floating = over_view
+		theme._waiting = false
+		theme._build()
+		_made[key] = theme
+	return _made[key]
 
 
 func _init() -> void:
@@ -35,6 +60,8 @@ func _init() -> void:
 
 
 func _build() -> void:
+	if _waiting:
+		return
 	_c = CoypuLook.colours(look, accent, palette)
 	default_font = CoypuLook.font()
 	default_font_size = CoypuTokens.SIZE_TEXT
@@ -159,6 +186,7 @@ func _buttons() -> void:
 	set_stylebox(&"focus", &"PrimaryButton", _focus(_c.ink))
 
 	set_color(&"font_color", &"LinkButton", _c.accent)
+	set_stylebox(&"focus", &"LinkButton", _focus())
 	for state: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
 		set_color(state, &"LinkButton", _c.accent)
 
@@ -269,8 +297,12 @@ func _sliders() -> void:
 	set_stylebox(&"grabber_area_highlight", &"HSlider", _box(_c.accent, _c.accent, [], [0, 2]))
 	set_stylebox(&"focus", &"HSlider", _focus())
 	set_constant(&"center_grabber", &"HSlider", 1)
-	for part: Array in [[&"grabber", _c.accent], [&"grabber_highlight", _c.fill], [&"grabber_disabled", _c.ink_soft]]:
+	for part: Array in [[&"grabber", _c.accent], [&"grabber_disabled", _c.ink_soft]]:
 		set_icon(part[0], &"HSlider", CoypuTokens.drawing('<circle cx="9" cy="9" r="8" fill="#%s"/>' % part[1].to_html(false), 18))
+	# A slider draws no focus of its own, so its handle under the pointer or with the keyboard is a ring (T-362).
+	set_icon(&"grabber_highlight", &"HSlider", CoypuTokens.drawing(
+			'<circle cx="9" cy="9" r="7.5" fill="#%s" stroke="#%s" stroke-width="2"/><circle cx="9" cy="9" r="4" fill="#%s"/>'
+			% [_c.surface.to_html(false), _c.accent.to_html(false), _c.accent.to_html(false)], 18))
 	for kind: StringName in [&"VScrollBar", &"HScrollBar"]:
 		for part: Array in [
 			[&"scroll", Color.TRANSPARENT], [&"scroll_focus", Color.TRANSPARENT], [&"grabber", _c.line_strong], [&"grabber_highlight", _c.ink_soft],
@@ -390,8 +422,8 @@ func _drawings() -> void:
 	set_type_variation(&"TimelineScrub", &"Control")
 	set_type_variation(&"LayersPanel", &"VBoxContainer")
 	var values := {
-		&"ProfilePanel": CoypuLook.profile(_c),
-		&"TimelineScrub": CoypuLook.timeline(_c),
+		&"ProfilePanel": CoypuLook.profile(_c, palette),
+		&"TimelineScrub": CoypuLook.timeline(_c, palette),
 		&"LayersPanel": {&"dimmed": _c.ink_soft, &"swatch_outline": _c.line_strong, &"warning": _c.warning},
 		&"InspectorPanel": {&"caption": _c.ink, &"error": _c.error, &"danger": _c.error},
 		&"DiagnosticsLegend": {&"card": Color(_c.surface, 0.94), &"ink": _c.ink, &"caption": _c.ink_soft},

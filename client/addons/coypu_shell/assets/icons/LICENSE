@@ -10,7 +10,7 @@ radial_add, radial_back, radial_coordinates, radial_delete, radial_edit, radial_
 radial_mast, radial_more, radial_move, radial_only, radial_platform, radial_profile,
 radial_properties, radial_sign, radial_signal, radial_snapshot, radial_speed, radial_stand,
 radial_topic, radial_tree, prices, table, rerun, quantities, add, check, help, issues,
-redo, rules, select, undo, variants) are original line artwork
+redo, rules, select, undo, variants, look) are original line artwork
 drawn for COYPU Builder on a 24 px grid with a 2 px stroke. They are not taken from any third-party icon
 set, and they are released under the same MIT licence as the rest of the repository (see the LICENSE file at
 the repository root for the full text).

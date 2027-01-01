@@ -11,6 +11,9 @@ extends RefCounted
 ## Opacity is clamped to [constant UiPreset.OPACITY_MIN] .. [constant UiPreset.OPACITY_MAX]. Until the user
 ## picks one, [method panel_opacity] answers with the current preset's own default.
 ##
+## The colours of the interface (T-362) are `theme`, `accent` and `chart_colours` in `[interface]`, as the manual names them. Without a theme
+## the panels' place gives it: light beside the 3D view and dark over it, which is what a file written before T-362 showed.
+##
 ## The interface's language (T-307) is `language` in `[interface]`: one of [constant LANGUAGES]. It is taken once, as the process starts
 ## ([method apply_language]), so a change waits for the next start.
 ##
@@ -49,6 +52,8 @@ const LANGUAGE_SYSTEM := "system"
 const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs", "de"]
 ## The languages in which what the backend names only in English and Czech shows in English (T-356, T-358); Settings says so.
 const PARTLY_ENGLISH_LANGUAGES: Array[String] = ["de"]
+## The theme that follows the system's light or dark mode.
+const THEME_SYSTEM := &"system"
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"
@@ -126,6 +131,9 @@ static var _started_language := LANGUAGE_SYSTEM
 var _path := ""
 var _preset_id: StringName = UiPreset.DEFAULT_ID
 var _opacity := -1.0  # < 0: not chosen
+var _theme := &""  # T-362: not chosen
+var _accent: StringName = CoypuLook.ACCENTS[0]
+var _chart_colours: StringName = CoypuLook.PALETTES[0]
 var _language := LANGUAGE_SYSTEM  # T-307: the interface's language
 var _view_mode: StringName = ViewState.REALISTIC
 var _view_quantity: StringName = ViewState.CURVATURE
@@ -210,6 +218,45 @@ func set_preset_id(id: StringName) -> void:
 		return
 	_preset_id = id
 	changed.emit()
+
+
+## The themes that can be chosen (T-362): the manual's, and the system's.
+static func themes() -> Array[StringName]:
+	return CoypuLook.THEMES + ([THEME_SYSTEM] as Array[StringName])
+
+
+## The chosen theme, one of [method themes], or &"" until one is.
+func theme() -> StringName:
+	return _theme
+
+
+## An unknown theme, accent or palette is ignored, here and below.
+func set_theme(id: StringName) -> void:
+	if themes().has(id) and id != _theme:
+		_theme = id
+		changed.emit()
+
+
+## One of [constant CoypuLook.ACCENTS].
+func accent() -> StringName:
+	return _accent
+
+
+func set_accent(id: StringName) -> void:
+	if CoypuLook.ACCENTS.has(id) and id != _accent:
+		_accent = id
+		changed.emit()
+
+
+## One of [constant CoypuLook.PALETTES].
+func chart_colours() -> StringName:
+	return _chart_colours
+
+
+func set_chart_colours(id: StringName) -> void:
+	if CoypuLook.PALETTES.has(id) and id != _chart_colours:
+		_chart_colours = id
+		changed.emit()
 
 
 ## The interface's language (T-307), one of [constant LANGUAGES]; the system's own until chosen.
@@ -896,6 +943,10 @@ func save() -> bool:
 		config.set_value(SECTION, "panel_opacity", _opacity)
 	config.set_value(SECTION, "terrain_source_boundaries", _source_boundaries)
 	config.set_value(SECTION, "language", _language)
+	if _theme != &"":
+		config.set_value(SECTION, "theme", String(_theme))
+	config.set_value(SECTION, "accent", String(_accent))
+	config.set_value(SECTION, "chart_colours", String(_chart_colours))
 	config.set_value(VIEW_SECTION, "mode", String(_view_mode))
 	config.set_value(VIEW_SECTION, "quantity", String(_view_quantity))
 	config.set_value(VIEW_SECTION, "scale", String(_view_scale))
@@ -1065,6 +1116,12 @@ func _load() -> void:
 			var number := value.to_float()
 			if is_finite(number):
 				_opacity = UiPreset.clamp_opacity(number)
+		elif key == "theme" and themes().has(StringName(_unquoted(value))):
+			_theme = StringName(_unquoted(value))
+		elif key == "accent" and CoypuLook.ACCENTS.has(StringName(_unquoted(value))):
+			_accent = StringName(_unquoted(value))
+		elif key == "chart_colours" and CoypuLook.PALETTES.has(StringName(_unquoted(value))):
+			_chart_colours = StringName(_unquoted(value))
 		elif key == "language" and LANGUAGES.has(_unquoted(value)):
 			_language = _unquoted(value)
 		elif key == "terrain_source_boundaries" and (value == "true" or value == "false"):

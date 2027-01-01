@@ -29,12 +29,8 @@ const STRUCTURES := {"bridge": Color(0.0, 0.62, 0.62), "tunnel": Color(0.45, 0.3
 	"wall": Color(0.6, 0.45, 0.35)}
 const SCALE_STEPS: Array[float] = [1.0, 2.0, 5.0]
 ## The map's colours in a light style and in a dark one.
-static var LIGHT := {"ground": CoypuLook.light(&"sunken"), "grid": CoypuLook.light(&"grid_minor"), "casing": CoypuLook.light(&"surface"), "line": CoypuLook.light(&"ink"),
-	"other": CoypuLook.light(&"ink_soft"), "road": CoypuLook.light(&"line_strong", 0.6), "ink": CoypuLook.light(&"ink"),
-	"halo": CoypuLook.light(&"surface", 0.9), "plate": CoypuLook.light(&"surface", 0.9)}
-static var DARK := {"ground": CoypuLook.dark(&"sunken"), "grid": CoypuLook.dark(&"grid_minor"), "casing": CoypuLook.dark(&"surface"), "line": CoypuLook.dark(&"ink"),
-	"other": CoypuLook.dark(&"ink_soft"), "road": CoypuLook.dark(&"line_strong", 0.6), "ink": CoypuLook.dark(&"ink"),
-	"halo": CoypuLook.dark(&"surface", 0.9), "plate": CoypuLook.dark(&"surface", 0.9)}
+static var LIGHT := painted(CoypuLook.light)
+static var DARK := painted(CoypuLook.dark)
 
 ## The size of the map's texts; every mark is in proportion to it.
 var font_px := FONT_PX:
@@ -48,6 +44,11 @@ var dark := false:
 		if dark != value:
 			dark = value
 			_redraw()
+## The colours of the theme the map lies in ([method painted]); empty for [constant LIGHT] or [constant DARK].
+var paint_of_theme := {}:
+	set(value):
+		paint_of_theme = value
+		_redraw()
 ## The buttons that lie on the map, if any, with the map's own top left corner as their parent's: no name is written under them.
 var buttons: Control
 ## A press that moves less than this, in pixels, is a click.
@@ -237,8 +238,17 @@ func _trains_now() -> Array[Dictionary]:
 
 # --- the ground ----------------------------------------------------------------------------------------------------------------------
 
+## The map's colours, each read with `of`, a `func(name: StringName, alpha: float) -> Color` such as [method CoypuLook.light].
+static func painted(of: Callable) -> Dictionary:
+	return {"ground": of.call(&"sunken", 1.0), "grid": of.call(&"grid_minor", 1.0), "casing": of.call(&"surface", 1.0),
+		"line": of.call(&"ink", 1.0), "other": of.call(&"ink_soft", 1.0), "road": of.call(&"line_strong", 0.6), "ink": of.call(&"ink", 1.0),
+		"halo": of.call(&"surface", 0.9), "plate": of.call(&"surface", 0.9)}
+
+
 ## The map's colours now: its keys are those of [constant LIGHT].
 func colours() -> Dictionary:
+	if not paint_of_theme.is_empty():
+		return paint_of_theme
 	return DARK if dark else LIGHT
 
 

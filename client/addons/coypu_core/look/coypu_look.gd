@@ -10,6 +10,11 @@ const PALETTES: Array[StringName] = [&"calm", &"colourful", &"mono"]
 const _REGULAR := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Regular.ttf")
 const _ITALIC := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Italic.ttf")
 const _STRONG := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-SemiBold.ttf")
+## Four lines that stay apart in black and white: the manual's palette has two blacks and two greys, which differ by their dashes only.
+const _GREYS := {
+	&"light": [Color("#000000"), Color("#2e2e2e"), Color("#737373"), Color("#949494")],
+	&"dark": [Color("#ffffff"), Color("#d1d1d1"), Color("#8c8c8c"), Color("#6b6b6b")],
+}
 const _SIGNS := {
 	&"accepted": preload("res://addons/coypu_core/look/signs/accepted.svg"),
 	&"error": preload("res://addons/coypu_core/look/signs/error.svg"), &"ok": preload("res://addons/coypu_core/look/signs/ok.svg"),
@@ -98,17 +103,26 @@ static func colours(theme: StringName, accent: StringName, palette: StringName) 
 
 
 ## The profile, its bands and its handles, by the names their `_colour` asks for. Cut, fill, ground and formation stay apart in every palette,
-## so they take the lines of the colourful one. A handle that can be dragged is hollow, a locked one is grey.
-static func profile(c := _light) -> Dictionary:
+## so the calm one takes the lines of the colourful one, and the black and white one has shades of its own. A handle that can be dragged is hollow, a locked one is grey.
+static func profile(c := _light, palette := &"calm") -> Dictionary:
 	var tone := &"dark" if c[&"surface"].get_luminance() < 0.5 else &"light"
-	var apart := CoypuTokens.series(tone, &"colourful")
+	var mono := palette == &"mono"
+	var apart: Array = CoypuTokens.series(tone, &"colourful") if not mono else _GREYS[tone]
+	var lines := CoypuTokens.series(tone, palette)
+	var first: Color = c[&"accent"] if palette == &"calm" else lines[0]
+	var ground: Color = c[&"ink"] if palette == &"calm" else lines[2] if mono else lines[1]
 	var cut: Color = CoypuTokens.series_area(tone)
 	var accent: Color = c[&"accent"]
 	var fill: Color = c[&"soft"] if tone == &"dark" else Color.from_hsv(accent.h, accent.s * 0.24, 0.93)
+	if mono:
+		cut = Color("#b8b8b8") if tone == &"light" else Color("#575757")
+		fill = Color.WHITE * (0.95 if tone == &"light" else 0.18)
+		fill.a = 1.0
 	return {
-		&"ink": c[&"ink"], &"label": c[&"ink_soft"], &"curve": c[&"soft"], &"rail": c[&"accent"], &"ground": c[&"ink"],
+		&"ink": c[&"ink"], &"label": c[&"ink_soft"],
+		&"curve": c[&"soft"] if palette == &"calm" else CoypuTokens.series_area(tone, palette), &"rail": first, &"ground": ground,
 		&"cut": cut, &"fill": fill,
-		&"cut_bar": c[&"ink_soft"], &"fill_bar": c[&"accent"], &"formation": c[&"ink_off"],
+		&"cut_bar": c[&"ink_soft"], &"fill_bar": first, &"formation": c[&"ink_off"] if not mono else Color("#999999") if tone == &"light" else Color("#757575"),
 		&"no_ground": c[&"ink_soft"], &"background": c[&"surface"], &"grid": CoypuTokens.THEMES[&"contrast"][&"grid_major"] if c[&"ink"] == Color.BLACK else c[&"line"], &"cursor": c[&"accent"], &"hover": c[&"ink_soft"],
 		&"structure": apart[2], &"band_left": apart[0], &"band_right": apart[1], &"band_structure": _with(apart[2], 0.35),
 		&"axis": c[&"line_strong"], &"stale": c[&"warning"], &"handle": c[&"surface"], &"handle_locked": c[&"line_strong"],
@@ -119,9 +133,11 @@ static func profile(c := _light) -> Dictionary:
 
 
 ## The strip along the line: the curvature, the stops, the speed and the cursor.
-static func timeline(c := _light) -> Dictionary:
+static func timeline(c := _light, palette := &"calm") -> Dictionary:
+	var tone := &"dark" if c[&"surface"].get_luminance() < 0.5 else &"light"
 	return {
-		&"ink": c[&"ink"], &"curve": c[&"soft"], &"ring": c[&"surface"], &"speed": c[&"accent"], &"axis": c[&"line_strong"],
+		&"ink": c[&"ink"], &"curve": c[&"soft"] if palette == &"calm" else CoypuTokens.series_area(tone, palette), &"ring": c[&"surface"],
+		&"speed": c[&"accent"] if palette == &"calm" else CoypuTokens.series(tone, palette)[0], &"axis": c[&"line_strong"],
 		&"label": c[&"ink_soft"], &"playhead": c[&"accent"],
 	}
 

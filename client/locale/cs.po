@@ -1386,9 +1386,6 @@ msgstr "Přejezd tam, kde komunikace kříží jednu nebo více kolejí: vozovka
 msgid "A licence is at most 120 characters, with no line breaks or control characters."
 msgstr "Licence má nejvýše 120 znaků, bez zalomení řádku a řídicích znaků."
 
-msgid "A light theme with a ribbon and docked panels around the 3D view."
-msgstr "Světlý motiv s pásem karet a ukotvenými panely kolem 3D pohledu."
-
 msgid "A line has at most 200 stops."
 msgstr "Linka má nejvýše 200 zastávek."
 
@@ -1622,6 +1619,9 @@ msgstr "Délka opěry"
 
 msgid "Acceleration"
 msgstr "Zrychlení"
+
+msgid "Accent colour"
+msgstr "Barva ovládání"
 
 msgid "Accept"
 msgstr "Přijmout"
@@ -2006,6 +2006,12 @@ msgstr "Kdekoli"
 
 msgid "Anywhere keeps the object where it is placed. Along a track keeps its station and offset, so it follows the track."
 msgstr "Kdekoli nechá objekt tam, kam ho umístíte. Podél koleje zachová jeho staničení a odsazení, takže kolej sleduje."
+
+msgid "Appearance"
+msgstr "Vzhled"
+
+msgid "Appearance: the language, the theme and the colours"
+msgstr "Vzhled: jazyk, motiv a barvy"
 
 msgid "Apply"
 msgstr "Použít"
@@ -2420,6 +2426,9 @@ msgstr "Šířka lavičky"
 
 msgid "Berms"
 msgstr "Lavičky"
+
+msgid "Beside the 3D view"
+msgstr "Vedle 3D pohledu"
 
 msgid "Beside the project"
 msgstr "Vedle projektu"
@@ -2960,6 +2969,9 @@ msgstr "Změny…"
 
 msgid "Chapter %s of %s: %s"
 msgstr "Kapitola %s z %s: %s"
+
+msgid "Chart colours"
+msgstr "Barvy grafů"
 
 msgid "Check"
 msgstr "Kontrola"
@@ -6009,8 +6021,8 @@ msgstr "Na jaké délce nová hodnota platí, než se změní zpět."
 msgid "How many triangles and how much picture memory the photogrammetric meshes may take. More show finer detail farther away and need a stronger graphics card. VR uses the lowest."
 msgstr "Kolik trojúhelníků a paměti pro obrázky smějí fotogrammetrické modely zabrat. Vyšší hodnota ukáže podrobnosti i ve větší dálce a potřebuje výkonnější grafickou kartu. VR používá nejnižší."
 
-msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
-msgstr "Jak moc 3D pohled prosvítá plovoucími panely stylu Sandbox (neprůhlednost 40 % až 100 %)."
+msgid "How much of the 3D view shows through the panels over it (40 % to 100 % opaque)."
+msgstr "Jak moc 3D pohled prosvítá panely, které leží na něm (neprůhlednost 40 % až 100 %)."
 
 msgid "How opaque '%s' is drawn over the imagery beneath it"
 msgstr "Jak neprůhledně se „%s“ kreslí přes snímky pod ním"
@@ -6372,9 +6384,6 @@ msgstr "Revizní šachta 600"
 msgid "Inspector"
 msgstr "Inspektor"
 
-msgid "Interface style"
-msgstr "Styl rozhraní"
-
 msgid "Interval [m]"
 msgstr "Krok [m]"
 
@@ -6711,8 +6720,8 @@ msgstr "Šířka jízdního pruhu"
 msgid "Language"
 msgstr "Jazyk"
 
-msgid "Language, interface style, panel translucency and other settings."
-msgstr "Jazyk, styl rozhraní, průsvitnost panelů a další nastavení."
+msgid "Language, panels, 3D view, folders and other settings."
+msgstr "Jazyk, panely, 3D pohled, složky a další nastavení."
 
 msgid "Large"
 msgstr "Velký"
@@ -7544,6 +7553,9 @@ msgstr "Další možnosti příkazu"
 
 msgid "More properties"
 msgstr "Další vlastnosti"
+
+msgid "More settings…"
+msgstr "Další nastavení…"
 
 msgid "More than %s; the family's value is %s."
 msgstr "Víc než %s; hodnota rodiny je %s."
@@ -8730,6 +8742,9 @@ msgstr "Výstupní souřadnicový systém"
 msgid "Over"
 msgstr "Na délce"
 
+msgid "Over the 3D view"
+msgstr "Přes 3D pohled"
+
 msgid "Over the ground"
 msgstr "Nad terénem"
 
@@ -8738,6 +8753,9 @@ msgstr "Nade dnem příkopu v řezu"
 
 msgid "Over the track's level"
 msgstr "Nad výškou koleje"
+
+msgid "Over the view: the 3D fills the window and the panels lie on it."
+msgstr "Přes pohled: 3D vyplní okno a panely leží na něm."
 
 msgid "Over this length at the region's start the section before blends into this one."
 msgstr "Na této délce od začátku úseku přechází předchozí řez do tohoto."
@@ -10221,9 +10239,6 @@ msgstr "Bezpečnostní pás u hrany nástupiště"
 msgid "Same along the region"
 msgstr "Stejná v celém úseku"
 
-msgid "Sandbox"
-msgstr "Sandbox"
-
 msgid "Saturday"
 msgstr "Sobota"
 
@@ -11535,9 +11550,6 @@ msgstr "To byla poslední lekce. Ke všemu, co jste viděli, má příručka (F1
 msgid "That was the tour. Each chapter stays on the panel's Help page."
 msgstr "To byl celý průvodce. Kapitoly najdete na panelu na stránce Nápověda."
 
-msgid "The 3D view fills the window and the panels float over it as translucent cards."
-msgstr "3D pohled vyplní okno a panely se nad ním vznášejí jako průsvitné karty."
-
 msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
 msgstr "3D pohled je pro mapu příliš malý. Zvětšete ho, nebo stiskněte a zobrazte méně údajů."
 
@@ -12812,6 +12824,9 @@ msgstr "Podrobnosti balíčku se nepodařilo načíst"
 
 msgid "The pack's file {file} does not load, so nothing was imported: {reason}"
 msgstr "Soubor balíčku {file} nelze načíst, proto se nic neimportovalo: {reason}"
+
+msgid "The panels stand around the 3D view."
+msgstr "Panely stojí kolem 3D pohledu."
 
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr "Velikost panoramatu v pixelech: šířka je dvojnásobek výšky."
@@ -14742,6 +14757,9 @@ msgstr "Vzdálenost výstražné značky"
 msgid "Warnings"
 msgstr "Varování"
 
+msgid "Warnings and errors always have the same colour, so nobody mistakes them."
+msgstr "Varování a chyby mají barvu vždy stejnou, aby se nespletly."
+
 msgid "Watch it ride"
 msgstr "Podívejte se, jak jede"
 
@@ -16303,6 +16321,22 @@ msgctxt "a volume and how it is measured"
 msgid "%s m³ %s"
 msgstr "%s m³ %s"
 
+msgctxt "accent"
+msgid "Blue"
+msgstr "Modrá"
+
+msgctxt "accent"
+msgid "Graphite"
+msgstr "Grafitová"
+
+msgctxt "accent"
+msgid "Teal"
+msgstr "Tyrkysová"
+
+msgctxt "accent"
+msgid "Violet"
+msgstr "Fialová"
+
 msgctxt "an area and its station"
 msgid "%s m² at %s"
 msgstr "%s m² v %s"
@@ -16495,6 +16529,18 @@ msgctxt "camera path"
 msgid "New"
 msgstr "Nová"
 
+msgctxt "chart colours"
+msgid "Black and white"
+msgstr "Černobílé"
+
+msgctxt "chart colours"
+msgid "Calm"
+msgstr "Klid"
+
+msgctxt "chart colours"
+msgid "Colours"
+msgstr "Barvy"
+
 msgctxt "class source"
 msgid "From"
 msgstr "Původ"
@@ -16598,6 +16644,10 @@ msgstr "Pravá"
 msgctxt "import step"
 msgid "Import"
 msgstr "Import"
+
+msgctxt "interface"
+msgid "Theme"
+msgstr "Motiv"
 
 msgctxt "issues"
 msgid "%s, out of date"
@@ -17023,6 +17073,22 @@ msgctxt "the train that runs"
 msgid "Train"
 msgstr "Vlak"
 
+msgctxt "theme"
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgctxt "theme"
+msgid "Dark"
+msgstr "Tmavý"
+
+msgctxt "theme"
+msgid "Light"
+msgstr "Světlý"
+
+msgctxt "theme"
+msgid "Paper"
+msgstr "Papír"
+
 msgctxt "timetable"
 msgid "Days"
 msgstr "Dny"
@@ -17094,6 +17160,10 @@ msgstr "Situace"
 msgctxt "volumes band caption"
 msgid "m³"
 msgstr "m³"
+
+msgctxt "where they stand"
+msgid "Panels"
+msgstr "Panely"
 
 msgctxt "whose figures"
 msgid "Automatic"

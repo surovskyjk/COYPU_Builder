@@ -63,7 +63,7 @@ func test_every_command_has_exactly_one_place_and_every_place_has_its_command() 
 					assert_bool(places.has(id)).append_failure_message("%s stands twice" % id).is_false()
 					places[id] = tab
 	var elsewhere: Array[StringName] = [Ribbon.CMD_UNDO, Ribbon.CMD_REDO, Ribbon.CMD_CAMERA_ORBIT, Ribbon.CMD_CAMERA_WAYSIDE, Ribbon.CMD_CAMERA_CAB,
-		Ribbon.CMD_CAMERA_FRONT, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, &"vr.enter", &"vr.leave", &"vr.connect", &"junction.family", Ribbon.CMD_IFC_IMPORT_ALIGNMENTS,
+		Ribbon.CMD_CAMERA_FRONT, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, &"vr.enter", &"vr.leave", &"vr.connect", Ribbon.CMD_LOOK, &"junction.family", Ribbon.CMD_IFC_IMPORT_ALIGNMENTS,
 		Ribbon.CMD_EXPORT_ENVELOPE]
 	for id: StringName in ribbon._controls:
 		assert_bool(places.has(id) or elsewhere.has(id)).append_failure_message("%s has no place in the ribbon" % id).is_true()

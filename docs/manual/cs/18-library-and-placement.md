@@ -26,7 +26,7 @@ rozmístění](33-catalogue-packs.md)).
 
 ## Panel knihovny
 
-Ve stylu rozhraní **Technický** je panel pod panelem **Vrstvy** (Layers), ve stylu **Sandbox** se otevře pod tlačítkem
+Vedle 3D pohledu je panel pod panelem **Vrstvy** (Layers), s panely přes 3D pohled se otevře pod tlačítkem
 **Knihovna**. Uvádí každou položku s malým obrázkem, titulkem a licencí. Titulky jsou v jazyce rozhraní, česky
 nebo anglicky. Dlouhý titulek zabere dva řádky a končí výpustkou. Když na položku ukážete, přečtete si ho celý,
 i s vlastním názvem položky, například `platform_lamp_double`, a s balíčkem, ze kterého pochází. Název používají

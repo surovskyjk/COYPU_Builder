@@ -129,13 +129,17 @@ func _on_language_selected(index: int) -> void:
 
 
 func _refresh_language_note() -> void:
-	var chosen := String(_language.get_item_metadata(maxi(_language.selected, 0)))
-	if chosen != UserSettings.started_language():
-		_language_note.text = tr("Close COYPU Builder and start it again to change the language.")
-	else:
-		_language_note.text = tr("A change of the language shows after the next start.")
-	if UserSettings.PARTLY_ENGLISH_LANGUAGES.has(_shown_language(chosen)):
-		_language_note.text += "\n" + tr("In German, the library's names, the reports, the drawings and the manual are in English.")
+	_language_note.text = language_note_for(String(_language.get_item_metadata(maxi(_language.selected, 0))))
+
+
+## What is said beside the choice `code` (T-307, T-362).
+static func language_note_for(code: String) -> String:
+	var note: String = TranslationServer.translate("A change of the language shows after the next start.")
+	if code != UserSettings.started_language():
+		note = TranslationServer.translate("Close COYPU Builder and start it again to change the language.")
+	if UserSettings.PARTLY_ENGLISH_LANGUAGES.has(_shown_language(code)):
+		note += "\n" + TranslationServer.translate("In German, the library's names, the reports, the drawings and the manual are in English.")
+	return note
 
 
 ## The language the choice `code` gives the interface (T-356): the system's own is the one that shows now when the app started with it.
@@ -374,7 +378,7 @@ func _build() -> void:
 
 	_build_language(grid)
 	var style_label := Label.new()
-	style_label.text = tr("Interface style")
+	style_label.text = tr("Panels", "where they stand")
 	grid.add_child(style_label)
 	_style = OptionButton.new()
 	_style.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -420,7 +424,7 @@ func _build() -> void:
 	_opacity_note.theme_type_variation = &"HintLabel"
 	_opacity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_opacity_note.custom_minimum_size = Vector2(520, 0)
-	_opacity_note.text = tr("How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque).")
+	_opacity_note.text = tr("How much of the 3D view shows through the panels over it (40 % to 100 % opaque).")
 	grid.add_child(_opacity_note)
 
 	_build_rendering(grid)
@@ -750,6 +754,6 @@ func _refresh_labels() -> void:
 	_opacity_value.text = tr("%s %%") % Fmt.count(roundi(_opacity.value * 100.0))
 	var chosen: StringName = _style.get_item_metadata(maxi(_style.selected, 0))
 	if chosen == UiPreset.SANDBOX:
-		_style_note.text = tr("The 3D view fills the window and the panels float over it as translucent cards.")
+		_style_note.text = LookRows.over_note()
 	else:
-		_style_note.text = tr("A light theme with a ribbon and docked panels around the 3D view.")
+		_style_note.text = tr("The panels stand around the 3D view.")

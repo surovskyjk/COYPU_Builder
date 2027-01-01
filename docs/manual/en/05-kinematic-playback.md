@@ -61,7 +61,7 @@ with Compute runs*. A project that saved only part of a run is refused, because 
 ## Computing runs
 
 Builder can also compute runs itself, with the same engines COYPU uses. The command is **Compute runs** on
-the ribbon's **Run** tab (in the Sandbox style it reads **Compute**).
+the ribbon's **Run** tab (with the panels over the 3D view it reads **Compute**).
 
 1. Select an alignment in the **Layers** panel. A project with one alignment needs no selection.
 2. Click **Compute runs**. The **Compute runs** dialog opens with the alignment's name and what to compute:

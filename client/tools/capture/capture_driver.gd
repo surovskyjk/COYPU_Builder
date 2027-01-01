@@ -550,6 +550,9 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _frames(3)
 		picker.show_popup()
 		await _frames(3)
+	if shot.get("look_menu", false) != _shell.ribbon().look_menu().is_open():
+		_shell.ribbon().look_menu().toggle()
+		await _frames(3)
 	if shot.has("command_text"):
 		_shell.command_field().close(false)
 		_shell.open_command_field()
@@ -1691,6 +1694,8 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block.get("terrain_opacity", 100)) / 100.0)
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.
 	_shell.select_bottom_tab(StringName(block.get("bottom_tab", UiShell.BOTTOM_TAB_TIMELINE)))
+	var colours: PackedStringArray = block.get("colours", PackedStringArray(["", "blue", "calm"]))
+	_shell.apply_colours(StringName(colours[0]), StringName(colours[1]), StringName(colours[2]))
 	if block["ui"] != "visible":
 		_shell.set_chrome_visible(false)
 		await _frames(2)

@@ -143,7 +143,7 @@ Nothing is written into `<checkout>` except the two folders the set-up creates (
 
 | What | Windows | Linux |
 |---|---|---|
-| Client settings (interface style, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| Client settings (appearance, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
 | The list of recent projects for other programs, such as COYPU Launcher | `%LOCALAPPDATA%\COYPU Builder\recent-projects.json` | `$XDG_DATA_HOME/coypu-builder/recent-projects.json`, by default `~/.local/share/coypu-builder/recent-projects.json` |
 | Backend configuration (optional, read only; lists allowed reader plug-ins) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, by default `~/.config/coypu-builder/config.toml` |
 | Record of the running backend (port, process, session token) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, else `~/.cache/coypu-builder/runtime/` |

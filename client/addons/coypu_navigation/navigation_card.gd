@@ -411,8 +411,9 @@ func _button(parent: Control, button_name: String, drawn: StringName, tip: Strin
 func _restyle() -> void:
 	var sandbox := _shell.active_preset_id() == UiPreset.SANDBOX
 	DockPanel.fit_panel_style(self, true, 0.96, 12 if sandbox else 6)
-	_map.dark = sandbox
-	_small.dark = sandbox
+	var paint := NavMap.painted(func(name: StringName, alpha: float) -> Color: return CoypuLook.of(self, name, alpha))
+	_map.paint_of_theme = paint
+	_small.paint_of_theme = paint
 	_follow.set_plate(_map.colours(), 6)
 	var ink := get_theme_color(&"ink", &"DiagnosticsLegend")
 	_figures.set_colours(get_theme_color(&"caption", &"DiagnosticsLegend"), ink)

@@ -36,7 +36,7 @@ topic** sends the topic with its picture. One **Ctrl+Z** removes it again.
 
 ## The review panel
 
-**Topics** opens the panel under the **Inspector**; in the Sandbox style it floats left of the Inspector. Its top
+**Topics** opens the panel under the **Inspector**; with the panels over the 3D view it floats left of the Inspector. Its top
 part lists the topics, newest first. Each row has a dot in the colour of the status, the title, the number of
 comments, the type, the priority and the date of the last change. The lists above it show only one status or one
 label, and the field beside them finds a part of a title. Select rows and press **Delete** to delete topics; one

@@ -216,7 +216,7 @@ cables take no ground from the terrain that is left either, and say so. A new bu
 
 ## The cross-section panel
 
-**Cross-section** opens the panel under the Inspector (in the Sandbox style, as a card beside the
+**Cross-section** opens the panel under the Inspector (with the panels over the 3D view, as a card beside the
 Inspector). It shows the cross-section of the selected design at the shared cursor's station: move the pointer
 along the profile, or along the track in the 3D or plan view, and the panel follows.
 

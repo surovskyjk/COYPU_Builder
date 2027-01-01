@@ -102,7 +102,7 @@ jste klikli.
 ## Panel výměr
 
 **Tabulka** nebo **Vypočítat výměry** otevře panel pod panelem **Vrstvy** (Layers) a levý sloupec se po dobu,
-kdy je panel otevřený, rozšíří; ve stylu **Sandbox** plave vpravo od karty **Vrstvy**. Panely, které se
+kdy je panel otevřený, rozšíří; s panely přes 3D pohled plave vpravo od karty **Vrstvy**. Panely, které se
 otevírají vedle panelů **Vrstvy** a **Inspektor** (knihovna, výměry, připomínky a příčný řez), mají společný
 sloupec a žádný nezakrývá jiný. Horní část panelu má lišty, dolní tři karty.
 

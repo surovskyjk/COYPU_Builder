@@ -462,10 +462,10 @@ func wire_look() -> void:
 	EventBus.alignments_changed.connect(_on_sun_place_changed)
 	Origin.base_point_changed.connect(_on_sun_base_point_changed)
 	# T-306: the background follows the interface style, and a level grid stands in for a terrain.
-	_shell.preset_changed.connect(func(id: StringName) -> void:
-		BackgroundGradient.set_light(id == UiPreset.ENGINEERING)
+	_shell.preset_changed.connect(func(_id: StringName) -> void:
+		BackgroundGradient.set_light(not _shell.is_dark())
 		_apply_look())  # the haze has the background's colour (T-340)
-	BackgroundGradient.set_light(_shell.active_preset_id() == UiPreset.ENGINEERING)
+	BackgroundGradient.set_light(not _shell.is_dark())
 	_ground_grid = GroundGrid.new()
 	_world_node.add_child(_ground_grid)
 	_ground_grid.setup(_terrain.covers, func() -> Variant:

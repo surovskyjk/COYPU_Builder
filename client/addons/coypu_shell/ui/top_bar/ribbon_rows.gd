@@ -95,7 +95,7 @@ static func tabs() -> Dictionary:
 
 
 ## The commands at the right end of every tab.
-const END: Array[StringName] = [&"vr.enter", &"vr.leave"]
+const END: Array[StringName] = [Ribbon.CMD_LOOK, &"vr.enter", &"vr.leave"]
 
 
 ## The menus that are no command themselves: `{name: {"title", "icon", "tip"}}`. Without an icon a menu has its first command's.

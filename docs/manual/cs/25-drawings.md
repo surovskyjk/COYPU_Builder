@@ -24,9 +24,9 @@ Karta **Výkresy** (Drawings) je poslední kartou pásu karet. Obsahuje:
 
 Dokud je stránka ukázaná, zaujímá místo 3D pohledu: pohled se přestane kreslit, jeho klávesy nic nedělají a
 karty, které nad ním plavou (popisky podkladové mapy, odečty, panely **Výstup** a **Měření**, legenda režimu
-**Diagnostika** a ve stylu **Sandbox** karty vedle karet **Vrstvy** a **Inspektor**), jsou skryté, dokud se
-pohled nevrátí. Pás karet, panely **Vrstvy** (Layers) a **Inspektor** (Inspector) a stavový řádek zůstávají. Ve
-stylu **Sandbox** stránka vyplní okno pod plovoucími kartami a papír se jim vyhne.
+**Diagnostika** a s panely přes 3D pohled karty vedle karet **Vrstvy** a **Inspektor**), jsou skryté, dokud se
+pohled nevrátí. Pás karet, panely **Vrstvy** (Layers) a **Inspektor** (Inspector) a stavový řádek zůstávají. S panely
+přes 3D pohled stránka vyplní okno pod plovoucími kartami a papír se jim vyhne.
 
 Stránka má čtyři části:
 

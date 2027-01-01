@@ -1282,9 +1282,6 @@ msgstr "Ein Bahnübergang, wo eine Straße ein oder mehrere Gleise kreuzt: Belag
 msgid "A licence is at most 120 characters, with no line breaks or control characters."
 msgstr "Eine Lizenz hat höchstens 120 Zeichen, ohne Zeilenumbrüche und Steuerzeichen."
 
-msgid "A light theme with a ribbon and docked panels around the 3D view."
-msgstr "Ein heller Stil mit Menüband und angedockten Bereichen rund um die 3D-Ansicht."
-
 msgid "A line has at most 200 stops."
 msgstr "Eine Linie hat höchstens 200 Halte."
 
@@ -1519,6 +1516,9 @@ msgstr "Länge des Widerlagers"
 
 msgid "Acceleration"
 msgstr "Beschleunigung"
+
+msgid "Accent colour"
+msgstr "Farbe der Bedienung"
 
 msgid "Accept"
 msgstr "Akzeptieren"
@@ -1906,6 +1906,12 @@ msgstr "Beliebig"
 
 msgid "Anywhere keeps the object where it is placed. Along a track keeps its station and offset, so it follows the track."
 msgstr "„Beliebig“ lässt das Objekt, wo es platziert ist. „Entlang eines Gleises“ behält Station und seitlichen Abstand, sodass es dem Gleis folgt."
+
+msgid "Appearance"
+msgstr "Darstellung"
+
+msgid "Appearance: the language, the theme and the colours"
+msgstr "Darstellung: die Sprache, das Farbschema und die Farben"
 
 msgid "Apply"
 msgstr "Übernehmen"
@@ -2318,6 +2324,9 @@ msgstr "Bermenbreite"
 
 msgid "Berms"
 msgstr "Bermen"
+
+msgid "Beside the 3D view"
+msgstr "Neben der 3D-Ansicht"
 
 msgid "Beside the project"
 msgstr "Neben dem Projekt"
@@ -2859,6 +2868,9 @@ msgstr "Änderungen…"
 
 msgid "Chapter %s of %s: %s"
 msgstr "Kapitel %s von %s: %s"
+
+msgid "Chart colours"
+msgstr "Farben der Diagramme"
 
 msgid "Check"
 msgstr "Prüfen"
@@ -5915,8 +5927,8 @@ msgstr "Wie lange der neue Wert gilt, bevor er zurückwechselt."
 msgid "How many triangles and how much picture memory the photogrammetric meshes may take. More show finer detail farther away and need a stronger graphics card. VR uses the lowest."
 msgstr "Wie viele Dreiecke und wie viel Bildspeicher die Netze aus Luftbildern belegen dürfen. Mehr zeigt feinere Einzelheiten in größerer Entfernung und braucht eine stärkere Grafikkarte. VR verwendet die niedrigste Stufe."
 
-msgid "How much of the 3D view shows through the floating panels of the Sandbox style (40 % to 100 % opaque)."
-msgstr "Wie stark die 3D-Ansicht durch die schwebenden Bereiche des Stils Sandbox scheint (40 % bis 100 % deckend)."
+msgid "How much of the 3D view shows through the panels over it (40 % to 100 % opaque)."
+msgstr "Wie stark die 3D-Ansicht durch die Bereiche darüber scheint (40 % bis 100 % deckend)."
 
 msgid "How opaque '%s' is drawn over the imagery beneath it"
 msgstr "Wie deckend „%s“ über die Luftbilder darunter gezeichnet wird"
@@ -6278,9 +6290,6 @@ msgstr "Kontrollschacht 600"
 msgid "Inspector"
 msgstr "Eigenschaften"
 
-msgid "Interface style"
-msgstr "Stil der Oberfläche"
-
 msgid "Interval [m]"
 msgstr "Abstand [m]"
 
@@ -6614,8 +6623,8 @@ msgstr "Breite des Fahrstreifens"
 msgid "Language"
 msgstr "Sprache"
 
-msgid "Language, interface style, panel translucency and other settings."
-msgstr "Sprache, Stil der Oberfläche, Durchsichtigkeit der Bereiche und andere Einstellungen."
+msgid "Language, panels, 3D view, folders and other settings."
+msgstr "Sprache, Bereiche, 3D-Ansicht, Ordner und weitere Einstellungen."
 
 msgid "Large"
 msgstr "Groß"
@@ -7447,6 +7456,9 @@ msgstr "Mehr zu diesem Befehl"
 
 msgid "More properties"
 msgstr "Weitere Eigenschaften"
+
+msgid "More settings…"
+msgstr "Weitere Einstellungen…"
 
 msgid "More than %s; the family's value is %s."
 msgstr "Mehr als %s; der Wert der Familie ist %s."
@@ -8637,6 +8649,9 @@ msgstr "KBS der Ausgabe"
 msgid "Over"
 msgstr "Über"
 
+msgid "Over the 3D view"
+msgstr "Über der 3D-Ansicht"
+
 msgid "Over the ground"
 msgstr "Über dem Gelände"
 
@@ -8645,6 +8660,9 @@ msgstr "Über dem Graben des Querschnitts"
 
 msgid "Over the track's level"
 msgstr "Über der Höhe des Gleises"
+
+msgid "Over the view: the 3D fills the window and the panels lie on it."
+msgstr "Über der Ansicht: 3D füllt das Fenster, und die Bereiche liegen darauf."
 
 msgid "Over this length at the region's start the section before blends into this one."
 msgstr "Auf dieser Länge am Anfang der Region geht der vorherige Querschnitt in diesen über."
@@ -10134,9 +10152,6 @@ msgstr "Sicherheitsstreifen an der Bahnsteigkante"
 msgid "Same along the region"
 msgstr "Gleich in der ganzen Region"
 
-msgid "Sandbox"
-msgstr "Sandbox"
-
 msgid "Saturday"
 msgstr "Samstag"
 
@@ -11450,9 +11465,6 @@ msgstr "Das war die letzte Lektion. Das Handbuch (F1) hat ein Kapitel zu allem, 
 msgid "That was the tour. Each chapter stays on the panel's Help page."
 msgstr "Das war die Führung. Jedes Kapitel bleibt auf der Seite Hilfe des Bedienfelds."
 
-msgid "The 3D view fills the window and the panels float over it as translucent cards."
-msgstr "Die 3D-Ansicht füllt das Fenster, und die Bereiche schweben als durchscheinende Karten darüber."
-
 msgid "The 3D view is too small for the map. Make it larger, or press to show fewer figures."
 msgstr "Die 3D-Ansicht ist zu klein für die Karte. Vergrößern Sie sie, oder drücken Sie, um weniger Werte zu zeigen."
 
@@ -12725,6 +12737,9 @@ msgstr "Die Einzelheiten des Pakets ließen sich nicht lesen"
 
 msgid "The pack's file {file} does not load, so nothing was imported: {reason}"
 msgstr "Die Datei {file} des Pakets lässt sich nicht laden, daher wurde nichts importiert: {reason}"
+
+msgid "The panels stand around the 3D view."
+msgstr "Die Bereiche stehen um die 3D-Ansicht herum."
 
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr "Die Größe des Panoramas in Pixeln: doppelt so breit wie hoch."
@@ -14656,6 +14671,9 @@ msgstr "Abstand des Warnschilds"
 msgid "Warnings"
 msgstr "Warnungen"
 
+msgid "Warnings and errors always have the same colour, so nobody mistakes them."
+msgstr "Warnungen und Fehler haben immer dieselbe Farbe, damit sie niemand verwechselt."
+
 msgid "Watch it ride"
 msgstr "Der Fahrt zusehen"
 
@@ -16219,6 +16237,22 @@ msgctxt "a volume and how it is measured"
 msgid "%s m³ %s"
 msgstr "%s m³ %s"
 
+msgctxt "accent"
+msgid "Blue"
+msgstr "Blau"
+
+msgctxt "accent"
+msgid "Graphite"
+msgstr "Graphit"
+
+msgctxt "accent"
+msgid "Teal"
+msgstr "Petrol"
+
+msgctxt "accent"
+msgid "Violet"
+msgstr "Violett"
+
 msgctxt "an area and its station"
 msgid "%s m² at %s"
 msgstr "%s m² bei %s"
@@ -16411,6 +16445,18 @@ msgctxt "camera path"
 msgid "New"
 msgstr "Neu"
 
+msgctxt "chart colours"
+msgid "Black and white"
+msgstr "Schwarz-weiß"
+
+msgctxt "chart colours"
+msgid "Calm"
+msgstr "Ruhig"
+
+msgctxt "chart colours"
+msgid "Colours"
+msgstr "Bunt"
+
 msgctxt "class source"
 msgid "From"
 msgstr "Von"
@@ -16514,6 +16560,10 @@ msgstr "Rechts"
 msgctxt "import step"
 msgid "Import"
 msgstr "Importieren"
+
+msgctxt "interface"
+msgid "Theme"
+msgstr "Farbschema"
 
 msgctxt "issues"
 msgid "%s, out of date"
@@ -16944,6 +16994,22 @@ msgctxt "the train that runs"
 msgid "Train"
 msgstr "Zug"
 
+msgctxt "theme"
+msgid "Contrast"
+msgstr "Kontrast"
+
+msgctxt "theme"
+msgid "Dark"
+msgstr "Dunkel"
+
+msgctxt "theme"
+msgid "Light"
+msgstr "Hell"
+
+msgctxt "theme"
+msgid "Paper"
+msgstr "Papier"
+
 msgctxt "timetable"
 msgid "Days"
 msgstr "Tage"
@@ -17015,6 +17081,10 @@ msgstr "Lageplan"
 msgctxt "volumes band caption"
 msgid "m³"
 msgstr "m³"
+
+msgctxt "where they stand"
+msgid "Panels"
+msgstr "Bereiche"
 
 msgctxt "whose figures"
 msgid "Automatic"

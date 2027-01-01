@@ -75,7 +75,7 @@ const TUTORIAL_PANELS: Array[String] = ["checks", "findings", "quantities", "est
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "first_look", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
-	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
+	"ui", "preset", "colours", "look_menu", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "select_row", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "command_text", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
@@ -1041,6 +1041,15 @@ func _read_shots(raw_shots: Array) -> void:
 			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
+		if raw.has("look_menu"):  # T-362: the menu Appearance open
+			shot["look_menu"] = raw["look_menu"] == true
+		if raw.has("colours"):  # T-362: "theme/accent/chart colours", as "dark/teal/mono"
+			var named := String(raw["colours"]).split("/")
+			if named.size() == 3 and UserSettings.themes().has(StringName(named[0])) and CoypuLook.ACCENTS.has(StringName(named[1])) \
+					and CoypuLook.PALETTES.has(StringName(named[2])):
+				shot["colours"] = named
+			else:
+				_errors.append("%s: colours must be \"theme/accent/chart colours\", got %s" % [label, JSON.stringify(raw["colours"])])
 		if raw.has("command_text"):  # T-352: the command field open with this text
 			shot["command_text"] = String(raw["command_text"])
 		if raw.has("compute_dialog"):
@@ -1225,7 +1234,7 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 		else:
 			_errors.append("%s: focus must be one of %s, got %s" % [label, ", ".join(FOCUS_REGIONS), JSON.stringify(raw["focus"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
+		for key in ["preset", "colours", "look_menu", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
 				"select_row", "inspector_details", "pick_context"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])

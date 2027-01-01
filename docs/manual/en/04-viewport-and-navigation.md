@@ -3,7 +3,7 @@
 [Contents](index.md) · [Česky](../cs/04-viewport-and-navigation.md)
 
 This chapter describes the parts of the window, the four cameras, the view modes and the **Settings**
-window. The screenshots show the default **Engineering** interface style.
+window. The screenshots show the light theme with the panels beside the 3D view, which is how COYPU Builder starts.
 
 ## The parts of the window
 
@@ -23,7 +23,7 @@ The smallest window size is 1280 × 680 pixels.
 ### The ribbon
 
 Click a tab to see its commands. An arrow **▾** in a name opens a menu, and an arrow beside a button holds the commands that go
-with it. In the Sandbox style the tabs are one menu button that names the current tab.
+with it. With the panels over the 3D view the tabs are one menu button that names the current tab.
 
 | Tab | What it is for | Described in |
 |---|---|---|
@@ -61,7 +61,7 @@ being opened or saved.
 ### The command field
 
 The field **Command, object or km** at the right end of the header finds things by their name. Click it, or press **Ctrl+K**, also while
-you type in another field, and write a part of the name, with or without accents. In the Sandbox style, which has no header, **Ctrl+K**
+you type in another field, and write a part of the name, with or without accents. With the panels over the 3D view there is no header, and **Ctrl+K**
 and **Find a command…** in the **Help** menu open it.
 
 | It finds | What Enter or a click does |
@@ -95,7 +95,7 @@ From left to right:
 - At the right end, after the checks have run: the number of open issues, for example *4 issues*, with *out of date* when the
   project has changed since. Click it to open their list ([chapter 17](17-checks.md)).
 
-The name of the project is in the header, and in the Sandbox style at the left of the status bar. Its tooltip shows the file path, or *Not saved yet*, and the alignments with their length.
+The name of the project is in the header, or with the panels over the 3D view at the left of the status bar. Its tooltip shows the file path, or *Not saved yet*, and the alignments with their length.
 
 ### The Layers panel
 
@@ -280,7 +280,7 @@ distance, and lines too close to tell apart are left out.
 - A still or a video shows the grid only while it is switched on. The presentation look, VR and the exports never
   contain it.
 
-The background is a quiet gradient, lighter in the **Engineering** interface style than in **Sandbox**.
+The background is a quiet gradient, darker in the **Dark** theme than in the others.
 
 ## Names in the 3D view
 
@@ -356,13 +356,13 @@ those of the nearest place on a track while you look elsewhere. **The train** an
 Click **Settings…** on the **Project** tab (or press **Ctrl+,**). Changes apply at once, the language
 excepted; **Close** closes the window.
 
-![The Settings window: interface style, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
+![The Settings window: language, panels, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
 
 | Setting | Choices | Default |
 |---|---|---|
 | **Language** | **As the system**, **English**, **Čeština**, **Deutsch**. In German, the names in the library, the texts of reports and drawings and this manual are in English. A change shows after you close COYPU Builder and start it again; the window says so. The error messages, the results of the checks and the names of steps in **History** are translated as well; a few rare messages, such as those about a damaged file, stay English. Names from your data are never translated. | **As the system** |
-| **Interface style** | **Engineering**: a light theme with a ribbon and docked panels around the 3D view. **Sandbox**: the 3D view fills the window and the panels float over it as translucent cards. | **Engineering** |
-| **Panel translucency** | 40 % to 100 % opaque; applies to the floating panels of the **Sandbox** style. | 72 % for **Sandbox** |
+| **Panels** | **Beside the 3D view**: the panels stand around it. **Over the 3D view**: the 3D view fills the window and the panels lie on it. The themes and the colours are in [**Appearance ▾**](#the-appearance). | **Beside the 3D view** |
+| **Panel translucency** | 40 % to 100 % opaque; applies to panels **Over the 3D view**. | 72 % |
 | **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
 | **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
 | **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
@@ -403,13 +403,30 @@ A shorter distance loads less land, needs less memory and draws faster; if the v
 It changes only what you see, in pictures and videos too: choose **Far** before you make those. Measuring, checks and
 the exports of data always use the whole project.
 
-### The Sandbox style
+### The appearance
 
-In the **Sandbox** style the ribbon becomes one floating bar at the top with the names beside the icons;
-some commands show only their icons, with the names in their tooltips. What has no room is in **More ▾**. The panels float over
+**Appearance ▾** is at the right end of every tab of the ribbon. Its window stays open while you try the choices; each
+shows at once, the language excepted, and is kept on this computer, never in a project. **Esc** or a click outside closes it.
+
+| Choice | Values |
+|---|---|
+| **Language** | the languages of the interface, as in **Settings…** |
+| **Theme** | **Light**, **Paper** (warm and softer), **Dark**, **Contrast** (black lines and text on white) or **As the system**, which follows the light or dark mode of your computer |
+| **Accent colour** | **Blue**, **Teal**, **Violet** or **Graphite**: what is selected and what you can press |
+| **Chart colours** | **Calm**, **Colours** or **Black and white**, for the longitudinal profile and the strip along the line |
+| **Panels** | **Beside the 3D view** or **Over the 3D view**, which also shows the **Panel translucency** |
+
+Warnings and errors have the same colours in every choice. Labels in the 3D view follow the theme; the panels in VR stay dark.
+
+![The menu Appearance open at the right end of the ribbon: rows for the language, the theme, the accent colour, the chart colours and the panels](../img/04-appearance.png)
+
+### Panels over the 3D view
+
+With the panels **Over the 3D view** the ribbon becomes one floating bar at the top with the names beside the icons;
+some commands show only their icons, with the names in their tooltips. What has no room is in **More ▾**. The panels lie on
 the 3D view.
 
-![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the Ride tab as a floating bar at the bottom. Attribution on the right of the status bar.](../img/04-sandbox.png)
+![Panels over the 3D view in the dark theme: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the Ride tab as a floating bar at the bottom. Attribution on the right of the status bar.](../img/04-sandbox.png)
 
 ---
 
