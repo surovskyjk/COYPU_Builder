@@ -13,6 +13,10 @@ so the German interface is complete on the client's side. Part 3 is the 1,929 me
   instead of running out of its panel, and a dock whose body grows is laid out again, because the checks lay over the last rows of
   the properties of a corridor surface.
 
+- A third fault, older than this task, came out in the pull request's own checks: the Inspector made an addon's section again while
+  somebody typed in it, and the number was lost or went to another field. The panel now waits until Enter, or until the field is
+  left, as it did for its own fields.
+
 ## Acceptance
 
 - `check_catalogue.py`: 0 problems, 5,468 of 5,468 texts in German.

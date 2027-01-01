@@ -985,6 +985,45 @@ func test_a_rebuild_while_the_name_field_has_focus_waits_until_the_focus_leaves(
 	assert_str(_line_text(panel, &"name")).is_equal("Renamed while focused")
 
 
+## T-357: an addon's section is made again with each rebuild, so a number being typed in it was lost to any change that arrived meanwhile.
+func test_a_rebuild_waits_while_a_field_of_an_addons_section_is_typed_in_until_enter() -> void:
+	_seed()
+	var panel := await _make_panel()
+	Session.selection().select(SelectionState.KIND_SOURCE, "t-file")
+	await _settle()
+	var made: Array[LineEdit] = []
+	var attach := func(_kind: StringName, _id: String) -> void:
+		var edit := LineEdit.new()
+		edit.text = "100"
+		panel.content().add_child(edit)
+		made.append(edit)
+	panel.rebuilt.connect(attach)
+	attach.call(&"source", "t-file")
+	var field := made[0]
+	field.grab_focus()
+	EventBus.project_state_changed.emit()
+	await _settle()
+	assert_int(made.size()).is_equal(1)
+	field.text = "80"
+	field.text_changed.emit("80")
+	EventBus.project_state_changed.emit()
+	await _settle()
+	assert_int(made.size()).is_equal(1)
+	assert_str(field.text).is_equal("80")
+	field.text_submitted.emit("80")
+	await _settle()
+	assert_int(made.size()).is_equal(2)
+	# A field left without Enter lets the waiting rebuild go too.
+	made[1].grab_focus()
+	made[1].text_changed.emit("9")
+	EventBus.project_state_changed.emit()
+	await _settle()
+	assert_int(made.size()).is_equal(2)
+	made[1].release_focus()
+	await _settle()
+	assert_int(made.size()).is_equal(3)
+
+
 func test_a_removed_source_returns_the_panel_to_the_project() -> void:
 	_seed()
 	_replies["source.remove"] = _res({"source_id": "t-file", "kind": "terrain"})
