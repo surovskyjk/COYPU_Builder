@@ -51,6 +51,7 @@ func _scene() -> bool:
 	assert_bool(await _until(func() -> bool: return _main.is_scene_ready(), _ready_s * 4.0)).is_true()
 	assert_bool(await _until(func() -> bool: return _main.playback() != null and _main.playback().is_bound())).is_true()
 	_main.playback().pause()
+	_wiring().navigation().set_pin(NavigationCard.Pin.HERE)
 	assert_bool(await _until(func() -> bool: return _wiring().card().is_open())).append_failure_message("the map did not come").is_true()
 	return true
 

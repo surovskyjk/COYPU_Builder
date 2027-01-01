@@ -365,7 +365,7 @@ func typed_text(field: StringName) -> String:
 
 ## The typed value of `field`, or NAN when it is empty or not a number. A comma reads as the decimal point.
 func typed_value(field: StringName) -> float:
-	var text := typed_text(field).replace(",", ".")
+	var text := typed_text(field).replace(",", ".").replace(Fmt.MINUS, "-")
 	if text.is_empty() or not text.is_valid_float():
 		return NAN
 	return text.to_float()

@@ -1,13 +1,14 @@
 class_name FamilyPicker
 extends OptionButton
-## The junction family picker of the Junctions tab (T-188, contract item 1): the families of `junction.families`, grouped by kind under a
+## The junction family picker of the Track and junctions tab (T-188, contract item 1): the families of `junction.families`, grouped by kind under a
 ## separator naming the kind, each item its name, R and 1:n. The choice is kept by its SHA-256 in the user settings by the owner
 ## ([signal family_chosen]); [method set_families] chooses it again when the list holds it.
 ##
 ## The edited design's mode comes first (T-268, contract 8): its families, by kind, then every other mode's under a separator naming
 ## that mode, by kind and name within it. A tram design lists the tram families first, and chooses one of them.
 ##
-## The picker fits the ribbon's family slot: its text is clipped, and its tooltip gives the chosen family in full.
+## The ribbon keeps the picker out of sight and lists its families in the menus of the junction commands, each menu those of its kinds
+## ([method is_of_kinds], T-347).
 
 ## A family was chosen, by the user or by [method choose]: its `JunctionFamilyDTO` as a dictionary.
 signal family_chosen(family: Dictionary)
@@ -18,6 +19,8 @@ var _families: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []  # the families listed, by item index (null for a separator)
 var _by_item := {}  # item index -> family
 var _chosen := ""
+var _mode := ""  # of the edited design, whose families come first
+var _used: Array[String] = []  # the families chosen for this mode, the last one first
 
 
 func _init() -> void:
@@ -37,6 +40,9 @@ func set_families(families: Array, mode: String = "", keep: String = "") -> void
 	for family: Variant in families:
 		if family is Dictionary:
 			_families.append(family)
+	if mode != _mode:
+		_used.clear()
+	_mode = mode
 	clear()
 	_by_item.clear()
 	_shown = []
@@ -155,6 +161,42 @@ func choose(sha256: String) -> bool:
 	return false
 
 
+func ribbon_controls() -> Dictionary:
+	return {&"junction.family": self}
+
+
+## Whether the item `index` is a family of one of `kinds`.
+func is_of_kinds(index: int, kinds: Array) -> bool:
+	return kinds.has(String((_by_item.get(index, {}) as Dictionary).get("kind", "")))
+
+
+## Whether there is a family whose kind passes `fits` for the edited design: one of its mode, any without a design, or one the user chose
+## for it from another mode.
+func has_family_for(fits: Callable) -> bool:
+	return _first_for(fits) >= 0
+
+
+## Chooses the family used last whose kind passes `fits`, else the first listed one of the design's mode.
+func choose_for(fits: Callable) -> void:
+	var index := _first_for(fits)
+	if index >= 0:
+		select(index)
+		_set_chosen(_by_item[index])
+
+
+func _first_for(fits: Callable) -> int:
+	for sha256 in _used:
+		for index: int in _by_item:
+			var used: Dictionary = _by_item[index]
+			if String(used.get("sha256", "")) == sha256 and fits.call(String(used.get("kind", ""))):
+				return index
+	for index in item_count:
+		var family: Dictionary = _by_item.get(index, {})
+		if not family.is_empty() and fits.call(String(family.get("kind", ""))) and (_mode.is_empty() or family.get("mode", "") == _mode):
+			return index
+	return -1
+
+
 ## The family chosen, or empty.
 func chosen() -> Dictionary:
 	for family in _families:
@@ -180,6 +222,8 @@ func shown_kinds() -> PackedStringArray:
 
 func _set_chosen(family: Dictionary) -> void:
 	_chosen = String(family.get("sha256", ""))
+	_used.erase(_chosen)
+	_used.push_front(_chosen)
 	tooltip_text = family_tooltip(family)
 	family_chosen.emit(family)
 

@@ -100,20 +100,30 @@ func test_the_gradient_labels_are_the_reply_s_grades_and_lengths() -> void:
 	assert_str(BandsStrip.grade_text(-11.337)).is_equal("−11.34 ‰")
 
 
-## The curvature diagram: a left arc above the axis, a right arc below, a transition from its neighbour to its curve.
-func test_the_curvature_diagram_puts_left_curves_above_and_right_below() -> void:
+## The curvature diagram (T-359): a right arc above the line, a left arc below, a transition from its neighbour to its curve.
+func test_the_curvature_diagram_puts_right_curves_above_and_left_below() -> void:
 	var rows := [
 		{"kind": "line", "s0": 0.0, "s1": 10.0, "radius": null, "a": null, "direction": "straight"},
-		{"kind": "clothoid", "s0": 10.0, "s1": 20.0, "radius": 500.0, "a": 70.7, "direction": "left"},
-		{"kind": "arc", "s0": 20.0, "s1": 30.0, "radius": 500.0, "a": null, "direction": "left"},
-		{"kind": "clothoid", "s0": 30.0, "s1": 40.0, "radius": 500.0, "a": 70.7, "direction": "left"},
-		{"kind": "arc", "s0": 40.0, "s1": 50.0, "radius": 250.0, "a": null, "direction": "right"},
+		{"kind": "clothoid", "s0": 10.0, "s1": 20.0, "radius": 500.0, "a": 70.7, "direction": "right"},
+		{"kind": "arc", "s0": 20.0, "s1": 30.0, "radius": 500.0, "a": null, "direction": "right"},
+		{"kind": "clothoid", "s0": 30.0, "s1": 40.0, "radius": 500.0, "a": 70.7, "direction": "right"},
+		{"kind": "arc", "s0": 40.0, "s1": 50.0, "radius": 250.0, "a": null, "direction": "left"},
 	]
-	assert_vector(BandsStrip._curvature_ends(rows, 0)).is_equal(Vector2.ZERO)
-	assert_vector(BandsStrip._curvature_ends(rows, 1)).is_equal(Vector2(0.0, 1.0 / 500.0))
-	assert_vector(BandsStrip._curvature_ends(rows, 2)).is_equal(Vector2(1.0 / 500.0, 1.0 / 500.0))
-	assert_vector(BandsStrip._curvature_ends(rows, 3)).is_equal(Vector2(1.0 / 500.0, 0.0))
-	assert_vector(BandsStrip._curvature_ends(rows, 4)).is_equal(Vector2(-1.0 / 250.0, -1.0 / 250.0))
+	assert_vector(PlanRow.curvature_ends(rows, 0)).is_equal(Vector2.ZERO)
+	assert_vector(PlanRow.curvature_ends(rows, 1)).is_equal(Vector2(0.0, 1.0 / 500.0))
+	assert_vector(PlanRow.curvature_ends(rows, 2)).is_equal(Vector2(1.0 / 500.0, 1.0 / 500.0))
+	assert_vector(PlanRow.curvature_ends(rows, 3)).is_equal(Vector2(1.0 / 500.0, 0.0))
+	assert_vector(PlanRow.curvature_ends(rows, 4)).is_equal(Vector2(-1.0 / 250.0, -1.0 / 250.0))
+	var row := PlanRow.new()
+	auto_free(row)
+	row.size = Vector2(600.0, PlanRow.HEIGHT_PX)
+	row.set_rows(rows)
+	row.set_view(Vector2(15.0, 50.0), 100.0, 350.0)
+	var points := row.diagram()
+	var axis := PlanRow.HEIGHT_PX * 0.5
+	assert_vector(points[0]).append_failure_message("the window opens in the middle of the ramp").is_equal_approx(Vector2(100.0, axis - PlanRow.AMPLITUDE_PX * 0.25), Vector2(0.01, 0.01))
+	assert_vector(points[2]).append_failure_message("the right arc is above").is_equal_approx(Vector2(150.0, axis - PlanRow.AMPLITUDE_PX * 0.5), Vector2(0.01, 0.01))
+	assert_vector(points[points.size() - 1]).append_failure_message("the left arc is below").is_equal_approx(Vector2(450.0, axis + PlanRow.AMPLITUDE_PX), Vector2(0.01, 0.01))
 
 
 ## Contract item 3: each band can be hidden, and the choice is saved with the panel's settings and read back.
@@ -124,6 +134,10 @@ func test_a_hidden_band_is_saved_with_the_panel_settings_and_read_back() -> void
 	add_child(panel)
 	auto_free(panel)
 	panel.set_settings_path(path)
+	assert_bool(panel.strip().is_band_visible(&"cant")).append_failure_message("no band under the profile until one is chosen").is_false()
+	assert_bool(panel.strip().is_band_visible(BandsStrip.PLAN_ROW)).is_true()
+	panel.set_band_visible(&"heights", true)
+	panel.set_band_visible(&"cant", true)
 	var full := panel.strip().strip_height()
 	panel.set_band_visible(&"cant", false)
 	assert_bool(panel.strip().is_band_visible(&"cant")).is_false()

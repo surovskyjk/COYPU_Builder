@@ -15,6 +15,9 @@ client/addons/coypu_shell/ui/dialogs/envelope_export_dialog.gd	Shapefile \(\.shp
 client/addons/coypu_shell/ui/dialogs/unsaved_changes_dialog.gd	COYPU Builder
 client/addons/coypu_shell/ui/dialogs/replaced_file_dialog.gd	COYPU Builder
 client/addons/coypu_shell/ui/shell/project_files.gd	COYPU Builder
+client/addons/coypu_shell/ui/top_bar/ribbon.gd	COYPU|Builder
+# A file format's name.
+client/addons/coypu_shell/ui/top_bar/ribbon.gd	glTF
 # Service addresses: an URL is data the backend reads, never text the user reads.
 client/addons/coypu_shell/settings/user_settings.gd	https://overpass-api\.de/api/interpreter
 client/addons/coypu_viewport/scene/context/context_field.gd	https://www\.openstreetmap\.org/copyright

@@ -367,7 +367,7 @@ func test_the_look_sits_in_the_view_mode_dropdown_with_the_overlay_check() -> vo
 	var ribbon: Ribbon = auto_free(Ribbon.new())
 	add_child(ribbon)
 	ribbon.build(Ribbon.default_commands())
-	assert_str(String(ribbon.tab_of(Ribbon.CMD_VIEW_MODE))).is_equal(String(Ribbon.TAB_HOME))
+	assert_bool(ribbon.view_bar().is_ancestor_of(ribbon.button(Ribbon.CMD_VIEW_MODE))).is_true()
 	var menu := ribbon.view_mode_popup()
 	assert_object(menu).is_not_null()
 	var engineering := _index_of_metadata(menu, ViewState.ENGINEERING)

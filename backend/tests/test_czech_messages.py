@@ -1,4 +1,5 @@
-"""client/locale/cs_messages.po has the Czech of every message key the backend can send (ADR 0019, T-315)."""
+"""client/locale/cs_messages.po has the Czech of every message key the backend can send (ADR 0019, T-315),
+and de_messages.po the German without a fault (T-358)."""
 
 from __future__ import annotations
 
@@ -55,6 +56,42 @@ def test_every_message_key_has_its_czech() -> None:
 def test_the_catalogue_is_as_the_update_writes_it() -> None:
     text = catalogue.CZECH_MESSAGES.read_bytes().decode("utf-8")
     assert catalogue.render(catalogue.tables(), catalogue.read(text)) == text
+
+
+def test_the_german_messages_have_no_fault_and_are_as_the_update_writes_them() -> None:
+    source, held = catalogue.tables(), catalogue.load(catalogue.GERMAN)
+    assert catalogue.problems_of(source, held, catalogue.GERMAN) == []
+    assert set(held.words) <= set(catalogue.load().words)
+    text = catalogue.GERMAN.path.read_bytes().decode("utf-8")
+    assert catalogue.render(source, held, catalogue.GERMAN) == text
+
+
+def test_german_may_miss_a_message_but_not_hold_a_wrong_one() -> None:
+    german = CZECH.replace("„{name}“ už není", "„{name}“ gibt es nicht mehr")
+    untranslated = german.replace('"„{name}“ gibt es nicht mehr"', '""')
+    held = catalogue.read(untranslated)
+    assert catalogue.problems_of(SOURCE, held, catalogue.GERMAN) == []
+    assert catalogue.missing(SOURCE, held) == ["demo.gone"]
+    assert 'msgid "demo.gone"' not in catalogue.render(SOURCE, held, catalogue.GERMAN)
+    wrong = catalogue.read(german.replace("„{name}“ gibt", "„{wer}“ gibt"))
+    assert catalogue.problems_of(SOURCE, wrong, catalogue.GERMAN) != []
+
+
+def test_an_update_keeps_the_marks_of_the_terms_to_confirm() -> None:
+    marked = CZECH.replace("#. '{name}' is gone", "# check: the term\n#. '{name}' is gone")
+    marked = marked.replace('msgctxt "word"', '# check: the bridge\nmsgctxt "word"')
+    written = catalogue.render(SOURCE, catalogue.read(marked), catalogue.GERMAN)
+    assert "# check: the term\n#. '{name}' is gone\n" in written
+    assert '# check: the bridge\nmsgctxt "word"\n' in written
+
+
+def test_a_german_message_whose_english_changed_counts_as_missing_after_an_update() -> None:
+    source = {**SOURCE, "demo.gone": "'{name}' left"}
+    stale = catalogue.read(CZECH)
+    assert catalogue.problems_of(source, stale, catalogue.GERMAN) != []
+    updated = catalogue.read(catalogue.render(source, stale, catalogue.GERMAN))
+    assert catalogue.problems_of(source, updated, catalogue.GERMAN) == []
+    assert catalogue.missing(source, updated) == ["demo.gone"]
 
 
 def test_a_complete_catalogue_has_no_problem() -> None:

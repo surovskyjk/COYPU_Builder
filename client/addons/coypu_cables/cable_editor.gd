@@ -1,6 +1,6 @@
 class_name CableEditor
 extends Node
-## The cables in the app (T-282, contract 8, ADR 0031): the Cables group on the Equip tab, the Draw route tool with its card, the Connect
+## The cables in the app (T-282, contract 8, ADR 0031): the Cables group on the Model tab, the Draw route tool with its card, the Connect
 ## dialog, the table of the cables, their meshes in the 3D view and their section in the Inspector. `main.gd` adds it after the systems
 ## editor and joins [signal scheme_requested] to the sheets.
 ##
@@ -91,7 +91,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_EQUIP, _group)
+		_shell.ribbon().add_group(Ribbon.CABLES_GROUP, _group)
 		_shell.side_cards().add(ROUTE_CARD, _route_dock, SideCards.Column.LEFT, {"order": CARD_ORDER, "size": ROUTE_CARD_SIZE})
 		_shell.side_cards().add(TABLE_CARD, _table_dock, SideCards.Column.LEFT,
 			{"order": CARD_ORDER + 1, "size": TABLE_CARD_SIZE, "docked_width": TABLE_DOCKED_W})
@@ -455,6 +455,8 @@ func _fill_section() -> void:
 	if not _section.show_subject(String(_section.get_meta(&"cable")), _listed) and not _listed.is_empty() \
 			and Session.selection().is_selected(SelectionState.KIND_CABLE, String(_section.get_meta(&"cable"))):
 		Session.selection().clear()
+	if _shell != null and not _section.title.is_empty():
+		_shell.inspector_panel().set_subject_title(_section.title)
 
 
 # --- the pointer -----------------------------------------------------------------------------------------------------

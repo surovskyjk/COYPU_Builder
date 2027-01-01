@@ -16,7 +16,7 @@ var _nodes := Tree.new()
 var _links_title := Label.new()
 var _nodes_title := Label.new()
 var _issues := VBoxContainer.new()
-var _empty := CableForm.note("")
+var _empty := StateNote.new()
 var _copy := Button.new()
 var _copy_seam := Callable()
 var _items := {}
@@ -202,7 +202,7 @@ func copy_table() -> void:
 	if _copy_seam.is_valid():
 		_copy_seam.call(table_text())
 	else:
-		DisplayServer.clipboard_set(table_text())
+		DisplayServer.clipboard_set(table_text().replace(Fmt.MINUS, "-"))
 	EventBus.status_message.emit(tr("The drainage was copied as a table."))
 
 

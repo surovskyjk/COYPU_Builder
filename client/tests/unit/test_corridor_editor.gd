@@ -256,7 +256,7 @@ func test_the_layers_corridor_group_carries_the_stale_badge() -> void:
 			group = item
 	assert_object(group).is_not_null()
 	assert_str(group.get_tooltip_text(0)).is_equal("stale reason")
-	assert_object(group.get_icon(0)).is_not_null()
+	assert_int(group.get_button_by_id(0, LayersPanel.REASON_BUTTON_ID)).is_greater_equal(0)
 	var rows := group.get_children().map(func(row: TreeItem) -> String: return String((row.get_metadata(0) as Dictionary)["id"]))
 	assert_array(rows).contains_exactly_in_any_order(["corridor.slope", "corridor.top"])
 	panel.set_corridor_stale("")
@@ -264,7 +264,7 @@ func test_the_layers_corridor_group_carries_the_stale_badge() -> void:
 	await get_tree().process_frame
 	for item: TreeItem in panel.tree().get_root().get_children():
 		if String((item.get_metadata(0) as Dictionary).get("id", "")) == LayersPanel.CORRIDOR_GROUP:
-			assert_object(item.get_icon(0)).is_null()
+			assert_int(item.get_button_by_id(0, LayersPanel.REASON_BUTTON_ID)).is_equal(-1)
 
 
 ## The progress of the build's job goes to the status bar as sections done of the total.

@@ -55,9 +55,9 @@ const DEFAULT_SCALES := {
 }
 const PROFILE_VERTICAL_N := 100
 const SNAP_LAYERS: Array[String] = ["frame", "title_block"]
-const ACCENT := Color(0.12, 0.42, 0.92)
-const FRAME_HINT := Color(0.12, 0.42, 0.92, 0.45)
-const ADD_FILL := Color(0.12, 0.42, 0.92, 0.10)
+static var ACCENT := CoypuLook.light(&"accent")
+static var FRAME_HINT := CoypuLook.light(&"accent", 0.45)
+static var ADD_FILL := CoypuLook.light(&"accent", 0.1)
 
 ## `func() -> Array[Dictionary]`: the project's alignments as `Session.alignments()` gives them (the default when empty).
 var alignments := Callable()
