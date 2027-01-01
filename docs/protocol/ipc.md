@@ -1502,6 +1502,8 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `stale` | `bool` | `False` |
 | `origin` | `str` | `'imported'` |
 | `revision` | `int | None` | `None` |
+| `cant_source` | `str | None` | `None` |
+| `cant_tier` | `str | None` | `None` |
 
 **Blobs**
 
@@ -1513,7 +1515,8 @@ Fetch a kinematics run resampled onto a uniform time grid, as float32 blobs. Cal
 | `f_traction` | `<f4` | `(n,)` | Tractive force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_braking` | `<f4` | `(n,)` | Braking force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
 | `f_resistance` | `<f4` | `(n,)` | Resistance force [kN]. Omitted from the blob list entirely, never zero-filled, when the source run carried none. |
-| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
+| `cant_deficiency` | `<f4` | `(n,)` | Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's cant base, C = 11.8 at a base of 1500 mm, and the cant D that `cant_source` names: "track", the track's own; "design", for a track without any cant, the one designed for the run's tier `cant_tier` by a `kinematics.compute` that is not stale; "none", 0. Positive is a deficiency, negative an excess. Omitted when the project does not hold an alignment for the run. |
+| `cant` | `<f4` | `(n,)` | The designed cant [mm] at this row's station, unsigned. Only with `cant_source` "design". |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_NO_PROJECT`, `E_NOT_FOUND`
 

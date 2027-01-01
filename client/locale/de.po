@@ -2764,11 +2764,20 @@ msgstr "Überhöhung [mm]"
 msgid "Cant deficiency"
 msgstr "Überhöhungsfehlbetrag"
 
+msgid "Cant deficiency (designed, %s)"
+msgstr "Fehlbetrag (Entwurf, %s)"
+
+msgid "Cant deficiency (without cant)"
+msgstr "Fehlbetrag (ohne Überhöhung)"
+
 msgid "Cant deficiency or excess"
 msgstr "Überhöhungsfehlbetrag oder -überschuss"
 
 msgid "Cant excess"
 msgstr "Überhöhungsüberschuss"
+
+msgid "Cant excess (designed, %s)"
+msgstr "Überschuss (Entwurf, %s)"
 
 msgid "Cant per curve"
 msgstr "Überhöhung je Bogen"
@@ -4137,6 +4146,9 @@ msgstr "Entwurf %s"
 
 msgid "Design objects"
 msgstr "Entwurfsobjekte"
+
+msgid "Designed cant"
+msgstr "Entwurfsüberhöhung"
 
 msgid "Detach"
 msgstr "Lösen"
@@ -12827,6 +12839,9 @@ msgstr "Das Projekt und seine verknüpften Dateien in einer Datei, zum Versenden
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr "Das Projekt hat sich nach der Berechnung dieser Fahrt geändert. Berechnen Sie die Fahrten erneut, um sie zu aktualisieren."
 
+msgid "The project changed after this run was made. The curve, the cant, the gradient and the height are those of the track now; the speed, the acceleration and the stops are the run's."
+msgstr "Das Projekt wurde nach dieser Fahrt geändert. Bogen, Überhöhung, Neigung und Höhe sind die des Gleises, wie es jetzt ist; Geschwindigkeit, Beschleunigung und Halte stammen aus der Fahrt."
+
 msgid "The project file grows by about %s. Others see the data without any other file."
 msgstr "Die Projektdatei wächst um etwa %s. Andere sehen die Daten ohne eine weitere Datei."
 
@@ -13381,6 +13396,9 @@ msgstr "Die Gleise „{main}“ und „{second}“ kreuzen sich nicht in der Nä
 
 msgid "The train"
 msgstr "Der Zug"
+
+msgid "The train (run out of date)"
+msgstr "Der Zug (Fahrt veraltet)"
 
 msgid "The train stands at %s"
 msgstr "Der Zug steht bei %s"

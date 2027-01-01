@@ -240,6 +240,101 @@ func test_the_card_in_the_shell() -> void:
 			await get_tree().process_frame
 
 
+## Which cant the deficiency is with, and that the run is stale, can be read in every language, style and form of the card.
+func test_the_marks_fit_the_card() -> void:
+	var before := TranslationServer.get_locale()
+	get_window().size = Vector2i(1280, 800)
+	for locale: String in ["en", "cs", "de"]:
+		TranslationServer.set_locale(locale)
+		for preset: StringName in [&"engineering", &"sandbox"]:
+			var shell := (load(SHELL_SCENE) as PackedScene).instantiate() as UiShell
+			add_child(shell)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			shell.apply_preset(preset, 1.0)
+			var above := [0.0]
+			var card := NavigationCard.new()
+			var navigation := _navigation(UserSettings.new())
+			navigation.set_pin(NavigationCard.Pin.HERE)
+			card.setup(navigation, shell, func() -> float: return above[0])
+			shell.set_corner_card(card)
+			card.set_process(false)
+			for room_above: float in [0.0, 110.0]:
+				above[0] = room_above
+				shell.place_corner_card()
+				for state: String in ["design", "excess", "without"]:
+					var figures := FigureMarks.marked(state)
+					card.figures_view().show_figures(figures)
+					card._say(card._title, FigureText.title(figures), "")
+					await get_tree().process_frame
+					await get_tree().process_frame
+					assert_bool(card.is_open()).is_true()
+					assert_bool(card.get_global_rect().encloses(card.figures_view().get_global_rect())).append_failure_message("%s in %s" % [card.figures_view().get_global_rect(), card.get_global_rect()]).is_true()
+					assert_str(card.figures_view().caption_text(FigureText.DEFICIENCY)).is_equal(FigureText.caption(FigureText.DEFICIENCY, figures))
+					for label: Label in [card._title, card.figures_view()._captions[FigureText.CANT], card.figures_view()._values[FigureText.CANT], card.figures_view()._captions[FigureText.DEFICIENCY]]:
+						assert_bool(FigureMarks.fits(label)).append_failure_message("%s %s %s: '%s' in %s" % [locale, preset, room_above, label.text, label.size.x]).is_true()
+			shell.close_dialogs()
+			shell.queue_free()
+			await get_tree().process_frame
+	TranslationServer.set_locale(before)
+
+
+class Credited extends MapImagery:
+	var asked := 0
+
+	func tiles_about(_centre: Vector2, _half_m: float, _metres_per_px: float) -> Array[Vector3i]:
+		return []
+
+	func attribution(_keys: Array[Vector3i]) -> String:
+		asked += 1
+		return "Survey"
+
+
+## Between two readings of the figures a frame writes nothing: neither the figures nor whose imagery it is are put into words again.
+func test_the_card_writes_only_what_changed() -> void:
+	get_window().size = Vector2i(1280, 800)
+	var shell := (load(SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	add_child(shell)
+	await get_tree().process_frame
+	var navigation := _navigation(UserSettings.new())
+	navigation.set_pin(NavigationCard.Pin.HERE)
+	var card := NavigationCard.new()
+	card.setup(navigation, shell, func() -> float: return 0.0)
+	shell.set_corner_card(card)
+	shell.place_corner_card()
+	var credited: Credited = auto_free(Credited.new())
+	card.map()._imagery = credited
+	card.map()._redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	card.set_process(false)
+	card._process(0.016)
+	var source := card._source
+	assert_str(source.text).is_equal("Survey")
+	assert_bool(source.visible).is_true()
+	var radius := card.figures_view()._values[FigureText.RADIUS] as Label
+	var written := radius.text
+	assert_str(written).is_not_equal(FigureText.DASH)
+	var asked := credited.asked
+	navigation.figures._made = Time.get_ticks_msec() + 100000  # the figures are not read again
+	radius.text = "kept"
+	for _frame in 5:
+		card._process(0.016)
+	assert_str(radius.text).is_equal("kept")
+	assert_int(credited.asked).is_equal(asked)
+	navigation.figures._made = -LiveFigures.REFRESH_MS
+	card._process(0.016)
+	assert_str(radius.text).is_equal(written)
+	# A choice builds the labels anew, and they are filled at once.
+	navigation.figures._made = Time.get_ticks_msec() + 100000
+	navigation.set_chosen(FigureText.HEIGHT, true)
+	card._process(0.016)
+	assert_str(card.figures_view().value_text(FigureText.RADIUS)).is_equal(written)
+	shell.close_dialogs()
+	shell.queue_free()
+	await get_tree().process_frame
+
+
 ## In a view too low for the card its button opens the choice of the figures, and with fewer of them the card comes.
 func test_a_view_without_room_offers_fewer_figures() -> void:
 	get_window().size = Vector2i(1280, 720)

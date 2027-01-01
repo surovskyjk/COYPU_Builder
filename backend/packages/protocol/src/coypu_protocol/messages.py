@@ -1476,6 +1476,10 @@ class RunGetResult(msgspec.Struct, frozen=True):
     stale: bool = False  # as `run.list` reports it
     origin: str = "imported"  # as `run.list` reports it
     revision: int | None = None  # as `run.list` reports it
+    # T-328: the cant `cant_deficiency` was worked out with: "track", the track's own; "design", the one
+    # designed for `cant_tier`, which the blob `cant` holds; "none", no cant. Null without that column.
+    cant_source: str | None = None
+    cant_tier: str | None = None
 
 
 # --- kinematics.compute / speeds.get (T-170 B2) -------------------------------------------------------------
@@ -6078,9 +6082,18 @@ _METHODS_AS_DECLARED: tuple[MethodSpec, ...] = (
                 "cant_deficiency",
                 "<f4",
                 "(n,)",
-                "Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's own "
-                "cant D and cant base, C = 11.8 at a base of 1500 mm. Positive is a deficiency, negative an "
-                "excess. Omitted when the project does not hold an alignment for the run.",
+                "Cant deficiency [mm] at this row's station and speed: C·V²·|κ| − D with the track's cant "
+                'base, C = 11.8 at a base of 1500 mm, and the cant D that `cant_source` names: "track", the '
+                "track's own; \"design\", for a track without any cant, the one designed for the run's tier "
+                '`cant_tier` by a `kinematics.compute` that is not stale; "none", 0. Positive is a '
+                "deficiency, negative an excess. Omitted when the project does not hold an alignment for the "
+                "run.",
+            ),
+            BlobSpec(
+                "cant",
+                "<f4",
+                "(n,)",
+                'The designed cant [mm] at this row\'s station, unsigned. Only with `cant_source` "design".',
             ),
         ),
         errors=(ErrorCode.BAD_PARAMS, ErrorCode.NO_SESSION, ErrorCode.NO_PROJECT, ErrorCode.NOT_FOUND),

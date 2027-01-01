@@ -192,7 +192,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
   spoušť: při chůzi se ocitnete vedle koleje nebo na terénu, v kabině popojede vlak po své koleji a u stolu se posune
   model. Když v kabině namíříte mimo kolej vlaku, budete na tom místě stát. Tlačítka na mapě ji přibližují a
   oddalují, otáčejí s pohledem, po posunutí ji vrátí na vaše místo a otevřou výběr údajů. Při chůzi patří údaje
-  nejbližšímu místu na koleji.
+  nejbližšímu místu na koleji. Pod mapou je uveden původ snímků.
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
 - **Nastavení**: volby z oddílu [Pro každého](#pro-každého), dohled v místě, kde právě jste, nejbližší měřítko a
   okraj [modelu na stole](#model-na-stole) a doba vykreslování snímků za poslední sekundu,

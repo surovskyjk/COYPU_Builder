@@ -66,7 +66,7 @@ from coypu_io_gis.sources.registry import ReaderFailure
 from coypu_io_landxml.writer import write_landxml
 from coypu_kernel.messages import keyed
 from coypu_kinematics.run import KinematicsRun, RunDirection, Stop
-from coypu_kinematics.speeds import CANT_DESIGN_MODES
+from coypu_kinematics.speeds import CANT_DESIGN_MODES, TierSpeeds
 from coypu_kinematics.vehicle import CoypuVehicleRows
 from coypu_protocol.messages import (
     ErrorCode,
@@ -634,6 +634,22 @@ async def compute(
         warnings=tuple(ref.message for ref in refs),
         warning_refs=tuple(refs),
     )
+
+
+def designed_cant(
+    project: ProjectState, alignment_id: str, tier: str | None, own: ComputedSet | None = None
+) -> TierSpeeds | None:
+    """The cant design of `tier` for the alignment while it is not out of date (T-328): that of the compute
+    `own`, which made the run, else the one `speeds.get` serves. None when there is no such design, or when it
+    puts no cant anywhere."""
+    computed = own or project.computed.current_at(alignment_id, position_of(project))
+    if computed is None or tier is None or is_stale(project, computed):
+        return None
+    speeds = computed.result.speeds
+    if speeds.mode != "design" or tier not in {entry.tier for entry in speeds.tiers}:
+        return None
+    found = speeds.tier(tier)
+    return found if np.any(found.cant_mm) else None
 
 
 def speeds(project: ProjectState, req: SpeedsGetParams) -> tuple[SpeedsGetResult, dict[str, np.ndarray]]:

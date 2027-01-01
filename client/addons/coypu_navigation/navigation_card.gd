@@ -74,6 +74,7 @@ var _waited := 0.0
 var _had_focus := false
 var _by_keys := false
 var _clicked := false  # the last press was the mouse's, not a key's
+var _shown_figures: FigureSet
 
 
 ## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan.
@@ -342,6 +343,7 @@ func _build_figures() -> void:
 	_strong(_label(line, "", _chainage))
 	column.add_child(_figures)
 	_figures.setup(false, FIGURE_PX, FIGURE_PX)
+	_figures.laid_out.connect(func() -> void: _shell.place_corner_card())
 	column.add_child(_source)
 	_source.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_source.theme_type_variation = &"HintLabel"
@@ -425,6 +427,7 @@ func _on_choices() -> void:
 	_chainage.visible = ids.has(FigureText.CHAINAGE)
 	ids.erase(FigureText.CHAINAGE)
 	_figures.set_ids(ids)
+	_shown_figures = null
 	_pin.set_pressed_no_signal(_navigation.pin() != Pin.NO)
 	var key := [_navigation.is_shown(), _navigation.chosen(), _navigation.model.tracks.is_empty(), _navigation.pin()]
 	if key != _key:
@@ -477,6 +480,8 @@ func _put_content() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_dock) and _dock.get_parent() == null:
 		_dock.free()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED:
+		_shown_figures = null
 
 
 func open() -> void:
@@ -578,12 +583,14 @@ func _process(delta: float) -> void:
 		_say(_small_text, station, "")
 		return
 	_map.show_place(_navigation.place())
-	_figures.show_figures(figures)
 	_say(_chainage, station, "")
-	_say(_title, FigureText.title(figures), figures.track_name)
+	if figures != _shown_figures:  # LiveFigures makes a new set each time it reads them
+		_shown_figures = figures
+		_figures.show_figures(figures)
+		_say(_title, FigureText.title(figures), FigureText.title_tip(figures))
 	var source := _map.attribution()
-	_say(_source, source, source)
-	if _source.visible == source.is_empty():
+	if source != _source.text:
+		_say(_source, source, source)
 		_source.visible = not source.is_empty()
 		_shell.place_corner_card()
 

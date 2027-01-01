@@ -50,12 +50,19 @@ static func name_of(id: StringName) -> String:
 	return ""
 
 
-## The caption over the value: as [method name_of], but a balance of the cant is called what it is, and the next stop has its name.
+## The caption over the value: as [method name_of], but a balance of the cant is called what it is, a cant that the track does not have is
+## called designed, and the next stop has its name.
 static func caption(id: StringName, figures: FigureSet) -> String:
+	if id == CANT and not figures.cant_tier.is_empty():
+		return TranslationServer.translate("Designed cant")
 	if id == DEFICIENCY:
-		if figures.deficiency_mm < 0.0:
-			return TranslationServer.translate("Cant excess")
-		return TranslationServer.translate("Cant deficiency")
+		var excess := figures.deficiency_mm < 0.0
+		if not figures.cant_tier.is_empty():
+			return (TranslationServer.translate("Cant excess (designed, %s)") if excess
+				else TranslationServer.translate("Cant deficiency (designed, %s)")) % figures.cant_tier
+		if figures.without_cant:
+			return TranslationServer.translate("Cant deficiency (without cant)")
+		return TranslationServer.translate("Cant excess") if excess else TranslationServer.translate("Cant deficiency")
 	if id == NEXT_STOP and figures.has_next_stop and not figures.next_stop.is_empty():
 		return (TranslationServer.translate("Standing at %s") if figures.at_stop else TranslationServer.translate("Next stop: %s")) % figures.next_stop
 	return name_of(id)
@@ -99,7 +106,10 @@ static func value(id: StringName, figures: FigureSet) -> String:
 		RADIUS:
 			return _curve(figures)
 		CANT:
-			return "%s mm" % Fmt.number(figures.cant_mm, 0) if is_finite(figures.cant_mm) else DASH
+			if not is_finite(figures.cant_mm):
+				return DASH
+			var cant := "%s mm" % Fmt.number(figures.cant_mm, 0)
+			return cant if figures.cant_tier.is_empty() else "%s (%s)" % [cant, figures.cant_tier]
 		DEFICIENCY:
 			return "%s mm" % Fmt.number(absf(figures.deficiency_mm), 0) if is_finite(figures.deficiency_mm) else DASH
 		NEXT_STOP:
@@ -149,9 +159,18 @@ static func _next_stop(figures: FigureSet) -> String:
 ## Whose figures `figures` are, as the title over them: the train's, or a place's with the track's name and how far it lies.
 static func title(figures: FigureSet) -> String:
 	if figures.of_train:
-		return TranslationServer.translate("The train")
+		return TranslationServer.translate("The train (run out of date)") if figures.run_is_old else TranslationServer.translate("The train")
 	if figures.is_empty():
 		return TranslationServer.translate("No track here")
 	if figures.offset_m >= 10.0:
 		return TranslationServer.translate("Nearest track, %s away") % distance(figures.offset_m)
 	return TranslationServer.translate("On the track")
+
+
+## What the title's tooltip says: the track's name, and why a stale run is named so.
+static func title_tip(figures: FigureSet) -> String:
+	if not figures.run_is_old:
+		return figures.track_name
+	var why := String(TranslationServer.translate(
+		"The project changed after this run was made. The curve, the cant, the gradient and the height are those of the track now; the speed, the acceleration and the stops are the run's."))
+	return why if figures.track_name.is_empty() else "%s\n%s" % [figures.track_name, why]
