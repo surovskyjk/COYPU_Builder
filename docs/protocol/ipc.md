@@ -265,6 +265,7 @@ Authenticate the connection and negotiate the protocol version. `role: "app"` ma
 | `server_version` | `str` | required |
 | `joined` | `bool` | `False` |
 | `scope` | `str` | `'full'` |
+| `utc_offsets` | `tuple[tuple[int, int], ...]` | `()` |
 
 **Errors**: `E_BAD_PARAMS`, `E_UNAUTHORIZED`, `E_NOT_FOUND`
 

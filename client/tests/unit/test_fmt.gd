@@ -102,3 +102,51 @@ func test_the_locale_picks_the_separator_for_a_comma_language() -> void:
 	assert_str(Fmt.number(2.5, 2)).is_equal("2,50")
 	TranslationServer.set_locale("en")
 	assert_str(Fmt.number(2.5, 2)).is_equal("2.50")
+
+
+# --- a UTC time in local time (T-400) ---------------------------------------------------------------------------------
+
+## Central Europe in 2026.
+const _SUMMER_BEGINS := 1774746000  # 2026-03-29T01:00:00Z, when summer time begins
+const _SUMMER_ENDS := 1792890000  # 2026-10-25T01:00:00Z, when it ends
+
+
+func _bias_at(iso: String, now: String, today: int) -> int:
+	return Fmt.system_bias(Time.get_unix_time_from_datetime_string(iso), Time.get_unix_time_from_datetime_string(now), today)
+
+
+func test_a_time_has_the_offset_of_its_own_date_not_of_today() -> void:
+	var kept := [Fmt._offsets_since.duplicate(), Fmt._offsets_minutes.duplicate()]
+	Fmt.set_utc_offsets([[0, 60], [_SUMMER_BEGINS, 120], [_SUMMER_ENDS, 60]])
+	# seen in winter, then in summer
+	for today: Array in [["2027-01-01T12:00:00", 60], ["2026-07-01T12:00:00", 120]]:
+		assert_int(_bias_at("2026-06-21T13:00:00", today[0], today[1])).is_equal(120)
+		assert_int(_bias_at("2026-12-21T13:00:00", today[0], today[1])).is_equal(60)
+		assert_int(_bias_at("2026-03-29T00:59:59", today[0], today[1])).is_equal(60)
+		assert_int(_bias_at("2026-03-29T01:00:00", today[0], today[1])).is_equal(120)
+		assert_int(_bias_at("2026-10-25T01:00:00", today[0], today[1])).is_equal(60)
+	# before the first entry its offset holds
+	assert_int(_bias_at("1960-06-21T13:00:00", "2027-01-01T12:00:00", 60)).is_equal(60)
+	Fmt._offsets_since = kept[0]
+	Fmt._offsets_minutes = kept[1]
+
+
+func test_local_time_reads_the_offset_of_the_time_it_shows() -> void:
+	var kept := [Fmt._offsets_since.duplicate(), Fmt._offsets_minutes.duplicate()]
+	var today := int(Time.get_time_zone_from_system().get("bias", 0))
+	Fmt.set_utc_offsets([[0, today], [_SUMMER_BEGINS, today + 60], [_SUMMER_ENDS, today]])
+	assert_str(Fmt.local_time("2026-06-21T13:00:00Z")).is_equal(Fmt.local_time("2026-06-21T13:00:00Z", today + 60))
+	assert_str(Fmt.local_time("2026-12-21T13:00:00Z")).is_equal(Fmt.local_time("2026-12-21T13:00:00Z", today))
+	Fmt._offsets_since = kept[0]
+	Fmt._offsets_minutes = kept[1]
+
+
+func test_the_offset_of_today_holds_without_offsets_or_in_another_zone() -> void:
+	var kept := [Fmt._offsets_since.duplicate(), Fmt._offsets_minutes.duplicate()]
+	Fmt.set_utc_offsets([])
+	assert_int(_bias_at("2026-06-21T13:00:00", "2027-01-01T12:00:00", 60)).is_equal(60)
+	# the computer moved to New York while the app runs
+	Fmt.set_utc_offsets([[0, 60], [_SUMMER_BEGINS, 120], [_SUMMER_ENDS, 60]])
+	assert_int(_bias_at("2026-06-21T13:00:00", "2027-01-01T12:00:00", -300)).is_equal(-300)
+	Fmt._offsets_since = kept[0]
+	Fmt._offsets_minutes = kept[1]

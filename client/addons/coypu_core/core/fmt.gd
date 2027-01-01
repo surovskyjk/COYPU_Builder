@@ -10,6 +10,9 @@ const COMMA_LANGUAGES := ["cs", "sk", "de", "fr", "pl", "ru", "es", "it", "nl", 
 const SYSTEM_BIAS := -100000
 
 static var _separator_override := ""
+## The system's offset from UTC by date: since which unix second each holds, ascending, and its minutes ([method set_utc_offsets]).
+static var _offsets_since := PackedInt64Array()
+static var _offsets_minutes := PackedInt32Array()
 
 
 ## Replaces the decimal separator for the rest of the run; an empty string restores the locale's own.
@@ -107,13 +110,37 @@ static func count(amount: int, grouped := false) -> String:
 	return "-" + text if amount < 0 else text
 
 
+## Takes the system's offsets from UTC by date (T-400), as the backend's hello brings them: pairs of the unix second an offset holds from
+## and its minutes, oldest first. The engine itself knows only the offset of today.
+static func set_utc_offsets(pairs: Array) -> void:
+	_offsets_since.clear()
+	_offsets_minutes.clear()
+	for pair: Array in pairs:
+		_offsets_since.append(int(pair[0]))
+		_offsets_minutes.append(int(pair[1]))
+
+
+## The system's offset from UTC in minutes at the time `unix`. Without the offsets by date, or when they are not of the zone the system
+## is in at `now` (it was changed while the app runs), the offset of today. `now` and `today` are a test's hooks.
+static func system_bias(unix: int, now: int = int(Time.get_unix_time_from_system()), today: int = SYSTEM_BIAS) -> int:
+	if today == SYSTEM_BIAS:
+		today = int(Time.get_time_zone_from_system().get("bias", 0))
+	if _offsets_since.is_empty() or _offset_at(now) != today:
+		return today
+	return _offset_at(unix)
+
+
+static func _offset_at(unix: int) -> int:
+	return _offsets_minutes[maxi(_offsets_since.bsearch(unix, false) - 1, 0)]
+
+
 ## An ISO 8601 UTC time as the user's local date and time to the minute (T-182): local_time("2026-12-10T13:05:00+00:00", 60) is
-## "2026-12-10 14:05". `bias_minutes` is the offset from UTC (a test's hook); left out, the system's own is used. A text that is not
-## such a time is returned as it is.
+## "2026-12-10 14:05". `bias_minutes` is the offset from UTC (a test's hook); left out, the system's own at that time is used, in summer
+## and in winter ([method system_bias]). A text that is not such a time is returned as it is.
 static func local_time(iso: String, bias_minutes: int = SYSTEM_BIAS) -> String:
 	if iso.length() < 19 or iso[4] != "-" or iso[10] != "T":
 		return iso
 	var unix := Time.get_unix_time_from_datetime_string(iso.substr(0, 19))
-	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) if bias_minutes == SYSTEM_BIAS else bias_minutes
+	var bias := system_bias(unix) if bias_minutes == SYSTEM_BIAS else bias_minutes
 	var local := Time.get_datetime_dict_from_unix_time(unix + bias * 60)
 	return "%04d-%02d-%02d %02d:%02d" % [local["year"], local["month"], local["day"], local["hour"], local["minute"]]

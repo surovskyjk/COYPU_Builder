@@ -373,9 +373,9 @@ func _do_handshake() -> void:
 		_client.close()
 		_handle_connection_lost()
 		return
-
 	_server_version = hello.result.get("server_version", "")
 	_protocol_version = int(hello.result.get("protocol_version", 0))
+	Fmt.set_utc_offsets(hello.result.get("utc_offsets", []))
 	_reconnect_attempt = 0
 	_heartbeat_misses = 0
 	_set_state(State.READY)

@@ -424,6 +424,7 @@ from coypu_server import (
     input_checks,
     junction_core,
     junction_views,
+    local_offsets,
     measure_views,
     model_import,
     placement_commands,
@@ -767,6 +768,7 @@ def session_hello_result(session: Session, req: SessionHelloParams) -> dict[str,
         server_version=build_version(),
         joined=req.join == "app",
         scope=req.scope,
+        utc_offsets=local_offsets.local_offsets() if req.role == "app" else (),
     )
     return msgspec.to_builtins(result)
 

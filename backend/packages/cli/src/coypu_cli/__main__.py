@@ -371,6 +371,9 @@ def main(argv: list[str] | None = None) -> int:
         seed = os.environ.get(ID_SEED_VARIABLE)
         if seed:  # the app's backend is seeded only under a test (ADR 0028 §3)
             ids.set_process_source(ids.seeded_source(seed))
+        from coypu_server import full_speed
+
+        full_speed.keep_full_speed()
         deadline = ShutdownDeadline(os.getpid())
         try:
             asyncio.run(_serve(args.port, args.exit_with_parent, deadline))
