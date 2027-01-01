@@ -233,7 +233,7 @@ zastávce. Je součástí projektu: každá jeho změna je jeden krok historie a
 nepočítá. Každý jeho **spoj** je jedna z jízd projektu, vypočtená nebo importovaná, která začne v
 zadaném čase a může se opakovat.
 
-![Dvě tramvaje stojí v opačných směrech u nástupišť zastávky a pod 3D pohledem je název plánu](../img/05-several-trains.png)
+![Dvě tramvaje stojí v opačných směrech u nástupišť zastávky a název plánu je ve stavovém řádku](../img/05-several-trains.png)
 
 1. Vypočtěte nebo importujte jízdy, pro každý směr jednu. Na dvoukolejné trati vypočtěte jízdu opačného
    směru na druhé koleji ([Výpočet jízd](#výpočet-jízd)).

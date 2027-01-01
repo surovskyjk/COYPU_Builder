@@ -236,7 +236,7 @@ It is part of the project: every change of it is one undo step, and it is saved 
 computes nothing. Each of its **services** is one of the project's runs, computed or imported, that starts
 at a time you give and may repeat.
 
-![Two trams stand at the platforms of a stop in opposite directions, with the plan named under the 3D view](../img/05-several-trains.png)
+![Two trams stand at the platforms of a stop in opposite directions, with the plan named in the status bar](../img/05-several-trains.png)
 
 1. Compute or import the runs, one for each direction. On a double track, compute the reverse run on the
    second track ([Computing runs](#computing-runs)).

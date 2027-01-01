@@ -5,8 +5,8 @@
 Karta **Jízdní řád** ve spodním panelu ukazuje spoje linek a výkony vozidel ve dvou tabulkách, uspořádaných
 jako tištěné jízdní řády dopravních podniků:
 
-- **linkový jízdní řád** (karta **Linkový**) má zastávky v řádcích a spoje ve sloupcích, vždy pro jeden směr;
-- **vozový jízdní řád** (karta **Vozový**) ukazuje, co dělá každé vozidlo celý den, od výjezdu z vozovny po
+- **linkový jízdní řád** (přepínač **Linkový**) má zastávky v řádcích a spoje ve sloupcích, vždy pro jeden směr;
+- **vozový jízdní řád** (přepínač **Vozový**) ukazuje, co dělá každé vozidlo celý den, od výjezdu z vozovny po
   návrat.
 
 Do tabulek se píše jako v tabulkovém procesoru. Spoje z libovolné části dne pak můžete pustit ve 3D pohledu
@@ -15,7 +15,8 @@ projektu a každá jeho změna je jeden krok historie.
 
 ![Vozový jízdní řád: první výkon se svými spoji, odjezdy, příjezdy a obraty, pod tabulkou souhrn dne](../img/39-timetables.png)
 
-Víc místa získáte volbou **Zobrazení ▾ ▸ Vlastní okno**. Stejný příkaz vrátí tabulku zpět do panelu.
+Vedle přepínače zvolíte linku, směr a dny, všechny ostatní příkazy jsou v nabídce **⋯** na konci řádku. Víc místa
+získáte tlačítkem **V okně** v řádku karet. Zavřením okna se tabulka vrátí do panelu.
 
 ## Příklad
 
@@ -38,14 +39,15 @@ obou směrech a vozidla pro ně.
    Volbu **Spoje jedou zpět přes stejné zastávky** nechte zapnutou a klikněte na **Přidat**.
 3. Klikněte na **Přidat spoje…**. Dialog nabídne odjezdy od 6:00 do 8:00 v intervalu 10 minut s čísly 1, 3, 5 a tak
    dále a vypíše 13 spojů, které vzniknou. Klikněte na **Přidat**.
-4. V tabulce stiskněte `Ctrl+A` a zvolte **Spoje ▾ ▸ Kopírovat do opačného směru…**. Při obratu 5 minut
+4. V tabulce stiskněte `Ctrl+A` a zvolte **⋯ ▸ Spoje ▸ Kopírovat do opačného směru…**. Při obratu 5 minut
    odjíždí spoj 2 ze zastávky Pod Lesem v 6:13:30, pět minut po příjezdu spoje 1.
 5. Spoj 7 má odjíždět o dvě minuty později: přejděte na jeho čas 6:30, napište `632` a stiskněte `Enter`.
    Ostatní časy spoje se posunou stejně.
-6. Otevřete kartu **Vozový** a klikněte na **Sestavit výkony…**. Ještě než se cokoli uloží, dialog oznámí,
+6. Přepněte na **Vozový** a klikněte na **Sestavit výkony…**. Ještě než se cokoli uloží, dialog oznámí,
    kolik vozidel je na daný den potřeba. Klikněte na **Sestavit výkony**.
 
-Řádek pod tabulkou ukazuje počet spojů, vozidel a výkonů, vozové hodiny a kilometry daného dne.
+Řádek pod tabulkou ukazuje počet spojů a vozidel a vozové hodiny daného dne. Když na něj ukážete, uvidíte i
+výkony a kilometry.
 
 ## Zápis do tabulky
 
@@ -65,7 +67,7 @@ obou směrech a vozidla pro ně.
   a den končí v 30:00. Spoji, který odjel ve 23:50, můžete u další zastávky napsat i `0:02`; zapíše se 24:02.
 - Znak `|` znamená, že spoj zastávkou projíždí. Prázdná buňka na konci znamená, že spoj končí před ní.
 - Vyberte oblast a napište `+5`: časy se posunou o pět minut. `-5` je posune zpět, `+30s` o půl minuty.
-- Chybná hodnota zůstane v buňce červeně a neuloží se. Důvod je pod tabulkou.
+- Chybná hodnota zůstane v buňce s červenou značkou a neuloží se. Důvod je pod tabulkou.
 - Kliknutím na písmeno nebo číslo na okraji vyberete celý sloupec nebo řádek. Příkazy nabídne pravé tlačítko
   myši.
 
@@ -73,7 +75,7 @@ V linkovém jízdním řádu jede spoj podle plánovaných časů linky ve sloup
 **pobyt s**, dokud nezapíšete jiné. Změníte-li u takového spoje čas první zastávky, posune se celý. Změna v
 jiné buňce platí jen pro její zastávku a spoj má od té chvíle vlastní časy. Časem zapsaným do šedých sloupců
 vpravo přidáte spoj, názvem v posledním řádku zastávku. Do řádku **Dny** patří značky typů dnů, například `P
-So`; mění se v příkazu **Typy dnů…** v nabídce s názvem jízdního řádu.
+So`; mění se v příkazu **⋯ ▸ Jízdní řád ▸ Typy dnů…**.
 
 Jízdní řád z tabulkového procesoru zkopírujte i s názvy zastávek v prvním sloupci a s čísly spojů v prvním řádku.
 Každý čas se pak vloží ke své zastávce a svému spoji, ať vkládáte kamkoli, a nové číslo přidá spoj. Na velikosti
@@ -86,24 +88,24 @@ jsou na konci tabulky. Do prvního řádku výkonu zapište, kdy vozidlo z vozov
 
 ## Časy z vypočítané jízdy
 
-**Linka ▾ ▸ Časy z jízdy…** převezme zastávky a plánované časy z vypočítané jízdy a zaokrouhlí je nahoru na
+**⋯ ▸ Linka ▸ Časy z jízdy…** převezme zastávky a plánované časy z vypočítané jízdy a zaokrouhlí je nahoru na
 zvolený krok, takže žádný spoj není plánován rychleji, než vozidlo dokáže jet. Převzít je může i nová linka:
 zvolte pro ni **Jízda tam**.
 
-**Jako vlaky…** vytvoří plán ze spojů, které odjíždějí v zadané části dne, například od 7:00 do 8:00, a otevře ho na
+**⋯ ▸ Jako vlaky…** vytvoří plán ze spojů, které odjíždějí v zadané části dne, například od 7:00 do 8:00, a otevře ho na
 kartě **Vlaky**. Zobrazit lze jen směr, který má jízdu. Vynechané spoje vypíše stavový řádek:
 zvlášť ty, které nemají jízdu, a ty, které jedou jen po části linky.
 
 ## Co najde kontrola
 
-**Nálezy** otevřou seznam vedle tabulky; kliknutím přejdete na buňku, která má v rohu malou značku. Kontrola
+Když kontrola něco najde, tlačítko **Nálezy** pod tabulkou otevře seznam vedle ní; kliknutím přejdete na buňku, která má v rohu malou značku. Kontrola
 najde časy, které jdou pozpátku, spoje rychlejší než jejich vypočítaná jízda, dva spoje se stejným číslem a
 spoje bez výkonu. Ve výkonu najde spoje, které se překrývají, spoj, který začíná jinde, než předchozí skončil,
 a obrat kratší než nejkratší povolený.
 
 ## Soubory
 
-**Exportovat…** a **Importovat…** jsou v nabídce s názvem jízdního řádu.
+**Exportovat…** a **Importovat…** jsou v nabídce **⋯ ▸ Jízdní řád**.
 
 - **Sešit (XLSX)** a **Tabulka (CSV)** obsahují obě tabulky tak, jak je vidíte. Můžete je upravit v tabulkovém
   procesoru a načíst zpět.

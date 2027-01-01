@@ -424,6 +424,12 @@ msgstr "%s ist installiert und aktiv."
 msgid "%s is installed, but it is not set as the active OpenXR software of this PC."
 msgstr "%s ist installiert, aber nicht als aktive OpenXR-Software dieses PCs eingestellt."
 
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after, or | where the trip does not stop."
+msgstr "%s ist keine Uhrzeit. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00, oder |, wo die Fahrt nicht hält."
+
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "%s ist keine Uhrzeit. Schreiben Sie 6:30, 6.30 oder 630, nach Mitternacht bis 30:00."
+
 msgid "%s is running, but without a headset."
 msgstr "%s läuft, aber ohne Headset."
 
@@ -6146,6 +6152,9 @@ msgstr "Auf Deutsch bleiben die Namen der Bibliothek, die Berichte, die Zeichnun
 msgid "In a station (from–to in km)"
 msgstr "Im Bahnhof (von–bis in km)"
 
+msgid "In a window"
+msgstr "Im Fenster"
+
 msgid "In front"
 msgstr "Davor"
 
@@ -6298,6 +6307,9 @@ msgstr "Meldungen"
 
 msgid "Issues (%s)"
 msgstr "Meldungen (%s)"
+
+msgid "Issues beside the table"
+msgstr "Meldungen neben der Tabelle"
 
 msgid "It cannot be shown until the file is found."
 msgstr "Sie lässt sich erst anzeigen, wenn die Datei gefunden ist."
@@ -7423,6 +7435,9 @@ msgstr "Mehr"
 
 msgid "More commands of the plan"
 msgstr "Weitere Befehle des Plans"
+
+msgid "More commands of the timetable"
+msgstr "Weitere Befehle des Fahrplans"
 
 msgid "More of this command"
 msgstr "Mehr zu diesem Befehl"
@@ -13286,6 +13301,9 @@ msgstr "Der Fahrplan hat noch keine Linie. Fügen Sie eine mit ihren Halten hinz
 msgid "The timetable has no line yet. Press [Back] and add one."
 msgstr "Der Fahrplan hat noch keine Strecke. Drücken Sie [Back] und fügen Sie eine hinzu."
 
+msgid "The timetable in a window of its own, with more room"
+msgstr "Der Fahrplan in einem eigenen Fenster mit mehr Platz"
+
 msgid "The timetable is open in its own window."
 msgstr "Der Fahrplan ist in einem eigenen Fenster geöffnet."
 
@@ -13687,12 +13705,6 @@ msgstr "Das ist keine Fahrzeit. Schreiben Sie Minuten: 2, 1,5 oder 1:30."
 
 msgid "This is no station: type km 13.306, or 13306 for metres."
 msgstr "Das ist keine Station: Geben Sie km 13,306 ein, oder 13306 für Meter."
-
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after, or | where the trip does not stop."
-msgstr "Das ist keine Uhrzeit. Schreiben Sie 630, 6:30 oder 6.30, bis 30:00 für die Nacht danach, oder |, wo die Fahrt nicht hält."
-
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after."
-msgstr "Das ist keine Uhrzeit. Schreiben Sie 630, 6:30 oder 6.30, bis 30:00 für die Nacht danach."
 
 msgid "This kind of rule is not available yet."
 msgstr "Diese Art von Regel ist noch nicht verfügbar."
@@ -16946,6 +16958,10 @@ msgid "Line"
 msgstr "Linie"
 
 msgctxt "timetable"
+msgid "Line %s"
+msgstr "Linie %s"
+
+msgctxt "timetable"
 msgid "Stop"
 msgstr "Halt"
 
@@ -16960,10 +16976,6 @@ msgstr "Fahrt"
 msgctxt "timetable"
 msgid "Trips"
 msgstr "Fahrten"
-
-msgctxt "timetable"
-msgid "View"
-msgstr "Ansicht"
 
 msgctxt "timetable tab"
 msgid "Line"

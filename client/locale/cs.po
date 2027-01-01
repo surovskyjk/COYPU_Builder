@@ -462,6 +462,12 @@ msgstr "%s: nainstalováno a aktivní."
 msgid "%s is installed, but it is not set as the active OpenXR software of this PC."
 msgstr "%s: nainstalováno, ale v tomto počítači není nastaveno jako aktivní software OpenXR."
 
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after, or | where the trip does not stop."
+msgstr "%s není čas. Zapište 6:30, 6.30 nebo 630, po půlnoci až do 30:00, nebo | tam, kde spoj nezastavuje."
+
+msgid "%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after."
+msgstr "%s není čas. Zapište 6:30, 6.30 nebo 630, po půlnoci až do 30:00."
+
 msgid "%s is running, but without a headset."
 msgstr "%s běží, ale bez brýlí."
 
@@ -6240,6 +6246,9 @@ msgstr "V němčině jsou názvy v knihovně, protokoly, výkresy a příručka 
 msgid "In a station (from–to in km)"
 msgstr "Ve stanici (od–do v km)"
 
+msgid "In a window"
+msgstr "V okně"
+
 msgid "In front"
 msgstr "Čelo"
 
@@ -6392,6 +6401,9 @@ msgstr "Nálezy"
 
 msgid "Issues (%s)"
 msgstr "Nálezy (%s)"
+
+msgid "Issues beside the table"
+msgstr "Nálezy vedle tabulky"
 
 msgid "It cannot be shown until the file is found."
 msgstr "Dokud se soubor nenajde, nelze jej zobrazit."
@@ -7520,6 +7532,9 @@ msgstr "Další"
 
 msgid "More commands of the plan"
 msgstr "Další příkazy plánu"
+
+msgid "More commands of the timetable"
+msgstr "Další příkazy jízdního řádu"
 
 msgid "More of this command"
 msgstr "Další možnosti příkazu"
@@ -13374,6 +13389,9 @@ msgstr "Jízdní řád zatím nemá žádnou linku. Přidejte ji i s jejími zas
 msgid "The timetable has no line yet. Press [Back] and add one."
 msgstr "Jízdní řád zatím nemá linku. Stiskněte [Back] a přidejte ji."
 
+msgid "The timetable in a window of its own, with more room"
+msgstr "Jízdní řád ve vlastním okně, kde má víc místa"
+
 msgid "The timetable is open in its own window."
 msgstr "Jízdní řád je otevřený ve vlastním okně."
 
@@ -13775,12 +13793,6 @@ msgstr "Toto není jízdní doba. Zapište minuty: 2, 1,5 nebo 1:30."
 
 msgid "This is no station: type km 13.306, or 13306 for metres."
 msgstr "Toto není staničení: napište km 13,306, nebo 13306 v metrech."
-
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after, or | where the trip does not stop."
-msgstr "Toto není čas. Zapište 630, 6:30 nebo 6.30, po půlnoci až do 30:00, nebo | tam, kde spoj nezastavuje."
-
-msgid "This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after."
-msgstr "Toto není čas. Zapište 630, 6:30 nebo 6.30, po půlnoci až do 30:00."
 
 msgid "This kind of rule is not available yet."
 msgstr "Pravidlo tohoto druhu zatím není k dispozici."
@@ -17025,6 +17037,10 @@ msgid "Line"
 msgstr "Linka"
 
 msgctxt "timetable"
+msgid "Line %s"
+msgstr "Linka %s"
+
+msgctxt "timetable"
 msgid "Stop"
 msgstr "Zastávka"
 
@@ -17039,10 +17055,6 @@ msgstr "Spoj"
 msgctxt "timetable"
 msgid "Trips"
 msgstr "Spoje"
-
-msgctxt "timetable"
-msgid "View"
-msgstr "Zobrazení"
 
 msgctxt "timetable tab"
 msgid "Line"

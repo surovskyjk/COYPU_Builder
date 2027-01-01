@@ -501,11 +501,7 @@ func _add_timetable() -> void:
 		tr("The dialog is closed. Press [New line…] to open it again."))
 	_registry.add_target("timetable.trips", func() -> Control:
 		return dialogs[TRIPS_DIALOG].get_ok_button() if dialogs[TRIPS_DIALOG].visible else panel.add_trips_button())
-	_registry.add_target("timetable.vehicle_tab", func() -> Variant:
-		var tabs := panel.tabs()
-		if not tabs.is_visible_in_tree():
-			return null
-		return Rect2(tabs.global_position + tabs.get_tab_rect(TimetablePanel.VEHICLE_TAB).position, tabs.get_tab_rect(TimetablePanel.VEHICLE_TAB).size))
+	_registry.add_target("timetable.vehicle_tab", func() -> Control: return panel.tab_button(TimetablePanel.VEHICLE_TAB))
 	_registry.add_condition("timetable.shown", func(_base: Variant) -> bool: return panel.is_visible_in_tree())
 	_registry.add_condition("timetable.made", func(_base: Variant) -> bool: return store.data != null, Callable(),
 		tr("There is no timetable yet. Press [Back] and make one."))

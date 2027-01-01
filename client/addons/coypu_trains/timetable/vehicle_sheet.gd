@@ -304,7 +304,7 @@ func problem(cell: Vector2i, typed: String) -> String:
 				return tr("A trip's number is a whole number, for example 105.")
 		DEPARTS, ARRIVES:
 			if is_nan(ClockText.parse(typed)) and not (kind == BLOCK_ROW and typed.is_empty()):
-				return tr("This is no time. Write 630, 6:30 or 6.30, up to 30:00 for the night after.")
+				return tr("%s is no time. Write 6:30, 6.30 or 630, up to 30:00 for the night after.") % typed
 		VEHICLE:
 			if not typed.is_empty() and VehicleNames.find(typed).is_empty():
 				return tr("The project has no vehicle of this name.")
