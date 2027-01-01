@@ -383,6 +383,125 @@ func test_a_part_changed_while_it_was_off_comes_on_cut() -> void:
 	assert_bool(_seen.overrides.get(drawn.get_instance(), RID()) in [RID(), drawn.material_override.get_rid()]).is_false()
 
 
+## A large scene is taken up over many frames: nothing of it shows until all has its cut, then what is on the table, a few shaders a frame.
+func test_a_spread_opening_shows_nothing_before_all_is_cut() -> void:
+	var drawn: Array[MeshInstance3D] = []
+	for index in 60:
+		drawn.append(_placed(Vector3(0.05 * index, 0.9, 0.0), StandardMaterial3D.new() if index % 2 == 0 else _shader_material()))
+	_cut.step_usec = 1
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	var frames := 0
+	var late: MeshInstance3D
+	while _cut.is_opening() and frames < 500:
+		_cut.update(0.01)
+		frames += 1
+		if frames == 5:
+			late = _placed(Vector3(0.1, 0.9, 0.0), StandardMaterial3D.new())
+			drawn.append(late)
+		for one in drawn:
+			if int(_seen.masks.get(one.get_instance(), 0)) != 0:
+				assert_object(_cut._given.get(one.get_instance_id())).append_failure_message("shown without its cut").is_not_null()
+				assert_array(_cut._uncut).append_failure_message("shown before all has its cut").is_empty()
+	assert_int(frames).is_between(10, 499)
+	for one in drawn:
+		var east := one.global_position.x
+		if east < 0.6 or east > 1.6:  # between them the circle round the box still reaches the table
+			assert_bool(int(_seen.masks[one.get_instance()]) != 0).append_failure_message(str(east)).is_equal(east < 0.6)
+		assert_bool(_seen.overrides.get(one.get_instance(), RID()) == RID() and _seen.surfaces.get([one.get_instance(), 0], RID()) == RID()).is_false()
+
+
+## Parts that keep coming, as tiles do while they load, do not hold the opening for ever.
+func test_the_opening_ends_though_parts_keep_coming() -> void:
+	for index in 60:
+		_placed(Vector3(0.0, 0.9, 0.0), _shader_material())
+	_cut.step_usec = 1
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	var frames := 0
+	while _cut.is_opening() and frames < 500:
+		if _cut._shown_in > 0:
+			_placed(Vector3(0.1, 0.9, 0.0), _shader_material())
+		_cut.update(0.01)
+		frames += 1
+	assert_int(frames).is_between(XrTableCut.SHOW_MOST, 499)
+	assert_int(_cut.hidden_count()).is_equal(0)
+	assert_bool(_seen.masks.values().has(0)).append_failure_message("all that came shows").is_false()
+
+
+## A node that leaves the scene while it waits to be measured, as a tile does that a finer one replaces, is passed over; back again, it is
+## measured and cut like the rest.
+func test_a_node_may_leave_the_scene_while_the_table_opens() -> void:
+	var owner := _placed(Vector3(0.0, 0.9, 0.0), _shader_material()).get_parent() as Node3D
+	_cut.step_usec = 1
+	_cut.begin(_world, [_world] as Array[Node3D], null)
+	await assert_error(func() -> void:
+		_cut._take_up(1)
+		while _cut._unsized.is_empty():
+			_cut._take_up(1)
+		_world.remove_child(owner)
+		while _cut.is_opening():
+			_cut.update(0.01)).is_success()
+	_world.add_child(owner)
+	for frame in 3:
+		_cut.update(0.01)
+	assert_int(_cut.hidden_count()).is_equal(0)
+	Origin.place(owner, PackedFloat64Array([50.0, 0.9, 0.0]))
+	for frame in XrTableCut.STILL_FRAMES:
+		_cut.update(0.01)
+	assert_int(_cut.hidden_count()).append_failure_message("it has a size, so it is hidden off the table").is_equal(1)
+
+
+## Left before it has opened, the table gives all back, at any frame.
+func test_an_end_in_the_middle_of_the_opening_gives_all_back() -> void:
+	var drawn: Array[MeshInstance3D] = []
+	for index in 40:
+		drawn.append(_placed(Vector3(0.05 * index, 0.9, 0.0), _shader_material()))
+	var label := Label3D.new()
+	drawn[0].add_child(label)
+	_cut.step_usec = 1
+	for frames: int in [1, 4, 9, 14, 17, 18, 19, 20, 25]:
+		_cut.begin(_world, [_world] as Array[Node3D], null)
+		for frame in frames:
+			_cut.update(0.01)
+		_cut.end()
+		assert_bool(_cut.is_opening()).is_false()
+		for one: GeometryInstance3D in drawn + [label]:
+			assert_int(int(_seen.masks.get(one.get_instance(), 1))).append_failure_message("after %d frames" % frames).is_not_equal(0)
+		for one in drawn:
+			assert_bool(_seen.overrides.get(one.get_instance(), RID()) == RID() and _seen.surfaces.get([one.get_instance(), 0], RID()) == RID()).is_true()
+
+
+## The shaders are made before the table opens, one at a time with a rest between, for the world and the layers beside it, not for the rig.
+func test_the_warmup_makes_the_shaders_ahead() -> void:
+	var skip := Node3D.new()
+	_world.add_child(skip)
+	var none := MeshInstance3D.new()
+	none.mesh = BoxMesh.new()
+	none.material_override = _shader_material()
+	skip.add_child(none)
+	var materials: Array[ShaderMaterial] = []
+	for index in 3:
+		var material := _shader_material()
+		var shader := Shader.new()
+		shader.code = material.shader.code + "\n// %d\n" % index
+		material.shader = shader
+		materials.append(material)
+		_placed(Vector3(float(index), 0.0, 0.0), material)
+	var made := func() -> int: return materials.filter(func(one: ShaderMaterial) -> bool: return XrTableCutShaders._variants.has(one.shader.get_instance_id())).size()
+	var warmup := XrTableCutWarmup.new()
+	var last := 0
+	var last_at := -XrTableCutWarmup.SHADER_REST
+	for frame in 200:
+		warmup.step(_world, skip)
+		var now: int = made.call()
+		if now != last:
+			assert_int(now).is_equal(last + 1)
+			assert_int(frame - last_at).is_greater_equal(XrTableCutWarmup.SHADER_REST)
+			last = now
+			last_at = frame
+	assert_int(last).is_equal(3)
+	assert_bool(XrTableCutShaders._variants.has((none.material_override as ShaderMaterial).shader.get_instance_id())).is_false()
+
+
 ## An owner that sets the material it had set before puts it in the twin's place in the renderer, which shows nowhere on the node: after
 ## a change of the look or the layers all is given again. A mesh built again in place is given its twins in the next frame.
 func test_what_owners_set_again_is_cut_again() -> void:

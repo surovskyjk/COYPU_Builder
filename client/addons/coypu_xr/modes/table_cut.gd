@@ -12,6 +12,11 @@ extends RefCounted
 ## mask in the renderer, which takes its shadow away too. Only what belongs to the instances under the world node is told to the renderer:
 ## a material or a mesh may be drawn elsewhere too, in a thumbnail or a preview, so neither is ever changed there. The renderer keeps no
 ## material for a surface of a [MultiMesh]'s instance, so one with several surfaces draws a copy of its mesh meanwhile.
+##
+## Taking up a whole scene is long, so with [member step_usec] it is spread over frames ([method is_opening]). Nothing under the roots is
+## drawn from the moment it is found until all of it has its cut; then the parts on the table show, those with a shader not drawn before a
+## few a frame, since the renderer compiles for it. Whoever begins the cut covers the view meanwhile.
+##
 ## The nodes' own properties, their visibility among them, are never written: whoever owns them may change them meanwhile, and [method end]
 ## gives back exactly what they say. A text ([Label3D]) cannot be cut: it shows whole while its anchor is on the table.
 
@@ -24,6 +29,15 @@ const SWEEP_USEC := 200
 const WATCH_MOST := 128
 ## A part that moved by itself is looked at each frame until it has stood still for this many.
 const STILL_FRAMES := 300
+## Each frame of the opening takes up at least so many nodes, unless it has taken this many times its share of time.
+const OPEN_LEAST := 8
+const OPEN_OVER := 3
+## All that is taken up waits so many frames for the renderer's threads, which prepare its pipelines, before it shows.
+const OPEN_WAIT := 3
+## In a frame of the opening come parts with no more than so many shaders that were not drawn before.
+const FRESH_MOST := 2
+## The opening ends after so many of those frames, though more parts may still be coming.
+const SHOW_MOST := 30
 ## Parts that stand close together are judged together, by the square of this many metres they stand in, or of so many of their own sizes.
 const CELL_M := 256.0
 const CELL_SIZES := 4.0
@@ -39,6 +53,7 @@ class Part:
 	var node: Node3D
 	var loose := false  # its bounds are not known to hold: never hidden
 	var drawn: Array[GeometryInstance3D] = []
+	var ids := {}  # their instance ids
 	var overrides: Array[Material] = []  # each drawn node's own material as it was last seen
 	var sources: Array[Resource] = []  # what it draws: its mesh, or its multimesh
 	var meshes: Array[Mesh] = []  # and the mesh of that
@@ -49,6 +64,7 @@ class Part:
 	var index := 0  # in the order of the parts
 	var block: Block
 	var hidden := false
+	var unsized := false  # it waits to be measured
 	var still := 0  # frames since it moved by itself
 
 
@@ -64,6 +80,9 @@ class Block:
 	var state := MIXED
 
 
+## How long a frame of the opening may take, in microseconds; 0 takes the whole scene up in one.
+var step_usec := 0
+
 var _renderer: Object  # the rendering server; a test puts a recorder before it
 var _active := false
 var _world: Node3D
@@ -71,6 +90,15 @@ var _skip: Node
 var _roots: Array[Node3D] = []
 var _parts := {}  # node's instance id -> Part
 var _coming: Array[Node] = []
+var _opening := false
+var _spread := false  # the opening did not fit in its first frame
+var _walk: Array = []  # the nodes whose children are still to be looked at
+var _unsized: Array[Part] = []  # the parts to be measured
+var _uncut: Array = []  # the drawn nodes without their cut
+var _wait := 0
+var _shown_in := 0  # frames of the opening in which parts showed
+var _waiting := {}  # the index of each part on the table that is not drawn yet, while opening -> it
+var _drawn_shaders := {}  # the instance ids of the shaders that were drawn, kept from one opening to the next
 var _tree: SceneTree
 var _middle := Vector3.ZERO
 var _way := Vector2.RIGHT
@@ -114,6 +142,11 @@ func is_active() -> bool:
 	return _active
 
 
+## Whether the scene is still being taken up: nothing of it, or a part of it, shows.
+func is_opening() -> bool:
+	return _opening
+
+
 func hidden_count() -> int:
 	return _hidden.size()
 
@@ -134,6 +167,7 @@ func counts() -> Dictionary:
 func begin(world: Node3D, roots: Array[Node3D], skip: Node) -> void:
 	end()
 	_active = true
+	_opening = true
 	_world = world
 	_skip = skip
 	_tree = world.get_tree() if world.is_inside_tree() else null
@@ -151,7 +185,9 @@ func add_root(root: Node3D) -> void:
 	if not _active or _roots.has(root):
 		return
 	_roots.append(root)
-	_gather(root)
+	_walk.append(root)
+	if not _opening:
+		_take_up(0)
 
 
 ## Shows everything again, with its own materials.
@@ -163,7 +199,7 @@ func end() -> void:
 		_tree.node_added.disconnect(_on_node_added)
 	for heard: Signal in [EventBus.view_changed, EventBus.layers_changed, EventBus.source_boundaries_changed]:
 		heard.disconnect(_on_drawn_anew)
-	for part: Part in _hidden.values():
+	for part: Part in _hidden.values() + _waiting.values():
 		for drawn: Variant in part.drawn:
 			if is_instance_valid(drawn):
 				_mask(drawn, true)
@@ -184,8 +220,12 @@ func end() -> void:
 		if mesh != null and mesh.changed.is_connected(heard[1]):
 			mesh.changed.disconnect(heard[1])
 	_clear_order()
-	for kept: Variant in [_dark, _given, _twins, _copies, _many, _heard, _rebuilt, _parts, _coming, _roots, _movers, _came_on, _last]:
+	for kept: Variant in [_dark, _given, _twins, _copies, _many, _heard, _rebuilt, _parts, _coming, _walk, _unsized, _uncut, _waiting, _roots, _movers, _came_on, _last]:
 		kept.clear()
+	_opening = false
+	_spread = false
+	_wait = 0
+	_shown_in = 0
 	_anew = false
 	_renew = 0
 	_world = null
@@ -259,6 +299,8 @@ func update(delta: float) -> void:
 		for part: Part in _parts.values():
 			_locate(part)
 		_take_values()  # and the patterns are laid anew
+	if _opening and not _open_on():
+		return
 	var watch_all := _anew
 	if _anew:
 		_anew = false
@@ -277,12 +319,7 @@ func update(delta: float) -> void:
 		else:
 			part.still = 0
 			_locate(part)
-	var to_room := _world.transform
-	var state := [to_room, _middle, _way, _half, _radius]
-	if _dirty or state != _last:
-		_last = state
-		_dirty = false
-		_sort_out(to_room)
+	_sort_out_if_moved()
 	for part in _came_on:  # nobody watched them while they were off
 		if is_instance_valid(part.node):
 			_watch(part)
@@ -295,6 +332,78 @@ func update(delta: float) -> void:
 	for index: int in _with_texts:
 		if _showing.has(index):
 			_watch_texts(_showing[index])
+
+
+## A frame's share of the opening. Returns whether it has ended.
+func _open_on() -> bool:
+	if not _take_up(step_usec if _shown_in == 0 else 0):
+		_spread = true
+		_wait = OPEN_WAIT
+		return false
+	if _wait > 0:
+		_wait -= 1
+		return false
+	_sort_out_if_moved()
+	if not _waiting.is_empty():
+		_shown_in += 1
+		_show_waiting(_spread and _shown_in <= SHOW_MOST)
+		if not _waiting.is_empty() or _spread and _shown_in <= SHOW_MOST:
+			return false  # the last ones are drawn before the end is told
+	_opening = false
+	return true
+
+
+## Takes up what was found: its parts, their sizes and their cut. With `usec` above 0 it stops after about that long; returns whether
+## nothing is left.
+func _take_up(usec: int) -> bool:
+	var from := Time.get_ticks_usec()
+	var done := 0
+	while not (_walk.is_empty() and _unsized.is_empty() and _uncut.is_empty()):
+		if usec > 0:
+			var spent := Time.get_ticks_usec() - from
+			if spent > usec * OPEN_OVER or spent > usec and done >= OPEN_LEAST:
+				return false
+		done += 1
+		if not _walk.is_empty():
+			_look_under(_walk.pop_back())
+		elif not _unsized.is_empty():
+			var part: Part = _unsized.pop_back()
+			part.unsized = false
+			if is_instance_valid(part.node):
+				_measure(part)
+		else:
+			var drawn: Variant = _uncut.pop_back()
+			if is_instance_valid(drawn):
+				_cut(drawn)
+	return true
+
+
+## Shows the parts that wait on the table; when `few`, of those with shaders that were never drawn only a few.
+func _show_waiting(few: bool) -> void:
+	var fresh := 0
+	for index: int in _waiting.keys():
+		var part: Part = _waiting[index]
+		var unseen := {}
+		for drawn: Variant in part.drawn:
+			if is_instance_valid(drawn):
+				for twin: Variant in (_given.get(drawn.get_instance_id(), {}) as Dictionary).values():
+					if twin is ShaderMaterial and twin.shader != null and not _drawn_shaders.has(twin.shader.get_instance_id()):
+						unseen[twin.shader.get_instance_id()] = true
+		if few and fresh > 0 and fresh + unseen.size() > FRESH_MOST:
+			continue
+		fresh += unseen.size()
+		_drawn_shaders.merge(unseen)
+		_waiting.erase(index)
+		_draw(part, true)
+
+
+func _sort_out_if_moved() -> void:
+	var to_room := _world.transform
+	var state := [to_room, _middle, _way, _half, _radius]
+	if _dirty or state != _last:
+		_last = state
+		_dirty = false
+		_sort_out(to_room)
 
 
 ## Finds the parts that lie off the table now. It runs in every frame in which the model moves, so it asks the blocks first, and only the
@@ -347,7 +456,11 @@ func _set_off(index: int, off: bool) -> void:
 		return
 	_offs[index] = 1 if off else 0
 	var part: Part = _order[index]
-	_draw(part, not off)
+	if _opening and not off:
+		_waiting[index] = part
+	else:
+		_waiting.erase(index)
+		_draw(part, not off)
 	if off:
 		_hidden[index] = part
 		_showing.erase(index)
@@ -467,6 +580,8 @@ func _take_coming() -> void:
 	for node: Variant in taken:
 		if is_instance_valid(node) and (node as Node).is_inside_tree() and _is_ours(node):
 			_take(node)
+	if not _opening:
+		_take_up(0)
 
 
 func _is_ours(node: Node) -> bool:
@@ -475,16 +590,19 @@ func _is_ours(node: Node) -> bool:
 	return _roots.any(func(root: Variant) -> bool: return is_instance_valid(root) and (root as Node).is_ancestor_of(node))
 
 
-func _gather(node: Node) -> void:
-	for child in node.get_children():
+func _look_under(node: Variant) -> void:
+	if not is_instance_valid(node):
+		return
+	for child: Node in node.get_children():
 		if child == _skip:
 			continue
 		if child is GeometryInstance3D:
 			_take(child)
-		_gather(child)
+		if child.get_child_count() > 0:
+			_walk.append(child)
 
 
-## Puts the drawn node `drawn` in its part, and cuts it.
+## Puts the drawn node `drawn` in its part, to be measured and cut.
 func _take(drawn: GeometryInstance3D) -> void:
 	var owner: Node3D = null
 	var above: Node = drawn
@@ -498,6 +616,7 @@ func _take(drawn: GeometryInstance3D) -> void:
 		var made := Part.new()
 		made.node = holder
 		made.loose = owner == null
+		made.hidden = _opening
 		_parts[id] = made
 		_enlist(made)
 	var part: Part = _parts[id]
@@ -507,7 +626,8 @@ func _take(drawn: GeometryInstance3D) -> void:
 			_with_texts[part.index] = true
 			_show_label(drawn, not part.hidden)
 		return
-	if not part.drawn.has(drawn):
+	if not part.ids.has(drawn.get_instance_id()):
+		part.ids[drawn.get_instance_id()] = true
 		part.drawn.append(drawn)
 		part.overrides.append(drawn.material_override)
 		part.sources.append(source_of(drawn))
@@ -515,13 +635,15 @@ func _take(drawn: GeometryInstance3D) -> void:
 		_hear(mesh_of(drawn))
 	if part.hidden:
 		_mask(drawn, false)
-	_measure(part)
-	_cut(drawn)
+	if not part.unsized:
+		part.unsized = true
+		_unsized.append(part)
+	_uncut.append(drawn)
 
 
 ## The circle, in plan and in the part's own frame, round all it draws. It has no size while something it draws has no mesh yet.
 func _measure(part: Part) -> void:
-	if part.loose:
+	if part.loose or not part.node.is_inside_tree():  # it is taken up again when it comes back
 		return
 	var box := AABB()
 	var first := true
