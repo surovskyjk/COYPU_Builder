@@ -1024,7 +1024,12 @@ func _rebuild() -> void:
 	if scroll != null:
 		scroll.value = scroll_at
 	if _pointer_at != Vector2.INF:
-		(func() -> void: _hover(_tree.get_item_at_position(_pointer_at) if _pointer_at != Vector2.INF else null)).call_deferred()
+		_hover_at_pointer.call_deferred()
+
+
+## A method, not a lambda: the engine drops its deferred call when the panel is freed before it.
+func _hover_at_pointer() -> void:
+	_hover(_tree.get_item_at_position(_pointer_at) if _pointer_at != Vector2.INF else null)
 
 
 ## The tree's vertical scroll bar. Godot keeps it as an internal child and exposes no accessor, so the rebuild reads and sets
