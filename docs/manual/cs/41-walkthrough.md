@@ -149,7 +149,7 @@ Spočítáte jízdu tramvaje, podíváte se na ni a sestavíte malý jízdní ř
 7. **Doplňte spoje.** Stiskněte **Přidat spoje**. Aplikace nabídne spoj každých deset minut od 6:00 do 8:00.
    Stiskněte **Přidat** a tabulka se vyplní.
 8. **Přejděte k vozidlům.** První tabulka má v řádcích zastávky a ve sloupcích spoje. Druhá říká, které
-   vozidlo jede který spoj. Otevřete kartu **Vozový**.
+   vozidlo jede který spoj. Přepněte na **Vozový**.
 
 ![Lekce 5: karta kroku „Přejděte k vozidlům“ vedle prvku, kterého se týká](../img/41-trains-and-timetables.png)
 

@@ -148,7 +148,7 @@ Compute the run of a tram, watch it, and make a small timetable with a line and 
 7. **Fill in the trips.** Press **Add trips**. The app offers a trip every ten minutes from 6:00 to 8:00.
    Press **Add**, and the table fills.
 8. **Turn to the vehicles.** The first table has the stops in rows and the trips in columns. The second one
-   says which vehicle takes which trip. Open the tab **Vehicle**.
+   says which vehicle takes which trip. Switch to **Vehicle**.
 
 ![Lesson 5: the card of the step “Turn to the vehicles” beside its control](../img/41-trains-and-timetables.png)
 
