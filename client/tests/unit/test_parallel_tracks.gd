@@ -650,6 +650,28 @@ func test_editing_the_spacing_sends_the_whole_rule_with_the_new_spacing() -> voi
 	assert_dict(_sent_rule()).is_equal(expected)
 
 
+## A change of the track that arrives while its spacing is typed (F611): the typing goes on, in the same field.
+func test_a_change_of_the_track_does_not_take_away_what_is_typed() -> void:
+	var section := _section()
+	section.field("d").grab_focus()
+	section.field("d").edit()
+	section.field("d").text = "4.2"
+	section.field("d").text_changed.emit("4.2")
+	section.field("d").caret_column = 3
+	section.show_track(_derived_session(), _REF_NAME)
+	var field := section.field("d")
+	assert_bool(field.is_editing()).is_true()
+	assert_str(field.text).is_equal("4.2")
+	assert_int(field.caret_column).is_equal(3)
+	assert_float(field.value()).is_equal(4.2)
+	section.field("cant/1").grab_focus()
+	section.field("cant/1").edit()
+	var session := _derived_session()
+	session.spacing_rule()["cant"] = [{"pi_index": 1, "cant_mm": 60.0}]
+	section.show_track(session, _REF_NAME)
+	assert_str(section.field("cant/1").text).is_equal(Fmt.number(60.0, 1))
+
+
 func test_an_untouched_field_sends_nothing() -> void:
 	var section := _section()
 	await section._commit("d")

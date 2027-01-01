@@ -86,9 +86,9 @@ repozitář však žádný spouštěcí skript pro Linux nedodává.
 2. Počkejte na okno. Skript nejprve spustí backend, který nemá vlastní okno (vypíše
    `Starting backend on ws://127.0.0.1:8765, without a window` a cestu k souboru protokolu backendu), počká,
    až bude backend připraven (nejvýše 60 sekund), a pak otevře okno COYPU Builder.
-3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Backend: připraven**, je
+3. Podívejte se na levý konec stavového řádku v dolní části okna. Jakmile je v něm **Připraveno**, je
    aplikace připravena k použití. Panel **Vrstvy** (Layers) zobrazuje nápovědu *Zatím není co ukázat. Otevřete
-   jízdu COYPU, nebo importujte terén a snímky ze skupiny Import.*
+   jízdu COYPU, nebo importujte terén a snímky tlačítkem Importovat… na kartě Projekt.*
 4. Pokračujte [Rychlým startem](02-quick-start.md).
 
 Když zavřete okno COYPU Builder, skript zastaví backend, který spustil, a znovu vypíše cestu k jeho
@@ -143,7 +143,7 @@ Do složky `<checkout>` se nic nezapisuje kromě dvou složek, které vytvoří 
 
 | Co | Windows | Linux |
 |---|---|---|
-| Nastavení klienta (styl rozhraní, vykreslování, meze diagnostiky, seznam naposledy otevřených souborů) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| Nastavení klienta (vzhled, vykreslování, meze diagnostiky, seznam naposledy otevřených souborů) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
 | Seznam naposledy otevřených projektů pro jiné programy, například COYPU Launcher | `%LOCALAPPDATA%\COYPU Builder\recent-projects.json` | `$XDG_DATA_HOME/coypu-builder/recent-projects.json`, výchozí `~/.local/share/coypu-builder/recent-projects.json` |
 | Konfigurace backendu (nepovinná, pouze ke čtení; uvádí povolené zásuvné moduly pro čtení souborů) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, výchozí `~/.config/coypu-builder/config.toml` |
 | Záznam o běžícím backendu (port, proces, token relace) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, jinak `~/.cache/coypu-builder/runtime/` |

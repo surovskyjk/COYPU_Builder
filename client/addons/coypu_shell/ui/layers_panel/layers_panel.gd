@@ -26,8 +26,13 @@ signal changes_requested(source_id: String)
 signal hidden_objects_requested(source_id: String)
 ## Emitted when an alignment row is activated: Enter on it, or a double-click (T-162). The shell flies the camera to the alignment's start.
 signal fly_to_requested(alignment_id: String)
+## A press on the sign of a row the checks found something about (T-349): the shell opens the list of issues of that object.
+signal findings_requested(object_id: String)
 
 const EYE_BUTTON_ID := 0
+const FINDINGS_BUTTON_ID := 1
+const REASON_BUTTON_ID := 2
+const FOLD_BUTTON_ID := 3
 const ROW_LAYER := &"layer"
 const ROW_ALIGNMENT := &"alignment"
 const ROW_SOURCE := &"source"
@@ -38,13 +43,17 @@ const ROW_BASEMAP_LAYER := &"basemap_layer"
 ## The group ids, top to bottom. A group whose layer is not defined has no row. A group's id is also the kind of the sources it lists.
 ## The context kinds (T-155): their layers are defined by the context field, and their group has a row when the project holds a source
 ## of that kind.
-const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh", "labels", "cables", "drainage"]
+const GROUP_ORDER: Array[String] = ["track", "road", "junctions", "structures", "objects", "corridor", "terrain", "imagery", "basemap", "buildings", "vegetation", "water", "models", "pointcloud", "reality_mesh", "labels", "cables", "drainage"]
 ## The placed junctions (T-188): the Junctions addon defines the group's layer and hands the panel one row per junction
 ## ([method set_junction_rows]). A flagged junction's row has the warning icon, and its tooltip gives the reason.
 const JUNCTIONS_GROUP := "junctions"
 ## The trolleybus and road alignments (T-265): the main scene defines the group's layer; their rows are under it, the rail ones under Track.
 const ROAD_GROUP := "road"
 const ROW_JUNCTION := &"junction"
+## The structures, platforms and crossings (T-349): rows from the Labels addon ([method set_place_rows]), each with the layer it is drawn on.
+## The group's eye covers the layers of its rows; those of placed objects are under the Objects group's layer too.
+const STRUCTURES_GROUP := "structures"
+const ROW_PLACE := &"place"
 ## A place label that the view cannot show, since its design was deleted (F407).
 const ROW_LABEL := &"place_label"
 const ICON_WARNING := "junction_warning"
@@ -83,7 +92,7 @@ static func context_titles() -> Dictionary:
 static func layer_title(layer_id: String, name: String) -> String:
 	match layer_id:
 		"track":
-			return TranslationServer.translate("Track")
+			return TranslationServer.translate("Tracks", "layer group")
 		ROAD_GROUP:
 			return TranslationServer.translate("Road")
 		CABLES_GROUP:
@@ -103,9 +112,11 @@ static func layer_title(layer_id: String, name: String) -> String:
 		"models":
 			return TranslationServer.translate("Models")
 		OBJECTS_GROUP:
-			return TranslationServer.translate("Objects")
+			return TranslationServer.translate("Objects", "layer group")
 		JUNCTIONS_GROUP:
-			return TranslationServer.translate("Junctions")
+			return TranslationServer.translate("Junctions", "layer group")
+		STRUCTURES_GROUP:
+			return TranslationServer.translate("Structures", "layer group")
 		CORRIDOR_GROUP:
 			return TranslationServer.translate("Corridor")
 		LABELS_GROUP:
@@ -128,6 +139,7 @@ static func label_category_titles() -> Dictionary:
 	return {
 		"design": TranslationServer.translate("Track names"),
 		"km": TranslationServer.translate("Kilometres"),
+		"train": TranslationServer.translate("Train", "place labels"),
 		"place": TranslationServer.translate("Places"),
 		"station": TranslationServer.translate("Stations", "place labels"),
 		"stop": TranslationServer.translate("Stops and platforms"),
@@ -197,6 +209,11 @@ static func hidden_tooltips() -> Dictionary:
 const GROUP_FONT_TOKEN := &"group"
 const ICON_OPEN := "eye_open"
 const ICON_CLOSED := "eye_closed"
+const ICON_FOLDED := "fold_closed"
+const ICON_UNFOLDED := "fold_open"
+## In a tree lower than this the groups of [constant FOLDED_WHEN_LOW] start folded (T-349).
+const FOLD_BELOW_PX := 560.0
+const FOLDED_WHEN_LOW: Array[String] = ["terrain", "imagery", "labels"]
 const TREE_MIN_HEIGHT_PX := 120.0
 const SEPARATION_PX := 6
 const OPACITY_STEP_PERCENT := 5.0
@@ -210,15 +227,11 @@ const OPAQUE_PERCENT := 100.0
 ## The longest a shown change waits for the terrain field to list the new revision (T-142). A test shortens it.
 const PENDING_TIMEOUT_S := 120.0
 ## The colours when the theme has no `LayersPanel` token, so the rows read the same without a theme.
-const FALLBACK_COLOURS := {
-	&"dimmed": Color(0.3098, 0.3608, 0.4, 1.0),
-	&"warning": Color(0.7059, 0.1373, 0.0941, 1.0),
-	&"swatch_outline": Color(0.3098, 0.3608, 0.4, 1.0),
-}
+static var FALLBACK_COLOURS := {&"dimmed": CoypuLook.light(&"ink_soft"), &"warning": CoypuLook.light(&"warning"), &"swatch_outline": CoypuLook.light(&"line_strong")}
 ## A DXF colour swatch: a square of this many pixels, with a one-pixel border in the theme's outline colour (T-183 round 2).
 const SWATCH_PX := 12
 
-var _hint: Label
+var _hint: StateNote
 var _tree: Tree
 ## True while the panel moves the tree's selection itself (T-162), so the tree's item_selected is not taken for the user's choice.
 var _syncing_selection := false
@@ -227,6 +240,14 @@ var _syncing_selection := false
 var _chosen_row := {}
 ## The group rows the user folded, by group id (T-162): a rebuild draws each group folded or unfolded as it was left.
 var _collapsed := {}
+## Test seam: the height below which groups start folded.
+var fold_below_px := FOLD_BELOW_PX
+var _low := false
+## The row under the pointer and the selected one: their eyes and chevrons are drawn (T-349).
+var _hovered: TreeItem
+var _pointer_at := Vector2.INF
+var _place_rows: Array[Dictionary] = []
+var _findings := {}  # object id -> sentence
 ## True when the last press on the tree was a click, not a key (T-162): the next item_selected is then the pointer's choice.
 var _pointer_choice := false
 var _opacity_slider: HSlider
@@ -276,11 +297,8 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override(&"separation", SEPARATION_PX)
 
-	_hint = Label.new()
+	_hint = StateNote.new(StateNote.EMPTY, tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab."))
 	_hint.name = "Hint"
-	_hint.theme_type_variation = &"HintLabel"
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.text = tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery from the Import group.")
 	add_child(_hint)
 
 	_tree = Tree.new()
@@ -303,6 +321,16 @@ func _ready() -> void:
 	_tree.item_selected.connect(_on_item_keyboard_selected)
 	_tree.item_activated.connect(_on_item_activated)
 	_tree.gui_input.connect(_on_tree_key_input)
+	_tree.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion:
+			_pointer_at = (event as InputEventMouseMotion).position
+			_hover(_tree.get_item_at_position(_pointer_at)))
+	_tree.mouse_exited.connect(func() -> void:
+		_pointer_at = Vector2.INF
+		_hover(null))
+	_tree.resized.connect(func() -> void:
+		if _is_low() != _low:
+			_queue_rebuild())
 	add_child(_tree)
 	# The tree's scroll bars are internal children and take no focus of their own (F63): only the tree is in the Tab order.
 	for child: Node in _tree.get_children(true):
@@ -510,7 +538,7 @@ func add_controls(controls: Control) -> void:
 	move_child(controls, _tree.get_index() + 1)
 
 
-func hint_label() -> Label:
+func hint_label() -> StateNote:
 	return _hint
 
 
@@ -575,11 +603,49 @@ func press_eye(item: TreeItem) -> void:
 	match meta.get("kind", &""):
 		ROW_LAYER:
 			var layers := Session.layers()
+			if row_id == STRUCTURES_GROUP:
+				var on := not _structures_shown()
+				for place_row: Dictionary in _place_rows:
+					var layer_id := String(place_row.get("layer", ""))
+					layers.set_visible(layer_id, on)
+					if on and layer_id.begins_with(OBJECT_KIND_PREFIX):
+						layers.set_visible(OBJECTS_GROUP, true)
+				return
 			layers.set_visible(row_id, not layers.is_visible(row_id))
 		ROW_SOURCE:
 			await _toggle_source(row_id)
 		ROW_BASEMAP_LAYER:
 			await _toggle_basemap_layer(row_id, String(meta.get("layer", "")))
+
+
+## The rows that stand for one thing, for the command field (T-352): `{name, where, kind, id}`, with the group as the place.
+func findable() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var root := _tree.get_root()
+	for group: TreeItem in root.get_children() if root != null else []:
+		_collect(group, group.get_text(0), out)
+	return out
+
+
+func _collect(item: TreeItem, group: String, out: Array[Dictionary]) -> void:
+	for child in item.get_children():
+		var meta := _meta(child)
+		if [ROW_ALIGNMENT, ROW_SOURCE, ROW_JUNCTION, ROW_LABEL, ROW_PLACE].has(meta.get("kind", &"")):
+			out.append({"name": child.get_text(0), "where": group, "kind": meta["kind"], "id": String(meta.get("id", ""))})
+		_collect(child, group, out)
+
+
+## Selects the row of `id` as a click does, unfolds its group and brings it into sight.
+func choose(row_kind: StringName, id: String) -> void:
+	var item := row(row_kind, id)
+	if item == null:
+		return
+	var outer := item.get_parent()
+	while outer != null:
+		outer.collapsed = false
+		outer = outer.get_parent()
+	select_row(item)
+	_tree.scroll_to_item(item, true)
 
 
 ## What a left click on a row does: an alignment or a source becomes the selection, and a group clears it.
@@ -595,6 +661,8 @@ func select_row(item: TreeItem) -> void:
 			Session.selection().select(SelectionState.KIND_JUNCTION, row_id)
 		ROW_LABEL:
 			Session.selection().select(SelectionState.KIND_LABEL, row_id)
+		ROW_PLACE:
+			Session.selection().select(meta["select"], row_id)
 		_:
 			Session.selection().clear()
 
@@ -807,8 +875,15 @@ func _eye_blocked(kind: String) -> bool:
 
 
 func _on_button_clicked(item: TreeItem, _column: int, button_id: int, mouse_button_index: int) -> void:
-	if button_id == EYE_BUTTON_ID and mouse_button_index == MOUSE_BUTTON_LEFT:
-		press_eye(item)
+	if mouse_button_index != MOUSE_BUTTON_LEFT:
+		return
+	match button_id:
+		EYE_BUTTON_ID:
+			press_eye(item)
+		FINDINGS_BUTTON_ID:
+			findings_requested.emit(String(_meta(item).get("id", "")))
+		FOLD_BUTTON_ID:
+			_set_collapsed(item, not item.collapsed)
 
 
 ## A left click selects the row (a group clears); a right click selects it too, then a source row opens the context menu. The highlight
@@ -860,6 +935,7 @@ func highlight_entry() -> void:
 	_syncing_selection = true
 	_tree.set_selected(first, 0)
 	_syncing_selection = false
+	_draw_buttons(first)
 
 
 ## Enter, or a double-click, on a row (T-162): an alignment flies the camera to its start. A source row does nothing yet: the backend will
@@ -881,6 +957,12 @@ func _on_tree_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null:
 		_pointer_choice = false
+	if key != null and key.pressed and not key.echo and key.keycode == KEY_ENTER and key.get_modifiers_mask() == KEY_MASK_SHIFT:
+		var found := String(_meta(_tree.get_selected()).get("id", ""))
+		if _findings.has(found):
+			findings_requested.emit(found)
+			get_viewport().set_input_as_handled()
+		return
 	if key == null or not key.pressed or key.echo or key.shift_pressed or key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
 		return
 	var item := _tree.get_selected()
@@ -910,6 +992,7 @@ func _on_tree_key_input(event: InputEvent) -> void:
 func _set_collapsed(item: TreeItem, collapsed: bool) -> void:
 	item.collapsed = collapsed
 	_collapsed[String(_meta(item).get("id", ""))] = collapsed
+	_queue_rebuild()  # the chevron turns
 
 
 func _on_menu_id_pressed(id: int) -> void:
@@ -939,6 +1022,8 @@ func _rebuild() -> void:
 		return
 	var scroll := _vertical_scroll()
 	var scroll_at := scroll.value if scroll != null else 0.0
+	_hovered = null
+	_low = _is_low()
 	_tree.clear()
 	# The word column takes its width only while an unavailable row is drawn (T-156 B2, fix round 2, S1): a rebuild gives the columns back, so
 	# after the last unavailable source is repaired the rows look as they did before any source was unavailable.
@@ -956,14 +1041,28 @@ func _rebuild() -> void:
 		if group_id == ROAD_GROUP and not alignments.any(is_road_alignment):
 			continue
 		var layer := _context_layer_of(group_id, sources) if CONTEXT_KINDS.has(group_id) else _layer_of(group_id)
+		if group_id == STRUCTURES_GROUP:
+			layer = {"layer_id": group_id, "visible": _structures_shown()} if not _place_rows.is_empty() else {}
 		if not layer.is_empty():
 			_add_group(root, layer, alignments, sources)
+	# A name takes the word column's width too where its row has no word, or one unavailable source would cut every name short.
+	var item := root.get_next_in_tree()
+	while item != null:
+		item.set_expand_right(0, item.get_text(1).is_empty())
+		item = item.get_next_in_tree()
 	_hint.visible = alignments.is_empty() and sources.is_empty()
 	_sync_selection_highlight()
 	_sync_imagery_opacity()
 	# Godot keeps the value across a same-frame clear() today; these lines guard a later change.
 	if scroll != null:
 		scroll.value = scroll_at
+	if _pointer_at != Vector2.INF:
+		_hover_at_pointer.call_deferred()
+
+
+## A method, not a lambda: the engine drops its deferred call when the panel is freed before it.
+func _hover_at_pointer() -> void:
+	_hover(_tree.get_item_at_position(_pointer_at) if _pointer_at != Vector2.INF else null)
 
 
 ## The tree's vertical scroll bar. Godot keeps it as an internal child and exposes no accessor, so the rebuild reads and sets
@@ -982,16 +1081,51 @@ func _add_group(root: TreeItem, layer: Dictionary, alignments: Array[Dictionary]
 	group.set_text(0, layer_title(group_id, String(layer.get("name", group_id))))
 	group.set_metadata(0, {"kind": ROW_LAYER, "id": group_id})
 	group.set_selectable(0, true)
-	group.collapsed = bool(_collapsed.get(group_id, false))
 	if group_tooltips().has(group_id):
 		group.set_tooltip_text(0, String(group_tooltips()[group_id]))
 	if has_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"):
 		group.set_custom_font(0, get_theme_font(GROUP_FONT_TOKEN, &"LayersPanel"))
 	_add_eye(group, shown, false)
+	_fill_group(group, group_id, shown, alignments, sources)
+	if group.get_child_count() > 0:
+		group.collapsed = bool(_collapsed.get(group_id, _starts_folded(group_id)))
+		var chevron := Ribbon.load_icon(ICON_FOLDED if group.collapsed else ICON_UNFOLDED)
+		group.add_button(0, chevron, FOLD_BUTTON_ID, false, tr("Unfold") if group.collapsed else tr("Fold"))
+		_draw_buttons(group)
+
+
+## Whether the group is folded while the user has not folded or unfolded it: in a low panel, unless the selection is in it.
+func _starts_folded(group_id: String) -> bool:
+	if not _low or not FOLDED_WHEN_LOW.has(group_id):
+		return false
+	var selection := Session.selection()
+	if selection.kind() == SelectionState.KIND_LABEL:
+		return group_id != LABELS_GROUP
+	return selection.kind() != SelectionState.KIND_SOURCE or String(_source_by_id(selection.id()).get("kind", "")) != group_id
+
+
+func _is_low() -> bool:
+	return _tree.size.y < fold_below_px
+
+
+func _structures_shown() -> bool:
+	return _place_rows.all(_is_place_shown)
+
+
+static func _is_place_shown(place_row: Dictionary) -> bool:
+	var layer_id := String(place_row.get("layer", ""))
+	return Session.layers().is_visible(layer_id) and (not layer_id.begins_with(OBJECT_KIND_PREFIX) or Session.layers().is_visible(OBJECTS_GROUP))
+
+
+func _fill_group(group: TreeItem, group_id: String, shown: bool, alignments: Array[Dictionary], sources: Array[Dictionary]) -> void:
 	if group_id == "track" or group_id == ROAD_GROUP:
 		for alignment: Dictionary in alignments:
 			if is_road_alignment(alignment) == (group_id == ROAD_GROUP):
 				_add_alignment(group, alignment, not shown)
+		return
+	if group_id == STRUCTURES_GROUP:
+		for place_row: Dictionary in _place_rows:
+			_add_place(group, place_row)
 		return
 	if group_id == JUNCTIONS_GROUP:
 		for junction_row: Dictionary in _junction_rows:
@@ -1046,13 +1180,55 @@ func corridor_stale() -> String:
 	return _corridor_stale
 
 
-func _badge(item: TreeItem, reason: String) -> void:
+func _badge(item: TreeItem, reason: String, button_id := REASON_BUTTON_ID) -> void:
 	var icon := Ribbon.load_icon(ICON_WARNING)
 	if icon != null:
-		item.set_icon(0, _tinted(icon, _colour(&"warning")))
-		item.set_icon_max_width(0, 16)
-	item.set_custom_color(0, _colour(&"warning"))
-	item.set_tooltip_text(0, reason)
+		item.add_button(0, icon, button_id, false, reason)
+		item.set_button_color(0, item.get_button_count(0) - 1, _colour(&"warning"))
+	if button_id == REASON_BUTTON_ID:
+		item.set_tooltip_text(0, reason)
+
+
+## What the checks found (T-349): object id -> sentence. The row of such an object has the warning sign.
+func set_findings(findings: Dictionary) -> void:
+	if findings == _findings:
+		return
+	_findings = findings.duplicate()
+	_queue_rebuild()
+
+
+func _sign_findings(item: TreeItem) -> void:
+	var sentence := String(_findings.get(String(_meta(item).get("id", "")), ""))
+	if not sentence.is_empty():
+		_badge(item, sentence, FINDINGS_BUTTON_ID)
+
+
+## Selects what the structures' row named `text` stands for; false when there is none (T-350, the captures).
+func select_place(text: String) -> bool:
+	for row: Dictionary in _place_rows:
+		if String(row.get("text", "")).begins_with(text):
+			Session.selection().select(StringName(row["select"]), String(row["id"]))
+			return true
+	return false
+
+
+## The structures, platforms and crossings (T-349), each `{id, select, layer, text, tooltip}`; `select` is the kind a click selects it as.
+func set_place_rows(rows: Array[Dictionary]) -> void:
+	if rows == _place_rows:
+		return
+	_place_rows = rows.duplicate(true)
+	_queue_rebuild()
+
+
+func _add_place(group: TreeItem, place_row: Dictionary) -> void:
+	var item := _tree.create_item(group)
+	DataText.set_cell(item, 0, String(place_row.get("text", "")))
+	item.set_metadata(0, {"kind": ROW_PLACE, "id": String(place_row.get("id", "")), "select": place_row.get("select", &"")})
+	item.set_selectable(0, true)
+	item.set_tooltip_text(0, String(place_row.get("tooltip", "")))
+	_sign_findings(item)
+	if not _is_place_shown(place_row):
+		item.set_custom_color(0, _colour(&"dimmed"))
 
 
 ## The junctions' rows (T-188): each `{id, text, flagged, tooltip}`. The panel draws them under the Junctions group.
@@ -1098,12 +1274,10 @@ func _add_junction(group: TreeItem, junction_row: Dictionary, group_hidden: bool
 	item.set_selectable(0, true)
 	item.set_tooltip_text(0, String(junction_row.get("tooltip", "")))
 	if bool(junction_row.get("flagged", false)):
-		var icon := Ribbon.load_icon(ICON_WARNING)
-		if icon != null:
-			item.set_icon(0, _tinted(icon, _colour(&"warning")))
-			item.set_icon_max_width(0, 16)
-		item.set_custom_color(0, _colour(&"warning"))
-	elif group_hidden:
+		_badge(item, String(junction_row.get("tooltip", "")))
+	else:
+		_sign_findings(item)
+	if group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
 
 
@@ -1119,7 +1293,7 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, group_hidden: bool) 
 	var text := alignment_name if not alignment_name.is_empty() else tr("Unnamed alignment")
 	# A design shares its import's name, so its row carries a tag (T-199 item 17); the name itself stays as the user gave it.
 	if bool(alignment.get("design", false)):
-		text += tr(" · design")
+		text = tr("%s, design") % text
 	var leg_name := String(_leg_names.get(String(alignment.get("alignment_id", "")), ""))
 	if not leg_name.is_empty():
 		text = leg_name  # T-264: a junction's leg, by its junction and role
@@ -1133,6 +1307,7 @@ func _add_alignment(group: TreeItem, alignment: Dictionary, group_hidden: bool) 
 	]
 	# Every alignment is drawn, a rail one as a track and a street as a road (T-265): no row is dimmed for being after the first.
 	item.set_tooltip_text(0, "\n".join([text, span]))
+	_sign_findings(item)
 	if group_hidden:
 		item.set_custom_color(0, _colour(&"dimmed"))
 
@@ -1296,7 +1471,31 @@ func _add_eye(item: TreeItem, shown: bool, disabled: bool, tooltip: String = "")
 		item.add_button(0, _dimmed_icon(icon_name, _colour(&"dimmed")), EYE_BUTTON_ID, true, hint)
 		return
 	item.add_button(0, Ribbon.load_icon(icon_name), EYE_BUTTON_ID, false, hint)
-	item.set_button_color(0, item.get_button_count(0) - 1, _tree.get_theme_color(&"font_color"))
+	item.set_meta(&"shown", shown)
+	_draw_buttons(item)
+
+
+func _hover(item: TreeItem) -> void:
+	if item == _hovered:
+		return
+	var before := _hovered
+	_hovered = item
+	for one: TreeItem in [before, item]:
+		if is_instance_valid(one):
+			_draw_buttons(one)
+
+
+## The eye of a shown row and the chevron of an unfolded group are drawn only under the pointer and on the selected row (T-349); they can be
+## pressed all the time.
+func _draw_buttons(item: TreeItem) -> void:
+	var ink := _tree.get_theme_color(&"font_color")
+	var active := item == _hovered or item == _tree.get_selected()
+	for index in item.get_button_count(0):
+		var id := item.get_button_id(0, index)
+		if item.is_button_disabled(0, index) or id != EYE_BUTTON_ID and id != FOLD_BUTTON_ID:
+			continue
+		var quiet := not item.collapsed if id == FOLD_BUTTON_ID else bool(item.get_meta(&"shown", true))
+		item.set_button_color(0, index, Color(ink, 0.0) if quiet and not active else ink)
 
 
 ## The icon `icon_name` drawn in `colour`, tinted once per icon and colour and kept: a preset switch brings a new colour, and so
@@ -1331,6 +1530,8 @@ func _sync_selection_highlight() -> void:
 		target = row(ROW_JUNCTION, selection.id())
 	elif selection.kind() == SelectionState.KIND_LABEL:
 		target = row(ROW_LABEL, selection.id())
+	elif selection.kind() == SelectionState.KIND_STRUCTURE or selection.kind() == SelectionState.KIND_OBJECT:
+		target = row(ROW_PLACE, selection.id())
 	elif not _chosen_row.is_empty():
 		target = row(StringName(_chosen_row.get("kind", &"")), String(_chosen_row.get("id", "")))
 	# Tree.set_selected emits item_selected, which is for the user's choice (T-162): this change is the panel's own.
@@ -1339,6 +1540,7 @@ func _sync_selection_highlight() -> void:
 		_tree.deselect_all()
 	else:
 		_tree.set_selected(target, 0)
+		_draw_buttons(target)
 	_syncing_selection = false
 
 

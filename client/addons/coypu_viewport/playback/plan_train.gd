@@ -8,6 +8,7 @@ var table: AlignmentTable
 var trainset: Dictionary = {}
 var colour := Color.WHITE
 var name := ""
+var service_name := ""
 ## The service's index in the plan, and which of its trains this is, from 0.
 var service := 0
 var repeat := 0

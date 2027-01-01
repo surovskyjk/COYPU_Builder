@@ -14,7 +14,7 @@ signal plan_made(plan_id: String)
 var _shell: UiShell
 var _store := TimetableStore.new()
 var _panel := TimetablePanel.new()
-var _page := MarginContainer.new()
+var _page := Page.new()
 var _away := VBoxContainer.new()  # what the dock shows while the panel is in its window
 var _window := TimetableWindow.new()
 var _read := false
@@ -37,6 +37,7 @@ func setup(shell: UiShell, plan_ids: Callable) -> void:
 	_panel.window_wanted.connect(toggle_window)
 	_page.name = "TimetablePage"
 	_page.add_child(_panel)
+	_page.window_button.pressed.connect(toggle_window)
 	_build_away()
 	_shell.add_bottom_tab(TAB, _page, tr("Timetable"), DOCK_PX, DOCK_SHARE)
 	_shell.add_child(_window)
@@ -102,7 +103,7 @@ func _on_document_changed(change: Dictionary) -> void:
 func save_project() -> void:
 	_panel.grid().end_edit()
 	await _store.drained()
-	_shell.project_files().save_project()
+	_shell.project_files().save_project(_window.visible)
 
 
 func _on_plan_made(plan_id: String) -> void:
@@ -134,11 +135,33 @@ func toggle_window() -> void:
 		_window.close()
 		return
 	_away.visible = true
+	_page.window_button.disabled = true
 	_panel.set_in_window(true)
 	_window.take(_panel)
 
 
 func _take_back() -> void:
 	_away.visible = false
+	_page.window_button.disabled = false
 	_panel.set_in_window(false)
 	_panel.reparent(_page, false)
+
+
+func window_button() -> Button:
+	return _page.window_button
+
+
+## The page in the bottom dock, with the button the shell puts in the row of the tabs (T-361).
+class Page:
+	extends MarginContainer
+
+	var window_button := Button.new()
+
+	func _init() -> void:
+		window_button.text = "⤢ " + tr("In a window")
+		window_button.tooltip_text = tr("The timetable in a window of its own, with more room")
+		add_child(window_button)
+		add_theme_constant_override(&"margin_top", 4)
+
+	func tab_head() -> Control:
+		return window_button

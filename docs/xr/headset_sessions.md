@@ -193,6 +193,9 @@ Ten minutes, in any session. Nobody has seen this in a headset before; the pictu
 - [ ] In the cab and in the walk, change the **Drawing distance** through its three values: the end of the land is haze and
       no line, the horizon is believable, and the frame time on the same page falls with a shorter distance.
 - [ ] Record the frame time at 1:10, 1:500 and 1:5 000 with the edge on and off.
+- [ ] With an online map on the ground, drag the model off the table and partly back: no name stands beside the table.
+- [ ] Open the table from the cab and from the walk: the view is black for a moment, without a jerk, and the model is there whole.
+- [ ] Pull the model 30 cm to one side and back: the land is there at once, nothing is loaded again.
 
 ## Session 2, the acceptance
 

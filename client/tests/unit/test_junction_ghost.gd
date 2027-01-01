@@ -156,7 +156,7 @@ func test_a_warning_is_an_amber_line_and_a_refusal_a_red_one() -> void:
 	editor.tool().receive_reply(Time.get_ticks_usec() + 1_000_000_000, envelope)
 	var mark := editor.card().find_child("Mark", true, false) as ColorRect
 	assert_str(editor.card().issue_text()).contains("diverging")
-	assert_bool(mark.color.is_equal_approx(ReadoutCard.WARNING_MARK_COLOUR)).is_true()
+	assert_bool(mark.color.is_equal_approx(CoypuLook.light(&"warning"))).is_true()
 	var refused := IpcEnvelope.new()
 	refused.type = "res"
 	refused.error = {}
@@ -165,6 +165,6 @@ func test_a_warning_is_an_amber_line_and_a_refusal_a_red_one() -> void:
 		"message": "the main track's radius"}
 	editor.tool().receive_reply(Time.get_ticks_usec() + 2_000_000_000, refused)
 	assert_str(editor.card().issue_text()).contains(Fmt.number(250.0, -1))
-	assert_bool(mark.color.is_equal_approx(ReadoutCard.REFUSAL_COLOUR)).is_true()
+	assert_bool(mark.color.is_equal_approx(CoypuLook.light(&"error"))).is_true()
 	assert_bool(editor.ghost().is_refused()).is_true()
 	await get_tree().process_frame

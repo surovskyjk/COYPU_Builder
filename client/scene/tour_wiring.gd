@@ -14,6 +14,8 @@ const SETTLE_SEC := 0.8  # the camera eases to its place
 const PRACTICE_RADIUS_M := 80.0
 const PLACES: Array[float] = [0.25, 0.75]  # along the profile: where *Show me* takes the cut, whichever is farther from where it stands
 const OPENING_MS := 3000  # longer than a drawn line takes to open for editing
+const ASK_AGAIN_MS := 500
+const PICKING_MS := 10000
 const WAIT_MS := 60000  # a bound for the waits of the actions, so an action that cannot go on ends
 
 var _main: Node
@@ -155,7 +157,7 @@ func _add_view() -> void:
 	_registry.add_target("view", func() -> Variant: return view_target() if cameras.mode() == CameraManager.Mode.ORBIT else null,
 		func() -> String: return tr("Press [Orbit] first: the other cameras move by themselves.") if _shell.shown_view_page() == UiShell.WORLD_PAGE \
 			else tr("The sheets cover the 3D view. Press [Sheets] on the tab [Drawings] to see it again."))
-	_registry.add_target("timeline.play", func() -> Control: return _shell.timeline_bar().play_button(), tr("The play button is on the tab [Timeline]."))
+	_registry.add_target("timeline.play", func() -> Control: return _shell.timeline_bar().play_button(), tr("The play button is on the tab [Ride|bottom tab]."))
 	_registry.add_target("tab.timeline", func() -> Variant: return _bottom_tab_rect(UiShell.BOTTOM_TAB_TIMELINE))
 	_registry.add_target("tab.profile", func() -> Variant: return _bottom_tab_rect(UiShell.BOTTOM_TAB_PROFILE))
 	_registry.add_condition("view.turned",
@@ -186,6 +188,8 @@ func _add_view() -> void:
 		if not playing and _main.playback() != null and _main.playback().is_playing():
 			_main.playback().toggle())
 	_registry.add_clear(_kept_clear)
+	# The map gives way where the tutorial's card has no other place ([NavigationWiring]).
+	_registry.add_clear(func() -> Array[Rect2]: return [_main.navigation().card().claimed_rect()] as Array[Rect2], true)
 
 
 ## The bends of the line being edited and the list of the sheets: the card does not cover what the user may want next.
@@ -229,11 +233,7 @@ func _bottom_tab_rect(tab: StringName) -> Variant:
 	var tabs := _shell.bottom_tabs()
 	if not tabs.is_visible_in_tree() or _shell.bottom_tab() == tab:
 		return null
-	var bar := tabs.get_tab_bar()
-	var index := {UiShell.BOTTOM_TAB_TIMELINE: 0, UiShell.BOTTOM_TAB_PROFILE: 1}[tab] as int
-	var rect := bar.get_tab_rect(index)
-	rect.position += bar.get_global_rect().position
-	return rect
+	return _shell.bottom_tab_rect({UiShell.BOTTOM_TAB_TIMELINE: 0, UiShell.BOTTOM_TAB_PROFILE: 1}[tab] as int)
 
 
 ## Turns, tilts and zooms the view while the user watches. It is a movement, not a wait: the step ends when the view has moved enough.
@@ -387,15 +387,19 @@ func _draw_line() -> bool:
 	return true
 
 
-## A line just drawn is still being opened, which ends with nothing selected: its handles show when that is over.
+## Picks the first bend, and goes on until it is picked: a line just drawn is still being opened, which ends with nothing selected, and an
+## opening can be slow or fail. After [constant OPENING_MS] the line is opened here.
 func _pick_bend() -> void:
 	var editor: AlignmentEditor = _main.alignment_editor()
-	var until := Time.get_ticks_msec() + OPENING_MS
-	while not _is_open_for_editing() and Time.get_ticks_msec() < until:
+	var ask_at := Time.get_ticks_msec() + OPENING_MS
+	var last := Time.get_ticks_msec() + PICKING_MS
+	while _radius_field() == null and Time.get_ticks_msec() < last and _tour.may_touch():
+		if _is_open_for_editing():
+			editor.select_pi(1)
+		elif Time.get_ticks_msec() >= ask_at:
+			await editor.enter(design())
+			ask_at = Time.get_ticks_msec() + ASK_AGAIN_MS
 		await get_tree().process_frame
-	if not _is_open_for_editing():
-		await editor.enter(design())
-	editor.select_pi(1)
 
 
 func _is_open_for_editing() -> bool:
@@ -420,7 +424,7 @@ func _add_corridor() -> void:
 		tr("The offer is closed. Press [Build corridor] again."))
 	_registry.add_condition("section.offered", func(_base: Variant) -> bool: return corridor.region_offer().visible or _is_built())
 	_registry.add_condition("corridor.built", func(_base: Variant) -> bool: return _is_built(), Callable(),
-		tr("The line has no body yet. Press [Build corridor] on the tab [Construct] first."))
+		tr("The line has no body yet. Press [Build corridor] on the tab [Track and junctions] first."))
 	_registry.add_action("take_section", _build_body)
 
 

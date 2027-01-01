@@ -160,6 +160,9 @@ Decision 4 is replaced by §3 here.
     pass too; what lies wholly outside is hidden, and the pointer's ray counts only over the table. A new spatial
     shader needs nothing for it: its variant is made from its code. A pattern that takes its size from the world
     includes `drawn_place.gdshaderinc`, so that it is scaled down with the model.
+  - Opening the table takes the scene up for the cut over some frames, under the black of the walk's jump, and the model
+    then shows whole. What the renderer must compile for it is prepared a little a frame while VR is in another mode, and
+    never while VR is off.
   - The cut sides of the ground are read from the tiles and meshes that are drawn, on a worker thread. They are a
     display, as the pointing collision is: nothing of them goes back to the backend.
 - **Measuring**: two points picked by the ray. The panel shows the distance and its horizontal and vertical
@@ -197,8 +200,8 @@ Decision 4 is replaced by §3 here.
   - the surroundings of the presentation look in their cheap form (T-318, ADR 0025 §3): trees with leaves to
     60 m and as flat pictures of two triangles to 1 000 m (this replaces the thinning beyond 200 m), leaves cut by
     alpha to coverage, a gradient sky that lights nothing, and a haze that is a term of each surface's shader.
-- **The drawing distance** (ADR 0025 §3) is the user's, one each for the cab, the walk and the table: 5 000 m by default
-  in the cab and the walk. It is the first thing to shorten when a scene misses the budget.
+- **The drawing distance** (ADR 0025 §3) is the user's, one each for the cab, the walk and the table: 20 000 m by
+  default. It is the first thing to shorten when a scene misses the budget.
 - **Scene budgets**, measured on the scenario-1 route: at most 2 500 draw calls and 4 million triangles per
   frame, and at most 5 GB of video memory.
 - **Streaming** keeps its work off the main thread. Building and attaching new tiles takes at most 2 ms of the

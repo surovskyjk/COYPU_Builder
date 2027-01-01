@@ -35,35 +35,35 @@ Tab moves between the buttons and Enter presses one. The card goes as soon as a 
 ## Open the sample run
 
 1. Start the application with `tools\run_dev.ps1`.
-2. Wait until the status bar reads **Backend: ready**. With no project open, the commands that need one are
+2. Wait until the status bar reads **Ready**. With no project open, the commands that need one are
    greyed out, and their tooltips say so.
-3. Click **Open run…** in the **File** group of the ribbon.
+3. On the ribbon's **Project** tab, click the arrow beside **Open…** and choose **Open run…**.
 4. In the file dialog **Open a COYPU run**, go to `<checkout>\backend\tests\fixtures\kralupy`.
 5. Select `kralupy_neratovice_092.coypu` and confirm.
 6. Wait while the window *Opening kralupy_neratovice_092…* is shown. Then the 3D view shows the track with
    a train on it.
 
-![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, timeline and status bar](../img/02-main-window.png)
+![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, Ride tab and status bar](../img/02-main-window.png)
 
 *The window after opening the sample run. The train is a generic model made from the vehicle's dimensions
 and colour (see [chapter 5](05-kinematic-playback.md#how-the-vehicles-look)).*
 
 Check what the window tells you:
 
-- The status bar shows **Project: Untitled**, **CRS: EPSG:5514** and **Alignment: Track 1, 18.18 km**.
-- The **Layers** panel lists **Track 1** under **Track**.
+- The header shows the name of the project, *Untitled*, and the status bar its coordinate system, *EPSG:5514*.
+- The **Layers** panel lists **Track 1** under **Tracks**.
 - The **Inspector** panel shows the project: its name, its coordinate system, the **Base point** and the
   **Contents** (*1 alignment · 2 runs · 0 sources*). The view plays the first run.
-- The **Timeline** tab under the 3D view shows the run: the speed curve, the stops as orange markers and
-  the total time (*19:19.1*).
+- The **Ride** tab under the 3D view shows the run along the line: the curves, the speed, the stops as rings with
+  their names, and the total time (*19:19*).
 
 ## Play the run
 
-1. Press **Space** (or click the play button in the **Timeline** tab). The train starts to move and the
-   readout shows the time, the station (*km …*) and the speed (*km/h*).
+1. Press **Space** (or click the play button in the **Ride** tab). The train starts to move and the
+   readout shows the station (*km*), the speed (*v*) and the time (*t*).
 2. Open the rate list beside the transport buttons (it reads **1×**) and choose **8×**. The run now plays
    eight times faster.
-3. Click anywhere in the scrub row under the buttons to jump to that moment of the run.
+3. Click anywhere in the strip under the buttons to jump to the moment the train is there.
 4. Press **Ctrl+Right** to jump to the next stop.
 5. Press **Space** again to pause.
 
@@ -72,7 +72,7 @@ Check what the window tells you:
 1. Drag with the left mouse button in the 3D view to rotate the camera around the train.
 2. Turn the mouse wheel to zoom in and out.
 3. Drag with the middle mouse button to move the view sideways.
-4. Click **Wayside** in the **View** group (or press **2**). You now stand beside the track and watch the
+4. Click **Wayside** at the top left of the 3D view (or press **2**). You now stand beside the track and watch the
    train pass.
 5. Click **Cab** (or press **3**) for the driver's seat of the leading vehicle, or **In front** (**4**) for the same
    line with nothing in the way.
@@ -80,7 +80,7 @@ Check what the window tells you:
 
 ## See the geometry in colour
 
-1. Click the mode button in the **View** group; it shows the current mode, **Realistic ▾**.
+1. Open the menu **View ▾** beside the cameras.
 2. Choose **Diagnostics** in the list. The track is now coloured by curvature, and a legend appears in the
    lower left corner of the 3D view.
 3. Open the list again and choose **Gradient** to colour the track by its gradient instead. (The sample line
@@ -89,7 +89,7 @@ Check what the window tells you:
 
 ## Save the project
 
-1. Click **Save As…** in the **File** group (or press **Ctrl+Shift+S**).
+1. On the **Project** tab, click the arrow beside **Save** and choose **Save As…** (or press **Ctrl+Shift+S**).
 2. In the dialog **Save the project as**, go to your data folder, for example `${COYPU_DATA}\Projects`.
    Do not choose a folder inside `<checkout>`.
 3. Type a file name, for example `kralupy`, and confirm. The extension `.coypub` is added for you.

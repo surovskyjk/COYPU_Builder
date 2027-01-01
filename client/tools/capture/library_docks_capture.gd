@@ -1,7 +1,7 @@
 class_name LibraryDocksCapture
 extends RefCounted
 ## The capture of the library's titles and the docks (T-289, scenario key `library_docks`): the library page with the items by their Czech
-## titles, the Equip tab, the issue list with the details of a selected issue, the date for rules in the settings, and the Offline tab.
+## titles, the Model tab, the issue list with the details of a selected issue, the date for rules in the settings, and the Offline tab.
 
 const CHECK := "library_docks"
 const LEAST_ROWS := 6
@@ -60,14 +60,11 @@ func _library(block: Dictionary) -> void:
 	TranslationServer.set_locale(before)
 	library.catalogue().set_group("")
 	library.show_panel(false)
-	ribbon.set_active_tab(Ribbon.TAB_EQUIP)
+	ribbon.set_active_tab(Ribbon.TAB_MODEL)
 	await _driver._frames(10)
-	var folded: Array = []
-	for group: StringName in [Ribbon.CABLES_GROUP, Ribbon.SYSTEMS_GROUP]:
-		if bool(ribbon.added_group(group).call(&"is_compact")):
-			folded.append(String(group))
+	var folded := ribbon.overflow().size()
 	await _driver._shot_png("equip_tab_1280", CHECK)
-	_driver._record_check(CHECK, "equip_tab_1280", folded.is_empty(), {"folded": folded})
+	_driver._record_check(CHECK, "equip_tab_1280", folded == 0, {"folded": folded})
 
 
 ## Coroutine. The issues of a pack whose least radius is raised, with one of them selected.
@@ -107,7 +104,7 @@ func _settings() -> void:
 	_shell.open_settings()
 	var row := _shell.settings_dialog().rules_date_row()
 	await _driver._frames(10)
-	(_shell.settings_dialog().find_child("SettingsBody", true, false) as ScrollContainer).ensure_control_visible(row)
+	_shell.settings_dialog().reveal(row)
 	await _driver._frames(10)
 	await _driver._shot_png("rules_date_1280", CHECK)
 	_driver._record_check(CHECK, "rules_date_1280", row.field().text == "2027-01-01", {"shown": row.field().text})

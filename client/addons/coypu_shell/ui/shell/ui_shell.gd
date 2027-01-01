@@ -31,25 +31,20 @@ signal view_page_changed(id: StringName)
 ## The group of the shell: a placement card finds the free area of the 3D view through it (T-199 item 19).
 const UI_SHELL_GROUP := &"ui_shell"
 const PANEL_LAYERS := &"layers"
-## The ids of the IFC menu's entries (T-227).
-const IFC_MENU_EXPORT := 0
-const IFC_MENU_IMPORT := 1
-const IFC_MENU_GLTF := 2
-const IFC_MENU_SETTING_OUT := 3
 const PANEL_INSPECTOR := &"inspector"
 const PANEL_TIMELINE := &"timeline"
 
 const DOCK_LEFT_W := 280.0
 const DOCK_RIGHT_W := 320.0
-const DOCK_BOTTOM_H := 150.0
+const DOCK_BOTTOM_H := 170.0
 ## The bottom slot's height with the Profile tab selected (T-137 B), in both presets; the Timeline keeps its own height.
-const PROFILE_H := 260.0
+const PROFILE_H := 264.0
 ## The smallest 3D view and Profile slot of a docked window (T-199 item 14): the Profile slot gives way to the view above this height.
 const VIEW_MIN_H := 240.0
 const PROFILE_MIN_H := 200.0
 ## The timeline pill's height when floating (T-141): the transport row and the scrub row need more than the 56 px pill the
 ## placeholder had. The pill keeps its corner radius, half of [constant FLOAT_PILL_H].
-const TIMELINE_PILL_H := 124.0
+const TIMELINE_PILL_H := 126.0
 const FLOAT_CARD_W := 300.0
 ## The floating cards narrow from [constant FLOAT_CARD_W] to this width as the window narrows from [constant FLOAT_CARD_WIDE_WINDOW_W] to
 ## [constant FLOAT_CARD_MIN_WINDOW_W] (T-141): at 1280 px the timeline pill keeps the room its transport row needs between the cards.
@@ -67,6 +62,8 @@ const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1, BOTTO
 ## The space the bottom tabs take around their page, in pixels, docked and floating: the tab bar sits in the same margin as
 ## the page. The floating pill is 56 px high, so its margin is smaller.
 const _BOTTOM_MARGIN_PX := 8
+const TAB_HEAD_GAP_PX := 8.0  # between the tabs and the controls of the chosen one (T-359)
+const STATUS_GAP_PX := 18
 const _PILL_TABS_MARGIN_PX := 4
 ## The transport actions the keys ask for (T-141), and the PlaybackController call each one makes.
 const TRANSPORT_TOGGLE := &"toggle"
@@ -117,6 +114,7 @@ const REGION_BOTTOM := &"bottom"
 const REGION_ISSUES := &"issues"
 const REGION_CORNER := &"map"  # the map's card (T-328)
 const REGION_CORNER_ORDER := 7
+const REGION_SAVE := &"save"  # the notice of a failed save (T-354), a stop of F6 while it shows
 const REGION_START := &"start"  # the start card (T-306): no control to focus, so no stop of F6, while it is hidden
 ## The 3D view as a page of [method show_view_page] (T-221 A).
 const WORLD_PAGE := &"world"
@@ -188,6 +186,10 @@ const REOPEN_GUARD_MSEC := 200
 
 var _preset: UiPreset
 var _opacity := 1.0
+# T-362: the colours, apart from the panels' place. No theme is the preset's own.
+var _theme_choice := &""
+var _accent: StringName = CoypuLook.ACCENTS[0]
+var _chart_colours: StringName = CoypuLook.PALETTES[0]
 var _settings := UserSettings.new()
 var _chrome_visible := true
 var _relayout_queued := false
@@ -203,22 +205,25 @@ var _added_heights := {}           # tab index -> [height, largest share of the 
 var _timeline_bar: TimelineBar     # the Timeline tab's content (T-141)
 var _profile_panel: ProfilePanel
 var _history_panel: HistoryPanel   # the History tab (T-182)
+var _command_field: CommandField
+## The id of the track the view shows, for a kilometre typed in the command field: `() -> String`, set by the composition root.
+var shown_track := Callable()
 var _playback: PlaybackController  # the bound transport: the bar, the Profile tab and the keys all drive it (T-141)
 var _camera_manager: CameraManager
 ## The keyboard focus regions (T-162), the 1 px outline of the focused region, and the status bar's "View" indicator.
 var _focus: FocusRegions
 var _focus_outline: Control
-var _view_indicator: Label
+var _more_tabs: MenuButton         # the tabs there is no room for (T-351)
+var _tab_row_queued := false
 
 var _status_backend: Label
 var _status_project: Label
 var _status_crs: Label
-var _status_alignments: Label
 ## The active variant, after the alignment (T-182); a click opens the Variants dialog.
 var _status_variant: Button
-var _status_variant_separator: VSeparator
+var _status_train: Button
+var _status_issues: Button
 var _status_message: Label
-var _status_sources_separator: VSeparator
 var _status_sources: Button
 var _data_popover: PopupPanel
 var _popover_entries: VBoxContainer
@@ -237,22 +242,24 @@ var _ifc_export_dialog: IfcExportDialog
 var _gltf_export_dialog: GltfExportDialog
 var _setting_out_dialog: SettingOutExportDialog
 var _ifc_import: IfcAlignmentImport
-var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
+var _settings_project := ""  # the project the settings were opened in
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
+var _save_notice: SaveNotice
 var _start_page: StartPage  # the card shown while no project is open (T-306)
 var _legend_on := false  # whether the Diagnostics state wants the legend; a page in the view's place hides it (T-221 A)
 var _view_pages := {}  # page id -> Control: the pages that take the 3D view's place (T-221 A)
 var _shown_page: StringName = WORLD_PAGE
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
-var _run_compute: RunCompute          # the Animate tab's Compute runs (T-170 B2)
+var _run_compute: RunCompute          # the Run tab's Compute runs (T-170 B2)
 var _run_compute_dialog: RunComputeDialog  # its dialog (T-255)
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 ## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
 var _opacity_save_timer: Timer
 const OPACITY_SAVE_DELAY_S := 0.5
 var _inspector_panel: InspectorPanel  # the Inspector dock's content (T-143)
+var _findings: FindingsSection  # the checks' findings under it (T-350)
 var _checks: ChecksSession  # the checks' results, packs and run (T-190)
 var _issues_panel: DockPanel  # the issue list's panel: docked under the Inspector, or a floating card (T-190)
 var _issue_list: IssueList
@@ -288,6 +295,7 @@ var _pointer_focus := false
 
 func _ready() -> void:
 	add_to_group(UI_SHELL_GROUP)
+	DisplayServer.set_system_theme_change_callback(_on_system_theme_changed)
 	# A slot clips what it holds to its own rectangle (T-199 item 4): a dock wider than its column never draws into the 3D view.
 	for slot: Control in [_left_slot, _right_slot, _bottom_slot]:
 		slot.clip_contents = true
@@ -299,6 +307,8 @@ func _ready() -> void:
 	_build_data_popover()
 	_checks = ChecksSession.new()
 	add_child(_checks)
+	for changed: Signal in [_checks.changed, _checks.run_changed, EventBus.project_changed]:
+		changed.connect(_show_status_issues)
 	_ribbon = Ribbon.new()
 	_ribbon.name = "Ribbon"
 	_ribbon.command_invoked.connect(_on_command)
@@ -309,10 +319,12 @@ func _ready() -> void:
 	_ribbon.overlays_chosen.connect(set_show_overlays)
 	_ribbon.ground_grid_chosen.connect(set_ground_grid)
 	_ribbon.variants_requested.connect(open_variants)
+	_ribbon.search_requested.connect(open_command_field)
 	_ribbon.set_view_mode(Session.view().mode())
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
 	_ribbon_slot.add_child(_ribbon)
+	_chrome.add_child(_ribbon.view_bar())
 	if _ribbon.checks_group() != null:
 		_ribbon.checks_group().setup(_checks)
 		_ribbon.checks_group().list_requested.connect(toggle_issue_list)
@@ -352,10 +364,6 @@ func _ready() -> void:
 	add_child(_setting_out_dialog)
 	_ifc_import = IfcAlignmentImport.new()
 	add_child(_ifc_import)
-	_ifc_menu = PopupMenu.new()
-	_ifc_menu.name = "IfcMenu"
-	add_child(_ifc_menu)
-	_ifc_menu.id_pressed.connect(_on_ifc_menu_chosen)
 	_remove_dialog = RemoveSourceDialog.new()
 	_remove_dialog.removal_confirmed.connect(_on_removal_confirmed)
 	add_child(_remove_dialog)
@@ -374,7 +382,9 @@ func _ready() -> void:
 	_provider_fetch = ProviderReimportDialog.new()
 	_provider_fetch.name = "ProviderReimportDialog"
 	_provider_fetch.fetch_confirmed.connect(_on_provider_fetch_confirmed)
-	_provider_fetch.settings_requested.connect(open_settings)
+	_provider_fetch.settings_requested.connect(func() -> void:
+		open_settings()
+		_settings_dialog.reveal(_settings_dialog.overpass_field()))
 	_provider_fetch.retry_requested.connect(_on_reimport_requested)
 	add_child(_provider_fetch)
 	_variants_dialog = VariantsDialog.new()
@@ -394,16 +404,13 @@ func _ready() -> void:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
 	_settings_dialog = SettingsDialog.new()
 	_settings_dialog.bind_rules_date(_checks)
-	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
-	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
-	_settings_dialog.language_selected.connect(_on_settings_language_selected)
+	_bind_look_rows(_settings_dialog.look_rows())
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
 	_settings_dialog.sun_time_chosen.connect(func(utc: String) -> void: sun_time_chosen.emit(utc))
 	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
 	_settings_dialog.diagnostics_limit_changed.connect(_on_settings_diagnostics_limit_changed)
 	_settings_dialog.overpass_endpoint_changed.connect(_on_settings_overpass_endpoint_changed)
-	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
 
 	_diagnostics_legend = DiagnosticsLegend.new()
@@ -439,7 +446,7 @@ func _ready() -> void:
 	resized.connect(_queue_relayout)
 	_side_cards.changed.connect(_relayout)
 
-	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+	_apply_kept_style()
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	_on_data_sources_changed()
 	_on_project_state_changed()
@@ -457,6 +464,7 @@ func _build_focus_model() -> void:
 	_focus.register(REGION_BOTTOM, _bottom_tabs, 3)
 	_focus.register(REGION_ISSUES, _issues_panel, 4)
 	_focus.register(REGION_START, _start_page, 5)
+	_focus.register(REGION_SAVE, _save_notice, 6)
 	_start_page.visibility_changed.connect(_on_start_page_shown)
 	_focus.region_changed.connect(_on_region_changed)
 
@@ -467,29 +475,22 @@ func _build_focus_model() -> void:
 	_focus_outline.draw.connect(_draw_focus_outline)
 	add_child(_focus_outline)
 
-	# The label's width is reserved for "View" and its text is cleared when another region has the keys, so the status row never shifts (T-162).
-	_view_indicator = _status_label(false)
-	_view_indicator.name = "ViewFocusIndicator"
-	_view_indicator.tooltip_text = tr("The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region.")
-	_view_indicator.custom_minimum_size.x = _view_indicator_width()
-	_segments.add_child(_view_indicator)
-	_segments.move_child(_view_indicator, 0)
-
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
 			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _run_compute_dialog,
 			_references.panel(), _references.pack_dialog()]:
 		dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
 	EventBus.project_changed.connect(_on_project_opened_focus)
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
+	_command_field = CommandField.new()
+	_command_field.setup(_ribbon, _layers_panel, _run_stops, _asked_track)
+	add_child(_command_field)
+	resized.connect(_command_field.close.bind(false))
+	_command_field.station_asked.connect(func(_track: String, _at: float) -> void: show_view_page(WORLD_PAGE))
+	_command_field.place_asked.connect(func(kind: StringName, _id: String) -> void:
+		if kind != LayersPanel.ROW_SOURCE:
+			show_view_page(WORLD_PAGE))
 	_inspector_panel.view_requested.connect(_focus_view)
 	_focus.focus(REGION_VIEW)
-
-
-## The width of the "View" indicator's text in the status bar's font (T-162).
-func _view_indicator_width() -> float:
-	var font := _view_indicator.get_theme_font(&"font")
-	var font_size := _view_indicator.get_theme_font_size(&"font_size")
-	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
 ## The window has the focus again: another program may have replaced the project's file meanwhile (T-342).
@@ -518,10 +519,8 @@ func _process(_delta: float) -> void:
 	_focus_outline.queue_redraw()
 
 
-## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
-## Layers highlights the first row, when no row is highlighted; a click does not.
+## A region took the focus (T-162). A focus that the keys moved into Layers highlights the first row, when no row is highlighted; a click does not.
 func _on_region_changed(region: StringName) -> void:
-	_view_indicator.text = tr("View", "keyboard region") if region == REGION_VIEW else ""
 	if region == REGION_LAYERS and not _pointer_focus:
 		_layers_panel.highlight_entry()
 	_focus_outline.queue_redraw()
@@ -572,6 +571,8 @@ func _on_dialog_visibility_changed(dialog: Window) -> void:
 
 ## A project opened (T-162): the view takes the focus, whatever had it before.
 func _on_project_opened_focus() -> void:
+	if Session.project_id() != _settings_project:
+		_settings_dialog.hide()  # its sun and its date for rules are the other project's
 	_focus_view()
 
 
@@ -666,7 +667,7 @@ func view_rect() -> Rect2:
 ## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
 ## rectangles (T-183), and so is every other 2D overlay of the view (T-199 item 1, [ViewClearance]). Every dock panel counts, not only the
 ## shell's own: the Cross-section card, the Library and the issue list are floating [DockPanel]s too, and each covers the view when it floats.
-func view_exclusions(with_corner_card := true) -> Array[Rect2]:
+func view_exclusions(with_corner_card := true, with_view_bar := true, with_save_notice := true) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var view := _view_container.get_global_rect()
 	var covers: Array[Rect2] = []
@@ -677,6 +678,10 @@ func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 	if _chrome_visible and _ribbon != null and _status_bar != null:
 		covers.append(_ribbon.get_global_rect())
 		covers.append(_status_bar.get_global_rect())
+	if with_view_bar and _ribbon != null and _ribbon.view_bar().is_visible_in_tree():
+		covers.append(_ribbon.view_bar().get_global_rect())
+	if with_save_notice and _save_notice != null and _save_notice.is_visible_in_tree():
+		covers.append(_save_notice.get_global_rect())
 	for cover: Rect2 in covers:
 		var over := cover.intersection(view)
 		if over.has_area():
@@ -690,8 +695,14 @@ func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 
 # --- T-328 ---
 
-## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`).
+## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`), and
+## how far under the top it stands where it takes the upper right corner instead (`from_top() -> float`, else negative).
 var _corner_card: Control
+
+
+## How far the cameras and the view menu reach down into the view: the free part of the view begins below them.
+func view_bar_px() -> float:
+	return _ribbon.view_bar().size.y + FLOAT_MARGIN if _ribbon != null and _ribbon.view_bar().is_visible_in_tree() else 0.0
 
 
 func set_corner_card(card: Control) -> void:
@@ -706,12 +717,24 @@ func set_corner_card(card: Control) -> void:
 func place_corner_card() -> void:
 	if _corner_card == null or _view_container == null:
 		return
-	var free := largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false)).grow(-FLOAT_MARGIN)
-	var wanted: Vector2 = _corner_card.call(&"fit_in", free.size) if _chrome_visible and _world_shown() else Vector2.ZERO
+	var wanted: Vector2 = _corner_card.call(&"fit_in", corner_room().size) if _chrome_visible and _world_shown() else Vector2.ZERO
 	_corner_card.visible = wanted != Vector2.ZERO
 	if _corner_card.visible:
-		var corner := _view_container.global_position - _floating_layer.global_position + free.end
-		_set_rect(_corner_card, Rect2((corner - wanted).round(), wanted))
+		var at := corner_rect(wanted)
+		_set_rect(_corner_card, Rect2(at.position - _floating_layer.global_position, wanted))
+
+
+## The free part of the 3D view the corner card may take, in the view's own pixels.
+func corner_room() -> Rect2:
+	return largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false, true, false)).grow(-FLOAT_MARGIN)
+
+
+## Where a corner card of `wanted` pixels stands, in window pixels.
+func corner_rect(wanted: Vector2) -> Rect2:
+	var room := corner_room()
+	var top: float = _corner_card.call(&"from_top")
+	var at := Vector2(room.end.x - wanted.x, room.position.y + top if top >= 0.0 else room.end.y - wanted.y)
+	return Rect2((_view_container.global_position + at).round(), wanted)
 
 # --- end T-328 ---
 
@@ -735,9 +758,10 @@ func _dock_panels() -> Array[DockPanel]:
 
 ## The largest rectangle of the 3D view, in the view's own pixels, that no floating dock, no open data popover and no open change report
 ## covers (T-199 items 1 and 19). A fly-to centres its target there, and a placement card keeps to it.
-func free_view_rect() -> Rect2:
+## Without `with_view_bar` the bar of the cameras does not count.
+func free_view_rect(with_view_bar := true) -> Rect2:
 	var view := view_rect()
-	var blocked := view_exclusions(false)  # the map in the corner (T-328) does not shift what a fly-to frames
+	var blocked := view_exclusions(false, with_view_bar, false)  # the map in the corner (T-328) does not shift what a fly-to frames
 	var windows: Array[Rect2] = []
 	var covered := _change_report.covered_rect()
 	if covered.size != Vector2.ZERO:
@@ -844,6 +868,7 @@ func add_bottom_tab(tab_name: StringName, page: Control, title: String, height :
 	_added_bottom_tabs[tab_name] = _bottom_tabs.get_tab_count() - 1
 	_added_heights[_added_bottom_tabs[tab_name]] = [height, share]
 	_bottom_tabs.set_tab_title(_added_bottom_tabs[tab_name], title)
+	_queue_tab_row()
 
 
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
@@ -864,7 +889,9 @@ func select_bottom_tab(tab_name: StringName) -> void:
 	if not _BOTTOM_TAB_INDEX.has(tab_name) and not _added_bottom_tabs.has(tab_name):
 		push_error("UiShell: there is no bottom tab named '%s'" % tab_name)
 		return
-	_bottom_tabs.current_tab = _BOTTOM_TAB_INDEX.get(tab_name, _added_bottom_tabs.get(tab_name, 0))
+	var index: int = _BOTTOM_TAB_INDEX.get(tab_name, _added_bottom_tabs.get(tab_name, 0))
+	_bottom_tabs.set_tab_hidden(index, false)
+	_bottom_tabs.current_tab = index
 	_on_bottom_tab_changed(_bottom_tabs.current_tab)
 
 
@@ -903,10 +930,21 @@ func _build_start_page() -> void:
 	var help := ManualHelp.new()
 	help.name = "ManualHelp"
 	add_child(help)
+	var look_menu := _ribbon.look_menu()  # T-362
+	look_menu.about_to_show.connect(func() -> void: _show_look(look_menu.rows()))
+	_bind_look_rows(look_menu.rows())
+	look_menu.popup().popup_hide.connect(func() -> void: _settings.save())  # the keyboard and the wheel move the slider without a drag
+	look_menu.settings_requested.connect(open_settings)
 	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:  # T-323
 		menu.entry(tr("Connect a headset…"), tr("Gets a VR headset ready step by step, and finds the fault when VR does not start"),
 			func() -> void: _ribbon.command_invoked.emit(&"vr.connect"))
 		menu.entry(tr("Manual (F1)"), tr("Open the user manual that comes with the application"), func() -> void: help.open()))
+	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:
+		menu.entry(tr("Find a command… (Ctrl+K)"), tr("Find a command, an object, a stop or a chainage (Ctrl+K)"),
+			func() -> void: open_command_field.call_deferred()), true)
+	_save_notice = SaveNotice.new()
+	add_child(_save_notice)
+	_save_notice.setup(_project_files, _save_notice_room)
 	_start_page = StartPage.new()
 	add_child(_start_page)
 	_start_page.setup(_project_files, _settings, help, func() -> Rect2:
@@ -919,11 +957,28 @@ func _on_start_page_shown() -> void:
 		_focus.focus(REGION_START)
 
 
+## Where the notice of a failed save stands: the free 3D view, or a page below its toolbar.
+func _save_notice_room() -> Rect2:
+	var view := view_rect()
+	if _world_shown():
+		var free := free_view_rect()
+		return Rect2(view.position + free.position, free.size)
+	var page := _view_pages.get(_shown_page) as Control
+	if page != null and page.has_method(&"toolbar"):
+		var bar: Rect2 = (page.call(&"toolbar") as Control).get_global_rect()
+		return Rect2(view.position.x, bar.end.y, view.size.x, view.end.y - bar.end.y)
+	return view
+
+
+func save_notice() -> SaveNotice:
+	return _save_notice
+
+
 func start_page() -> StartPage:
 	return _start_page
 
 
-## The Animate tab's Compute runs (T-170 B2).
+## The Run tab's Compute runs (T-170 B2).
 func run_compute() -> RunCompute:
 	return _run_compute
 
@@ -976,6 +1031,11 @@ func inspector_panel() -> InspectorPanel:
 	return _inspector_panel
 
 
+## The findings under the properties (T-350).
+func findings() -> FindingsSection:
+	return _findings
+
+
 ## The confirmation before a source leaves the project (T-142).
 func remove_source_dialog() -> RemoveSourceDialog:
 	return _remove_dialog
@@ -1006,7 +1066,7 @@ func use_settings(settings: UserSettings) -> void:
 		_project_files.publish_recent()
 	if _layers_panel != null:
 		_layers_panel.dxf_files().use_settings(settings)
-	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+	_apply_kept_style()
 	set_source_boundaries(_settings.terrain_source_boundaries())
 	apply_view_settings()
 	if _issue_list != null:
@@ -1155,6 +1215,14 @@ func bind_context_field(field: ContextField) -> void:
 	_context_field = field
 
 
+## The panels' place and the colours the settings hold.
+func _apply_kept_style() -> void:
+	_theme_choice = _settings.theme()
+	_accent = _settings.accent()
+	_chart_colours = _settings.chart_colours()
+	apply_preset(_settings.preset_id(), _settings.panel_opacity())
+
+
 # --- presets ----------------------------------------------------------------------------------------------
 
 ## Switches the interface style: sets the theme, moves the panels and the ribbon between the dock slots and the
@@ -1167,13 +1235,15 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	elif _preset == null:
 		_opacity = next.panel_opacity
 	_preset = next
+	_preset.theme = ShellTheme.of(look(), _accent, _chart_colours, _preset.panel_mode == UiPreset.PanelMode.FLOATING)
 	theme = _preset.theme
 	# The attribution button copies the status label's theme tokens, so it is restyled with each theme.
 	if _status_sources != null:
 		_apply_status_label_metrics(_status_sources, _status_message)
 	if _status_variant != null:
-		_apply_status_label_metrics(_status_variant, _status_alignments)
-		_references.style_notice(_status_alignments)
+		for button: Button in [_status_variant, _status_train, _status_issues]:
+			_apply_status_label_metrics(button, _status_crs)
+		_references.style_notice(_status_crs)
 	_refresh_status()  # the backend's state is in the theme's colours
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
@@ -1187,6 +1257,8 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	_bottom_slot.visible = not floating
 
 	_ribbon.set_compact(floating)
+	if _status_project != null:
+		_show_status_project()
 	_ribbon.set_icon_size(_preset.icon_size_px)
 	if _timeline_bar != null:
 		_timeline_bar.set_icon_size(_preset.icon_size_px)
@@ -1202,7 +1274,36 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	_view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	_relayout()
+	_refresh_look_rows()
 	preset_changed.emit(_preset.id)
+
+
+## Gives the interface its colours (T-362): a theme of [method UserSettings.themes] or &"", an accent and a palette of [CoypuLook]. Writes no
+## settings. Who follows the style hears [signal preset_changed].
+func apply_colours(theme_choice: StringName, accent: StringName, chart_colours: StringName) -> void:
+	_theme_choice = theme_choice
+	_accent = accent
+	_chart_colours = chart_colours
+	if _preset != null:
+		apply_preset(_preset.id)
+
+
+## The theme in effect, one of [constant CoypuLook.THEMES].
+func look() -> StringName:
+	if _theme_choice == UserSettings.THEME_SYSTEM:
+		return &"dark" if DisplayServer.is_dark_mode() else &"light"
+	if _theme_choice != &"":
+		return _theme_choice
+	return &"dark" if _preset != null and _preset.panel_mode == UiPreset.PanelMode.FLOATING else &"light"
+
+
+func is_dark() -> bool:
+	return look() == &"dark"
+
+
+func _on_system_theme_changed() -> void:
+	if _theme_choice == UserSettings.THEME_SYSTEM and _preset != null:
+		apply_preset(_preset.id)
 
 
 ## Changes only the floating-panel opacity (live, from the settings slider). Writes no settings.
@@ -1256,7 +1357,7 @@ func open_import_dialog() -> void:
 func open_dropped_files(paths: PackedStringArray) -> bool:
 	var drawings := PackedStringArray(Array(paths).filter(func(path: String) -> bool: return path.get_extension().to_lower() == "dxf"))
 	if drawings.is_empty():
-		show_message(tr("Only a DXF drawing can be dropped here. Open other files from the Import group."))
+		show_message(tr("Only a DXF drawing can be dropped here. Open other files with Import… on the Project tab."))
 		return false
 	if _modal_open():
 		show_message(tr("Close the open window first, then drop the drawing again."))
@@ -1271,45 +1372,17 @@ func open_dropped_files(paths: PackedStringArray) -> bool:
 	return true
 
 
-## The IFC menu under its ribbon button (T-227): Export IFC…, Export glTF… (T-291) and Import IFC alignments…, as the Recent menu opens
-## under its own.
+## Opens the menu IFC ▾ of the ribbon, as a press does; the capture driver uses it.
 func open_ifc_menu() -> void:
-	_ifc_menu.clear()
-	_ifc_menu.add_item(tr("Export IFC…"), IFC_MENU_EXPORT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_EXPORT),
-		tr("Write the IFC 4.3 file of a variant, then check it offline: its products, the kinds left unmapped and the findings."))
-	_ifc_menu.add_item(tr("Export glTF…"), IFC_MENU_GLTF)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_GLTF),
-		tr("Write the 3D model with its colours as one .glb file, whole or along a stretch, for a viewer or another 3D program."))
-	_ifc_menu.add_item(tr("Setting-out table…"), IFC_MENU_SETTING_OUT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_SETTING_OUT),
-		tr("Write the coordinates and heights of a track's main points, or of points at an interval, as a table for the surveyor."))
-	_ifc_menu.add_item(tr("Import IFC alignments…"), IFC_MENU_IMPORT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_IMPORT),
-		tr("Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."))
-	var rect := _ribbon.button(Ribbon.CMD_IFC_MENU).get_global_rect()
-	var at := Vector2i(int(rect.position.x), int(rect.end.y))
-	_ifc_menu.popup(Rect2i(at, Vector2i(_ifc_menu.get_contents_minimum_size())))
+	_ribbon.set_active_tab(Ribbon.TAB_MODEL)
+	_ribbon.menu(&"ifc").show_popup()
 
 
-## The IFC menu (T-227), for the tests and the capture driver.
+## The menu IFC ▾, for the tests and the capture driver.
 func ifc_menu() -> PopupMenu:
-	return _ifc_menu
+	return _ribbon.menu(&"ifc").get_popup()
 
 
-func _on_ifc_menu_chosen(id: int) -> void:
-	match id:
-		IFC_MENU_EXPORT:
-			_on_command(Ribbon.CMD_IFC_EXPORT)
-		IFC_MENU_GLTF:
-			_on_command(Ribbon.CMD_GLTF_EXPORT)
-		IFC_MENU_SETTING_OUT:
-			open_setting_out()
-		IFC_MENU_IMPORT:
-			_on_command(Ribbon.CMD_IFC_IMPORT_ALIGNMENTS)
-
-
-## Export glTF… (T-291): the dialog with the project's variants and the alignments of the one shown.
 func open_gltf_export() -> void:
 	_gltf_export_dialog.open(Session.variants(), Session.active_variant_id(), Session.alignments())
 
@@ -1329,14 +1402,19 @@ func open_ifc_alignment_import() -> void:
 	await _ifc_import.run()
 
 
-func open_settings() -> void:
-	var shown_opacity := UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
+## The opacity the panels have or would have over the 3D view.
+func _floating_opacity() -> float:
 	if _preset.panel_mode == UiPreset.PanelMode.FLOATING:
-		shown_opacity = _opacity
-	elif _settings.has_panel_opacity():
-		shown_opacity = _settings.panel_opacity()
-	_settings_dialog.show_values(_preset.id, shown_opacity)
-	_settings_dialog.show_language(_settings.language())
+		return _opacity
+	return _settings.panel_opacity() if _settings.has_panel_opacity() else UiPreset.builtin(UiPreset.SANDBOX).panel_opacity
+
+
+func open_settings() -> void:
+	if _settings_dialog.visible:  # what is being typed there stays
+		_settings_dialog.grab_focus()
+		return
+	_settings_project = Session.project_id()
+	_show_look(_settings_dialog.look_rows())
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.show_overpass(_settings.overpass_endpoint())
@@ -1379,7 +1457,7 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 			_project_files.show_opening_preview(String(Session.project_state().get("name", tr("Untitled"))))
 			window = _project_files.opening_window()
 		&"recent_menu":
-			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			_project_files.open_recent_menu(_ribbon.anchor_of(Ribbon.CMD_FILE_RECENT))
 			return true
 		&"ifc_menu":
 			open_ifc_menu()
@@ -1479,7 +1557,7 @@ func close_dialogs() -> void:
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
 	_project_files.close_recent_menu()
-	_ifc_menu.hide()
+	ifc_menu().hide()
 	_ribbon.close_view_mode_menu()
 	close_data_sources()
 
@@ -1627,7 +1705,7 @@ static func source_heading(entry: Dictionary) -> String:
 ## Every chrome rectangle that is drawn: the docked chrome, then each open window's frame (title bar included).
 func chrome_rects() -> Array[Rect2]:
 	var rects := docked_chrome_rects()
-	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog, _ifc_menu]
+	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog]
 	windows.append(_gltf_export_dialog)
 	windows.append(_setting_out_dialog)
 	windows.append_array(_project_files.windows())
@@ -1692,6 +1770,8 @@ func _build_layers_dock() -> void:
 	_layers_panel.remove_requested.connect(request_remove_source)
 	_layers_panel.reimport_requested.connect(_on_reimport_requested)
 	_layers_panel.changes_requested.connect(_on_changes_requested)
+	_layers_panel.findings_requested.connect(_show_issues_of)
+	_checks.changed.connect(func() -> void: _layers_panel.set_findings(_checks.findings()))
 	_layers_panel.hidden_objects_requested.connect(_on_hidden_objects_requested)
 	layers.body().add_child(_layers_panel)
 	# The terrain opacity slider (T-144 B): the value is kept as the user moves it, and written to the settings file 0.5 s after the last change
@@ -1718,6 +1798,13 @@ func _build_inspector_dock() -> void:
 	_inspector_panel.height_requested.connect(_on_height_requested)
 	_inspector_panel.stages_requested.connect(open_stages)
 	inspector.body().add_child(_inspector_panel)
+	_inspector_panel.size_flags_vertical = Control.SIZE_FILL  # the findings follow right below
+	inspector.set_title(_inspector_panel.title())
+	_inspector_panel.title_changed.connect(inspector.set_title)
+	_findings = FindingsSection.new()
+	inspector.body().add_child(_findings)
+	_findings.setup(_checks)
+	_findings.all_requested.connect(_show_issues_of.bind(""))
 
 
 ## The removal the user confirmed (T-142): the source leaves the project, and the status bar says so, or says why not. The sentence goes
@@ -1962,7 +2049,8 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 ## free rectangle of the view ([method free_view_rect]; T-199 item 1). Zero when nothing covers the view.
 func framing_offset_px() -> Vector2:
 	var free := free_view_rect()
-	if free.size == Vector2.ZERO:
+	var only_view_bar := free_view_rect(false).size == Vector2(view_rect().size)  # the bar alone does not shift the centre
+	if free.size == Vector2.ZERO or only_view_bar:
 		return Vector2.ZERO
 	return free.get_center() - Vector2(view_rect().size) * 0.5
 
@@ -2052,6 +2140,7 @@ func _build_bottom_tabs() -> void:
 
 	_bottom_tabs = TabContainer.new()
 	_bottom_tabs.name = "BottomTabs"
+	_bottom_tabs.theme_type_variation = &"BottomTabs"
 	_bottom_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The tab bar takes the focus, so the Timeline and Profile tabs are reachable by Tab and switched by the arrows (T-162).
@@ -2061,17 +2150,125 @@ func _build_bottom_tabs() -> void:
 	_timeline_bar = TimelineBar.new()
 	_timeline_bar.name = "Timeline"
 	_timeline_bar.run_chosen.connect(_on_run_chosen)
+	_timeline_bar.run_text_changed.connect(_show_status_train)
 	_bottom_tabs.add_child(_timeline_bar)
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"
 	_bottom_tabs.add_child(_profile_panel)
 	_history_panel = HistoryPanel.new()
 	_bottom_tabs.add_child(_history_panel)
-	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Timeline"))
+	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Ride", "bottom tab"))
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], tr("Profile"))
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY], tr("History"))
 	timeline.body().add_child(_bottom_tabs)
 	_bottom_tabs.tab_changed.connect(_on_bottom_tab_changed)
+	_more_tabs = MenuButton.new()
+	_more_tabs.name = "MoreTabs"
+	_more_tabs.flat = true
+	_more_tabs.focus_mode = Control.FOCUS_ALL
+	_more_tabs.theme_type_variation = &"ViewBarMenu"
+	_more_tabs.text = tr("More ▾", "bottom tabs")
+	_more_tabs.tooltip_text = tr("The other tabs of this panel")
+	_more_tabs.visible = false
+	_more_tabs.get_popup().id_pressed.connect(func(index: int) -> void:
+		_bottom_tabs.set_tab_hidden(index, false)  # a hidden tab cannot be the current one
+		_bottom_tabs.current_tab = index
+		_bottom_tabs.get_tab_bar().grab_focus())
+	_bottom_tabs.get_tab_bar().add_child(_more_tabs)
+	_bottom_tabs.resized.connect(_queue_tab_row)
+	_timeline_bar.head().minimum_size_changed.connect(_queue_tab_row)
+
+
+func _queue_tab_row() -> void:
+	if _tab_row_queued:
+		return
+	_tab_row_queued = true
+	_fit_tab_row.call_deferred()
+
+
+## Puts the transport beside the tabs, and the tabs there is no room for into the menu More (T-351). The chosen tab is always in the row.
+func _fit_tab_row() -> void:
+	_tab_row_queued = false
+	if not is_inside_tree():
+		return
+	var bar := _bottom_tabs.get_tab_bar()
+	var count := _bottom_tabs.get_tab_count()
+	var current := _bottom_tabs.current_tab
+	var room := _bottom_tabs.size.x
+	if current == _BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE]:
+		var least := _tab_width(bar, current) + _more_tabs.get_combined_minimum_size().x
+		room -= _timeline_bar.fit_head(room - least)
+	room -= _place_tab_head(bar, current)
+	var widths := PackedFloat32Array()
+	var all := 0.0
+	for index in count:
+		widths.append(_tab_width(bar, index))
+		all += widths[index]
+	var fits := all <= room
+	var left := room - widths[current] - (0.0 if fits else _more_tabs.get_combined_minimum_size().x)
+	var popup := _more_tabs.get_popup()
+	popup.clear()
+	for index in count:
+		var shown := index == current or fits
+		if not shown and popup.item_count == 0 and widths[index] <= left:
+			left -= widths[index]
+			shown = true
+		if _bottom_tabs.is_tab_hidden(index) == shown:
+			_bottom_tabs.set_tab_hidden(index, not shown)
+		if not shown:
+			popup.add_item(_bottom_tabs.get_tab_title(index), index)
+	_more_tabs.visible = popup.item_count > 0
+	var end := 0.0
+	for index in count:
+		if not _bottom_tabs.is_tab_hidden(index):
+			end += widths[index]
+	_more_tabs.size = _more_tabs.get_combined_minimum_size()
+	_more_tabs.position = Vector2(end, (bar.size.y - _more_tabs.size.y) * 0.5).round()
+	_timeline_bar.place_head(bar.size.y)
+
+
+## Puts the controls a page offers with `tab_head() -> Control` at the right end of the row, and hides those of the other pages (T-359).
+## Returns the width they take.
+func _place_tab_head(bar: TabBar, current: int) -> float:
+	var taken := 0.0
+	for index in _bottom_tabs.get_tab_count():
+		var page := _bottom_tabs.get_tab_control(index)
+		if not page.has_method(&"tab_head"):
+			continue
+		var head: Control = page.call(&"tab_head")
+		if head.get_parent() != bar:
+			head.reparent(bar, false)
+			head.minimum_size_changed.connect(_queue_tab_row)
+		head.visible = index == current
+		if head.visible:
+			if page.has_method(&"fit_tab_head"):
+				page.call(&"fit_tab_head", bar.size.x - _tab_width(bar, index) - _more_tabs.get_combined_minimum_size().x - TAB_HEAD_GAP_PX)
+			head.size = head.get_combined_minimum_size()
+			head.position = Vector2(bar.size.x - head.size.x, (bar.size.y - head.size.y) * 0.5).round()
+			taken = head.size.x + TAB_HEAD_GAP_PX + _bottom_tabs.size.x - bar.size.x
+	return taken
+
+
+static func _tab_width(bar: TabBar, index: int) -> float:
+	var font := bar.get_theme_font(&"font")
+	var text := font.get_string_size(bar.get_tab_title(index), HORIZONTAL_ALIGNMENT_LEFT, -1, bar.get_theme_font_size(&"font_size")).x
+	return ceilf(text) + maxf(bar.get_theme_stylebox(&"tab_selected").get_minimum_size().x, bar.get_theme_stylebox(&"tab_unselected").get_minimum_size().x) \
+		+ bar.get_theme_constant(&"tab_separation")
+
+
+## The global rectangle of the tab at `index`, or of the menu that holds it while the row has no room for it.
+func bottom_tab_rect(index: int) -> Rect2:
+	if _bottom_tabs.is_tab_hidden(index):
+		return _more_tabs.get_global_rect()
+	var bar := _bottom_tabs.get_tab_bar()
+	var rect := bar.get_tab_rect(index)
+	rect.position += bar.get_global_rect().position
+	return rect
+
+
+## The menu of the tabs the row has no room for.
+func more_tabs() -> MenuButton:
+	return _more_tabs
 
 
 ## The tabs' sizing for a style: the margins the tab bar and its page share.
@@ -2081,6 +2278,7 @@ func _fit_bottom_tabs(floating: bool) -> void:
 	var timeline := _panels[PANEL_TIMELINE] as DockPanel
 	var margin := _PILL_TABS_MARGIN_PX if floating else _BOTTOM_MARGIN_PX
 	timeline.set_body_margins_px(margin, margin)
+	_queue_tab_row()
 
 
 ## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B, T-141).
@@ -2099,6 +2297,7 @@ func _bottom_height(floating: bool) -> float:
 
 func _on_bottom_tab_changed(_tab: int) -> void:
 	_queue_relayout()
+	_queue_tab_row()
 
 
 func _place(node: Control, slot: Control, floating: bool) -> void:
@@ -2122,6 +2321,7 @@ func _relayout() -> void:
 		return
 	if _start_page != null:
 		_start_page.place.call_deferred()
+		_save_notice.place.call_deferred()
 	var width := size.x
 	var height := size.y
 	if not _chrome_visible:
@@ -2178,8 +2378,9 @@ func _relayout() -> void:
 		if _issues_panel.visible:
 			_set_rect(_issues_panel, Rect2(width - FLOAT_MARGIN - card_w, bottom - issues_card_h, card_w, issues_card_h))
 		# The side cards: one column right of the Layers card and one left of the Inspector card, above the pill (T-214 B, contract 10).
+		# The left one starts under the view bar, which keeps its place (T-348).
 		_side_cards.place_floating(_floating_layer, FLOAT_MARGIN + card_w + SideCards.GAP_PX, width - FLOAT_MARGIN - card_w - SideCards.GAP_PX,
-			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px)
+			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px, _ribbon.view_bar().get_combined_minimum_size().y + FLOAT_MARGIN)
 		# The side cards float over the 3D view, so a page in the view's place hides them until the view is back (T-221 A).
 		if not _world_shown():
 			for side: SideCards.Column in [SideCards.Column.LEFT, SideCards.Column.RIGHT]:
@@ -2193,6 +2394,7 @@ func _relayout() -> void:
 	var view_rect := Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner
 	_set_rect(_view_container, view_rect)
 	_place_view_pages(view_rect)
+	_place_view_bar(Vector2(legend_left, maxf(view_rect.position.y, _ribbon.get_rect().end.y if _preset.viewport_full_bleed else 0.0) + FLOAT_MARGIN))
 	_place_diagnostics_legend(legend_left, legend_bottom)
 	place_corner_card()
 
@@ -2213,6 +2415,7 @@ func _build_issue_list() -> void:
 	_issues_panel.body().add_child(_issue_list)
 	_issue_list.setup(_checks)
 	_issue_list.close_requested.connect(show_issue_list.bind(false))
+	EventBus.project_changed.connect(_issue_list.set_filter.bind("object", ""))
 	_check_report = CheckReportView.beside(_issue_list, _checks)
 	_check_report.shown_changed.connect(_relayout)
 	_issue_list.set_details_size(_settings.issue_details_size())
@@ -2265,6 +2468,7 @@ func show_issue_list(on: bool) -> void:
 	if _issues_panel.visible == on:
 		return
 	_issues_panel.visible = on
+	_findings.visible = not on
 	_relayout()
 	if on:
 		_issue_list.refresh()
@@ -2275,12 +2479,27 @@ func show_issue_list(on: bool) -> void:
 		_focus.focus(REGION_VIEW)
 
 
+## The list of issues with those of one object (T-349).
+func _show_issues_of(object_id: String) -> void:
+	show_issue_list(true)
+	if _check_report.visible:
+		_check_report.show_report(false)
+	_issue_list.set_filter("object", object_id)
+
+
 func is_issue_list_open() -> bool:
 	return _issues_panel.visible
 
 
 func toggle_issue_list() -> void:
 	show_issue_list(not _issues_panel.visible)
+
+
+## The cameras and the menu of the view at its upper left corner (T-347), while the 3D view is shown.
+func _place_view_bar(at: Vector2) -> void:
+	var bar := _ribbon.view_bar()
+	bar.visible = _world_shown()
+	_set_rect(bar, Rect2(at, bar.get_combined_minimum_size()))
 
 
 ## The Diagnostics legend's card, with its left edge at `left` and its bottom edge at `bottom` (T-144 C). The anchor is the 3D view's lower-left
@@ -2454,6 +2673,14 @@ func _ribbon_key(key: InputEventKey) -> bool:
 func _input(event: InputEvent) -> void:
 	if _focus == null or event is InputEventMouseMotion or _modal_open():
 		return
+	if _command_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	if _command_field.is_open():
+		var beside := event as InputEventMouseButton
+		if beside == null or not beside.pressed or beside.button_index > MOUSE_BUTTON_MIDDLE or _command_field.get_global_rect().has_point(beside.global_position):
+			return
+		_command_field.close(false)
 	var key := event as InputEventKey
 	if key != null:
 		if key.pressed and not key.echo and key.keycode == KEY_TAB and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
@@ -2473,6 +2700,55 @@ func _input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
 		_focus_at(press.global_position)
+
+
+## Ctrl+K opens the command field, from a text field too (T-352).
+func _command_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return false
+	if key.keycode == KEY_K and key.ctrl_pressed and not (key.alt_pressed or key.shift_pressed or key.meta_pressed):
+		open_command_field()
+		return true
+	return false
+
+
+## Opens the command field over the field of the header, or in the Sandbox style, which has none, under the command bar.
+func open_command_field() -> void:
+	if _modal_open():
+		return
+	var button := _ribbon.search_button()
+	if button.is_visible_in_tree():
+		_command_field.open(button.get_global_rect().end.x, button.get_global_rect().position.y)
+	else:
+		_command_field.open((size.x + CommandField.WIDTH_PX) * 0.5, _ribbon.get_global_rect().end.y + 8.0)
+
+
+func command_field() -> CommandField:
+	return _command_field
+
+
+## The stops of the run that is played.
+func _run_stops() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _playback == null or _playback.run_table() == null:
+		return out
+	for stop: Dictionary in _playback.stop_times():
+		var at: Dictionary = stop["stop"]
+		if not String(at.get("name", "")).strip_edges().is_empty():
+			out.append({"name": String(at["name"]), "station": float(at["station_m"]), "alignment_id": _playback.alignment_id()})
+	return out
+
+
+## The track a typed kilometre is on: the selected one, else the one the view shows ([member shown_track]).
+func _asked_track() -> Dictionary:
+	var wanted := Session.selection().id() if Session.selection().kind() == SelectionState.KIND_ALIGNMENT else ""
+	if wanted.is_empty() and shown_track.is_valid():
+		wanted = shown_track.call()
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment.get("alignment_id", "")) == wanted:
+			return alignment
+	return {}
 
 
 ## The focus moves to the region under `at`, and to the control under it when that takes the focus (T-162). A press on a control that
@@ -2606,10 +2882,10 @@ func _modal_open() -> bool:
 	if _project_files.is_busy():
 		return true
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu(),
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _ifc_menu]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog]:
 		if window.visible:
 			return true
-	if _ribbon.view_mode_popup().visible:
+	if _ribbon.has_open_menu():
 		return true
 	for window: Window in _project_files.windows():
 		if window.visible:
@@ -2649,6 +2925,7 @@ func _on_project_switched_elsewhere() -> void:
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_ribbon.set_project_open(not String(state.get("project_id", "")).is_empty())
+	_ribbon.set_project_name(String(state.get("name", "")))
 	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)), bool(state.get("read_only", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
 	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):
@@ -2691,7 +2968,7 @@ func _on_command(id: StringName) -> void:
 		Ribbon.CMD_FILE_OPEN_RUN:
 			_project_files.open_coypu_run()
 		Ribbon.CMD_FILE_RECENT:
-			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			_project_files.open_recent_menu(_ribbon.anchor_of(Ribbon.CMD_FILE_RECENT))
 		Ribbon.CMD_FILE_PACK:
 			_references.open_pack()
 		Ribbon.CMD_IMPORT_SOURCES:
@@ -2700,8 +2977,14 @@ func _on_command(id: StringName) -> void:
 			_references.open()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
-		Ribbon.CMD_IFC_MENU:
-			open_ifc_menu()
+		Ribbon.CMD_UNDO:
+			Session.undo()
+		Ribbon.CMD_REDO:
+			Session.redo()
+		Ribbon.CMD_STAGES:
+			open_stages()
+		Ribbon.CMD_SETTING_OUT:
+			open_setting_out()
 		Ribbon.CMD_IFC_EXPORT:
 			open_ifc_export()
 		Ribbon.CMD_GLTF_EXPORT:
@@ -2732,7 +3015,6 @@ func _on_data_sources_changed() -> void:
 	if entries.is_empty() and warned:
 		summary = tr("Imagery warnings") if not Session.imagery_warnings().is_empty() else tr("Project warnings")
 	var shown := not entries.is_empty() or warned
-	_status_sources_separator.visible = shown
 	_status_sources.visible = shown
 	_status_sources.text = summary
 	_status_sources.tooltip_text = tr("%s (%s)") % [tr("Click to see where the terrain, imagery, buildings, vegetation and water come from."), DATA_SOURCES_SHORTCUT_TEXT]
@@ -2964,10 +3246,60 @@ func _on_settings_overpass_endpoint_changed(endpoint: String) -> void:
 	_settings.save()
 
 
+## The panels' place. The theme stays as it is seen, also for a user who never chose one (T-362).
 func _on_settings_preset_selected(id: StringName) -> void:
+	if _settings.theme() == &"":
+		_settings.set_theme(look())
+		_theme_choice = _settings.theme()
 	_settings.set_preset_id(id)
 	_settings.save()
 	apply_preset(id, _settings.panel_opacity())
+
+
+## Does what is chosen in `rows`: those of the menu Appearance or of the settings (T-362, T-363).
+func _bind_look_rows(rows: LookRows) -> void:
+	rows.chosen.connect(_on_look_chosen.bind(rows))
+	rows.opacity_changed.connect(_on_settings_opacity_changed)
+	rows.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
+
+
+## The rows that are open show what holds now.
+func _refresh_look_rows() -> void:
+	if _ribbon.look_menu().is_open():
+		_show_look(_ribbon.look_menu().rows())
+	if _settings_dialog != null and _settings_dialog.visible:
+		_show_look(_settings_dialog.look_rows())
+
+
+## A choice shows at once and is kept.
+func _on_look_chosen(what: StringName, id: StringName, rows: LookRows) -> void:
+	match what:
+		LookRows.LANGUAGE:
+			_on_settings_language_selected(String(id))
+			_refresh_look_rows()
+		LookRows.PANELS:
+			# The ribbon moves to its other place with the menu, which takes the keyboard from the segment.
+			var pressed := rows.segment(what, id)
+			var by_keyboard := pressed.has_focus(true)
+			_on_settings_preset_selected(id)
+			if pressed.is_visible_in_tree() and not pressed.has_focus():
+				pressed.grab_focus(not by_keyboard)
+		_:
+			if what == LookRows.THEME:
+				_settings.set_theme(id)
+			elif what == LookRows.ACCENT:
+				_settings.set_accent(id)
+			else:
+				_settings.set_chart_colours(id)
+			_settings.save()
+			_apply_kept_style()
+
+
+func _show_look(rows: LookRows) -> void:
+	rows.show_values({
+		LookRows.LANGUAGE: StringName(_settings.language()), LookRows.THEME: _theme_choice if _theme_choice != &"" else look(),
+		LookRows.ACCENT: _accent, LookRows.CHARTS: _chart_colours, LookRows.PANELS: _preset.id,
+	}, look(), _floating_opacity())
 
 
 func _on_settings_opacity_changed(value: float) -> void:
@@ -3009,28 +3341,18 @@ func _on_settings_visibility_changed() -> void:
 
 
 func _build_status_bar() -> void:
+	_segments.add_theme_constant_override(&"separation", STATUS_GAP_PX)
 	_status_backend = _status_label(false)
 	_segments.add_child(_status_backend)
-	_segments.add_child(VSeparator.new())
+	# The header names the project; the Sandbox style has no header.
 	_status_project = _status_label(false)
 	_segments.add_child(_status_project)
-	_segments.add_child(VSeparator.new())
 	_status_crs = _status_label(false)
 	_segments.add_child(_status_crs)
-	_segments.add_child(VSeparator.new())
-	_status_alignments = _status_label(false)
-	_segments.add_child(_status_alignments)
-	_status_variant_separator = VSeparator.new()
-	_status_variant_separator.visible = false
-	_segments.add_child(_status_variant_separator)
-	_status_variant = Button.new()
-	_status_variant.name = "StatusVariant"
-	_status_variant.flat = true
-	_status_variant.focus_mode = Control.FOCUS_NONE
-	_status_variant.visible = false
-	_status_variant.tooltip_text = tr("The variant you edit in. Click to manage the variants.")
+	_status_variant = _status_button("StatusVariant", tr("The variant you edit in. Click to manage the variants."))
 	_status_variant.pressed.connect(open_variants)
-	_segments.add_child(_status_variant)
+	_status_train = _status_button("StatusTrain", tr("The train that runs. Click to choose another one."))
+	_status_train.pressed.connect(func() -> void: _timeline_bar.toggle_options(_status_train))
 	_segments.add_child(_references.notice())
 	_status_message = _status_label(true)
 	_status_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -3039,9 +3361,6 @@ func _build_status_bar() -> void:
 	# The attribution of the sources in view, on the right; a click opens the Data sources popover (T-135 B). The
 	# message takes the room the attribution leaves, and the attribution is only as wide as its text (see
 	# _fit_attribution_button), so a status or export message is not cut to a fraction of the bar.
-	_status_sources_separator = VSeparator.new()
-	_status_sources_separator.visible = false
-	_segments.add_child(_status_sources_separator)
 	_status_sources = Button.new()
 	_status_sources.flat = true
 	# No keyboard focus, as the ribbon's buttons: a focused button took Space and re-opened the popover (T-141 re-review).
@@ -3054,7 +3373,37 @@ func _build_status_bar() -> void:
 	_status_sources.visible = false
 	_status_sources.pressed.connect(_on_sources_pressed)
 	_segments.add_child(_status_sources)
+	_status_issues = _status_button("StatusIssues", tr("Open issues of the checks. Click to open their list."))
+	_status_issues.pressed.connect(toggle_issue_list)
 	_status_bar.resized.connect(_fit_attribution_button)
+
+
+## A flat button of the status bar, hidden until it has a text. The keys have the same commands elsewhere, so it takes no focus.
+func _status_button(button_name: String, tip: String) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.visible = false
+	button.tooltip_text = tip
+	_segments.add_child(button)
+	return button
+
+
+func _show_status_train(text: String) -> void:
+	_status_train.visible = not text.is_empty()
+	_status_train.text = tr("Train: %s") % text
+
+
+func _show_status_issues() -> void:
+	_status_issues.visible = not Session.project_id().is_empty() and (_checks.has_result() or _checks.is_running())
+	if _checks.is_running():
+		_status_issues.text = tr("Checking…")
+		return
+	var count := FindingsSection.ordered(_checks.issues(), "").size()
+	_status_issues.text = tr_n("%s issue", "%s issues", count) % Fmt.count(count)
+	if _checks.is_stale():
+		_status_issues.text = tr("%s, out of date", "issues") % _status_issues.text
 
 
 func _status_label(expand: bool) -> Label:
@@ -3072,12 +3421,12 @@ func _status_label(expand: bool) -> Label:
 ## content margins and empty flat style boxes for the normal, hover, pressed and disabled states, so the button is no
 ## taller than the label and the status bar keeps its height when the button appears. The focus style is the theme's own,
 ## so keyboard focus shows; a focus style does not change the minimum size. On hover the text takes the accent the ribbon's
-## active buttons use (`RibbonButton`'s pressed font colour), since the theme gives no separate hover colour to them.
+## active buttons use (the accent of the look), since the theme gives no separate hover colour to them.
 static func _apply_status_label_metrics(button: Button, label: Label) -> void:
 	button.add_theme_font_override(&"font", label.get_theme_font(&"font"))
 	button.add_theme_font_size_override(&"font_size", label.get_theme_font_size(&"font_size"))
 	var colour := label.get_theme_color(&"font_color")
-	var accent := label.get_theme_color(&"font_pressed_color", &"RibbonButton")
+	var accent := CoypuLook.of(label, &"accent")
 	button.add_theme_color_override(&"font_color", colour)
 	button.add_theme_color_override(&"font_pressed_color", colour)
 	button.add_theme_color_override(&"font_focus_color", colour)
@@ -3110,10 +3459,17 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
+## What the user wants to know once everything runs: whether the work is saved (T-346).
+static func work_word(project: Dictionary) -> String:
+	if bool(project.get("dirty", false)):
+		return TranslationServer.translate("Not saved", "status of the project")
+	if String(project.get("project_id", "")).is_empty() or project.get("path") == null:
+		return TranslationServer.translate("Ready", "status of the project")
+	return TranslationServer.translate("Saved", "status of the project")
+
+
 func _state_word(state: Backend.State) -> String:
 	match state:
-		Backend.State.READY:
-			return tr("ready", "backend state")
 		Backend.State.SPAWNING:
 			return tr("starting", "backend state")
 		Backend.State.CONNECTING, Backend.State.HANDSHAKING:
@@ -3139,36 +3495,42 @@ func _refresh_status() -> void:
 	if _status_backend == null:
 		return
 	var state := Backend.state()
-	_status_backend.text = tr("Backend: %s") % _state_word(state)
-	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
+	var unsaved := state == Backend.State.READY and bool(Session.project_state().get("dirty", false))
+	_status_backend.text = work_word(Session.project_state()) if state == Backend.State.READY else tr("Calculation service: %s") % _state_word(state)
+	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, &"StatusLabel" if unsaved else _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
-	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
-	var project_now := Session.project_state()
-	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none", "status value"))
-	var path_value: Variant = project_now.get("path")
-	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
-	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none", "status value"))
+	_status_crs.text = crs if not crs.is_empty() else tr("No coordinate system")
+	_status_crs.tooltip_text = tr("Coordinate system of the project")
+	_status_crs.visible = not project_id.is_empty()
 	var variant_name := Session.active_variant_name() if not project_id.is_empty() else ""
 	_status_variant.text = tr("Variant: %s") % variant_name
 	_status_variant.visible = not variant_name.is_empty()
-	_status_variant_separator.visible = _status_variant.visible
+	_ribbon.set_project_tip(_project_tip())
+	DataText.show(_status_project, String(Session.project_state().get("name", "")))
+	_status_project.tooltip_text = _project_tip()
+	_show_status_project()
 
+
+## The project's file and its tracks with their lengths: the tooltip of its name in the header.
+func _show_status_project() -> void:
+	_status_project.visible = _ribbon.is_compact() and not _status_project.text.is_empty()
+
+
+func _project_tip() -> String:
+	if Session.project_id().is_empty():
+		return ""
+	var path: Variant = Session.project_state().get("path")
+	var lines := PackedStringArray([String(path) if path != null else tr("Not saved yet")])
 	var alignments := Session.alignments()
-	if alignments.is_empty():
-		_status_alignments.text = tr("Alignments: none")
-		_status_alignments.tooltip_text = ""
-		return
 	var total_m := 0.0
 	var names := PackedStringArray()
 	for alignment: Dictionary in alignments:
 		total_m += float(alignment.get("length", 0.0))
 		names.append(tr("%s [%s] %s m") % [alignment.get("name", "?"), alignment.get("mode", "?"), Fmt.number(float(alignment.get("length", 0.0)), 1)])
-	if alignments.size() == 1:
-		var only: Dictionary = alignments[0]
-		_status_alignments.text = tr("Alignment: %s, %s km") % [only.get("name", "?"), Fmt.number(total_m / 1000.0, 2)]
-	else:
-		_status_alignments.text = tr("Alignments: %s, %s km") % [Fmt.count(alignments.size()), Fmt.number(total_m / 1000.0, 2)]
-	_status_alignments.tooltip_text = "\n".join(names)
+	if not alignments.is_empty():
+		lines.append(tr("Alignments: %s, %s km") % [Fmt.count(alignments.size()), Fmt.number(total_m / 1000.0, 2)])
+		lines.append_array(names)
+	return "\n".join(lines)

@@ -1,0 +1,149 @@
+# German texts of the engine's own controls, which the app shows: the file dialog, the text fields' menu and the colour
+# picker. They are not in coypu.pot, since no script of the client holds them. A text that coypu.pot holds too is in
+# de.po, once it is translated, alone.
+msgid ""
+msgstr ""
+"Project-Id-Version: COYPU Builder\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Alert!"
+msgstr "Achtung"
+
+msgid "All Files (*.*)"
+msgstr "Alle Dateien (*.*)"
+
+msgid "All Files"
+msgstr "Alle Dateien"
+
+msgid "All Recognized"
+msgstr "Alle erkannten"
+
+msgid "Auto-Detect Direction"
+msgstr "Richtung nach dem Text"
+
+msgid "Colorized Sliders"
+msgstr "Farbige Regler"
+
+msgid "Could not create folder."
+msgstr "Der Ordner ließ sich nicht erstellen."
+
+msgid "Create Folder"
+msgstr "Ordner erstellen"
+
+msgid "Delete the selected file?\nDepending on your filesystem configuration, the files will either be moved to the system trash or deleted permanently."
+msgstr "Ausgewählte Datei löschen?\nJe nach Einstellung des Systems kommen die Dateien in den Papierkorb oder werden endgültig gelöscht."
+
+msgid "Directories & Files:"
+msgstr "Ordner und Dateien:"
+
+msgid "Display Control Characters"
+msgstr "Steuerzeichen anzeigen"
+
+msgid "Favorites:"
+msgstr "Favoriten:"
+
+msgid "File:"
+msgstr "Datei:"
+
+msgid "File exists, overwrite?"
+msgstr "Die Datei gibt es schon. Überschreiben?"
+
+msgid "Filter:"
+msgstr "Filter:"
+
+msgid "HSV Rectangle"
+msgstr "HSV-Rechteck"
+
+msgid "HSV Wheel"
+msgstr "HSV-Kreis"
+
+msgid "Hex code or named color"
+msgstr "Farbcode oder Farbname"
+
+msgid "Insert Control Character"
+msgstr "Steuerzeichen einfügen"
+
+msgid "Invalid extension, or empty filename."
+msgstr "Ungültige Endung oder leerer Dateiname."
+
+msgid "Left-to-Right"
+msgstr "Von links nach rechts"
+
+msgid "Name:"
+msgstr "Name:"
+
+msgid "Open File(s)"
+msgstr "Dateien öffnen"
+
+msgid "Open a Directory"
+msgstr "Ordner öffnen"
+
+msgid "Open a File or Directory"
+msgstr "Datei oder Ordner öffnen"
+
+msgid "Open a File"
+msgstr "Datei öffnen"
+
+msgid "Path:"
+msgstr "Pfad:"
+
+msgid "Please Confirm..."
+msgstr "Bitte bestätigen"
+
+msgid "Recent Colors"
+msgstr "Letzte Farben"
+
+msgid "Recent:"
+msgstr "Zuletzt verwendet:"
+
+msgid "Right-to-Left"
+msgstr "Von rechts nach links"
+
+msgid "Same as Layout Direction"
+msgstr "Wie die Anordnung"
+
+msgid "Save a File"
+msgstr "Datei speichern"
+
+msgid "Screen Recording permission missing!"
+msgstr "Die Erlaubnis zur Bildschirmaufnahme fehlt."
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Select All"
+msgstr "Alles auswählen"
+
+msgid "Select Current Folder"
+msgstr "Aktuellen Ordner auswählen"
+
+msgid "Select This Folder"
+msgstr "Diesen Ordner auswählen"
+
+msgid "Sort by Modified Time (Newest First)"
+msgstr "Nach Änderungszeit sortieren (neueste zuerst)"
+
+msgid "Sort by Modified Time (Oldest First)"
+msgstr "Nach Änderungszeit sortieren (älteste zuerst)"
+
+msgid "Sort by Name (Ascending)"
+msgstr "Nach Name sortieren (aufsteigend)"
+
+msgid "Sort by Name (Descending)"
+msgstr "Nach Name sortieren (absteigend)"
+
+msgid "Sort by Type (Ascending)"
+msgstr "Nach Typ sortieren (aufsteigend)"
+
+msgid "Sort by Type (Descending)"
+msgstr "Nach Typ sortieren (absteigend)"
+
+msgid "Swatches"
+msgstr "Farbfelder"
+
+msgid "Text Writing Direction"
+msgstr "Schreibrichtung des Textes"

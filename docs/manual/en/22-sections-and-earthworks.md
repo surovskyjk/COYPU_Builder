@@ -11,7 +11,7 @@ Builder ships synthetic example sections for heavy rail, trams and trolleybuses.
 example values, not taken from any standard or rule book; set them to your own rules before you rely on the
 volumes.
 
-The commands are in the **Sections** group of the ribbon's **Construct** tab:
+The commands are at the end of the ribbon's **Track and junctions** tab:
 
 | Command | Does |
 |---|---|
@@ -216,7 +216,7 @@ cables take no ground from the terrain that is left either, and say so. A new bu
 
 ## The cross-section panel
 
-**Cross-section** opens the panel under the Inspector (in the Sandbox style, as a card beside the
+**Cross-section** opens the panel under the Inspector (with the panels over the 3D view, as a card beside the
 Inspector). It shows the cross-section of the selected design at the shared cursor's station: move the pointer
 along the profile, or along the track in the 3D or plan view, and the panel follows.
 
@@ -240,8 +240,8 @@ Without a corridor the panel says so and offers **Build corridor**.
 ## The Volumes row
 
 The bands under the profile (see [The profile editor and the plan view](15-profile-and-plan-view.md)) end with
-**Volumes**: for every 100 m of the corridor a bar of cut (orange, above the line) and a bar of fill (blue,
-below it). The bars are scaled to the largest bar in the stretch shown, so they fill the row wherever you look;
+**Volumes**: for every 100 m of the corridor a bar of cut (grey, above the line) and a bar of fill (in the accent
+colour, below it). The bars are scaled to the largest bar in the stretch shown, so they fill the row wherever you look;
 the row says what a full bar stands for ("Bars to … m³"). The line is the **mass haul**: the cut less the fill
 from the start of the corridor, on one scale for the whole corridor, labelled with its value at the right edge
 of the stretch shown. Under them, the first line gives the corridor's total cut, fill and balance, and the
@@ -261,7 +261,7 @@ centre (left positive) and heights above the top of rail, in metres. The gauge c
 names. **Import gauge…** turns a drawn outline into such a gauge:
 
 1. Make a rule pack active for the design's mode (see [Checks](17-checks.md)).
-2. On the **Review** tab, open the **Checks** group's rule-pack list and choose **Import gauge…**. The entry is
+2. On the **Review** tab, open **Rules ▾** and choose **Import gauge…**. The entry is
    there only while a rule pack is active.
 3. **Outline file** is the drawing: a DXF with the outline as a closed LWPOLYLINE or POLYLINE, or a CSV of
    `offset,height` pairs, one point per line. **Choose…** picks it.

@@ -74,6 +74,8 @@ func is_tool_in_progress() -> bool:
 	var library: LibraryEditor = _main.library_editor()
 	var structures: StructureEditor = _main.structure_editor()
 	return alignment.draw_tool().is_active() or alignment.tool().is_active() \
+		or alignment.line_design_tool().is_active() or alignment.drawing_move_tool().is_active() \
+		or _main.drainage_editor().tool().is_active() or _main.cable_editor().tool().is_active() or _main.label_editor().is_active() \
 		or library.active_tool() != &"" or library.gizmo().is_dragging() \
 		or structures.tool().is_active() and not structures.tool().is_editing() \
 		or _main.junction_editor().active_tool() != &"" or _main.measure_editor().is_active() \

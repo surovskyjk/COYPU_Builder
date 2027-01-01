@@ -143,6 +143,26 @@ func test_the_cap_counts_each_kind_alone() -> void:
 	assert_bool(field._selected.has(water_near)).is_true()
 
 
+## T-340: a tile the view no longer reaches stays while it is within what is kept, as at the table, and goes beyond it.
+func test_a_tile_beyond_the_reach_stays_while_it_is_kept() -> void:
+	var field := _field_at_camera(10)
+	var key := ContextField.key_of("buildings", 0, 0)
+	field._listed = {key: {"origin": Vector3(500.0, 0.0, 0.0), "edge_m": 100.0, "digest": "a", "extent": []}}
+	var tile := ContextTile.new()
+	field.add_child(tile)
+	field._tiles = {key: tile}
+	field._last_used = {key: 1}
+	DrawDistance.set_reach(361.0, Vector3.ZERO, 0.0, 23000.0)
+	field._frame = ContextField.LEVEL_EVERY_FRAMES
+	field._select()
+	assert_bool(field._selected.has(key)).is_false()
+	assert_bool(field._tiles.has(key)).append_failure_message("the next pull of the hand would fetch it again").is_true()
+	DrawDistance.set_reach(361.0, Vector3.ZERO)
+	field._select()
+	assert_bool(field._tiles.has(key)).is_false()
+	DrawDistance.reset()
+
+
 ## A hidden kind is selected in range but never requested: its tiles wait until the kind is shown (T-155 Part B).
 func test_a_hidden_kind_is_selected_but_not_requested() -> void:
 	Session.layers().define("buildings", "Buildings")

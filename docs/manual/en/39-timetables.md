@@ -5,8 +5,8 @@
 The **Timetable** tab in the bottom panel holds the trips of the lines and the duties of the vehicles in two
 tables, as a transport company prints them:
 
-- the **line timetable** (tab **Line**) has the stops in rows and the trips in columns, one direction at a time;
-- the **vehicle timetable** (tab **Vehicle**) has what each vehicle does all day, from the depot to the depot.
+- the **line timetable** (the switch at **Line**) has the stops in rows and the trips in columns, one direction at a time;
+- the **vehicle timetable** (the switch at **Vehicle**) has what each vehicle does all day, from the depot to the depot.
 
 You type in them as in a spreadsheet, and the trips of any part of the day can then run in the 3D view as
 [several trains at once](05-kinematic-playback.md#several-trains-at-once). A timetable is part of the project, and
@@ -14,7 +14,8 @@ each change of it is one undo step.
 
 ![The vehicle timetable: the first duty with its trips, their departures, arrivals and layovers, and the day's numbers under the table](../img/39-timetables.png)
 
-For more room choose **View ▾ ▸ Own window**. The same command puts the table back.
+The line, its direction and the days stand beside the switch, and all other commands are in the menu **⋯** at the
+end of the row. For more room click **In a window** in the row of the tabs. Closing the window puts the table back.
 
 ## A worked example
 
@@ -36,13 +37,14 @@ A tram line with five stops, a trip every ten minutes from 6:00 to 8:00 both way
    Leave **Trips go back over the same stops** on and click **Add**.
 3. Click **Add trips…**. The dialog offers 6:00 to 8:00 every 10 minutes with the numbers 1, 3, 5 and so on, and
    shows the 13 trips it will make. Click **Add**.
-4. Press **Ctrl+A** in the table and choose **Trips ▾ ▸ Copy to the other direction…**. With a layover of 5
+4. Press **Ctrl+A** in the table and choose **⋯ ▸ Trips ▸ Copy to the other direction…**. With a layover of 5
    minutes, trip 2 departs from Woodside at 6:13:30, five minutes after trip 1 arrives there.
 5. Trip 7 is to leave two minutes later: go to its 6:30 and type `632`, then **Enter**. Its other times follow.
-6. Open the **Vehicle** tab and click **Make duties…**. The dialog says how many vehicles the day needs before
+6. Switch to **Vehicle** and click **Make duties…**. The dialog says how many vehicles the day needs before
    anything is stored. Click **Make duties**.
 
-The line under the table shows the day's trips, vehicles, duties, vehicle hours and kilometres.
+The line under the table shows the day's trips, vehicles and vehicle hours. Point at it for the duties and the
+kilometres too.
 
 ## Typing
 
@@ -62,14 +64,14 @@ The line under the table shows the day's trips, vehicles, duties, vehicle hours 
   the day ends at 30:00. A trip that left at 23:50 may also have `0:02` typed at its next stop, which becomes 24:02.
 - `|` means that the trip passes the stop. An empty cell at the end means that the trip ends before it.
 - `+5` typed on a range shifts it by five minutes, `-5` back, `+30s` by half a minute.
-- A wrong value stays red in its cell, with the reason under the table, and is never stored.
+- A wrong value stays in its cell with a red sign, with the reason under the table, and is never stored.
 - The letters and numbers at the edges choose a whole column or row. The right button has the commands.
 
 **In the line timetable**, a trip runs on the line's planned times, in the columns **min** (from the stop before)
 and **dwell s**, until you type other times. The first stop's time moves such a trip whole; any other cell changes
 that stop alone, and the trip then has times of its own. A time typed in the grey columns on the right adds a trip,
 and a name in the last row adds a stop. **Days** takes the codes of the day types, such as `W Sa`, which **Day
-types…** in the menu with the timetable's name changes.
+types…** in the menu **⋯ ▸ Timetable** changes.
 
 **To paste a timetable from a spreadsheet**, copy it with the names of the stops in its first column and the trips'
 numbers in its first row. Each time then goes to its stop and its trip, wherever you paste, and a new number adds a
@@ -82,24 +84,24 @@ end of the table. In a duty's first row type when it leaves the depot and when i
 
 ## Times from a computed run
 
-**Line ▾ ▸ Times from a run…** takes the stops and the planned times from a run you computed, rounded up to the
+**⋯ ▸ Line ▸ Times from a run…** takes the stops and the planned times from a run you computed, rounded up to the
 step you choose, so no trip is planned faster than its vehicle can go. A new line can take them too: choose its
 **Run there**.
 
-**Show as trains…** makes a plan of the trips that depart in a part of the day, for example from 7:00 to 8:00, and
+**⋯ ▸ Show as trains…** makes a plan of the trips that depart in a part of the day, for example from 7:00 to 8:00, and
 opens it in the **Trains** tab. Only a direction with a run can be shown. The status bar names the trips left out:
 those without a run, and those that serve only a part of the line.
 
 ## What the check finds
 
-**Issues** opens the list beside the table; a click goes to the cell, which has a small mark in its corner. The
+When the check finds something, **Issues** under the table opens the list beside it; a click goes to the cell, which has a small mark in its corner. The
 check finds times that go back, a trip faster than its run, two trips with one number, a trip without a duty, and
 in a duty trips that overlap, a trip that starts elsewhere than the last one ended, and a layover under the least
 one.
 
 ## Files
 
-**Export…** and **Import…** are in the menu with the timetable's name.
+**Export…** and **Import…** are in the menu **⋯ ▸ Timetable**.
 
 - **Workbook (XLSX)** and **Table (CSV)** hold both tables as you see them. Change them in a spreadsheet program
   and read them back.

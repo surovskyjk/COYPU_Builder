@@ -268,7 +268,7 @@ func _run(key: String, method: String, params: Dictionary, job: bool) -> Diction
 	_busy.erase(key)
 	busy_changed.emit()
 	if reply == null:
-		return _outcome(false, tr("No answer from the backend."))
+		return _outcome(false, tr("No answer from the calculation service."))
 	if reply.type != "res":
 		var cancelled := String(reply.error.get("code", "")) == CANCELLED_CODE
 		var refused := _outcome(false, tr("Stopped; nothing was changed.") if cancelled else Messages.of_error(reply.error))

@@ -121,6 +121,7 @@ func _draw_driver() -> void:
 	_draw_dial()
 	_draw_plan()
 	_draw_lines()
+	_middle(stale_text(readings), Vector2(_CENTRE.x + 26, 16), 20, ORANGE)
 	_draw_note()
 
 
@@ -134,7 +135,7 @@ func _draw_target() -> void:
 	if readings["target"] == CabReadings.NO_TARGET:
 		return
 	var metres := float(readings["target_m"])
-	_middle(distance_text(metres), Vector2(50, 44), 24, WHITE)
+	_middle(Fmt.distance(metres), Vector2(50, 44), 24, WHITE)
 	var top := _BAR.position.y
 	for i in 11:
 		var y := _BAR.end.y - _bar_height(i * 100.0)
@@ -147,13 +148,6 @@ func _draw_target() -> void:
 
 func _bar_height(metres: float) -> float:
 	return _BAR.size.y * (metres / 100.0 * 0.22 if metres <= 100.0 else 0.22 + 0.78 * log(metres / 100.0) / log(10.0))
-
-
-## A distance as a driver reads it: to 10 m, and from 10 km on in kilometres.
-static func distance_text(metres: float) -> String:
-	if metres >= 9995.0:
-		return Fmt.number(metres / 1000.0, 1) + " km"
-	return Fmt.count(roundi(metres / 10.0) * 10 if metres >= 100.0 else roundi(metres)) + " m"
 
 
 func _on_dial(speed_kmh: float, r: float) -> Vector2:
@@ -169,12 +163,17 @@ func _arc(from_kmh: float, to_kmh: float, inner: float, outer: float, color: Col
 	draw_arc(_CENTRE, (inner + outer) * 0.5, a, b, maxi(4, int((b - a) * 24.0)), color, outer - inner, true)
 
 
+## Whether the speed is marked as too high: only on a run that Builder computed for the design as it stands. Another run was not made for these speeds.
+static func goes_too_fast(read: Dictionary) -> bool:
+	return bool(read["judged"]) and float(read["speed_ms"]) * CabReadings.KMH > float(read["permitted_ms"]) * CabReadings.KMH + 1.0
+
+
 func _draw_dial() -> void:
 	_dial = dial_of(float(readings["top_ms"]))
 	var speed := float(readings["speed_ms"]) * CabReadings.KMH
 	var permitted := float(readings["permitted_ms"]) * CabReadings.KMH
 	var known := not is_nan(permitted)
-	var over := known and speed > permitted + 1.0
+	var over := goes_too_fast(readings)
 	var step := 10 if _dial <= 250 else 20
 	var named := 20 if _dial <= 180 else 50
 	if _dial <= 60:
@@ -246,7 +245,7 @@ func _draw_plan() -> void:
 		used.append(y)
 		draw_rect(Rect2(x + 46, y - 6, 12, 12), YELLOW)
 		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", "cab"), 104, 17), Vector2(x + 63, y + 6), 17, WHITE)
-	_text(tr("Ahead, m", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 17, GREY)
+	_text(tr("Ahead [m]", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 17, GREY)
 
 
 ## Whether the speed falls at `change`, seen from the one before it.
@@ -265,17 +264,29 @@ func _draw_lines() -> void:
 	var y := 381.0
 	_text(_fitted(target_text(readings), 620, 24), Vector2(12, y), 24, WHITE)
 	var permitted := float(readings["permitted_ms"])
-	var source := tr("No permitted speed for this run", "cab")
-	if not is_nan(permitted):
-		source = tr("Permitted %s km/h, computed for %s", "cab") % [Fmt.count(roundi(permitted * CabReadings.KMH)), String(readings["tier"])]
-		if bool(readings["provisional"]):
-			source += ", " + tr("provisional", "cab")
-	_text(_fitted(source, 620, 20), Vector2(12, y + 28), 20, WHITE if not is_nan(permitted) else MID)
-	var place := Fmt.station(float(readings["station_m"]))
-	if not is_nan(readings["gradient"]):
-		place += "   " + tr("Gradient %s ‰", "cab") % Fmt.number(float(readings["gradient"]), 1)
-	_text(place, Vector2(12, y + 63), 20, GREY)
+	_text(_fitted(permitted_text(readings), 620, 20), Vector2(12, y + 28), 20, WHITE if not is_nan(permitted) else MID)
+	_text(place_text(readings), Vector2(12, y + 63), 20, GREY)
 	_text(time_text(readings), Vector2(330, y + 63), 22, WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 298)
+
+
+static func place_text(read: Dictionary) -> String:
+	var place := Fmt.station(float(read["station_m"]))
+	if is_nan(read["gradient"]):
+		return place
+	return place + "   " + TranslationServer.translate("Gradient %s ‰", "cab") % Fmt.signed(float(read["gradient"]), 1)
+
+
+## What stands over the dial when the project changed after the run was made: the speeds, the stops and the time are then of before.
+static func stale_text(read: Dictionary) -> String:
+	return TranslationServer.translate("Run out of date", "cab") if bool(read["run_is_old"]) else ""
+
+
+## The permitted speed and what it is: the track's, for the tier of the run.
+static func permitted_text(read: Dictionary) -> String:
+	if is_nan(read["permitted_ms"]):
+		return TranslationServer.translate("No permitted speed for this run", "cab")
+	var text := TranslationServer.translate("Track's permitted speed for %s: %s km/h", "cab") % [String(read["tier"]), Fmt.count(roundi(float(read["permitted_ms"]) * CabReadings.KMH))]
+	return text + ", " + TranslationServer.translate("provisional", "cab") if bool(read["provisional"]) else text
 
 
 static func target_text(read: Dictionary) -> String:
@@ -284,9 +295,9 @@ static func target_text(read: Dictionary) -> String:
 		return TranslationServer.translate("At the stop", "cab") + (": " + name if not name.is_empty() else "")
 	match read["target"]:
 		CabReadings.TO_SPEED:
-			return TranslationServer.translate("Down to %s km/h in %s", "cab") % [Fmt.count(roundi(float(read["target_ms"]) * CabReadings.KMH)), distance_text(float(read["target_m"]))]
+			return TranslationServer.translate("Down to %s km/h in %s", "cab") % [Fmt.count(roundi(float(read["target_ms"]) * CabReadings.KMH)), Fmt.distance(float(read["target_m"]))]
 		CabReadings.TO_STOP:
-			return TranslationServer.translate("Stop in %s", "cab") % distance_text(float(read["target_m"])) + (": " + name if not name.is_empty() else "")
+			return TranslationServer.translate("Stop in %s", "cab") % Fmt.distance(float(read["target_m"])) + (": " + name if not name.is_empty() else "")
 	return ""
 
 

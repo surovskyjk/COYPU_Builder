@@ -122,7 +122,7 @@ func pick_plan(easting: float, northing: float, radius_m: float) -> bool:
 	if not _active:
 		return false
 	if reply == null or reply.type != "res":
-		EventBus.status_message.emit(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+		EventBus.status_message.emit(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 		return false
 	if not bool(reply.result.get("found", false)):
 		EventBus.status_message.emit(tr("No line of an attached drawing is here. Click nearer to one, or zoom in."))

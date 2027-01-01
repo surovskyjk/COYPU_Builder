@@ -288,6 +288,9 @@ func _capture_all() -> void:
 		await _capture_output()
 	if _scenario.has_review_topics():
 		await _capture_review_topics()
+	# T-354
+	if _scenario.has_states():
+		await _capture_states()
 	# T-214 A
 	if _scenario.has_quantities():
 		await _capture_quantities()
@@ -543,7 +546,24 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]), shot.get("sheet_zoom", Vector3.ZERO))
 	var picker := _shell.timeline_bar().run_picker()
 	if shot.get("run_picker", "") == "open":
+		_shell.timeline_bar().toggle_options()
+		await _frames(3)
 		picker.show_popup()
+		await _frames(3)
+	if shot.has("settings_page"):
+		_shell.open_settings()
+		_shell.settings_dialog().show_page(shot["settings_page"])
+		await _frames(3)
+	elif _shell.settings_dialog().visible and not shot.has("dialog"):
+		_shell.settings_dialog().hide()
+	if shot.get("look_menu", false) != _shell.ribbon().look_menu().is_open():
+		_shell.ribbon().look_menu().toggle()
+		await _frames(3)
+	if shot.has("command_text"):
+		_shell.command_field().close(false)
+		_shell.open_command_field()
+		_shell.command_field().text_field().text = String(shot["command_text"])
+		_shell.command_field().refresh()
 		await _frames(3)
 	if shot.has("output_tab"):
 		await _open_output_tab(String(shot["output_tab"]), String(shot["name"]))
@@ -1119,6 +1139,10 @@ func _select_for_shot(block: Dictionary, shot_name: String) -> void:
 		if not id.is_empty():
 			Session.selection().select(SelectionState.KIND_ALIGNMENT, id)
 		return
+	if block.has("select_row"):
+		if not _shell.layers_panel().select_place(String(block["select_row"])):
+			_errors.append("shot '%s': no row named '%s' in the Layers panel" % [shot_name, String(block["select_row"])])
+		return
 	if not block.has("select_source"):
 		Session.selection().clear()
 		return
@@ -1676,6 +1700,8 @@ func _pose_ui(block: Dictionary, shot_name := "") -> void:
 	Session.layers().set_opacity(TerrainField.LAYER_ID, float(block.get("terrain_opacity", 100)) / 100.0)
 	# T-137 B: every block states its bottom tab, so the Timeline is selected unless the block asks for the Profile.
 	_shell.select_bottom_tab(StringName(block.get("bottom_tab", UiShell.BOTTOM_TAB_TIMELINE)))
+	var colours: PackedStringArray = block.get("colours", PackedStringArray(["", "blue", "calm"]))
+	_shell.apply_colours(StringName(colours[0]), StringName(colours[1]), StringName(colours[2]))
 	if block["ui"] != "visible":
 		_shell.set_chrome_visible(false)
 		await _frames(2)
@@ -3491,7 +3517,7 @@ func _capture_systems() -> void:
 			curve = row
 	var presets: Array = block["presets"]
 	_shell.apply_preset(StringName(String(presets[0])))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.fly_to(_f64(positions[curve]))
@@ -3644,7 +3670,7 @@ func _capture_systems() -> void:
 	# The Systems group in each preset, and the dialog in the other presets.
 	for preset: Variant in presets:
 		_shell.apply_preset(StringName(String(preset)))
-		_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 		await _frames(20)
 		await _shot_png("systems_ribbon_%s" % preset, "systems")
 		var width := _shell.ribbon().get_combined_minimum_size().x
@@ -3708,7 +3734,7 @@ func _capture_level_crossing() -> void:
 		_errors.append("level_crossing: the road could not be made: %s" % str(road.error))
 		return
 	_shell.apply_preset(&"engineering")
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await _wait_s(1.0)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
@@ -3878,7 +3904,7 @@ func _capture_junction_place() -> void:
 ## Coroutine. One preset's junction pictures; every change is undone at the end. False when a step failed (the error is recorded).
 func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: String, table: AlignmentTable, block: Dictionary) -> bool:
 	_shell.apply_preset(StringName(preset))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_JUNCTIONS)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
@@ -5473,6 +5499,55 @@ func _review_topics_in_preset(preset: String, editor: ReviewEditor, topic_id: St
 
 # --- T-214 A ---
 
+## T-354: the states empty, out of date and failed (scenario `states`). See [method CaptureScenario._read_states].
+func _capture_states() -> void:
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var quantities: QuantitiesEditor = _main.quantities_editor()
+	_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+	for preset: String in _scenario.states["presets"]:
+		_shell.apply_preset(StringName(preset))
+		_shell.set_chrome_visible(true)
+		_main.review_editor().show_panel(true)
+		quantities.show_panel(true)
+		_shell.show_issue_list(true)
+		_shell.select_bottom_tab(UiShell.BOTTOM_TAB_HISTORY)
+		await _frames(20)
+		await _shot_png("states_%s_empty" % preset, "states")
+	var design := await _derive_first_import(_main.alignment_editor())
+	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(_EXAMPLE_PACK_PATH).simplify_path())
+	var imported := await checks.import_pack(text, ChecksSession.DEFAULT_MODE)
+	var run := await checks.run_checks()
+	var computed := await quantities.compute()
+	for reply: IpcEnvelope in [imported, run, computed]:
+		if design.is_empty() or reply == null or reply.type != "res":
+			_errors.append("states: the results could not be made: %s" % (str(reply.error) if reply != null else "no reply"))
+			return
+	var edited := await Backend.request("design.edit", {"design_id": design, "edit": {"kind": "set_cant", "pi_index": 1, "cant_mm": 35.0}, "keep_chainage": true})
+	if edited.type != "res":
+		_errors.append("states: the edit was refused: %s" % str(edited.error))
+		return
+	await _wait_until(func() -> bool: return checks.is_stale() and quantities.session().is_stale(), 20.0)
+	_main.review_editor().show_panel(false)
+	for preset: String in _scenario.states["presets"]:
+		_shell.apply_preset(StringName(preset))
+		quantities.show_panel(true)
+		_shell.show_issue_list(true)
+		for report: bool in [false, true]:
+			_shell.check_report().show_report(report)
+			await _frames(20)
+			await _shot_png("states_%s_%s" % [preset, "report" if report else "out_of_date"], "states")
+		_record_check("states", "states_%s_out_of_date" % preset, quantities.panel().stale_note().is_visible_in_tree(), {})
+		_shell.check_report().show_report(false)
+		quantities.show_panel(false)
+		_shell.show_issue_list(false)
+		_shell.project_files().show_save_failure_preview("Disk je plný.")
+		await _frames(10)
+		await _shot_png("states_%s_save_failed" % preset, "states")
+		_record_check("states", "states_%s_save_failed" % preset, _shell.save_notice().is_visible_in_tree(), {})
+		_shell.project_files().show_save_failure_preview("")
+
+
 ## T-214 A: the quantities (scenario `quantities`). See [method CaptureScenario._read_quantities]. The masts are a catenary array placed by
 ## `generator.create`; the WBS template and the price list are the shipped examples, read from the backend's package data.
 func _capture_quantities() -> void:
@@ -5688,6 +5763,8 @@ func _capture_ifc_export() -> void:
 		await _ifc_dialog_in_preset(preset, file)
 		Session.selection().select(SelectionState.KIND_OBJECT, mast)
 		var section := _shell.inspector_panel().ifc_section()
+		await _frames(3)
+		_shell.inspector_panel().set_details_open(true)
 		await _wait_until(func() -> bool: return section.is_visible_in_tree() and not section.entries().is_empty(), 20.0)
 		if not overridden:
 			section.choose_class("IfcColumn", "STANDCOLUMN")
@@ -5719,8 +5796,8 @@ func _capture_ifc_export() -> void:
 ## Coroutine. One preset of the export: the IFC menu opened under its Model tab button, then Export IFC… chosen from it, the dialog
 ## with its options at their defaults, then its result after the export and the validation.
 func _ifc_dialog_in_preset(preset: String, file: String) -> void:
-	var menu_button := _shell.ribbon().button(Ribbon.CMD_IFC_MENU)
-	menu_button.pressed.emit()
+	_shell.open_ifc_menu()
+	var menu_button := _shell.ribbon().menu(&"ifc")
 	await _frames(4)
 	var menu := _shell.ifc_menu()
 	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
@@ -5730,7 +5807,7 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 		"entries": range(menu.item_count).map(menu.get_item_text), "caption": menu_button.text})
 	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")
 	menu.hide()
-	menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
+	_shell.ribbon().command_invoked.emit(Ribbon.CMD_IFC_EXPORT)
 	var dialog := _shell.ifc_export_dialog()
 	dialog.path_field().text = file
 	dialog.terrain_check().button_pressed = false
@@ -7230,17 +7307,17 @@ func _show_sheet_for_shot(prefix: String, shot_name: String, zoom := Vector3.ZER
 	await _frames(6)
 
 
-## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `quantities` and `estimate` open the quantities panel on
+## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `findings` (T-350) runs them and leaves it closed; `quantities` and `estimate` open the quantities panel on
 ## that tab, grouped by stage and then by WBS, computing first when the project holds no result.
 func _show_panel_for_shot(panel_name: String, shot_name: String) -> void:
-	if panel_name == "checks":
+	if panel_name in ["checks", "findings"]:
 		var checks := _shell.checks()
 		var run := await checks.run_checks()
 		if run == null or run.type != "res":
 			_errors.append("shot '%s': the checks failed: %s" % [shot_name, str(run.error) if run != null else "no reply"])
 			return
 		await _wait_until(func() -> bool: return not checks.is_stale(), _TUTORIAL_SHEET_WAIT_S)
-		_shell.show_issue_list(true)
+		_shell.show_issue_list(panel_name == "checks")
 		await _frames(10)
 		return
 	var editor: QuantitiesEditor = _main.quantities_editor()

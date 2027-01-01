@@ -171,7 +171,7 @@ One polygon around the alignment(s), with the attributes `name`, `buffer_m`, `st
 ## `settings.cfg` — client settings
 
 A small text file in Godot's configuration format, in
-`%APPDATA%\Godot\app_userdata\COYPU Builder\`. It keeps the language, the interface style, the panel translucency, the view
+`%APPDATA%\Godot\app_userdata\COYPU Builder\`. It keeps the language, the theme, the accent and the chart colours, the place and the translucency of the panels, the view
 mode, the terrain opacity, the anti-aliasing choices, the **Source boundaries** switch, the Diagnostics limits
 and the list of recent project files (at most eight). It is never part of a project. Delete it to return to
 the defaults.

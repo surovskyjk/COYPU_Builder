@@ -131,6 +131,20 @@ func test_the_card_keeps_clear_of_a_dialog_and_a_dialog_makes_room() -> void:
 		assert_bool(Rect2(Vector2.ZERO, window).encloses(dialog)).is_true()
 
 
+## What gives way is spared while there is a place beside it, and is covered rather than a dialog.
+func test_the_card_covers_what_gives_way_before_a_dialog() -> void:
+	var card := Vector2(304, 240)
+	var window := Vector2(1280, 800)
+	var target := Rect2(700, 300, 60, 40)
+	var usual := Rect2(TourPlacement.place(window, target, card), card)
+	var map: Array[Rect2] = [usual.grow(-20.0)]
+	var beside := TourPlacement.place(window, target, card, [], map)
+	assert_bool(TourPlacement.is_clear(beside, card, target, map)).is_true()
+	var left: Array[Rect2] = [Rect2(0, 0, 900, 800)]
+	var right: Array[Rect2] = [Rect2(910, 0, 370, 800)]
+	assert_bool(TourPlacement.is_clear(TourPlacement.place(window, Rect2(), card, left, right), card, Rect2(), left)).is_true()
+
+
 ## Every text of every lesson in both languages fits the card, and the card the smallest window beside a target in the middle.
 ## While the view moves, the target and what is kept clear move with it. A card that went along would leave a click beside its button.
 func test_the_card_stands_still_while_the_view_moves_and_under_the_pointer() -> void:
@@ -345,7 +359,7 @@ func test_a_command_on_another_tab_points_at_the_tab() -> void:
 	ribbon.set_active_tab(Ribbon.TAB_MODEL)
 	var found: Dictionary = _tour.registry().find(["command:corridor.build"], get_window())
 	assert_object(found["control"]).is_same(ribbon.tab_button(Ribbon.TAB_CONSTRUCT))
-	assert_str(found["note"]).is_equal("Open the tab “Construct” first.")
+	assert_str(found["note"]).is_equal("Open the tab “Track and junctions” first.")
 	ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
 	assert_object(_tour.registry().find(["command:corridor.build"], get_window())["control"]).is_same(ribbon.button(Ribbon.CMD_BUILD_CORRIDOR))
 

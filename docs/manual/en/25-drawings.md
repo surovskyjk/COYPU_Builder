@@ -9,7 +9,7 @@ you see on the page is what the PDF, DXF, SVG and PNG files hold.
 
 ## The Drawings tab
 
-The **Drawings** tab is the last tab of the ribbon. Its **Sheets** group holds:
+The **Drawings** tab is the last tab of the ribbon. It holds:
 
 | Control | What it does |
 |---|---|
@@ -24,8 +24,8 @@ The **Drawings** tab is the last tab of the ribbon. Its **Sheets** group holds:
 
 While the page is shown it takes the 3D view's place: the view stops drawing, its keys do nothing, and the
 cards that float over it (the base-map labels, the readouts, the Output and Measure panels, the Diagnostics
-legend and, in the Sandbox style, the cards beside the Layers and Inspector cards) are hidden until the view is
-back. The ribbon, the Layers and Inspector panels and the status bar stay. In the Sandbox style the page fills
+legend and, with the panels over the 3D view, the cards beside the Layers and Inspector cards) are hidden until the view is
+back. The ribbon, the Layers and Inspector panels and the status bar stay. With the panels over the 3D view the page fills
 the window under the floating cards, and the paper keeps clear of them.
 
 The page has four parts:

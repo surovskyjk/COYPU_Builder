@@ -24,7 +24,7 @@ func setup(strip: BandsStrip, checks: ChecksSession, design_of: Callable) -> voi
 	_strip = strip
 	_checks = checks
 	_design_of = design_of
-	strip.add_row(ROW_KEY, tr("Checks"), tr("Checks"), 1.0, _draw_row)
+	strip.add_row(ROW_KEY, tr("Checks"), "", 1.0, _draw_row)
 	checks.changed.connect(strip.queue_redraw)
 
 

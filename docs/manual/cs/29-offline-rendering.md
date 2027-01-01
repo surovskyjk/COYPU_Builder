@@ -22,7 +22,7 @@ všechno ostatní v COYPU Builderu beze změny.
    - obvyklé instalační složky: ve Windows `%ProgramFiles%\Blender Foundation\Blender <verze>\` (nejnovější verze
      první), totéž pod `%LOCALAPPDATA%\Programs` a složka Steamu; v macOS `/Applications`; v Linuxu `/usr/bin`,
      `/usr/local/bin`, Snap, Flatpak a `/opt`.
-3. Pokud jste Blender nainstalovali jinam, zadejte jeho cestu v **Nastavení…**, v části **Vykreslování**:
+3. Pokud jste Blender nainstalovali jinam, zadejte jeho cestu v **Nastavení…**, na stránce **Další programy**:
    napište ji, nebo stiskněte vedle **Zvolit…** a zvolte přímo spustitelný soubor, ve Windows `blender.exe`.
    Pokud na zadané cestě Blender není, COYPU Builder to ohlásí a jiný už nehledá. Když pole vyprázdníte, bude
    Blender hledat znovu sám. Cesta se ukládá do nastavení tohoto počítače, nikdy do projektu.

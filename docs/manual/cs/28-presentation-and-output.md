@@ -11,7 +11,7 @@ současném stavu.
 Pohled má dva vzhledy. **Technický** vzhled je pracovní pohled: jednoduché barvy, úchyty a popisky úprav a
 neměnné světlo. **Prezentační** vzhled kreslí scénu k předvedení: oblohu, slunce v místě a čase projektu s jeho
 stíny, hladší hrany a terén a okolí kreslené do větší dálky. Vzhled zvolte v nabídce režimu zobrazení (tlačítko
-režimu ve skupině **Zobrazení**, **Realistický ▾**) pod **Vzhled**. Volba **Zobrazit pomocné kresby
+**Zobrazení ▾** vedle kamer) pod **Vzhled**. Volba **Zobrazit pomocné kresby
 úprav** v téže nabídce přidá úchyty a popisky ke kterémukoli vzhledu.
 
 V prezentačním vzhledu vypadá každý povrch jako skutečný materiál: kolejové lože jako kameny, tráva se stébly a
@@ -52,14 +52,14 @@ koridor.
 ## Slunce
 
 V prezentačním vzhledu odpovídá poloha slunce místu projektu a času slunce projektu. Čas nastavte v
-**Nastavení…** pod **Slunce**: zapište ho v UTC ve tvaru `rok-měsíc-denThodina:minuta:sekundaZ`, například
+**Nastavení…** na stránce **Slunce**: zapište ho v UTC ve tvaru `rok-měsíc-denThodina:minuta:sekundaZ`, například
 `2026-06-21T11:00:00Z`, a stiskněte **Nastavit**. Dialog ukáže výšku slunce a jeho azimut od severu souřadnicové
-sítě v daném čase. Prázdné pole znamená výchozí čas, letní slunovrat ve 14:00 místního času. Je-li slunce pod
+sítě v daném čase. Prázdné pole znamená výchozí čas, letní slunovrat ve 14:00 místního času bez posunu na letní čas. Je-li slunce pod
 obzorem, scénu osvětluje jen obloha a stavový řádek to oznámí.
 
 ## Panel Výstup
 
-**Výstup** (Output) na kartě **Animace** za skupinou **Jízdy** otevře panel v pravém horním rohu 3D
+**Výstup** (Output) na kartě **Jízda** otevře panel v pravém horním rohu 3D
 pohledu. Má tři karty, **Snímky** (Pictures), **Video** a **Offline** ([kapitola 29](29-offline-rendering.md)),
 a pod nimi složku výsledků a průběh výstupů.
 
@@ -113,7 +113,7 @@ jejich délkou v sekundách.
 - **Podél koleje** — kamera jede podél trasy, kterou ukazuje přehrávání (nebo podél první trasy), 3 m nad
   kolejí, od místa vlaku 1 km rychlostí 20 m/s, a dívá se 50 m dopředu.
 - **S jízdou, v kabině** — kamera jede v kabině přehrávané jízdy od jejího času 30
-  sekund. Exportovaný obraz ukazuje trať bez kabiny kolem.
+  sekund. Náhled i exportovaný obraz ukazují trať bez vlaku.
 
 Dráhu, se kterou chcete pracovat, zvolte v seznamu. Nový název napište do pole vedle **Nová** a stiskněte
 `Enter`; **Smazat** dráhu odstraní. Každá změna je jeden krok historie, takže ji `Ctrl+Z` vrátí.

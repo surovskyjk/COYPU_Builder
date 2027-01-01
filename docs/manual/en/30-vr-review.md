@@ -9,8 +9,7 @@ stay on the desktop.
 
 ## Connect a headset
 
-Press **Connect a headset…**, the small button beside **VR** on the **Home** tab. It is also in the **Help**
-menu, and in every message that says why VR did not start. The line at the top of its window always says the one
+Choose **Connect a headset…** in the menu **Help ▾** on the **Project** tab. It is also in every message that says why VR did not start. The line at the top of its window always says the one
 thing to do next. The blue button does it. Below stand five steps, each with its mark: *Done*, *To do*, *Fault* or
 *Not known*.
 
@@ -39,8 +38,7 @@ picture takes, and the controllers.
 ## The first five minutes
 
 1. **Connect the headset to the PC** as in [Connect a headset](#connect-a-headset). Pick up both controllers.
-2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
-   **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
+2. Open your project on the desktop, and press **Enter VR…** at the right end of the ribbon. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
 3. **Put the headset on.** You stand beside the track with the train in front of you. Without a train you stand
    beside the track nearest to the place the desktop camera looked at. As soon as your head is still for a moment, a
@@ -172,7 +170,7 @@ A project that has no file yet does not come back after the restart: save it whe
 
 You can also start in VR mode at once. From `<checkout>`, run `tools\run_dev.ps1 -VR`. If you start the client
 yourself, put Godot's `--xr-mode on` before the `--` that starts Builder's own arguments, and `--vr` after it.
-Builder then does not have to start again, but VR does not begin by itself: open the project and press **VR**.
+Builder then does not have to start again, but VR does not begin by itself: open the project and press **Enter VR…**.
 
 ## The panel
 
@@ -181,15 +179,18 @@ press **Y** to open it and keep it open. **Y** closes a panel you see, however y
 on it show through walls and hills. **Put it here** leaves it standing in the room, 1 m in front of you, so both hands
 are free; **To the wrist** takes it back. It has five pages:
 
-- **Go**: **Cab**, **In front**, **Walk** and **Table**, the places of the line, and the run's playback. A place takes you
-  there: the start, the stops, the bridges and other structures, and the junctions, in the order of their
-  chainage. **Chainage…** opens a number pad for any other place, such as 13.45. In the cab the train moves
-  there; in the walk you stand beside the track; at the table the model does.
+- **Place**: the line as a strip with its curves, its stops and the train, then **Cab**, **In front**, **Walk** and
+  **Table**, and the run's playback. Point at the strip, pull the trigger, and drag if you like: above it you read the
+  chainage and the stops the place is between. Near a stop or on its name the stop itself is taken. **Go here** takes you to
+  the place. In the cab the train moves there; in the walk you stand beside the track; at the table the model moves.
+  **List of places** has the start, the stops, the bridges and other structures, and the junctions, in the order of
+  their chainage, and a press takes you there. **Chainage…** opens a number pad for any other place, such as 13.45.
 - **Map**: the [map and the live figures](04-viewport-and-navigation.md#the-map-and-the-live-figures) of the desktop. Point at a place on the
   map and pull the trigger to go there: on foot you stand beside the track or on the ground, in the cab the train
   moves along its track, and at the table the model does. In the cab, a place off the train's track puts you there on
   foot. The buttons on the map zoom it, turn it with your view, bring it back to you after you dragged it, and choose the
-  figures. While you walk, the figures are those of the nearest place on a track.
+  figures. While you walk, the figures are those of the nearest place on a track. Whose imagery the map shows is written
+  under it.
 - **Tools**: **Measure**, **Markup**, and the scale of the model on the table.
 - **Settings**: the choices of [For everyone](#for-everyone), how far the place you are in is drawn, the closest
   scale and the edge of [the model on the table](#the-model-on-the-table), and the frame time of the last second, for the
@@ -199,7 +200,7 @@ are free; **To the wrist** takes it back. It has five pages:
 **Recentre** and **Leave VR** are at the bottom of every page. A greyed button says why when the ray is on it:
 **Cab** and **In front** need a run with a trainset, loaded on the desktop.
 
-![The panel's Go page: cab, walk and table, the places of the line, and playback](../img/30-vr-panel.png)
+![The panel's Place page: the strip of the line with the place chosen, the modes, and playback](../img/30-vr-panel.png)
 
 ![The panel's Map page: the map with the train and the direction of view, and the live figures beside it](../img/30-vr-map.png)
 
@@ -236,7 +237,7 @@ roof, the train), or **Too far: aim nearer**.
 
 **Table** puts the scene on a table in front of you, as a model at 1:500. The table stands 0.6 m in front of
 you, its top at waist height, 0.9 m above the floor. At its centre is the place you stood, or, if you came from
-the desktop's view, the centre of that view. You keep your own size: walk around the table and lean over it to
+the desktop's view, the centre of that view. With a large scene the view stays black for a moment until the model is ready. You keep your own size: walk around the table and lean over it to
 look.
 
 - **Move the model**: hold a grip and move that hand. The model follows the hand, as if you slid it across the
@@ -304,7 +305,7 @@ keep their size in the room. The pin is kept in the project, not in BCF, which h
 ## For everyone
 
 These choices are on the welcome panel, on the panel's **Settings** page, and on the desktop in **Settings**,
-under **VR**. They are kept for the next time.
+on the page **VR**. They are kept for the next time.
 
 - **Pointing hand**: the hand with the ray, right or left. The other one holds the panel.
 - **Posture**: sitting raises your eyes to the height of a standing person, so you can work from a chair. Press

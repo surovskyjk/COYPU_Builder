@@ -202,7 +202,7 @@ func _send(path: String, overwrite: bool) -> IpcEnvelope:
 	_busy = false
 	get_ok_button().disabled = false
 	if envelope == null:
-		_show_problem(tr("The backend did not answer."))
+		_show_problem(tr("The calculation service did not answer."))
 		return null
 	if envelope.type != "res":
 		_last_error = envelope.error
@@ -219,6 +219,7 @@ func _send(path: String, overwrite: bool) -> IpcEnvelope:
 		if ref is Dictionary:
 			lines.append(Messages.ref_text(ref))
 	_status.text = tr("Report written.") if lines.is_empty() else tr("Report written. %s") % " ".join(lines)
+	_status.theme_type_variation = &"SuccessLabel" if lines.is_empty() else &"WarningLabel"
 	_show_files(envelope.result.get("files", []))
 	exported.emit(envelope.result)
 	return envelope

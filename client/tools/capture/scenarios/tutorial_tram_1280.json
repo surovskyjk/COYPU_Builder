@@ -21,7 +21,7 @@
         "distance_m": 140.0
       },
       "wait_settled": true,
-      "ribbon_tab": "junctions"
+      "ribbon_tab": "construct"
     },
     {
       "name": "tutorial_tram_crossing",
@@ -37,7 +37,7 @@
         "distance_m": 26.0
       },
       "wait_settled": true,
-      "ribbon_tab": "junctions"
+      "ribbon_tab": "construct"
     },
     {
       "name": "tutorial_tram_stop",

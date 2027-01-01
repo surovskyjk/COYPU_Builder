@@ -19,24 +19,28 @@ kolejnice, pražce a štěrk výhybky.
 - Počet **pražců, obrubníků a dalších kusů**, který vyplývá z délky, se v každém úseku řezu zaokrouhlí nahoru a
   rozpočet oceňuje celé kusy.
 
-## Skupina Výměry
+## Nabídka Výměry
 
-Karta **Kontrola** (Review) má za skupinou **Připomínky** skupinu **Výměry** (Quantities):
+Karta **Kontrola** (Review) má nabídky **Výměry ▾** (Quantities) a **Ceník ▾**. **Výměry ▾** obsahují:
 
-| Ovládací prvek | Co dělá |
+| Příkaz | Co dělá |
 |---|---|
-| **Ceník** | Vybere aktivní ceník: **Žádný ceník**, ceník projektu, jeden z dodaných příkladů, nebo **Importovat ceník…**, který načte ceník ze souboru YAML a učiní jej aktivním. |
-| **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu tlačítko ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
-| Tečka | Ukáže se, když jsou výměry zastaralé: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník. Její nápověda zní *Výměry jsou zastaralé: vypočítejte je znovu*. |
+| **Vypočítat výměry** | Změří návrh aktivní varianty. Během výpočtu příkaz ukazuje **Zrušit** s postupem; stisknutím výpočet zrušíte a předchozí výměry zůstanou. |
 | **Tabulka** | Otevře nebo zavře panel výměr. |
-| **▾** | Nabídka s položkami **Pravidla měření…** (jak se měří násyp a kolejové lože), **Členění WBS…** a **Exportovat…**. |
+| **Pravidla měření…** | Jak se měří násyp a kolejové lože. |
+| **Členění WBS…** | Editor členění. |
+| **Exportovat výkaz…** | Zapíše výkaz do souboru. |
 
-Ve stylu Sandbox je tlačítko kratší a zní **Vypočítat**. Výběr ceníku je jeden krok historie, takže výměry také
+Tečka na **Výměry ▾** říká, že jsou výměry neaktuální: po posledním výpočtu přišla úprava, krok zpět nebo nový ceník.
+
+**Ceník ▾** vybírá aktivní ceník: **Žádný ceník**, ceník projektu, jeden z dodaných příkladů, nebo **Importovat ceník…**, který
+načte ceník ze souboru YAML a učiní jej aktivním.
+Výběr ceníku je jeden krok historie, takže výměry také
 zastará, a jedno `Ctrl+Z` vrátí předchozí ceník.
 
 ## Pravidla měření
 
-**▾** › **Pravidla měření…** položí dvě otázky; u každé je malý obrázek vaší odpovědi a objem, který celý projekt má
+**Výměry ▾** › **Pravidla měření…** položí dvě otázky; u každé je malý obrázek vaší odpovědi a objem, který celý projekt má
 jedním i druhým způsobem:
 
 - **Od kterého terénu se násyp měří?** *Od původního terénu*, nebo *od terénu po skrývce ornice*. Ornice se
@@ -83,7 +87,7 @@ například `0.11 m3`, je objem jednoho pražce.
 ## Objem tělesa
 
 Klikněte ve 3D pohledu na povrch koridoru ([kapitola 34](34-targets-and-picking.md)), nebo vyberte návrh se
-sestaveným koridorem. Inspektor ukáže **Kubatury**: každou vrstvu, násyp s jeho zónami, výkop a ornici, vždy
+sestaveným koridorem. Inspektor ukáže pod tlačítkem **Další vlastnosti** oddíl **Kubatury**: každou vrstvu, násyp s jeho zónami, výkop a ornici, vždy
 s materiálem, objemem podle pravidel měření projektu, objemem podle druhého pravidla a plochou v místě, na které
 jste klikli.
 
@@ -93,12 +97,12 @@ jste klikli.
   v seznamu Inspektoru převezme ten. Napište staničení, nebo ukažte na kolej v pohledu či v podélném profilu a
   stiskněte **Podle kurzoru**.
 - **Kopírovat jako tabulku** uloží seznam do schránky; vložte ho do tabulkového programu.
-- Čísla platí pro koridor, jak je sestaven. Když je zastaralý, Inspektor to řekne: sestavte ho znovu.
+- Čísla platí pro koridor, jak je sestaven. Když je neaktuální, Inspektor to řekne: sestavte ho znovu.
 
 ## Panel výměr
 
 **Tabulka** nebo **Vypočítat výměry** otevře panel pod panelem **Vrstvy** (Layers) a levý sloupec se po dobu,
-kdy je panel otevřený, rozšíří; ve stylu **Sandbox** plave vpravo od karty **Vrstvy**. Panely, které se
+kdy je panel otevřený, rozšíří; s panely přes 3D pohled plave vpravo od karty **Vrstvy**. Panely, které se
 otevírají vedle panelů **Vrstvy** a **Inspektor** (knihovna, výměry, připomínky a příčný řez), mají společný
 sloupec a žádný nezakrývá jiný. Horní část panelu má lišty, dolní tři karty.
 
@@ -109,7 +113,8 @@ sloupec a žádný nezakrývá jiný. Horní část panelu má lišty, dolní t�
   koleje.
 - **Úseky staničení.** Je-li **Úsek staničení** mezi klíči, ukáže se nad kartami lišta
   zlomových bodů (viz níže).
-- **Zastaralé výměry.** Řádek pod lištami upozorňuje na totéž co tečka ve skupině.
+- **Neaktuální výměry.** Poznámka s čárkovaným okrajem pod lištami upozorňuje na totéž co tečka ve skupině a čísla
+  zešednou. **Spočítat znovu** v ní výměry přepočítá.
 - **Pravidla.** Další řádek uvádí pravidla měření, kterými se zobrazené objemy řídí.
 
 ### Karta Výměry
@@ -124,9 +129,9 @@ kterým není terén. Řádek pod ním uvádí délku každého koridoru v konst
 terénu se vrstvy změří také; terén potřebují jen zemní práce.
 
 Návrh s řezem, jehož koridor není změřen, má vlastní řádek nad skupinami, ve výstražné barvě: koridor není sestaven,
-je zastaralý, nebo některý terén není k dispozici. Jeho vrstvy a zemní práce nejsou v žádném součtu a chybí i
+je neaktuální, nebo některý terén není k dispozici. Jeho vrstvy a zemní práce nejsou v žádném součtu a chybí i
 v rozpočtu. Stejný řádek má export do Excelu a PDF i tabulka výměr na výkresu. Sestavte koridor
-([kapitola 22](22-sections-and-earthworks.md)); výměry se pak ukážou jako zastaralé a **Vypočítat výměry** je změří.
+([kapitola 22](22-sections-and-earthworks.md)); výměry se pak ukážou jako neaktuální a **Vypočítat výměry** je změří.
 
 Pod tabulkou je řádek pro každý návrh, jehož druhá kolej na části chybí nebo leží jinde, než udává řez, s oběma
 osovými vzdálenostmi ([kapitola 22](22-sections-and-earthworks.md)). Přečtěte si ho dřív, než objednáte materiál: říká,
@@ -145,7 +150,7 @@ výměry zobrazené varianty (`A`) a vybrané varianty (`B`), seskupené jako v 
 `B`, **Rozdíl** a **Změna**, a je-li aktivní ceník, také **Δ cena**, rozdíl cen B − A. Pod každým kódem jsou
 jeho dvojice: objekt a jeho kopie v druhé variantě. **Změna** označuje řádek stejně jako dialog **Porovnat
 varianty**: **Přidáno**, je-li jen v B, **Odebráno**, je-li jen v A, **Změněno**, nebo **Beze změny**. Je-li
-některá strana zastaralá, uvádí to řádek nad tabulkou; vypočítejte výměry té varianty znovu.
+některá strana neaktuální, uvádí to řádek nad tabulkou; vypočítejte výměry té varianty znovu.
 
 ### Úseky staničení
 
@@ -188,7 +193,7 @@ klíče WBS, pochází ze šablony WBS použité na projekt; prvky, které šabl
 
 ## Editor WBS
 
-Nabídka **▾**, položka **Členění WBS…**, otevře WBS projektu jako strom s počtem objektů přiřazených ke každému uzlu.
+**Výměry ▾ › Členění WBS…** otevře WBS projektu jako strom s počtem objektů přiřazených ke každému uzlu.
 
 - **Přidat** přidá uzel vedle vybraného (nebo na nejvyšší úroveň), **Přidat pod** uzel pod něj. Formulář
   pod stromem navrhne nejbližší volný kód; napište název a stiskněte **Vytvořit**.
@@ -205,13 +210,13 @@ Nabídka **▾**, položka **Členění WBS…**, otevře WBS projektu jako stro
 
 Každá z těchto akcí je jeden krok historie: `Ctrl+Z` ji vrátí, i v editoru.
 
-**Inspektor** (Inspector) umístěného objektu, kolejového spojení nebo návrhu má řádek **WBS**: uzel, pod který
+**Inspektor** (Inspector) umístěného objektu, kolejového spojení nebo návrhu má pod tlačítkem **Další vlastnosti** řádek **WBS**: uzel, pod který
 objekt patří, a důvod (*přiřazeno zde*, *podle pravidla šablony n*, nebo *žádný uzel*). V seznamu můžete objekt
 přiřadit jinému uzlu, nebo zvolit **Podle pravidel šablony**.
 
 ## Export sestavy
 
-Příkaz **Exportovat…** v nabídce **▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
+Příkaz **Exportovat výkaz…** v nabídce **Výměry ▾** nebo pod tabulkou zapíše výměry a rozpočet do souboru:
 
 - **Formát**: **CSV**, jeden soubor se všemi oddíly, nebo **XLSX (Excel)**, jeden sešit s listem pro každý oddíl.
 - **Oddíly**: **Souhrn**, **Výměry** po skupinách, **Rozpočet**, **Neoceněno**, **Porovnání**, **Jednotlivé

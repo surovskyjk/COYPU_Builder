@@ -23,16 +23,7 @@ const GHOST_WIDTH_PX := 2.0
 const READOUT_PAD_PX := 6.0
 const READOUT_MAX_LINES := 2
 
-const _COLOURS := {
-	"handle": Color(0.95, 0.75, 0.15),
-	"handle_locked": Color(0.55, 0.68, 0.85),
-	"handle_selected": Color(0.98, 0.45, 0.1),
-	"tangent": Color(0.2, 0.22, 0.28, 0.85),
-	"ghost": Color(0.1, 0.55, 0.95),
-	"refused": Color(0.85, 0.15, 0.15),
-	"readout": Color(0.08, 0.09, 0.11),
-	"readout_plate": Color(1.0, 1.0, 1.0, 0.85),
-}
+static var _COLOURS := CoypuLook.profile()
 
 var _panel: ProfilePanel
 var _request := Callable()

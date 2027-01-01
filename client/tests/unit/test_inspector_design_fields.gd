@@ -133,6 +133,8 @@ func _design_panel() -> InspectorPanel:
 	await _settle()
 	await _until(func() -> bool: return panel.design_sections().is_visible_in_tree() and not panel.design_sections().is_loading())
 	await _settle()
+	panel.set_details_open(true)  # T-350: the properties are under "More properties"
+	await _settle()
 	return panel
 
 

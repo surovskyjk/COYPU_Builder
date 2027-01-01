@@ -148,7 +148,8 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		Ribbon.CMD_CAMERA_CAB, Ribbon.CMD_CAMERA_FRONT, Ribbon.CMD_VIEW_MODE, Ribbon.CMD_SOURCE_BOUNDARIES, Ribbon.CMD_SETTINGS,
 		Ribbon.CMD_LIBRARY, Ribbon.CMD_PLACE, Ribbon.CMD_ARRAY, Ribbon.CMD_SCATTER, Ribbon.CMD_IMPORT_MODEL, Ribbon.CMD_IMPORT_PACK, Ribbon.CMD_ADD_LABEL,
 		Ribbon.CMD_SNAP_TRACK, Ribbon.CMD_SNAP_HEIGHT, Ribbon.CMD_SNAP_ATTACH,
-		Ribbon.CMD_IFC_MENU,
+		Ribbon.CMD_IFC_EXPORT, Ribbon.CMD_GLTF_EXPORT, Ribbon.CMD_IFC_IMPORT_ALIGNMENTS, Ribbon.CMD_SETTING_OUT, Ribbon.CMD_STAGES, Ribbon.CMD_SELECT,
+		Ribbon.CMD_UNDO, Ribbon.CMD_REDO,
 		Ribbon.CMD_JUNCTION_IMPORT_FAMILY, Ribbon.CMD_JUNCTION_TURNOUT, Ribbon.CMD_JUNCTION_CROSSOVER, Ribbon.CMD_JUNCTION_SCISSORS,
 		Ribbon.CMD_JUNCTION_DIAMOND, Ribbon.CMD_JUNCTION_SLIP, Ribbon.CMD_TOPOLOGY_VALIDATE, Ribbon.CMD_OUTPUT,
 		Ribbon.CMD_SHEETS, Ribbon.CMD_SHEETS_GENERATE, Ribbon.CMD_SHEETS_NEW_SHEET, Ribbon.CMD_SHEETS_EXPORT, Ribbon.CMD_SHEETS_IMPORT_TEMPLATE,
@@ -162,18 +163,18 @@ func test_ribbon_holds_only_commands_that_exist() -> void:
 		# T-162: no button carries a Godot Shortcut: the shell's one gate matches every ribbon key (UiShell._ribbon_key), so each key
 		# is decided in one place. The tooltip still prints the key.
 		assert_object(command_button.shortcut).append_failure_message("%s carries a Shortcut" % id).is_null()
-		assert_object(command_button.icon).is_not_null()
-	assert_object(ribbon.find_child("FileGroup", true, false)).is_not_null()
-	assert_object(ribbon.find_child("ImportGroup", true, false)).is_not_null()
+		# The cameras and the view menu over the 3D view have names alone (T-347).
+		if not ribbon.view_bar().is_ancestor_of(command_button):
+			assert_object(command_button.icon).append_failure_message(String(id)).is_not_null()
 
 
-## T-136 Part B: the Import command is in the Import group, and pressing it opens the import dialog.
+## T-136 Part B: the Import command is on Project, and pressing it opens the import dialog.
 func test_import_command_opens_the_dialog() -> void:
 	var shell := await _make_shell()
 	var ribbon := shell.ribbon()
 	var button := ribbon.button(Ribbon.CMD_IMPORT_SOURCES)
 	assert_object(button).is_not_null()
-	assert_object(button.get_parent().get_parent()).is_same(ribbon.find_child("ImportGroup", true, false))
+	assert_str(String(ribbon.tab_of(Ribbon.CMD_IMPORT_SOURCES))).is_equal("home")
 	assert_str(button.tooltip_text).contains("Import terrain or imagery…")
 	assert_bool(shell.import_dialog().visible).is_false()
 
@@ -285,9 +286,8 @@ func test_settings_dialog_choices_are_stored_and_restored_on_the_next_start() ->
 	shell.open_settings()
 	await get_tree().process_frame
 
-	dialog.style_choice().select(1)
-	dialog.style_choice().item_selected.emit(1)
-	dialog.opacity_slider().value = 0.55
+	dialog.look_rows().segment(LookRows.PANELS, UiPreset.SANDBOX).pressed.emit()
+	dialog.look_rows().opacity_slider().value = 0.55
 	dialog.hide()
 	await get_tree().process_frame
 	assert_str(String(shell.preset().id)).is_equal("sandbox")
@@ -724,121 +724,30 @@ func test_the_mode_menu_takes_v_through_the_shell() -> void:
 	assert_str(Ribbon.shortcut_text("shell_view_mode")).is_equal("V")
 
 
-## T-144 A: the Mode button keeps one width whichever of the four labels it shows, in both presets (review item 5). The ribbon fits
-## 1280 px: the Engineering ribbon keeps its 24 px to spare, and Settings stays on the screen.
-func test_the_mode_menu_keeps_the_ribbon_inside_1280_px() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	auto_free(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var ribbon := shell.ribbon()
-	for preset in [&"engineering", &"sandbox"]:
+## T-144, T-347: the View menu names a view other than the realistic one, and the bar with it stays beside the panels at 1280 px.
+func test_the_view_menu_names_the_view_and_stays_in_the_view() -> void:
+	var before := get_window().size
+	var shell := await FullRibbon.shell(self, Vector2(1280.0, 720.0))
+	var menu := shell.ribbon().button(Ribbon.CMD_VIEW_MODE)
+	for preset: StringName in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
-		for tab in ribbon.tab_ids():
-			ribbon.set_active_tab(tab)
-			await get_tree().process_frame
-			await get_tree().process_frame
-			var width := ribbon.get_combined_minimum_size().x
-			print("T-174 ribbon tab %s in %s: %.1f px (limit %.1f)" % [tab, preset, width, limit])
-			assert_float(width).append_failure_message(
-				"the %s tab is %s px wide in %s" % [tab, str(width), preset]).is_less_equal(limit)
-		ribbon.set_active_tab(Ribbon.TAB_HOME)
-		await get_tree().process_frame
-		assert_float(ribbon.button(Ribbon.CMD_SETTINGS).get_global_rect().end.x).is_less_equal(1280.0)
-		var menu := ribbon.button(Ribbon.CMD_VIEW_MODE)
-		var widths := PackedFloat32Array()
-		for mode in ViewState.MODES:
+		for mode: StringName in ViewState.MODES:
 			Session.view().set_mode(mode)
-			await get_tree().process_frame
-			widths.append(menu.get_combined_minimum_size().x)
-		for width in widths:
-			assert_float(width).append_failure_message("the Mode button changes width in %s: %s" % [preset, str(widths)]).is_equal(widths[0])
-		assert_float(menu.custom_minimum_size.x).is_equal(widths[0])
+			await FullRibbon.settle(self)
+			assert_bool(menu.text.contains(Ribbon.view_mode_label(mode))).append_failure_message(menu.text).is_equal(mode != ViewState.REALISTIC)
+			assert_float(menu.get_global_rect().end.x).append_failure_message("%s in %s" % [mode, preset]).is_less_equal(
+				shell.panel(UiShell.PANEL_INSPECTOR).get_global_rect().position.x)
 	Session.view().set_mode(ViewState.REALISTIC)
-	get_window().size = window_size
+	get_window().size = before
 
 
-## Integration 4: the variant switcher (T-182) is the Construct tab's Variant group, after the Alignment group, and Construct with it stays
-## inside the ribbon's limits at 1280 and at 1600 px in both presets: the Engineering ribbon keeps its 24 px to spare, and the picker is
-## on the screen.
-func test_the_construct_tab_holds_the_variant_picker_inside_the_limits() -> void:
-	var window_size := get_window().size
-	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 900)]:
-		get_window().size = screen
-		var host := Control.new()
-		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		host.size = Vector2(screen)
-		add_child(host)
-		var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-		host.add_child(shell)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var ribbon := shell.ribbon()
-		assert_array(ribbon.groups_of(Ribbon.TAB_CONSTRUCT)).is_equal([Ribbon.ALIGNMENT_GROUP, Ribbon.VARIANT_GROUP, Ribbon.STRUCTURES_GROUP,
-			Ribbon.SECTIONS_GROUP])
-		assert_array(ribbon.groups_of(Ribbon.TAB_REVIEW)).is_equal([Ribbon.CHECKS_GROUP, Ribbon.MEASURE_GROUP])
-		for preset in [&"engineering", &"sandbox"]:
-			shell.apply_preset(preset)
-			ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
-			await get_tree().process_frame
-			await get_tree().process_frame
-			var limit := float(screen.x) - 24.0 if preset == &"engineering" else float(screen.x)
-			var width := ribbon.get_combined_minimum_size().x
-			var picker := ribbon.variant_picker()
-			print("Integration 4: Construct in %s at %d px: %.1f px with the picker of %.1f px (limit %.1f)" % [
-				preset, screen.x, width, picker.get_combined_minimum_size().x, limit])
-			assert_bool(picker.is_visible_in_tree()).is_true()
-			assert_float(width).append_failure_message("Construct is %s px wide in %s at %d px" % [str(width), preset, screen.x]) \
-				.is_less_equal(limit)
-			assert_float(picker.get_global_rect().end.x).is_less_equal(float(screen.x))
-		host.free()
-	get_window().size = window_size
-
-
-## T-193: the Model tab holds the Library group (Library, Place, Array, Scatter, Import model…) and the Snap group (Track, Height, Attach),
-## and fits the ribbon's limits at 1280 px in both presets: the Engineering ribbon keeps its 24 px to spare. Import model… is enabled
-## (T-193 Part B), and its tooltip names the formats and the credit it asks for.
-func test_the_model_tab_fits_1280_px_and_its_import_is_enabled() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var ribbon := shell.ribbon()
-	ribbon.set_project_open(true)  # without a project most commands wait (T-299)
-	assert_array(ribbon.tab_ids()).contains([Ribbon.TAB_MODEL])
-	assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).is_equal([Ribbon.LIBRARY_GROUP, Ribbon.SNAP_GROUP, Ribbon.IFC_GROUP])
-	var import_model := ribbon.button(Ribbon.CMD_IMPORT_MODEL)
+## T-193: Import model… can be chosen, and its tooltip names the formats and the credit it asks for.
+func test_import_model_names_its_formats_and_the_credit() -> void:
+	var shell := await _make_shell()
+	shell.ribbon().set_project_open(true)  # without a project most commands wait (T-299)
+	var import_model := shell.ribbon().button(Ribbon.CMD_IMPORT_MODEL)
 	assert_bool(import_model.disabled).is_false()
 	assert_str(import_model.tooltip_text).contains("glTF").contains("licence")
-	for preset in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		ribbon.set_active_tab(Ribbon.TAB_MODEL)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var limit := 1280.0 - 24.0 if preset == &"engineering" else 1280.0
-		var width := ribbon.get_combined_minimum_size().x
-		print("T-193 Model tab in %s at 1280 px: %.1f px (limit %.1f)" % [preset, width, limit])
-		assert_float(width).append_failure_message("Model is %s px wide in %s" % [str(width), preset]).is_less_equal(limit)
-		assert_bool(ribbon.button(Ribbon.CMD_SNAP_ATTACH).is_visible_in_tree()).is_true()
-		assert_float(ribbon.button(Ribbon.CMD_SNAP_ATTACH).get_global_rect().end.x).is_less_equal(1280.0)
-	host.free()
-	get_window().size = window_size
 
 
 ## T-142 (F62): the Data sources popover's shortcut is named once, and the Sources button's tooltip ends with it.

@@ -11,7 +11,7 @@ const CROP := Vector2i(1280, 800)
 const HEAD := Vector3(0.0, 1.62, 0.0)
 const LEFT_REST := Vector3(-0.22, 1.05, -0.3)
 const RIGHT_REST := Vector3(0.24, 1.08, -0.32)
-const PAGES: Array[StringName] = [XrPanelUi.GO, XrPanelUi.KEYPAD, XrPanelUi.TOOLS, XrPanelUi.LOOK, XrPanelUi.HELP]
+const PAGES: Array[StringName] = [XrPanelUi.GO, XrPanelUi.PLACES, XrPanelUi.KEYPAD, XrPanelUi.TOOLS, XrPanelUi.LOOK, XrPanelUi.HELP]
 
 var _driver: CaptureDriver
 var _main: Node
@@ -82,10 +82,8 @@ func _desktop_dialog() -> void:
 	await _driver._shot_png("vr_desktop_restart", CHECK)
 	desktop.dialog().hide()
 	_shell.settings_dialog().popup_centered()
-	_shell.settings_dialog()._body.ensure_control_visible(_shell.settings_dialog().vr_row())
+	_shell.settings_dialog().show_page(SettingsDialog.PAGE_VR)
 	await _driver._frames(10)
-	_shell.settings_dialog()._body.scroll_vertical = int(_shell.settings_dialog().vr_row().position.y)
-	await _driver._frames(5)
 	await _driver._shot_png("vr_desktop_settings", CHECK)
 	_shell.settings_dialog().hide()
 
@@ -149,7 +147,7 @@ func _pages() -> void:
 	for page in PAGES:
 		panel.ui().show_page(page)
 		await _driver._frames(3)
-		_point_at_panel({XrPanelUi.GO: "Place1", XrPanelUi.KEYPAD: "Key5", XrPanelUi.TOOLS: "Measure", XrPanelUi.LOOK: "LookPosture",
+		_point_at_panel({XrPanelUi.GO: "GoHere", XrPanelUi.PLACES: "Place1", XrPanelUi.KEYPAD: "Key5", XrPanelUi.TOOLS: "Measure", XrPanelUi.LOOK: "LookPosture",
 			XrPanelUi.HELP: "ShowMe"}[page])
 		await _shot("vr_panel_%s" % page, _panel_centre())
 	_rig.set_measuring(false)

@@ -167,7 +167,7 @@ func read() -> void:
 		visible = not _whole or is_finite(_range[0]) or is_finite(_range[1])  # a refused range stays, to be typed again
 		_clear_rows()  # the volumes of another range must not stand under the refused one
 		_rule.visible = false
-		_say(Messages.of_error(envelope.error) if envelope != null else tr("No answer from the backend."), true)
+		_say(Messages.of_error(envelope.error) if envelope != null else tr("No answer from the calculation service."), true)
 		return
 	_reply = envelope.result
 	_show()
@@ -231,9 +231,9 @@ static func title_of(solid: Dictionary, zoned := false) -> String:
 ## The table's text: a head, then a row per solid, with tabs between the cells and the other rule's volume at the end.
 func table_text() -> String:
 	var station := _station
-	var head := PackedStringArray([tr("Solid"), tr("Material"), tr("Volume (m³)"), tr("Measured"), tr("Volume by the other rule (m³)")])
+	var head := PackedStringArray([tr("Solid"), tr("Material"), tr("Volume [m³]"), tr("Measured"), tr("Volume by the other rule [m³]")])
 	if is_finite(station):
-		head.append(tr("Area at %s (m²)") % Fmt.station(station))
+		head.append(tr("Area at %s [m²]") % Fmt.station(station))
 	var lines := PackedStringArray(["%s – %s" % [Fmt.station(float(_reply.get("station_from", 0.0))), Fmt.station(float(_reply.get("station_to", 0.0)))],
 		"\t".join(head)])
 	for solid: Dictionary in _reply.get("solids", []):
@@ -251,7 +251,7 @@ func copy_table() -> void:
 	if _copy_seam.is_valid():
 		_copy_seam.call(table_text())
 	else:
-		DisplayServer.clipboard_set(table_text())
+		DisplayServer.clipboard_set(table_text().replace(Fmt.MINUS, "-"))
 	EventBus.status_message.emit(tr("The volumes were copied as a table."))
 
 

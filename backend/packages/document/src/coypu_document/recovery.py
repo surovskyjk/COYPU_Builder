@@ -26,11 +26,13 @@ import shutil
 import sqlite3
 import threading
 import time
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
 from coypu_document import coypub, history, store, working_copy
+from coypu_document.file_stamp import UNKNOWN, FileStamp
 from coypu_protocol import paths
 
 log = logging.getLogger("coypu_builder.recovery")
@@ -43,10 +45,23 @@ KEEP_DAYS = 30
 KEEP_COPIES = 10
 ABANDONED_AFTER_S = 2 * store.KEEP_FRESH_EVERY_S
 """Where a store's lock cannot be tried, a marker this old means that no backend keeps the store fresh."""
+STAMP_LIMIT_S = 2.0
+"""How long the users' files may take to say their size and time, all of them together."""
 _ID = re.compile(r"[0-9a-f]{32}")
 _ONE_AT_A_TIME = threading.Lock()  # the start's clean-up and the app's first question meet on the same stores
 
 SAME, CHANGED, MISSING, NONE = "same", "changed", "missing", "none"
+WAITING, LOST = "waiting", "lost"
+"""Why unsaved work has no copy: it waits in its store for the next start, or nothing can offer it again."""
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """What became of a session's work: the id of the copy that was made, or why unsaved work has none
+    (`WAITING` or `LOST`). With neither, nothing was unsaved."""
+
+    recovery_id: str | None = None
+    unkept: str = ""
 
 
 @dataclass(frozen=True)
@@ -54,7 +69,8 @@ class SessionNote:
     """What a session of the app says of the project it holds. `position` is the history position the user's
     file holds, as (cursor, the revision of the entry there), or None when no file holds the project's state:
     it is unsaved whatever its history says, as after a recovery copy was opened. `links_from` is the file
-    whose folder the links start from while there is no `path`."""
+    whose folder the links start from while there is no `path`. `size` to `sha256` are the stamp of the user's
+    file as the session knows it (T-342), not of whatever lies at `path` when the note is written."""
 
     name: str
     path: str | None
@@ -62,6 +78,22 @@ class SessionNote:
     modified_ns: int | None
     position: tuple[int, int] | None
     links_from: str | None = None
+    file_id: int | None = None
+    sha256: str = ""
+
+    @property
+    def stamp(self) -> FileStamp | None:
+        """The stamp of the user's file: `UNKNOWN` when the note lacks a part of it, None without a file."""
+        if self.path is None:
+            return None
+        if self.size is None or self.modified_ns is None or self.file_id is None or not self.sha256:
+            return UNKNOWN
+        return FileStamp(self.size, self.modified_ns, self.file_id, self.sha256)
+
+    def with_stamp(self, stamp: FileStamp) -> SessionNote:
+        return replace(
+            self, size=stamp.size, modified_ns=stamp.mtime_ns, file_id=stamp.file_id, sha256=stamp.sha256
+        )
 
 
 @dataclass(frozen=True)
@@ -78,14 +110,25 @@ class Copy:
         return paths.recovery_dir() / self.recovery_id / PROJECT_FILE
 
     def file_state(self) -> str:
-        """The user's file now, against the one the work began from: `same`, `changed`, `missing` or `none`
-        for a project that never had one."""
-        if self.note.path is None:
-            return NONE
-        size, modified = _stamp(Path(self.note.path))
-        if size is None:
-            return MISSING
-        return SAME if (size, modified) == (self.note.size, self.note.modified_ns) else CHANGED
+        """The user's file now: see `file_states`."""
+        return file_states([self])[0]
+
+
+def file_states(found: Sequence[Copy]) -> list[str]:
+    """Blocking, for `STAMP_LIMIT_S` at most: the user's file of each copy now, against the one the work began
+    from: `same`, `changed`, `missing` or `none` for a project that never had one. A file whose drive does not
+    answer in that time is `missing`: its copy then opens without it."""
+    stamps = _stamps([copy.note.path for copy in found if copy.note.path is not None])
+    states = []
+    for copy in found:
+        note = copy.note
+        if note.path is None:
+            states.append(NONE)
+        elif stamps[note.path][0] is None:
+            states.append(MISSING)
+        else:
+            states.append(SAME if stamps[note.path] == (note.size, note.modified_ns) else CHANGED)
+    return states
 
 
 def _stamp(path: Path) -> tuple[int | None, int | None]:
@@ -96,17 +139,57 @@ def _stamp(path: Path) -> tuple[int | None, int | None]:
     return found.st_size, found.st_mtime_ns
 
 
+def _stamps(files: Sequence[str]) -> dict[str, tuple[int | None, int | None]]:
+    """The stamps of the users' files, which may lie on a network drive that is gone. Each is looked at on a
+    thread of its own, and one that has not answered by the common deadline counts as not there. Its thread
+    ends when the drive answers."""
+    found: dict[str, tuple[int | None, int | None]] = {}
+
+    def look(file: str) -> None:
+        found[file] = _stamp(Path(file))
+
+    lookers = [
+        threading.Thread(target=look, args=(file,), name="coypu-recovery", daemon=True)
+        for file in dict.fromkeys(files)
+    ]
+    for looker in lookers:
+        looker.start()
+    deadline = time.monotonic() + STAMP_LIMIT_S
+    for looker in lookers:
+        looker.join(max(0.0, deadline - time.monotonic()))
+    return {file: found.get(file, (None, None)) for file in files}
+
+
 def note_session(
-    root: Path, name: str, path: str | None, position: tuple[int, int] | None, links_from: str | None = None
-) -> None:
-    """Write the note of the store at `root`. Never raises: without it the work is only not recovered."""
-    size, modified = _stamp(Path(path)) if path is not None else (None, None)
+    root: Path,
+    name: str,
+    path: str | None,
+    position: tuple[int, int] | None,
+    links_from: str | None = None,
+    stamp: FileStamp | None = None,
+) -> tuple[SessionNote, bool]:
+    """Write the note of the store at `root`. Returns it, and whether it was written: the caller tries again
+    with `write_note` before the next change, and gives the note to `keep_if_unsaved`. `stamp` is the one the
+    session keeps of the file at `path`. The file is not looked at here: another program may have replaced it
+    since the session read it, and the note would then vouch for a file the session never saw."""
+    note = SessionNote(name, path, None, None, position, links_from)
+    if path is not None:
+        note = note.with_stamp(stamp or UNKNOWN)
+    return note, write_note(root, note)
+
+
+def write_note(root: Path, note: SessionNote) -> bool:
+    """Whether the store at `root` now holds `note`. Never raises."""
     try:
-        _write_json(
-            root / store.NOTE_FILE, asdict(SessionNote(name, path, size, modified, position, links_from))
-        )
+        _write_json(root / store.NOTE_FILE, asdict(note))
     except OSError as exc:
         log.warning("the note for a recovery copy could not be written: %s", type(exc).__name__)
+        return False
+    return True
+
+
+def _read_note(root: Path) -> SessionNote | None:
+    return _note_from(_read_json(root / store.NOTE_FILE))
 
 
 def forget_session(root: Path) -> None:
@@ -136,6 +219,7 @@ def _note_from(raw: object) -> SessionNote | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
         return None
     path, size, modified, position = (raw.get(key) for key in ("path", "size", "modified_ns", "position"))
+    file_id, sha256 = raw.get("file_id"), raw.get("sha256")
     if path is not None and not isinstance(path, str):
         return None
     if position is not None:
@@ -149,6 +233,8 @@ def _note_from(raw: object) -> SessionNote | None:
         modified if type(modified) is int else None,
         position,
         raw["links_from"] if isinstance(raw.get("links_from"), str) else None,
+        file_id if type(file_id) is int else None,
+        sha256 if isinstance(sha256, str) else "",
     )
 
 
@@ -170,31 +256,33 @@ def _position_of(working: Path) -> tuple[int, int]:
         conn.close()
 
 
-def keep_if_unsaved(root: Path) -> str | None:
-    """Move the unsaved work of the store at `root` to the recovery folder and return the copy's id, or None
-    when there is nothing to keep. No connection to the working copy is open. The note goes only when the
-    work is safe or was saved, so a failure leaves the store for the next start. Never raises."""
+def keep_if_unsaved(root: Path, note: SessionNote | None = None) -> Outcome:
+    """Move the unsaved work of the store at `root` to the recovery folder. No connection to the working copy
+    is open. The note goes only when the work is safe or was saved, so a failure leaves the store for the next
+    start. `note` is the session's own, from memory: it holds even when it never reached the store. Never
+    raises."""
     with _ONE_AT_A_TIME:
-        return _keep(root)
+        return _keep(root, note)
 
 
-def _keep(root: Path) -> str | None:
-    note = _note_from(_read_json(root / store.NOTE_FILE))
+def _keep(root: Path, memory: SessionNote | None = None) -> Outcome:
+    note = memory or _read_note(root)
     working = root / working_copy.WORKING_FILE
     if note is None or not working.is_file():
         forget_session(root)
-        return None
+        return Outcome()
     try:
         if note.position is not None and _position_of(working) == note.position:
             forget_session(root)
-            return None
+            return Outcome()
         recovery_id = _move(working, note)
     except (OSError, sqlite3.Error, coypub.ProjectFileError, TypeError) as exc:
-        log.warning("unsaved work could not be kept yet: %s", type(exc).__name__)
-        return None
+        waits = _read_note(root) == note or write_note(root, note)
+        log.warning("unsaved work could not be kept (%s): %s", WAITING if waits else LOST, type(exc).__name__)
+        return Outcome(unkept=WAITING if waits else LOST)
     forget_session(root)
     _prune()
-    return recovery_id
+    return Outcome(recovery_id)
 
 
 def _move(working: Path, note: SessionNote) -> str:
@@ -240,15 +328,17 @@ def _finish_moves() -> None:
                 os.rename(child, child.with_name(recovery_id))
 
 
-def rescue_dead() -> None:
+def rescue_dead() -> int:
     """Keep the unsaved work of every noted store whose backend is gone. A store of a living backend is locked
-    and passed over. A copy that was being made is finished. Never raises."""
+    and passed over. A copy that was being made is finished. Returns in how many stores work still waits,
+    since it could not be moved. Never raises."""
+    waiting = 0
     with _ONE_AT_A_TIME:
         _finish_moves()
     try:
         children = [child for child in store.stores_root().iterdir() if has_note(child)]
     except OSError:
-        return
+        return waiting
     with _ONE_AT_A_TIME:
         for child in children:
             if store.in_use(child) or child.name.startswith(store.TRASH_PREFIX):
@@ -259,12 +349,13 @@ def rescue_dead() -> None:
             if state == store.HELD or (state == store.UNAVAILABLE and not _abandoned(child)):
                 continue
             try:
-                _keep(child)
+                waiting += bool(_keep(child).unkept)
             finally:
                 if fd is not None:
                     store.release_lock(fd)
             if not has_note(child):
                 store.drop_folder(child)
+    return waiting
 
 
 def _abandoned(root: Path) -> bool:

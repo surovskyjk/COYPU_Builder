@@ -26,7 +26,7 @@ jeho soubor `.mtl`, obrázky a soubor s posunem: sdílejte celou složku. Změn�
 
 ## Okno Odkazy
 
-Okno otevře tlačítko **Odkazy** (References) ve skupině **Import** na kartě **Domů** (Home). Když se tlačítko
+Okno otevře tlačítko **Odkazy** (References) na kartě **Projekt** (Project). Když se tlačítko
 na pás karet nevejde, je v nabídce **Další ▾**. Okno se otevírá i z okna **Zdroje dat**, z místní nabídky
 zdroje v panelu **Vrstvy** (Layers) a z karty zdroje v Inspektoru.
 
@@ -67,7 +67,7 @@ to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor
 do jiné složky připojené soubory nepřenese; aplikace vypíše ty, které zůstaly na původním místě.
 
 **Do pojmenované složky.** Velká data často leží na síťovém disku, který má v každém počítači jiné písmeno
-nebo cestu. V okně **Nastavení** v části **Pojmenované složky (tento počítač)** napište název složky,
+nebo cestu. V okně **Nastavení** na stránce **Pojmenované složky** napište název složky,
 například `projectdata`, stiskněte **Přidat složku…** a zvolte složku ve svém počítači. Projekt uchovává jen
 název. Všichni v týmu používají stejný název a každý si k němu nastaví vlastní umístění.
 
@@ -87,8 +87,8 @@ složce ve vašem počítači.
 
 ## Zabalení projektu
 
-**Zabalit projekt…** zapíše kopii projektu s připojenými soubory, k odeslání nebo archivaci. Příkaz je ve
-skupině **Soubor**, případně v její nabídce **Další ▾**, a v okně **Odkazy**. Váš vlastní projekt se nezmění.
+**Zabalit projekt…** zapíše kopii projektu s připojenými soubory, k odeslání nebo archivaci. Příkaz je na
+kartě **Projekt** vedle **Uložit** a v okně **Odkazy**. Váš vlastní projekt se nezmění.
 
 - **Jeden soubor ZIP**: projekt a jeho soubory v jednom souboru. Příjemce ho rozbalí a otevře projekt.
 - **Složka**: totéž v nové nebo prázdné složce.

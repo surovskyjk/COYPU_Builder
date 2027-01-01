@@ -16,10 +16,6 @@ var _asked := ""
 func _init() -> void:
 	name = "NamedFolders"
 	add_theme_constant_override(&"separation", 8)
-	var heading := Label.new()
-	heading.text = tr("Named folders (this computer)")
-	heading.theme_type_variation = &"PanelTitle"
-	add_child(heading)
 	add_child(_wrapped("Hint", &"HintLabel",
 		tr("A linked file in one of these folders is known in the project by the folder's name. Everyone in the team uses the same name and sets their own place for it, for example a network drive.")))
 	_rows = VBoxContainer.new()

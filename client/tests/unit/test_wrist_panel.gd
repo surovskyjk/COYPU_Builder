@@ -21,6 +21,12 @@ class FakePlayback extends PlaybackController:
 	func is_bound() -> bool:
 		return true
 
+	func lead_station() -> float:
+		return 15433.0
+
+	func current_speed() -> float:
+		return 20.0
+
 	func toggle() -> void:
 		playing = not playing
 
@@ -169,6 +175,13 @@ func test_the_speed_buttons_change_the_rate() -> void:
 	_press("Slower")
 	assert_float(_playback.rate()).is_equal(0.5)
 	assert_str(_panel().ui().rate_text()).is_equal(Fmt.number(0.5, -1) + "×")
+
+
+## The page Place shows where the bound run's train is, and its speed (T-355).
+func test_the_page_shows_the_train_of_the_run() -> void:
+	assert_float(_panel().ui().place_shown()).is_equal(15433.0)
+	var shown: Label = _panel().ui().find_child("TrainText", true, false)
+	assert_str(shown.text).contains("72 km/h").contains(Fmt.station(15433.0))
 
 
 ## The number pad types a chainage in km, and Go asks for that station in metres.

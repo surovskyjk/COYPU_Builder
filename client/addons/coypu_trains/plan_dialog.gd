@@ -193,7 +193,7 @@ func add_row(service: Dictionary) -> void:
 	colour.color = Color(String(service["colour"])) if service.get("colour") is String else Color(0.12, 0.47, 0.71)
 	colour.edit_alpha = false
 	colour.custom_minimum_size = Vector2(30.0, 0.0)
-	colour.tooltip_text = tr("The service's colour in the diagram")
+	colour.tooltip_text = tr("The service's colour in the diagram. The first two colours follow the look of the app.")
 	var remove := Button.new()
 	remove.text = "×"
 	remove.tooltip_text = tr("Remove this service")
