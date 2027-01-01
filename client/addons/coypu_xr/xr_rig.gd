@@ -958,7 +958,7 @@ func choice_texts() -> Dictionary:
 ## The mode whose drawing distance the panel's button changes (T-340): before a mode is chosen the walk's, which VR has then.
 func distance_mode() -> StringName:
 	match mode:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
 			return DrawDistance.CAB
 		Mode.TABLE:
 			return DrawDistance.TABLE
