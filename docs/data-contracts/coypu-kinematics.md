@@ -348,9 +348,9 @@ T-128 map-back warning follows it. The one-alignment gate uses the same format.
 
 `backend/packages/engines` (distribution `coypu-engines`, import `coypu_engines`) holds the two COYPU engine modules:
 `coypu_engines/vehicle_engine.py` (`VehicleCalculator`) and `coypu_engines/geometry_engine.py`
-(`GeometryCalculator`, `AlignmentOptimizer`). They are COYPU v0.4.0 (tag `v0.4.0`, commit `4b295ff`) byte for byte, and
-`backend/tests/test_coypu_engines.py` pins their SHA-256 as the git blobs have it (LF line endings) and hashes the
-files the imported package loads.
+(`GeometryCalculator`, `AlignmentOptimizer`). They are COYPU v0.4.0 (tag `v0.4.0`, commit `4b295ff`), the
+geometry engine with the fix its README lists, and `backend/tests/test_coypu_engines.py` pins their SHA-256 as the
+git blobs have it (LF line endings) and hashes the files the imported package loads.
 
 - **Inputs and outputs** are the dictionaries the engines already read and write: `LandXML` arrays with two samples per
   element (start and end), `settingsData` and the per-vehicle settings. Stations are kilometres in `LandXML`, speeds km/h,

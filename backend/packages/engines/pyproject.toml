@@ -1,6 +1,6 @@
 [project]
 name = "coypu-engines"
-version = "0.4.0"
+version = "0.4.1"
 description = "COYPU's vehicle engine and permissible-speed and cant design, shared by COYPU and COYPU Builder."
 readme = "README.md"
 license = { text = "MIT" }
