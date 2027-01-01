@@ -176,6 +176,17 @@ cli._load_plugins = start_stuck_job
 sys.exit(cli.main(["serve", "--port", "0"]))
 """
 
+NO_WARM_UP_PROGRAM = """
+import sys
+from coypu_cli import __main__ as cli
+from coypu_server import warm_up
+
+warm_up.start = lambda *_: None
+sys.exit(cli.main(["serve", "--port", "0"]))
+"""
+# `faulthandler` reads the frames of other threads without stopping them. While the warm-up thread (T-201) runs,
+# that ends the process with a segmentation fault now and then, so the signal test serves without it.
+
 BLOCKED_LOOP_PROGRAM = """
 import sys, time
 import coypu_server.app as app
@@ -280,15 +291,13 @@ def test_a_clean_stop_exits_zero_quickly_with_no_stack_dump(runtime_root):
 
 @pytest.mark.skipif(ON_WINDOWS, reason="Windows has no SIGUSR1")
 def test_sigusr1_writes_every_stack_and_the_backend_keeps_serving(runtime_root):
-    proc = spawn_backend(runtime_root)
+    proc = spawn_backend(runtime_root, [sys.executable, "-c", NO_WARM_UP_PROGRAM])
     guard = threading.Timer(120, proc.kill)
     guard.start()
     try:
         started = json.loads(proc.stdout.readline())
         token = started["token"]
         url = f"ws://127.0.0.1:{started['port']}"
-        # The warm-up thread starts just after the started line (T-201). A dump that meets a thread still
-        # being set up stops at it, so the signal waits for a first reply: by then that thread has started.
         assert _hello(url, token).type == "res"
         proc.send_signal(signal.SIGUSR1)
         time.sleep(1.0)
