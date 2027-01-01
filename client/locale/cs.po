@@ -5532,6 +5532,9 @@ msgstr "Rastr GeoTIFF"
 msgid "Georeferenced image"
 msgstr "Georeferencovaný obraz"
 
+msgid "German is not finished yet: some texts show in English."
+msgstr "Němčina ještě není hotová: některé texty jsou anglicky."
+
 msgid "Get out"
 msgstr "Vystupte"
 

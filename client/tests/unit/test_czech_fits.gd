@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
-## The Czech texts fit where the English ones do (T-307), by minimum sizes in a window of 1280 by 800 px: the docks at their default widths, and every dialog that opens without data.
+## The Czech texts (T-307) and the German ones (T-356) fit where the English ones do, by minimum sizes in a window of 1280 by 800 px: the docks at their default widths, and every dialog that opens without data.
 
 const _SHELL_SCENE := "res://addons/coypu_shell/ui/shell/ui_shell.tscn"
+const _LOCALES := [["cs"], ["de"]]
 const _WINDOW := Vector2i(1280, 800)
 
 var _before := Vector2i.ZERO
@@ -10,7 +11,6 @@ var _before := Vector2i.ZERO
 func before_test() -> void:
 	_before = get_window().size
 	get_window().size = _WINDOW
-	TranslationServer.set_locale("cs")
 
 
 func after_test() -> void:
@@ -18,7 +18,8 @@ func after_test() -> void:
 	get_window().size = _before
 
 
-func _shell() -> UiShell:
+func _shell(locale: String) -> UiShell:
+	TranslationServer.set_locale(locale)
 	var host := Control.new()
 	host.size = Vector2(_WINDOW)
 	add_child(host)
@@ -53,8 +54,8 @@ func _settle() -> void:
 		await get_tree().process_frame
 
 
-func test_the_shell_keeps_its_window_and_its_view() -> void:
-	var shell := await _shell()
+func test_the_shell_keeps_its_window_and_its_view(locale: String, test_parameters := _LOCALES) -> void:
+	var shell := await _shell(locale)
 	for preset: StringName in [&"engineering", &"sandbox"]:
 		shell.apply_preset(preset)
 		await _settle()
@@ -63,8 +64,8 @@ func test_the_shell_keeps_its_window_and_its_view() -> void:
 
 
 ## Each window's smallest size with its contents, in both styles.
-func test_every_dialog_of_the_shell_fits_the_window() -> void:
-	var shell := await _shell()
+func test_every_dialog_of_the_shell_fits_the_window(locale: String, test_parameters := _LOCALES) -> void:
+	var shell := await _shell(locale)
 	var windows: Array[Window] = []
 	for window: Window in shell.get_parent().find_children("*", "Window", true, false):
 		if window is AcceptDialog and not window is FileDialog:

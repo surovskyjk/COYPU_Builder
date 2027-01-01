@@ -108,6 +108,16 @@ The keys are `section.target_missing` and `section.no_surface_data`. A client sh
 - **Names from the data** go to their control through `DataText`, which turns the engine's translation off for it: an
   alignment named "Track" stays "Track". A test finds a name that is shown without it.
 
+**Amended 2027-01-01 (T-356).** German is added in parts, as `client/locale/de.po` and `de_engine.po`.
+- **Not complete is allowed for German.** `de.po` holds only the entries that are translated, and a text that is missing shows
+  in English. The check counts them and does not fail; a wrong entry (a placeholder, a line break, a plural form) fails as in Czech.
+  `UserSettings.UNFINISHED_LANGUAGES` lists such a language, and Settings says it. When the last part is in, German becomes
+  complete or red like Czech, and the list becomes empty.
+- **Terms to confirm.** A line `# check: ...` above an entry marks a term that somebody who works with German railway terms has
+  still to confirm. `--update` keeps it, and the mark is deleted once the term is confirmed.
+- **New strings** need a Czech translation, as before. A German one is not required until German is complete.
+- **Files and reports** that the backend writes have English and Czech labels only: the German interface asks for English ones.
+
 ## Consequences
 
 - English output is unchanged.

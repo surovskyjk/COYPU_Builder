@@ -9,6 +9,11 @@ on a line break or an outer space that got lost. `--update` keeps every translat
 unchanged, adds the new entries with an empty translation and drops the ones left over, in the template's
 order. It translates nothing: the check then names what is to be translated.
 
+German (T-356) is translated in parts. Until it is complete, client/locale/de.po holds only the entries
+that are translated, the interface shows the others in English, and the check counts them without failing.
+What is there is checked as Czech is. A line `# check: ...` above an entry marks a term that a person who
+works with German railway terms has still to confirm; `--update` keeps it.
+
 The backend's keyed messages have a catalogue of their own, client/locale/cs_messages.po, by key. It is
 checked and updated in the same run (tools/message_catalogue.py).
 """
@@ -25,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCALE_DIR = REPO_ROOT / "client" / "locale"
 TEMPLATE = LOCALE_DIR / "coypu.pot"
 CZECH = LOCALE_DIR / "cs.po"
+GERMAN = LOCALE_DIR / "de.po"
 PLURAL_FORMS = 3
 HEADER = (
     "# Czech texts of the COYPU Builder client. The entries follow coypu.pot;\n"
@@ -39,6 +45,21 @@ HEADER = (
     '"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\\n"\n'
 )
 
+GERMAN_FORMS = 2
+GERMAN_HEADER = (
+    HEADER.replace("# Czech texts", "# German texts")
+    .replace("Language: cs", "Language: de")
+    .replace("nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;", "nplurals=2; plural=(n != 1);")
+    .replace(
+        'msgid ""\n',
+        "# Not complete: a text that is not here shows in English.\n"
+        "# A line `# check:` marks a term to confirm.\n"
+        'msgid ""\n',
+        1,
+    )
+)
+CHECK_MARK = "# check: "
+
 Key = tuple[str, str]
 _ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 _FIELD = re.compile(r'(?:(msgctxt|msgid_plural|msgid|msgstr)(?:\[(\d)\])?\s+)?"(.*)"$')
@@ -52,6 +73,7 @@ class Entry:
     msgid: str = ""
     plural: str | None = None
     forms: dict[int, str] = field(default_factory=dict)
+    check: str = ""
 
     @property
     def key(self) -> Key:
@@ -78,6 +100,8 @@ def parse(text: str) -> list[Entry]:
         entry = Entry()
         current = ""
         for line in block.splitlines():
+            if line.startswith(CHECK_MARK):
+                entry.check = line.removeprefix(CHECK_MARK)
             if not line.strip() or line.startswith("#"):
                 continue
             match = _FIELD.match(line)
@@ -108,8 +132,11 @@ def _outer_space(text: str) -> tuple[str, str]:
     return text[: len(text) - len(text.lstrip())], text[len(text.rstrip()) :]
 
 
-def problems_of(template: list[Entry], catalogue: list[Entry]) -> list[str]:
-    """One sentence per fault of `catalogue` as a translation of `template`."""
+def problems_of(
+    template: list[Entry], catalogue: list[Entry], plural_forms: int = PLURAL_FORMS, complete: bool = True
+) -> list[str]:
+    """One sentence per fault of `catalogue` as a translation of `template`; a missing entry is a fault of a
+    `complete` one."""
     found: list[str] = []
     translated: dict[Key, Entry] = {}
     for entry in catalogue:
@@ -119,12 +146,13 @@ def problems_of(template: list[Entry], catalogue: list[Entry]) -> list[str]:
     for source in template:
         entry = translated.pop(source.key, None)
         if entry is None:
-            found.append(f"missing: {_shown(source)}")
+            if complete:
+                found.append(f"missing: {_shown(source)}")
             continue
         if entry.plural != source.plural:
             found.append(f"another plural source: {_shown(source)}")
             continue
-        count = 1 if source.plural is None else PLURAL_FORMS
+        count = 1 if source.plural is None else plural_forms
         if sorted(entry.forms) != list(range(count)) or not all(entry.forms.values()):
             found.append(f"not translated: {_shown(source)}")
             continue
@@ -143,20 +171,30 @@ def _shown(entry: Entry) -> str:
     return repr(entry.msgid) + (f" ({entry.context})" if entry.context else "")
 
 
-def render(template: list[Entry], catalogue: list[Entry]) -> str:
-    """The catalogue's text: the template's entries in its order, with the translations it has."""
+def render(
+    template: list[Entry],
+    catalogue: list[Entry],
+    header: str = HEADER,
+    plural_forms: int = PLURAL_FORMS,
+    complete: bool = True,
+) -> str:
+    """The catalogue's text: the template's entries in its order, with the translations it has. One that is
+    not `complete` leaves out the entries without a translation."""
     kept = {entry.key: entry for entry in catalogue}
-    blocks = [HEADER]
+    blocks = [header]
     for source in template:
         entry = kept.get(source.key)
         forms = entry.forms if entry is not None and entry.plural == source.plural else {}
-        lines = [f"msgctxt {quote(source.context)}"] if source.context else []
+        if not complete and not any(forms.values()):
+            continue
+        lines = [CHECK_MARK + entry.check] if entry is not None and entry.check else []
+        lines += [f"msgctxt {quote(source.context)}"] if source.context else []
         lines.append(f"msgid {quote(source.msgid)}")
         if source.plural is None:
             lines.append(f"msgstr {quote(forms.get(0, ''))}")
         else:
             lines.append(f"msgid_plural {quote(source.plural)}")
-            lines.extend(f"msgstr[{form}] {quote(forms.get(form, ''))}" for form in range(PLURAL_FORMS))
+            lines.extend(f"msgstr[{form}] {quote(forms.get(form, ''))}" for form in range(plural_forms))
         blocks.append("\n".join(lines) + "\n")
     return "\n".join(blocks)
 
@@ -174,13 +212,18 @@ def main(argv: list[str] | None = None) -> int:
     template = read(TEMPLATE)
     if args.update:
         CZECH.write_bytes(render(template, read(CZECH)).encode("utf-8"))
+        german = render(template, read(GERMAN), GERMAN_HEADER, GERMAN_FORMS, complete=False)
+        GERMAN.write_bytes(german.encode("utf-8"))
         message_catalogue.update()
     messages = message_catalogue.tables()
     found = problems_of(template, read(CZECH))
     found += message_catalogue.problems_of(messages, message_catalogue.load())
+    german = read(GERMAN)
+    found += [f"German, {problem}" for problem in problems_of(template, german, GERMAN_FORMS, complete=False)]
     for problem in found:
         print(problem.encode("ascii", "backslashreplace").decode("ascii"))
     print(f"check_catalogue: {len(template)} texts and {len(messages)} messages, {len(found)} problems")
+    print(f"check_catalogue: {len(german)} of {len(template)} texts are in German")
     return 1 if found else 0
 
 

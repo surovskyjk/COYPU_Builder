@@ -46,7 +46,9 @@ const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
 ## The languages the Settings offer (T-307): the system's own, or one of the interface's.
 const LANGUAGE_SYSTEM := "system"
-const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs"]
+const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs", "de"]
+## The languages whose translation is not complete (T-356): a text that is missing shows in English.
+const UNFINISHED_LANGUAGES: Array[String] = ["de"]
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"
