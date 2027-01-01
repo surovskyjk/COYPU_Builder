@@ -506,6 +506,29 @@ func test_the_map_closes_only_when_it_is_left() -> void:
 	(made[0] as UiShell).close_dialogs()
 
 
+## T-384: kept open in a cab that has no room for it, the map opens over a tool only until the pointer leaves it. Folded, its button keeps the keyboard's
+## focus when the view is laid out again.
+func test_a_map_in_the_way_of_the_desk_goes_back_to_its_button() -> void:
+	var made: Array = await _card_in_shell(Vector2i(1280, 800), &"engineering")
+	var card: NavigationCard = made[2]
+	card.pin_menu().id_pressed.emit(NavigationCard.Pin.HERE)
+	card.set_in_cab(true, Vector2(300.0, 300.0))
+	assert_bool(card.is_closed()).is_true()
+	card.set_aside(true)
+	card._open.grab_focus()
+	(made[0] as UiShell).place_corner_card()
+	assert_bool(card._open.has_focus()).is_true()
+	card.open()
+	assert_bool(card.is_open()).is_true()
+	card._clicked = true  # by the mouse, which does not hold it open
+	card.watch(false, 0.5)
+	assert_bool(card.is_open()).is_false()
+	assert_bool(card.is_aside()).is_true()
+	card.set_aside(false)
+	assert_bool(card.is_closed()).is_true()
+	(made[0] as UiShell).close_dialogs()
+
+
 ## T-348: pinned, the map stays open in the corner, or under the Inspector, or under the Layers, and the choice is kept.
 func test_the_map_is_pinned() -> void:
 	for preset: StringName in [&"engineering", &"sandbox"]:

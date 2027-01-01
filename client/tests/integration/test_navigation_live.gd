@@ -99,6 +99,13 @@ func _click(at: Vector2) -> void:
 		get_viewport().push_input(event)
 
 
+## Opens the small map as the keyboard does, by reaching it.
+func _open_by_keys() -> void:
+	_wiring().card()._clicked = false
+	_wiring().card()._closed.grab_focus()
+	assert_bool(await _until(func() -> bool: return _wiring().card().is_open())).append_failure_message("the small map did not open").is_true()
+
+
 func test_a_click_on_the_map_takes_the_view_there() -> void:
 	if not await _scene():
 		return
@@ -109,7 +116,7 @@ func test_a_click_on_the_map_takes_the_view_there() -> void:
 	cameras.set_mode(CameraManager.Mode.CAB)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_wiring().card().open()  # in the cab of this window the card folds, so that the desk stays free
+	await _open_by_keys()  # in the cab of this window the card is small, so that the desk stays free
 	map.set_width_m(3000.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -163,8 +170,7 @@ func test_what_a_frame_of_the_map_costs() -> void:
 	var card := _wiring().card()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	card.open()
-	assert_bool(card.is_open()).is_true()
+	await _open_by_keys()
 	var samples: Array[float] = []
 	for index in FRAMES:
 		playback.seek(playback.duration() * 0.4 + index / 60.0)

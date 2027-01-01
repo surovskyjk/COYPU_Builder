@@ -197,6 +197,7 @@ func fit_in(room: Vector2) -> Vector2:
 		if not (_expanded or _kept):
 			_rest_size = size_now
 		if not is_aside():
+			_open.visible = false
 			return size_now
 	else:
 		_rest_size = Vector2.ZERO
@@ -207,12 +208,12 @@ func fit_in(room: Vector2) -> Vector2:
 	return get_combined_minimum_size() if room.x >= 60.0 and room.y >= 60.0 else Vector2.ZERO
 
 
-## The card open with a map of `form` pixels, or the small map.
+## The card open with a map of `form` pixels, or the small map. The button stays as it is, because one that is hidden loses the keyboard's focus; it is
+## smaller than both and does not change the size.
 func _lay(opens: bool, form: Vector2) -> void:
 	if not is_in_panel():
 		_whole.visible = opens
 	_closed.visible = not opens
-	_open.visible = false
 	_pad(1)  # the card's border stays free
 	if opens:
 		(_map.get_parent() as Control).custom_minimum_size = form
@@ -533,7 +534,7 @@ func _notification(what: int) -> void:
 func open() -> void:
 	if is_aside():
 		_kept = true
-		_expand(_navigation.pin() != Pin.HERE)  # one that stays open in the corner stays so over the tool as well
+		_expand(_navigation.pin() != Pin.HERE or _in_the_way)  # one that stays open in the corner stays so over the tool as well
 	elif _navigation.is_shown():
 		_open_menu(_open)
 	else:
