@@ -26,6 +26,7 @@ Jakub ran the tests on Windows 11 on 2027-01-01 and reported faults that are on 
 - C: `client/project.godot`, `client/tests/unit/test_import_threads.gd` (new)
 - D: `backend/packages/server/src/coypu_server/full_speed.py` (new), `backend/packages/cli/src/coypu_cli/__main__.py`, `backend/tests/test_full_speed.py`
   (new), `client/tests/integration/test_systems_live.gd`
+- `.github/workflows/ci.yml`, asked for by Jakub on 2027-01-01: a new commit on a pull request ends the run of the older one
 - Taken over unchanged from pull request 19 (T-344, F596 to F598), because GitHub's run of this branch failed by the first of them: `client/tests/unit/test_layers_basemap.gd`,
   `client/tests/integration/test_terrain_field.gd`, `backend/tests/test_items_assemblies.py`
 
