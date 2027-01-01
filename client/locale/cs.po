@@ -7191,8 +7191,8 @@ msgstr "Šachta"
 msgid "Manhole 1000"
 msgstr "Šachta 1000"
 
-msgid "Manholes and other points"
-msgstr "Šachty a další body"
+msgid "Manholes and other points [m]"
+msgstr "Šachty a další body [m]"
 
 msgid "Manual (F1)"
 msgstr "Příručka (F1)"
@@ -8994,8 +8994,8 @@ msgstr "Trubka 500"
 msgid "Pipes and manholes out of the ground"
 msgstr "Trubky a šachty vystupující z terénu"
 
-msgid "Pipes, drains and ditches"
-msgstr "Trubky, trativody a příkopy"
+msgid "Pipes, drains and ditches [m]"
+msgstr "Trubky, trativody a příkopy [m]"
 
 msgid "Place"
 msgstr "Umístit"
@@ -16244,14 +16244,6 @@ msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
 
-msgctxt "a short head of a table's column"
-msgid "Depth [m]"
-msgstr "Hl. [m]"
-
-msgctxt "a short head of a table's column"
-msgid "Fall [‰]"
-msgstr "‰"
-
 msgctxt "a station range"
 msgid "From"
 msgstr "Od"
@@ -16993,12 +16985,12 @@ msgid "Headset: %s"
 msgstr "Brýle: %s"
 
 msgctxt "the level of the lower end"
-msgid "To [m]"
-msgstr "Do [m]"
+msgid "To"
+msgstr "Do"
 
 msgctxt "the level of the upper end"
-msgid "From [m]"
-msgstr "Od [m]"
+msgid "From"
+msgstr "Od"
 
 msgctxt "the panel's page of a place on the line"
 msgid "Place"

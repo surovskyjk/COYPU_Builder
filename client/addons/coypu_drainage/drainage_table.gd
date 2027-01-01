@@ -2,15 +2,15 @@ class_name DrainageTable
 extends VBoxContainer
 ## The table of the drainage (T-330, contract 8): the links with their inverts, length, fall and part, the nodes with their top, invert and
 ## depth, and under them what the checks find. The rows stand under a heading of their kind and part, so a narrow dock shows every column
-## whole. A row's choice selects its element, so the Inspector and the 3D view show it. **Copy as a table** puts both lists on the
+## whole; the unit of the levels and the lengths stands over each list. The lists show all their rows, so only the panel scrolls. A row's choice selects its element, so the Inspector and the 3D view show it. **Copy as a table** puts both lists on the
 ## clipboard, with the kind and the part in each row. Every value is the backend's; one it does not know shows as a dash.
 
 signal chosen(id: String)
 
-## The least widths, which a head that takes more widens: together they fit the dock of a window 1280 wide, with a scroll bar beside them.
-const LINK_W: Array[int] = [50, 64, 64, 48, 58]
-const NODE_W: Array[int] = [50, 64, 64, 50]
-const TREE_H := 150.0
+## The least widths, which a head that takes more widens: together they fit the 278 px that the dock has in a window 1280 wide while a run
+## is on the timeline.
+const LINK_W: Array[int] = [48, 64, 64, 46, 54]
+const NODE_W: Array[int] = [48, 64, 64, 54]
 
 var _links := Tree.new()
 var _nodes := Tree.new()
@@ -23,6 +23,7 @@ var _copy_seam := Callable()
 var _items := {}
 var _listed := {}
 var _selecting := false
+var _marked := ""  # the element whose row was brought into view last
 
 
 func _init() -> void:
@@ -30,8 +31,8 @@ func _init() -> void:
 	add_theme_constant_override(&"separation", 6)
 	_empty.text = tr("No drainage yet. Draw it with Draw…, or take the ditches of a corridor with From the sections, on the Model tab.")
 	add_child(_empty)
-	_links_title.text = tr("Pipes, drains and ditches")
-	_nodes_title.text = tr("Manholes and other points")
+	_links_title.text = tr("Pipes, drains and ditches [m]")
+	_nodes_title.text = tr("Manholes and other points [m]")
 	for part: Array in [[_links_title, _links, link_titles(), LINK_W, "Links", link_heads()], [_nodes_title, _nodes, node_titles(), NODE_W, "Nodes", node_heads()]]:
 		var tree := part[1] as Tree
 		tree.name = part[4]
@@ -53,8 +54,7 @@ func _set_up(tree: Tree, heads: PackedStringArray, titles: PackedStringArray, wi
 	tree.hide_root = true
 	tree.hide_folding = true
 	tree.column_titles_visible = true
-	tree.custom_minimum_size.y = TREE_H
-	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.scroll_vertical_enabled = false
 	tree.select_mode = Tree.SELECT_ROW
 	tree.add_theme_constant_override(&"item_margin", 0)
 	for column in heads.size():
@@ -75,11 +75,8 @@ static func link_titles() -> PackedStringArray:
 
 ## The heads of the links' columns, short enough for a narrow dock; the kind and the part stand in the headings of the rows.
 static func link_heads() -> PackedStringArray:
-	var heads := link_titles().slice(0, LINK_W.size())
-	heads[1] = String(TranslationServer.translate("From [m]", "the level of the upper end"))
-	heads[2] = String(TranslationServer.translate("To [m]", "the level of the lower end"))
-	heads[3] = String(TranslationServer.translate("Fall [‰]", "a short head of a table's column"))
-	return heads
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("From", "the level of the upper end"),
+		TranslationServer.translate("To", "the level of the lower end"), "‰", TranslationServer.translate("Length")])
 
 
 static func node_titles() -> PackedStringArray:
@@ -92,9 +89,8 @@ static func _number(value: Variant, decimals: int) -> String:
 
 
 static func node_heads() -> PackedStringArray:
-	var heads := node_titles().slice(0, NODE_W.size())
-	heads[3] = String(TranslationServer.translate("Depth [m]", "a short head of a table's column"))
-	return heads
+	return PackedStringArray([TranslationServer.translate("Name"), TranslationServer.translate("Invert"), TranslationServer.translate("Top"),
+		TranslationServer.translate("Depth")])
 
 
 static func link_cells(row: Dictionary, parts: Array) -> PackedStringArray:
@@ -239,8 +235,27 @@ func select(id: String) -> void:
 	if _items.has(id):
 		var item := _items[id] as TreeItem
 		item.select(0)
-		item.get_tree().scroll_to_item(item)
+		if id != _marked and is_inside_tree():
+			get_tree().process_frame.connect(_reveal.bind(id), CONNECT_ONE_SHOT)
+	_marked = id
 	_selecting = false
+
+
+## Scrolls the panel the table stands in until the row of `id` is in sight.
+func _reveal(id: String) -> void:
+	var scroll: Node = get_parent()
+	while scroll != null and not scroll is ScrollContainer:
+		scroll = scroll.get_parent()
+	if scroll == null or not _items.has(id) or not is_visible_in_tree():
+		return
+	var panel := scroll as ScrollContainer
+	var tree := (_items[id] as TreeItem).get_tree()
+	var row := tree.get_item_area_rect(_items[id] as TreeItem)
+	var top := tree.global_position.y + row.position.y - panel.global_position.y
+	if top < 0.0:
+		panel.scroll_vertical += int(floorf(top))
+	elif top + row.size.y > panel.size.y:
+		panel.scroll_vertical += int(ceilf(top + row.size.y - panel.size.y))
 
 
 func _on_selected(tree: Tree) -> void:
