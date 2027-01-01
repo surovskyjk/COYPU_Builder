@@ -90,7 +90,6 @@ What was measured for C and D, and what Jakub should run on Windows.
     additions. The waits for a thread and for the event loop stayed small.
   - With the throttling of speed and timers switched off and a 1 ms timer asked for, it reached 38.0 and 41.5, in turn with slow runs. With the
     timer alone it stayed at 17.0 and 16.5.
-  - What is built asks for the speed alone, because the work itself was slow and not the waits. That exact call is not measured on the laptop
-    yet, nor is the app with its window in front. If 4 runs do not all reach the limit, the timer is the next thing to add.
-  - One run without help was fast as well (41.0), so 2 fast runs are strong evidence and no proof.
+  - What is built asks for the speed alone, because the work itself was slow and not the waits. On the laptop it reached the limit in 7 of 7
+    runs (35.0 to 48.5 updates a second), 3 of them in turn with master, which gave 19.5 to 20.0. The app with its window in front was not measured.
   - The packets are not held back: both ends of the connection switch Nagle's algorithm off.
