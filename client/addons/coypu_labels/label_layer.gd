@@ -628,7 +628,8 @@ func _move_slots(delta: float) -> void:
 		else:
 			slot.alpha -= delta / FADE_S
 			_fading = true
-		if slot.alpha <= 0.0 and not slot.wanted or not seen and slot.index >= 0 or seen and not _looks_out(_at_rect, leader_of(_at_foot, _at_rect)):
+		if slot.alpha <= 0.0 and not slot.wanted or not seen and slot.index >= 0 \
+				or seen and not _before.is_empty() and not _looks_out(_at_rect, leader_of(_at_foot, _at_rect)):
 			gone.append(key)
 			continue
 		var pale := 1.0
