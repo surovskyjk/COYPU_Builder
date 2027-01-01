@@ -2145,9 +2145,9 @@ func _read_library_docks(raw: Dictionary) -> void:
 
 
 ## T-295: `run_plans` takes a run each way on the two designs `tracks`, which stop at a platform between the stations `stop_from` and
-## `stop_to`, and pictures the plan made of them from `view_distance_m` at `pitch` and `yaw` (radians).
+## `stop_to`, and pictures the plan made of them from `view_distance_m` at `pitch` and `yaw` (radians), in the look `preset`.
 func _read_run_plans(raw: Dictionary) -> void:
-	var block := {"tracks": [], "stop_from": 0.0, "stop_to": 0.0, "view_distance_m": 60.0, "pitch": 0.4, "yaw": 0.0}
+	var block := {"tracks": [], "stop_from": 0.0, "stop_to": 0.0, "view_distance_m": 60.0, "pitch": 0.4, "yaw": 0.0, "preset": "engineering"}
 	var keys: Array[String] = []
 	keys.assign(block.keys())
 	_reject_unknown_keys("run_plans", raw, keys)
@@ -2156,6 +2156,7 @@ func _read_run_plans(raw: Dictionary) -> void:
 			var value: Variant = _number("run_plans: %s" % key, raw[key])
 			if value != null:
 				block[key] = value
+	block["preset"] = raw.get("preset", block["preset"])
 	if raw.get("tracks") is Array and (raw["tracks"] as Array).size() == 2:
 		block["tracks"] = raw["tracks"]
 	else:
@@ -2176,9 +2177,9 @@ func _read_section_tables(raw: Dictionary) -> void:
 	section_tables = raw
 
 
-## T-311: `timetable` names a made-up timetable, its line, the note of one trip and the line's stops.
+## T-311: `timetable` names a made-up timetable, its line, the note of one trip, the line's stops and the look (`preset`, optional).
 func _read_timetable(raw: Dictionary) -> void:
-	var keys: Array[String] = ["name", "line", "note", "stops"]
+	var keys: Array[String] = ["name", "line", "note", "stops", "preset"]
 	_reject_unknown_keys("timetable", raw, keys)
 	for key: String in ["name", "line", "note"]:
 		if not raw.get(key) is String:

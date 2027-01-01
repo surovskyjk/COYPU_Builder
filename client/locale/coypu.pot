@@ -110,7 +110,7 @@ msgid_plural "%d rules ran again."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_profile/profile_panel.gd:1300 client/addons/coypu_quantities/compare_view.gd:177 client/addons/coypu_quantities/quantities_panel.gd:623 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:334 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:337 client/addons/coypu_shell/ui/top_bar/ribbon.gd:878 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1221 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1233 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1293 client/addons/coypu_shell/ui/top_bar/ribbon_menu.gd:150 client/addons/coypu_trains/plan_diagram_view.gd:222 client/addons/coypu_xr/xr_ribbon_group.gd:93 client/addons/coypu_xr/xr_ribbon_group.gd:94 client/addons/coypu_xr/xr_ribbon_group.gd:95
+#: client/addons/coypu_profile/profile_panel.gd:1300 client/addons/coypu_quantities/compare_view.gd:177 client/addons/coypu_quantities/quantities_panel.gd:623 client/addons/coypu_shell/ui/references/references_panel.gd:308 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:334 client/addons/coypu_shell/ui/timeline_bar/timeline_bar.gd:337 client/addons/coypu_shell/ui/top_bar/ribbon.gd:878 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1221 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1233 client/addons/coypu_shell/ui/top_bar/ribbon.gd:1293 client/addons/coypu_shell/ui/top_bar/ribbon_menu.gd:150 client/addons/coypu_trains/plan_diagram_view.gd:236 client/addons/coypu_xr/xr_ribbon_group.gd:93 client/addons/coypu_xr/xr_ribbon_group.gd:94 client/addons/coypu_xr/xr_ribbon_group.gd:95
 msgid "%s\n%s"
 msgstr ""
 
@@ -128,14 +128,6 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/dialogs/import_dialog.gd:1804
 msgid "%s  %s s"
-msgstr ""
-
-#: client/addons/coypu_trains/plan_text.gd:35
-msgid "%s  meet on one track"
-msgstr ""
-
-#: client/addons/coypu_trains/plan_text.gd:36
-msgid "%s  only %s s apart"
 msgstr ""
 
 #: client/addons/coypu_quantities/quantities_panel.gd:823 client/addons/coypu_sheets/sheets_page.gd:595 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3099 client/addons/coypu_shell/ui/dialogs/settings_dialog.gd:750 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:420 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:427 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:501 client/addons/coypu_shell/ui/layers_panel/layers_panel.gd:508
@@ -286,7 +278,7 @@ msgstr ""
 msgid "%s and %s"
 msgstr ""
 
-#: client/addons/coypu_trains/plan_text.gd:45
+#: client/addons/coypu_trains/plan_text.gd:47
 msgid "%s and %s meet at %s, where there is no second track."
 msgstr ""
 
@@ -742,9 +734,9 @@ msgid_plural "%s pictures were not PNG files of at most 15 MiB and were left out
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:156
-msgid "%s place to look at:"
-msgid_plural "%s places to look at:"
+#: client/addons/coypu_trains/run_plans_panel.gd:286
+msgid "%s place to look at"
+msgid_plural "%s places to look at"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -818,7 +810,7 @@ msgid_plural "%s runs computed, from the results kept in this session."
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/plan_text.gd:46
+#: client/addons/coypu_trains/plan_text.gd:48
 msgid "%s runs %s s behind %s at %s."
 msgstr ""
 
@@ -832,7 +824,7 @@ msgid_plural "%s sections"
 msgstr[0] ""
 msgstr[1] ""
 
-#: client/addons/coypu_trains/run_plans_editor.gd:186
+#: client/addons/coypu_trains/run_plans_editor.gd:189
 msgid "%s service of the plan has no run now and is left out."
 msgid_plural "%s services of the plan have no run now and are left out."
 msgstr[0] ""
@@ -1188,7 +1180,7 @@ msgstr ""
 msgid "%s, step %s of %s"
 msgstr ""
 
-#: client/addons/coypu_trains/plan_text.gd:28
+#: client/addons/coypu_trains/plan_text.gd:26
 msgid "%s, train %s"
 msgstr ""
 
@@ -1718,11 +1710,11 @@ msgstr ""
 msgid "A picture of {width} × {height} pixels is too large for this graphics card. Choose a smaller size or no supersampling."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:118
+#: client/addons/coypu_trains/run_plans_panel.gd:217
 msgid "A plan runs several trains at once. Import or compute a run first."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:117
+#: client/addons/coypu_trains/run_plans_panel.gd:216
 msgid "A plan runs several trains at once. Make one from the project's runs."
 msgstr ""
 
@@ -2864,7 +2856,7 @@ msgstr ""
 msgid "Ballast: without sleepers"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:2237
+#: client/addons/coypu_profile/profile_panel.gd:2215
 msgid "Bands ▾"
 msgstr ""
 
@@ -3858,11 +3850,11 @@ msgstr ""
 msgid "Choose a model to import"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:111
+#: client/addons/coypu_trains/run_plans_panel.gd:209
 msgid "Choose a plan"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:120
+#: client/addons/coypu_trains/run_plans_panel.gd:219
 msgid "Choose a plan to see its trains here."
 msgstr ""
 
@@ -5144,7 +5136,7 @@ msgstr ""
 msgid "Deflection %s°"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_inspector_section.gd:177 client/addons/coypu_cross_section/section_regions_panel.gd:1041 client/addons/coypu_drainage/drainage_inspector_section.gd:302 client/addons/coypu_junctions/junction_radial_items.gd:19 client/addons/coypu_library/library_radial_items.gd:66 client/addons/coypu_output/camera_path_editor.gd:463 client/addons/coypu_quantities/wbs_editor.gd:646 client/addons/coypu_review/review_panel.gd:654 client/addons/coypu_sheets/sheets_page.gd:915 client/addons/coypu_sheets/sheets_page.gd:916 client/addons/coypu_sheets/sheets_page.gd:981 client/addons/coypu_shell/ui/dialogs/recovery_offer.gd:60 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:129 client/addons/coypu_structures/structure_radial_items.gd:21 client/addons/coypu_trains/run_plans_panel.gd:66 client/addons/coypu_trains/timetable/timetable_panel.gd:410 client/addons/coypu_trains/timetable/timetable_panel.gd:424 client/addons/coypu_trains/timetable/timetable_panel.gd:490
+#: client/addons/coypu_cables/cable_inspector_section.gd:177 client/addons/coypu_cross_section/section_regions_panel.gd:1041 client/addons/coypu_drainage/drainage_inspector_section.gd:302 client/addons/coypu_junctions/junction_radial_items.gd:19 client/addons/coypu_library/library_radial_items.gd:66 client/addons/coypu_output/camera_path_editor.gd:463 client/addons/coypu_quantities/wbs_editor.gd:646 client/addons/coypu_review/review_panel.gd:654 client/addons/coypu_sheets/sheets_page.gd:915 client/addons/coypu_sheets/sheets_page.gd:916 client/addons/coypu_sheets/sheets_page.gd:981 client/addons/coypu_shell/ui/dialogs/recovery_offer.gd:60 client/addons/coypu_shell/ui/variants/stages_dialog.gd:95 client/addons/coypu_shell/ui/variants/variants_dialog.gd:126 client/addons/coypu_structures/structure_inspector_section.gd:129 client/addons/coypu_structures/structure_radial_items.gd:21 client/addons/coypu_trains/timetable/timetable_panel.gd:410 client/addons/coypu_trains/timetable/timetable_panel.gd:424 client/addons/coypu_trains/timetable/timetable_panel.gd:490
 msgid "Delete"
 msgstr ""
 
@@ -5206,6 +5198,10 @@ msgstr ""
 
 #: client/addons/coypu_xr/guide/xr_guide_pages.gd:160
 msgid "Delete the markups the tour made (%s)"
+msgstr ""
+
+#: client/addons/coypu_trains/run_plans_panel.gd:179
+msgid "Delete the plan"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/variants/stages_dialog.gd:73
@@ -5536,7 +5532,7 @@ msgstr ""
 msgid "Distance %s, horizontal %s, height %s"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:87
+#: client/addons/coypu_trains/run_plans_panel.gd:171
 msgid "Distance across and time down, as in a printed timetable"
 msgstr ""
 
@@ -6044,7 +6040,7 @@ msgstr ""
 msgid "Edit the whole section file: its components, links and daylight rules."
 msgstr ""
 
-#: client/addons/coypu_library/materials_page.gd:62 client/addons/coypu_systems/rule_inspector_section.gd:82 client/addons/coypu_trains/run_plans_panel.gd:64
+#: client/addons/coypu_library/materials_page.gd:62 client/addons/coypu_systems/rule_inspector_section.gd:82 client/addons/coypu_trains/run_plans_panel.gd:81
 msgid "Edit…"
 msgstr ""
 
@@ -6852,8 +6848,8 @@ msgstr ""
 msgid "Foliage"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:133
-msgid "Follow %s"
+#: client/addons/coypu_trains/run_plans_panel.gd:98
+msgid "Followed train"
 msgstr ""
 
 #: client/addons/coypu_alignment/design_inspector_section.gd:345
@@ -9264,7 +9260,7 @@ msgstr ""
 msgid "Make a plan"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:60
+#: client/addons/coypu_trains/run_plans_panel.gd:62 client/addons/coypu_trains/run_plans_panel.gd:165
 msgid "Make a plan…"
 msgstr ""
 
@@ -9790,6 +9786,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/radial_menu/radial_items.gd:111 client/addons/coypu_shell/ui/top_bar/ribbon.gd:798
 msgid "More"
+msgstr ""
+
+#: client/addons/coypu_trains/run_plans_panel.gd:86
+msgid "More commands of the plan"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:831
@@ -10732,7 +10732,7 @@ msgstr ""
 msgid "Nothing of this data lies inside the clip — widen the clip or choose none"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:155
+#: client/addons/coypu_trains/run_plans_panel.gd:285
 msgid "Nothing to mark: no trains meet on one track, and none follows too closely."
 msgstr ""
 
@@ -13714,7 +13714,7 @@ msgstr ""
 msgid "Server %s, protocol %s"
 msgstr ""
 
-#: client/addons/coypu_trains/plan_text.gd:25
+#: client/addons/coypu_trains/plan_text.gd:31
 msgid "Service %s"
 msgstr ""
 
@@ -13794,7 +13794,7 @@ msgstr ""
 msgid "Several trains"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:61
+#: client/addons/coypu_trains/run_plans_panel.gd:63
 msgid "Several trains from the project's runs"
 msgstr ""
 
@@ -13914,6 +13914,10 @@ msgstr ""
 msgid "Show again"
 msgstr ""
 
+#: client/addons/coypu_trains/run_plans_panel.gd:309
+msgid "Show all (%s)"
+msgstr ""
+
 #: client/addons/coypu_trains/timetable/dialogs/show_trains_dialog.gd:20
 msgid "Show as trains"
 msgstr ""
@@ -13928,6 +13932,10 @@ msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1494
 msgid "Show editing overlays"
+msgstr ""
+
+#: client/addons/coypu_trains/run_plans_panel.gd:309
+msgid "Show fewer"
 msgstr ""
 
 #: client/addons/coypu_shell/ui/top_bar/ribbon.gd:1496
@@ -15270,7 +15278,7 @@ msgstr ""
 msgid "The ballast under the sleeper at {at} is thinner than the minimum"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:2240
+#: client/addons/coypu_profile/profile_panel.gd:2218
 msgid "The bands shown under the profile"
 msgstr ""
 
@@ -16848,7 +16856,7 @@ msgstr ""
 msgid "The places where a road of the project crosses a track. Choosing one names its tracks and its road."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_editor.gd:179
+#: client/addons/coypu_trains/run_plans_editor.gd:182
 msgid "The plan has no run to play. Compute its runs, then choose it again."
 msgstr ""
 
@@ -16856,7 +16864,7 @@ msgstr ""
 msgid "The plan met no issue."
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:54
+#: client/addons/coypu_trains/run_plans_panel.gd:79
 msgid "The plan to play"
 msgstr ""
 
@@ -17636,7 +17644,7 @@ msgstr ""
 msgid "The track the breakpoints split into station ranges"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:70
+#: client/addons/coypu_trains/run_plans_panel.gd:173
 msgid "The track the diagram shows"
 msgstr ""
 
@@ -18302,6 +18310,10 @@ msgstr ""
 msgid "Time"
 msgstr ""
 
+#: client/addons/coypu_trains/run_plans_panel.gd:129
+msgid "Time [min:s]"
+msgstr ""
+
 #: client/addons/coypu_trains/plan_dialog.gd:61
 msgid "Time between departures [s]"
 msgstr ""
@@ -18726,7 +18738,7 @@ msgstr ""
 msgid "Turn on the spot"
 msgstr ""
 
-#: client/addons/coypu_trains/run_plans_panel.gd:86
+#: client/addons/coypu_trains/run_plans_panel.gd:169
 msgid "Turn the axes"
 msgstr ""
 
@@ -20104,7 +20116,7 @@ msgstr ""
 msgid "along the track or road"
 msgstr ""
 
-#: client/addons/coypu_checks/checks_session.gd:201 client/addons/coypu_shell/ui/dialogs/export_issues.gd:182
+#: client/addons/coypu_checks/checks_session.gd:201 client/addons/coypu_shell/ui/dialogs/export_issues.gd:182 client/addons/coypu_trains/run_plans_panel.gd:268
 msgid "and %s more"
 msgid_plural "and %s more"
 msgstr[0] ""
@@ -20464,6 +20476,10 @@ msgstr ""
 msgid "main line"
 msgstr ""
 
+#: client/addons/coypu_trains/plan_text.gd:37
+msgid "meet on one track"
+msgstr ""
+
 #: client/addons/coypu_shell/ui/dialogs/new_project_dialog.gd:458
 msgid "metres"
 msgstr ""
@@ -20496,11 +20512,11 @@ msgstr ""
 msgid "no files"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:2012
+#: client/addons/coypu_profile/profile_panel.gd:1990
 msgid "no ground data"
 msgstr ""
 
-#: client/addons/coypu_profile/profile_panel.gd:2012
+#: client/addons/coypu_profile/profile_panel.gd:1990
 msgid "no ground data (e.g. water)"
 msgstr ""
 
@@ -20568,6 +20584,10 @@ msgstr ""
 
 #: client/addons/coypu_systems/rule_inspector_section.gd:407
 msgid "one of its limits"
+msgstr ""
+
+#: client/addons/coypu_trains/plan_text.gd:38
+msgid "only %s s apart"
 msgstr ""
 
 #: client/addons/coypu_cables/cable_table.gd:93

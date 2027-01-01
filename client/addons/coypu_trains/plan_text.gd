@@ -20,20 +20,22 @@ static func run_label(summary: Dictionary) -> String:
 
 ## A train's name: its service's, else "Service 2", and with several trains which one, as in "Local 3".
 static func train_name(service: Dictionary, index: int, repeat: int) -> String:
-	var name := String(service.get("name", ""))
-	if name.is_empty():
-		name = TranslationServer.translate("Service %s") % Fmt.count(index + 1)
+	var name := service_name(service, index)
 	if int(service.get("trains", 1)) < 2:
 		return name
 	return TranslationServer.translate("%s, train %s") % [name, Fmt.count(repeat + 1)]
 
 
-## A mark in the list, short: the time and what it is.
-static func mark_line(mark: Dictionary) -> String:
-	var at := Fmt.duration(float(mark["t"]), true)
+static func service_name(service: Dictionary, index: int) -> String:
+	var name := String(service.get("name", ""))
+	return name if not name.is_empty() else TranslationServer.translate("Service %s") % Fmt.count(index + 1)
+
+
+## What a mark is, without its time: the words beside the time's link.
+static func mark_words(mark: Dictionary) -> String:
 	if String(mark["kind"]) == PlanDiagram.MEET:
-		return TranslationServer.translate("%s  meet on one track") % at
-	return TranslationServer.translate("%s  only %s s apart") % [at, Fmt.number(float(mark["gap_s"]), 0)]
+		return TranslationServer.translate("meet on one track")
+	return TranslationServer.translate("only %s s apart") % Fmt.number(float(mark["gap_s"]), 0)
 
 
 ## The mark's whole sentence.

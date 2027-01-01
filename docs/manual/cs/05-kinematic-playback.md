@@ -237,7 +237,8 @@ zadaném čase a může se opakovat.
 
 1. Vypočtěte nebo importujte jízdy, pro každý směr jednu. Na dvoukolejné trati vypočtěte jízdu opačného
    směru na druhé koleji ([Výpočet jízd](#výpočet-jízd)).
-2. Ve spodním panelu otevřete kartu **Vlaky** a klikněte na **Vytvořit plán…**.
+2. Ve spodním panelu otevřete kartu **Vlaky** a klikněte na **Vytvořit plán…**. Jakmile nějaký plán existuje,
+   najdete příkaz v nabídce **⋯** v řádku karet.
 3. Zvolte **Jízda tam** a **Jízda zpět** (nebo **Žádné**), **Čas mezi odjezdy [s]** a **Vlaky v každém směru** a
    klikněte na **Vytvořit**. Plán se otevře nastavený na svůj začátek.
 4. Tlačítkem **Upravit…** plán změníte: každý řádek je spoj s jízdou, prvním odjezdem, počtem vlaků,
@@ -248,7 +249,7 @@ Plán s mnoha spoji snáze vytvoříte z [jízdního řádu](39-timetables.md), 
 Čas plánu běží od 0 do příjezdu posledního vlaku a ovládací tlačítka fungují stejně jako u jedné jízdy. Kreslí
 se každý vlak, který je právě na cestě, nejvýše 24 najednou; vlak, který ještě neodjel nebo už dojel, je skrytý.
 Kamery, údaje, karta **Podélný profil** (Profile) a jízda ve VR sledují jeden z nich. Jiný vlak začnete sledovat
-kliknutím na něj ve 3D pohledu, na jeho čáru v diagramu nebo výběrem jeho názvu v seznamu vedle diagramu. Jednu
+kliknutím na něj ve 3D pohledu, na jeho čáru v diagramu nebo výběrem v poli **Sledovaný vlak**. Jednu
 jízdu přehrajete znovu tak, že ji zvolíte ve výběru jízdy, který plány uvádí pod nadpisem **Několik vlaků**.
 
 Přejezdy a návěstidla reagují na každý vlak: přejezd se uzavře pro první a otevře se za posledním,
@@ -260,14 +261,16 @@ stupněm a vzorem zastavování. Spoj, jehož jízda už neexistuje, se vynechá
 ### Nákresný jízdní řád
 
 Karta **Vlaky** kreslí plán jako nákresný jízdní řád (grafikon): čas běží zleva doprava, vzdálenost zdola
-nahoru a každý vlak je čára v barvě svého spoje. Strmá čára znamená rychlý vlak, vodorovná stojící. Šedé pásy
-jsou zastávky. Po stisknutí **Otočit osy** je vzdálenost vodorovně a čas běží shora dolů.
+nahoru a každý vlak je čára v barvě svého spoje. Čárkovaně je vlak, který jede proti staničení; názvy spojů
+jsou vlevo. Sledovaný vlak má silnou čáru. Strmá čára znamená rychlý vlak, vodorovná stojící. Šedé pásy
+jsou zastávky. Příkaz **Otočit osy** v nabídce **⋯** dá vzdálenost vodorovně a čas shora dolů, a je tam i
+příkaz **Smazat plán**.
 
 Modrá čára je aktuální čas: tažením nebo kliknutím mimo čáry vlaků se v čase posunete. Jeden diagram ukazuje jednu
-kolej a koleje z ní odvozené; jezdí-li plán po více tratích, zvolte trať nad seznamem vlaků.
+kolej a koleje z ní odvozené; jezdí-li plán po více tratích, zvolte trať v nabídce **⋯**.
 
-Červené kroužky označují místa, která stojí za pozornost, a seznam vedle diagramu je vyjmenuje; kliknutím
-přejdete na jejich čas:
+Výstražné značky označují místa, která stojí za pozornost. Vlevo jsou uvedena první tři a **Zobrazit všechna**
+ukáže i ostatní; kliknutím na čas na něj přejdete:
 
 - dva vlaky, které se **potkají na jedné koleji** tam, kde vedle neleží druhá kolej
   trati. Kolejová rozvětvení se neberou v úvahu, takže krátká výhybna musí být kolejí trati;

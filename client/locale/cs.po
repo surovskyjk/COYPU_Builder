@@ -111,12 +111,6 @@ msgstr "%s   %s"
 msgid "%s  %s s"
 msgstr "%s  %s s"
 
-msgid "%s  meet on one track"
-msgstr "%s  setkání na jedné koleji"
-
-msgid "%s  only %s s apart"
-msgstr "%s  odstup jen %s s"
-
 msgid "%s %%"
 msgstr "%s %%"
 
@@ -651,11 +645,11 @@ msgstr[0] "%s obrázek nebyl soubor PNG do 15 MiB a byl vynechán."
 msgstr[1] "%s obrázky nebyly soubory PNG do 15 MiB a byly vynechány."
 msgstr[2] "%s obrázků nebylo souborem PNG do 15 MiB a bylo vynecháno."
 
-msgid "%s place to look at:"
-msgid_plural "%s places to look at:"
-msgstr[0] "%s místo k prohlédnutí:"
-msgstr[1] "%s místa k prohlédnutí:"
-msgstr[2] "%s míst k prohlédnutí:"
+msgid "%s place to look at"
+msgid_plural "%s places to look at"
+msgstr[0] "%s místo k prohlédnutí"
+msgstr[1] "%s místa k prohlédnutí"
+msgstr[2] "%s míst k prohlédnutí"
 
 msgid "%s point"
 msgid_plural "%s points"
@@ -4077,6 +4071,9 @@ msgstr "Smazat poznámku z průvodce"
 msgid "Delete the markups the tour made (%s)"
 msgstr "Smazat poznámky z průvodce (%s)"
 
+msgid "Delete the plan"
+msgstr "Smazat plán"
+
 msgid "Delete the selected stage. Undo brings it back."
 msgstr "Smaže vybranou etapu. Příkaz Zpět ji vrátí."
 
@@ -5310,8 +5307,8 @@ msgstr "Složka nenastavena"
 msgid "Foliage"
 msgstr "Listí"
 
-msgid "Follow %s"
-msgstr "Sledovat %s"
+msgid "Followed train"
+msgstr "Sledovaný vlak"
 
 msgid "Follows the transition"
 msgstr "Podle přechodnice"
@@ -7520,6 +7517,9 @@ msgstr "Upravený"
 
 msgid "More"
 msgstr "Další"
+
+msgid "More commands of the plan"
+msgstr "Další příkazy plánu"
 
 msgid "More of this command"
 msgstr "Další možnosti příkazu"
@@ -10614,6 +10614,9 @@ msgstr "Nejdřív ukažte list: dvojklikem v seznamu."
 msgid "Show again"
 msgstr "Znovu ukázat"
 
+msgid "Show all (%s)"
+msgstr "Zobrazit všechna (%s)"
+
 msgid "Show as trains"
 msgstr "Zobrazit jako vlaky"
 
@@ -10625,6 +10628,9 @@ msgstr "Ukázat dřívější změny…"
 
 msgid "Show editing overlays"
 msgstr "Zobrazit pomocné kresby úprav"
+
+msgid "Show fewer"
+msgstr "Zobrazit méně"
 
 msgid "Show ground grid"
 msgstr "Zobrazit rastr země"
@@ -13920,6 +13926,9 @@ msgstr "Dřevo"
 msgid "Time"
 msgstr "Čas"
 
+msgid "Time [min:s]"
+msgstr "Čas [min:s]"
+
 msgid "Time between departures [s]"
 msgstr "Čas mezi odjezdy [s]"
 
@@ -15546,6 +15555,9 @@ msgstr "m, v"
 msgid "main line"
 msgstr "hlavní trať"
 
+msgid "meet on one track"
+msgstr "setkání na jedné koleji"
+
 msgid "metres"
 msgstr "metry"
 
@@ -15626,6 +15638,9 @@ msgstr "přechod na %s"
 
 msgid "one of its limits"
 msgstr "jedna z jeho mezí"
+
+msgid "only %s s apart"
+msgstr "odstup jen %s s"
 
 msgid "open end"
 msgstr "volný konec"

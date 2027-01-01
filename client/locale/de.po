@@ -106,12 +106,6 @@ msgstr "%s   %s"
 msgid "%s  %s s"
 msgstr "%s  %s s"
 
-msgid "%s  meet on one track"
-msgstr "%s  begegnen sich auf einem Gleis"
-
-msgid "%s  only %s s apart"
-msgstr "%s  nur %s s Abstand"
-
 msgid "%s %%"
 msgstr "%s %%"
 
@@ -592,10 +586,10 @@ msgid_plural "%s pictures were not PNG files of at most 15 MiB and were left out
 msgstr[0] "%s Bild war keine PNG-Datei bis 15 MiB und wurde ausgelassen."
 msgstr[1] "%s Bilder waren keine PNG-Dateien bis 15 MiB und wurden ausgelassen."
 
-msgid "%s place to look at:"
-msgid_plural "%s places to look at:"
-msgstr[0] "%s Stelle zum Ansehen:"
-msgstr[1] "%s Stellen zum Ansehen:"
+msgid "%s place to look at"
+msgid_plural "%s places to look at"
+msgstr[0] "%s Stelle zum Ansehen"
+msgstr[1] "%s Stellen zum Ansehen"
 
 msgid "%s point"
 msgid_plural "%s points"
@@ -3979,6 +3973,9 @@ msgstr "Die Anmerkung aus der Führung löschen"
 msgid "Delete the markups the tour made (%s)"
 msgstr "Die Anmerkungen aus der Führung löschen (%s)"
 
+msgid "Delete the plan"
+msgstr "Plan löschen"
+
 msgid "Delete the selected stage. Undo brings it back."
 msgstr "Die gewählte Bauphase löschen. Rückgängig holt sie zurück."
 
@@ -5215,8 +5212,8 @@ msgstr "Kein Ordner"
 msgid "Foliage"
 msgstr "Laub"
 
-msgid "Follow %s"
-msgstr "%s folgen"
+msgid "Followed train"
+msgstr "Verfolgter Zug"
 
 msgid "Follows the transition"
 msgstr "Folgt dem Übergangsbogen"
@@ -7423,6 +7420,9 @@ msgstr "Geändert"
 
 msgid "More"
 msgstr "Mehr"
+
+msgid "More commands of the plan"
+msgstr "Weitere Befehle des Plans"
 
 msgid "More of this command"
 msgstr "Mehr zu diesem Befehl"
@@ -10528,6 +10528,9 @@ msgstr "Zeigen Sie zuerst ein Blatt: Doppelklicken Sie es in der Liste."
 msgid "Show again"
 msgstr "Wieder zeigen"
 
+msgid "Show all (%s)"
+msgstr "Alle anzeigen (%s)"
+
 msgid "Show as trains"
 msgstr "Als Züge zeigen"
 
@@ -10539,6 +10542,9 @@ msgstr "Frühere Änderungen zeigen…"
 
 msgid "Show editing overlays"
 msgstr "Bearbeitungshilfen zeigen"
+
+msgid "Show fewer"
+msgstr "Weniger anzeigen"
 
 msgid "Show ground grid"
 msgstr "Bodenraster zeigen"
@@ -13834,6 +13840,9 @@ msgstr "Holz"
 msgid "Time"
 msgstr "Zeit"
 
+msgid "Time [min:s]"
+msgstr "Zeit [min:s]"
+
 msgid "Time between departures [s]"
 msgstr "Zeit zwischen Abfahrten [s]"
 
@@ -15462,6 +15471,9 @@ msgstr "m, bei"
 msgid "main line"
 msgstr "Hauptbahn"
 
+msgid "meet on one track"
+msgstr "Begegnung auf einem Gleis"
+
 msgid "metres"
 msgstr "Meter"
 
@@ -15541,6 +15553,9 @@ msgstr "auf dem Weg zum %s"
 
 msgid "one of its limits"
 msgstr "einer seiner Grenzwerte"
+
+msgid "only %s s apart"
+msgstr "Abstand nur %s s"
 
 msgid "open end"
 msgstr "offenes Ende"

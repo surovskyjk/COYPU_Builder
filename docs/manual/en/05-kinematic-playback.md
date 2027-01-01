@@ -240,7 +240,8 @@ at a time you give and may repeat.
 
 1. Compute or import the runs, one for each direction. On a double track, compute the reverse run on the
    second track ([Computing runs](#computing-runs)).
-2. Open the **Trains** tab in the bottom panel and click **Make a plan…**.
+2. Open the **Trains** tab in the bottom panel and click **Make a plan…**. Once there is a plan, the command is
+   in the menu **⋯** in the row of the tabs.
 3. Choose the **Forward run** and the **Reverse run** (or **None**), the **Time between departures** and the
    number of **Trains each way**, and click **Make**. The plan opens at its start.
 4. Click **Edit…** to change it: each row is a service with its run, its first departure, its number of
@@ -251,7 +252,7 @@ A plan of many trips is easier to make from a [timetable](39-timetables.md), whe
 The clock of a plan runs from 0 to the arrival of its last train, and the transport buttons work as with one
 run. Every train that is under way is drawn, at most 24 at a time; one that has not departed or has arrived
 is hidden. The cameras, the readout, the Profile tab and the VR ride follow one of them. Click another train
-in the 3D view, its line in the diagram, or its name in the list beside it to follow that one. To play a
+in the 3D view or its line in the diagram, or choose it under **Followed train**, to follow that one. To play a
 single run again, choose it in the run picker, which lists the plans under **Several trains**.
 
 Level crossings and signals react to every train: a crossing closes for the first and opens after the last,
@@ -263,13 +264,16 @@ direction, tier and pattern. A service whose run is gone is left out, and the st
 ### The time-distance diagram
 
 The **Trains** tab draws the plan as a timetable planner does: time goes across, distance goes up, and each
-train is a line in its service's colour. A steep line is a fast train and a level one stands. The grey bands
-are the stops. **Turn the axes** puts the distance across and the time down.
+train is a line in its service's colour. A dashed line is a train that runs against the stationing; the left
+side names the services. The train you follow has the wide line. A steep line is a fast train and a level one
+stands. The grey bands are the stops. **Turn the axes** in the menu **⋯** puts the distance across and the
+time down, and **Delete the plan** is there too.
 
 The blue line is the clock: drag it, or click beside the lines, to move in time. One diagram shows one track
-and the tracks derived from it; when the plan runs on several lines, choose the line above the diagram.
+and the tracks derived from it; when the plan runs on several lines, choose the line in the menu **⋯**.
 
-Red rings mark what to look at, and the list beside the diagram names them; click one to go to its time:
+Warning signs mark what to look at. The left side lists the first three and **Show all** lists the rest; click
+a time to go there:
 
 - two trains that **meet on one track**, where no second track of the line lies beside it. Junctions are not
   taken into account, so a short passing loop has to be a track of the line;

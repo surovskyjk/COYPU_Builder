@@ -1,7 +1,8 @@
 class_name RunPlansPanel
 extends HBoxContainer
-## The Trains tab of the bottom slot (T-295): the time-distance diagram, and beside it the plan with its commands, the train that is
-## followed and what the diagram marks. Without a plan it says how to make one.
+## The Trains tab of the bottom slot (T-295), arranged as the COYPU manual has it since T-360: on the left the followed train, how the
+## lines are drawn, the places to look at and the time, and beside them the time-distance diagram. The plan and its commands stand in the
+## row of the tabs ([method tab_head]). Without a plan a note says how to make one.
 
 signal make_requested()
 signal edit_requested()
@@ -10,92 +11,189 @@ signal play_requested(plan_id: String)
 signal train_chosen(index: int)
 signal scrubbed(seconds: float)
 
-const SIDE_PX := 214.0
+enum Command { MAKE, TURN, DELETE, TRACK }
+
+const COLUMN_WIDTH_PX := 172.0
+const LINE_PX := 18.0
+## The places and the services that are shown before somebody asks for all.
+const MARKS_SHOWN := 3
+const SERVICES_SHOWN := 4
 
 var _view := PlanDiagramView.new()
+var _head := HBoxContainer.new()
 var _plan := PlanDialog._option()
-var _diagram := PlanDialog._option()
-var _train := PlanDialog._option()
-var _make := Button.new()
 var _edit := Button.new()
-var _delete := Button.new()
-var _turn := Button.new()
-var _marks := ItemList.new()
+var _more := MenuButton.new()
+var _make := Button.new()
+var _hint := StateNote.new()
+var _column := VBoxContainer.new()
+var _train := PlanDialog._option()
+var _services := HFlowContainer.new()
 var _note := Label.new()
-var _hint := Label.new()
+var _marks := VBoxContainer.new()
+var _all := LinkButton.new()
+var _clock := Label.new()
 
 var _trains: Array[PlanTrain] = []
 var _diagrams: Array[PlanDiagram] = []
+var _diagram := 0
 var _found: Array[Dictionary] = []
 var _headway := 120.0
 var _span := 0.0
+var _all_shown := false
 
 
 func _init() -> void:
 	name = "Trains"
-	add_theme_constant_override(&"separation", 8)
+	add_theme_constant_override(&"separation", 16)
+	_build_head()
+	_build_column()
 	var main := Control.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(main)
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	main.add_child(_view)
-	_hint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hint.theme_type_variation = &"MutedLabel"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main.add_child(_hint)
-	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = SIDE_PX
-	side.add_theme_constant_override(&"separation", 4)
-	add_child(side)
-	_plan.tooltip_text = tr("The plan to play")
-	_plan.item_selected.connect(func(index: int) -> void: play_requested.emit(String(_plan.get_item_metadata(index))))
-	side.add_child(_plan)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", 4)
-	side.add_child(row)
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_child(middle)
+	middle.add_child(_hint)
 	_make.text = tr("Make a plan…")
 	_make.tooltip_text = tr("Several trains from the project's runs")
-	_make.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_make.pressed.connect(func() -> void: make_requested.emit())
-	_edit.text = tr("Edit…")
-	_edit.pressed.connect(func() -> void: edit_requested.emit())
-	_delete.text = tr("Delete")
-	_delete.pressed.connect(func() -> void: delete_requested.emit())
-	for button: Button in [_make, _edit]:
-		row.add_child(button)
-	_diagram.tooltip_text = tr("The track the diagram shows")
-	_diagram.item_selected.connect(func(_index: int) -> void: _show_diagram())
-	side.add_child(_diagram)
-	_train.item_selected.connect(func(index: int) -> void: train_chosen.emit(int(_train.get_item_metadata(index))))
-	side.add_child(_train)
-	_note.theme_type_variation = &"MutedLabel"
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.custom_minimum_size.x = SIDE_PX
-	side.add_child(_note)
-	_marks.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_marks.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_marks.item_selected.connect(_on_mark_chosen)
-	side.add_child(_marks)
-	var last := HBoxContainer.new()
-	last.add_theme_constant_override(&"separation", 4)
-	side.add_child(last)
-	_turn.text = tr("Turn the axes")
-	_turn.tooltip_text = tr("Distance across and time down, as in a printed timetable")
-	_turn.toggle_mode = true
-	_turn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_turn.toggled.connect(func(on: bool) -> void: _view.set_turned(on))
-	last.add_child(_turn)
-	last.add_child(_delete)
+	_hint.custom_minimum_size.x = 420.0
+	_hint.add_action(_make)
 	_view.scrubbed.connect(func(seconds: float) -> void: scrubbed.emit(seconds))
 	_view.train_chosen.connect(func(index: int) -> void: train_chosen.emit(index))
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
 			_view.queue_redraw())
 	show_plans([], "", false)
+
+
+func _build_head() -> void:
+	_head.name = "TrainsControls"
+	_head.add_theme_constant_override(&"separation", 6)
+	add_child(_head)
+	_plan.tooltip_text = tr("The plan to play")
+	_plan.item_selected.connect(func(index: int) -> void: play_requested.emit(String(_plan.get_item_metadata(index))))
+	_edit.text = tr("Edit…")
+	_edit.pressed.connect(func() -> void: edit_requested.emit())
+	_more.text = "⋯"
+	_more.flat = false
+	_more.focus_mode = Control.FOCUS_ALL
+	_more.tooltip_text = tr("More commands of the plan")
+	_more.accessibility_name = _more.tooltip_text
+	_more.about_to_popup.connect(_fill_menu)
+	_more.get_popup().id_pressed.connect(_on_command)
+	for control: Control in [_plan, _edit, _more]:
+		_head.add_child(control)
+
+
+func _build_column() -> void:
+	_column.custom_minimum_size.x = COLUMN_WIDTH_PX
+	_column.add_theme_constant_override(&"separation", 3)
+	add_child(_column)
+	_column.add_child(_heading(tr("Followed train")))
+	_train.item_selected.connect(func(index: int) -> void: train_chosen.emit(int(_train.get_item_metadata(index))))
+	_column.add_child(_train)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_column.add_child(scroll)
+	var found := VBoxContainer.new()
+	found.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	found.add_theme_constant_override(&"separation", 1)
+	scroll.add_child(found)
+	_services.add_theme_constant_override(&"h_separation", 10)
+	_services.add_theme_constant_override(&"v_separation", 0)
+	found.add_child(_services)
+	found.add_child(HSeparator.new())
+	_note.theme_type_variation = &"RowHeading"
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	found.add_child(_note)
+	_marks.add_theme_constant_override(&"separation", 0)
+	found.add_child(_marks)
+	_all.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_all.focus_mode = Control.FOCUS_ALL
+	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_all.pressed.connect(func() -> void:
+		_all_shown = not _all_shown
+		_list_marks())
+	found.add_child(_all)
+	_column.add_child(HSeparator.new())
+	var row := _row()
+	_column.add_child(row)
+	var title := _heading(tr("Time [min:s]"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	_clock.theme_type_variation = &"RowValue"
+	row.add_child(_clock)
+
+
+static func _row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = LINE_PX
+	row.add_theme_constant_override(&"separation", 5)
+	return row
+
+
+static func _word(text: String, type: StringName) -> Label:
+	var label := Label.new()
+	label.theme_type_variation = type
+	label.text = text
+	return label
+
+
+static func _heading(text: String) -> Label:
+	var label := _word(text, &"RowHeading")
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return label
+
+
+## The controls the shell puts in the row of the tabs while this tab is open.
+func tab_head() -> Control:
+	return _head
+
+
+func _fill_menu() -> void:
+	var menu := _more.get_popup()
+	menu.clear()
+	menu.add_item(tr("Make a plan…"), Command.MAKE)
+	menu.set_item_disabled(-1, _make.disabled)
+	if _trains.is_empty():
+		return
+	menu.add_check_item(tr("Turn the axes"), Command.TURN)
+	menu.set_item_checked(-1, _view.is_turned())
+	menu.set_item_tooltip(-1, tr("Distance across and time down, as in a printed timetable"))
+	if _diagrams.size() > 1:
+		menu.add_separator(tr("The track the diagram shows"))
+		for i in _diagrams.size():
+			menu.add_radio_check_item(_diagrams[i].name, Command.TRACK + i)
+			menu.set_item_auto_translate_mode(-1, Node.AUTO_TRANSLATE_MODE_DISABLED)
+			menu.set_item_checked(-1, i == _diagram)
+	menu.add_separator()
+	menu.add_item(tr("Delete the plan"), Command.DELETE)
+
+
+func _on_command(id: int) -> void:
+	match id:
+		Command.MAKE:
+			make_requested.emit()
+		Command.TURN:
+			set_turned(not _view.is_turned())
+		Command.DELETE:
+			delete_requested.emit()
+		_:
+			_diagram = id - Command.TRACK
+			_show_diagram()
+
+
+func set_turned(on: bool) -> void:
+	_view.set_turned(on)
 
 
 ## Lists the plans, `{id, name}` each, `shown` the one that plays. `can_make` is whether the project has a run to make one from.
@@ -109,10 +207,11 @@ func show_plans(plans: Array[Dictionary], shown: String, can_make: bool) -> void
 	if shown.is_empty() and _plan.item_count > 0:
 		_plan.select(-1)
 		_plan.text = tr("Choose a plan")
-	_plan.visible = _plan.item_count > 0
+	for control: Control in [_plan, _edit, _more]:
+		control.visible = not plans.is_empty()
+	_make.visible = plans.is_empty()
 	_make.disabled = not can_make
 	_edit.disabled = shown.is_empty()
-	_delete.disabled = shown.is_empty()
 	if plans.is_empty():
 		_hint.text = tr("A plan runs several trains at once. Make one from the project's runs.") if can_make \
 			else tr("A plan runs several trains at once. Import or compute a run first.")
@@ -126,36 +225,93 @@ func show_plans(plans: Array[Dictionary], shown: String, can_make: bool) -> void
 func show_trains(trains: Array[PlanTrain], diagrams: Array[PlanDiagram], headway_s: float, span_s: float) -> void:
 	_trains = trains
 	_diagrams = diagrams
+	_diagram = 0
 	_headway = headway_s
 	_span = span_s
+	_all_shown = false
 	_train.clear()
 	for i in trains.size():
-		_train.add_item(tr("Follow %s") % trains[i].name)
+		DataText.add_item(_train, trains[i].name)
 		_train.set_item_metadata(i, i)
-	_train.visible = not trains.is_empty()
-	_diagram.clear()
-	for diagram: PlanDiagram in diagrams:
-		DataText.add_item(_diagram, diagram.name)
-	_diagram.visible = diagrams.size() > 1
-	for control: Control in [_turn, _delete, _marks, _note]:
-		control.visible = not trains.is_empty()
+	_column.visible = not trains.is_empty()
 	_hint.visible = trains.is_empty()
+	_list_services()
 	_show_diagram()
 
 
+## How the line of each service is drawn, with its name.
+func _list_services() -> void:
+	_clear(_services)
+	var seen := {}
+	for train: PlanTrain in _trains:
+		if not seen.has(train.service):
+			seen[train.service] = train
+	var services := seen.keys()
+	services.sort()
+	for index in mini(services.size(), SERVICES_SHOWN):
+		var train: PlanTrain = seen[services[index]]
+		var row := _row()
+		row.tooltip_text = train.service_name
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(_Mark.new(train))
+		var label := _word(train.service_name, &"RowName")
+		label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(label)
+		_services.add_child(row)
+		if row.get_combined_minimum_size().x > COLUMN_WIDTH_PX - 12.0:
+			label.clip_text = true
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.custom_minimum_size.x = COLUMN_WIDTH_PX - 12.0 - _Mark.WIDTH_PX - 5.0
+	if services.size() > SERVICES_SHOWN:
+		var more := services.size() - SERVICES_SHOWN
+		var rest := _word(tr_n("and %s more", "and %s more", more) % Fmt.count(more), &"RowUnit")
+		rest.mouse_filter = Control.MOUSE_FILTER_PASS
+		rest.tooltip_text = "\n".join(services.slice(SERVICES_SHOWN).map(func(index: int) -> String: return (seen[index] as PlanTrain).service_name))
+		_services.add_child(rest)
+
+
 func _show_diagram() -> void:
-	_marks.clear()
 	_found = []
-	var diagram: PlanDiagram = _diagrams[maxi(_diagram.selected, 0)] if not _diagrams.is_empty() else null
+	var diagram: PlanDiagram = _diagrams[_diagram] if _diagram < _diagrams.size() else null
 	if diagram != null:
 		_found = diagram.marks(_trains, _headway)
-	for mark: Dictionary in _found:
-		var item := _marks.add_item(PlanText.mark_line(mark))
-		_marks.set_item_tooltip(item, PlanText.mark_tip(mark, _trains))
-	_note.text = tr("Nothing to mark: no trains meet on one track, and none follows too closely.") if _found.is_empty() \
-		else tr_n("%s place to look at:", "%s places to look at:", _found.size()) % Fmt.count(_found.size())
-	_marks.visible = not _found.is_empty()
+	_list_marks()
 	_view.show_diagram(diagram, _trains, _found, _span)
+
+
+func _list_marks() -> void:
+	_clear(_marks)
+	_note.text = tr("Nothing to mark: no trains meet on one track, and none follows too closely.") if _found.is_empty() \
+		else tr_n("%s place to look at", "%s places to look at", _found.size()) % Fmt.count(_found.size())
+	_note.theme_type_variation = &"RowUnit" if _found.is_empty() else &"RowHeading"
+	for index in _found.size() if _all_shown else mini(_found.size(), MARKS_SHOWN):
+		var mark := _found[index]
+		var row := _row()
+		row.add_child(_Mark.new(null))
+		var at := LinkButton.new()
+		at.text = Fmt.duration(float(mark["t"]), true)
+		at.tooltip_text = PlanText.mark_tip(mark, _trains)
+		at.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+		at.focus_mode = Control.FOCUS_ALL
+		at.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		at.pressed.connect(_on_mark_chosen.bind(index))
+		row.add_child(at)
+		var words := _word(PlanText.mark_words(mark), &"RowName")
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.clip_text = true
+		words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		words.mouse_filter = Control.MOUSE_FILTER_PASS
+		words.tooltip_text = at.tooltip_text
+		row.add_child(words)
+		_marks.add_child(row)
+	_all.visible = _found.size() > MARKS_SHOWN
+	_all.text = tr("Show fewer") if _all_shown else tr("Show all (%s)") % Fmt.count(_found.size())
+
+
+static func _clear(box: Container) -> void:
+	for child in box.get_children():
+		child.free()
 
 
 func _on_mark_chosen(index: int) -> void:
@@ -171,6 +327,7 @@ func set_followed(index: int) -> void:
 
 func set_time(seconds: float) -> void:
 	_view.set_time(seconds)
+	_clock.text = Fmt.duration(seconds, true)
 
 
 func view() -> PlanDiagramView:
@@ -181,13 +338,55 @@ func marks() -> Array[Dictionary]:
 	return _found
 
 
-func turn_button() -> Button:
-	return _turn
-
-
 func make_button() -> Button:
 	return _make
 
 
 func hint_text() -> String:
 	return _hint.text if _hint.visible else ""
+
+
+func edit_button() -> Button:
+	return _edit
+
+
+func more_button() -> MenuButton:
+	return _more
+
+
+func marks_box() -> VBoxContainer:
+	return _marks
+
+
+func all_button() -> LinkButton:
+	return _all
+
+
+func clock_text() -> String:
+	return _clock.text
+
+
+## How the line of a service is drawn, or the sign of a place to look at where there is no train.
+class _Mark:
+	extends Control
+
+	const WIDTH_PX := 18.0
+
+	var _of: PlanTrain
+
+	func _init(of: PlanTrain) -> void:
+		_of = of
+		custom_minimum_size = Vector2(WIDTH_PX if of != null else PlanDiagramView.MARK_PX, PlanDiagramView.MARK_PX)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if _of == null:
+			draw_texture_rect(CoypuLook.sign_of(&"warning"), Rect2(Vector2.ZERO, Vector2.ONE * PlanDiagramView.MARK_PX), false, CoypuLook.of(self, &"warning"))
+			return
+		var y := roundf(size.y * 0.5)
+		var colour := PlanDiagramView.colour_of(self, _of.colour)
+		if PlanDiagramView.is_dashed(_of):
+			draw_multiline(CoypuLook.dashes(PackedVector2Array([Vector2(0.0, y), Vector2(WIDTH_PX, y)]), 6.0, 3.0), colour, 2.0)
+		else:
+			draw_line(Vector2(0.0, y), Vector2(WIDTH_PX, y), colour, 2.0)
