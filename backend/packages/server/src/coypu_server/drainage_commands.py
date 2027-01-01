@@ -33,6 +33,7 @@ from coypu_design.drainage.levels import (
     place_node,
     place_nodes,
     plan_length,
+    surely_within,
 )
 from coypu_design.drainage.network import (
     ABSOLUTE,
@@ -255,16 +256,24 @@ def _on_one_track(a: Node, b: Node) -> bool:
     return bool(a.alignment_id) and a.alignment_id == b.alignment_id
 
 
+def _designs(project: ProjectState, a: Node, b: Node) -> Site:
+    """The designs two nodes stand on."""
+    held = {design: alignment_of(project, design) for design in {a.alignment_id, b.alignment_id} if design}
+    return Site({design: alignment for design, alignment in held.items() if alignment is not None})
+
+
 def _stood(project: ProjectState, a: Node, b: Node) -> tuple[PlacedNode, PlacedNode, Site]:
     """Two nodes in their places, and the designs they stand on."""
-    held = {design: alignment_of(project, design) for design in {a.alignment_id, b.alignment_id} if design}
-    site = Site({design: alignment for design, alignment in held.items() if alignment is not None})
+    site = _designs(project, a, b)
     placed = place_nodes({"a": a, "b": b}, site)
     return placed["a"], placed["b"], site
 
 
 def refuse_long(project: ProjectState, link: Link, a: Node, b: Node) -> None:
-    """A link longer than `MAX_LINK_M` is a slip of its places, and no view could draw it."""
+    """A link longer than `MAX_LINK_M` is a slip of its places, and no view could draw it. Each step of a
+    drag asks, so the link is laid out for it only where it may be that long."""
+    if surely_within(link, a, b, _designs(project, a, b), MAX_LINK_M):
+        return
     length = plan_length(link, *_stood(project, a, b))
     if length is not None and not length <= MAX_LINK_M:
         raise refuse(
