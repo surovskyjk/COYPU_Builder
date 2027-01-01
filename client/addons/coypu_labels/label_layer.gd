@@ -98,6 +98,7 @@ var _taken := {}  # candidate index -> its side
 var _taken_rects: Array[Rect2] = []
 var _taken_leaders: Array[PackedVector2Array] = []  # T-301: a leader keeps clear of the other cards, as the cards do of each other
 var _taken_around: Array[Rect2] = []
+var _taken_room: Array[Rect2] = []  # the card and its leader in one
 var _blocked: Array[Rect2] = []
 var _art: RID
 var _ink := Color.BLACK
@@ -419,9 +420,11 @@ func _scan() -> void:
 		if w <= 0.01 or absf(clip.x) > w * 1.02 or absf(clip.y) > w * 1.02:
 			continue
 		var distance := _flat_distance if _flat_distance > 0.0 else w
+		var part := distance / _reach[i]
+		if part > 1.08 and _selected_key.is_empty():
+			continue
 		var key := _items[i].key
 		var shown := _is_wanted(key)
-		var part := distance / _reach[i]
 		var selected := key == _selected_key
 		if part > (1.08 if shown else 1.0) and not selected:
 			continue
@@ -438,6 +441,7 @@ func _scan() -> void:
 	_taken_rects.clear()
 	_taken_leaders.clear()
 	_taken_around.clear()
+	_taken_room.clear()
 	_blocked = ViewClearance.panels(self)
 	_before = ViewClearance.before_view(self)
 
@@ -469,7 +473,9 @@ func _solve() -> void:
 			if sight != 2 or key == _selected_key:
 				_taken_rects.append(_at_rect)  # a label whose sight line waits keeps its room
 				_taken_leaders.append(leader)
-				_taken_around.append(_around(leader))
+				var around := _around(leader)
+				_taken_around.append(around)
+				_taken_room.append(_at_rect.merge(around))
 			break
 		_cursor += 1
 	if _cursor < _order.size() and _taken.size() < LIMIT:
@@ -503,8 +509,11 @@ func _is_free(rect: Rect2, leader: PackedVector2Array, gap: float) -> bool:
 	if not Rect2(Vector2.ZERO, size).encloses(rect) or not ViewClearance.rect_clear(rect, _blocked):
 		return false
 	var wide := rect.grow(gap)
-	var around := _around(leader)  # most are far away: the exact test is for the few that are not
+	var around := _around(leader)
+	var room := wide.merge(around)
 	for i in _taken_rects.size():
+		if not _taken_room[i].intersects(room):
+			continue  # most are far away: the exact tests are for the few that are not
 		var other := _taken_rects[i]
 		if other.intersects(wide) or other.intersects(around) and crosses(leader, other):
 			return false
