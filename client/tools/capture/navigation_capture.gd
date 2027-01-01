@@ -123,7 +123,7 @@ func _run_vr(block: Dictionary) -> void:
 
 ## The desk while its run is older than the project.
 func _shot_stale() -> void:
-	var summary := DrivenLine.summary_of(_main.playback().run_id())
+	var summary := DrivenLine.summary_of(_main.playback().run_table().run_id())
 	var before: Variant = summary.get("stale", false)
 	summary["stale"] = true
 	await _shot("navigation_cab_stale")
