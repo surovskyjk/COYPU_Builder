@@ -38,13 +38,13 @@ func run(block: Dictionary) -> void:
 	var folder := ProjectSettings.globalize_path("user://capture_exports")
 	DirAccess.make_dir_recursive_absolute(folder)
 
-	_shell.ribbon().button(Ribbon.CMD_IFC_MENU).pressed.emit()
+	_shell.open_ifc_menu()
 	await _driver._frames(6)
 	var menu := _shell.ifc_menu()
-	_driver._record_check(CHECK, "exports_menu", menu.visible and menu.get_item_index(UiShell.IFC_MENU_GLTF) >= 0, {"entries": menu.item_count})
+	_driver._record_check(CHECK, "exports_menu", menu.visible and menu.item_count > 0, {"entries": menu.item_count})
 	await _driver._shot_png("exports_menu", CHECK)
 	menu.hide()
-	menu.id_pressed.emit(UiShell.IFC_MENU_GLTF)
+	_shell.ribbon().command_invoked.emit(Ribbon.CMD_GLTF_EXPORT)
 	await _gltf(design, from, to, float(block["margin_m"]), folder.path_join("model.glb"))
 	await _ifc(folder.path_join("model.ifc"))
 	for file in DirAccess.get_files_at(folder):

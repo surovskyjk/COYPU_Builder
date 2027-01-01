@@ -24,6 +24,8 @@ var arrow_step := 1.0
 ## [Fmt], so a comma separates the decimals in cs. The stored value is never rounded: typing replaces it, and Enter or leaving
 ## the field shows the value again in this form.
 var display_decimals := -1
+## Whether the exact text has the decimal separator of the language, as [Fmt] writes it. Either separator can be typed in any case.
+var in_language := false
 
 const MAX_DIGITS := 17
 const FIXED_LOW := 0.0001
@@ -37,6 +39,7 @@ const WHOLE_LIMIT := 4503599627370496.0
 
 var _value := 0.0
 var _valid := false
+var _owner_text := ""  # the text the owner's value shows
 
 
 func _init() -> void:
@@ -46,16 +49,69 @@ func _init() -> void:
 	gui_input.connect(_on_gui_input)
 
 
+## The language can come after the value: a field made with its panel shows its value again.
+func _notification(what: int) -> void:
+	if in_language and _valid and not has_focus() and what in [NOTIFICATION_TRANSLATION_CHANGED, NOTIFICATION_ENTER_TREE]:
+		text = shown_text(_value)
+
+
 ## Stores `new_value` exactly and shows it. Nothing is emitted: this is the owner's value, not the user's edit.
 func set_value(new_value: float) -> void:
 	_value = new_value
 	_valid = _in_bounds(new_value)
 	text = shown_text(new_value)
+	_owner_text = text
+
+
+## Shows an empty field: the owner has no value for it.
+func set_blank() -> void:
+	text = ""
+	_owner_text = ""
+
+
+## What the user is doing in the field, for [method go_on_typing] of the field that takes its place when the owner's rows are made anew (F611);
+## empty when nobody edits it.
+func typing() -> Dictionary:
+	if not is_editing():
+		return {}
+	var marked := [get_selection_from_column(), get_selection_to_column()] if has_selection() else []
+	return {"text": text, "typed": text != _owner_text, "caret": caret_column, "marked": marked}
+
+
+## Gives the field the focus and what [method typing] of the one before it gave. A text the user has not changed gives way to the owner's value.
+func go_on_typing(before: Dictionary) -> void:
+	grab_focus()
+	edit()
+	if before["typed"]:
+		text = before["text"]
+		text_changed.emit(text)
+	caret_column = mini(int(before["caret"]), text.length())
+	var marked: Array = before["marked"]
+	if not marked.is_empty():
+		select(int(marked[0]), mini(int(marked[1]), text.length()) if before["typed"] else text.length())
+
+
+## The fields of `fields` (by key) that somebody edits, as `{"key", "typing"}`; empty when nobody does.
+static func typing_in(fields: Dictionary) -> Dictionary:
+	for key: String in fields:
+		var typed := (fields[key] as NumberField).typing()
+		if not typed.is_empty():
+			return {"key": key, "typing": typed}
+	return {}
+
+
+## Goes on with what [method typing_in] gave, in the field of the same key among the new `fields`, when there is one that can be edited.
+static func go_on_in(fields: Dictionary, before: Dictionary) -> void:
+	var field := fields.get(before.get("key", "")) as NumberField
+	if field != null and field.editable and field.is_visible_in_tree():
+		field.go_on_typing(before["typing"])
 
 
 ## The text `v` is shown as: the exact text, or the value rounded to [member display_decimals].
 func shown_text(v: float) -> String:
-	return exact_text(v) if display_decimals < 0 else Fmt.number(v, display_decimals)
+	if display_decimals >= 0:
+		return Fmt.number(v, display_decimals)
+	return Fmt.in_language(exact_text(v)) if in_language else exact_text(v)
 
 
 ## The stored float: the last valid value the user typed or the owner set.
@@ -80,7 +136,7 @@ func _plain_of(typed: String) -> String:
 
 ## The text with its decimal comma read as a point, the form Godot parses.
 static func plain(typed: String) -> String:
-	return typed.strip_edges().replace(",", ".")
+	return typed.strip_edges().replace(",", ".").replace(Fmt.MINUS, "-")
 
 
 ## The shortest text that reads back as exactly `v`. The digits are the exact decimal digits of the float, rounded
@@ -271,7 +327,7 @@ func _on_gui_input(event: InputEvent) -> void:
 		return
 	var direction := 1.0 if key.keycode == KEY_UP else -1.0
 	var base := _value
-	var shown := shown_text(_value)
+	var shown := plain(shown_text(_value))
 	if is_number():
 		shown = _plain_of(text)
 		base = shown.to_float()

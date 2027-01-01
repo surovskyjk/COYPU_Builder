@@ -72,7 +72,8 @@ func test_the_choices_and_the_tabs_show_their_table() -> void:
 	_panel.show_tab(TimetablePanel.LINE_TAB)
 	assert_int(_panel.direction()).is_equal(1)
 	await _checked()
-	assert_str(_panel.numbers_text()).is_equal("W: 6 trips · 2 vehicles · 0 duties · 12.5 h · 1,234.0 km".replace("1,234.0", Fmt.number(1234.0, 1)))
+	assert_str(_panel.numbers_text()).is_equal("6 trips · 2 vehicles · 12.5 h")
+	assert_str(_panel._numbers.tooltip_text).starts_with("W: 6 trips · 2 vehicles · 0 duties · 12.5 h · 1,234.0 km".replace("1,234.0", Fmt.number(1234.0, 1)))
 
 
 ## Issues stand beside the table and mark their cells; a click goes to the cell, in the tab, direction and day it is in.
@@ -201,7 +202,7 @@ func test_a_day_type_with_another_code_takes_its_trips_along() -> void:
 func test_the_menus_items_are_all_known() -> void:
 	await _open(TimetableFixture.timetable())
 	_panel._list_timetables()
-	var popup := _panel._file.get_popup()
+	var popup := _panel._file
 	assert_str(popup.get_item_text(popup.item_count - 1)).is_equal("Summer")
 	assert_bool(popup.is_item_checked(popup.item_count - 1)).is_true()
 	_panel._list_timetables()
@@ -213,6 +214,76 @@ func test_the_menus_items_are_all_known() -> void:
 	_panel.run(TimetablePanel.STOP_INSERT)
 	await _idle()
 	assert_int(_panel.line_sheet.stops().size()).is_equal(5)
+
+
+func _menu_item(command: int) -> int:
+	return _panel.more_button().get_popup().get_item_index(command)
+
+
+func test_the_switch_shows_the_other_table_and_its_command() -> void:
+	await _open(TimetableFixture.timetable())
+	assert_bool(_panel.tab_button(TimetablePanel.LINE_TAB).button_pressed).is_true()
+	assert_bool(_panel.add_trips_button().visible).is_true()
+	_panel.tab_button(TimetablePanel.VEHICLE_TAB).button_pressed = true
+	_panel.tab_button(TimetablePanel.VEHICLE_TAB).pressed.emit()
+	assert_int(_panel.tab()).is_equal(TimetablePanel.VEHICLE_TAB)
+	assert_bool(_panel.tab_button(TimetablePanel.LINE_TAB).button_pressed).is_false()
+	assert_bool(_panel.add_trips_button().visible).is_false()
+	assert_bool(_panel._duties.visible).is_true()
+
+
+func test_every_command_is_in_the_menu_and_can_be_used_where_it_applies() -> void:
+	await _open(TimetableFixture.timetable())
+	var menu := _panel.more_button().get_popup()
+	_panel._ready_menu()
+	for command: int in [TimetablePanel.MENU_LINE, TimetablePanel.MENU_TRIPS, TimetablePanel.SHOW_TRAINS, TimetablePanel.VIEW_ISSUES,
+			TimetablePanel.VIEW_ARRIVALS, TimetablePanel.VIEW_DETAILS, TimetablePanel.VIEW_WINDOW]:
+		assert_int(_menu_item(command)).is_greater_equal(0)
+		assert_bool(menu.is_item_disabled(_menu_item(command))).is_false()
+	var held := {_panel._file: [TimetablePanel.NEW, TimetablePanel.RENAME, TimetablePanel.DAY_TYPES, TimetablePanel.DELETE, TimetablePanel.IMPORT, TimetablePanel.EXPORT],
+		_panel._line_menu: [TimetablePanel.LINE_NEW, TimetablePanel.LINE_EDIT, TimetablePanel.LINE_TIMES, TimetablePanel.STOP_INSERT, TimetablePanel.STOP_TIMING,
+			TimetablePanel.LINE_DELETE],
+		_panel._trips: [TimetablePanel.TRIPS_SHIFT, TimetablePanel.TRIPS_BACK, TimetablePanel.TRIPS_PLAN, TimetablePanel.TRIPS_SORT, TimetablePanel.TRIPS_DELETE]}
+	for submenu: PopupMenu in held:
+		for command: int in held[submenu]:
+			assert_int(submenu.get_item_index(command)).is_greater_equal(0)
+			assert_bool(submenu.is_item_disabled(submenu.get_item_index(command))).is_false()
+	menu.id_pressed.emit(TimetablePanel.VIEW_DETAILS)
+	_panel._ready_menu()
+	assert_bool(menu.is_item_checked(_menu_item(TimetablePanel.VIEW_DETAILS))).is_true()
+	_panel.show_tab(TimetablePanel.VEHICLE_TAB)
+	_panel._ready_menu()
+	assert_bool(menu.is_item_disabled(_menu_item(TimetablePanel.MENU_TRIPS))).is_true()
+	assert_bool(menu.is_item_disabled(_menu_item(TimetablePanel.SHOW_TRAINS))).is_false()
+
+
+func test_without_a_line_the_menu_leads_to_one() -> void:
+	await _open()
+	_panel._ready_menu()
+	assert_bool(_panel.more_button().visible).is_true()
+	assert_bool(_panel.more_button().get_popup().is_item_disabled(_menu_item(TimetablePanel.MENU_LINE))).is_true()
+	await _panel.make_timetable("Summer")
+	_panel._ready_menu()
+	assert_bool(_panel.more_button().get_popup().is_item_disabled(_menu_item(TimetablePanel.MENU_LINE))).is_false()
+	assert_bool(_panel._line_menu.is_item_disabled(_panel._line_menu.get_item_index(TimetablePanel.LINE_NEW))).is_false()
+	assert_bool(_panel._line_menu.is_item_disabled(_panel._line_menu.get_item_index(TimetablePanel.LINE_DELETE))).is_true()
+
+
+func test_the_issues_show_under_the_table_only_when_there_are_some() -> void:
+	await _open(TimetableFixture.timetable())
+	_panel.size.x = 660.0
+	await get_tree().process_frame
+	assert_bool(_panel._issues_button.visible).is_false()
+	_backend.issues = [{"key": "", "args": {}, "message": "two trips have the same number", "severity": "error", "trip_id": "t1-2", "block_id": null, "stop_index": null,
+		"day_type": null}]
+	await _checked()
+	assert_bool(_panel._issues_button.visible).is_true()
+	assert_object(_panel._issues_button.icon).is_same(CoypuLook.painted_sign(&"error", CoypuLook.of(_panel, &"error")))
+	assert_bool(_panel.side().visible).is_false()
+	_panel.run(TimetablePanel.VIEW_ISSUES)
+	assert_bool(_panel.side().visible).is_true()
+	# All choices fit in one row beside the command.
+	assert_float(_panel._switch.get_parent().get_combined_minimum_size().x).is_less_equal(660.0)
 
 
 func test_what_an_import_read_and_left_out_is_told() -> void:

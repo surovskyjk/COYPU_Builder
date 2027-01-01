@@ -24,7 +24,7 @@ extends RefCounted
 ## The library's favourites (T-193) are in `[library]`: the SHA-256 of each favourite catalogue entry, at most
 ## [constant FAVOURITES_MAX], in the order they were marked.
 ##
-## The junction family the Junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
+## The junction family the Track and junctions tab's picker chose last (T-188) is in `[junctions]`, by its SHA-256.
 ##
 ## The width the sheet list was dragged to (T-284) is in `[sheets]`, in pixels; without one the list takes its default width.
 ##
@@ -46,7 +46,9 @@ const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "interface"
 ## The languages the Settings offer (T-307): the system's own, or one of the interface's.
 const LANGUAGE_SYSTEM := "system"
-const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs"]
+const LANGUAGES: Array[String] = [LANGUAGE_SYSTEM, "en", "cs", "de"]
+## The languages in which what the backend names only in English and Czech shows in English (T-356, T-358); Settings says so.
+const PARTLY_ENGLISH_LANGUAGES: Array[String] = ["de"]
 const RECENT_SECTION := "recent"
 const RECENT_MAX := 8
 const _RECENT_KEY_PREFIX := "file_"
@@ -97,9 +99,11 @@ const XR_FLAGS := {
 	&"table_edge": true,
 }
 ## T-328: the map and the figures, each with its value until it is chosen: whether the map shows on the desktop, whether it turns with the
-## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones.
+## view, the metres across it, whose figures show ([enum LiveFigures.Whose]) and which, as a list of their ids; empty for the default ones;
+## and where the map stays open ([enum NavigationCard.Pin], T-348).
 const NAVIGATION_SECTION := "navigation"
-const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": ""}
+const NAVIGATION := {&"shown": true, &"turning": false, &"width_m": 1500.0, &"whose": 0, &"figures": "", &"pin": 0}
+const NAVIGATION_PINS := 4  # the places the map can stay open in
 ## T-340: the closest scales the table can be let come to, 1 to the number, and the default.
 const TABLE_CLOSEST_CHOICES: Array[int] = [10, 20, 50, 100]
 const TABLE_CLOSEST_DEFAULT := 10
@@ -1113,7 +1117,7 @@ func _load_navigation(key: StringName, value: String) -> void:
 			if value == "true" or value == "false":
 				_navigation[key] = value == "true"
 		TYPE_INT:
-			if value.is_valid_int():
+			if value.is_valid_int() and (key != &"pin" or value.to_int() in range(NAVIGATION_PINS)):
 				_navigation[key] = value.to_int()
 		TYPE_FLOAT:
 			if value.is_valid_float() and is_finite(value.to_float()):

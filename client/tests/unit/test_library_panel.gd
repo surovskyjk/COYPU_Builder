@@ -210,6 +210,12 @@ func test_an_assembly_is_keyed_by_its_meshes_and_their_transforms() -> void:
 	assert_str(LibraryThumbnails.key_of({"mesh_keys": []})).is_empty()
 
 
+## F594: the pictures of the folder before may have been cut at VR's table, so they are not read back.
+func test_the_thumbnails_of_the_folder_before_are_made_anew() -> void:
+	assert_array(["user://library_thumbnails", "user://library_thumbnails_2"]).not_contains([LibraryThumbnails.DIRECTORY])
+	assert_str((auto_free(LibraryThumbnails.new()) as LibraryThumbnails).directory()).is_equal(LibraryThumbnails.DIRECTORY)
+
+
 func test_the_panel_shows_each_thumbnail_as_its_row_icon() -> void:
 	var dir := _thumb_dir()
 	var thumbnails: LibraryThumbnails = auto_free(LibraryThumbnails.new(null, dir))

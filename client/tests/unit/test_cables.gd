@@ -212,6 +212,42 @@ func test_the_scene_is_placed_and_what_lies_in_the_ground_shows_with_its_layer_o
 	assert_bool(Session.layers().layers().any(func(layer: Dictionary) -> bool: return layer["layer_id"] == CableMeshes.LAYER_ID)).is_false()
 
 
+## Inside the train nothing that lies in the ground is drawn over the cab, and it is as it was after it.
+func test_inside_the_train_nothing_buried_is_drawn() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	Session.layers().set_visible(CableMeshes.LAYER_ID, true)
+	editor.set_inside_train(true)
+	assert_bool(editor.meshes().underground_shown()).is_false()
+	assert_bool((editor.meshes().get_node("Above") as Node3D).is_visible_in_tree()).is_true()
+	Session.view().set_mode(ViewState.XRAY)
+	await editor.refresh()
+	assert_bool(editor.meshes().underground_shown()).is_false()
+	Session.view().set_mode(ViewState.REALISTIC)
+	editor.set_inside_train(false)
+	assert_bool(editor.meshes().underground_shown()).is_true()
+	await editor.start_route()
+	editor.set_inside_train(true)
+	assert_bool(editor.tool().visible).is_false()
+	editor.set_inside_train(false)
+	assert_bool(editor.tool().visible).is_true()
+	editor.tool().cancel()
+
+
+## An issue names its design, the route and the cable; a cable is where its route is drawn.
+func test_the_element_of_an_issue_and_its_place() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	assert_str(editor.element_in([DESIGN, "route-1", "cable-1"])).is_equal("cable-1")
+	assert_str(editor.element_in([DESIGN, "route-1", "gone"])).is_equal("route-1")
+	assert_str(editor.element_in([DESIGN])).is_empty()
+	for id: String in ["route-1", "cable-1"]:
+		var place := editor.place_of(id)
+		assert_float(float(place["size_m"])).is_equal_approx(101.0, 0.01)
+		assert_float(Origin.length64(Origin.diff64(place["at"], PackedFloat64Array([ORIGIN.x + 50.5, 1.0, ORIGIN.z + 0.5])))).is_less(0.01)
+	assert_dict(editor.place_of("gone")).is_empty()
+
+
 ## F435: a click in the 3D view selects the route it meets, one in the ground only while it is shown, and then over what is above it.
 func test_a_click_on_a_route_in_the_view_selects_it() -> void:
 	Session.selection().clear()
@@ -349,38 +385,10 @@ class _Canvas:
 		drawn = CableCuts.draw(self, parts, func(y: float, h: float) -> Vector2: return Vector2(y, -h) * 20.0 + Vector2(0.0, 300.0))
 
 
-func test_the_group_joins_the_equip_tab_as_buttons_and_as_a_menu_in_the_compact_ribbon() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	auto_free(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
-	var ribbon := shell.ribbon()
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, SystemsGroup.new())
-	var group := CablesGroup.new()
-	ribbon.add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_EQUIP, group)
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		ribbon.set_active_tab(Ribbon.TAB_EQUIP)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var width := ribbon.get_combined_minimum_size().x
-		print("the Equip tab with the Cables group, %s: %.0f px" % [preset, width])
-		assert_float(width).append_failure_message(String(preset)).is_less_equal(1280.0 - (Ribbon.FIT_SPARE_PX if preset == &"engineering" else 0.0))
-		assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
-	shell.apply_preset(&"engineering")
-	get_window().size = Vector2i(1920, 1080)
-	host.size = Vector2(1920.0, 1080.0)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_bool(group.is_compact()).is_false()
-	assert_float(ribbon.get_combined_minimum_size().x).is_less_equal(1920.0 - Ribbon.FIT_SPARE_PX)
+func test_the_group_gives_the_ribbon_its_commands() -> void:
+	var group: CablesGroup = auto_free(CablesGroup.new())
+	assert_array(group.ribbon_controls().keys()).contains_exactly_in_any_order([&"cables.route", &"cables.connect", &"cables.scheme", &"cables.table"])
 	var heard: Array[StringName] = []
 	group.chosen.connect(func(command: StringName) -> void: heard.append(command))
-	group.menu_button().get_popup().id_pressed.emit(1)
+	RibbonMenu.press(group.button(CablesGroup.CONNECT))
 	assert_array(heard).is_equal([CablesGroup.CONNECT])
-	get_window().size = window_size

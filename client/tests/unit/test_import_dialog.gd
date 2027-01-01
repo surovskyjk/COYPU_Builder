@@ -21,8 +21,8 @@ const _NO_EARLIER_TEXT := "No earlier source of this kind and format"
 const _FILE_NO_CRS_TEXT := "This file declares no coordinate system — choose one"
 const _PROVIDER_CLIP_TEXT := "An online source is always clipped: a corridor or a box, not the whole file."
 const _FILE_CLIP_TEXT := "The part of the file that is imported. None imports everything the file holds."
-const _PROVIDERS_FAILED_TEXT := "The online sources could not be listed — the backend did not answer."
-const _PROVIDERS_NONE_TEXT := "The backend lists no online sources."
+const _PROVIDERS_FAILED_TEXT := "The online sources could not be listed — the calculation service did not answer."
+const _PROVIDERS_NONE_TEXT := "No online sources are available."
 const _SUGGESTED_TEXT := "Suggested from the file names; check it."
 const _PLAIN_ATTRIBUTION_TEXT := "Shown in Data sources."
 const _PLAIN_LICENCE_TEXT := "The terms the data is shared under."
@@ -695,7 +695,7 @@ func test_busy_gives_up_after_eight_retries_with_one_sentence() -> void:
 
 	assert_array(backend.delays).contains_exactly([0.5, 1.0, 2.0, 4.0, 4.0, 4.0, 4.0, 4.0])
 	assert_int(backend.count("import.run")).is_equal(9)
-	var sentence := "The backend stayed busy — try again in a moment."
+	var sentence := "The calculation service stayed busy — try again in a moment."
 	assert_str(dialog.error_text()).is_equal(sentence)
 	assert_bool(sentence.contains("E_")).is_false()
 	assert_int(dialog.step()).is_equal(ImportDialog.STEP_SETTINGS)
@@ -956,7 +956,7 @@ func test_result_page_shows_every_field() -> void:
 
 func test_report_page_shows_every_field() -> void:
 	assert_str(ImportDialog.extent_text([-746900.0, -1025200.0, -746500.0, -1025000.0])) \
-		.is_equal("E -746900.0 to -746500.0, N -1025200.0 to -1025000.0")
+		.is_equal("E −746900.0 to −746500.0, N −1025200.0 to −1025000.0")
 	assert_str(ImportDialog.extent_text([14.2, 50.0, 14.3, 50.1])) \
 		.is_equal("E 14.200000 to 14.300000, N 50.000000 to 50.100000")
 
@@ -972,7 +972,7 @@ func test_report_page_shows_every_field() -> void:
 		"Files", "1 file",
 		"Kind", "Terrain",
 		"Declared CRS", "EPSG:5514",
-		"Extent", "E -746900.0 to -746500.0, N -1025200.0 to -1025000.0",
+		"Extent", "E −746900.0 to −746500.0, N −1025200.0 to −1025000.0",
 		"Counts", "1200 points",
 		"Licence", "Open survey data",
 		"Point class", "Share of the sampled points",

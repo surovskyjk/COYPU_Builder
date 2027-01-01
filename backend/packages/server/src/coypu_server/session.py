@@ -23,6 +23,7 @@ from coypu_document.engine_sources import KeptSourceText, StoredEngineSources
 from coypu_document.file_stamp import FileStamp
 from coypu_document.links import SourceInfo
 from coypu_document.lock import HeldLock, LockHolder
+from coypu_document.recovery import SessionNote
 from coypu_document.store import ProjectStore, StoredFile
 from coypu_document.working_copy import WorkingCopy
 from coypu_io_coypu.engine_job import EngineResult
@@ -32,6 +33,7 @@ from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint, ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.ids import EntityId
+from coypu_kernel.messages import Sentence
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
@@ -624,6 +626,10 @@ class ProjectState:
     # own file is not written any more (T-326).
     links_from: str | None = None
     cursor_revision: int = 0
+    # What the app's session notes in the store for a recovery copy, and whether the store holds it: a note
+    # that could not be written is written again before the next change (T-326). None for any other session.
+    recovery_note: SessionNote | None = field(default=None, repr=False)
+    recovery_noted: bool = False
     # True after a write of the working copy failed: memory holds a change the copy does not. The next write,
     # command, undo, redo or save writes memory in full first (T-166 B1, item A1).
     working_copy_stale: bool = False
@@ -637,9 +643,9 @@ class ProjectState:
     lock: HeldLock | None = field(default=None, repr=False)
     read_only: bool = False
     lock_holder: LockHolder | None = None
-    # Why the project is read-only, as a phrase for a refusal: the holder, a lock being written, a folder that
-    # cannot take a lock, or an open for reading (T-166 B1).
-    read_only_why: str = ""
+    # The refusal of a change while the project is read-only (T-344): the holder, a lock being written, a
+    # folder that cannot take a lock, a file marked read-only, or an open for reading (T-166 B1).
+    read_only_why: Sentence | None = None
     created_at: str = field(default_factory=_now_iso)
     saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)

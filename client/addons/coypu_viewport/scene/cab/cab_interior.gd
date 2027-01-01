@@ -63,6 +63,7 @@ func _piece(title: String, mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = title
 	node.mesh = mesh
+	node.layers = Car.INSIDE_LAYER
 	node.transform = at
 	node.set_instance_shader_parameter(&"stands_at", at.origin)
 	add_child(node)

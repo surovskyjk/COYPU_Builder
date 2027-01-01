@@ -138,6 +138,10 @@ recipe. It is a file-writing read: `path` is absolute, outside the repository, e
   when it had none). A project with no CRS is `recipe.no_crs`.
 - Each entry is one step with the params the journal stored (an import's without its path and job id). Before an
   entry made in another variant than the one active, a `variant.activate` step activates it.
+- A command that read something no step makes, a built corridor, has written what it read into its journal params
+  (`commands.JOURNAL_KEY`; T-330): `drainage.from_sections` its `ditches`, `drainage.insert_node` its `placed`. The step
+  carries them, so the build needs no corridor. They are no part of the key of the ids (`id_scope.DERIVED_PARAMS`),
+  because the app's request did not have them.
 - An id an earlier entry created is written as a reference to that entry's step, `$s<seq>` (`$s<seq>#<n>` when the
   entry made several, `$variant/$row` for a variant's copy, `$base` for the Base variant), and that step gets
   `as: s<seq>`. An id no reference can name stays literal and is counted in `literal_ids`: under a random id

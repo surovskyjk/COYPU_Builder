@@ -28,6 +28,7 @@ var _outdated: Label
 var _again: Button
 var _fields := {}
 var _rebuilding := false
+var _built := ""  # the design the rows are of
 var _busy := false
 
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.theme_type_variation = &"ErrorLabel"
+	_error.visible = false
 	add_child(_error)
 	_outdated = Label.new()
 	_outdated.name = "Outdated"
@@ -194,6 +196,9 @@ static func _copy(rule: Dictionary) -> Dictionary:
 # --- the section --------------------------------------------------------------------------------------------
 
 func _build() -> void:
+	var wanted := _session.design_id if _session != null else ""
+	var typing := NumberField.typing_in(_fields) if wanted == _built else {}
+	_built = wanted
 	_rebuilding = true
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -203,7 +208,7 @@ func _build() -> void:
 	visible = _session != null and _session.is_derived()
 	if not visible:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_source.text = tr("Derived from “%s”") % _reference_name
 	var outdated := _session.outdated_mm()
 	_outdated.visible = outdated > 0.0
@@ -231,7 +236,7 @@ func _build() -> void:
 		var own: Variant = cant_override(rule, index)
 		var field := _add_field(_rows, "cant/%d" % index, tr("PI %d") % index, 0.0 if own == null else float(own), FIELD_WIDTH_PX, 0.0, false, 1)
 		if own == null:
-			field.text = ""
+			field.set_blank()
 		var copied := float(_session.cant_of(index).get("cant_mm", 0.0))
 		field.placeholder_text = tr("%s mm") % Fmt.number(copied, 1)
 		field.tooltip_text = tr("Empty: the cant of the reference's curve, %s mm. A value is this track's own cant.") % Fmt.number(copied, 1)
@@ -240,6 +245,7 @@ func _build() -> void:
 		none.name = "NoCurves"
 		none.text = tr("The track has no curves.")
 		_rows.add_child(none)
+	NumberField.go_on_in(_fields, typing)
 
 
 func _add_caption(text: String) -> void:
@@ -323,7 +329,7 @@ func _commit(key: String) -> void:
 		return
 	var number := _fields.get(key) as NumberField
 	if number != null and not number.text.strip_edges().is_empty() and not number.is_valid():
-		_error.text = tr("Enter a number.") if not number.is_number() else tr("Enter a positive number.")
+		ThemeText.say(_error, tr("Enter a number.") if not number.is_number() else tr("Enter a positive number."))
 		return
 	var rule := _rule_for(key)
 	if not rule.is_empty():
@@ -344,13 +350,13 @@ func _on_remove_widening(row: int) -> void:
 func _send_rule(rule: Dictionary) -> void:
 	if not _request.is_valid() or _session == null:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_busy = true
 	var envelope: IpcEnvelope = await _request.call("design.set_spacing_rule", {"design_id": _session.design_id, "rule": rule})
 	_busy = false
 	if envelope != null and envelope.type == "res":
 		return
-	_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
+	ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer."))
 	_restore()
 
 
@@ -363,12 +369,12 @@ func _on_derive_again() -> void:
 func _on_detach_pressed() -> void:
 	if not _request.is_valid() or _session == null or _busy:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_busy = true
 	var envelope: IpcEnvelope = await _request.call("design.detach", {"design_id": _session.design_id})
 	_busy = false
 	if envelope == null or envelope.type != "res":
-		_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The backend did not answer.")
+		ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer."))
 
 
 ## Puts every field back to the value the backend holds, keeping the refusal's sentence.
@@ -377,4 +383,4 @@ func _restore() -> void:
 		return
 	var sentence := _error.text
 	_build()
-	_error.text = sentence
+	ThemeText.say(_error, sentence)

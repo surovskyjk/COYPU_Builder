@@ -4,7 +4,7 @@ extends RefCounted
 ## the model's middle at the table. Off the train's track the cab is left for the walk, and before a mode is chosen the walk begins there.
 ##
 ## The ground of a far place is not loaded yet when the user points at it. The user then stands at the height of the nearest track, and comes to
-## the ground as soon as it is there, unless they have moved on.
+## the ground as soon as it is there, unless they have jumped on. Only their height changes then: who has walked meanwhile stays where they are.
 
 ## Open ground is looked for from this far above the nearest track to as far below it. Beside a track it is looked for from under what may lie
 ## over the track, a bridge or a tunnel's roof.
@@ -64,13 +64,14 @@ func update(rig: XrRig, delta: float) -> void:
 	if float(_wait["next_s"]) > 0.0:
 		return
 	_wait["next_s"] = LOOK_S
-	var spot: PackedFloat64Array = _wait["at"]
-	var ground := _ground(rig, spot, _wait["above"])
+	var head := rig.head_position64()
+	var height: float = _wait["at"][1]
+	var ground := _ground(rig, PackedFloat64Array([head[0], height, head[2]]), _wait["above"])
 	if is_nan(ground):
 		return
 	_wait = {}
-	if absf(ground - spot[1]) > LEVEL_M:
-		rig.walk().teleport_to(rig, PackedFloat64Array([spot[0], ground, spot[2]]))
+	if absf(ground - height) > LEVEL_M:
+		rig.walk().teleport_to(rig, PackedFloat64Array([head[0], ground, head[2]]))
 
 
 ## The height of the ground at `at`, looked for from `above` over it, or NAN while none is loaded.

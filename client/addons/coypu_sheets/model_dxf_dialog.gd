@@ -218,7 +218,7 @@ func prepare(alignments: Array[Dictionary]) -> void:
 	if _keys.is_empty():
 		var reply: IpcEnvelope = await requester.call("export.model_dxf_layers", {"language": _language()})
 		if reply == null or reply.type != "res":
-			_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+			_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 			return
 		_fill_layers(reply.result.get("layers", []))
 
@@ -263,7 +263,7 @@ func run_export() -> Dictionary:
 		if reply != null and String(reply.error.get("code", "")) == CANCELLED_CODE:
 			_show_error(tr("Cancelled: no file was written."))
 			return _outcome(false, true, error_text())
-		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+		_show_error(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 		return _outcome(false, false, error_text())
 	_written = String(reply.result.get("path", ""))
 	var entities := int(reply.result.get("entities", 0))

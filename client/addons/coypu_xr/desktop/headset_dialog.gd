@@ -300,6 +300,7 @@ func _show_step(step: Dictionary, hidden: Array[String]) -> void:
 	var state: Label = box["state"]
 	state.text = XrHeadsetAdvice.state_text(step["state"])
 	state.theme_type_variation = LABELS[step["state"]]
+	state.add_theme_stylebox_override(&"normal", StyleBoxEmpty.new())  # the round mark beside it is its sign
 	var lines: Array = (step["lines"] as Array).filter(func(line: Dictionary) -> bool: return not line["key"] in hidden and line["key"] != XrHeadsetAdvice.HOW)
 	_fill(box["lines"], lines)
 	(box["lines"] as Control).visible = not lines.is_empty()

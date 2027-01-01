@@ -24,6 +24,7 @@ var _conditions := {}
 var _actions := {}
 var _settings := {}
 var _clear: Array[Callable] = []
+var _giving_way: Array[Callable] = []
 
 
 func _init(ribbon: Ribbon = null) -> void:
@@ -71,13 +72,23 @@ func put_back(settings: Dictionary) -> void:
 
 
 ## `finder` is `func() -> Array[Rect2]`: places in the window the card keeps clear of, though the step does not point at them.
-func add_clear(finder: Callable) -> void:
-	_clear.append(finder)
+## What gives `way` is itself put aside when the card has no other place.
+func add_clear(finder: Callable, way := false) -> void:
+	(_giving_way if way else _clear).append(finder)
 
 
 func clear_places() -> Array[Rect2]:
+	return _places_of(_clear)
+
+
+## The places the card keeps clear of only while it has another one.
+func places_giving_way() -> Array[Rect2]:
+	return _places_of(_giving_way)
+
+
+static func _places_of(finders: Array[Callable]) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for finder in _clear:
+	for finder in finders:
 		out.append_array(finder.call())
 	return out
 
@@ -144,7 +155,8 @@ func run(name: String) -> void:
 	if name.begins_with(COMMAND):
 		var id := StringName(name.trim_prefix(COMMAND))
 		if _ribbon != null and can_press(_ribbon.button(id)):
-			_ribbon.set_active_tab(_ribbon.tab_of(id))
+			if not _ribbon.tab_of(id).is_empty():
+				_ribbon.set_active_tab(_ribbon.tab_of(id))
 			_ribbon.command_invoked.emit(id)
 	elif _actions.has(name):
 		await (_actions[name]["run"] as Callable).call()
@@ -193,10 +205,14 @@ func _find_registered(name: String, main: Window) -> Dictionary:
 	var control := at as Control if at is Object and is_instance_valid(at) else null
 	if control != null and control.is_visible_in_tree():
 		return _shown(control, "")
+	if control != null and not String(entry["tab"]).is_empty():
+		var menu := _ribbon.stand_in(control)
+		if menu != null:
+			return _shown(menu, _menu_note(menu))
 	return {"note": entry["missing"].call() if entry["missing"] is Callable else entry["missing"]}
 
 
-## A command's button. On a tab that is not open, its tab is the target; in the narrow File group, the menu that took the command.
+## A command's button. On a tab that is not open, its tab is the target; in a menu, the menu.
 func _find_command(id: StringName) -> Dictionary:
 	var button := _ribbon.button(id) if _ribbon != null else null
 	if button == null:
@@ -204,11 +220,12 @@ func _find_command(id: StringName) -> Dictionary:
 	var note := ""
 	var shown: Control = button
 	var tab := _ribbon.tab_of(id)
-	if _ribbon.active_tab() != tab:
+	if not tab.is_empty() and _ribbon.active_tab() != tab:
 		shown = _tab_header(tab)
 		note = _tab_note(tab)
 	elif not button.is_visible_in_tree():
-		shown = _ribbon.file_more_button()
+		shown = _ribbon.stand_in(button)
+		note = _menu_note(shown)
 	elif button.disabled:
 		note = button.tooltip_text.get_slice("\n", button.tooltip_text.get_slice_count("\n") - 1)
 	if shown == null or not shown.is_visible_in_tree():
@@ -218,6 +235,13 @@ func _find_command(id: StringName) -> Dictionary:
 
 func _tab_header(tab: StringName) -> Control:
 	return _ribbon.tab_menu() if _ribbon.is_compact() else _ribbon.tab_button(tab)
+
+
+## What stands before the command in a menu: how to open the menu.
+static func _menu_note(menu: Control) -> String:
+	var title := String(menu.get_meta(&"title", "")) if menu != null else ""
+	return TranslationServer.translate("It is in the menu “%s”.") % title if not title.is_empty() else (
+		TranslationServer.translate("It is in the menu of the arrow.") if menu is RibbonMenu else "")
 
 
 static func _tab_note(tab: StringName) -> String:

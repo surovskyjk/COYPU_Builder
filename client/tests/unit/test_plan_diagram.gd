@@ -156,7 +156,7 @@ func test_the_panel_lists_the_marks_and_a_choice_moves_the_clock_there() -> void
 	panel.show_trains(trains, diagrams, 120.0, 400.0)
 	assert_int(panel.marks().size()).is_equal(1)
 	assert_int(panel.view().line_count()).is_equal(2)
-	assert_str(PlanText.mark_line(panel.marks()[0])).contains("60")
+	assert_str(PlanText.mark_words(panel.marks()[0])).contains("60")
 	assert_str(PlanText.mark_tip(panel.marks()[0], trains)).contains(trains[1].name).contains(trains[0].name)
 	assert_str(panel.hint_text()).is_empty()
 	var moved: Array = []
@@ -166,6 +166,118 @@ func test_the_panel_lists_the_marks_and_a_choice_moves_the_clock_there() -> void
 	panel.show_plans([] as Array[Dictionary], "", true)
 	assert_int(panel.view().line_count()).is_equal(0)
 	assert_str(panel.hint_text()).is_not_empty()
+
+
+## Trains `gap_s` apart, one after the other, so that each but the first is a place to look at.
+func _followers(amount: int, gap_s := 60.0) -> Array[PlanTrain]:
+	var trains: Array[PlanTrain] = []
+	for k in amount:
+		var train := PlanFixture.train(PlanFixture.run("r"), _table, gap_s * k, 800.0)
+		train.service = 0
+		train.service_name = "Forward"
+		trains.append(train)
+	return trains
+
+
+func _panel_of(trains: Array[PlanTrain]) -> RunPlansPanel:
+	var panel: RunPlansPanel = auto_free(RunPlansPanel.new())
+	add_child(panel)
+	panel.size = Vector2(900.0, 240.0)
+	var plans: Array[Dictionary] = [{"id": "p", "name": "Morning"}]
+	panel.show_plans(plans, "p", true)
+	var diagrams: Array[PlanDiagram] = [_diagram()]
+	panel.show_trains(trains, diagrams, 120.0, 800.0)
+	return panel
+
+
+func test_three_places_are_listed_until_all_are_asked_for() -> void:
+	var panel := _panel_of(_followers(6))
+	assert_int(panel.marks().size()).is_equal(5)
+	assert_int(panel.marks_box().get_child_count()).is_equal(3)
+	assert_bool(panel.all_button().visible).is_true()
+	panel.all_button().pressed.emit()
+	assert_int(panel.marks_box().get_child_count()).is_equal(5)
+	panel.all_button().pressed.emit()
+	assert_int(panel.marks_box().get_child_count()).is_equal(3)
+	# Each place is a link to its time, which the keyboard reaches.
+	var moved: Array = []
+	panel.scrubbed.connect(func(seconds: float) -> void: moved.append(seconds))
+	var link: LinkButton = panel.marks_box().get_child(1).get_child(1)
+	assert_int(link.focus_mode).is_equal(Control.FOCUS_ALL)
+	link.pressed.emit()
+	assert_float(moved[0]).is_equal_approx(float(panel.marks()[1]["t"]), EPS)
+	panel.show_trains(_followers(2), [_diagram()] as Array[PlanDiagram], 120.0, 800.0)
+	assert_bool(panel.all_button().visible).is_false()
+
+
+func test_the_controls_of_a_plan_and_the_way_to_the_first_one() -> void:
+	var panel := _panel_of(_followers(2))
+	assert_object(panel.tab_head()).is_same(panel.edit_button().get_parent())
+	assert_bool(panel.make_button().is_visible_in_tree()).is_false()
+	panel._fill_menu()
+	var menu := panel.more_button().get_popup()
+	for command: int in [RunPlansPanel.Command.MAKE, RunPlansPanel.Command.TURN, RunPlansPanel.Command.DELETE]:
+		assert_int(menu.get_item_index(command)).is_greater_equal(0)
+	menu.id_pressed.emit(RunPlansPanel.Command.TURN)
+	assert_bool(panel.view().is_turned()).is_true()
+	panel._fill_menu()
+	assert_bool(menu.is_item_checked(menu.get_item_index(RunPlansPanel.Command.TURN))).is_true()
+	var asked: Array = []
+	panel.delete_requested.connect(func() -> void: asked.append("delete"))
+	panel.make_requested.connect(func() -> void: asked.append("make"))
+	menu.id_pressed.emit(RunPlansPanel.Command.DELETE)
+	menu.id_pressed.emit(RunPlansPanel.Command.MAKE)
+	assert_array(asked).is_equal(["delete", "make"])
+	panel.show_plans([] as Array[Dictionary], "", true)
+	assert_bool(panel.make_button().is_visible_in_tree()).is_true()
+	assert_bool(panel.edit_button().visible or panel.more_button().visible).is_false()
+
+
+func test_a_menu_entry_changes_the_track_of_the_diagram() -> void:
+	var panel := _panel_of(_followers(3))
+	var other := PlanDiagram.of({"name": "Other", "tracks": []})
+	panel.show_trains(_followers(3), [_diagram(), other] as Array[PlanDiagram], 120.0, 800.0)
+	assert_int(panel.view().line_count()).is_equal(3)
+	panel._fill_menu()
+	assert_int(panel.more_button().get_popup().get_item_index(RunPlansPanel.Command.TRACK + 1)).is_greater_equal(0)
+	panel.more_button().get_popup().id_pressed.emit(RunPlansPanel.Command.TRACK + 1)
+	assert_int(panel.view().line_count()).is_equal(0)
+
+
+func test_the_time_stands_beside_the_diagram() -> void:
+	var panel := _panel_of(_followers(2))
+	panel.set_time(127.4)
+	assert_str(panel.clock_text()).is_equal("2:07")
+	panel.show_trains(_followers(2), [_diagram()] as Array[PlanDiagram], 120.0, 5000.0)
+	panel.set_time(127.4)
+	assert_str(panel.clock_text()).is_equal("0:02:07")
+	panel.set_time(4000.0)
+	assert_str(panel.clock_text()).is_equal("1:06:40")
+
+
+func test_the_services_of_the_diagram_are_named_and_past_four_counted() -> void:
+	var trains := _followers(6)
+	for k in trains.size():
+		trains[k].service = k
+		trains[k].service_name = "Line %s" % k
+	var panel := _panel_of(trains)
+	assert_int(panel.services_box().get_child_count()).is_equal(5)
+	var rest: Label = panel.services_box().get_child(4)
+	assert_str(rest.text).contains("2")
+	assert_str(rest.tooltip_text).is_equal("Line 4\nLine 5")
+	panel.show_trains(trains.slice(0, 2), [_diagram()] as Array[PlanDiagram], 120.0, 800.0)
+	assert_int(panel.services_box().get_child_count()).is_equal(2)
+
+
+func test_directions_differ_without_their_colours() -> void:
+	var there := PlanFixture.train(PlanFixture.run("a"), _table, 0.0, 400.0)
+	var back := PlanFixture.train(PlanFixture.run("b", -1, 1000.0), _table, 0.0, 400.0)
+	assert_bool(PlanDiagramView.is_dashed(there)).is_false()
+	assert_bool(PlanDiagramView.is_dashed(back)).is_true()
+	var view := _view()
+	assert_object(PlanDiagramView.colour_of(view, Color("#1f77b4"))).is_equal(CoypuLook.of(view, &"accent"))
+	assert_object(PlanDiagramView.colour_of(view, Color("#d1495b"))).is_equal(CoypuLook.of(view, &"ink"))
+	assert_object(PlanDiagramView.colour_of(view, Color("#d62728"))).is_equal(Color("#d62728"))
 
 
 func test_a_quick_plan_runs_both_ways_and_one_train_has_no_repeat() -> void:

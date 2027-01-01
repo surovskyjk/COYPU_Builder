@@ -404,8 +404,8 @@ func test_the_legend_is_shown_only_in_diagnostics() -> void:
 	assert_bool(legend.visible).is_false()
 	legend.show_state(true, ViewState.CURVATURE, ViewState.RAMP, Vector2(-0.002, 0.002), 0.0)
 	assert_bool(legend.visible).is_true()
-	assert_str(legend.title_text()).is_equal("Curvature (1/m)")
-	assert_bool(legend.texts().has("-0.0020")).is_true()
+	assert_str(legend.title_text()).is_equal("Curvature [1/m]")
+	assert_bool(legend.texts().has("−0.0020")).is_true()
 	assert_bool(legend.texts().has("+0.0020")).is_true()
 
 
@@ -421,12 +421,12 @@ func test_the_legend_ramp_of_cant_and_gradient_names_its_unit_and_range() -> voi
 	var legend := DiagnosticsLegend.new()
 	auto_free(legend)
 	legend.show_state(true, ViewState.CANT, ViewState.RAMP, Vector2(0.0, 160.0), 150.0)
-	assert_str(legend.title_text()).is_equal("Cant (mm)")
+	assert_str(legend.title_text()).is_equal("Cant [mm]")
 	assert_bool(legend.texts().has("0")).is_true()
 	assert_bool(legend.texts().has("160")).is_true()
 	legend.show_state(true, ViewState.GRADIENT, ViewState.RAMP, Vector2(-0.004, 0.010), 0.0125)
-	assert_str(legend.title_text()).is_equal("Gradient (‰)")
-	assert_bool(legend.texts().has("-4.0")).is_true()
+	assert_str(legend.title_text()).is_equal("Gradient [‰]")
+	assert_bool(legend.texts().has("−4.0")).is_true()
 	assert_bool(legend.texts().has("+10.0")).is_true()
 
 

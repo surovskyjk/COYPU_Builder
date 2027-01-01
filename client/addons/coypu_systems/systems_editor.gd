@@ -1,6 +1,6 @@
 class_name SystemsEditor
 extends Node
-## Systems by rule in the app (T-198): the Systems group on the Equip tab, the dialog of each rule kind, the ghost while a range is picked
+## Systems by rule in the app (T-198): the Systems group on the Model tab, the dialog of each rule kind, the ghost while a range is picked
 ## or a parameter edited, the swept meshes of the platforms, and the rule generator's section in the Inspector. `main.gd` adds it after the
 ## library editor, whose object layer and meshes it shares, and connects [signal go_requested] to its framing.
 ##
@@ -54,7 +54,7 @@ func _notification(what: int) -> void:
 			(part as Node).free()
 
 
-## Wires the editor in: the group joins the Equip tab, the ghost and the swept meshes the 3D view, the dialog the editor, and the
+## Wires the editor in: the group joins the Model tab, the ghost and the swept meshes the 3D view, the dialog the editor, and the
 ## Inspector and the backend's changes report to it. `library` gives the object layer and its meshes.
 func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEditor) -> void:
 	_main = main
@@ -88,7 +88,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell, library: LibraryEdito
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, _group)
+		_shell.ribbon().add_group(Ribbon.SYSTEMS_GROUP, _group)
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 		_checks = _shell.checks()
 		_checks.packs_changed.connect(_update_pack)
@@ -484,7 +484,21 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 		return
 	if _rules.is_empty():
 		await refresh_rules()
-	show_section(content, generator)
+		if not Session.selection().is_selected(SelectionState.KIND_OBJECT, id):
+			return
+	var rule_kind := String(rule_of(SystemsText.rule_sha(generator)).get("kind", ""))
+	if rule_kind in [SystemsText.PLATFORM, SystemsText.CROSSING]:
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(SystemsText.kind_title(rule_kind), String(generator.get("name", ""))), true)
+	# A level crossing says at once whether its road users see the train.
+	show_section(content if rule_kind == SystemsText.CROSSING else _shell.inspector_panel().more(), generator)
+	_bring_up(_section, content)
+	_section.status_changed.connect(_bring_up.bind(_section, content))
+
+
+## What the rule could not do is not left behind "More properties" (T-350): the section moves up among the rows, and stays there.
+func _bring_up(section: RuleInspectorSection, content: Node) -> void:
+	if section.get_parent() == _shell.inspector_panel().more() and (not section.not_placed().is_empty() or not section.flag_text().is_empty()):
+		section.reparent(content, false)
 
 
 ## Shows the rule section of `generator` in `parent` (the Inspector's column, or a test's).

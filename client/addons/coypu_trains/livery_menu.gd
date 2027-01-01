@@ -1,10 +1,9 @@
 class_name LiveryMenu
 extends MenuButton
-## **Livery** on the ribbon's Animate tab (T-310): the pattern the bound train is painted in, one of the six of [VehicleLivery] or the usual
+## **Livery** on the ribbon's Run tab (T-310): the pattern the bound train is painted in, one of the six of [VehicleLivery] or the usual
 ## one of each car's look. The choice is kept with the vehicle in the project (`trainset.set_livery`), and undo takes it back.
 
 const ICON := preload("res://addons/coypu_shell/assets/icons/livery.svg")
-const _ICON_PX := 18
 
 ## `func() -> String`: the trainset the menu paints, "" when no train is shown.
 var _train := Callable()
@@ -18,9 +17,6 @@ func _init() -> void:
 	flat = false
 	focus_mode = Control.FOCUS_NONE
 	icon = ICON
-	add_theme_constant_override(&"icon_max_width", _ICON_PX)
-	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	get_popup().index_pressed.connect(choose)
 	about_to_popup.connect(refresh)
 
@@ -36,10 +32,9 @@ func _ready() -> void:
 	refresh()
 
 
-## The compact ribbon shows the icon beside the text.
-func set_compact(compact: bool) -> void:
-	icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if compact else HORIZONTAL_ALIGNMENT_CENTER
-	vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER if compact else VERTICAL_ALIGNMENT_TOP
+## What the ribbon shows of this menu ([method Ribbon.add_group]).
+func ribbon_controls() -> Dictionary:
+	return {&"run.livery": self}
 
 
 ## The names of the menu's items: the usual livery first, then the six in the order of [constant VehicleLivery.KEYS].
@@ -63,7 +58,7 @@ func worn() -> String:
 
 ## Reads the bound train again; the composition root calls it when another train is bound.
 func refresh() -> void:
-	text = tr("Livery")
+	text = tr("Livery") + RibbonMenu.MARK
 	var shown := Session.trainset(train_id()) is Dictionary
 	disabled = not shown
 	tooltip_text = tr("Livery\nThe pattern the train is painted in, in its own colour. It is kept with the vehicle.") if shown else tr("Livery\nOpen or compute a run first.")

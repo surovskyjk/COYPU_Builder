@@ -90,16 +90,14 @@ func test_a_relabelled_command_still_says_that_it_needs_a_project() -> void:
 
 func test_a_group_of_controls_takes_no_press_without_a_project() -> void:
 	var ribbon := _ribbon()
-	var group := HBoxContainer.new()
-	var press := Button.new()
-	group.add_child(press)
+	var group := SystemsGroup.new()
 	ribbon.set_project_open(false)
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_MODEL, group)
-	assert_int(group.mouse_behavior_recursive).is_equal(Control.MOUSE_BEHAVIOR_DISABLED)
-	assert_str((group.get_parent() as Control).tooltip_text).is_equal(Ribbon.no_project_text())
+	ribbon.add_group(Ribbon.SYSTEMS_GROUP, group)
+	var press := group.button("crossing")
+	assert_int(press.mouse_behavior_recursive).is_equal(Control.MOUSE_BEHAVIOR_DISABLED)
+	assert_str((press.get_parent() as Control).tooltip_text).is_equal(Ribbon.no_project_text())
 	ribbon.set_project_open(true)
-	assert_int(group.mouse_behavior_recursive).is_equal(Control.MOUSE_BEHAVIOR_INHERITED)
-	assert_bool(press.disabled).is_false()
+	assert_int(press.mouse_behavior_recursive).is_equal(Control.MOUSE_BEHAVIOR_INHERITED)
 
 
 # --- where am I ----------------------------------------------------------------------------------------------

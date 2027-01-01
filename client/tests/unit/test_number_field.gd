@@ -266,3 +266,33 @@ func test_a_display_precision_shows_the_rounded_value_and_keeps_the_float() -> v
 	_type(field, "12,5")
 	assert_bool(field.is_valid()).is_true()
 	assert_float(field.value()).is_equal(12.5)
+
+
+## A field that follows the language shows its exact text with the language's separator, whichever of the two is typed (T-330).
+func test_an_exact_text_can_follow_the_language() -> void:
+	var before := TranslationServer.get_locale()
+	var field: NumberField = auto_free(NumberField.new())
+	field.in_language = true
+	field.set_value(0.015)
+	assert_str(field.text).is_equal("0.015")
+	TranslationServer.set_locale("cs")
+	add_child(field)  # a field made before the language was chosen
+	assert_str(field.text).is_equal("0,015")
+	for typed: String in ["0,3", "0.3"]:
+		field.text = typed
+		field.text_changed.emit(typed)
+		assert_bool(field.is_valid()).is_true()
+		assert_float(field.value()).is_equal(0.3)
+		field.text_submitted.emit(typed)
+		assert_str(field.text).is_equal("0,3")
+	field.arrow_step = 0.05
+	var up := InputEventKey.new()
+	up.keycode = KEY_UP
+	up.pressed = true
+	field.gui_input.emit(up)
+	assert_float(field.value()).is_equal_approx(0.35, 1e-12)
+	assert_str(field.text).is_equal("0,35")
+	TranslationServer.set_locale("en")
+	field.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+	assert_str(field.text).is_equal("0.35")
+	TranslationServer.set_locale(before)
