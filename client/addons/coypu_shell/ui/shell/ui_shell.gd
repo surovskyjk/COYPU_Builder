@@ -36,15 +36,15 @@ const PANEL_TIMELINE := &"timeline"
 
 const DOCK_LEFT_W := 280.0
 const DOCK_RIGHT_W := 320.0
-const DOCK_BOTTOM_H := 150.0
+const DOCK_BOTTOM_H := 170.0
 ## The bottom slot's height with the Profile tab selected (T-137 B), in both presets; the Timeline keeps its own height.
-const PROFILE_H := 260.0
+const PROFILE_H := 264.0
 ## The smallest 3D view and Profile slot of a docked window (T-199 item 14): the Profile slot gives way to the view above this height.
 const VIEW_MIN_H := 240.0
 const PROFILE_MIN_H := 200.0
 ## The timeline pill's height when floating (T-141): the transport row and the scrub row need more than the 56 px pill the
 ## placeholder had. The pill keeps its corner radius, half of [constant FLOAT_PILL_H].
-const TIMELINE_PILL_H := 124.0
+const TIMELINE_PILL_H := 126.0
 const FLOAT_CARD_W := 300.0
 ## The floating cards narrow from [constant FLOAT_CARD_W] to this width as the window narrows from [constant FLOAT_CARD_WIDE_WINDOW_W] to
 ## [constant FLOAT_CARD_MIN_WINDOW_W] (T-141): at 1280 px the timeline pill keeps the room its transport row needs between the cards.
@@ -62,6 +62,7 @@ const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1, BOTTO
 ## The space the bottom tabs take around their page, in pixels, docked and floating: the tab bar sits in the same margin as
 ## the page. The floating pill is 56 px high, so its margin is smaller.
 const _BOTTOM_MARGIN_PX := 8
+const STATUS_GAP_PX := 18
 const _PILL_TABS_MARGIN_PX := 4
 ## The transport actions the keys ask for (T-141), and the PlaybackController call each one makes.
 const TRANSPORT_TOGGLE := &"toggle"
@@ -203,17 +204,17 @@ var _camera_manager: CameraManager
 ## The keyboard focus regions (T-162), the 1 px outline of the focused region, and the status bar's "View" indicator.
 var _focus: FocusRegions
 var _focus_outline: Control
-var _view_indicator: Label
+var _more_tabs: MenuButton         # the tabs there is no room for (T-351)
+var _tab_row_queued := false
 
 var _status_backend: Label
 var _status_project: Label
 var _status_crs: Label
-var _status_alignments: Label
 ## The active variant, after the alignment (T-182); a click opens the Variants dialog.
 var _status_variant: Button
-var _status_variant_separator: VSeparator
+var _status_train: Button
+var _status_issues: Button
 var _status_message: Label
-var _status_sources_separator: VSeparator
 var _status_sources: Button
 var _data_popover: PopupPanel
 var _popover_entries: VBoxContainer
@@ -294,6 +295,8 @@ func _ready() -> void:
 	_build_data_popover()
 	_checks = ChecksSession.new()
 	add_child(_checks)
+	for changed: Signal in [_checks.changed, _checks.run_changed, EventBus.project_changed]:
+		changed.connect(_show_status_issues)
 	_ribbon = Ribbon.new()
 	_ribbon.name = "Ribbon"
 	_ribbon.command_invoked.connect(_on_command)
@@ -459,14 +462,6 @@ func _build_focus_model() -> void:
 	_focus_outline.draw.connect(_draw_focus_outline)
 	add_child(_focus_outline)
 
-	# The label's width is reserved for "View" and its text is cleared when another region has the keys, so the status row never shifts (T-162).
-	_view_indicator = _status_label(false)
-	_view_indicator.name = "ViewFocusIndicator"
-	_view_indicator.tooltip_text = tr("The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region.")
-	_view_indicator.custom_minimum_size.x = _view_indicator_width()
-	_segments.add_child(_view_indicator)
-	_segments.move_child(_view_indicator, 0)
-
 	for dialog: Window in [_export_dialog, _import_dialog, _settings_dialog, _remove_dialog, _change_report, _hidden_dialog, _height_dialog, _provider_fetch,
 			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _run_compute_dialog,
 			_references.panel(), _references.pack_dialog()]:
@@ -475,13 +470,6 @@ func _build_focus_model() -> void:
 	_layers_panel.fly_to_requested.connect(_on_layers_fly_to)
 	_inspector_panel.view_requested.connect(_focus_view)
 	_focus.focus(REGION_VIEW)
-
-
-## The width of the "View" indicator's text in the status bar's font (T-162).
-func _view_indicator_width() -> float:
-	var font := _view_indicator.get_theme_font(&"font")
-	var font_size := _view_indicator.get_theme_font_size(&"font_size")
-	return ceilf(font.get_string_size(tr("View", "keyboard region"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x)
 
 
 ## The window has the focus again: another program may have replaced the project's file meanwhile (T-342).
@@ -510,10 +498,8 @@ func _process(_delta: float) -> void:
 	_focus_outline.queue_redraw()
 
 
-## A region took the focus (T-162): the status bar's "View" indicator shows its text for the view alone. A focus that the keys moved into
-## Layers highlights the first row, when no row is highlighted; a click does not.
+## A region took the focus (T-162). A focus that the keys moved into Layers highlights the first row, when no row is highlighted; a click does not.
 func _on_region_changed(region: StringName) -> void:
-	_view_indicator.text = tr("View", "keyboard region") if region == REGION_VIEW else ""
 	if region == REGION_LAYERS and not _pointer_focus:
 		_layers_panel.highlight_entry()
 	_focus_outline.queue_redraw()
@@ -844,6 +830,7 @@ func add_bottom_tab(tab_name: StringName, page: Control, title: String, height :
 	_added_bottom_tabs[tab_name] = _bottom_tabs.get_tab_count() - 1
 	_added_heights[_added_bottom_tabs[tab_name]] = [height, share]
 	_bottom_tabs.set_tab_title(_added_bottom_tabs[tab_name], title)
+	_queue_tab_row()
 
 
 ## The selected bottom tab, [constant BOTTOM_TAB_TIMELINE] or [constant BOTTOM_TAB_PROFILE]. Not saved: a new session
@@ -864,7 +851,9 @@ func select_bottom_tab(tab_name: StringName) -> void:
 	if not _BOTTOM_TAB_INDEX.has(tab_name) and not _added_bottom_tabs.has(tab_name):
 		push_error("UiShell: there is no bottom tab named '%s'" % tab_name)
 		return
-	_bottom_tabs.current_tab = _BOTTOM_TAB_INDEX.get(tab_name, _added_bottom_tabs.get(tab_name, 0))
+	var index: int = _BOTTOM_TAB_INDEX.get(tab_name, _added_bottom_tabs.get(tab_name, 0))
+	_bottom_tabs.set_tab_hidden(index, false)
+	_bottom_tabs.current_tab = index
 	_on_bottom_tab_changed(_bottom_tabs.current_tab)
 
 
@@ -1177,8 +1166,9 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	if _status_sources != null:
 		_apply_status_label_metrics(_status_sources, _status_message)
 	if _status_variant != null:
-		_apply_status_label_metrics(_status_variant, _status_alignments)
-		_references.style_notice(_status_alignments)
+		for button: Button in [_status_variant, _status_train, _status_issues]:
+			_apply_status_label_metrics(button, _status_crs)
+		_references.style_notice(_status_crs)
 	_refresh_status()  # the backend's state is in the theme's colours
 
 	var floating := _preset.panel_mode == UiPreset.PanelMode.FLOATING
@@ -1192,6 +1182,8 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	_bottom_slot.visible = not floating
 
 	_ribbon.set_compact(floating)
+	if _status_project != null:
+		_show_status_project()
 	_ribbon.set_icon_size(_preset.icon_size_px)
 	if _timeline_bar != null:
 		_timeline_bar.set_icon_size(_preset.icon_size_px)
@@ -2039,6 +2031,7 @@ func _build_bottom_tabs() -> void:
 
 	_bottom_tabs = TabContainer.new()
 	_bottom_tabs.name = "BottomTabs"
+	_bottom_tabs.theme_type_variation = &"BottomTabs"
 	_bottom_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bottom_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# The tab bar takes the focus, so the Timeline and Profile tabs are reachable by Tab and switched by the arrows (T-162).
@@ -2048,17 +2041,102 @@ func _build_bottom_tabs() -> void:
 	_timeline_bar = TimelineBar.new()
 	_timeline_bar.name = "Timeline"
 	_timeline_bar.run_chosen.connect(_on_run_chosen)
+	_timeline_bar.run_text_changed.connect(_show_status_train)
 	_bottom_tabs.add_child(_timeline_bar)
 	_profile_panel = ProfilePanel.new()
 	_profile_panel.name = "Profile"
 	_bottom_tabs.add_child(_profile_panel)
 	_history_panel = HistoryPanel.new()
 	_bottom_tabs.add_child(_history_panel)
-	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Timeline"))
+	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE], tr("Ride", "bottom tab"))
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_PROFILE], tr("Profile"))
 	_bottom_tabs.set_tab_title(_BOTTOM_TAB_INDEX[BOTTOM_TAB_HISTORY], tr("History"))
 	timeline.body().add_child(_bottom_tabs)
 	_bottom_tabs.tab_changed.connect(_on_bottom_tab_changed)
+	_more_tabs = MenuButton.new()
+	_more_tabs.name = "MoreTabs"
+	_more_tabs.flat = true
+	_more_tabs.focus_mode = Control.FOCUS_ALL
+	_more_tabs.theme_type_variation = &"ViewBarMenu"
+	_more_tabs.text = tr("More ▾", "bottom tabs")
+	_more_tabs.tooltip_text = tr("The other tabs of this panel")
+	_more_tabs.visible = false
+	_more_tabs.get_popup().id_pressed.connect(func(index: int) -> void:
+		_bottom_tabs.set_tab_hidden(index, false)  # a hidden tab cannot be the current one
+		_bottom_tabs.current_tab = index
+		_bottom_tabs.get_tab_bar().grab_focus())
+	_bottom_tabs.get_tab_bar().add_child(_more_tabs)
+	_bottom_tabs.resized.connect(_queue_tab_row)
+	_timeline_bar.head().minimum_size_changed.connect(_queue_tab_row)
+
+
+func _queue_tab_row() -> void:
+	if _tab_row_queued:
+		return
+	_tab_row_queued = true
+	_fit_tab_row.call_deferred()
+
+
+## Puts the transport beside the tabs, and the tabs there is no room for into the menu More (T-351). The chosen tab is always in the row.
+func _fit_tab_row() -> void:
+	_tab_row_queued = false
+	if not is_inside_tree():
+		return
+	var bar := _bottom_tabs.get_tab_bar()
+	var count := _bottom_tabs.get_tab_count()
+	var current := _bottom_tabs.current_tab
+	var room := _bottom_tabs.size.x
+	if current == _BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE]:
+		var least := _tab_width(bar, current) + _more_tabs.get_combined_minimum_size().x
+		room -= _timeline_bar.fit_head(room - least)
+	var widths := PackedFloat32Array()
+	var all := 0.0
+	for index in count:
+		widths.append(_tab_width(bar, index))
+		all += widths[index]
+	var fits := all <= room
+	var left := room - widths[current] - (0.0 if fits else _more_tabs.get_combined_minimum_size().x)
+	var popup := _more_tabs.get_popup()
+	popup.clear()
+	for index in count:
+		var shown := index == current or fits
+		if not shown and popup.item_count == 0 and widths[index] <= left:
+			left -= widths[index]
+			shown = true
+		if _bottom_tabs.is_tab_hidden(index) == shown:
+			_bottom_tabs.set_tab_hidden(index, not shown)
+		if not shown:
+			popup.add_item(_bottom_tabs.get_tab_title(index), index)
+	_more_tabs.visible = popup.item_count > 0
+	var end := 0.0
+	for index in count:
+		if not _bottom_tabs.is_tab_hidden(index):
+			end += widths[index]
+	_more_tabs.size = _more_tabs.get_combined_minimum_size()
+	_more_tabs.position = Vector2(end, (bar.size.y - _more_tabs.size.y) * 0.5).round()
+	_timeline_bar.place_head(bar.size.y)
+
+
+static func _tab_width(bar: TabBar, index: int) -> float:
+	var font := bar.get_theme_font(&"font")
+	var text := font.get_string_size(bar.get_tab_title(index), HORIZONTAL_ALIGNMENT_LEFT, -1, bar.get_theme_font_size(&"font_size")).x
+	return ceilf(text) + maxf(bar.get_theme_stylebox(&"tab_selected").get_minimum_size().x, bar.get_theme_stylebox(&"tab_unselected").get_minimum_size().x) \
+		+ bar.get_theme_constant(&"tab_separation")
+
+
+## The global rectangle of the tab at `index`, or of the menu that holds it while the row has no room for it.
+func bottom_tab_rect(index: int) -> Rect2:
+	if _bottom_tabs.is_tab_hidden(index):
+		return _more_tabs.get_global_rect()
+	var bar := _bottom_tabs.get_tab_bar()
+	var rect := bar.get_tab_rect(index)
+	rect.position += bar.get_global_rect().position
+	return rect
+
+
+## The menu of the tabs the row has no room for.
+func more_tabs() -> MenuButton:
+	return _more_tabs
 
 
 ## The tabs' sizing for a style: the margins the tab bar and its page share.
@@ -2068,6 +2146,7 @@ func _fit_bottom_tabs(floating: bool) -> void:
 	var timeline := _panels[PANEL_TIMELINE] as DockPanel
 	var margin := _PILL_TABS_MARGIN_PX if floating else _BOTTOM_MARGIN_PX
 	timeline.set_body_margins_px(margin, margin)
+	_queue_tab_row()
 
 
 ## The height of the bottom slot (docked) or of the timeline pill (floating) for the selected tab (T-137 B, T-141).
@@ -2086,6 +2165,7 @@ func _bottom_height(floating: bool) -> float:
 
 func _on_bottom_tab_changed(_tab: int) -> void:
 	_queue_relayout()
+	_queue_tab_row()
 
 
 func _place(node: Control, slot: Control, floating: bool) -> void:
@@ -2745,7 +2825,6 @@ func _on_data_sources_changed() -> void:
 	if entries.is_empty() and warned:
 		summary = tr("Imagery warnings") if not Session.imagery_warnings().is_empty() else tr("Project warnings")
 	var shown := not entries.is_empty() or warned
-	_status_sources_separator.visible = shown
 	_status_sources.visible = shown
 	_status_sources.text = summary
 	_status_sources.tooltip_text = tr("%s (%s)") % [tr("Click to see where the terrain, imagery, buildings, vegetation and water come from."), DATA_SOURCES_SHORTCUT_TEXT]
@@ -3022,28 +3101,18 @@ func _on_settings_visibility_changed() -> void:
 
 
 func _build_status_bar() -> void:
+	_segments.add_theme_constant_override(&"separation", STATUS_GAP_PX)
 	_status_backend = _status_label(false)
 	_segments.add_child(_status_backend)
-	_segments.add_child(VSeparator.new())
+	# The header names the project; the Sandbox style has no header.
 	_status_project = _status_label(false)
 	_segments.add_child(_status_project)
-	_segments.add_child(VSeparator.new())
 	_status_crs = _status_label(false)
 	_segments.add_child(_status_crs)
-	_segments.add_child(VSeparator.new())
-	_status_alignments = _status_label(false)
-	_segments.add_child(_status_alignments)
-	_status_variant_separator = VSeparator.new()
-	_status_variant_separator.visible = false
-	_segments.add_child(_status_variant_separator)
-	_status_variant = Button.new()
-	_status_variant.name = "StatusVariant"
-	_status_variant.flat = true
-	_status_variant.focus_mode = Control.FOCUS_NONE
-	_status_variant.visible = false
-	_status_variant.tooltip_text = tr("The variant you edit in. Click to manage the variants.")
+	_status_variant = _status_button("StatusVariant", tr("The variant you edit in. Click to manage the variants."))
 	_status_variant.pressed.connect(open_variants)
-	_segments.add_child(_status_variant)
+	_status_train = _status_button("StatusTrain", tr("The train that runs. Click to choose another one."))
+	_status_train.pressed.connect(func() -> void: _timeline_bar.toggle_options(_status_train))
 	_segments.add_child(_references.notice())
 	_status_message = _status_label(true)
 	_status_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -3052,9 +3121,6 @@ func _build_status_bar() -> void:
 	# The attribution of the sources in view, on the right; a click opens the Data sources popover (T-135 B). The
 	# message takes the room the attribution leaves, and the attribution is only as wide as its text (see
 	# _fit_attribution_button), so a status or export message is not cut to a fraction of the bar.
-	_status_sources_separator = VSeparator.new()
-	_status_sources_separator.visible = false
-	_segments.add_child(_status_sources_separator)
 	_status_sources = Button.new()
 	_status_sources.flat = true
 	# No keyboard focus, as the ribbon's buttons: a focused button took Space and re-opened the popover (T-141 re-review).
@@ -3067,7 +3133,37 @@ func _build_status_bar() -> void:
 	_status_sources.visible = false
 	_status_sources.pressed.connect(_on_sources_pressed)
 	_segments.add_child(_status_sources)
+	_status_issues = _status_button("StatusIssues", tr("Open issues of the checks. Click to open their list."))
+	_status_issues.pressed.connect(toggle_issue_list)
 	_status_bar.resized.connect(_fit_attribution_button)
+
+
+## A flat button of the status bar, hidden until it has a text. The keys have the same commands elsewhere, so it takes no focus.
+func _status_button(button_name: String, tip: String) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.visible = false
+	button.tooltip_text = tip
+	_segments.add_child(button)
+	return button
+
+
+func _show_status_train(text: String) -> void:
+	_status_train.visible = not text.is_empty()
+	_status_train.text = tr("Train: %s") % text
+
+
+func _show_status_issues() -> void:
+	_status_issues.visible = not Session.project_id().is_empty() and (_checks.has_result() or _checks.is_running())
+	if _checks.is_running():
+		_status_issues.text = tr("Checking…")
+		return
+	var count := FindingsSection.ordered(_checks.issues(), "").size()
+	_status_issues.text = tr_n("%s issue", "%s issues", count) % Fmt.count(count)
+	if _checks.is_stale():
+		_status_issues.text = tr("%s, out of date", "issues") % _status_issues.text
 
 
 func _status_label(expand: bool) -> Label:
@@ -3164,32 +3260,37 @@ func _refresh_status() -> void:
 	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, &"StatusLabel" if unsaved else _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
-	# The project field shows the project's name, and its path as the tooltip (T-145 B).
 	var project_id := Session.project_id()
-	var project_now := Session.project_state()
-	_status_project.text = tr("Project: %s") % (String(project_now.get("name", "")) if not project_id.is_empty() else tr("none", "status value"))
-	var path_value: Variant = project_now.get("path")
-	_status_project.tooltip_text = String(path_value) if path_value != null else tr("Not saved yet")
 	var crs := Session.crs()
-	_status_crs.text = tr("CRS: %s") % (crs if not crs.is_empty() else tr("none", "status value"))
+	_status_crs.text = crs if not crs.is_empty() else tr("No coordinate system")
+	_status_crs.tooltip_text = tr("Coordinate system of the project")
+	_status_crs.visible = not project_id.is_empty()
 	var variant_name := Session.active_variant_name() if not project_id.is_empty() else ""
 	_status_variant.text = tr("Variant: %s") % variant_name
 	_status_variant.visible = not variant_name.is_empty()
-	_status_variant_separator.visible = _status_variant.visible
+	_ribbon.set_project_tip(_project_tip())
+	DataText.show(_status_project, String(Session.project_state().get("name", "")))
+	_status_project.tooltip_text = _project_tip()
+	_show_status_project()
 
+
+## The project's file and its tracks with their lengths: the tooltip of its name in the header.
+func _show_status_project() -> void:
+	_status_project.visible = _ribbon.is_compact() and not _status_project.text.is_empty()
+
+
+func _project_tip() -> String:
+	if Session.project_id().is_empty():
+		return ""
+	var path: Variant = Session.project_state().get("path")
+	var lines := PackedStringArray([String(path) if path != null else tr("Not saved yet")])
 	var alignments := Session.alignments()
-	if alignments.is_empty():
-		_status_alignments.text = tr("Alignments: none")
-		_status_alignments.tooltip_text = ""
-		return
 	var total_m := 0.0
 	var names := PackedStringArray()
 	for alignment: Dictionary in alignments:
 		total_m += float(alignment.get("length", 0.0))
 		names.append(tr("%s [%s] %s m") % [alignment.get("name", "?"), alignment.get("mode", "?"), Fmt.number(float(alignment.get("length", 0.0)), 1)])
-	if alignments.size() == 1:
-		var only: Dictionary = alignments[0]
-		_status_alignments.text = tr("Alignment: %s, %s km") % [only.get("name", "?"), Fmt.number(total_m / 1000.0, 2)]
-	else:
-		_status_alignments.text = tr("Alignments: %s, %s km") % [Fmt.count(alignments.size()), Fmt.number(total_m / 1000.0, 2)]
-	_status_alignments.tooltip_text = "\n".join(names)
+	if not alignments.is_empty():
+		lines.append(tr("Alignments: %s, %s km") % [Fmt.count(alignments.size()), Fmt.number(total_m / 1000.0, 2)])
+		lines.append_array(names)
+	return "\n".join(lines)

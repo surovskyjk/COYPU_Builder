@@ -1093,16 +1093,15 @@ func test_the_window_title_follows_the_project_state() -> void:
 	assert_str(shell.get_window().title).is_equal("Kralupy — COYPU Builder")
 
 
-func test_the_status_bar_project_field_shows_the_name_and_the_path_as_tooltip() -> void:
+func test_the_name_in_the_header_tells_the_projects_file_under_the_pointer() -> void:
 	var shell := await _make_shell()
-	var field := shell.get("_status_project") as Label
+	var field := shell.ribbon().get("_project_name") as Control
 	_set_project(false, null)
 	await get_tree().process_frame
-	assert_str(field.text).is_equal("Project: Kralupy")
-	assert_str(field.tooltip_text).is_equal("Not saved yet")
+	assert_str(field.tooltip_text).contains("Not saved yet")
 	Session.set_project_state({"project_id": "p-1", "name": "Kralupy", "path": _ABSOLUTE_PROJECT, "dirty": false})
 	await get_tree().process_frame
-	assert_str(field.tooltip_text).is_equal(_ABSOLUTE_PROJECT)
+	assert_str(field.tooltip_text).contains(_ABSOLUTE_PROJECT)
 
 
 func test_the_project_state_event_updates_the_session() -> void:

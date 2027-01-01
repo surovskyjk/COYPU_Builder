@@ -180,9 +180,6 @@ msgstr "%s (doporučeno pro tuto velikost)"
 msgid "%s (zones priced as fill)"
 msgstr "%s (zóny oceněné jako násyp)"
 
-msgid "%s / %s"
-msgstr "%s / %s"
-
 msgid "%s = %s"
 msgstr "%s = %s"
 
@@ -1821,17 +1818,11 @@ msgstr "Prvky trasy"
 msgid "Alignment id"
 msgstr "Id trasy"
 
-msgid "Alignment: %s, %s km"
-msgstr "Trasa: %s, %s km"
-
 msgid "Alignments"
 msgstr "Trasy"
 
 msgid "Alignments: %s, %s km"
 msgstr "Trasy: %s, %s km"
-
-msgid "Alignments: none"
-msgstr "Trasy: žádné"
 
 msgid "All"
 msgstr "Vše"
@@ -2697,9 +2688,6 @@ msgstr "Souř. systém"
 msgid "CRS %s"
 msgstr "Souřadnicový systém %s"
 
-msgid "CRS: %s"
-msgstr "Souř. systém: %s"
-
 msgid "CSV"
 msgstr "CSV"
 
@@ -2906,6 +2894,9 @@ msgstr "Staničení"
 
 msgid "Chainage in kilometres"
 msgstr "Staničení v kilometrech"
+
+msgid "Chainage of the front of the train"
+msgstr "Staničení čela vlaku"
 
 msgid "Chainage…"
 msgstr "Staničení…"
@@ -3559,7 +3550,7 @@ msgid "Compute runs failed: %s"
 msgstr "Výpočet jízd se nezdařil: %s"
 
 msgid "Compute runs on the Run tab, or open a COYPU run, to play a train here"
-msgstr "Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Jízda, nebo otevřete jízdu COYPU"
+msgstr "Chcete-li tu přehrát vlak, vypočítejte jízdy nahoře na kartě Jízda, nebo otevřete jízdu COYPU"
 
 msgid "Compute speeds"
 msgstr "Vypočítat rychlosti"
@@ -3671,6 +3662,9 @@ msgstr "Vrstevnice"
 
 msgid "Coordinate order"
 msgstr "Pořadí souřadnic"
+
+msgid "Coordinate system of the project"
+msgstr "Souřadnicový systém projektu"
 
 msgid "Coordinates"
 msgstr "Souřadnice"
@@ -7755,6 +7749,9 @@ msgstr "Žádné konflikty s projektem."
 msgid "No controller is seen. %s"
 msgstr "Není vidět žádný ovladač. %s"
 
+msgid "No coordinate system"
+msgstr "Bez souřadnicového systému"
+
 msgid "No coordinate system declared — choose one in Settings"
 msgstr "Není uveden souřadnicový systém – zvolte ho na kroku Nastavení"
 
@@ -8477,6 +8474,9 @@ msgstr "Otevřený výměnný formát (GTFS)"
 
 msgid "Open folder"
 msgstr "Otevřít složku"
+
+msgid "Open issues of the checks. Click to open their list."
+msgstr "Otevřené nálezy kontrol. Kliknutím otevřete jejich seznam."
 
 msgid "Open issues: %s"
 msgstr "Otevřené nálezy: %s"
@@ -9312,8 +9312,8 @@ msgstr "Stiskněte tlačítko %s. Vlak se rozjede a vy s ním."
 msgid "Press the mouse wheel down, hold it and drag. The view moves sideways, up and down."
 msgstr "Stiskněte kolečko myši, podržte je a táhněte. Pohled se posouvá do stran, nahoru a dolů."
 
-msgid "Press the play button under the view, or the space bar. The curve beside it is the train's speed, and the orange marks are its stops."
-msgstr "Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Křivka vedle něj je rychlost vlaku a oranžové značky jsou jeho zastávky."
+msgid "Press the play button under the view, or the space bar. Under it is the line: the blue curve is the train's speed, and the rings are its stops."
+msgstr "Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Pod ním je trať: modrá křivka je rychlost vlaku a kroužky jsou jeho zastavení."
 
 msgid "Press the play button, or the space bar. The curve beside it shows the speed along the way."
 msgstr "Stiskněte tlačítko přehrávání, nebo mezerník. Křivka vedle něj ukazuje rychlost během cesty."
@@ -9368,9 +9368,6 @@ msgstr "Vlastnosti projektu"
 
 msgid "Project warnings"
 msgstr "Varování projektu"
-
-msgid "Project: %s"
-msgstr "Projekt: %s"
 
 msgid "Properties"
 msgstr "Vlastnosti"
@@ -10940,6 +10937,9 @@ msgstr "Rychlostníky"
 
 msgid "Speed boards and their warnings, gradient boards and station names along a track range, for both directions."
 msgstr "Rychlostníky s předvěstníky, sklonovníky a názvy stanic podél úseku koleje, pro oba směry."
+
+msgid "Speed of the train"
+msgstr "Rychlost vlaku"
 
 msgid "Speed step"
 msgstr "Krok rychlosti"
@@ -12711,6 +12711,9 @@ msgstr "Neprůhlednost se nepodařilo změnit. Zkuste to znovu."
 msgid "The open was stopped; the project is as it was"
 msgstr "Otevírání bylo zastaveno; projekt zůstává, jak byl"
 
+msgid "The other tabs of this panel"
+msgstr "Další karty tohoto panelu"
+
 msgid "The other track is not where the section's spacing puts it"
 msgstr "Druhá kolej neleží tam, kam ji dává osová vzdálenost v řezu"
 
@@ -12798,8 +12801,8 @@ msgstr "Hrana nástupiště v {at} je příliš nízko nad kolejnicí"
 msgid "The platform is {width} wide, and the item needs {needed} from its edge."
 msgstr "Nástupiště je široké {width} a položka potřebuje {needed} od jeho hrany."
 
-msgid "The play button is on the tab [Timeline]."
-msgstr "Tlačítko přehrávání je na kartě [Timeline]."
+msgid "The play button is on the tab [Ride|bottom tab]."
+msgstr "Tlačítko přehrávání je na kartě [Ride|bottom tab]."
 
 msgid "The point cloud “%s” is ready."
 msgstr "Mračno bodů „%s“ je připraveno."
@@ -13407,6 +13410,9 @@ msgstr "Vlak stojí v zastávce"
 msgid "The train stands. Press the button %s to start it, and once more to stop it."
 msgstr "Vlak stojí. Tlačítkem %s ho rozjeďte a dalším stisknutím zastavte."
 
+msgid "The train that runs. Click to choose another one."
+msgstr "Vlak, který jede. Kliknutím zvolíte jiný."
+
 msgid "The tree spacing must be from 3 to 30 m"
 msgstr "Rozestup stromů musí být od 3 do 30 m"
 
@@ -13481,9 +13487,6 @@ msgstr "Pohled se neustálil včas; ještě se načítá: {names}"
 
 msgid "The view has no picture to take: is the window minimised?"
 msgstr "Z pohledu nelze pořídit obrázek: není okno minimalizované?"
-
-msgid "The view has the keyboard focus: the transport and the camera keys act. F6 moves to the next region."
-msgstr "Klávesnici teď má pohled: fungují klávesy přehrávání a kamery. F6 přejde do další oblasti."
 
 msgid "The view kept: the 3D view (perspective)"
 msgstr "Uloží se pohled: 3D pohled (perspektiva)"
@@ -13872,6 +13875,9 @@ msgstr "Čas mezi odjezdy [s]"
 msgid "Time per picture: graphics card %s ms, processor %s ms. Each has to stay under %s ms."
 msgstr "Čas na jeden snímek: grafická karta %s ms, procesor %s ms. Každý musí zůstat pod %s ms."
 
+msgid "Time since the start, and of the whole run"
+msgstr "Čas od začátku a doba celé jízdy"
+
 msgid "Timeline"
 msgstr "Časová osa"
 
@@ -14060,6 +14066,12 @@ msgstr "Koleje"
 
 msgid "Traction feeder"
 msgstr "Napájení trakce"
+
+msgid "Train, loop and level crossings"
+msgstr "Vlak, opakování a přejezdy"
+
+msgid "Train: %s"
+msgstr "Vlak: %s"
 
 msgid "Trains"
 msgstr "Vlaky"
@@ -16225,6 +16237,14 @@ msgctxt "between two tracks"
 msgid "Spacing [m]"
 msgstr "Osová vzdálenost [m]"
 
+msgctxt "bottom tab"
+msgid "Ride"
+msgstr "Jízda"
+
+msgctxt "bottom tabs"
+msgid "More ▾"
+msgstr "Další ▾"
+
 msgctxt "cab"
 msgid "%s: %s"
 msgstr "%s: %s"
@@ -16465,6 +16485,10 @@ msgctxt "import step"
 msgid "Import"
 msgstr "Import"
 
+msgctxt "issues"
+msgid "%s, out of date"
+msgstr "%s, neaktuální"
+
 msgctxt "key point"
 msgid "CS"
 msgstr "KO"
@@ -16480,10 +16504,6 @@ msgstr "KP"
 msgctxt "key point"
 msgid "TS"
 msgstr "ZP"
-
-msgctxt "keyboard region"
-msgid "View"
-msgstr "Pohled"
 
 msgctxt "kind and family"
 msgid "%s — %s"
@@ -16568,6 +16588,10 @@ msgstr "N"
 msgctxt "object kind"
 msgid "Vegetation"
 msgstr "Vegetace"
+
+msgctxt "of the whole time"
+msgid "/ %s"
+msgstr "/ %s"
 
 msgctxt "place label"
 msgid "Crossing"
@@ -16856,6 +16880,10 @@ msgstr "Místa"
 msgctxt "the part of a ballast bed under one of two tracks, and the whole"
 msgid "Half of the common bed, %s of %s m²"
 msgstr "Polovina společného lože, %s z %s m²"
+
+msgctxt "the train that runs"
+msgid "Train"
+msgstr "Vlak"
 
 msgctxt "timetable"
 msgid "Days"

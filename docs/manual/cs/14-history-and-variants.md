@@ -8,7 +8,7 @@ měníte.
 
 ## Karta Historie
 
-Spodní panel má tři karty: **Časová osa** (Timeline), **Podélný profil** (Profile) a **Historie** (History).
+První karty spodního panelu jsou **Jízda** (Ride), **Podélný profil** (Profile) a **Historie** (History).
 Karta **Historie** vypisuje změny projektu, nejstarší nahoře:
 
 | Sloupec | Ukazuje |
@@ -40,7 +40,7 @@ Karta vypisuje posledních 200 změn. Je-li jich víc, je na druhém řádku **U
 **Varianta** je jedna verze návrhů projektu. Každý projekt má aspoň jednu a jedna varianta je
 **preferovaná**: v té se projekt otevírá. Pracujete vždy v jedné variantě a pohledy ukazují její návrhy.
 
-Stavový řádek ukazuje za trasami variantu, ve které pracujete, například **Varianta: Base**. Kliknutím na ni
+Stavový řádek ukazuje za souřadnicovým systémem variantu, ve které pracujete, například **Varianta: Base**. Kliknutím na ni
 otevřete dialog **Varianty**.
 
 Nabídka **Varianty ▾** na kartě **Projekt** uvádí varianty projektu, preferovaná je označena *(preferovaná)*, a pod nimi

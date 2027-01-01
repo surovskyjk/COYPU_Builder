@@ -39,7 +39,7 @@ geometry and maps the run back onto it, and says so in a warning.
 The 3D view draws every alignment of a project by its mode and starts with its first run. A heavy rail or
 tram alignment is drawn as a track, with rails and sleepers, under **Tracks** in the **Layers** panel. A
 trolleybus or road alignment is drawn as a road, a carriageway strip with no rails, under **Road**. Choose
-another run in the run picker of the **Timeline** tab.
+another run in the run picker of the **Ride** tab, or click the train in the status bar.
 
 ### Opening a LandXML alignment (`.xml`)
 
@@ -56,8 +56,8 @@ tools\godot\Godot_v4.7.2-stable_win64.exe --path client -- --project <full path>
 Builder starts a new project and imports every `<Alignment>` of the file: the horizontal geometry (lines,
 circular curves, transition curves), the vertical profile and the cant.
 
-Started this way, a file that cannot be imported leaves the window empty (the status bar reads **Alignments:
-none**); the reason is printed only in the console of the client. Check such a file first with the command-line tool,
+Started this way, a file that cannot be imported leaves the window empty (the **Layers** panel lists no
+track); the reason is printed only in the console of the client. Check such a file first with the command-line tool,
 which prints the reason directly:
 
 ```powershell
@@ -109,7 +109,7 @@ Rules that matter when you prepare a file:
 ## The coordinate system of a project
 
 A project has one coordinate system (CRS). It is taken from the first alignment you import, and the status
-bar shows it, for example **CRS: EPSG:5514**. Everything imported later — terrain and imagery — is
+bar shows it, for example *EPSG:5514*. Everything imported later — terrain and imagery — is
 converted into this system at import. Heights are never converted; they are used as the files give them.
 
 ## The Project Base Point

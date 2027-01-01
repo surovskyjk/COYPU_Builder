@@ -70,7 +70,7 @@ kolmo shora:
 - Sever je nahoře. Tlačítka **↺** a **↻** pod severkou otáčejí pohledem vždy o čtvrt otáčky a **N** vrátí sever
   nahoru. O jiný úhel pohled otočit nelze.
 - Půdorys posouváte tažením prostředním tlačítkem myši nebo tažením levým tlačítkem při stisknutém mezerníku. V
-  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na časové ose.
+  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na kartě **Jízda**.
 - Kolečko myši přibližuje a oddaluje kolem bodu pod ukazatelem.
 - Trať je nakreslena osou a obrysem pláně. Značky staničení jsou každých 100 m, při oddálení každých 500 m nebo
   každý kilometr, a staničení je popsáno každých 500 m nebo každý kilometr.

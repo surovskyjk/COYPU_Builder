@@ -7,7 +7,7 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 
 ## Části okna
 
-![Hlavní okno: nahoře pás karet, vlevo panel Vrstvy, uprostřed 3D pohled, vpravo panel Inspektor, pod 3D pohledem karta Časová osa a dole stavový řádek](../img/02-main-window.png)
+![Hlavní okno: nahoře pás karet, vlevo panel Vrstvy, uprostřed 3D pohled, vpravo panel Inspektor, pod 3D pohledem karta Jízda a dole stavový řádek](../img/02-main-window.png)
 
 | Část | Kde | Co dělá |
 |---|---|---|
@@ -15,8 +15,8 @@ Snímky obrazovky ukazují výchozí styl rozhraní **Technický**.
 | **Vrstvy** (Layers) | vlevo | Co projekt obsahuje, ve skupinách s ikonou oka pro viditelnost: koleje a komunikace, výhybky, stavby, zařízení, koridor, terén, snímky, další importovaná data a popisky. Pod nimi je posuvník **Neprůhlednost terénu**. |
 | 3D pohled | uprostřed | Trať, vlak a vše kolem nich. |
 | **Inspektor** (Inspector) | vpravo | Vlastnosti toho, co je vybráno v panelu **Vrstvy** nebo v pohledu; když není vybráno nic, vlastnosti projektu. |
-| **Časová osa** (Timeline) / **Podélný profil** (Profile) / **Historie** (History) | pod 3D pohledem | Tři karty: ovládání přehrávání jízdy ([kapitola 5](05-kinematic-playback.md)), podélný profil trasy a terénu ([kapitola 6](06-terrain-and-imagery.md#karta-podélný-profil); jeho úpravy popisuje [kapitola 15](15-profile-and-plan-view.md)) a změny projektu ([kapitola 14](14-history-and-variants.md#karta-historie)). |
-| Stavový řádek | dole | Stav backendu, název projektu, jeho souřadnicový systém, trasy, hlášení a vpravo uvedení autorství terénu a snímků, které jsou na obrazovce. |
+| **Jízda** (Ride) / **Podélný profil** (Profile) / **Historie** (History) | pod 3D pohledem | Karty; ty, které se nevejdou, jsou v nabídce **Další ▾**. První tři: jízda a její přehrávání ([kapitola 5](05-kinematic-playback.md)), podélný profil trasy a terénu ([kapitola 6](06-terrain-and-imagery.md#karta-podélný-profil); jeho úpravy popisuje [kapitola 15](15-profile-and-plan-view.md)) a změny projektu ([kapitola 14](14-history-and-variants.md#karta-historie)). |
+| Stavový řádek | dole | Zda je projekt uložen, jeho souřadnicový systém, varianta, vlak, hlášení a vpravo uvedení autorství terénu a snímků, které jsou na obrazovce, a počet otevřených nálezů. |
 
 Nejmenší velikost okna je 1280 × 680 pixelů.
 
@@ -69,16 +69,19 @@ Zleva doprava ukazuje:
   a stav *spouští se*, *připojuje se* nebo *obnovuje spojení* (oranžově), *odpojena* nebo *selhala* (červeně); viz [Řešení
   problémů](10-troubleshooting.md). Když na údaj najedete ukazatelem myši, zobrazí se verze backendu a číslo
   protokolu.
-- **Projekt:** a název projektu; nápověda ukazuje cestu k souboru nebo *Zatím neuloženo*.
-- **Souř. systém:** a souřadnicový systém projektu, například *EPSG:5514*.
-- **Trasa:** a název a délka trasy (je-li tras více, **Trasy:** a jejich počet a celková délka;
-  není-li žádná: **Trasy: žádné**).
+- Souřadnicový systém projektu, například *EPSG:5514*.
+- **Varianta:** a varianta, ve které pracujete. Kliknutím otevřete dialog **Varianty**.
+- **Vlak:** a jízda, která se přehrává. Kliknutím zvolíte jinou.
 - Když se připojený soubor změnil nebo ho nelze najít, oznámení o tom. Kliknutím zjistíte, který to je
   ([kapitola 38](38-working-in-a-team.md#co-znamenají-stavy)).
 - Hlášení: *Uloženo: …*, výsledky importu a chybová hlášení.
 - Vpravo, jakmile se zobrazuje terén nebo snímky, uvedení autorství dat na obrazovce, případně *N zdrojů dat*,
   když zdroje nemají text s uvedením autorství. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno
   **Zdroje dat** ([kapitola 6](06-terrain-and-imagery.md#uvádění-autorství-a-okno-zdroje-dat)).
+- Na pravém konci, když proběhly kontroly: počet otevřených nálezů, například *4 nálezy*, a slovo *neaktuální*, když se projekt
+  od té doby změnil. Kliknutím otevřete jejich seznam ([kapitola 17](17-checks.md)).
+
+Název projektu je v záhlaví a ve stylu Sandbox vlevo ve stavovém řádku. Jeho nápověda ukazuje cestu k souboru, nebo *Zatím neuloženo*, a trasy s jejich délkou.
 
 ### Panel Vrstvy
 
@@ -389,7 +392,7 @@ Ve stylu **Sandbox** se pás karet změní v jednu plovoucí lištu nahoře s n�
 některé příkazy mají jen ikonu a název v nápovědě. Co se nevejde, je v nabídce **Další ▾**. Panely se vznášejí nad
 3D pohledem.
 
-![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole časová osa jako plovoucí lišta. Uvedení autorství na pravém konci stavového řádku.](../img/04-sandbox.png)
+![Styl Sandbox: nahoře plovoucí lišta příkazů, nad 3D pohledem s terénem a leteckými snímky průsvitné karty Vrstvy a Inspektor, dole karta Jízda jako plovoucí lišta. Uvedení autorství vpravo ve stavového řádku.](../img/04-sandbox.png)
 
 ---
 

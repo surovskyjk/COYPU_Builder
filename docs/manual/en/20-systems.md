@@ -89,7 +89,7 @@ vehicle's clearing time**. The part hidden by the terrain is red. Buildings, tre
 without a line speed has no triangle.
 
 **In playback** the crossing closes before the train and opens after it: the lights flash in turn, then the arms come down.
-The times are parameters of the rule. The button with the barrier on the playback bar, **Level crossings close for the train**,
+The times are parameters of the rule. **Level crossings close for the train**, behind the last button of the **Ride** tab,
 turns this off; it is there while the run meets a crossing. The project itself does not change.
 
 ### Posts

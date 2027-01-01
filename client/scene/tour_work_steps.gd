@@ -327,9 +327,7 @@ func _bottom_tab(tab: StringName, title: String) -> Variant:
 		return null
 	for index in tabs.get_tab_count():
 		if tabs.get_tab_title(index) == title:
-			var rect := tabs.get_tab_bar().get_tab_rect(index)
-			rect.position += tabs.get_tab_bar().get_global_rect().position
-			return rect
+			return _shell.bottom_tab_rect(index)
 	return null
 
 

@@ -42,7 +42,7 @@
     {
       "id": "play",
       "title": "Start the train",
-      "text": "Press the play button under the view, or the space bar. The curve beside it is the train's speed, and the orange marks are its stops.",
+      "text": "Press the play button under the view, or the space bar. Under it is the line: the blue curve is the train's speed, and the rings are its stops.",
       "targets": ["timeline.play", "tab.timeline"],
       "until": "train.runs",
       "show_me": "play_train"

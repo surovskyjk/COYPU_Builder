@@ -89,8 +89,8 @@ návrhu za **dobu vyklizení vozidlem** z pravidla. Část zakrytá terénem je 
 neposuzují. U koleje bez traťové rychlosti se trojúhelník neukáže.
 
 **Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory.
-Časy jsou parametry pravidla. Vypnete to tlačítkem se závorou na kartě **Časová osa** (Timeline), **Přejezdy se
-před vlakem zavírají**; je tam, když jízda vede přes přejezd. Projekt se tím nemění.
+Časy jsou parametry pravidla. Vypnete to volbou **Přejezdy se před vlakem zavírají** za posledním
+tlačítkem karty **Jízda** (Ride) pod pohledem; je tam, když jízda vede přes přejezd. Projekt se tím nemění.
 
 ### Sloupky
 

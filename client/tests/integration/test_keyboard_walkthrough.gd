@@ -300,7 +300,7 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	_tap(KEY_SPACE)
 	await _settle()
 
-	# 5. F6 three times reaches the timeline; Tab reaches the run picker; Enter opens it, Down and Enter choose the other run.
+	# 5. F6 three times reaches the bottom panel; Tab reaches the run's choices; Enter opens them on the run picker; Enter opens that, Down and Enter choose the other run.
 	for _step in 3:
 		_press(KEY_F6)
 		await _settle()
@@ -308,13 +308,16 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	var picker := shell.timeline_bar().run_picker()
 	var reached := false
 	for _tab in _MAX_TABS:
-		if get_viewport().gui_get_focus_owner() == picker:
+		if get_viewport().gui_get_focus_owner() == shell.timeline_bar().options_button():
 			reached = true
 			break
 		_press(KEY_TAB)
 		await _settle(1)
-	assert_bool(reached).append_failure_message("Tab did not reach the run picker").is_true()
+	assert_bool(reached).append_failure_message("Tab did not reach the run's choices").is_true()
 	assert_str(_region(shell)).is_equal("bottom")
+	_tap(KEY_ENTER)
+	await _settle()
+	assert_bool(picker.has_focus()).append_failure_message("Enter did not open the run's choices").is_true()
 	_press(KEY_ENTER)
 	await _settle()
 	assert_bool(picker.get_popup().visible).append_failure_message("Enter did not open the run picker").is_true()
@@ -322,6 +325,9 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	_press(KEY_ENTER)
 	await _settle()
 	assert_bool(await _await_run(main, second_run)).append_failure_message("the run picker did not bind the second run").is_true()
+	_press(KEY_ESCAPE)
+	await _settle()
+	assert_bool(shell.timeline_bar().options_popup().visible).append_failure_message("Escape did not close the run's choices").is_false()
 	assert_str(_bound_run_id(main)).is_not_equal(first_run)
 
 	# 6. Shift+F6 goes back to the Inspector.

@@ -27,8 +27,8 @@ Open the sample line, move the view, start the train and ride in its cab. (about
 3. **Come closer.** Turn the mouse wheel over the view. One way brings you closer, the other takes you farther
    away.
 4. **Move the view.** Press the mouse wheel down, hold it and drag. The view moves sideways, up and down.
-5. **Start the train.** Press the play button under the view, or the space bar. The curve beside it is the
-   train's speed, and the orange marks are its stops.
+5. **Start the train.** Press the play button under the view, or the space bar. Under it is the line: the blue
+   curve is the train's speed, and the rings are its stops.
 6. **Ride in the cab.** Press **Cab**. You see the line as the driver does.
 7. **Step out again.** Press **Orbit**. This is the view you started with, the one you will use most.
 8. **Choose a look.** Open the menu beside the cameras and choose **Presentation** under **Look**. It adds the

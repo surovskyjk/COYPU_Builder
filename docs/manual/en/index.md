@@ -59,7 +59,7 @@ COYPU. It does not change those files. Its own project file is `.coypub` (see
    `.coypu` and LandXML, coordinate systems, saving
 4. [The window, the cameras and the view modes](04-viewport-and-navigation.md) — ribbon, panels, status bar,
    Orbit / Wayside / Cab / In front, the driver's cab, the right-click ring, the view modes, names in the 3D view, settings
-5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the timeline,
+5. [Playing a train run](05-kinematic-playback.md) — computing runs, choosing a run, the strip along the line,
    stops, playback rate, shortcuts
 6. [Terrain, imagery and the ground profile](06-terrain-and-imagery.md) — importing files and online
    sources, layers, the cadastral map, attribution, the Profile tab

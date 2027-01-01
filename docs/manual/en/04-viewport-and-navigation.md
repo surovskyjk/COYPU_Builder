@@ -7,7 +7,7 @@ window. The screenshots show the default **Engineering** interface style.
 
 ## The parts of the window
 
-![The main window with the ribbon at the top, the Layers panel on the left, the 3D view in the middle, the Inspector panel on the right, the Timeline tab below the 3D view and the status bar at the bottom](../img/02-main-window.png)
+![The main window with the ribbon at the top, the Layers panel on the left, the 3D view in the middle, the Inspector panel on the right, the Ride tab below the 3D view and the status bar at the bottom](../img/02-main-window.png)
 
 | Part | Where | What it does |
 |---|---|---|
@@ -15,8 +15,8 @@ window. The screenshots show the default **Engineering** interface style.
 | **Layers** | left | What the project holds, in groups with a visibility eye each: tracks and roads, junctions, structures, objects, the corridor, terrain, imagery and the other imported data, and labels. Below them the **Terrain opacity** slider. |
 | 3D view | middle | The line, the train and everything around them. |
 | **Inspector** | right | The properties of what is selected, in the **Layers** panel or in the view; with nothing selected, the project. |
-| **Timeline** / **Profile** / **History** | below the 3D view | Three tabs: the playback controls of the run ([chapter 5](05-kinematic-playback.md)), the profile of the alignment over the ground ([chapter 6](06-terrain-and-imagery.md#the-profile-tab), and [15](15-profile-and-plan-view.md) for editing it), and the project's changes ([chapter 14](14-history-and-variants.md#the-history-tab)). |
-| Status bar | bottom | The state of the backend, the project name, its coordinate system, the alignments, messages, and on the right the attribution of the terrain and imagery on screen. |
+| **Ride** / **Profile** / **History** | below the 3D view | Tabs; those that do not fit are in the menu **More ▾**. The first three: the run and its playback controls ([chapter 5](05-kinematic-playback.md)), the profile of the alignment over the ground ([chapter 6](06-terrain-and-imagery.md#the-profile-tab), and [15](15-profile-and-plan-view.md) for editing it), and the project's changes ([chapter 14](14-history-and-variants.md#the-history-tab)). |
+| Status bar | bottom | Whether the project is saved, its coordinate system, the variant, the train, messages, and on the right the attribution of the terrain and imagery on screen and the number of open issues. |
 
 The smallest window size is 1280 × 680 pixels.
 
@@ -67,16 +67,19 @@ From left to right:
   *starting*, *connecting* or *reconnecting* (orange), *disconnected* or *failed* (red); see
   [Troubleshooting](10-troubleshooting.md). Hold the pointer over it to see the backend's version and
   protocol number.
-- **Project:** the project name; the tooltip shows the file path, or *Not saved yet*.
-- **CRS:** the coordinate system of the project, for example *EPSG:5514*.
-- **Alignment:** the name and length of the alignment (with several: **Alignments:** their number and total
-  length; with none: **Alignments: none**).
+- The coordinate system of the project, for example *EPSG:5514*.
+- **Variant:** the variant you work in. Click it to open the **Variants** dialog.
+- **Train:** the run that is played. Click it to choose another one.
 - When a linked file changed or is not found: for example *1 reference changed*. Click it to see which one
   ([chapter 38](38-working-in-a-team.md#what-the-state-means)).
 - A message field: *Saved …*, import results and error sentences.
 - On the right, as soon as terrain or imagery is shown: the attribution of the data on screen, or
   *N data sources* when the sources have no attribution text. Click it, or press **Ctrl+Shift+D**, to open the
   **Data sources** window ([chapter 6](06-terrain-and-imagery.md#attribution-and-the-data-sources-window)).
+- At the right end, after the checks have run: the number of open issues, for example *4 issues*, with *out of date* when the
+  project has changed since. Click it to open their list ([chapter 17](17-checks.md)).
+
+The name of the project is in the header, and in the Sandbox style at the left of the status bar. Its tooltip shows the file path, or *Not saved yet*, and the alignments with their length.
 
 ### The Layers panel
 
@@ -390,7 +393,7 @@ In the **Sandbox** style the ribbon becomes one floating bar at the top with the
 some commands show only their icons, with the names in their tooltips. What has no room is in **More ▾**. The panels float over
 the 3D view.
 
-![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the timeline as a floating bar at the bottom. Attribution at the right end of the status bar.](../img/04-sandbox.png)
+![The Sandbox style: a floating command bar at the top, translucent Layers and Inspector cards over the 3D view with terrain and aerial imagery, and the Ride tab as a floating bar at the bottom. Attribution on the right of the status bar.](../img/04-sandbox.png)
 
 ---
 

@@ -131,6 +131,11 @@ func alignment_id() -> String:
 	return _table.alignment_id() if _table != null else ""
 
 
+## The frame table of the track the bound run is on, or null.
+func alignment_table() -> AlignmentTable:
+	return _table if _bound else null
+
+
 ## The bound run table (T-141: the timeline bar draws its speed trace from it), or null when unbound.
 func run_table() -> RunTable:
 	return _run

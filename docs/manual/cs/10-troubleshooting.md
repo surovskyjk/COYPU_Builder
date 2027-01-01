@@ -54,21 +54,21 @@ zachovat, doplní *Změny od posledního uložení jsou ztracené.*
 Po neúspěšném **Otevřít jízdu…** Builder ponechá nový prázdný projekt a důvod ukáže ve stavovém řádku. Hlášení
 *Soubor není projekt COYPU* znamená, že jste nevybrali soubor `.coypu` programu COYPU.
 
-### Po příkazu Otevřít jízdu zůstane časová osa prázdná
+### Po příkazu Otevřít jízdu zůstane karta Jízda prázdná
 
-Karta **Časová osa** (Timeline) stále uvádí *Chcete-li tu přehrát vlak, vypočítejte jízdy na kartě Jízda, nebo
+Karta **Jízda** (Ride) pod pohledem stále uvádí *Chcete-li tu přehrát vlak, vypočítejte jízdy nahoře na kartě Jízda, nebo
 otevřete jízdu COYPU*, přestože se soubor otevřel a kolej je vykreslena: projekt programu COYPU byl uložen bez
 jízd a stavový řádek to při otevření oznámil. Vypočtěte je v Builderu: vyberte trasu a klikněte na **Vypočítat
 jízdy** na kartě **Jízda** ([kapitola 5](05-kinematic-playback.md#výpočet-jízd)).
 
 Jízdy vypočtené v Builderu se neukládají do projektového souboru. Po dalším otevření projektu je vypočtěte znovu.
 
-Vozidlo, které není v katalogu aplikace Builder, není důvodem prázdné časové osy: vykreslí se jako obecný vlak jeho
+Vozidlo, které není v katalogu aplikace Builder, není důvodem prázdné karty: vykreslí se jako obecný vlak jeho
 délky.
 
 ### Soubor LandXML zadaný volbou --project nic nezobrazí
 
-Stavový řádek ukazuje **Trasy: žádné**. Důvod se vypíše jen do konzole klienta. Soubor zkontrolujte příkazem
+V panelu **Vrstvy** není žádná kolej. Důvod se vypíše jen do konzole klienta. Soubor zkontrolujte příkazem
 `uv run coypu-builder-backend inspect <file>` ([kapitola
 8](08-command-line-tools.md#inspect--kontrola-souboru-landxml)). Nejčastějším důvodem je soubor bez
 souřadnicového systému (*file carries no CRS; pass --crs*): doplňte do souboru element `CoordinateSystem` s
@@ -140,8 +140,8 @@ pohled](15-profile-and-plan-view.md)). Importovaný soubor LandXML zůstane beze
 **Mohu exportovat do IFC?** Ano: **Exportovat IFC…** v nabídce **IFC** na kartě **Model** zapíše soubor IFC 4.3
 a zkontroluje ho. Viz [IFC](26-ifc.md).
 
-**Mohu přehrát druhou jízdu projektu?** Ano: zvolte ji ve výběru jízdy vlevo na liště jízdy na kartě **Časová
-osa** ([kapitola 5](05-kinematic-playback.md#jízdy-seskupené-podle-vozidla)).
+**Mohu přehrát druhou jízdu projektu?** Ano: zvolte ji ve výběru jízdy, který otevřete kliknutím na vlak ve stavovém řádku
+nebo posledním tlačítkem karty **Jízda** pod pohledem ([kapitola 5](05-kinematic-playback.md#jízdy-seskupené-podle-vozidla)).
 
 **Kam se posílají moje data?**
 Klient komunikuje jen s backendem na vašem vlastním počítači (`127.0.0.1`). Backend se připojuje k internetu

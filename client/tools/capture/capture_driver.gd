@@ -543,6 +543,8 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]), shot.get("sheet_zoom", Vector3.ZERO))
 	var picker := _shell.timeline_bar().run_picker()
 	if shot.get("run_picker", "") == "open":
+		_shell.timeline_bar().toggle_options()
+		await _frames(3)
 		picker.show_popup()
 		await _frames(3)
 	if shot.has("output_tab"):

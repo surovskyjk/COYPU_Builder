@@ -1078,7 +1078,11 @@ func more_button() -> RibbonMenu:
 ## Shows the name of the open project in the header.
 func set_project_name(text: String) -> void:
 	_project_name.text = text
-	_project_name.tooltip_text = text
+
+
+## What the project's name says under the pointer: its file and its tracks.
+func set_project_tip(text: String) -> void:
+	_project_name.tooltip_text = text if not text.is_empty() else _project_name.text
 
 
 ## The variant switcher (T-182), whose choices the menu Variants ▾ lists.

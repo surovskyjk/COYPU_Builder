@@ -290,7 +290,7 @@ Změna názvu, uvedení autorství, licence nebo označení modelu povrchu je zm
 
 ## Uvádění autorství a okno Zdroje dat
 
-Kdykoli je na obrazovce terén nebo snímky, pravý konec stavového řádku ukazuje uvedení autorství zdrojů, které
+Kdykoli je na obrazovce terén nebo snímky, stavový řádek vpravo ukazuje uvedení autorství zdrojů, které
 se na pohledu podílejí. Kliknutím na něj nebo klávesami `Ctrl+Shift+D` otevřete okno **Zdroje dat**. Uvádí každý
 zdroj na obrazovce s jeho uvedením autorství, licencí a upozorněními. Uvádí také varování naposledy otevřeného
 projektu (**Varování projektu**) a snímků (**Varování snímků**). Tlačítko **Odkazy…** otevře okno se všemi
@@ -307,7 +307,7 @@ vypnete.
 
 ## Karta Podélný profil
 
-Karta **Podélný profil** vedle karty **Časová osa** (Timeline) ukazuje podélný profil vykreslované trasy: výšku
+Karta **Podélný profil** vedle karty **Jízda** (Ride) ukazuje podélný profil vykreslované trasy: výšku
 temene kolejnice, terén pod osou koleje a zářezy a násypy.
 
 ![Karta Podélný profil se syntetickým terénem: kolejnice a linie terénu od km 12,5 do km 17,5 při desetinásobném zvětšení výškového měřítka, zářez vystínovaný oranžově, šrafovaný úsek bez dat o terénu, kurzor v km 14,827 a údaje vpravo](../img/06-profile.png)

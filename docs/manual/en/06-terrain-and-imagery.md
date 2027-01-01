@@ -284,7 +284,7 @@ Changing the name, the attribution, the licence or the surface-model flag makes 
 
 ## Attribution and the Data sources window
 
-Whenever terrain or imagery is on screen, the right end of the status bar shows the attribution of the
+Whenever terrain or imagery is on screen, the status bar shows on the right the attribution of the
 sources that contribute to the view. Click it, or press **Ctrl+Shift+D**, to open the **Data sources** window.
 It lists every source on screen with its attribution, its licence and its notices. It also lists the warnings
 of the last opened project (**Project warnings**) and of the imagery (**Imagery warnings**). **References…** opens
@@ -300,7 +300,7 @@ square before a terrain entry in **Data sources** is its tint. Click the button 
 
 ## The Profile tab
 
-The **Profile** tab beside **Timeline** shows a longitudinal section of the drawn alignment: the rail level,
+The **Profile** tab beside **Ride** shows a longitudinal section of the drawn alignment: the rail level,
 the ground line under the centreline, and the cut and fill.
 
 ![The Profile tab with synthetic terrain: rail and ground line from km 12.5 to km 17.5 at 10× vertical exaggeration, a cut shaded orange, a hatched span without ground data, the cursor at km 14.827 and the readout on the right](../img/06-profile.png)

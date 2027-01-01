@@ -27,8 +27,8 @@ Otevřete ukázkovou trať, pohnete pohledem, spustíte vlak a svezete se v kabi
 3. **Přibližte se.** Otáčejte nad pohledem kolečkem myši. Jedním směrem se přiblížíte, druhým oddálíte.
 4. **Posuňte pohled.** Stiskněte kolečko myši, podržte je a táhněte. Pohled se posouvá do stran, nahoru a
    dolů.
-5. **Rozjeďte vlak.** Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Křivka vedle něj je rychlost
-   vlaku a oranžové značky jsou jeho zastávky.
+5. **Rozjeďte vlak.** Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Pod ním je trať: modrá křivka
+   je rychlost vlaku a kroužky jsou jeho zastavení.
 6. **Jízda v kabině.** Stiskněte **Z kabiny**. Trať vidíte jako strojvedoucí.
 7. **Vystupte z kabiny.** Stiskněte **Volně**. To je pohled, se kterým jste začínali a který budete používat
    nejčastěji.

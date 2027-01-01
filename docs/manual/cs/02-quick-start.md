@@ -44,27 +44,27 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 6. Počkejte, dokud je zobrazeno okno *Otevírá se kralupy_neratovice_092…*. Potom 3D pohled ukáže kolej a na ní
    vlak.
 
-![Okno COYPU Builder s otevřenou ukázkovou jízdou: pás karet, panel Vrstvy, 3D pohled s vlakem na koleji, panel Inspektor, časová osa a stavový řádek](../img/02-main-window.png)
+![Okno COYPU Builder s otevřenou ukázkovou jízdou: pás karet, panel Vrstvy, 3D pohled s vlakem na koleji, panel Inspektor, karta Jízda a stavový řádek](../img/02-main-window.png)
 
 *Okno po otevření ukázkové jízdy. Vlak je obecný model vytvořený z rozměrů a barvy vozidla (viz
 [kapitola 5](05-kinematic-playback.md#jak-vozidla-vypadají)).*
 
 Zkontrolujte, co okno ukazuje:
 
-- Stavový řádek uvádí **Projekt: Bez názvu**, **Souř. systém: EPSG:5514** a **Trasa: Track 1, 18,18 km**.
+- Záhlaví ukazuje název projektu, *Bez názvu*, a stavový řádek jeho souřadnicový systém, *EPSG:5514*.
 - Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Koleje**.
 - Panel **Inspektor** (Inspector) ukazuje projekt: jeho název, souřadnicový systém, **Základní bod** a **Obsah**
   (*1 trasa · 2 jízdy · 0 zdrojů*). Pohled přehrává první jízdu.
-- Karta **Časová osa** (Timeline) pod 3D pohledem ukazuje jízdu: průběh rychlosti, zastavení jako oranžové
-  značky a celkovou dobu jízdy (*19:19,1*).
+- Karta **Jízda** (Ride) pod 3D pohledem ukazuje jízdu podél trati: oblouky, rychlost, zastavení jako kroužky s
+  názvy a celkovou dobu jízdy (*19:19*).
 
 ## Přehrání jízdy
 
-1. Stiskněte mezerník nebo klikněte na tlačítko přehrávání na kartě **Časová osa**. Vlak se
-   rozjede a údaje ukazují čas, staničení (*km …*) a rychlost (*km/h*).
+1. Stiskněte mezerník nebo klikněte na tlačítko přehrávání na kartě **Jízda** pod pohledem. Vlak se
+   rozjede a údaje ukazují staničení (*km*), rychlost (*v*) a čas (*t*).
 2. Otevřete seznam rychlosti přehrávání vedle ovládacích tlačítek (ukazuje **1×**) a zvolte **8×**. Jízda
    se nyní přehrává osmkrát rychleji.
-3. Klikněte kamkoli na lištu jízdy pod tlačítky; přehrávání skočí na tento okamžik jízdy.
+3. Klikněte kamkoli na pás trati pod tlačítky; přehrávání skočí na okamžik, kdy tam vlak je.
 4. Stiskněte `Ctrl+šipka vpravo` a přehrávání skočí na další zastavení.
 5. Dalším stisknutím mezerníku přehrávání pozastavíte.
 

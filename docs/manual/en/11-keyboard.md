@@ -10,12 +10,12 @@ moment one of them holds the keys. The view is the default.
 | **View** | Escape, or a click on the 3D view | The transport, the camera keys and the view keys |
 | **Layers** | F6 | The layer tree and the opacity slider |
 | **Inspector** | F6 | The fields and buttons of the selected object |
-| **Timeline** | F6 | The timeline bar: the transport buttons, the scrub row, the rate and the run picker |
+| **Ride** | F6 | The tabs under the view, and on **Ride** the transport buttons, the rate, the button for the train, and the strip |
 | **Map** | F6 | The buttons of the map and of its figures, while the map or its button is shown |
 | **Start** | F6 | The buttons of [the start card](02-quick-start.md#the-start-card), while no project is open |
 
 F6 moves the focus to the next region and Shift+F6 to the previous one; the order wraps at both ends. The
-focused region has a thin outline, and the status bar shows **View** while the view has the keys.
+focused region has a thin outline, also the view while it has the keys.
 
 Tab moves between the controls of the region the focus is in, and it wraps at the end. Tab never leaves the
 region. Escape returns the focus to the view from any region, and a click on the 3D view does the same.
@@ -63,9 +63,9 @@ and Space as play) do nothing while Layers has the focus.
 edit in progress and returns the focus to the view. F6 leaves a text field and discards what was typed in
 it; press Enter first to keep the change.
 
-**Timeline.** Tab moves between the transport buttons, the scrub row, the rate control and the run picker.
-On the scrub row, Left and Right step the run by 1 s. The loop toggle is one of the transport buttons. On the run picker, Enter opens the list, Up and Down
-choose a run, and Enter confirms. The tables of the **Timetable** tab have
+**Ride.** Tab moves between the transport buttons, the rate list, the button **Train, loop and level crossings** and the strip.
+On the strip, Left and Right step the run by 1 s. Enter on the button opens the choice of the train, the filter and the loop; Tab
+moves between them and Escape closes them. On the run picker, Enter opens the list, Up and Down choose a run, and Enter confirms. The tables of the **Timetable** tab have
 [keys of their own](39-timetables.md#typing), as a spreadsheet has.
 
 ## File, undo and settings shortcuts
@@ -109,7 +109,7 @@ Right-click in the 3D view, or press the **Menu** key or **Shift+F10**, to open 
 
 ## Good to know
 
-- A click on a transport button or on the scrub row does not take the keys from the view. After such a click
+- A click on a transport button or on the strip does not take the keys from the view. After such a click
   the arrows and Space still act on the run.
 - A click on a Layers row or eye, or on a control in the Inspector, moves the focus into that region. A click
   on the 3D view, or Escape, brings the keys back to the view.

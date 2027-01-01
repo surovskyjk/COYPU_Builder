@@ -8,7 +8,7 @@ you see and change them.
 
 ## The History tab
 
-The bottom dock has three tabs: **Timeline**, **Profile** and **History**. The History tab lists the
+The first tabs of the bottom panel are **Ride**, **Profile** and **History**. The History tab lists the
 project's changes, the oldest at the top:
 
 | Column | Shows |
@@ -40,7 +40,7 @@ Ctrl+Z and Ctrl+Y still undo and redo one change at a time, as long as no text f
 A **variant** is one version of the project's designs. Every project has at least one, and one variant is
 **preferred**: the project opens on it. You work in one variant at a time; the views show its designs.
 
-The status bar shows the variant you work in after the alignments, for example **Variant: Base**. Click it
+The status bar shows the variant you work in after the coordinate system, for example **Variant: Base**. Click it
 to open the **Variants** dialog.
 
 The menu **Variants ▾** on the **Project** tab lists the project's variants, the preferred one marked "(preferred)", and

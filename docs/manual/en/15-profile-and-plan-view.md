@@ -73,7 +73,7 @@ straight above:
 - North is up. The **↺** and **↻** buttons under the north arrow turn the drawing a quarter turn at a time,
   and **N** puts north up again. The drawing cannot be turned by other angles.
 - Drag with the middle mouse button, or hold **Space** and drag with the left button, to move the drawing.
-  In the plan view Space does not start or stop the run; use the play button of the timeline.
+  In the plan view Space does not start or stop the run; use the play button of the **Ride** tab.
 - The mouse wheel zooms in and out about the point under the pointer.
 - The track is drawn as its centre line with the outline of its formation. Ticks mark every 100 m, or every
   500 m or kilometre when zoomed out, and the stations are labelled every 500 m or every kilometre.

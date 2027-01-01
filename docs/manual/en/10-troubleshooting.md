@@ -52,21 +52,21 @@ not be kept does it add *Changes since the last save are lost.*
 After a failed **Open run…**, Builder keeps the new, empty project and shows the reason in the status bar. The
 message *not a COYPU project file* means that the file is not a `.coypu` project of COYPU.
 
-### The timeline stays empty after Open run…
+### The Ride tab stays empty after Open run…
 
-The **Timeline** tab still says *Compute runs on the Run tab, or open a COYPU run, to play a train here* although
+The **Ride** tab still says *Compute runs on the Run tab, or open a COYPU run, to play a train here* although
 the file opened and the track is drawn: the COYPU project was saved without its runs, and the status bar said so when
 it opened. Compute them in Builder: select the alignment and click **Compute runs** on the **Run** tab ([chapter 5](05-kinematic-playback.md#computing-runs)).
 
 The runs you compute in Builder are not saved in the project file. After you open the project again, compute them
 again.
 
-A vehicle that is not in Builder's catalogue is no reason for an empty timeline: it is drawn as a generic train of its
+A vehicle that is not in Builder's catalogue is no reason for an empty **Ride** tab: it is drawn as a generic train of its
 length.
 
 ### A LandXML file named with --project shows nothing
 
-The status bar reads **Alignments: none**. The reason is printed only in the client's console. Check the file
+The **Layers** panel lists no track. The reason is printed only in the client's console. Check the file
 with `uv run coypu-builder-backend inspect <file>` ([chapter 8](08-command-line-tools.md#inspect--check-a-landxml-file)).
 The most frequent reason is a file without a coordinate system (*file carries no CRS; pass --crs*): add a
 `CoordinateSystem` element with an `epsgCode` to the file.
@@ -141,7 +141,7 @@ Yes: **Export IFC…** in the **IFC** menu on the **Model** tab writes an IFC 4.
 [IFC](26-ifc.md).
 
 **Can I play the second run of a project?**
-Yes: choose it in the run picker, at the left of the scrub row in the **Timeline** tab
+Yes: choose it in the run picker, which opens from the train in the status bar or from the last button of the **Ride** tab
 ([chapter 5](05-kinematic-playback.md#runs-grouped-by-vehicle)).
 
 **Where is my data sent?**

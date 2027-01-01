@@ -85,10 +85,10 @@ static func profile(c := _light) -> Dictionary:
 	}
 
 
-## The timeline: the speed, the stops and the cursor.
+## The strip along the line: the curvature, the stops, the speed and the cursor.
 static func timeline(c := _light) -> Dictionary:
 	return {
-		&"trace": _with(c[&"accent"], 0.6), &"span": _with(c[&"ink_soft"], 0.16), &"marker": c[&"line_strong"], &"axis": c[&"line_strong"],
+		&"ink": c[&"ink"], &"curve": c[&"soft"], &"ring": c[&"surface"], &"speed": c[&"accent"], &"axis": c[&"line_strong"],
 		&"label": c[&"ink_soft"], &"playhead": c[&"accent"],
 	}
 

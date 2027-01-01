@@ -43,27 +43,27 @@ Tab moves between the buttons and Enter presses one. The card goes as soon as a 
 6. Wait while the window *Opening kralupy_neratovice_092…* is shown. Then the 3D view shows the track with
    a train on it.
 
-![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, timeline and status bar](../img/02-main-window.png)
+![The COYPU Builder window with the sample run open: ribbon, Layers panel, 3D view with the train on the track, Inspector panel, Ride tab and status bar](../img/02-main-window.png)
 
 *The window after opening the sample run. The train is a generic model made from the vehicle's dimensions
 and colour (see [chapter 5](05-kinematic-playback.md#how-the-vehicles-look)).*
 
 Check what the window tells you:
 
-- The status bar shows **Project: Untitled**, **CRS: EPSG:5514** and **Alignment: Track 1, 18.18 km**.
+- The header shows the name of the project, *Untitled*, and the status bar its coordinate system, *EPSG:5514*.
 - The **Layers** panel lists **Track 1** under **Tracks**.
 - The **Inspector** panel shows the project: its name, its coordinate system, the **Base point** and the
   **Contents** (*1 alignment · 2 runs · 0 sources*). The view plays the first run.
-- The **Timeline** tab under the 3D view shows the run: the speed curve, the stops as orange markers and
-  the total time (*19:19.1*).
+- The **Ride** tab under the 3D view shows the run along the line: the curves, the speed, the stops as rings with
+  their names, and the total time (*19:19*).
 
 ## Play the run
 
-1. Press **Space** (or click the play button in the **Timeline** tab). The train starts to move and the
-   readout shows the time, the station (*km …*) and the speed (*km/h*).
+1. Press **Space** (or click the play button in the **Ride** tab). The train starts to move and the
+   readout shows the station (*km*), the speed (*v*) and the time (*t*).
 2. Open the rate list beside the transport buttons (it reads **1×**) and choose **8×**. The run now plays
    eight times faster.
-3. Click anywhere in the scrub row under the buttons to jump to that moment of the run.
+3. Click anywhere in the strip under the buttons to jump to the moment the train is there.
 4. Press **Ctrl+Right** to jump to the next stop.
 5. Press **Space** again to pause.
 

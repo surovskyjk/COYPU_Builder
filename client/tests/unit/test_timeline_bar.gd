@@ -14,10 +14,6 @@ const _RUN_NAME := "Test run for the bar"
 const _OTHER_RUN_ID := "timeline_bar_test_run_b"
 const _ALIGNMENT_ID := "bar_test_line"
 const _HINT := "Compute runs on the Run tab, or open a COYPU run, to play a train here"
-const _PICKER_STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]
-const _PICKER_COLOURS: Array[StringName] = [
-	&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color", &"font_disabled_color",
-]
 
 ## Whether the test named the run: only then does [method after_test] clear the Session's runs (which emits signals).
 var _named := false
@@ -220,14 +216,15 @@ func test_the_readout_shows_time_station_and_speed_and_the_run_name_on_the_picke
 	var controller := _bound_controller()
 	var bar := _make_bar(controller)
 	await _settle()
-	assert_str(bar.time_label().text).is_equal("0:00.0 / 0:04.0")
-	assert_str(bar.station_label().text).is_equal("km 0.000")
-	assert_str(bar.speed_label().text).is_equal("36.0 km/h")
+	assert_str(bar.time_label().text).is_equal("0:00")
+	assert_str(bar.station_label().text).is_equal("0.000")
+	assert_str(bar.speed_label().text).is_equal("36")
+	assert_str((bar.find_child("Length", true, false) as Label).text).is_equal("/ 0:04")
 	assert_str(bar.run_picker().get_item_text(0)).is_equal(_RUN_NAME)
 
 	controller.seek(2.5)
-	assert_str(bar.time_label().text).is_equal("0:02.5 / 0:04.0")
-	assert_str(bar.station_label().text).is_equal("km 0.025")
+	assert_str(bar.time_label().text).is_equal("0:02")
+	assert_str(bar.station_label().text).is_equal("0.025")
 
 
 func test_the_rate_menu_follows_the_controller() -> void:
@@ -328,7 +325,7 @@ func test_without_a_run_the_bar_shows_the_hint_and_disables_its_controls() -> vo
 	assert_bool(bar.has_run()).is_false()
 	assert_bool(bar.hint_label().visible).is_true()
 	assert_str(bar.hint_label().text).is_equal(_HINT)
-	assert_bool(bar.scrub_row().visible).is_false()
+	assert_bool(bar.scrub().visible).is_false()
 	assert_bool(bar.controls_enabled()).is_false()
 	for button: Button in bar.transport_buttons():
 		assert_bool(button.disabled).is_true()
@@ -345,7 +342,7 @@ func test_binding_a_playback_enables_the_bar_and_hides_the_hint() -> void:
 	await _settle()
 	assert_bool(bar.has_run()).is_true()
 	assert_bool(bar.hint_label().visible).is_false()
-	assert_bool(bar.scrub_row().visible).is_true()
+	assert_bool(bar.scrub().visible).is_true()
 	assert_bool(bar.controls_enabled()).is_true()
 	for button: Button in bar.transport_buttons():
 		assert_bool(button.disabled).is_false()
@@ -482,6 +479,11 @@ func _click_at(at: Vector2) -> void:
 
 func _click(control: Control) -> void:
 	_click_at(control.get_global_rect().get_center())
+
+
+## A click on a control in a window of its own.
+func _click_popup_child(control: Control) -> void:
+	_click_at(Vector2(control.get_window().position) + control.get_global_rect().get_center())
 
 
 func test_each_key_reaches_its_transport_call() -> void:
@@ -809,27 +811,26 @@ func test_the_readout_spaces_its_values_and_drops_the_separators() -> void:
 	assert_object(readout).is_not_null()
 	if readout == null:
 		return
-	# T-141 re-review: the gap is measured between the values' rects, not read back from the separation constant.
-	var values: Array[Label] = [bar.time_label(), bar.station_label(), bar.speed_label()]
-	for k in range(values.size() - 1):
-		var gap := values[k + 1].get_global_rect().position.x - values[k].get_global_rect().end.x
-		assert_float(gap).append_failure_message("the gap after %s is %.2f px" % [values[k].name, gap]).is_greater_equal(12.0 - 0.01)
-	assert_int(readout.get_child_count()).append_failure_message("the readout holds more than its three values").is_equal(3)
-	assert_int(bar.station_label().horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_int(bar.speed_label().horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_bool(bar.find_children("*", "VSeparator", true, false).is_empty()).is_true()
+	var groups := readout.get_children()
+	assert_int(groups.size()).append_failure_message("the readout holds more than its three values").is_equal(3)
+	for k in range(groups.size() - 1):
+		var gap := (groups[k + 1] as Control).get_global_rect().position.x - (groups[k] as Control).get_global_rect().end.x
+		assert_float(gap).append_failure_message("the gap after %s is %.2f px" % [groups[k].name, gap]).is_greater_equal(12.0 - 0.01)
+	for value: Label in [bar.station_label(), bar.speed_label(), bar.time_label()]:
+		assert_int(value.horizontal_alignment).is_equal(HORIZONTAL_ALIGNMENT_RIGHT)
+		assert_str((value.get_parent().get_node("Symbol") as Label).text).is_not_empty()
 
 
 ## Review decision 1: the time cell is sized from the bound run's duration, as the readout writes it (here 4 s), not from 88:88.8.
 func test_the_time_cell_is_sized_from_the_runs_duration() -> void:
 	var bar := _make_bar(_bound_controller())
 	await _settle()
-	var font := bar.time_label().get_theme_font(&"font")
-	var font_size := bar.time_label().get_theme_font_size(&"font_size")
-	var duration_text := font.get_string_size("0:04.0 / 0:04.0", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var sample_text := font.get_string_size("88:88.8 / 88:88.8", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	assert_float(bar.time_label().custom_minimum_size.x).append_failure_message("the cell is the duration's width").is_equal(ceilf(duration_text))
-	assert_bool(bar.time_label().custom_minimum_size.x < sample_text).append_failure_message("the old 88:88.8 sample is wider").is_true()
+	var group := bar.time_label().get_parent() as Control
+	var before := group.size.x
+	assert_float(before).is_greater(0.0)
+	bar.bound_controller().seek(3.0)
+	await _settle()
+	assert_float(group.size.x).append_failure_message("the cell moves with its value").is_equal_approx(before, 0.5)
 
 
 ## The transport icons follow the preset's icon size (review decision 8), as the ribbon's do.
@@ -861,11 +862,11 @@ func test_a_hidden_bar_does_not_follow_the_clock_until_it_shows_again() -> void:
 	bar.visible = false
 	controller.seek(2.0)
 	var formats := bar.formats()
-	assert_str(bar.time_label().text).is_equal("0:00.0 / 0:04.0")
+	assert_str(bar.time_label().text).is_equal("0:00")
 	assert_int(bar.formats()).is_equal(formats)
 	bar.visible = true
 	await _settle()
-	assert_str(bar.time_label().text).is_equal("0:02.0 / 0:04.0")
+	assert_str(bar.time_label().text).is_equal("0:02")
 
 
 ## Review decision 8 (T-146 D): a run without a name of its own is listed by its trainset's name, and as "Run 1" when neither has a name.
@@ -882,57 +883,6 @@ func test_the_picker_names_a_run_by_its_trainset_and_then_as_run_n() -> void:
 	await _settle()
 	assert_str(bar.run_picker().get_item_text(0)).is_equal("Run 1")
 	Session.set(&"_trainsets", cache)
-
-
-## T-146 D: with one run the picker is the name label it replaces: flat, with no arrow, in the readout's font and colour in every state, and
-## disabled. A single-run project looks as it did before the picker.
-func test_with_one_run_the_picker_reads_as_the_name_label_did() -> void:
-	_named = true
-	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME, "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
-	var bar := _make_bar(_bound_controller())
-	await _settle()
-	var picker := bar.run_picker()
-	var label := bar.time_label()
-	assert_int(picker.item_count).is_equal(1)
-	assert_str(picker.get_item_text(0)).is_equal(_RUN_NAME)
-	assert_bool(picker.disabled).is_true()
-	for state: StringName in _PICKER_STATES:
-		assert_bool(picker.get_theme_stylebox(state) is StyleBoxEmpty).append_failure_message("%s has a frame" % state).is_true()
-	for colour: StringName in _PICKER_COLOURS:
-		assert_bool(picker.get_theme_color(colour).is_equal_approx(label.get_theme_color(&"font_color"))).append_failure_message(
-			"%s is not the readout's colour" % colour
-		).is_true()
-	assert_bool(picker.get_theme_font(&"font") == label.get_theme_font(&"font")).is_true()
-	assert_int(picker.get_theme_font_size(&"font_size")).is_equal(label.get_theme_font_size(&"font_size"))
-	assert_bool(picker.has_theme_icon_override(&"arrow")).append_failure_message("the arrow is not replaced").is_true()
-	var arrow := picker.get_theme_icon(&"arrow").get_image()
-	var drawn := 0
-	for x in arrow.get_width():
-		for y in arrow.get_height():
-			if arrow.get_pixel(x, y).a > 0.0:
-				drawn += 1
-	assert_int(drawn).append_failure_message("the arrow draws %d pixels" % drawn).is_equal(0)
-	assert_int(picker.get_theme_constant(&"arrow_margin")).is_equal(0)
-
-
-## T-146 D: with two or more runs the picker has the theme's OptionButton frame and arrow, with no override, and it is enabled while a run is
-## bound. Its frame is the theme's own, padding included, so it looks like the rate menu beside it.
-func test_with_two_runs_the_picker_has_the_themes_frame_and_arrow() -> void:
-	_two_runs()
-	var bar := _make_bar(_bound_controller())
-	await _settle()
-	var picker := bar.run_picker()
-	assert_bool(picker.disabled).is_false()
-	assert_bool(picker.has_theme_icon_override(&"arrow")).is_false()
-	assert_bool(picker.has_theme_constant_override(&"arrow_margin")).is_false()
-	for colour: StringName in _PICKER_COLOURS:
-		assert_bool(picker.has_theme_color_override(colour)).append_failure_message("%s is overridden" % colour).is_false()
-	for state: StringName in _PICKER_STATES:
-		assert_bool(picker.has_theme_stylebox_override(state)).append_failure_message("%s frame is overridden" % state).is_false()
-	var frame := picker.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_object(frame).append_failure_message("the theme's normal frame is not a StyleBoxFlat").is_not_null()
-	if frame != null:
-		assert_float(frame.bg_color.a).is_greater(0.0)
 
 
 ## T-146 D: with no run the readout shows no name: the picker is empty and disabled, and it reads "No run" nowhere.
@@ -954,61 +904,14 @@ func test_with_no_run_the_picker_is_empty_and_disabled() -> void:
 	assert_bool(picker.disabled).is_true()
 
 
-## T-146 D: the picker is never hidden. In a narrow bar its text clips, but it keeps its width and stays on the screen; in a wide one it does
-## not grow past the transport column above it.
-func test_the_picker_stays_visible_and_keeps_its_width_in_a_narrow_or_wide_bar() -> void:
-	_named = true
-	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME, "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
-	var bar := _make_bar(_bound_controller())
-	await _settle()
-	bar.size = Vector2(300.0, 140.0)
-	await _settle()
-	var picker := bar.run_picker()
-	assert_bool(picker.visible).append_failure_message("the picker is hidden at 300 px").is_true()
-	assert_float(picker.size.x).append_failure_message("the picker is %.1f px at 300 px" % picker.size.x).is_greater_equal(
-		picker.custom_minimum_size.x - 0.01
-	)
-	bar.size = Vector2(900.0, 140.0)
-	await _settle()
-	assert_float(picker.size.x).append_failure_message("the picker grew to %.1f px" % picker.size.x).is_equal_approx(picker.custom_minimum_size.x, 0.5)
-
-
-## Review decision 8: a stop's tooltip shows over its shaded dwell span as well as over its tick.
+## T-351: a stop's tooltip shows at its ring, where the train stands for its dwell.
 func test_a_stop_tooltip_shows_over_its_span_as_well_as_its_tick() -> void:
 	var bar := _make_bar(_bound_controller())
 	await _settle()
 	var scrub := bar.scrub()
-	# The first stop (Kralupy) dwells from 1 s to 2 s, so 1.5 s is inside its span and far from either tick.
-	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(1.5), 10.0))).is_equal(scrub.marker_tooltip(0))
-	# The second stop dwells from 3 s to 4 s.
-	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(3.5), 10.0))).is_equal(scrub.marker_tooltip(1))
+	assert_str(scrub.tooltip_at(Vector2(scrub.stop_x(0) + 3.0, 10.0))).is_equal(scrub.marker_tooltip(0))
+	assert_str(scrub.tooltip_at(Vector2(scrub.stop_x(1) - 3.0, 10.0))).is_equal(scrub.marker_tooltip(1))
 	assert_str(scrub.tooltip_at(Vector2(scrub.x_for_time(2.5), 10.0))).is_equal("0:02.5 · km 0.025")
-
-
-## Review decision 8: the axis ticks follow the time ladder, 1 to 30 s, then 1 to 30 min and 1 h, and past an hour a whole number of hours.
-func test_the_tick_step_takes_the_first_ladder_step_that_fits() -> void:
-	assert_array(Array(TimelineScrub.TICK_LADDER_S)).is_equal([1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0])
-	assert_float(_scrub_of_duration(1140.0).tick_step(800.0, 60.0)).is_equal(120.0)
-	assert_float(_scrub_of_duration(1140.0).tick_step(800.0, 10.0)).is_equal(15.0)
-	assert_float(_scrub_of_duration(4.0).tick_step(800.0, 60.0)).is_equal(1.0)
-	assert_float(_scrub_of_duration(10800.0).tick_step(800.0, 60.0)).is_equal(900.0)
-	assert_float(_scrub_of_duration(100000.0).tick_step(800.0, 60.0)).is_equal(10800.0)
-	assert_float(_scrub_of_duration(1140.0).tick_step(0.0, 60.0)).is_equal(0.0)
-
-
-## A scrub bound to a two-row run of `duration` seconds (not in the tree: the tick step needs no layout).
-func _scrub_of_duration(duration: float) -> TimelineScrub:
-	var envelope := IpcEnvelope.new()
-	envelope.result = {"run_id": "tick_test", "dt": duration, "row_count": 2, "duration_s": duration, "direction": 1, "stops": []}
-	envelope.blobs = {
-		"station": PackedFloat32Array([0.0, 10.0]),
-		"speed": PackedFloat32Array([10.0, 10.0]),
-		"accel": PackedFloat32Array([0.0, 0.0]),
-	}
-	var scrub := TimelineScrub.new()
-	auto_free(scrub)
-	scrub.bind_run(RunTable.from_envelope(envelope), [])
-	return scrub
 
 
 ## Review decision 3: a resize while paused, and a preset switch, keep the playhead on its time.
@@ -1197,7 +1100,7 @@ func test_the_scrub_colours_are_theme_tokens_and_its_labels_reach_4_5_to_1() -> 
 	var engineering := load(_ENGINEERING_THEME) as Theme
 	var sandbox := load(_SANDBOX_THEME) as Theme
 	for theme: Theme in [engineering, sandbox]:
-		for item: String in ["trace", "span", "marker", "axis", "label", "playhead"]:
+		for item: String in ["ink", "curve", "ring", "speed", "axis", "label", "playhead"]:
 			assert_bool(theme.has_color(StringName(item), &"TimelineScrub")).append_failure_message("no TimelineScrub/%s" % item).is_true()
 
 	var paper := (engineering.get_stylebox(&"panel", &"DockPanel") as StyleBoxFlat).bg_color
@@ -1313,27 +1216,24 @@ func test_the_run_picker_selects_the_bound_run_and_follows_a_rebind() -> void:
 	assert_int(bar.run_picker().selected).is_equal(0)
 
 
-## T-146 D: the picker follows the project's runs. A second run gives it its frame and arrow, enabled; a project down to one run takes them back.
-func test_the_picker_follows_the_runs_and_takes_its_frame_back_with_one_run() -> void:
+## T-146 D: the picker follows the project's runs. It is disabled with one run.
+func test_the_picker_follows_the_runs_and_is_disabled_with_one() -> void:
 	_named = true
 	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": "Only run", "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
 	var bar := _make_bar(_bound_controller())
 	await _settle()
 	var picker := bar.run_picker()
 	assert_bool(picker.disabled).is_true()
-	assert_bool(picker.has_theme_stylebox_override(&"normal")).is_true()
 
 	_two_runs()
 	await _settle()
 	assert_int(picker.item_count).is_equal(2)
 	assert_bool(picker.disabled).is_false()
-	assert_bool(picker.get_theme_stylebox(&"normal") is StyleBoxFlat).append_failure_message("the frame is still flat").is_true()
 
 	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": "Only run", "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
 	await _settle()
 	assert_int(picker.item_count).is_equal(1)
 	assert_bool(picker.disabled).is_true()
-	assert_bool(picker.has_theme_stylebox_override(&"normal")).is_true()
 
 
 ## T-146 D, real input: a click opens the picker, and a click on the open list says which run to bind. The bar itself does not move the clock.
@@ -1346,7 +1246,9 @@ func test_a_click_on_the_picker_says_which_run_to_bind() -> void:
 	var chosen: Array = []
 	shell.run_chosen.connect(func(run_id: String) -> void: chosen.append(run_id))
 	var picker := shell.timeline_bar().run_picker()
-	_click(picker)
+	shell.timeline_bar().toggle_options()
+	await _settle()
+	_click_popup_child(picker)
 	await _settle()
 	assert_bool(picker.get_popup().visible).append_failure_message("a click did not open the picker").is_true()
 	var popup := picker.get_popup()
@@ -1355,143 +1257,6 @@ func test_a_click_on_the_picker_says_which_run_to_bind() -> void:
 	assert_array(chosen).append_failure_message("the choice did not reach the shell").is_equal([_OTHER_RUN_ID])
 	assert_float(controller.time()).is_equal(0.0)
 	shell.bind_playback(null)
-
-
-## The picker's least width (T-146 D): its arrow, six digits of its font, and the widest of its frames, all read from the theme.
-func _picker_least_width(picker: OptionButton) -> float:
-	var font := picker.get_theme_font(&"font")
-	var font_size := picker.get_theme_font_size(&"font_size")
-	var six := ceilf(font.get_string_size("888888", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
-	var arrow := picker.get_theme_icon(&"arrow").get_width() + picker.get_theme_constant(&"arrow_margin")
-	var frame := 0.0
-	for state: StringName in _PICKER_STATES:
-		frame = maxf(frame, picker.get_theme_stylebox(state).get_minimum_size().x)
-	return arrow + six + frame
-
-
-## The picker's width the transport column gives it (T-146 D): the five transport buttons' extent, gaps included, measured in the layout.
-func _transport_column_of(bar: TimelineBar) -> float:
-	return bar.to_end_button().get_global_rect().end.x - bar.to_start_button().get_global_rect().position.x
-
-
-## T-146 D acceptance, at `window`, in both presets: the timeline panel, which grows with the bar, crosses neither side card and encloses the
-## bar, so the bar fits its slot; the picker is as wide as the transport column or its least width,
-## whichever is larger; its left edge is the first transport button's; the scrub keeps at least 60 % of the row; and no visible control in the
-## bar reaches past the bar.
-func _check_picker_fit(window: Vector2) -> void:
-	_two_runs("A run with a long name that the picker has to clip to its width")
-	var shell := await _make_shell(window)
-	shell.bind_playback(_bound_controller())
-	await _settle()
-	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
-		shell.apply_preset(preset_id)
-		await _settle()
-		var bar := shell.timeline_bar()
-		var picker := bar.run_picker()
-		var row := bar.scrub_row()
-		var scrub := bar.scrub()
-		var first := bar.to_start_button().get_global_rect()
-		var column := _transport_column_of(bar)
-		var least := _picker_least_width(picker)
-		var wanted := maxf(column, least)
-		var where := "%s at %s" % [preset_id, str(window)]
-
-		var timeline := shell.panel(&"timeline").get_global_rect()
-		for side: StringName in [&"layers", &"inspector"]:
-			var card := shell.panel(side).get_global_rect()
-			assert_bool(timeline.intersects(card)).append_failure_message(
-				"%s: the timeline panel %s runs into %s %s" % [where, str(timeline), str(side), str(card)]
-			).is_false()
-		assert_bool(timeline.encloses(bar.get_global_rect().grow(0.5))).append_failure_message(
-			"%s: the bar %s is not inside the timeline panel %s" % [where, str(bar.get_global_rect()), str(timeline)]
-		).is_true()
-		assert_float(picker.size.x).append_failure_message(
-			"%s: the picker is %.2f px, the transport column %.2f and its least width %.2f" % [where, picker.size.x, column, least]
-		).is_equal_approx(wanted, 0.5)
-		assert_float(picker.get_global_rect().position.x).append_failure_message(
-			"%s: the picker's left edge is %.2f, the first button's %.2f" % [where, picker.get_global_rect().position.x, first.position.x]
-		).is_equal_approx(first.position.x, 0.5)
-		assert_float(scrub.size.x).append_failure_message(
-			"%s: the scrub is %.1f px of a %.1f px row" % [where, scrub.size.x, row.size.x]
-		).is_greater_equal(row.size.x * 0.6)
-		var bar_rect := bar.get_global_rect().grow(0.5)
-		for control: Control in bar.find_children("*", "Control", true, false):
-			if not control.is_visible_in_tree():
-				continue
-			assert_bool(bar_rect.encloses(control.get_global_rect())).append_failure_message(
-				"%s: %s %s reaches past the bar %s" % [where, control.name, str(control.get_global_rect()), str(bar_rect)]
-			).is_true()
-	shell.bind_playback(null)
-
-
-## T-146 D acceptance at 1280 by 680, in both presets.
-func test_the_run_picker_fits_1280_by_680_in_both_presets() -> void:
-	await _check_picker_fit(Vector2(1280.0, 680.0))
-
-
-## T-146 D acceptance at 1600 by 900, in both presets.
-func test_the_run_picker_fits_1600_by_900_in_both_presets() -> void:
-	await _check_picker_fit(Vector2(1600.0, 900.0))
-
-
-## T-146 D mutant: a picker held at its least width, not at the transport column above it, fails here. At 1600 by 900 the column is wider
-## than the least width in both presets, so the picker must be as wide as the column.
-func test_the_picker_follows_the_transport_column_and_is_not_held_at_its_least_width() -> void:
-	_two_runs("A run with a long name that the picker has to clip to its width")
-	var shell := await _make_shell(Vector2(1600.0, 900.0))
-	shell.bind_playback(_bound_controller())
-	await _settle()
-	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
-		shell.apply_preset(preset_id)
-		await _settle()
-		var bar := shell.timeline_bar()
-		var picker := bar.run_picker()
-		var column := _transport_column_of(bar)
-		var least := _picker_least_width(picker)
-		assert_bool(column > least + 20.0).append_failure_message(
-			"%s: the column %.1f px is not clearly wider than the least width %.1f px" % [preset_id, column, least]
-		).is_true()
-		assert_float(picker.size.x).append_failure_message(
-			"%s: the picker is %.2f px, the transport column %.2f px" % [preset_id, picker.size.x, column]
-		).is_equal_approx(column, 0.5)
-	shell.bind_playback(null)
-
-
-## T-146 D: a change of the transport icons' size changes the buttons' width, and the picker follows the column at once.
-func test_the_picker_follows_the_column_when_the_icon_size_changes() -> void:
-	_two_runs()
-	var shell := await _make_shell(Vector2(1600.0, 900.0))
-	shell.bind_playback(_bound_controller())
-	await _settle()
-	var bar := shell.timeline_bar()
-	var before := _transport_column_of(bar)
-	bar.set_icon_size(30)
-	await _settle()
-	var after := _transport_column_of(bar)
-	assert_float(after).append_failure_message("the larger icons did not widen the column (%.1f px both)" % after).is_greater(before)
-	assert_float(bar.run_picker().size.x).append_failure_message(
-		"the picker is %.2f px after the icon size change, the column %.2f" % [bar.run_picker().size.x, after]
-	).is_equal_approx(after, 0.5)
-	shell.bind_playback(null)
-
-
-## T-146 D mutant: a picker shown with no run fails here. With no run bound the scrub row, and the picker in it, are hidden, and they show
-## again when a run is bound.
-func test_the_picker_and_its_scrub_row_are_hidden_with_no_run() -> void:
-	_two_runs()
-	var bar := TimelineBar.new()
-	add_child(bar)
-	auto_free(bar)
-	await _settle()
-	assert_bool(bar.scrub_row().visible).append_failure_message("the scrub row shows with no run").is_false()
-	assert_bool(bar.run_picker().is_visible_in_tree()).append_failure_message("the picker shows with no run").is_false()
-	bar.bind_playback(_bound_controller())
-	await _settle()
-	assert_bool(bar.run_picker().is_visible_in_tree()).append_failure_message("the picker is hidden with a run").is_true()
-	bar.bind_playback(null)
-	await _settle()
-	assert_bool(bar.scrub_row().visible).is_false()
-	assert_bool(bar.run_picker().is_visible_in_tree()).append_failure_message("the picker shows after the run is unbound").is_false()
 
 
 ## T-146 D review F1: a run that names no trainset is listed disabled, with the reason as its tooltip, and a click on it chooses nothing. The
@@ -1513,7 +1278,9 @@ func test_a_run_that_names_no_trainset_is_listed_disabled_and_says_why() -> void
 	assert_bool(popup.is_item_disabled(1)).append_failure_message("the playable run is disabled").is_false()
 	assert_str(popup.get_item_tooltip(0)).is_equal("This run has no trainset.")
 	assert_int(picker.selected).is_equal(1)
-	_click(picker)
+	shell.timeline_bar().toggle_options()
+	await _settle()
+	_click_popup_child(picker)
 	await _settle()
 	assert_bool(popup.visible).append_failure_message("a click did not open the picker").is_true()
 	_click_at(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, 0.25))
@@ -1521,107 +1288,88 @@ func test_a_run_that_names_no_trainset_is_listed_disabled_and_says_why() -> void
 	assert_array(chosen).append_failure_message("a disabled run was chosen").is_empty()
 	assert_int(picker.selected).is_equal(1)
 	shell.bind_playback(null)
-
-
-## T-146 D review item 2: with one run the flat name starts under the first transport icon, in both presets and after a change of the icon
-## size. The icon is left-aligned in its button, so it starts at the button's left edge plus the button's left content inset; the name's first
-## glyph starts at the picker's left edge plus its own left content inset, the text being left-aligned. Both come from the controls, and the
-## test pins the two alignments they rest on, so a centred name or icon would fail here.
-func test_the_flat_name_starts_under_the_first_transport_icon_in_both_presets() -> void:
-	_named = true
-	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME, "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
-	var shell := await _make_shell(Vector2(1280.0, 680.0))
-	shell.bind_playback(_bound_controller())
 	await _settle()
-	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
-		shell.apply_preset(preset_id)
-		await _settle()
-		_assert_name_under_first_icon(shell.timeline_bar(), "%s" % preset_id)
-		shell.timeline_bar().set_icon_size(30)
-		await _settle()
-		_assert_name_under_first_icon(shell.timeline_bar(), "%s at icon 30 px" % preset_id)
-	shell.bind_playback(null)
 
 
-## The flat name's first glyph against the first transport icon, both from the controls (T-146 D review item 2): see the test above.
-func _assert_name_under_first_icon(bar: TimelineBar, where: String) -> void:
-	var first := bar.to_start_button()
-	var picker := bar.run_picker()
-	assert_int(first.icon_alignment).append_failure_message("%s: the icon is not left-aligned" % where).is_equal(HORIZONTAL_ALIGNMENT_LEFT)
-	assert_int(picker.alignment).append_failure_message("%s: the name is not left-aligned" % where).is_equal(HORIZONTAL_ALIGNMENT_LEFT)
-	var icon_x := first.get_global_rect().position.x + first.get_theme_stylebox(&"normal").get_content_margin(SIDE_LEFT)
-	var glyph_x := picker.get_global_rect().position.x + picker.get_theme_stylebox(&"normal").get_content_margin(SIDE_LEFT)
-	assert_float(absf(glyph_x - icon_x)).append_failure_message(
-		"%s: the name starts at %.2f px, the icon at %.2f px" % [where, glyph_x, icon_x]
-	).is_less_equal(1.0)
-
-
-## T-146 D review item 3: a picker whose least width is wider than the transport column stays at that least width, so its arrow and its six
-## digits are not cut. The buttons keep their minimum, so a large font makes the least width the wider of the two.
-func test_the_picker_is_never_narrower_than_its_least_width() -> void:
+## T-351: the run's choices open from the row's button and from the status bar's train, and close at the second press. Without a run there is
+## nothing to choose.
+func test_the_runs_choices_open_from_the_button_and_from_the_status_bar() -> void:
 	_two_runs()
-	var shell := await _make_shell(Vector2(1600.0, 900.0))
+	var shell := await _make_shell()
+	var bar := shell.timeline_bar()
+	bar.toggle_options()
+	assert_bool(bar.options_popup().visible).is_false()
 	shell.bind_playback(_bound_controller())
 	await _settle()
-	var bar := shell.timeline_bar()
-	var picker := bar.run_picker()
-	picker.add_theme_font_size_override(&"font_size", 48)
-	bar.set_icon_size(8)
-	await _settle()
-	var column := _transport_column_of(bar)
-	var least := _picker_least_width(picker)
-	assert_bool(least > column + 20.0).append_failure_message(
-		"the least width %.1f px does not exceed the column %.1f px, so the floor does not bind" % [least, column]
-	).is_true()
-	assert_float(picker.size.x).append_failure_message(
-		"the picker is %.2f px, its least width %.2f px" % [picker.size.x, least]
-	).is_equal_approx(least, 0.5)
-	shell.bind_playback(null)
-
-
-## T-146 D review item 3: the flat picker takes the readout's text colour of the preset in force, so a preset switch recolours it. The two
-## presets' readouts must differ, or the test could not see a stale colour.
-func test_the_flat_picker_takes_each_presets_readout_colour() -> void:
-	_named = true
-	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME, "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
-	var shell := await _make_shell(Vector2(1280.0, 680.0))
-	shell.bind_playback(_bound_controller())
-	await _settle()
-	var bar := shell.timeline_bar()
-	var picker := bar.run_picker()
-	var readouts: Array[Color] = []
-	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
-		shell.apply_preset(preset_id)
+	var train := shell.find_child("StatusTrain", true, false) as Button
+	assert_bool(train.visible).is_true()
+	assert_str(train.text).is_equal("Train: Alpha run")
+	for button: Button in [bar.options_button(), train]:
+		button.pressed.emit()
 		await _settle()
-		var readout := bar.time_label().get_theme_color(&"font_color")
-		readouts.append(readout)
-		for colour: StringName in _PICKER_COLOURS:
-			assert_bool(picker.get_theme_color(colour).is_equal_approx(readout)).append_failure_message(
-				"%s: %s is %s, the readout is %s" % [preset_id, colour, str(picker.get_theme_color(colour)), str(readout)]
-			).is_true()
-	assert_bool(readouts[0].is_equal_approx(readouts[1])).append_failure_message("the two presets read the same colour").is_false()
-	shell.bind_playback(null)
-
-
-## T-146 D review item 3: a theme change on its own restyles the flat picker. A preset switch also resizes the icons, which restyles the picker
-## too, so this test changes only the theme of the bar, and the picker must follow the readout of each theme in turn.
-func test_a_theme_change_alone_recolours_the_flat_picker() -> void:
-	_named = true
-	Session.set_import_coypu_result({"runs": [{"run_id": _RUN_ID, "name": _RUN_NAME, "alignment_id": _ALIGNMENT_ID, "trainset_id": ""}]})
-	var bar := _make_bar(_bound_controller())
-	await _settle()
-	var picker := bar.run_picker()
-	var readouts: Array[Color] = []
-	for theme_path: String in [_ENGINEERING_THEME, _SANDBOX_THEME]:
-		bar.theme = load(theme_path) as Theme
+		assert_bool(bar.options_popup().visible).append_failure_message("%s did not open" % button.name).is_true()
+		assert_bool(bar.run_picker().is_visible_in_tree()).is_true()
+		button.pressed.emit()
 		await _settle()
-		var readout := bar.time_label().get_theme_color(&"font_color")
-		readouts.append(readout)
-		for colour: StringName in _PICKER_COLOURS:
-			assert_bool(picker.get_theme_color(colour).is_equal_approx(readout)).append_failure_message(
-				"%s: %s is %s, the readout is %s" % [theme_path, colour, str(picker.get_theme_color(colour)), str(readout)]
-			).is_true()
-	assert_bool(readouts[0].is_equal_approx(readouts[1])).append_failure_message("the two themes read the same colour").is_false()
+		assert_bool(bar.options_popup().visible).is_false()
+	shell.bind_playback(null)
+	await _settle()
+	assert_bool(train.visible).is_false()
+
+
+## T-351: the transport stands beside the tabs, and neither covers the other. What has no room is in More, and the chosen tab is in the row.
+func test_the_transport_stands_beside_the_tabs_and_more_holds_the_rest() -> void:
+	_two_runs()
+	for window: Vector2 in [Vector2(1280.0, 720.0), Vector2(1600.0, 900.0)]:
+		var shell := await _make_shell(window)
+		shell.bind_playback(_bound_controller())
+		for title: String in ["Trains", "Timetable"]:
+			shell.add_bottom_tab(StringName(title), Control.new(), title)
+		for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
+			shell.apply_preset(preset_id)
+			await _settle()
+			await _settle()
+			var where := "%s at %s" % [preset_id, str(window)]
+			var tabs := shell.bottom_tabs()
+			var bar := tabs.get_tab_bar()
+			var more := bar.get_node("MoreTabs") as MenuButton
+			var end := more.get_global_rect().end.x if more.visible else 0.0
+			var hidden := 0
+			for index in tabs.get_tab_count():
+				if tabs.is_tab_hidden(index):
+					hidden += 1
+				elif not more.visible:
+					end = maxf(end, bar.global_position.x + bar.get_tab_rect(index).end.x)
+			var head := shell.timeline_bar().head().get_global_rect()
+			assert_bool(tabs.is_tab_hidden(0)).is_false()
+			assert_int(more.get_popup().item_count).append_failure_message(where).is_equal(hidden)
+			assert_float(head.position.x).append_failure_message("%s: the tabs end at %.1f, the transport starts at %.1f" % [where, end, head.position.x]).is_greater_equal(end)
+			assert_bool(shell.panel(&"timeline").get_global_rect().encloses(head)).append_failure_message("%s: %s" % [where, str(head)]).is_true()
+			assert_float(head.end.y).append_failure_message(where).is_less_equal(shell.timeline_bar().scrub().get_global_rect().position.y)
+		# A narrow panel, as beside a docked cross-section, keeps every button clear of the tabs and leaves values out.
+		var bar_of_run := shell.timeline_bar()
+		var changes := [0]
+		var counted := func() -> void: changes[0] += 1
+		bar_of_run.head().minimum_size_changed.connect(counted)
+		await _settle()
+		await _settle()
+		assert_int(changes[0]).append_failure_message("the row is fitted again although nothing changed").is_equal(0)
+		bar_of_run.head().minimum_size_changed.disconnect(counted)
+		assert_float(bar_of_run.fit_head(330.0)).is_less_equal(330.0)
+		assert_bool(bar_of_run.options_button().is_visible_in_tree()).is_true()
+		assert_bool((bar_of_run.time_label().get_parent() as Control).visible).is_false()
+		if window.x < 1300.0:
+			var more := shell.bottom_tabs().get_tab_bar().get_node("MoreTabs") as MenuButton
+			assert_bool(more.visible).is_true()
+			_click_at(more.get_global_rect().get_center())
+			await _settle()
+			var popup := more.get_popup()
+			assert_bool(popup.visible).append_failure_message("a click did not open More").is_true()
+			_click_at(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, (popup.item_count - 0.5) / popup.item_count))
+			await _settle()
+			assert_int(shell.bottom_tabs().current_tab).is_equal(4)
+			assert_bool(shell.bottom_tabs().is_tab_hidden(4)).is_false()
+		shell.bind_playback(null)
 
 
 # --- the keyboard gate (T-162) ---------------------------------------------------------------------------------------------
@@ -2036,31 +1784,6 @@ func test_f6_under_an_open_dialog_does_not_move_the_region() -> void:
 	await _settle()
 	assert_str(String(shell.focus_regions().current())).append_failure_message("F6 under an open dialog moved the region").is_equal("layers")
 	shell.close_dialogs()
-
-
-## T-162 (round 3, item 7): the "View" indicator keeps its place: the status row does not shift when the view gains or loses the keys.
-func test_the_view_indicator_does_not_shift_the_status_row() -> void:
-	var shell := await _make_shell()
-	await _settle()
-	var segments := shell.get_node("Chrome/StatusBar/Segments") as HBoxContainer
-	var indicator := shell.find_children("ViewFocusIndicator", "Label", true, false)[0] as Label
-	assert_float(indicator.custom_minimum_size.x).append_failure_message("the indicator reserves no width").is_greater(0.0)
-	assert_str(indicator.text).is_equal("View")
-	var with_view := _segment_rects(segments)
-	await _focus_on(shell, &"layers")
-	assert_str(indicator.text).is_empty()
-	var with_layers := _segment_rects(segments)
-	assert_array(with_layers).append_failure_message("the status row shifted when the view lost the keys").is_equal(with_view)
-	await _focus_on(shell, &"view")
-	assert_str(indicator.text).is_equal("View")
-
-
-func _segment_rects(segments: HBoxContainer) -> Array:
-	var rects: Array = []
-	for child: Node in segments.get_children():
-		if child is Control:
-			rects.append((child as Control).get_global_rect())
-	return rects
 
 
 ## T-175: in the plan view Space is the pan modifier (Space+drag), so it does not toggle the run there; back in 3D it toggles again.

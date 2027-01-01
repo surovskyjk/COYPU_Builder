@@ -69,6 +69,10 @@ func _labels() -> void:
 		set_color(&"font_color", name, _c.ink)
 		set_stylebox(&"normal", name, _box(_c.sunken, _c.sunken, [1, 1, 1, 1], [8, 5]))
 	set_font(&"font", &"ValueNumber", CoypuLook.font(true))
+	# A value that only moves, in a row of words: no ground of its own.
+	set_type_variation(&"ReadoutValue", &"Label")
+	set_color(&"font_color", &"ReadoutValue", _c.ink)
+	set_font(&"font", &"ReadoutValue", CoypuLook.font(true))
 	# The words beside a value stand on the line of its first row of text.
 	for kind: Array in [[&"RowLabel", _c.ink], [&"SymbolLabel", _c.ink_soft], [&"UnitLabel", _c.ink_soft]]:
 		var beside := StyleBoxEmpty.new()
@@ -348,6 +352,13 @@ func _tabs() -> void:
 		set_color(&"font_hovered_color", kind, _c.ink)
 		set_color(&"font_unselected_color", kind, _c.ink_soft)
 		set_color(&"font_disabled_color", kind, _c.ink_soft)
+
+
+	# The tabs under the 3D view share their row with the transport, so they are as high as its buttons.
+	set_type_variation(&"BottomTabs", &"TabContainer")
+	set_stylebox(&"tab_selected", &"BottomTabs", _box(Color.TRANSPARENT, _c.accent, [0, 0, 0, 2], [10, 7], 0))
+	for state: StringName in [&"tab_unselected", &"tab_hovered", &"tab_disabled"]:
+		set_stylebox(state, &"BottomTabs", _box(Color.TRANSPARENT, Color.TRANSPARENT, [], [10, 7], 0))
 
 
 ## The colours of the panels that draw themselves. Each reads them by its own type, see the `_COLOURS` of its script for what a name means.

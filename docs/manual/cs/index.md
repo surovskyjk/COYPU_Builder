@@ -60,7 +60,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
    LandXML, souřadnicové systémy, ukládání
 4. [Okno, kamery a režimy zobrazení](04-viewport-and-navigation.md) — pás karet, panely, stavový řádek,
    kamery Volně, Od trati, Z kabiny a Čelo, kabina řidiče, kruhová nabídka pravého tlačítka, režimy zobrazení, jména ve 3D pohledu, nastavení
-5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, časová osa,
+5. [Přehrávání jízdy vlaku](05-kinematic-playback.md) — výpočet jízd, výběr jízdy, pás trati,
    zastavení, rychlost přehrávání, klávesy
 6. [Terén, letecké snímky a podélný řez terénem](06-terrain-and-imagery.md) — import souborů a online
    zdrojů, vrstvy, katastrální mapa, uvádění autorství dat, karta Podélný profil
