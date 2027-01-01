@@ -28,6 +28,18 @@ DEADLINE_EXIT_CODE = 3  # the same value as coypu_cli.__main__.DEADLINE_EXIT_COD
 DEFAULT_TIMEOUT_S = 30.0
 STACK_DUMP_WAIT_S = 1.0
 _SERVE = ["-m", "coypu_cli", "serve", "--port", "0"]
+_NO_WARM_UP_PROGRAM = """
+import sys
+from coypu_cli import __main__ as cli
+from coypu_server import warm_up
+
+warm_up.start = lambda *_: None
+sys.exit(cli.main(["serve", "--port", "0"]))
+"""
+SERVE_WITHOUT_WARM_UP = [sys.executable, "-c", _NO_WARM_UP_PROGRAM]
+"""For a test of the SIGUSR1 stack dump. `faulthandler` reads the frames of other threads without stopping
+them. While the warm-up thread (T-201) starts or runs, the dump can stop at it or end the process with a
+segmentation fault."""
 
 
 def spawn_backend(runtime_root: Path, command: Sequence[str] | None = None) -> subprocess.Popen:
