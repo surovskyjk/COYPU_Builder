@@ -27,9 +27,8 @@ func _draw() -> void:
 
 
 func _type_radius() -> void:
-	var field: NumberField = main.alignment_editor().section().field("radius")
 	await click_at(await ring_centre())
-	field.select_all()
+	(main.alignment_editor().section().field("radius") as NumberField).select_all()
 	await type_text("80")
 	await key(KEY_ENTER)
 

@@ -39,6 +39,7 @@ const WHOLE_LIMIT := 4503599627370496.0
 
 var _value := 0.0
 var _valid := false
+var _owner_text := ""  # the text the owner's value shows
 
 
 func _init() -> void:
@@ -59,6 +60,51 @@ func set_value(new_value: float) -> void:
 	_value = new_value
 	_valid = _in_bounds(new_value)
 	text = shown_text(new_value)
+	_owner_text = text
+
+
+## Shows an empty field: the owner has no value for it.
+func set_blank() -> void:
+	text = ""
+	_owner_text = ""
+
+
+## What the user is doing in the field, for [method go_on_typing] of the field that takes its place when the owner's rows are made anew (F611);
+## empty when nobody edits it.
+func typing() -> Dictionary:
+	if not is_editing():
+		return {}
+	var marked := [get_selection_from_column(), get_selection_to_column()] if has_selection() else []
+	return {"text": text, "typed": text != _owner_text, "caret": caret_column, "marked": marked}
+
+
+## Gives the field the focus and what [method typing] of the one before it gave. A text the user has not changed gives way to the owner's value.
+func go_on_typing(before: Dictionary) -> void:
+	grab_focus()
+	edit()
+	if before["typed"]:
+		text = before["text"]
+		text_changed.emit(text)
+	caret_column = mini(int(before["caret"]), text.length())
+	var marked: Array = before["marked"]
+	if not marked.is_empty():
+		select(int(marked[0]), mini(int(marked[1]), text.length()) if before["typed"] else text.length())
+
+
+## The fields of `fields` (by key) that somebody edits, as `{"key", "typing"}`; empty when nobody does.
+static func typing_in(fields: Dictionary) -> Dictionary:
+	for key: String in fields:
+		var typed := (fields[key] as NumberField).typing()
+		if not typed.is_empty():
+			return {"key": key, "typing": typed}
+	return {}
+
+
+## Goes on with what [method typing_in] gave, in the field of the same key among the new `fields`, when there is one that can be edited.
+static func go_on_in(fields: Dictionary, before: Dictionary) -> void:
+	var field := fields.get(before.get("key", "")) as NumberField
+	if field != null and field.editable and field.is_visible_in_tree():
+		field.go_on_typing(before["typing"])
 
 
 ## The text `v` is shown as: the exact text, or the value rounded to [member display_decimals].

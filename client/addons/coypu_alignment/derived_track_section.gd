@@ -28,6 +28,7 @@ var _outdated: Label
 var _again: Button
 var _fields := {}
 var _rebuilding := false
+var _built := ""  # the design the rows are of
 var _busy := false
 
 
@@ -195,6 +196,9 @@ static func _copy(rule: Dictionary) -> Dictionary:
 # --- the section --------------------------------------------------------------------------------------------
 
 func _build() -> void:
+	var wanted := _session.design_id if _session != null else ""
+	var typing := NumberField.typing_in(_fields) if wanted == _built else {}
+	_built = wanted
 	_rebuilding = true
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -232,7 +236,7 @@ func _build() -> void:
 		var own: Variant = cant_override(rule, index)
 		var field := _add_field(_rows, "cant/%d" % index, tr("PI %d") % index, 0.0 if own == null else float(own), FIELD_WIDTH_PX, 0.0, false, 1)
 		if own == null:
-			field.text = ""
+			field.set_blank()
 		var copied := float(_session.cant_of(index).get("cant_mm", 0.0))
 		field.placeholder_text = tr("%s mm") % Fmt.number(copied, 1)
 		field.tooltip_text = tr("Empty: the cant of the reference's curve, %s mm. A value is this track's own cant.") % Fmt.number(copied, 1)
@@ -241,6 +245,7 @@ func _build() -> void:
 		none.name = "NoCurves"
 		none.text = tr("The track has no curves.")
 		_rows.add_child(none)
+	NumberField.go_on_in(_fields, typing)
 
 
 func _add_caption(text: String) -> void:

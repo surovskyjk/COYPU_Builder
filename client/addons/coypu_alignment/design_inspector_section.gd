@@ -6,6 +6,8 @@ extends VBoxContainer
 ## field whose value is the backend's own is not sent. A refusal shows its sentence under the field and puts the old value back.
 ## The end PIs cannot be deleted: their Delete is disabled and its tooltip says why.
 ##
+## The rows are made anew after every change of the design. What the user types in a field at that moment goes on in the new one (F611).
+##
 ## The owner binds [method bind] to a Callable `(edit: Dictionary) -> IpcEnvelope`, a coroutine that sends one `design.edit`.
 
 signal keep_chainage_toggled(on: bool)
@@ -31,6 +33,7 @@ var _choices := {}
 var _delete: Button
 var _keep: CheckBox
 var _rebuilding := false
+var _built: Array = []  # the design, the kind and the index the rows are of
 
 
 func _ready() -> void:
@@ -194,6 +197,9 @@ static func _ramp_with_shape(ramp: Variant, shape: String) -> Variant:
 
 
 func _build() -> void:
+	var wanted := [_session.design_id if _session != null else "", _kind, _index]
+	var typing := NumberField.typing_in(_fields) if wanted == _built else {}
+	_built = wanted
 	_rebuilding = true
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -214,6 +220,7 @@ func _build() -> void:
 	_delete.disabled = end
 	_delete.tooltip_text = tr("The end PIs of an alignment cannot be deleted.") if end else ""
 	_keep.set_pressed_no_signal(_session.keep_chainage_default)
+	NumberField.go_on_in(_fields, typing)
 
 
 func _build_pi() -> void:
@@ -252,7 +259,7 @@ func _add_number(key: String, caption: String, value: float, decimals: int, blan
 	edit.name = "Field"
 	edit.display_decimals = decimals
 	if blank:
-		edit.text = ""
+		edit.set_blank()
 	else:
 		edit.set_value(value)
 	edit.text_submitted.connect(func(_text: String) -> void: _commit_number(key))
