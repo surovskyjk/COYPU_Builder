@@ -33,7 +33,7 @@ var _mode := OptionButton.new()
 var _group := OptionButton.new()
 var _favourites := CheckBox.new()
 var _tree := Tree.new()
-var _empty := Label.new()
+var _empty := StateNote.new()
 var _new_assembly := Button.new()
 var _edit_assembly := Button.new()
 var _import_pack := Button.new()
@@ -97,7 +97,6 @@ func _init() -> void:
 	_tree.button_clicked.connect(_on_button_clicked)
 	add_child(_tree)
 	_empty.name = "Empty"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.visible = false
 	add_child(_empty)
 	var assemblies := HBoxContainer.new()

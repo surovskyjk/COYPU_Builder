@@ -10,6 +10,8 @@ const NORTH := &"north"
 const HIDE := &"hide"
 const CHOOSE := &"choose"
 const MAP := &"map"
+const MORE := &"more"
+const PIN := &"pin"
 
 var glyph := PLUS:
 	set(value):

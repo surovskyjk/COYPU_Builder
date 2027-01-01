@@ -300,9 +300,9 @@ func _add_row(key: StringName, caption_text: String, value_text: String) -> void
 	value.name = "Value"
 	value.text = value_text
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(value)
 	_rows.add_child(row)
+	PropertyRow.dress(row, caption, value)
 
 
 func _add_parameter(parameter: String) -> void:

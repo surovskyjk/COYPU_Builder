@@ -114,14 +114,14 @@ class _Over:
 		var from := pane.place_of(chosen.position)
 		var to := pane.place_of(chosen.end)
 		if chosen.size != Vector2i.ONE:
-			draw_rect(Rect2(from, to - from), Color(SheetGrid.SELECT_COLOUR, 0.14))
-			draw_rect(Rect2(from, to - from), Color(SheetGrid.SELECT_COLOUR, 0.6), false, 1.0)
+			draw_rect(Rect2(from, to - from), CoypuLook.of(grid, &"accent", 0.14))
+			draw_rect(Rect2(from, to - from), CoypuLook.of(grid, &"accent", 0.6), false, 1.0)
 		var cell := pane.place_of(grid.cursor())
 		var box := Rect2(cell, pane.place_of(grid.cursor() + Vector2i.ONE) - cell).grow(-0.5)
-		draw_rect(box, SheetGrid.SELECT_COLOUR if grid.has_focus() or grid.is_editing() else Color(SheetGrid.SELECT_COLOUR, 0.45), false, 2.0)
+		draw_rect(box, CoypuLook.of(grid, &"accent") if grid.has_focus() or grid.is_editing() else CoypuLook.of(grid, &"accent", 0.45), false, 2.0)
 		if grid.drop_row() >= 0:
 			var row := pane.place_of(Vector2i(pane._first.x, grid.drop_row()))
-			draw_rect(Rect2(row, Vector2(grid.left_of(grid.columns()), SheetGrid.ROW_PX)), Color(SheetGrid.SELECT_COLOUR, 0.25))
+			draw_rect(Rect2(row, Vector2(grid.left_of(grid.columns()), SheetGrid.ROW_PX)), CoypuLook.of(grid, &"accent", 0.25))
 
 
 ## A block of cells.
@@ -159,17 +159,17 @@ class _Tile:
 				if look & SheetModel.LOOK_SHADED:
 					draw_rect(box, Color(ink, 0.07))
 				if wrong:
-					draw_rect(box, Color(SheetGrid.WRONG_COLOUR, 0.16))
+					draw_rect(box, CoypuLook.of(grid, &"error", 0.16))
 				var text := grid.text_of(cell)
 				if not text.is_empty():
 					var line := grid.line_of(text, wide - 2.0 * SheetGrid.PAD_PX, look)
-					var colour := SheetGrid.WRONG_COLOUR if wrong else (Color(ink, 0.65) if look & SheetModel.LOOK_MUTED else ink)
+					var colour := CoypuLook.of(grid, &"error") if wrong else (Color(ink, 0.65) if look & SheetModel.LOOK_MUTED else ink)
 					line.draw(item, box.position + Vector2(SheetGrid.PAD_PX, 0.5 * (SheetGrid.ROW_PX - line.get_size().y)), colour)
 				var mark := model.mark(cell)
 				if mark != SheetModel.MARK_NONE:
 					var corner := Vector2(box.end.x, box.position.y)
 					draw_colored_polygon(PackedVector2Array([corner - Vector2(SheetGrid.MARK_PX, 0.0), corner, corner + Vector2(0.0, SheetGrid.MARK_PX)]),
-						[SheetGrid.NOTE_COLOUR, SheetGrid.WARNING_COLOUR, SheetGrid.WRONG_COLOUR][mark - 1])
+						[CoypuLook.of(grid, &"accent"), CoypuLook.of(grid, &"warning"), CoypuLook.of(grid, &"error")][mark - 1])
 		for y in range(1, cells.size.y + 1):
 			rules.append(Vector2(0.0, y * SheetGrid.ROW_PX))
 			rules.append(Vector2(whole.x, y * SheetGrid.ROW_PX))

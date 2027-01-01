@@ -259,7 +259,7 @@ func run_export() -> Dictionary:
 	_set_busy(false)
 	if reply == null or reply.type != "res":
 		var cancelled := reply != null and String(reply.error.get("code", "")) == CANCELLED_CODE
-		var sentence := tr("No answer from the backend.")
+		var sentence := tr("No answer from the calculation service.")
 		if cancelled:
 			sentence = tr("Cancelled: no file was written.")
 		elif reply != null:
@@ -345,7 +345,7 @@ func _build() -> void:
 	_points = _add_choice(grid, tr("Points"), "Points", POINTS,
 		[tr("Main points and an interval"), tr("Main points"), tr("At an interval")])
 	_points.item_selected.connect(func(_index: int) -> void: _refresh())
-	_add_label(grid, tr("Interval, m"))
+	_add_label(grid, tr("Interval [m]"))
 	_interval = NumberField.new()
 	_interval.name = "Interval"
 	_interval.display_decimals = -1
@@ -366,7 +366,7 @@ func _build() -> void:
 		line_row.add_child(check)
 		_lines[line] = check
 	grid.add_child(line_row)
-	_add_label(grid, tr("Offsets, m"))
+	_add_label(grid, tr("Offsets [m]"))
 	_offsets = LineEdit.new()
 	_offsets.name = "Offsets"
 	_offsets.placeholder_text = tr("None, or such as -2.5; 3 (left is positive)")

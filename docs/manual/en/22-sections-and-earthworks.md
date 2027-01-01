@@ -11,7 +11,7 @@ Builder ships synthetic example sections for heavy rail, trams and trolleybuses.
 example values, not taken from any standard or rule book; set them to your own rules before you rely on the
 volumes.
 
-The commands are in the **Sections** group of the ribbon's **Construct** tab:
+The commands are at the end of the ribbon's **Track and junctions** tab:
 
 | Command | Does |
 |---|---|
@@ -261,7 +261,7 @@ centre (left positive) and heights above the top of rail, in metres. The gauge c
 names. **Import gauge…** turns a drawn outline into such a gauge:
 
 1. Make a rule pack active for the design's mode (see [Checks](17-checks.md)).
-2. On the **Review** tab, open the **Checks** group's rule-pack list and choose **Import gauge…**. The entry is
+2. On the **Review** tab, open **Rules ▾** and choose **Import gauge…**. The entry is
    there only while a rule pack is active.
 3. **Outline file** is the drawing: a DXF with the outline as a closed LWPOLYLINE or POLYLINE, or a CSV of
    `offset,height` pairs, one point per line. **Choose…** picks it.

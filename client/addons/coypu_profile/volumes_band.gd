@@ -26,13 +26,6 @@ const PLATE_PAD_PX := 2.0
 const PLATE_ALPHA := 0.85
 const BAR_GAP_PX := 1.0
 const HAUL_WIDTH_PX := 1.5
-const COLOURS := {
-	"cut": Color(0.80, 0.42, 0.18),
-	"fill": Color(0.20, 0.48, 0.72),
-	"haul": Color(0.15, 0.15, 0.18),
-	"axis": Color(0.6, 0.62, 0.66, 0.8),
-	"stale": Color(0.70, 0.14, 0.09),
-}
 
 var _strip: BandsStrip
 var _design_of := Callable()
@@ -226,13 +219,13 @@ func _draw_row(strip_node: BandsStrip, band: Rect2) -> void:
 	var right := strip_node.x_of(window.y)
 	var axis_y := plot.position.y + plot.size.y * 0.5
 	var half := plot.size.y * 0.5
-	strip_node.draw_line(Vector2(left, axis_y), Vector2(right, axis_y), COLOURS["axis"], 1.0)
+	strip_node.draw_line(Vector2(left, axis_y), Vector2(right, axis_y), _colour(strip_node, &"axis"), 1.0)
 	var bins: Array = _result.get("bins", [])
 	var scale := bar_scale(bins, window)
 	_drawn_scale = scale
 	var stale := bool(_result.get("stale", false))
-	var cut_colour: Color = COLOURS["cut"]
-	var fill_colour: Color = COLOURS["fill"]
+	var cut_colour := Color(_colour(strip_node, &"cut"), 1.0)
+	var fill_colour := Color(_colour(strip_node, &"fill"), 1.0)
 	if stale:
 		cut_colour.a = 0.45
 		fill_colour.a = 0.45
@@ -273,7 +266,7 @@ func _draw_row(strip_node: BandsStrip, band: Rect2) -> void:
 	var width := maxf(right - left - 2.0 * INSET_PX, 1.0)
 	var laid := lay_out(text_groups(_result, scale), width, font, font_size, TEXT_LINES)
 	_dropped_text = laid[1]
-	var text_ink: Color = COLOURS["stale"] if stale else ink
+	var text_ink: Color = _colour(strip_node, &"stale") if stale else ink
 	var lines: PackedStringArray = laid[0]
 	for i in lines.size():
 		var top := plot.end.y + INSET_PX + i * line_h
@@ -288,20 +281,21 @@ static func haul_text(haul_m3: float) -> String:
 	return TranslationServer.translate("Haul %s m³") % Fmt.number(haul_m3, 0)
 
 
-## The strip's ink: the theme's `rail` colour of ProfilePanel, which the strip's own labels use, or a dark grey without a theme.
+## The strip's ink: the `rail` colour of ProfilePanel, which the strip's own labels use.
 static func ink_of(strip_node: BandsStrip) -> Color:
-	if strip_node.has_theme_color(&"rail", &"ProfilePanel"):
-		return strip_node.get_theme_color(&"rail", &"ProfilePanel")
-	return COLOURS["haul"]
+	return _colour(strip_node, &"rail")
 
 
-## The plate under the haul label: the theme's `background` colour of ProfilePanel, or white without a theme, at the profile's label
-## plate opacity.
+## The plate under the haul label: the `background` colour of ProfilePanel at the profile's label plate opacity.
 static func plate_of(strip_node: BandsStrip) -> Color:
-	var plate := Color.WHITE
-	if strip_node.has_theme_color(&"background", &"ProfilePanel"):
-		plate = strip_node.get_theme_color(&"background", &"ProfilePanel")
-	return Color(plate.r, plate.g, plate.b, PLATE_ALPHA)
+	return Color(_colour(strip_node, &"background"), PLATE_ALPHA)
+
+
+## A colour of ProfilePanel from the strip's theme, or from the light look without a theme.
+static func _colour(strip_node: BandsStrip, item: StringName) -> Color:
+	if strip_node.has_theme_color(item, &"ProfilePanel"):
+		return strip_node.get_theme_color(item, &"ProfilePanel")
+	return CoypuLook.profile()[item]
 
 
 ## Labels the haul line's last point with its value, right-aligned at the point and kept inside the plot and the window: above the point

@@ -52,7 +52,7 @@ func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> 
 	auto_free(dialog)
 	var choice := dialog.language_choice()
 	var names := range(choice.item_count).map(func(index: int) -> String: return choice.get_item_text(index))
-	assert_array(names).is_equal(["As the system", "English", "Čeština"])
+	assert_array(names).is_equal(["As the system", "English", "Čeština", "Deutsch"])
 	dialog.show_language("system")
 	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
 	var sent: Array[String] = []
@@ -61,6 +61,9 @@ func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> 
 	choice.item_selected.emit(2)
 	assert_array(sent).is_equal(["cs"])
 	assert_str(dialog.language_note().text).is_equal("Close COYPU Builder and start it again to change the language.")
+	choice.select(3)
+	choice.item_selected.emit(3)
+	assert_str(dialog.language_note().text).ends_with("\nGerman is not finished yet: the messages of the calculations and the library's names show in English.")
 	choice.select(0)
 	choice.item_selected.emit(0)
 	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
@@ -84,6 +87,28 @@ func test_the_engines_own_controls_are_czech() -> void:
 	var translated := Callable(TranslationServer, "translate")
 	assert_str(translated.call("Cut")).is_equal("Vyjmout")
 	assert_str(translated.call("Create Folder")).is_equal("Vytvořit složku")
+
+
+## T-356: "As the system" on a German system says it too.
+func test_the_note_on_unfinished_german_shows_for_a_german_system() -> void:
+	TranslationServer.set_locale("de_DE")
+	var dialog: SettingsDialog = auto_free(SettingsDialog.new())
+	add_child(dialog)
+	dialog.show_language("system")
+	assert_str(dialog.language_note().text).contains(tr("German is not finished yet: the messages of the calculations and the library's names show in English."))
+
+
+## T-356.
+func test_german_has_contexts_two_plural_forms_and_the_engines_own_controls() -> void:
+	TranslationServer.set_locale("de_AT")
+	assert_str(tr("Save")).is_equal("Speichern")
+	assert_str(tr("Open")).is_equal("Öffnen")
+	assert_str(tr("Open", "review topic status")).is_equal("Offen")
+	var forms: Array[String] = []
+	for count: int in [1, 2, 0]:
+		forms.append(tr_n("%s object", "%s objects", count) % count)
+	assert_array(forms).is_equal(["1 Objekt", "2 Objekte", "0 Objekte"])
+	assert_str(Callable(TranslationServer, "translate").call("Create Folder")).is_equal("Ordner erstellen")
 
 
 func test_a_decimal_comma_is_read_where_a_number_is_typed() -> void:

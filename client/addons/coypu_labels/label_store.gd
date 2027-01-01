@@ -21,12 +21,15 @@ const WATER_HEIGHT_M := 3.0
 const MAX_KM_ITEMS := 48
 ## The nearest row of a track is looked for in steps of this many rows first.
 const COARSE_ROWS := 5
+## The layer each kind of place is drawn on, for the eye of the Layers panel (T-349).
+const PLACE_LAYERS := {"structure": "structures", "platform": "objects.structure_part", "crossing": "objects.level_crossings"}
 
 var _request := Callable()
 var _entries: Array[Dictionary] = []  # `label.list`'s labels
 var _stored: Array[LabelItem] = []
 var _model: Array[LabelItem] = []
 var _context: Array[LabelItem] = []
+var _places: Array[Dictionary] = []
 var _tracks: Array[Dictionary] = []  # {id, name, first, count, design}
 var _stations := PackedFloat64Array()
 var _points := PackedFloat64Array()  # x, y, z of every row
@@ -46,6 +49,7 @@ func clear() -> void:
 	_stored.clear()
 	_model.clear()
 	_context.clear()
+	_places.clear()
 	_tracks.clear()
 	_stations.clear()
 	_points.clear()
@@ -139,6 +143,7 @@ func set_model(result: Dictionary, stations: PackedFloat64Array, points: PackedF
 	_stations = stations
 	_points = points
 	_model.clear()
+	_places.clear()
 	for place: Dictionary in result.get("places", []):
 		var item := LabelItem.new()
 		var kind := String(place["kind"])
@@ -172,6 +177,16 @@ func set_model(result: Dictionary, stations: PackedFloat64Array, points: PackedF
 		item.detail = detail
 		item.colour = LabelItem.COLOURS[item.category]
 		_model.append(item)
+		if kind != "junction":
+			var line := item.text if kind == "platform" else TranslationServer.translate("%s, %s", "a place and its chainage") % [item.text, detail]
+			_places.append({"id": item.select_id, "select": item.select_kind, "layer": PLACE_LAYERS[kind], "text": line, "tooltip": "\n".join([item.text, detail]),
+				"at": [kind != "platform", float(place["station"])]})
+	_places.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
+
+
+## The platforms, the structures and the crossings for the Layers panel (T-349): `{id, select, layer, text, tooltip}` each, the platforms first, by chainage.
+func place_rows() -> Array[Dictionary]:
+	return _places.duplicate()
 
 
 ## What a structure without a name of its own is called.

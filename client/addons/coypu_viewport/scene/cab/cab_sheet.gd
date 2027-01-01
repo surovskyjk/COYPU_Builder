@@ -246,7 +246,7 @@ func _draw_plan() -> void:
 		used.append(y)
 		draw_rect(Rect2(x + 46, y - 6, 12, 12), YELLOW)
 		_text(_fitted(String(stop["name"]) if not String(stop["name"]).is_empty() else tr("Stop", "cab"), 104, 17), Vector2(x + 63, y + 6), 17, WHITE)
-	_text(tr("Ahead, m", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 17, GREY)
+	_text(tr("Ahead [m]", "cab"), Vector2(_PLAN.position.x + 2, _PLAN.position.y - 10), 17, GREY)
 
 
 ## Whether the speed falls at `change`, seen from the one before it.

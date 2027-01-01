@@ -447,23 +447,13 @@ func test_a_section_draws_the_parts_and_a_pipe_smaller_than_a_pixel_as_a_dot() -
 	assert_object(DrainageCuts.tint("trench", "backfill")).is_equal(DrainageCuts.TINTS["backfill"])
 
 
-func test_the_group_stands_on_the_model_tab_and_is_one_menu_where_it_does_not_fit() -> void:
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		var shell: UiShell = auto_free((load(_SHELL_SCENE) as PackedScene).instantiate())
-		add_child(shell)
-		shell.apply_preset(preset)
-		var ribbon := shell.ribbon()
-		var group := DrainageGroup.new()
-		ribbon.add_group(Ribbon.DRAINAGE_GROUP, Ribbon.TAB_MODEL, group)
-		ribbon.set_active_tab(Ribbon.TAB_MODEL)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		assert_array(ribbon.groups_of(Ribbon.TAB_MODEL)).contains([Ribbon.DRAINAGE_GROUP])
-		var chosen: Array[StringName] = []
-		group.chosen.connect(func(command: StringName) -> void: chosen.append(command))
-		group.menu_button().get_popup().id_pressed.emit(0)
-		assert_array(chosen).is_equal([DrainageGroup.DRAW])
-		assert_float(ribbon.get_combined_minimum_size().x).append_failure_message(String(preset)).is_less_equal(1280.0)
+func test_the_group_gives_the_ribbon_its_commands() -> void:
+	var group: DrainageGroup = auto_free(DrainageGroup.new())
+	assert_array(group.ribbon_controls().keys()).contains_exactly_in_any_order([&"drainage.draw", &"drainage.sections", &"drainage.table"])
+	var chosen: Array[StringName] = []
+	group.chosen.connect(func(command: StringName) -> void: chosen.append(command))
+	RibbonMenu.press(group.button(DrainageGroup.DRAW))
+	assert_array(chosen).is_equal([DrainageGroup.DRAW])
 
 
 func test_every_word_has_its_name() -> void:

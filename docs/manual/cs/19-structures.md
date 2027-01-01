@@ -11,7 +11,7 @@ návrhu.
 
 1. Vyberte návrh v panelu **Vrstvy** (Layers) (viz [Úprava trasy](12-editing-an-alignment.md)). Má-li projekt jediný
    návrh, použije se ten.
-2. Na kartě **Návrh** (Construct) ve skupině **Stavební objekty** stiskněte **Stavební objekt…**. Nabídka uvede
+2. Na kartě **Model** stiskněte **Stavba…**. Nabídka uvede
    rodiny určené pro druh dopravy návrhu, každou s druhem objektu, například *Bridge — bridge_beam_spans_max30*.
 3. Zvolte rodinu. Stavový řádek se zeptá na začátek: klikněte ve 3D pohledu na kolej tam, kde objekt začíná.
    Staničení se přichytí na celé metry a ukáže je žlutá značka.
@@ -20,7 +20,7 @@ návrhu.
    Kde rodinu použít nelze, například když je úsek kratší než obě opěry, náhled zmizí.
 5. Klikněte na konec. Objekt se umístí jako jedna změna, kterou `Ctrl+Z` vrátí.
 
-Klávesou `Esc` nebo dalším stisknutím **Stavební objekt…** skončíte, aniž cokoli umístíte. Když backend umístění
+Klávesou `Esc` nebo dalším stisknutím **Stavba…** skončíte, aniž cokoli umístíte. Když backend umístění
 odmítne, zvolený začátek zůstane a stavový řádek uvede důvod.
 
 ### Parametry rodiny
@@ -81,7 +81,7 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
   Kříží kolej ve svém počátečním staničení, jako propustek, se stejnými kontrolami, a jeho dno leží pod temenem
   kolejnice o součet hloubky pláně, tloušťky desky a světlé výšky.
 
-Po umístění jsou kubatury koridoru zastaralé, dokud se koridor znovu nesestaví. Při novém sestavení se přepočítá
+Po umístění jsou kubatury koridoru neaktuální, dokud se koridor znovu nesestaví. Při novém sestavení se přepočítá
 jen úsek objektu.
 
 ## V podélném profilu a v pásech
@@ -123,7 +123,7 @@ backend změnu, zůstane formulář otevřený a uvede důvod. **Zrušit** nebo 
 
 ## Import rodiny
 
-Nabídka rodin příkazu **Stavební objekt…** končí položkou **Importovat rodinu…**. Zvolte soubor rodiny (`.yaml`,
+Nabídka rodin příkazu **Stavba…** končí položkou **Importovat rodinu…**. Zvolte soubor rodiny (`.yaml`,
 schéma `coypu/structure/1`): Builder jej zkontroluje stejně jako ukázkové rodiny a uloží jeho text do projektu.
 Nabídka rodinu pak uvede v oddílu **Importováno** a umísťuje se jako každá jiná. Soubor, který nelze použít,
 Builder odmítne a důvod uvede ve stavovém řádku. Opakovaný import téhož souboru nic nepřidá a `Ctrl+Z` import

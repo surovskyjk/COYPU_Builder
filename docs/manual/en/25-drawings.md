@@ -9,7 +9,7 @@ you see on the page is what the PDF, DXF, SVG and PNG files hold.
 
 ## The Drawings tab
 
-The **Drawings** tab is the last tab of the ribbon. Its **Sheets** group holds:
+The **Drawings** tab is the last tab of the ribbon. It holds:
 
 | Control | What it does |
 |---|---|

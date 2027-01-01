@@ -1,6 +1,6 @@
 class_name JunctionEditor
 extends Node
-## Junctions in the app (T-188): the Junctions tab's commands, the family picker, the tool, its ghost and readout card, the placed
+## Junctions in the app (T-188): the Track and junctions tab's commands, the family picker, the tool, its ghost and readout card, the placed
 ## junctions, their Inspector section, their Layers rows, their plan-view marks, and the topology dialog. `main.gd` adds it beside the
 ## library editor and connects the ribbon to [method on_command].
 ##
@@ -115,10 +115,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	add_child(_file_dialog)
 	_picker.family_chosen.connect(_on_family_chosen)
 	if _shell != null:
-		var slot := _shell.ribbon().family_slot()
-		if slot != null:
-			_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			slot.add_child(_picker)
+		_shell.ribbon().add_group(Ribbon.JUNCTION_FAMILY_GROUP, _picker)
 		_shell.inspector_panel().rebuilt.connect(_on_inspector_rebuilt)
 	_layer.refreshed.connect(func(_count: int) -> void: _after_layer_refresh())
 	Backend.document_changed.connect(_on_document_changed)
@@ -254,8 +251,12 @@ func refresh_families() -> void:
 	_list_families()
 
 
-## Coroutine. Starts the tool `tool_id` with the chosen family, when the family is of its kind. False when it is not.
+## Coroutine. Starts the tool `tool_id` with the chosen family. A family of another kind gives way to the one the tool used last, else
+## the first listed one of its kind (T-347). False when there is none.
 func start_tool(tool_id: StringName) -> bool:
+	var fits := func(kind: String) -> bool: return JunctionTool.tool_of(kind) == tool_id
+	if not fits.call(String(_picker.chosen().get("kind", ""))):
+		_picker.choose_for(fits)
 	var family := _picker.chosen()
 	if family.is_empty() or JunctionTool.tool_of(String(family.get("kind", ""))) != tool_id:
 		return false
@@ -665,6 +666,8 @@ func _after_layer_refresh() -> void:
 			Session.selection().clear()
 		else:
 			_section.show_junction(record, _leg_names(record))
+			if _shell != null:
+				_shell.inspector_panel().set_subject_title(_section.heading_text())
 	elif not selected.is_empty() and _shell != null and _shell.inspector_panel().subject() == InspectorPanel.SUBJECT_JUNCTION \
 			and _shell.inspector_panel().subject_id() == selected:
 		# A junction selected as it was placed: the Inspector rebuilt before the layer held it, so its section is added now.
@@ -691,11 +694,20 @@ func layer_rows() -> Array[Dictionary]:
 	for record: Dictionary in _layer.junctions():
 		rows.append({
 			"id": String(record.get("id", "")),
-			"text": JunctionPlanMarks.label_of(record),
+			"text": row_text(record),
 			"flagged": String(record.get("status", "")) == "flagged",
 			"tooltip": JunctionInspectorSection.status_sentence(record),
 		})
 	return rows
+
+
+## A junction as its row in the Layers panel, which is narrow (T-349): "Crossover 1:9-300, km 13.300".
+static func row_text(record: Dictionary) -> String:
+	var title := JunctionMessages.family_title(record)
+	if String(record.get("kind", "")) == "crossover":
+		title = title.replace(JunctionMessages.kind_title("crossover"), TranslationServer.translate("Crossover", "ribbon command"))
+	var placement: Dictionary = record.get("placement", {})
+	return TranslationServer.translate("%s, %s", "a place and its chainage") % [title, Fmt.station(float(placement.get("station", 0.0)))]
 
 
 ## The name each leg's design is listed by (T-264): its junction's kind and number among the junctions of that kind, in the list's order,
@@ -766,6 +778,7 @@ func _add_section(id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_junction(record, _leg_names(record))
+	_shell.inspector_panel().set_subject_title(_section.heading_text())
 
 
 func _leg_names(record: Dictionary) -> Dictionary:
@@ -860,10 +873,9 @@ func _refresh_ribbon() -> void:
 	if _shell == null:
 		return
 	var ribbon := _shell.ribbon()
-	var kind_tool := JunctionTool.tool_of(String(_picker.chosen().get("kind", "")))
 	for command: StringName in TOOL_COMMANDS:
 		var tool_id: StringName = TOOL_COMMANDS[command]
-		ribbon.set_command_enabled(command, tool_id == kind_tool)
+		ribbon.set_command_enabled(command, _picker.has_family_for(func(kind: String) -> bool: return JunctionTool.tool_of(kind) == tool_id))
 		ribbon.set_checked(command, _tool != null and _tool.is_active() and _active_tool == tool_id)
 
 

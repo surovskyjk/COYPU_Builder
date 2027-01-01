@@ -198,7 +198,7 @@ func test_a_provider_without_a_server_says_the_backend_did_not_answer_and_offers
 	assert_bool(_dialog.get_ok_button().visible).is_false()
 	assert_bool(_dialog.get_settings_button().visible).is_false()
 	assert_bool(_dialog.get_retry_button().visible).is_true()
-	assert_str(_dialog.dialog_text).contains("The backend did not answer").not_contains("Settings")
+	assert_str(_dialog.dialog_text).contains("The calculation service did not answer").not_contains("Settings")
 	_dialog.custom_action.emit(&"retry")
 	assert_array(Array(_retried)).contains_exactly(["b-cuzk"])
 	assert_array(Array(_confirmed)).is_empty()
