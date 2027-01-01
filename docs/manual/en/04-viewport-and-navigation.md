@@ -380,7 +380,8 @@ those of the nearest place on a track while you look elsewhere. **The train** an
 
 Click **Settings…** on the **Project** tab (or press **Ctrl+,**). The list on the left has the pages; click one, or use
 the arrow keys. Changes apply at once, the language excepted, and the line at the bottom says where they are kept.
-**Close**, **Esc** or a click outside closes the window and keeps what you typed. It opens again at the page you left.
+**Close**, **Esc** or a click outside closes the window. The **Date for rules** and the time of the sun count only
+after **Set** or **Enter**; the other values also when you close the window. It opens again at the page you left.
 
 ![The Settings window: the list of eight pages on the left, and the page Appearance with the language, the theme, the colours, the panels and a sample](../img/04-settings.png)
 

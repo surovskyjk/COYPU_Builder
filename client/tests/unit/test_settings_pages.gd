@@ -194,6 +194,8 @@ func test_a_key_outside_does_nothing_and_escape_closes() -> void:
 
 func test_a_prompt_that_blocks_the_window_closes_the_settings() -> void:
 	var shell := await _make_shell()
+	shell.settings_dialog().gui_release_focus()
+	get_window().grab_focus()  # the prompt opens while the settings do not have the keyboard
 	var prompt := ConfirmationDialog.new()
 	shell.add_child(prompt)
 	prompt.popup_centered()
@@ -201,6 +203,23 @@ func test_a_prompt_that_blocks_the_window_closes_the_settings() -> void:
 	assert_bool(shell.settings_dialog().visible).is_false()
 	assert_bool(prompt.visible).is_true()
 	prompt.hide()
+
+
+func test_a_picker_of_the_settings_is_answered_first_and_does_not_close_them() -> void:
+	var dialog := (await _make_shell()).settings_dialog()
+	var picker := FileDialog.new()
+	picker.use_native_dialog = false
+	dialog.add_child(picker)
+	picker.popup_centered()
+	await _settle()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	(get_tree().root.find_child("OutsidePress", false, false) as OutsidePress)._input(press)
+	assert_bool(dialog.visible).is_true()
+	picker.hide()
+	await _settle()
+	assert_bool(dialog.visible).is_true()
 
 
 func test_another_project_closes_the_settings_and_the_same_one_does_not() -> void:

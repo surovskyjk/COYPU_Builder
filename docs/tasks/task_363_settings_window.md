@@ -32,8 +32,8 @@ opens at the page somebody asks for and says where its choices are kept.
 - The **Date for rules** stands on the page Diagnostics limits: both concern limits. Its heading says that it belongs to the project.
 - The page is called **Named folders** ("Pojmenované složky"), as the folders are called elsewhere in the app and in the manual.
 - The window is **not exclusive**: an exclusive window makes the engine drop the close request of the main window. Instead
-  `OutsidePress.guard(window)` takes the input of the main window while Settings is open. A press outside closes Settings, keeps what was
-  typed and goes no further. A prompt that blocks the main window, and another project, close it too.
+  `OutsidePress.guard(window)` takes the input of the main window while Settings is open. A press outside closes Settings like its
+  Close button and goes no further. A prompt that blocks the main window, and another project, close it too.
 
 ## Added after the tests on Windows (2027-01-01)
 

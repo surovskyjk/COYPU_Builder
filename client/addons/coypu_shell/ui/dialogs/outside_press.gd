@@ -2,7 +2,8 @@ class_name OutsidePress
 extends Node
 ## Closes a window that is not exclusive when the user presses outside it, as a menu closes (T-363). While the window is open, a node of this
 ## class takes the input of the main window before anything else: nothing behind the window is pressed or typed into. The close button of
-## the main window, which an exclusive window would block, works. The window lets go of its field as it hides, so what was typed is kept.
+## the main window, which an exclusive window would block, works. The window lets go of its field as it hides, so a field
+## that keeps its value when it is left keeps it here too.
 
 const _BUTTONS: Array[MouseButton] = [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]
 
@@ -54,14 +55,18 @@ func _open_windows() -> Array[Window]:
 	return found
 
 
-## Another window that blocks the main window, such as the question about unsaved work, would lie hidden behind this one.
+## Another window that blocks the main window, such as the question about unsaved work, could be hidden behind this one. It may open while
+## this window does not have the keyboard, so no signal of this window tells of it.
+func _process(_delta: float) -> void:
+	if not is_queued_for_deletion() and _others().any(func(other: Window) -> bool: return other.exclusive):
+		_window.hide()
+
+
 func _on_focus_lost() -> void:
-	if is_queued_for_deletion() or not _window.visible:
-		return
-	for other: Window in _window.get_tree().root.get_embedded_subwindows():
-		if other != _window and other.visible and other.has_focus() and not _window.is_ancestor_of(other):
-			if other.exclusive:
-				_window.hide()
-			else:
-				_window.gui_release_focus()
-			return
+	if not is_queued_for_deletion() and _others().any(func(other: Window) -> bool: return other.has_focus()):
+		_window.gui_release_focus()
+
+
+func _others() -> Array[Window]:
+	return _window.get_tree().root.get_embedded_subwindows().filter(func(other: Window) -> bool:
+		return other != _window and other.visible and not _window.is_ancestor_of(other))
