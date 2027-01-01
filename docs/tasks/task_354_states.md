@@ -22,7 +22,8 @@ after it nothing says that the work is not on the disk.
 - `OutdatedTree`, a table whose numbers are out of date, in grey.
 - `SaveNotice` (`coypu_shell/ui/shell/save_notice.gd`): a failed save stands above the work until the project is saved, with **Save again** and
   **Save As…**. `ProjectFiles.save_failure()` and `save_failure_changed` carry the reason. The window stays only for a user who is leaving the
-  project, by closing, New or Open.
+  project, by closing, New or Open, or who saves from a window that would hide the notice. **Save again** repeats the same save, after Save As
+  to the same new file. Without unsaved changes the notice can be closed.
 
 ## Where
 

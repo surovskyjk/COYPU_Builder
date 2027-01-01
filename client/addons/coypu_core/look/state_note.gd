@@ -17,7 +17,7 @@ const WARNING := &"warning"
 const FAILED := &"error"
 
 const SIGN_PX := 16
-const WORDS_MIN_PX := 150.0
+const WORDS_MIN_PX := 130.0
 const _GAP_PX := 8
 
 var kind := EMPTY:
@@ -78,6 +78,7 @@ func _init(kind_ := EMPTY, text_ := "") -> void:
 	_actions.name = "Actions"
 	_actions.add_theme_constant_override(&"separation", _GAP_PX)
 	_actions.visible = false
+	_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(_actions)
 	kind = kind_
 	text = text_
@@ -116,7 +117,7 @@ func _dress() -> void:
 	_dressing = true  # the overrides below send the same notification
 	_sign.texture = CoypuLook.sign_of(kind)
 	_sign.visible = _sign.texture != null
-	_sign.modulate = CoypuLook.of(self, kind if [WARNING, FAILED].has(kind) else &"ink")
+	_sign.modulate = CoypuLook.of(self, kind if [WARNING, FAILED].has(kind) else &"accent" if kind == WORKING else &"ink")
 	_words.add_theme_color_override(&"font_color", CoypuLook.of(self, &"ink_soft" if kind == EMPTY else &"ink"))
 	add_theme_stylebox_override(&"panel", _ground())
 	_dressing = false
@@ -127,7 +128,7 @@ func _ground() -> StyleBox:
 		WORKING:
 			return _box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 4)
 		OUTDATED:
-			return CoypuTokens.DashedBox.new(CoypuLook.of(self, &"surface"), CoypuLook.of(self, &"line_strong"), 12, 9)
+			return CoypuTokens.DashedBox.new(CoypuLook.of(self, &"surface"), CoypuLook.of(self, &"line_strong"), 10, 6)
 		WARNING, FAILED:
 			return _box(CoypuLook.of(self, StringName(kind + "_soft")), CoypuLook.of(self, kind), 12, 9)
 	return _box(CoypuLook.of(self, &"sunken"), Color.TRANSPARENT, 12, 12)

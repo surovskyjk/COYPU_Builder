@@ -535,6 +535,58 @@ func test_the_notice_of_a_failed_save_stays_until_a_save_succeeds() -> void:
 	assert_str(files.save_failure()).is_empty()
 
 
+func test_no_sign_in_the_shell_and_its_windows_stands_without_words() -> void:
+	var shell := await _make_shell()
+	assert_array(SignedLabels.without_words(shell)).is_empty()
+
+
+## Save again repeats the save that failed: after Save As it writes the copy, never the project's own file.
+func test_save_again_after_a_failed_save_as_goes_to_the_same_place() -> void:
+	var files := _files()
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	var copy := _ABSOLUTE_PROJECT.get_base_dir().path_join("copy.coypub")
+	assert_bool(await files.save_to(copy)).is_false()
+	_params.clear()
+	_methods.clear()
+	_replies["project.save"] = _envelope("res", _saved_result(copy))
+	await files.retry_save()
+	assert_array(_methods).is_equal(["project.save"])
+	assert_str(String(_params[0].get("path", ""))).is_equal(copy)
+	assert_str(files.save_failure()).is_empty()
+
+
+## Without changes a failed Save As loses nothing, so the notice says no more than why and can be closed.
+func test_the_notice_can_be_closed_when_nothing_is_unsaved() -> void:
+	var shell := await _make_shell()
+	var files := shell.project_files()
+	files.set_request_override(func(method: String, _params_: Dictionary, _timeout: float) -> IpcEnvelope:
+		return _failed("E_BAD_PARAMS", "no room") if method == "project.save" else _envelope("res", {"project_id": Session.project_id()}))
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project()
+	var close := shell.save_notice().find_child("Close", true, false) as Button
+	assert_bool(close.visible).is_false()
+	_set_project(false, _ABSOLUTE_PROJECT)  # an assistant saved it
+	assert_bool(shell.save_notice().visible).is_false()
+	await files.save_project()
+	assert_str(shell.save_notice().text).is_equal("no room")
+	assert_bool(close.visible).is_true()
+	close.pressed.emit()
+	assert_bool(shell.save_notice().visible).is_false()
+
+
+## A window over the main one would hide the notice, so a save asked there says in a window that it failed.
+func test_a_failed_save_asked_from_a_window_is_told_in_a_window() -> void:
+	var files := _files()
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project(true)
+	assert_bool(files.failure_dialog().visible).is_true()
+	files.dismiss_failure()
+	await files.save_project()
+	assert_bool(files.failure_dialog().visible).is_false()
+
+
 func test_a_save_refreshes_the_project_state_from_its_result() -> void:
 	var files := _files()
 	_replies["project.save"] = _envelope("res", _saved_result(_ABSOLUTE_PROJECT))

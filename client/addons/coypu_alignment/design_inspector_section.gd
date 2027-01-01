@@ -312,6 +312,7 @@ func _fit_caption(label: Label) -> void:
 func _add_error_label(key: String) -> Label:
 	var error := Label.new()
 	error.name = "Error_" + key
+	error.visible = false
 	error.theme_type_variation = &"ErrorLabel"
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rows.add_child(error)
@@ -395,7 +396,7 @@ func _send(key: String, edit: Dictionary) -> void:
 func _show_error(key: String, sentence: String) -> void:
 	var error := _errors.get(key) as Label
 	if error != null:
-		error.text = sentence
+		ThemeText.say(error, sentence)
 
 
 ## Puts a field back to the backend's value after a refusal, so the old value is shown again.

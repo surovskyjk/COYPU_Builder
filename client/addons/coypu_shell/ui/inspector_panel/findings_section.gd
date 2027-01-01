@@ -36,7 +36,7 @@ func _init() -> void:
 	_note.name = "Note"
 	_again.name = "Again"
 	_again.text = tr("Run checks")
-	_again.pressed.connect(func() -> void: _checks.run_checks())
+	_again.pressed.connect(func() -> void: _checks.run_and_tell())
 	_note.add_action(_again)
 	add_child(_note)
 	_all.name = "All"
@@ -131,7 +131,9 @@ func _fill() -> void:
 	for item: Dictionary in items.slice(0, MAX_SHOWN):
 		_rows.add_child(_row(item, names))
 	_rows.visible = not items.is_empty()
-	var old := _checks.has_result() and _checks.is_stale()
+	var old := _checks.has_result() and _checks.is_stale() and (_checks.has_active_pack() or not items.is_empty())
+	for row: Node in _rows.get_children():
+		(row.find_child("Sentence", true, false) as Label).theme_type_variation = &"MutedLabel" if old else &""
 	var kind := StateNote.WORKING if _checks.is_running() else StateNote.OUTDATED if old else StateNote.EMPTY
 	_note.say(kind, _state_text(items.size()))
 	_again.visible = kind == StateNote.OUTDATED and _checks.has_active_pack()

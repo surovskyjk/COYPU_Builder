@@ -968,7 +968,7 @@ func _add_row(key: StringName, caption: String, value: Control, hint: String = "
 	error.name = "Error"
 	error.visible = false
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error.add_theme_color_override(&"font_color", _colour(&"error"))
+	error.theme_type_variation = &"ErrorLabel"
 	row.add_child(error)
 	_row_target.add_child(row)
 	_fields[key] = value

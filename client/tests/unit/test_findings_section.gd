@@ -53,6 +53,18 @@ func test_with_nothing_to_show_it_says_why() -> void:
 	assert_array(section.links()).is_empty()
 
 
+func test_an_old_result_is_grey_and_offers_the_checks_again() -> void:
+	var made := _section([_issue("a", "d", 10.0)])
+	var section: FindingsSection = made[0]
+	var checks: ChecksSession = made[1]
+	var again := section.find_child("Again", true, false) as Button
+	assert_bool(again.is_visible_in_tree()).is_false()
+	checks.apply_reply("entity.set_status", {"revision": 8})
+	await get_tree().process_frame
+	assert_str(section.note_text()).is_equal("The model has changed since the last check.")
+	assert_str((section.find_child("Sentence", true, false) as Label).theme_type_variation).is_equal("MutedLabel")
+
+
 func test_a_caption_gives_its_unit_to_the_units_column() -> void:
 	var row: HBoxContainer = auto_free(HBoxContainer.new())
 	var label := Label.new()

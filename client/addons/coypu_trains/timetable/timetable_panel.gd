@@ -187,10 +187,10 @@ func empty_text() -> String:
 	return _empty_text.text if _empty.visible else ""
 
 
-func say(text: String) -> void:
+func say(text: String, kind := &"WarningLabel") -> void:
 	_said.text = text
 	_said.tooltip_text = text
-	_said.theme_type_variation = &"MutedLabel" if text.is_empty() else &"WarningLabel"  # no sign without words
+	_said.theme_type_variation = &"MutedLabel" if text.is_empty() else kind  # no sign without words
 
 
 ## Shows a line, a direction and a day type in the line timetable.
@@ -301,7 +301,7 @@ func _show_state() -> void:
 	_side.visible = has_line and _issues_button.button_pressed
 	_numbers.visible = has_line
 	if not has_line:
-		_said.text = ""
+		say("")
 
 
 func _fill_choices(wanted_line := "", way := 0, wanted_day := EVERY_DAY) -> void:
@@ -469,7 +469,7 @@ func _run_trips(command: int) -> void:
 			_shift_dialog.open_copy(line_sheet, trips)
 		TRIPS_PLAN:
 			line_sheet.plan_from(trips[0])
-			say(tr("The line's planned times are those of trip %s now.") % str(int(store.data.trips[trips[0]]["number"])))
+			say(tr("The line's planned times are those of trip %s now.") % str(int(store.data.trips[trips[0]]["number"])), &"MutedLabel")
 		TRIPS_DELETE:
 			line_sheet.drop_trips(trips)
 

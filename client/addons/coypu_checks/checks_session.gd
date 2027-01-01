@@ -948,6 +948,13 @@ func run_checks() -> IpcEnvelope:
 	return envelope
 
 
+## Coroutine. "Run checks" as a button does it: a run that could not be made says why in the status bar.
+func run_and_tell() -> void:
+	var envelope := await run_checks()
+	if envelope != null and envelope.type != "res" and not Backend.is_cancelled(envelope):
+		EventBus.status_message.emit(Messages.of_error(envelope.error))
+
+
 ## Coroutine. Cancels the run going (the progress control's Cancel): it ends with `E_CANCELLED`, and the previous result stays.
 func cancel_run() -> void:
 	if not is_running():

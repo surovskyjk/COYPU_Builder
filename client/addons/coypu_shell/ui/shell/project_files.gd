@@ -110,7 +110,10 @@ var _prompting := false
 var _picking := false
 var _saving := false
 var _save_failure := ""
-## The user is leaving the project, so a save that fails now says so in a window.
+var _failed_path := ""  # the file that save was for, "" for the project's own
+var _failed_dirty := false
+var _save_refused := false  # the save that settled last failed
+## The user is leaving the project or works in another window, so a save that fails now says so in a window.
 var _leaving := false
 var _prompt: UnsavedChangesDialog
 var _failure: AcceptDialog
@@ -213,6 +216,7 @@ static func _folder_name(path: String) -> String:
 ## Builds the dialogs as children of `host`, which must be in the tree (the shell does this in its own `_ready`).
 func setup(host: Node) -> void:
 	_host = host
+	EventBus.project_state_changed.connect(_on_state_changed)
 	_prompt = UnsavedChangesDialog.new()
 	host.add_child(_prompt)
 	_replaced = ReplacedFileDialog.new()
@@ -291,6 +295,28 @@ func replaced_dialog() -> ReplacedFileDialog:
 ## Why the last save failed, in a sentence, or "" since the project was saved (T-354).
 func save_failure() -> String:
 	return _save_failure
+
+
+## Coroutine. Tries the save that failed once more, to the same file.
+func retry_save() -> void:
+	if _save_failure.is_empty() or not _begin():
+		return
+	if _failed_path.is_empty():
+		await _save_current()
+	else:
+		await _save_to(_failed_path)
+	_end()
+
+
+## Takes the failure away unsaved: for a project without changes, which loses nothing.
+func forget_save_failure() -> void:
+	_set_save_failure("")
+
+
+## Somebody else saved the project, such as an assistant: the failure is solved.
+func _on_state_changed() -> void:
+	if _failed_dirty and not _saving and not _save_failure.is_empty() and not bool(Session.project_state().get("dirty", false)):
+		_set_save_failure("")
 
 
 func _set_save_failure(sentence: String) -> void:
@@ -547,11 +573,14 @@ func open_run_file(path: String) -> void:
 	_end()
 
 
-## Save: a never-saved project opens Save As; any other project is saved to its file, clean or not.
-func save_project() -> void:
+## Save: a never-saved project opens Save As; any other project is saved to its file, clean or not. `from_window`: another window asked,
+## which would hide the notice of a failure, so a window says it too.
+func save_project(from_window := false) -> void:
 	if not _begin():
 		return
+	_leaving = from_window
 	await _save_current()
+	_leaving = false
 	_end()
 
 
@@ -581,7 +610,7 @@ func confirm_close() -> bool:
 	if _saving:
 		EventBus.status_message.emit(tr("Closing when the save finishes"))
 		var saved: bool = await save_settled
-		if not saved and not _save_failure.is_empty():
+		if not saved and _save_refused and not _save_failure.is_empty():
 			show_failure(_save_failure)
 		return saved
 	if _busy:
@@ -1078,6 +1107,7 @@ func _pick_save(suggestion: String = "") -> String:
 ## lose (T-342). Settles [signal save_settled] whatever the outcome.
 func _save_to(path: String, overwrite: String = "") -> bool:
 	_saving = true
+	_save_refused = false
 	EventBus.status_message.emit(tr("Saving %s…") % _project_name())
 	var params := {}
 	if not path.is_empty():
@@ -1090,7 +1120,10 @@ func _save_to(path: String, overwrite: String = "") -> bool:
 		return await _save_over_replaced(path, envelope.error.get("args", {}))
 	if envelope.type != "res":
 		await _after_failure(envelope, true, _leaving)
+		_save_refused = true
 		if not _reloading:
+			_failed_path = path
+			_failed_dirty = bool(Session.project_state().get("dirty", false))
 			_set_save_failure(_message(envelope))
 		save_settled.emit(false)
 		return false

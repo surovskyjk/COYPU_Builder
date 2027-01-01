@@ -38,7 +38,7 @@ active before you rely on a check.
 ## Live checks while you edit
 
 Each design edit, such as a PI drag, a radius, a cant or a line speed, comes back with the checks of the stations
-it changed. The list, the view and the bands show them at once. The rest of the result is marked **stale** until
+it changed. The list, the view and the bands show them at once. The rest of the result is marked out of date until
 the next run of the whole project has finished. **Ctrl+Z** takes the live issues of the edit it undoes back with
 it.
 

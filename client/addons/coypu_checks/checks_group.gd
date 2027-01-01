@@ -246,9 +246,7 @@ func _on_run_pressed() -> void:
 	if _checks.is_running():
 		await _checks.cancel_run()
 		return
-	var envelope := await _checks.run_checks()
-	if envelope != null and envelope.type != "res" and not Backend.is_cancelled(envelope):
-		_report(envelope)
+	await _checks.run_and_tell()
 
 
 ## Coroutine. Reads the pack at `path` and imports it; when it covers the selected mode it becomes that mode's pack. A refusal (its line

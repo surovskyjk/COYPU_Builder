@@ -22,6 +22,8 @@ extends VBoxContainer
 signal row_selected(labels: PackedStringArray, code: String)
 signal select_in_view_requested()
 ## **Export report…** was pressed (T-214 B).
+## Compute again, in the note of an old result.
+signal compute_requested()
 signal export_requested()
 
 const COL_CODE := 0
@@ -940,7 +942,7 @@ func _build() -> void:
 	_stale.visible = false
 	_compute_again.name = "ComputeAgain"
 	_compute_again.text = tr("Compute again")
-	_compute_again.pressed.connect(func() -> void: _session.compute())
+	_compute_again.pressed.connect(compute_requested.emit)
 	_stale.add_action(_compute_again)
 	add_child(_stale)
 

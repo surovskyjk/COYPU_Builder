@@ -997,7 +997,7 @@ func _build_view(column: VBoxContainer) -> void:
 	_scale_row.add_child(_scale_preset)
 	_scale_warning = Label.new()
 	_scale_warning.name = "ScaleWarning"
-	_scale_warning.theme_type_variation = &"ErrorLabel"
+	_scale_warning.theme_type_variation = &"WarningLabel"
 	_scale_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A wrapping label needs a width, or its minimum height grows a line per word.
 	_scale_warning.custom_minimum_size = Vector2(COLUMN_W_PX, 0)

@@ -533,6 +533,7 @@ func _refresh_header() -> void:
 		state = (state + " " if not state.is_empty() else "") + tr("The model has changed since the last check.")
 	_state.say(kind, state)
 	_again.visible = kind == StateNote.OUTDATED and _checks.has_active_pack()
+	StateNote.fade(_tree, kind == StateNote.OUTDATED)
 	var counts := _checks.open_counts()
 	_header.tooltip_text = "\n".join(PackedStringArray([_header.text, tr("Open issues: %s") % ChecksSession.counts_text(counts)])).strip_edges()
 
@@ -725,8 +726,7 @@ func _build() -> void:
 	_state.name = "State"
 	_again.name = "Again"
 	_again.text = tr("Run checks")
-	_again.focus_mode = Control.FOCUS_NONE
-	_again.pressed.connect(func() -> void: _checks.run_checks())
+	_again.pressed.connect(func() -> void: _checks.run_and_tell())
 	_state.add_action(_again)
 	_state.visible = false
 	add_child(_state)

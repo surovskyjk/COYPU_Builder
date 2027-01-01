@@ -95,6 +95,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.breakpoints_bar().breakpoints_edited.connect(func(track: String, stations: PackedFloat64Array) -> void:
 		set_breakpoints(track, stations))
 	_panel.export_requested.connect(open_export)
+	_panel.compute_requested.connect(func() -> void: compute())
 	_group.wbs_requested.connect(func() -> void: open_wbs_editor())
 	_group.export_requested.connect(open_export)
 	_group.rules_requested.connect(func() -> void: open_rules())

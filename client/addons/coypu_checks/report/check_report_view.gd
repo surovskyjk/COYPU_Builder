@@ -663,8 +663,7 @@ func _build() -> void:
 	add_child(_stale)
 	_run.name = "Run"
 	_run.text = tr("Run checks")
-	_run.focus_mode = Control.FOCUS_NONE
-	_run.pressed.connect(func() -> void: _checks.run_checks())
+	_run.pressed.connect(func() -> void: _checks.run_and_tell())
 	_stale.add_action(_run)
 
 	_filter_row.name = "Filters"

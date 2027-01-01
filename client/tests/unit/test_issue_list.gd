@@ -200,8 +200,10 @@ func test_the_header_names_the_pack_hash_and_revision_and_stale_clears() -> void
 	assert_str(list.state_text()).contains("changed since the last check")
 	_result(checks, [], 7, false)
 	assert_str(list.state_text()).not_contains("changed since the last check")
+	assert_str(list.tree().theme_type_variation).is_empty()
 	checks.apply_reply("entity.set_status", {"revision": 8})
 	assert_str(list.state_text()).contains("changed since the last check")
+	assert_str(list.tree().theme_type_variation).append_failure_message("old rows stand in grey").is_equal("OutdatedTree")
 
 
 ## Acceptance criterion 5: a pack without `vertical_radius.min` lists it in the footer, never as a pass.

@@ -659,7 +659,7 @@ func view_rect() -> Rect2:
 ## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
 ## rectangles (T-183), and so is every other 2D overlay of the view (T-199 item 1, [ViewClearance]). Every dock panel counts, not only the
 ## shell's own: the Cross-section card, the Library and the issue list are floating [DockPanel]s too, and each covers the view when it floats.
-func view_exclusions(with_corner_card := true, with_view_bar := true) -> Array[Rect2]:
+func view_exclusions(with_corner_card := true, with_view_bar := true, with_save_notice := true) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var view := _view_container.get_global_rect()
 	var covers: Array[Rect2] = []
@@ -672,6 +672,8 @@ func view_exclusions(with_corner_card := true, with_view_bar := true) -> Array[R
 		covers.append(_status_bar.get_global_rect())
 	if with_view_bar and _ribbon != null and _ribbon.view_bar().is_visible_in_tree():
 		covers.append(_ribbon.view_bar().get_global_rect())
+	if with_save_notice and _save_notice != null and _save_notice.is_visible_in_tree():
+		covers.append(_save_notice.get_global_rect())
 	for cover: Rect2 in covers:
 		var over := cover.intersection(view)
 		if over.has_area():
@@ -706,7 +708,7 @@ func set_corner_card(card: Control) -> void:
 func place_corner_card() -> void:
 	if _corner_card == null or _view_container == null:
 		return
-	var free := largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false)).grow(-FLOAT_MARGIN)
+	var free := largest_free_rect(Rect2(Vector2.ZERO, view_rect().size), view_exclusions(false, true, false)).grow(-FLOAT_MARGIN)
 	var wanted: Vector2 = _corner_card.call(&"fit_in", free.size) if _chrome_visible and _world_shown() else Vector2.ZERO
 	_corner_card.visible = wanted != Vector2.ZERO
 	if _corner_card.visible:
@@ -738,7 +740,7 @@ func _dock_panels() -> Array[DockPanel]:
 ## Without `with_view_bar` the bar of the cameras does not count.
 func free_view_rect(with_view_bar := true) -> Rect2:
 	var view := view_rect()
-	var blocked := view_exclusions(false, with_view_bar)  # the map in the corner (T-328) does not shift what a fly-to frames
+	var blocked := view_exclusions(false, with_view_bar, false)  # the map in the corner (T-328) does not shift what a fly-to frames
 	var windows: Array[Rect2] = []
 	var covered := _change_report.covered_rect()
 	if covered.size != Vector2.ZERO:
@@ -916,8 +918,7 @@ func _build_start_page() -> void:
 			func() -> void: open_command_field.call_deferred()), true)
 	_save_notice = SaveNotice.new()
 	add_child(_save_notice)
-	_save_notice.setup(_project_files, func() -> Rect2:
-		return Rect2(view_rect().position + free_view_rect().position, free_view_rect().size) if _world_shown() else view_rect())
+	_save_notice.setup(_project_files, _save_notice_room)
 	_start_page = StartPage.new()
 	add_child(_start_page)
 	_start_page.setup(_project_files, _settings, help, func() -> Rect2:
@@ -928,6 +929,19 @@ func _build_start_page() -> void:
 func _on_start_page_shown() -> void:
 	if _start_page.visible and (_focus.current() == REGION_VIEW or _focus.current().is_empty()):
 		_focus.focus(REGION_START)
+
+
+## Where the notice of a failed save stands: the free 3D view, or a page below its toolbar.
+func _save_notice_room() -> Rect2:
+	var view := view_rect()
+	if _world_shown():
+		var free := free_view_rect()
+		return Rect2(view.position + free.position, free.size)
+	var page := _view_pages.get(_shown_page) as Control
+	if page != null and page.has_method(&"toolbar"):
+		var bar: Rect2 = (page.call(&"toolbar") as Control).get_global_rect()
+		return Rect2(view.position.x, bar.end.y, view.size.x, view.end.y - bar.end.y)
+	return view
 
 
 func save_notice() -> SaveNotice:

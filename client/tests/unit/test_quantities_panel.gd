@@ -348,7 +348,27 @@ func test_a_stale_result_shows_the_marker_on_the_group_and_the_panel() -> void:
 	await editor.session().refresh()
 	assert_bool(editor.group().is_marked_stale()).is_true()
 	assert_str(editor.group().compute_button().tooltip_text).ends_with("Quantities are out of date: compute again")
-	assert_bool(editor.panel().stale_note().visible).is_true()
+	var panel := editor.panel()
+	assert_bool(panel.stale_note().visible).is_true()
+	assert_str(panel.stale_note().kind).is_equal(StateNote.OUTDATED)
+	assert_str(panel.table().theme_type_variation).is_equal("OutdatedTree")
+	# The note's button is the ribbon's command: it says that it works, and why it failed.
+	var during := {"kind": &""}
+	_replies["quantities.compute"] = func(_params: Dictionary) -> IpcEnvelope:
+		during["kind"] = panel.stale_note().kind
+		var refused := IpcEnvelope.new()
+		refused.type = "err"
+		refused.error = {"code": "E_INTERNAL", "message": "no volumes today"}
+		return refused
+	var said := PackedStringArray()
+	var hear := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(hear)
+	(panel.stale_note().find_child("ComputeAgain", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	EventBus.status_message.disconnect(hear)
+	assert_str(during["kind"]).is_equal(StateNote.WORKING)
+	assert_array(said).contains(["no volumes today"])
+	assert_str(panel.stale_note().kind).is_equal(StateNote.OUTDATED)
 
 
 # --- the bars -------------------------------------------------------------------------------------------------------
