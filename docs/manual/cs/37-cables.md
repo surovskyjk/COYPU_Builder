@@ -6,9 +6,8 @@ Návěstidla, svítidla, mazníky i trakční vedení potřebují kabely. V COYP
 vedou, a pak určíte, co který rozvaděč napájí. Z toho plynou délky, výkop v příčném řezu, výměry i schéma
 zapojení. Když posunete kolej, posunou se s ní.
 
-Skupina **Kabely** je na kartě **Vybavení** (Equip): **Nakreslit trasu**, **Připojit…**, **Schéma** a
-**Tabulka kabelů**. Ve stylu **Sandbox**, a když se do okna nevejdou, jsou všechny čtyři v jedné nabídce
-**Kabely**.
+Nabídka **Kabely ▾** je na kartě **Model**: **Nakreslit trasu**, **Připojit…**, **Schéma** a
+**Tabulka kabelů**.
 
 ## Kreslení trasy
 

@@ -62,6 +62,8 @@ func setup(main: Node, world: SubViewport, shell: UiShell, layer_parent: Node = 
 	_main = main
 	_world = world
 	_shell = shell
+	if _shell != null:
+		_shell.command_field().place_asked.connect(_on_place_asked)
 	_framer = framer
 	_occlusion = occlusion
 	_request = Callable(Backend, "request")
@@ -161,6 +163,7 @@ func _on_document_changed(change: Dictionary) -> void:
 func _on_store_changed() -> void:
 	if _shell != null:
 		_shell.layers_panel().set_label_rows(_store.unplaced_rows())
+		_shell.layers_panel().set_place_rows(_store.place_rows())
 	_items_dirty = true
 	_focus_seen = PackedFloat64Array()
 	if section() != null:
@@ -169,6 +172,7 @@ func _on_store_changed() -> void:
 			Session.selection().clear()
 		else:
 			_section.show_label(entry)
+			_name_subject(entry)
 	elif Session.selection().kind() == SelectionState.KIND_LABEL and not _store.entry(Session.selection().id()).is_empty():
 		if _shell != null:
 			_on_inspector_rebuilt(InspectorPanel.SUBJECT_LABEL, Session.selection().id())
@@ -257,6 +261,14 @@ func handle_world_event(event: InputEvent) -> bool:
 func select_item(item: LabelItem) -> void:
 	if item.select_kind != SelectionState.KIND_NONE:
 		Session.selection().select(item.select_kind, item.select_id)
+
+
+## Shows the place of an object chosen in the command field (T-352).
+func _on_place_asked(_kind: StringName, id: String) -> void:
+	for item: LabelItem in _store.placed_items() + _store.stored_items():
+		if item.select_id == id:
+			frame_item(item)
+			return
 
 
 func frame_item(item: LabelItem) -> void:
@@ -453,6 +465,12 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_label(_store.entry(id))
+	_name_subject(_store.entry(id))
+
+
+func _name_subject(entry: Dictionary) -> void:
+	if _shell != null:
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(tr("Place label"), String((entry.get("label", {}) as Dictionary).get("text", ""))))
 
 
 ## Reads the pointer in the view's own tree, as the other editors do. It is added last, so it sees a press first.

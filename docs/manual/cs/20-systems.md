@@ -12,10 +12,10 @@ znovu.
 Pravidla v tomto sestavení jsou **ukázky**, nikoli normy: ukazují, jak pravidlo pracuje s balíčkem pravidel, a
 jejich čísla nepocházejí z předpisů žádné železnice.
 
-## Skupina Systémy
+## Příkazy
 
-Skupina **Systémy** je na kartě pásu karet **Vybavení** (Equip). Ve stylu rozhraní **Technický** má
-pro každý druh jedno tlačítko, ve stylu **Sandbox** je to jedna nabídka **Systémy ▾**.
+Systémy jsou na kartě pásu karet **Model**. **Nástupiště**, **Návěstidla**, **Trakční vedení** a **Přejezd** mají své tlačítko.
+Šipka vedle tlačítka obsahuje druhy, které k němu patří.
 
 | Tlačítko | Umístí |
 |---|---|
@@ -28,9 +28,8 @@ pro každý druh jedno tlačítko, ve stylu **Sandbox** je to jedna nabídka **S
 | **Sloupky** | Kilometrovníky a hektometrovníky podél úseku koleje, každý se svým staničením na desce |
 | **Návěsti** | Rychlostníky s předvěstmi, sklonovníky a názvy stanic podél úseku koleje, pro oba směry |
 
-**Nástupiště ▾** je nabídka se dvěma položkami, **Nástupiště** a **Vybavení nástupiště**. Tlačítka **Trolejbus**
-a **Přejezd** mají krátké popisky, aby se na kartu **Vybavení** při šířce 1280 pixelů vešly všechny druhy;
-jejich nápovědy a titulky dialogů uvádějí celé názvy, **Trolejbusové vedení** a **Železniční přejezd**.
+**Vybavení nástupiště** je vedle **Nástupiště**, **Návěsti** a **Sloupky** vedle **Návěstidla** a **Trolejbus** vedle
+**Trakční vedení**. **Trolejbus** a **Přejezd** jsou krátké názvy; nápovědy a titulky dialogů uvádějí celé, **Trolejbusové vedení** a **Železniční přejezd**.
 
 Tlačítko je šedé, když v projektu ani mezi ukázkami není žádné pravidlo jeho druhu; důvod uvádí jeho nápověda.
 Ukázky žádné pravidlo pro sloupky nemají, proto **Sloupky** zůstává šedé, dokud nenaimportujete balíček, který
@@ -65,7 +64,7 @@ hodnotou.
 
 ![Dialog Železniční přejezd vedle označeného křížení komunikace se dvěma kolejemi a náhled vozovky, světel a závor](../img/20-level-crossing.png)
 
-1. Na kartě **Vybavení** klikněte na **Přejezd**. Místa, kde komunikace projektu kříží kolej, jsou ve 3D
+1. Na kartě **Model** klikněte na **Přejezd**. Místa, kde komunikace projektu kříží kolej, jsou ve 3D
    pohledu označena kroužky.
 2. Vyberte místo v seznamu **Přejezd**, nebo klikněte na **Vybrat v pohledu** a pak na kroužek, ve 3D pohledu
    nebo v půdorysu. Koleje, komunikace a její šířka se vyplní. Koleje blízko sebe tvoří jeden přejezd.
@@ -90,8 +89,8 @@ návrhu za **dobu vyklizení vozidlem** z pravidla. Část zakrytá terénem je 
 neposuzují. U koleje bez traťové rychlosti se trojúhelník neukáže.
 
 **Při přehrávání** se přejezd před vlakem zavře a za ním otevře: světla střídavě blikají, potom klesnou závory.
-Časy jsou parametry pravidla. Vypnete to tlačítkem se závorou na kartě **Časová osa** (Timeline), **Přejezdy se
-před vlakem zavírají**; je tam, když jízda vede přes přejezd. Projekt se tím nemění.
+Časy jsou parametry pravidla. Vypnete to volbou **Přejezdy se před vlakem zavírají** za posledním
+tlačítkem karty **Jízda** (Ride) pod pohledem; je tam, když jízda vede přes přejezd. Projekt se tím nemění.
 
 ### Sloupky
 
@@ -190,8 +189,8 @@ jedno těleso, které backend vytvoří tažením podél hrany nástupiště, a 
 
 ## Systém v Inspektoru
 
-Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objektu ukáže Inspektor oddíl **Systémy**
-s jeho pravidlem:
+Vyberte kterýkoli objekt, který umístilo pravidlo. Pod tlačítkem **Další vlastnosti** ukáže Inspektor oddíl **Systémy**
+s jeho pravidlem; u přejezdu, a když pravidlo něco nemohlo provést, stojí oddíl hned mezi řádky:
 
 - pravidlo, jeho druh a druh dopravy;
 - **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou
@@ -199,7 +198,7 @@ s jeho pravidlem:
   Upozornění zmizí, jakmile pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
 - **Zastaralé** a co se od posledního spuštění pravidla změnilo: sousední kolej, nástupiště nebo stavební objekt.
   Objekty zůstanou, kde jsou, dokud pravidlo neproběhne znovu. **Znovu spustit zastaralá pravidla** spustí všechna
-  taková pravidla projektu jedním krokem; totéž dělá tlačítko **Spustit znovu** ve skupině **Systémy**. Je tam, jen
+  taková pravidla projektu jedním krokem; totéž dělá tlačítko pro zastaralá pravidla na konci systémů na kartě **Model**. Je tam, jen
   když je některé pravidlo zastaralé, a jeho popisek pravidla vypíše. Ručně posunutý objekt zůstane na svém místě;
 - **vstupy** (úseky, strana a u přejezdu komunikace) a **parametry** pravidla. Změňte hodnotu a stiskněte
   `Enter`: objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a

@@ -1,16 +1,14 @@
 class_name ChecksGroup
-extends BoxContainer
-## The Checks group of the ribbon's Review tab (T-190; integration 7 moved it from Construct): the active pack of the selected mode (a
-## dropdown that also lists the packs shipped with the app, those with their sources (T-285) before the examples, "Import rule pack…"
-## and, with a pack active, "Import gauge…" (T-264) and "Pack details…" (T-266)), "Run checks" (Cancel while a run goes, with its
-## progress), and the open issues by severity as one compact button that opens the issue list. In the docked ribbon the dropdown sits above the two buttons; in the compact one all three
-## sit in one row. None of its controls takes the keyboard focus, as the ribbon's buttons do not (T-162).
+extends HBoxContainer
+## The ribbon's controls of the checks (T-190), which [RibbonRows] places (T-347): "Run checks" (Cancel while a run goes, with its progress),
+## the choice of the active pack of the selected mode (it also lists the packs shipped with the app, those with their sources (T-285)
+## before the examples, "Import rule pack…" and, with a pack active, "Import gauge…" (T-264) and "Pack details…" (T-266)), and
+## the open issues, whose button opens the issue list. None takes the keyboard focus, as the ribbon's buttons do not (T-162).
 
 ## The count button was pressed: the shell shows the issue list.
 signal list_requested()
 
 const PACK_W := 150.0
-const DOT_PX := 9.0
 const NONE_ID := 0
 const IMPORT_ID := 1
 const IMPORT_GAUGE_ID := 2
@@ -22,21 +20,14 @@ var _checks: ChecksSession
 var _pack: OptionButton
 var _run: Button
 var _count: Button
-var _count_row: HBoxContainer
-var _count_labels := {}
-var _buttons_row: HBoxContainer
 var _file_dialog: FileDialog
 var _gauge_dialog: GaugeImportDialog
 var _details_dialog: PackDetailsDialog
 var _pack_ids := {}
-var _compact := false
 
 
 func _init() -> void:
 	name = "ChecksGroup"
-	vertical = true
-	add_theme_constant_override(&"separation", 2)
-	size_flags_vertical = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	_build()
 
 
@@ -51,11 +42,9 @@ func setup(checks: ChecksSession) -> void:
 	refresh()
 
 
-## One row (the compact ribbon) or two (the docked one).
-func set_compact(compact: bool) -> void:
-	_compact = compact
-	vertical = not compact
-	_refresh_run()
+## The controls by the ids of [RibbonRows].
+func ribbon_controls() -> Dictionary:
+	return {&"checks.run": _run, &"checks.packs": _pack, &"checks.issues": _count}
 
 
 func pack_choice() -> OptionButton:
@@ -111,14 +100,6 @@ func open_gauge_import() -> void:
 	if active.is_empty():
 		return
 	_gauge_dialog.open_for(active, _checks.active_name(mode))
-
-
-## The count button's text per severity, as `{error, warning, info}`: what a test reads.
-func count_texts() -> Dictionary:
-	var texts := {}
-	for severity: String in ChecksSession.SEVERITIES:
-		texts[severity] = (_count_labels[severity] as Label).text
-	return texts
 
 
 func refresh() -> void:
@@ -181,7 +162,7 @@ func _refresh_run() -> void:
 		_run.text = tr("Cancel %s/%s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Cancel")
 		_run.tooltip_text = tr("The checks are running; cancel keeps the previous result")
 	else:
-		_run.text = tr("Run checks", "compact ribbon") if _compact else tr("Run checks")
+		_run.text = tr("Run checks")
 		_run.tooltip_text = tr("Check every design against the active rule packs")
 	_run.disabled = not _checks.has_active_pack() and not _checks.is_running()
 
@@ -190,16 +171,11 @@ func _refresh_counts() -> void:
 	if _checks == null:
 		return
 	var counts := _checks.open_counts()
+	var total := 0
 	for severity: String in ChecksSession.SEVERITIES:
-		(_count_labels[severity] as Label).text = Fmt.count(int(counts[severity]))
+		total += int(counts[severity])
+	_count.text = tr("Issues (%s)") % Fmt.count(total) if total > 0 else tr("Issues")
 	_count.tooltip_text = tr("Open issues: %s. Show the issue list.") % ChecksSession.counts_text(counts)
-	_fit_count.call_deferred()
-
-
-func _fit_count() -> void:
-	if is_instance_valid(_count_row):
-		_count.custom_minimum_size = _count_row.get_combined_minimum_size() + Vector2(12.0, 6.0)
-		_count_row.position = Vector2(6.0, 3.0)
 
 
 func _build() -> void:
@@ -211,41 +187,19 @@ func _build() -> void:
 	_pack.custom_minimum_size.x = PACK_W
 	_pack.item_selected.connect(_on_pack_selected)
 	add_child(_pack)
-	_buttons_row = HBoxContainer.new()
-	_buttons_row.name = "Buttons"
-	_buttons_row.add_theme_constant_override(&"separation", 2)
-	add_child(_buttons_row)
 	_run = Button.new()
 	_run.name = "Run"
 	_run.theme_type_variation = &"RibbonButton"
 	_run.focus_mode = Control.FOCUS_NONE
 	_run.text = tr("Run checks")
 	_run.pressed.connect(_on_run_pressed)
-	_buttons_row.add_child(_run)
+	add_child(_run)
 	_count = Button.new()
 	_count.name = "Count"
 	_count.theme_type_variation = &"RibbonButton"
 	_count.focus_mode = Control.FOCUS_NONE
 	_count.pressed.connect(list_requested.emit)
-	_buttons_row.add_child(_count)
-	_count_row = HBoxContainer.new()
-	_count_row.name = "Counts"
-	_count_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_count_row.add_theme_constant_override(&"separation", 3)
-	_count.add_child(_count_row)
-	for severity: String in ChecksSession.SEVERITIES:
-		var dot := TextureRect.new()
-		dot.texture = IssueList.severity_icon(severity)
-		dot.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		dot.custom_minimum_size = Vector2(DOT_PX, DOT_PX)
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_count_row.add_child(dot)
-		var label := Label.new()
-		label.name = String(severity).capitalize()
-		label.text = "0"
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_count_row.add_child(label)
-		_count_labels[severity] = label
+	add_child(_count)
 	_file_dialog = FileDialog.new()
 	_file_dialog.name = "ImportRulePack"
 	_file_dialog.title = tr("Import rule pack")
@@ -263,7 +217,6 @@ func _build() -> void:
 	_details_dialog = PackDetailsDialog.new()
 	_details_dialog.name = "PackDetails"
 	add_child(_details_dialog)
-	_fit_count.call_deferred()
 
 
 func _on_pack_selected(index: int) -> void:

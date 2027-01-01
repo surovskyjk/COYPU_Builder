@@ -225,6 +225,10 @@ func test_accepted_issues_are_not_counted_as_open() -> void:
 	accepted["accepted"] = true
 	_base(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0), ChecksFakes.issue("w", DESIGN_A, 5.0, 6.0, "warning"), accepted, ChecksFakes.issue("i", DESIGN_B, 1.0, 2.0, "info")], 3)
 	assert_dict(checks.open_counts()).is_equal({"error": 1, "warning": 1, "info": 1})
+	var lines := 0
+	for sentence: String in checks.findings().values():
+		lines += sentence.split("\n").size()
+	assert_int(lines).is_equal(2)  # T-349: one line for the error and one for the warning, none for the note or the accepted one
 	assert_int(checks.open_count()).is_equal(3)
 
 
@@ -354,7 +358,7 @@ func test_an_object_check_s_sentence_names_its_objects_and_says_when_the_outline
 	ChecksSession.set_object_labels(func(id: String) -> String: return "Mast 7" if id == "mast" else "")
 	var gauge := ChecksFakes.gauge_issue("g", "mast", DESIGN_A, 1234.0, 1235.0)
 	assert_str(ChecksSession.sentence(gauge)).is_equal("Mast 7 comes too close to the gauge of Alpha at km 1.234")
-	assert_str(ChecksSession.value_text(gauge)).is_equal("-0.050 m, limit 0.1 m")
+	assert_str(ChecksSession.value_text(gauge)).is_equal("−0.050 m, limit 0.1 m")
 	var plain := ChecksFakes.gauge_issue("p", "mast", DESIGN_A, 1234.0, 1235.0, 0)
 	assert_str(ChecksSession.sentence(plain)).contains("the outline is not widened")
 	var clash := ChecksFakes.clash_issue("c", "mast", "0123456789abcdef", DESIGN_A, 10.0, 10.2)

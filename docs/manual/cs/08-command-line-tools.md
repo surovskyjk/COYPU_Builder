@@ -213,7 +213,7 @@ kontroluje, popisuje [kapitola 26](26-ifc.md#ověření).
 
 ## check — kontrola projektu podle balíčků pravidel
 
-`check` spustí [kontroly](17-checks.md) projektu a vypíše jeden řádek pro každé pravidlo: vyhovuje, s vadami, nebo
+`check` spustí [kontroly](17-checks.md) projektu a vypíše jeden řádek pro každé pravidlo: vyhovuje, s nálezy, nebo
 nezkontrolováno a proč, s mezí, nejhorší hodnotou a zdrojem.
 
 ```powershell
@@ -227,7 +227,7 @@ uv run coypu-builder-backend check line.coypub --report $env:COYPU_DATA\checks.p
 | `--language <en, cs>` | Jazyk souboru. | en |
 | `--force` | Nahradí existující soubor protokolu. | vypnuto |
 | `--no-corridors` | Nesestaví předem koridory. Pravidla zemních prací se pak nekontrolují. | vypnuto |
-| `--fail-on-issues` | Skončí kódem 3, má-li některé pravidlo vadu závažnosti chyba. | vypnuto |
+| `--fail-on-issues` | Skončí kódem 3, má-li některé pravidlo nález závažnosti chyba. | vypnuto |
 | `--json` | Vypíše řádky jako JSON. | vypnuto |
 
 ## serve — služba backendu

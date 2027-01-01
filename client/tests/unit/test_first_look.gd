@@ -9,7 +9,7 @@ const _MARKS: Array[Color] = [
 	JunctionLayer.WARNING_COLOUR, JunctionLayer.SELECTED_COLOUR, MeasureGhost.LINE_COLOUR, MeasureGhost.NEXT_COLOUR,
 	CrossingMarks.RING_COLOUR, CrossingMarks.TAKEN_COLOUR, CrossingMarks.HOVER_COLOUR, ObjectPin.COLOUR, LabelLayer.LEADER_COLOUR,
 ]
-const _TEXTS: Array[Color] = [LabelLayer.TEXT_COLOUR, LabelLayer.DETAIL_COLOUR]
+static var _TEXTS: Array[Color] = [LabelLayer.TEXT_COLOUR, LabelLayer.DETAIL_COLOUR]
 
 var _shell: UiShell
 
@@ -272,7 +272,7 @@ func test_the_ribbon_and_the_settings_keep_the_grid_switch() -> void:
 	add_child(ribbon)
 	ribbon.build(Ribbon.default_commands())
 	var menu := ribbon.view_mode_popup()
-	var index := menu.item_count - 1
+	var index := menu.item_count - 2  # the source boundaries come after it (T-347)
 	assert_str(menu.get_item_text(index)).is_equal("Show ground grid")
 	assert_bool(menu.is_item_checked(index)).is_true()
 	var chosen := []

@@ -42,11 +42,11 @@ extends Node
 ## reload. This node also owns the window's close request: `auto_accept_quit` is off, and a confirmed close is the only thing
 ## that shuts the backend down.
 ##
-## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR in the ribbon's View group. `--xr-mock`
+## T-237 adds VR ([method wire_xr]): the session, its rig under the world node and Enter VR at the right end of the ribbon. `--xr-mock`
 ## registers the scripted XR interface first, and the scene removes it again when it leaves.
 ##
 ## T-235 A adds real-time output ([method wire_output]): the view's settling over every streaming source, and the Output mode behind the
-## Animate tab's Output entry.
+## Run tab's Output entry.
 ##
 ## T-238 A adds VR's review ([method wire_xr_review]): the pointing collision's sources, and the pick dispatcher [method pick_ray], which
 ## resolves a ray to an entity the way the desktop's picks do. The bound run is handed to the session for the cab.
@@ -152,7 +152,7 @@ var _scene_ready_emitted := false
 var _wireframe_seam := Callable()
 
 ## The smallest window the interface fits in (T-145 B, review item 5): 1280 × 680, the client area of a 1366 × 768 laptop screen with
-## the taskbar. The Engineering ribbon fits its width with its File group, and Settings… stays on the screen.
+## the taskbar. The Engineering ribbon fits its width with its longest tab, and Settings… stays on the screen.
 const MIN_WINDOW_SIZE := Vector2i(1280, 680)
 ## The Profile tab's height while a design is edited (T-175): the plot keeps about the height it has at 260 px, and the bands go under it.
 const PROFILE_EDIT_H := 480.0
@@ -374,6 +374,8 @@ func _ready() -> void:
 	add_child(_systems_editor)
 	_systems_editor.setup(self, _world as SubViewport, _shell, _library_editor)
 	_systems_editor.go_requested.connect(frame_station)
+	_shell.command_field().station_asked.connect(frame_station)
+	_shell.shown_track = annotated_alignment_id
 	_cable_editor = CableEditor.new()  # T-282
 	add_child(_cable_editor)
 	_cable_editor.setup(self, _world as SubViewport, _shell)
@@ -446,7 +448,7 @@ func set_first_look(on: bool) -> void:
 
 
 ## The presentation look (T-234, ADR 0025 §2 and §3): the sun, and the look applied to the 3D view on every view change. The look's
-## choice is the Look menu in the ribbon's View group, which the shell wires. The look changes how the scene is drawn, so this only
+## choice is in the menu View over the 3D view, which the shell wires. The look changes how the scene is drawn, so this only
 ## wires them; it never changes the scene's content.
 func wire_look() -> void:
 	_sun_light = SunLight.new()
@@ -513,7 +515,7 @@ func cab_ride() -> CabRide:
 	return _cab_ride
 
 
-## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the end of the Home tab's View group. With `mock`
+## VR (T-237, ADR 0026 §2): the session and its rig, and Enter VR and Leave VR at the right end of the ribbon. With `mock`
 ## (`--xr-mock`), the scripted XR interface is registered first, with its session running, so VR renders without a headset. While in
 ## VR the terrain and the context choose their tiles from the headset's camera.
 func wire_xr(mock: bool) -> void:
@@ -529,7 +531,7 @@ func wire_xr(mock: bool) -> void:
 	_xr.left.connect(_follow_view_camera)
 	var group := XrRibbonGroup.new()
 	group.setup(_xr)
-	_shell.ribbon().add_group(&"view", Ribbon.TAB_HOME, group)
+	_shell.ribbon().add_group(Ribbon.XR_GROUP, group)
 	wire_xr_review()
 	wire_xr_table()
 	wire_xr_markup()
@@ -669,7 +671,7 @@ func _pick_context(camera: Camera3D, screen: Vector2) -> PackedFloat64Array:
 ## Real-time output (T-235 A, ADR 0025 §5). [ViewSettle] gets every streaming source of the view: the terrain, the context, the track,
 ## the corridor's surfaces, the placed objects, the structures, the junctions and the swept platform sections, and every source that
 ## enters the scene later (a base map with its source, the corridor of a drawn track or of a junction's leg). The Output mode sits over
-## the 3D view, opened and closed by the Animate tab's Output entry.
+## the 3D view, opened and closed by the Run tab's Output entry.
 func wire_output() -> void:
 	_view_settle = ViewSettle.new()
 	_view_settle.name = "ViewSettle"
@@ -1128,7 +1130,7 @@ func wire_review() -> void:
 	add_child(_review_editor)
 	_review_editor.setup(self, _world as SubViewport, _shell)
 	_review_editor.set_component_source(Callable(self, "review_component"))
-	_shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, Ribbon.TAB_REVIEW, _review_editor.group())
+	_shell.ribbon().add_group(Ribbon.REVIEW_TOPICS_GROUP, _review_editor.group())
 
 
 func review_editor() -> ReviewEditor:
@@ -1144,7 +1146,7 @@ func wire_quantities() -> void:
 	add_child(_quantities_editor)
 	_quantities_editor.setup(self, _world as SubViewport, _shell)
 	_quantities_editor.set_component_source(Callable(self, "review_component"))
-	_shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, Ribbon.TAB_REVIEW, _quantities_editor.group())
+	_shell.ribbon().add_group(Ribbon.QUANTITIES_GROUP, _quantities_editor.group())
 
 
 func quantities_editor() -> QuantitiesEditor:
@@ -1276,11 +1278,11 @@ func navigation() -> NavigationWiring:
 
 var _livery: LiveryMenu
 
-## The bound train's livery, beside Compute runs on the Animate tab.
+## The bound train's livery, beside Compute runs on the Run tab.
 func wire_livery() -> void:
 	_livery = LiveryMenu.new()
 	_livery.setup(func() -> String: return _playback.trainset_id() if _playback != null else "")
-	_shell.ribbon().add_group(Ribbon.RUNS_GROUP, Ribbon.TAB_ANIMATE, _livery)
+	_shell.ribbon().add_group(Ribbon.RUNS_GROUP, _livery)
 
 # --- end T-310 ---
 
@@ -1411,7 +1413,7 @@ func shell() -> UiShell:
 	return _shell
 
 
-## The structures of the Construct tab (T-195): the capture driver places a bridge through it.
+## The structures of the Model tab (T-195): the capture driver places a bridge through it.
 func structure_editor() -> StructureEditor:
 	return _structure_editor
 

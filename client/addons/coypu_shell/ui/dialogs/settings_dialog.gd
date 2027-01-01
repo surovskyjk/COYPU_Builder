@@ -706,9 +706,9 @@ static func diagnostic_mode_names() -> Dictionary:
 ## The heading of each diagnostic limit column.
 static func diagnostic_column_labels() -> Dictionary:
 	return {
-		"cant_mm": TranslationServer.translate("Max cant (mm)"),
-		"min_radius_m": TranslationServer.translate("Min radius (m)"),
-		"gradient_permille": TranslationServer.translate("Max gradient (‰)"),
+		"cant_mm": TranslationServer.translate("Max cant [mm]"),
+		"min_radius_m": TranslationServer.translate("Min radius [m]"),
+		"gradient_permille": TranslationServer.translate("Max gradient [‰]"),
 	}
 
 

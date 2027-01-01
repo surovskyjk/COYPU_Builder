@@ -6,8 +6,7 @@ Příkopy řezu, trubky, trativody, šachty a vyústění tvoří jednu síť. K
 sklony a hloubky vyplývají z koleje, koridoru a terénu a po posunutí koleje se změní s ní. Kolik vody sítí teče, aplikace
 nepočítá.
 
-Skupina **Odvodnění** je na kartě **Model**: **Kreslit…**, **Z řezů** a **Tabulka odvodnění**. V rozložení Sandbox a tam,
-kde je okno příliš úzké, jsou všechny tři v jedné nabídce **Odvodnění**.
+Nabídka **Odvodnění ▾** je na kartě **Model**: **Kreslit…**, **Z řezů** a **Tabulka odvodnění**.
 
 ## Převzetí příkopů koridoru
 
@@ -71,7 +70,7 @@ Pod tabulkou je, co našly kontroly:
 - příkop nebo trubka, kterou protíná most, tunel nebo opěrná zeď;
 - bod, který ztratil svou kolej, a příkop, jehož koridor není sestaven.
 
-**Spustit kontroly** má totéž pod názvem **Síť odvodnění** (viz [Kontroly](17-checks.md)). Žádná z nich nepotřebuje
+**Zkontrolovat** má totéž pod názvem **Síť odvodnění** (viz [Kontroly](17-checks.md)). Žádná z nich nepotřebuje
 balíček pravidel.
 
 Rozměry vestavěných dílů jsou příklady. Výkaz množství, listy ani soubor IFC odvodnění zatím nemají a soubor glTF řekne, že v něm

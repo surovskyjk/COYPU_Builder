@@ -405,7 +405,7 @@ static func plain_error(code: String, message: String) -> String:
 			return TranslationServer.translate("This file declares no coordinate system — choose one")
 		"E_BAD_PARAMS":
 			if message.strip_edges().is_empty():
-				return TranslationServer.translate("The backend did not accept those settings — check them and try again.")
+				return TranslationServer.translate("Those settings cannot be used — check them and try again.")
 			return message.strip_edges()
 		"E_NO_PROJECT":
 			return TranslationServer.translate("Open or create a project first")
@@ -414,14 +414,14 @@ static func plain_error(code: String, message: String) -> String:
 		"E_EMPTY":
 			return TranslationServer.translate("Nothing of this data lies inside the clip — widen the clip or choose none")
 		"E_BUSY":
-			return TranslationServer.translate("The backend stayed busy — try again in a moment.")
+			return TranslationServer.translate("The calculation service stayed busy — try again in a moment.")
 		"E_INTERNAL":
-			return TranslationServer.translate("Something went wrong in the backend — the log has the details")
+			return TranslationServer.translate("Something went wrong in the calculation — the log has the details")
 		"E_DISCONNECTED":
-			return TranslationServer.translate("The backend is not running — wait for it to reconnect, then try again")
+			return TranslationServer.translate("The calculation service is not running — wait for it to reconnect, then try again")
 		"E_TIMEOUT", "E_CLIENT_TIMEOUT":
-			return TranslationServer.translate("The backend did not answer in time — try again, or import fewer files")
-	return TranslationServer.translate("The import failed — try again; if it repeats, check the backend log")
+			return TranslationServer.translate("The calculation service did not answer in time — try again, or import fewer files")
+	return TranslationServer.translate("The import failed — try again; if it repeats, check the calculation service log")
 
 
 ## The label of a reader's format for people, falling back to its id in capitals.
@@ -1487,7 +1487,7 @@ func _request_with_retry(method: String, params: Dictionary, busy_text: String) 
 	var reply: IpcEnvelope = await requester.call(method, params)
 	var retries := 0
 	while _is_busy_reply(reply) and retries < MAX_BUSY_RETRIES:
-		_busy_text = tr("Backend busy, retrying…")
+		_busy_text = tr("Calculation service busy, retrying…")
 		_update_busy_labels()
 		await wait.call(busy_backoff_sec(retries))
 		if _stopping:
@@ -1560,7 +1560,7 @@ func _fail_import(reply: IpcEnvelope) -> void:
 		# source is as it was; after a time-out or a lost connection the import may still finish (fix round 1, item 4). A request that
 		# was never sent says so (fix round 2, S11).
 		if _never_sent(reply):
-			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("Nothing was sent to the backend, so the project is unchanged."))
+			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("Nothing was sent, so the project is unchanged."))
 		elif UNCERTAIN_CODES.has(code):
 			_read_source_list_at_next_change()
 			_show_failed_reimport(_with_server_hint(sentence, _key_of(reply)), tr("The import may still finish. The source list is read again at the next project change."))
@@ -1894,7 +1894,7 @@ func _rebuild_provider_rows() -> void:
 	_provider_rows.clear()
 	_provider_notices.clear()
 	if _providers.is_empty():
-		_provider_box.add_child(_wrapped_label(tr("The online sources could not be listed — the backend did not answer.") if _providers_failed else tr("The backend lists no online sources."), &"HintLabel"))
+		_provider_box.add_child(_wrapped_label(tr("The online sources could not be listed — the calculation service did not answer.") if _providers_failed else tr("No online sources are available."), &"HintLabel"))
 	var ring := _radio_ring()
 	for info: Dictionary in _providers:
 		var provider_key := String(info.get("provider_id", ""))

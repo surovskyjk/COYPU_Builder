@@ -13,7 +13,6 @@ signal seed_edited(value: int)
 const OFFSET_PX := Vector2(28.0, 22.0)
 ## The pointer's own footprint, in pixels from its centre: the card keeps off it where there is room (the object a tool places is drawn there).
 const FOOTPRINT_HALF_PX := Vector2(24.0, 24.0)
-const MESSAGE_COLOUR := Color(1.0, 0.62, 0.12)
 
 enum Fields { NONE, SPACING, SCATTER }
 

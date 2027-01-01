@@ -171,14 +171,13 @@ func test_an_unknown_key_shows_the_backends_sentence() -> void:
 	assert_str(text).is_equal("the pack is too large")
 
 
-## The File group has no room for it at 1280 px, so the command sits beside Import model… on the Model tab, and in the library panel.
-func test_import_pack_is_on_the_model_tab_and_in_the_library() -> void:
+## The command stands beside Import… on Project, and in the library panel.
+func test_import_pack_is_on_project_and_in_the_library() -> void:
 	var found := {}
 	for command: Dictionary in Ribbon.default_commands():
 		if command["id"] == Ribbon.CMD_IMPORT_PACK:
 			found = command
-	assert_str(String(found.get("group", ""))).is_equal(String(Ribbon.LIBRARY_GROUP))
-	assert_str(String(found.get("tab", ""))).is_equal(String(Ribbon.TAB_MODEL))
+	assert_str(String(RibbonRows.tab_of(Ribbon.CMD_IMPORT_PACK))).is_equal(String(Ribbon.TAB_HOME))
 	assert_str(String(found.get("label", ""))).is_equal("Import pack…")
 	assert_object(Ribbon.load_icon(String(found.get("icon", "")))).is_not_null()
 	var panel: LibraryPanel = auto_free(LibraryPanel.new())

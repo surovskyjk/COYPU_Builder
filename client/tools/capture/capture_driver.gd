@@ -543,7 +543,15 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _show_sheet_for_shot(String(shot["sheet"]), String(shot["name"]), shot.get("sheet_zoom", Vector3.ZERO))
 	var picker := _shell.timeline_bar().run_picker()
 	if shot.get("run_picker", "") == "open":
+		_shell.timeline_bar().toggle_options()
+		await _frames(3)
 		picker.show_popup()
+		await _frames(3)
+	if shot.has("command_text"):
+		_shell.command_field().close(false)
+		_shell.open_command_field()
+		_shell.command_field().text_field().text = String(shot["command_text"])
+		_shell.command_field().refresh()
 		await _frames(3)
 	if shot.has("output_tab"):
 		await _open_output_tab(String(shot["output_tab"]), String(shot["name"]))
@@ -1118,6 +1126,10 @@ func _select_for_shot(block: Dictionary, shot_name: String) -> void:
 		var id := _alignment_selected_by(block["select_alignment"], shot_name)
 		if not id.is_empty():
 			Session.selection().select(SelectionState.KIND_ALIGNMENT, id)
+		return
+	if block.has("select_row"):
+		if not _shell.layers_panel().select_place(String(block["select_row"])):
+			_errors.append("shot '%s': no row named '%s' in the Layers panel" % [shot_name, String(block["select_row"])])
 		return
 	if not block.has("select_source"):
 		Session.selection().clear()
@@ -3491,7 +3503,7 @@ func _capture_systems() -> void:
 			curve = row
 	var presets: Array = block["presets"]
 	_shell.apply_preset(StringName(String(presets[0])))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.fly_to(_f64(positions[curve]))
@@ -3644,7 +3656,7 @@ func _capture_systems() -> void:
 	# The Systems group in each preset, and the dialog in the other presets.
 	for preset: Variant in presets:
 		_shell.apply_preset(StringName(String(preset)))
-		_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+		_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 		await _frames(20)
 		await _shot_png("systems_ribbon_%s" % preset, "systems")
 		var width := _shell.ribbon().get_combined_minimum_size().x
@@ -3708,7 +3720,7 @@ func _capture_level_crossing() -> void:
 		_errors.append("level_crossing: the road could not be made: %s" % str(road.error))
 		return
 	_shell.apply_preset(&"engineering")
-	_shell.ribbon().set_active_tab(Ribbon.TAB_EQUIP)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_MODEL)
 	await _wait_s(1.0)
 	await systems.refresh()
 	var camera_manager: CameraManager = _main.camera_manager()
@@ -3878,7 +3890,7 @@ func _capture_junction_place() -> void:
 ## Coroutine. One preset's junction pictures; every change is undone at the end. False when a step failed (the error is recorded).
 func _junctions_in_preset(preset: String, junctions: JunctionEditor, design_id: String, table: AlignmentTable, block: Dictionary) -> bool:
 	_shell.apply_preset(StringName(preset))
-	_shell.ribbon().set_active_tab(Ribbon.TAB_JUNCTIONS)
+	_shell.ribbon().set_active_tab(Ribbon.TAB_CONSTRUCT)
 	var camera_manager: CameraManager = _main.camera_manager()
 	camera_manager.set_mode(CameraManager.Mode.ORBIT)
 	var rig := camera_manager.camera_for(CameraManager.Mode.ORBIT).get_parent() as OrbitCamera
@@ -5688,6 +5700,8 @@ func _capture_ifc_export() -> void:
 		await _ifc_dialog_in_preset(preset, file)
 		Session.selection().select(SelectionState.KIND_OBJECT, mast)
 		var section := _shell.inspector_panel().ifc_section()
+		await _frames(3)
+		_shell.inspector_panel().set_details_open(true)
 		await _wait_until(func() -> bool: return section.is_visible_in_tree() and not section.entries().is_empty(), 20.0)
 		if not overridden:
 			section.choose_class("IfcColumn", "STANDCOLUMN")
@@ -5719,8 +5733,8 @@ func _capture_ifc_export() -> void:
 ## Coroutine. One preset of the export: the IFC menu opened under its Model tab button, then Export IFC… chosen from it, the dialog
 ## with its options at their defaults, then its result after the export and the validation.
 func _ifc_dialog_in_preset(preset: String, file: String) -> void:
-	var menu_button := _shell.ribbon().button(Ribbon.CMD_IFC_MENU)
-	menu_button.pressed.emit()
+	_shell.open_ifc_menu()
+	var menu_button := _shell.ribbon().menu(&"ifc")
 	await _frames(4)
 	var menu := _shell.ifc_menu()
 	var under := Rect2(Vector2(menu.position), Vector2(menu.size))
@@ -5730,7 +5744,7 @@ func _ifc_dialog_in_preset(preset: String, file: String) -> void:
 		"entries": range(menu.item_count).map(menu.get_item_text), "caption": menu_button.text})
 	await _shot_png("ifc_export_%s_menu" % preset, "ifc_export")
 	menu.hide()
-	menu.id_pressed.emit(UiShell.IFC_MENU_EXPORT)
+	_shell.ribbon().command_invoked.emit(Ribbon.CMD_IFC_EXPORT)
 	var dialog := _shell.ifc_export_dialog()
 	dialog.path_field().text = file
 	dialog.terrain_check().button_pressed = false
@@ -7230,17 +7244,17 @@ func _show_sheet_for_shot(prefix: String, shot_name: String, zoom := Vector3.ZER
 	await _frames(6)
 
 
-## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `quantities` and `estimate` open the quantities panel on
+## T-242: a shot's `panel`: `checks` runs the checks and opens the issue list; `findings` (T-350) runs them and leaves it closed; `quantities` and `estimate` open the quantities panel on
 ## that tab, grouped by stage and then by WBS, computing first when the project holds no result.
 func _show_panel_for_shot(panel_name: String, shot_name: String) -> void:
-	if panel_name == "checks":
+	if panel_name in ["checks", "findings"]:
 		var checks := _shell.checks()
 		var run := await checks.run_checks()
 		if run == null or run.type != "res":
 			_errors.append("shot '%s': the checks failed: %s" % [shot_name, str(run.error) if run != null else "no reply"])
 			return
 		await _wait_until(func() -> bool: return not checks.is_stale(), _TUTORIAL_SHEET_WAIT_S)
-		_shell.show_issue_list(true)
+		_shell.show_issue_list(panel_name == "checks")
 		await _frames(10)
 		return
 	var editor: QuantitiesEditor = _main.quantities_editor()

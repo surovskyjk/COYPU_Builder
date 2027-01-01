@@ -179,7 +179,7 @@ func test_an_edit_to_a_vpi_shows_the_stale_marker_within_200_ms_and_compute_clea
 		return
 	await _compute()
 	await _editor.session().refresh()
-	assert_bool(_editor.group().stale_marker().visible).is_false()
+	assert_bool(_editor.group().is_marked_stale()).is_false()
 	var design := await Backend.request("design.get", {"design_id": _design_id})
 	var vpis: Array = design.result.get("vpis", [])
 	assert_int(vpis.size()).is_greater_equal(3)
@@ -188,16 +188,16 @@ func test_an_edit_to_a_vpi_shows_the_stale_marker_within_200_ms_and_compute_clea
 	for attempt in _STALE_EDITS:
 		if attempt > 0:
 			assert_str((await Backend.request("history.undo", {})).type).is_equal("res")
-			assert_bool(await _until(func() -> bool: return not _editor.group().stale_marker().visible)).is_true()
+			assert_bool(await _until(func() -> bool: return not _editor.group().is_marked_stale())).is_true()
 		var edited := await Backend.request("design.edit", {"design_id": _design_id, "edit": edit})
 		var replied := Time.get_ticks_usec()
 		assert_str(edited.type).append_failure_message("design.edit: %s" % str(edited.error)).is_equal("res")
-		assert_bool(await _until(func() -> bool: return _editor.group().stale_marker().visible)).is_true()
+		assert_bool(await _until(func() -> bool: return _editor.group().is_marked_stale())).is_true()
 		shown.append(float(Time.get_ticks_usec() - replied) / 1000.0)
 	TimingBudget.assert_within_budget(self, shown, _STALE_BUDGET_MS, "the stale marker after the edit's reply")
 	assert_bool(_editor.panel().stale_label().visible).is_true()
 	await _compute()
-	assert_bool(await _until(func() -> bool: return not _editor.group().stale_marker().visible)).is_true()
+	assert_bool(await _until(func() -> bool: return not _editor.group().is_marked_stale())).is_true()
 	assert_bool(_editor.session().is_stale()).is_false()
 
 

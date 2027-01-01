@@ -308,6 +308,21 @@ func _model(store: LabelStore) -> void:
 	]}, stations, points)
 
 
+## T-349: the platforms, the structures and the crossings are rows of the Layers panel, the platforms first, by chainage; a junction has its own.
+func test_the_places_are_rows_of_the_layers_panel() -> void:
+	var store := LabelStore.new()
+	var place := func(id: String, kind: String, name: String, station: float) -> Dictionary:
+		return {"id": id, "kind": kind, "name": name, "alignment_id": "d1", "station": station, "position": [0, 0, 0], "structure_kind": "bridge"}
+	store.set_model({"tracks": [], "places": [place.call("s2", "structure", "", 2000.0), place.call("s1", "structure", "Mill bridge", 1450.0),
+		place.call("j1", "junction", "", 100.0), place.call("p1", "platform", "Platform 1", 3000.0)]}, PackedFloat64Array(), PackedFloat64Array())
+	var rows := store.place_rows()
+	assert_array(rows.map(func(row: Dictionary) -> String: return row["id"])).is_equal(["p1", "s1", "s2"])
+	assert_array(rows.map(func(row: Dictionary) -> String: return row["text"])).is_equal(
+		["Platform 1", "Mill bridge, " + Fmt.station(1450.0), "Bridge, " + Fmt.station(2000.0)])
+	assert_array(rows.map(func(row: Dictionary) -> StringName: return row["select"])).is_equal(
+		[SelectionState.KIND_OBJECT, SelectionState.KIND_STRUCTURE, SelectionState.KIND_STRUCTURE])
+
+
 func test_the_tracks_are_named_near_the_views_centre_with_the_kilometres_of_the_nearest() -> void:
 	var store := LabelStore.new()
 	_model(store)
@@ -552,3 +567,18 @@ func test_the_layers_panel_has_a_labels_group_with_a_row_for_every_category() ->
 		group = group.get_next()
 	assert_array(rows).is_equal(LabelItem.CATEGORIES.map(LabelItem.layer_id))
 	assert_bool(editor.is_active()).is_false()
+
+
+## T-352: an object chosen in the command field is shown at its label's place, and one without a label moves nothing.
+func test_an_object_chosen_in_the_command_field_is_framed() -> void:
+	var editor := await _editor()
+	var item := LabelItem.new()
+	item.select_kind = SelectionState.KIND_OBJECT
+	item.select_id = "asked-1"
+	item.position = PackedFloat64Array([10.0, 20.0, 3.0])
+	editor.store()._model.append(item)
+	var framed: Array = []
+	editor._framer = func(at: PackedFloat64Array, _size_m: float) -> void: framed.append(at)
+	editor._on_place_asked(SelectionState.KIND_OBJECT, "nothing")
+	editor._on_place_asked(SelectionState.KIND_OBJECT, "asked-1")
+	assert_array(framed).is_equal([item.position])
