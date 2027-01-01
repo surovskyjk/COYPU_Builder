@@ -24,8 +24,8 @@ const FONT_PX := 48
 ## The column's distance from the controller, and the lines' width.
 const ASIDE_M := 0.075
 const LINE_M := 0.0011
-const PLATE_COLOUR := Color(0.06, 0.07, 0.09, 0.88)
-const LINE_COLOUR := Color(0.9, 0.95, 1.0, 0.9)
+static var PLATE_COLOUR := CoypuLook.dark(&"ground", 0.88)
+static var LINE_COLOUR := CoypuLook.dark(&"ink", 0.9)
 
 ## Always show the labels: Help is on.
 var always := false

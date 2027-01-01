@@ -309,7 +309,7 @@ func _refused(reply: IpcEnvelope) -> Dictionary:
 		var outcome := _outcome(false, true, stopped)
 		outcome["files"] = _written
 		return outcome
-	var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the backend.")
+	var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service.")
 	_show_error(sentence)
 	var refused := _outcome(false, false, sentence)
 	refused["files"] = _written

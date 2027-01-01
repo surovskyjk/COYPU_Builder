@@ -24,11 +24,8 @@ const ANY := ""
 const TYPES: Array[String] = ["Issue", "Request", "Comment", "Clash", "Remark"]
 const STATUSES: Array[String] = ["Open", "In progress", "Resolved", "Closed"]
 const PRIORITIES: Array[String] = ["Low", "Normal", "High", "Critical"]
-const STATUS_COLOURS := {
-	"Open": Color(0.86, 0.33, 0.24), "In progress": Color(0.95, 0.7, 0.2), "Resolved": Color(0.3, 0.7, 0.4),
-	"Closed": Color(0.55, 0.56, 0.6),
-}
-const OTHER_STATUS_COLOUR := Color(0.4, 0.6, 0.9)
+const STATUS_COLOURS := {"Open": &"warning", "In progress": &"accent", "Resolved": &"ok", "Closed": &"ink_soft"}
+const OTHER_STATUS_COLOUR := &"ink"
 const DOT_PX := 10
 const LIST_MIN_H := 96.0
 ## The list's columns: the status dot with the title, the comment count (no header: its tooltip names it), the type, the priority and
@@ -282,16 +279,16 @@ static func value_title(value: String) -> String:
 	return value
 
 
-static func status_colour(status: String) -> Color:
-	return STATUS_COLOURS.get(status, OTHER_STATUS_COLOUR)
+static func status_colour(status: String, on: Control = null) -> Color:
+	return CoypuLook.of(on, STATUS_COLOURS.get(status, OTHER_STATUS_COLOUR))
 
 
-static func status_icon(status: String) -> Texture2D:
-	var key := status if STATUS_COLOURS.has(status) else "other"
+static func status_icon(status: String, on: Control = null) -> Texture2D:
+	var colour := status_colour(status, on)
+	var key := colour.to_html()
 	if _dots.has(key):
 		return _dots[key]
 	var image := Image.create(DOT_PX, DOT_PX, false, Image.FORMAT_RGBA8)
-	var colour := status_colour(status)
 	var centre := Vector2(DOT_PX - 1, DOT_PX - 1) * 0.5
 	for y in DOT_PX:
 		for x in DOT_PX:
@@ -314,6 +311,16 @@ static func parse_labels(text: String) -> PackedStringArray:
 
 # --- the list -------------------------------------------------------------------------------------------------------
 
+## A dot's colour is copied into the row, so it is read again when the style changes.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_THEME_CHANGED or _tree == null or _tree.get_root() == null:
+		return
+	for item in _tree.get_root().get_children():
+		for topic: Dictionary in _shown:
+			if String(topic.get("id", "")) == String(item.get_metadata(COL_TITLE)):
+				item.set_icon(COL_TITLE, status_icon(String(topic.get("status", "")), self))
+
+
 func refresh_list() -> void:
 	if _session == null:
 		return
@@ -332,7 +339,7 @@ func refresh_list() -> void:
 		var comments := int(topic.get("comments", 0))
 		var comment_count := tr_n("%s comment", "%s comments", comments) % Fmt.count(comments)
 		item.set_metadata(COL_TITLE, topic_id)
-		item.set_icon(COL_TITLE, status_icon(status))
+		item.set_icon(COL_TITLE, status_icon(status, self))
 		DataText.set_cell(item, COL_TITLE, String(topic.get("title", "")))
 		item.set_text(COL_COMMENTS, Fmt.count(comments))
 		item.set_tooltip_text(COL_COMMENTS, comment_count)

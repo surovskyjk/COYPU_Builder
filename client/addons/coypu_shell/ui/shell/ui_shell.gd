@@ -31,11 +31,6 @@ signal view_page_changed(id: StringName)
 ## The group of the shell: a placement card finds the free area of the 3D view through it (T-199 item 19).
 const UI_SHELL_GROUP := &"ui_shell"
 const PANEL_LAYERS := &"layers"
-## The ids of the IFC menu's entries (T-227).
-const IFC_MENU_EXPORT := 0
-const IFC_MENU_IMPORT := 1
-const IFC_MENU_GLTF := 2
-const IFC_MENU_SETTING_OUT := 3
 const PANEL_INSPECTOR := &"inspector"
 const PANEL_TIMELINE := &"timeline"
 
@@ -237,7 +232,6 @@ var _ifc_export_dialog: IfcExportDialog
 var _gltf_export_dialog: GltfExportDialog
 var _setting_out_dialog: SettingOutExportDialog
 var _ifc_import: IfcAlignmentImport
-var _ifc_menu: PopupMenu
 var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
 var _start_page: StartPage  # the card shown while no project is open (T-306)
@@ -246,7 +240,7 @@ var _view_pages := {}  # page id -> Control: the pages that take the 3D view's p
 var _shown_page: StringName = WORLD_PAGE
 var _drawn_mode := "heavy_rail"  # the mode of the drawn alignment, whose limits Settings marks as in use (T-144 C)
 var _project_files: ProjectFiles
-var _run_compute: RunCompute          # the Animate tab's Compute runs (T-170 B2)
+var _run_compute: RunCompute          # the Run tab's Compute runs (T-170 B2)
 var _run_compute_dialog: RunComputeDialog  # its dialog (T-255)
 var _layers_panel: LayersPanel        # the Layers dock's content (T-142)
 ## The save of the terrain opacity after the last change (T-144 B review item 6): one timer, 0.5 s.
@@ -313,6 +307,7 @@ func _ready() -> void:
 	_ribbon.set_view_diagnostics(Session.view().quantity(), Session.view().scale())
 	_ribbon.minimum_size_changed.connect(_queue_relayout)
 	_ribbon_slot.add_child(_ribbon)
+	_chrome.add_child(_ribbon.view_bar())
 	if _ribbon.checks_group() != null:
 		_ribbon.checks_group().setup(_checks)
 		_ribbon.checks_group().list_requested.connect(toggle_issue_list)
@@ -352,10 +347,6 @@ func _ready() -> void:
 	add_child(_setting_out_dialog)
 	_ifc_import = IfcAlignmentImport.new()
 	add_child(_ifc_import)
-	_ifc_menu = PopupMenu.new()
-	_ifc_menu.name = "IfcMenu"
-	add_child(_ifc_menu)
-	_ifc_menu.id_pressed.connect(_on_ifc_menu_chosen)
 	_remove_dialog = RemoveSourceDialog.new()
 	_remove_dialog.removal_confirmed.connect(_on_removal_confirmed)
 	add_child(_remove_dialog)
@@ -666,7 +657,7 @@ func view_rect() -> Rect2:
 ## origin). A docked panel beside the view covers nothing and is left out. The base-map labels under a panel are hidden against these
 ## rectangles (T-183), and so is every other 2D overlay of the view (T-199 item 1, [ViewClearance]). Every dock panel counts, not only the
 ## shell's own: the Cross-section card, the Library and the issue list are floating [DockPanel]s too, and each covers the view when it floats.
-func view_exclusions(with_corner_card := true) -> Array[Rect2]:
+func view_exclusions(with_corner_card := true, with_view_bar := true) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var view := _view_container.get_global_rect()
 	var covers: Array[Rect2] = []
@@ -677,6 +668,8 @@ func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 	if _chrome_visible and _ribbon != null and _status_bar != null:
 		covers.append(_ribbon.get_global_rect())
 		covers.append(_status_bar.get_global_rect())
+	if with_view_bar and _ribbon != null and _ribbon.view_bar().is_visible_in_tree():
+		covers.append(_ribbon.view_bar().get_global_rect())
 	for cover: Rect2 in covers:
 		var over := cover.intersection(view)
 		if over.has_area():
@@ -692,6 +685,11 @@ func view_exclusions(with_corner_card := true) -> Array[Rect2]:
 
 ## A card in the lower right corner of the free part of the 3D view: the map. It says its own size for a room (`fit_in(room: Vector2) -> Vector2`).
 var _corner_card: Control
+
+
+## How far the cameras and the view menu reach down into the view: the free part of the view begins below them.
+func view_bar_px() -> float:
+	return _ribbon.view_bar().size.y + FLOAT_MARGIN if _ribbon != null and _ribbon.view_bar().is_visible_in_tree() else 0.0
 
 
 func set_corner_card(card: Control) -> void:
@@ -735,9 +733,10 @@ func _dock_panels() -> Array[DockPanel]:
 
 ## The largest rectangle of the 3D view, in the view's own pixels, that no floating dock, no open data popover and no open change report
 ## covers (T-199 items 1 and 19). A fly-to centres its target there, and a placement card keeps to it.
-func free_view_rect() -> Rect2:
+## Without `with_view_bar` the bar of the cameras does not count.
+func free_view_rect(with_view_bar := true) -> Rect2:
 	var view := view_rect()
-	var blocked := view_exclusions(false)  # the map in the corner (T-328) does not shift what a fly-to frames
+	var blocked := view_exclusions(false, with_view_bar)  # the map in the corner (T-328) does not shift what a fly-to frames
 	var windows: Array[Rect2] = []
 	var covered := _change_report.covered_rect()
 	if covered.size != Vector2.ZERO:
@@ -923,7 +922,7 @@ func start_page() -> StartPage:
 	return _start_page
 
 
-## The Animate tab's Compute runs (T-170 B2).
+## The Run tab's Compute runs (T-170 B2).
 func run_compute() -> RunCompute:
 	return _run_compute
 
@@ -1256,7 +1255,7 @@ func open_import_dialog() -> void:
 func open_dropped_files(paths: PackedStringArray) -> bool:
 	var drawings := PackedStringArray(Array(paths).filter(func(path: String) -> bool: return path.get_extension().to_lower() == "dxf"))
 	if drawings.is_empty():
-		show_message(tr("Only a DXF drawing can be dropped here. Open other files from the Import group."))
+		show_message(tr("Only a DXF drawing can be dropped here. Open other files with Import… on the Project tab."))
 		return false
 	if _modal_open():
 		show_message(tr("Close the open window first, then drop the drawing again."))
@@ -1271,45 +1270,17 @@ func open_dropped_files(paths: PackedStringArray) -> bool:
 	return true
 
 
-## The IFC menu under its ribbon button (T-227): Export IFC…, Export glTF… (T-291) and Import IFC alignments…, as the Recent menu opens
-## under its own.
+## Opens the menu IFC ▾ of the ribbon, as a press does; the capture driver uses it.
 func open_ifc_menu() -> void:
-	_ifc_menu.clear()
-	_ifc_menu.add_item(tr("Export IFC…"), IFC_MENU_EXPORT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_EXPORT),
-		tr("Write the IFC 4.3 file of a variant, then check it offline: its products, the kinds left unmapped and the findings."))
-	_ifc_menu.add_item(tr("Export glTF…"), IFC_MENU_GLTF)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_GLTF),
-		tr("Write the 3D model with its colours as one .glb file, whole or along a stretch, for a viewer or another 3D program."))
-	_ifc_menu.add_item(tr("Setting-out table…"), IFC_MENU_SETTING_OUT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_SETTING_OUT),
-		tr("Write the coordinates and heights of a track's main points, or of points at an interval, as a table for the surveyor."))
-	_ifc_menu.add_item(tr("Import IFC alignments…"), IFC_MENU_IMPORT)
-	_ifc_menu.set_item_tooltip(_ifc_menu.get_item_index(IFC_MENU_IMPORT),
-		tr("Import the alignments of an IFC 4.3 file. Importing the same file again replaces them and shows what changed."))
-	var rect := _ribbon.button(Ribbon.CMD_IFC_MENU).get_global_rect()
-	var at := Vector2i(int(rect.position.x), int(rect.end.y))
-	_ifc_menu.popup(Rect2i(at, Vector2i(_ifc_menu.get_contents_minimum_size())))
+	_ribbon.set_active_tab(Ribbon.TAB_MODEL)
+	_ribbon.menu(&"ifc").show_popup()
 
 
-## The IFC menu (T-227), for the tests and the capture driver.
+## The menu IFC ▾, for the tests and the capture driver.
 func ifc_menu() -> PopupMenu:
-	return _ifc_menu
+	return _ribbon.menu(&"ifc").get_popup()
 
 
-func _on_ifc_menu_chosen(id: int) -> void:
-	match id:
-		IFC_MENU_EXPORT:
-			_on_command(Ribbon.CMD_IFC_EXPORT)
-		IFC_MENU_GLTF:
-			_on_command(Ribbon.CMD_GLTF_EXPORT)
-		IFC_MENU_SETTING_OUT:
-			open_setting_out()
-		IFC_MENU_IMPORT:
-			_on_command(Ribbon.CMD_IFC_IMPORT_ALIGNMENTS)
-
-
-## Export glTF… (T-291): the dialog with the project's variants and the alignments of the one shown.
 func open_gltf_export() -> void:
 	_gltf_export_dialog.open(Session.variants(), Session.active_variant_id(), Session.alignments())
 
@@ -1379,7 +1350,7 @@ func show_dialog(dialog_name: StringName, offset: Vector2i = Vector2i.ZERO) -> b
 			_project_files.show_opening_preview(String(Session.project_state().get("name", tr("Untitled"))))
 			window = _project_files.opening_window()
 		&"recent_menu":
-			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			_project_files.open_recent_menu(_ribbon.anchor_of(Ribbon.CMD_FILE_RECENT))
 			return true
 		&"ifc_menu":
 			open_ifc_menu()
@@ -1479,7 +1450,7 @@ func close_dialogs() -> void:
 	_project_files.dismiss_failure()
 	_project_files.dismiss_opening()
 	_project_files.close_recent_menu()
-	_ifc_menu.hide()
+	ifc_menu().hide()
 	_ribbon.close_view_mode_menu()
 	close_data_sources()
 
@@ -1627,7 +1598,7 @@ static func source_heading(entry: Dictionary) -> String:
 ## Every chrome rectangle that is drawn: the docked chrome, then each open window's frame (title bar included).
 func chrome_rects() -> Array[Rect2]:
 	var rects := docked_chrome_rects()
-	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog, _ifc_menu]
+	var windows: Array[Window] = [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _ifc_export_dialog]
 	windows.append(_gltf_export_dialog)
 	windows.append(_setting_out_dialog)
 	windows.append_array(_project_files.windows())
@@ -1692,6 +1663,8 @@ func _build_layers_dock() -> void:
 	_layers_panel.remove_requested.connect(request_remove_source)
 	_layers_panel.reimport_requested.connect(_on_reimport_requested)
 	_layers_panel.changes_requested.connect(_on_changes_requested)
+	_layers_panel.findings_requested.connect(_show_issues_of)
+	_checks.changed.connect(func() -> void: _layers_panel.set_findings(_checks.findings()))
 	_layers_panel.hidden_objects_requested.connect(_on_hidden_objects_requested)
 	layers.body().add_child(_layers_panel)
 	# The terrain opacity slider (T-144 B): the value is kept as the user moves it, and written to the settings file 0.5 s after the last change
@@ -1962,7 +1935,8 @@ func _on_fly_to_requested(target: Dictionary) -> void:
 ## free rectangle of the view ([method free_view_rect]; T-199 item 1). Zero when nothing covers the view.
 func framing_offset_px() -> Vector2:
 	var free := free_view_rect()
-	if free.size == Vector2.ZERO:
+	var only_view_bar := free_view_rect(false).size == Vector2(view_rect().size)  # the bar alone does not shift the centre
+	if free.size == Vector2.ZERO or only_view_bar:
 		return Vector2.ZERO
 	return free.get_center() - Vector2(view_rect().size) * 0.5
 
@@ -2178,8 +2152,9 @@ func _relayout() -> void:
 		if _issues_panel.visible:
 			_set_rect(_issues_panel, Rect2(width - FLOAT_MARGIN - card_w, bottom - issues_card_h, card_w, issues_card_h))
 		# The side cards: one column right of the Layers card and one left of the Inspector card, above the pill (T-214 B, contract 10).
+		# The left one starts under the view bar, which keeps its place (T-348).
 		_side_cards.place_floating(_floating_layer, FLOAT_MARGIN + card_w + SideCards.GAP_PX, width - FLOAT_MARGIN - card_w - SideCards.GAP_PX,
-			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px)
+			top, bottom - pill_h - SideCards.GAP_PX, _opacity, _preset.corner_radius_px, _ribbon.view_bar().get_combined_minimum_size().y + FLOAT_MARGIN)
 		# The side cards float over the 3D view, so a page in the view's place hides them until the view is back (T-221 A).
 		if not _world_shown():
 			for side: SideCards.Column in [SideCards.Column.LEFT, SideCards.Column.RIGHT]:
@@ -2193,6 +2168,7 @@ func _relayout() -> void:
 	var view_rect := Rect2(0.0, 0.0, width, height) if _preset.viewport_full_bleed else inner
 	_set_rect(_view_container, view_rect)
 	_place_view_pages(view_rect)
+	_place_view_bar(Vector2(legend_left, maxf(view_rect.position.y, _ribbon.get_rect().end.y if _preset.viewport_full_bleed else 0.0) + FLOAT_MARGIN))
 	_place_diagnostics_legend(legend_left, legend_bottom)
 	place_corner_card()
 
@@ -2213,6 +2189,7 @@ func _build_issue_list() -> void:
 	_issues_panel.body().add_child(_issue_list)
 	_issue_list.setup(_checks)
 	_issue_list.close_requested.connect(show_issue_list.bind(false))
+	EventBus.project_changed.connect(_issue_list.set_filter.bind("object", ""))
 	_check_report = CheckReportView.beside(_issue_list, _checks)
 	_check_report.shown_changed.connect(_relayout)
 	_issue_list.set_details_size(_settings.issue_details_size())
@@ -2275,12 +2252,27 @@ func show_issue_list(on: bool) -> void:
 		_focus.focus(REGION_VIEW)
 
 
+## The list of issues with those of one object (T-349).
+func _show_issues_of(object_id: String) -> void:
+	show_issue_list(true)
+	if _check_report.visible:
+		_check_report.show_report(false)
+	_issue_list.set_filter("object", object_id)
+
+
 func is_issue_list_open() -> bool:
 	return _issues_panel.visible
 
 
 func toggle_issue_list() -> void:
 	show_issue_list(not _issues_panel.visible)
+
+
+## The cameras and the menu of the view at its upper left corner (T-347), while the 3D view is shown.
+func _place_view_bar(at: Vector2) -> void:
+	var bar := _ribbon.view_bar()
+	bar.visible = _world_shown()
+	_set_rect(bar, Rect2(at, bar.get_combined_minimum_size()))
 
 
 ## The Diagnostics legend's card, with its left edge at `left` and its bottom edge at `bottom` (T-144 C). The anchor is the 3D view's lower-left
@@ -2606,10 +2598,10 @@ func _modal_open() -> bool:
 	if _project_files.is_busy():
 		return true
 	for window: Window in [_export_dialog, _import_dialog, _settings_dialog, _project_files.recent_menu(), _remove_dialog, _layers_panel.context_menu(),
-			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog, _ifc_menu]:
+			_variants_dialog, _compare_dialog, _stages_dialog, _ifc_export_dialog, _gltf_export_dialog, _setting_out_dialog]:
 		if window.visible:
 			return true
-	if _ribbon.view_mode_popup().visible:
+	if _ribbon.has_open_menu():
 		return true
 	for window: Window in _project_files.windows():
 		if window.visible:
@@ -2649,6 +2641,7 @@ func _on_project_switched_elsewhere() -> void:
 func _on_project_state_changed() -> void:
 	var state := Session.project_state()
 	_ribbon.set_project_open(not String(state.get("project_id", "")).is_empty())
+	_ribbon.set_project_name(String(state.get("name", "")))
 	_window_title = ProjectFiles.window_title(String(state.get("name", "")), bool(state.get("dirty", false)), bool(state.get("read_only", false)))
 	# The "Saved <name>" line does not outlive the change that makes the project dirty again (review item 8).
 	if bool(state.get("dirty", false)) and status_message_text() == ProjectFiles.saved_text() % String(state.get("name", "")):
@@ -2691,7 +2684,7 @@ func _on_command(id: StringName) -> void:
 		Ribbon.CMD_FILE_OPEN_RUN:
 			_project_files.open_coypu_run()
 		Ribbon.CMD_FILE_RECENT:
-			_project_files.open_recent_menu(_ribbon.button(Ribbon.CMD_FILE_RECENT))
+			_project_files.open_recent_menu(_ribbon.anchor_of(Ribbon.CMD_FILE_RECENT))
 		Ribbon.CMD_FILE_PACK:
 			_references.open_pack()
 		Ribbon.CMD_IMPORT_SOURCES:
@@ -2700,8 +2693,14 @@ func _on_command(id: StringName) -> void:
 			_references.open()
 		Ribbon.CMD_EXPORT_ENVELOPE:
 			open_envelope_export()
-		Ribbon.CMD_IFC_MENU:
-			open_ifc_menu()
+		Ribbon.CMD_UNDO:
+			Session.undo()
+		Ribbon.CMD_REDO:
+			Session.redo()
+		Ribbon.CMD_STAGES:
+			open_stages()
+		Ribbon.CMD_SETTING_OUT:
+			open_setting_out()
 		Ribbon.CMD_IFC_EXPORT:
 			open_ifc_export()
 		Ribbon.CMD_GLTF_EXPORT:
@@ -3072,12 +3071,12 @@ func _status_label(expand: bool) -> Label:
 ## content margins and empty flat style boxes for the normal, hover, pressed and disabled states, so the button is no
 ## taller than the label and the status bar keeps its height when the button appears. The focus style is the theme's own,
 ## so keyboard focus shows; a focus style does not change the minimum size. On hover the text takes the accent the ribbon's
-## active buttons use (`RibbonButton`'s pressed font colour), since the theme gives no separate hover colour to them.
+## active buttons use (the accent of the look), since the theme gives no separate hover colour to them.
 static func _apply_status_label_metrics(button: Button, label: Label) -> void:
 	button.add_theme_font_override(&"font", label.get_theme_font(&"font"))
 	button.add_theme_font_size_override(&"font_size", label.get_theme_font_size(&"font_size"))
 	var colour := label.get_theme_color(&"font_color")
-	var accent := label.get_theme_color(&"font_pressed_color", &"RibbonButton")
+	var accent := CoypuLook.of(label, &"accent")
 	button.add_theme_color_override(&"font_color", colour)
 	button.add_theme_color_override(&"font_pressed_color", colour)
 	button.add_theme_color_override(&"font_focus_color", colour)
@@ -3110,10 +3109,17 @@ func _fit_attribution_button() -> void:
 	_status_sources.custom_minimum_size.x = clampf(text_px + ATTRIBUTION_PAD_PX, ATTRIBUTION_MIN_PX, widest)
 
 
+## What the user wants to know once everything runs: whether the work is saved (T-346).
+static func work_word(project: Dictionary) -> String:
+	if bool(project.get("dirty", false)):
+		return TranslationServer.translate("Not saved", "status of the project")
+	if String(project.get("project_id", "")).is_empty() or project.get("path") == null:
+		return TranslationServer.translate("Ready", "status of the project")
+	return TranslationServer.translate("Saved", "status of the project")
+
+
 func _state_word(state: Backend.State) -> String:
 	match state:
-		Backend.State.READY:
-			return tr("ready", "backend state")
 		Backend.State.SPAWNING:
 			return tr("starting", "backend state")
 		Backend.State.CONNECTING, Backend.State.HANDSHAKING:
@@ -3139,8 +3145,9 @@ func _refresh_status() -> void:
 	if _status_backend == null:
 		return
 	var state := Backend.state()
-	_status_backend.text = tr("Backend: %s") % _state_word(state)
-	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, _state_text(state)))
+	var unsaved := state == Backend.State.READY and bool(Session.project_state().get("dirty", false))
+	_status_backend.text = work_word(Session.project_state()) if state == Backend.State.READY else tr("Calculation service: %s") % _state_word(state)
+	_status_backend.add_theme_color_override(&"font_color", ThemeText.colour(self, &"StatusLabel" if unsaved else _state_text(state)))
 	_status_backend.tooltip_text = tr("Server %s, protocol %s") % [Backend.server_version(), Fmt.count(Backend.protocol_version())]
 
 	# The project field shows the project's name, and its path as the tooltip (T-145 B).

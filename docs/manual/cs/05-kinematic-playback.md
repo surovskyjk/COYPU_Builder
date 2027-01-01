@@ -13,7 +13,7 @@ Jízdy pocházejí ze dvou míst:
 - **Vypočítat jízdy** je vypočte přímo v Builderu stejnými výpočetními jádry ([níže](#výpočet-jízd)).
 
 Dokud projekt žádnou jízdu nemá, karta **Časová osa** (Timeline) uvádí *Chcete-li tu přehrát vlak, vypočítejte
-jízdy na kartě Animace, nebo otevřete jízdu COYPU*.
+jízdy na kartě Jízda, nebo otevřete jízdu COYPU*.
 
 ## Která jízda se přehrává
 
@@ -47,7 +47,7 @@ Modely představují obecné druhy vozidel, ne kopie skutečných, a čísla na 
 výška pocházejí z katalogu, takže skříň nikdy není větší, než uvádí katalog. Do 30 m od kamery se vlak kreslí
 se všemi podrobnostmi, do 150 m jednodušeji a dál jen jako prostý tvar. Vzhled pro VR začíná druhým stupněm.
 
-Nabídka **Nátěr** ve skupině **Jízdy** na kartě **Animace** natře zobrazený vlak jedním ze šesti vzorů:
+Nabídka **Nátěr** na kartě **Jízda** natře zobrazený vlak jedním ze šesti vzorů:
 **Pás**, **Šikmá čela**, **Dvě půlky**, **Stuha**, **Linky** nebo **Lamely**. Vzor si ponechá barvu vozidla a
 volba **Obvyklý pro vozidlo** vrátí ten, který zvolil Builder. Volba se uloží s vozidlem do projektu; příkaz
 **Zpět** ji vrátí.
@@ -61,7 +61,7 @@ jízdy*. Projekt, ve kterém je uložena jen část jízdy, Builder odmítne, pr
 ## Výpočet jízd
 
 Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry, jaká používá COYPU. Příkaz **Vypočítat
-jízdy** najdete ve skupině **Jízdy** na kartě pásu karet **Animace**; ve stylu Sandbox se jmenuje
+jízdy** najdete na kartě pásu karet **Jízda**; ve stylu Sandbox se jmenuje
 **Vypočítat**.
 
 1. Vyberte trasu na panelu **Vrstvy** (Layers). V projektu s jedinou trasou není výběr potřeba.
@@ -281,9 +281,9 @@ přejdete na jejich čas:
 
 Všechny čtyři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#čtyři-kamery)):
 
-- **Orbit** drží čelní vozidlo s mírným zpožděním uprostřed pohledu, zatímco kamerou otáčíte a přibližujete;
-- **U trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
-- **Kabina** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
+- **Volně** drží čelní vozidlo s mírným zpožděním uprostřed pohledu, zatímco kamerou otáčíte a přibližujete;
+- **Od trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
+- **Z kabiny** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
 - **Čelo** ukazuje trať z místa těsně před vlakem, bez čehokoli ve výhledu.
 
 [Mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) v rohu pohledu ukazují, kde vlak je a jaká je tam kolej.

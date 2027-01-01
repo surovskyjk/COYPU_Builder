@@ -649,6 +649,9 @@ func _fill_filters() -> void:
 	_fill_choice(_severity_filter, tr("All severities"), ChecksSession.SEVERITIES.map(
 		func(severity: String) -> Array: return [severity, ChecksSession.severity_title(severity)]), "severity")
 	var object_entries: Array = []
+	var chosen := String(_filters["object"])
+	if not chosen.is_empty():
+		objects[chosen] = true  # an object of an issue, not its design: the Layers panel asks for one (T-349)
 	for id: Variant in objects.keys():
 		object_entries.append([String(id), ChecksSession.object_name(String(id))])
 	object_entries.sort_custom(func(a: Array, b: Array) -> bool: return String(a[1]).naturalnocasecmp_to(String(b[1])) < 0)
@@ -723,7 +726,7 @@ func _build() -> void:
 	title.text = tr("No rule pack is active")
 	_no_pack.add_child(title)
 	var explain := Label.new()
-	explain.text = tr("Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the Checks group.")
+	explain.text = tr("Nothing is checked until a rule pack is active. The packs below are examples with made-up values, for trying the checks; the project's own rule pack governs. Import it with \"Import rule pack…\" in the menu Rules on the Review tab.")
 	explain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	explain.custom_minimum_size.x = 200.0
 	_no_pack.add_child(explain)

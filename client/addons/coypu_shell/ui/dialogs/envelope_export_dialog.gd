@@ -165,11 +165,11 @@ static func is_overwrite_refusal(code: String, key: String) -> bool:
 static func plain_error(code: String, key: String) -> String:
 	match code:
 		"E_DISCONNECTED":
-			return TranslationServer.translate("The backend is not running, so nothing was exported. Wait for it to reconnect, then try again.")
+			return TranslationServer.translate("The calculation service is not running, so nothing was exported. Wait for it to reconnect, then try again.")
 		"E_TIMEOUT", "E_CLIENT_TIMEOUT":
-			return TranslationServer.translate("The backend did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long.")
+			return TranslationServer.translate("The calculation service did not answer in time. Try again, with a smaller buffer or a station range if the corridor is long.")
 		"E_BUSY":
-			return TranslationServer.translate("The backend is busy with other work. Wait a moment, then export again.")
+			return TranslationServer.translate("The calculation service is busy with other work. Wait a moment, then export again.")
 		"E_NO_SESSION", "E_NO_PROJECT":
 			return TranslationServer.translate("There is no project open yet. Import an alignment first, then export its envelope.")
 		"E_EMPTY":
@@ -181,7 +181,7 @@ static func plain_error(code: String, key: String) -> String:
 		"E_INTERNAL":
 			if key == GIS_MISSING_KEY:
 				return TranslationServer.translate("The backend is missing its GIS add-on. Run \"uv sync --extra gis --extra mcp --extra ifc --extra pdf --extra xlsx\" in the backend folder, restart, then try again.")
-			return TranslationServer.translate("The backend hit an unexpected problem and did not write the file. Try again; if it repeats, check the backend log.")
+			return TranslationServer.translate("The calculation service hit an unexpected problem and did not write the file. Try again; if it repeats, check the calculation service log.")
 		"E_BAD_PARAMS":
 			if key == PATH_OUTSIDE_KEY:
 				return TranslationServer.translate("The file must be saved outside the project folder. Choose another folder, for example Documents.")
@@ -197,8 +197,8 @@ static func plain_error(code: String, key: String) -> String:
 				return TranslationServer.translate("The station range is reversed or outside the alignment. Use a From smaller than To, within the alignment.")
 			if CRS_KEYS.has(key):
 				return TranslationServer.translate("That output CRS cannot be used. Enter a projected or geographic 2D EPSG code such as 4326 or 5514, or leave it empty.")
-			return TranslationServer.translate("The backend did not accept those settings. Check the values and try again.")
-	return TranslationServer.translate("The export failed. Try again; if it repeats, check the backend log.")
+			return TranslationServer.translate("Those settings cannot be used. Check the values and try again.")
+	return TranslationServer.translate("The export failed. Try again; if it repeats, check the calculation service log.")
 
 
 ## The status-bar line for a successful `alignment.envelope` result.

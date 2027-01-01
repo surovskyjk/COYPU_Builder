@@ -18,7 +18,7 @@ backend and is written to one file, `<name>.coypub`, when you save.
 
 ### Opening a COYPU run (`.coypu`)
 
-1. Click **Open run…** in the **File** group.
+1. On the **Project** tab, click the arrow beside **Open…** and choose **Open run…**.
 2. Select the `.coypu` file in the dialog **Open a COYPU run** and confirm.
 3. If the open project has unsaved changes, answer the question *Save changes to …?* (see
    [Unsaved changes](#unsaved-changes)).
@@ -37,7 +37,7 @@ from the project when its data passes a set of consistency checks. Otherwise it 
 geometry and maps the run back onto it, and says so in a warning.
 
 The 3D view draws every alignment of a project by its mode and starts with its first run. A heavy rail or
-tram alignment is drawn as a track, with rails and sleepers, under **Track** in the **Layers** panel. A
+tram alignment is drawn as a track, with rails and sleepers, under **Tracks** in the **Layers** panel. A
 trolleybus or road alignment is drawn as a road, a carriageway strip with no rails, under **Road**. Choose
 another run in the run picker of the **Timeline** tab.
 
@@ -125,13 +125,13 @@ drawn there would visibly tremble. COYPU Builder avoids this the way BIM softwar
 - You do not set or move the base point. Files that Builder writes for other programs (the corridor
   envelope) carry real coordinates, not view coordinates.
 
-To see the base point, click one of the group headings in the **Layers** panel (**Track**, **Terrain** or
+To see the base point, click one of the group headings in the **Layers** panel (**Tracks**, **Terrain** or
 **Imagery**) so that no single item is selected. The **Inspector** panel then shows the project, and its
 **Base point** row reads, for example, *E -733000.000 · N -1024800.000 · H 200.000*.
 
 ## Looking at an alignment
 
-1. Click the alignment's row under **Track** in the **Layers** panel.
+1. Click the alignment's row under **Tracks** in the **Layers** panel.
 2. Read the **Inspector** panel.
 
 ![The Inspector panel showing an alignment: name, mode, stations, length and the idealised-profile checkbox](../img/03-inspector-alignment.png)

@@ -29,6 +29,7 @@ var _collapse_button: Button
 var _collapsed := false
 ## The body's top and bottom margins when a panel sets them (T-137 B); (-1, -1) keeps the style's own.
 var _body_margins := Vector2i(-1, -1)
+var _side_margin := -1  # the same for both sides
 
 
 ## `id` names the slot (&"layers", &"inspector", &"timeline"); `placeholder` is the one line the body shows
@@ -172,10 +173,11 @@ func set_header_visible(shown: bool) -> void:
 	_header.visible = shown and not _pill
 
 
-## Sets the body's top and bottom margins in pixels, for a panel whose body hosts tabs; the margins a pill or a docked
+## Sets the body's top and bottom margins and, when given, those at its sides, in pixels, for a panel whose body hosts tabs; the margins a pill or a docked
 ## panel takes by default come back with [code]set_body_margins_px(-1, -1)[/code] (T-137 B).
-func set_body_margins_px(top: int, bottom: int) -> void:
+func set_body_margins_px(top: int, bottom: int, side := -1) -> void:
 	_body_margins = Vector2i(top, bottom)
+	_side_margin = side
 	_apply_margins()
 
 
@@ -186,6 +188,8 @@ func _apply_margins() -> void:
 	if _body_margins.x >= 0:
 		top = _body_margins.x
 		bottom = _body_margins.y
+	if _side_margin >= 0:
+		side = _side_margin
 	_margin.add_theme_constant_override("margin_left", side)
 	_margin.add_theme_constant_override("margin_right", side)
 	_margin.add_theme_constant_override("margin_top", top)

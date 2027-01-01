@@ -1,20 +1,20 @@
 class_name FiguresView
 extends VBoxContainer
-## The chosen figures as a control (T-328). As tiles, two to a line with the caption over the value, for the desktop's card; as lines, the
-## caption before the value, for the panel in VR. A figure with a long value has a line of its own.
+## The chosen figures as a control (T-328). As pairs, two to a line with a short caption left and the value right, for the
+## desktop's card, where the next stop is a sentence (T-348); as lines, one to a line, for the panel in VR. A figure with a long value has a
+## line of its own.
 
-const TILE_GAP_PX := 10
-## The caption of the cant deficiency is too long for half a line in Czech.
-const WIDE_TILES: Array[StringName] = [FigureText.DEFICIENCY]
+const PAIR_GAP_PX := 14
 
 var _as_lines := false
 var _caption_px := 12
 var _value_px := 15
-var _caption_colour := Color(0.6, 0.65, 0.7)
-var _value_colour := Color.WHITE
+var _caption_colour := CoypuLook.dark(&"ink_soft")
+var _value_colour := CoypuLook.dark(&"ink")
 var _ids: Array[StringName] = []
 var _captions := {}  # id -> Label
 var _values := {}  # id -> Label
+var _rows: Array[HBoxContainer] = []  # the pairs
 
 
 ## `as_lines` for one figure to a line. The sizes are of the texts, in pixels.
@@ -30,22 +30,24 @@ func setup(as_lines: bool, caption_px: int, value_px: int) -> void:
 func set_colours(caption: Color, value: Color) -> void:
 	_caption_colour = caption
 	_value_colour = value
-	for id: StringName in _captions:
-		(_captions[id] as Label).add_theme_color_override(&"font_color", caption)
+	for id: StringName in _values:
+		if _captions.has(id):
+			(_captions[id] as Label).add_theme_color_override(&"font_color", caption)
 		(_values[id] as Label).add_theme_color_override(&"font_color", value)
 
 
 ## Lays out the figures `ids`. Nothing is built anew while they stay the same.
 func set_ids(ids: Array[StringName]) -> void:
-	if ids == _ids and not _captions.is_empty():
+	if ids == _ids and not _values.is_empty():
 		return
 	_ids = ids.duplicate()
 	_captions = {}
 	_values = {}
+	_rows = []
 	for child in get_children():
 		remove_child(child)
 		child.free()
-	var narrow := _ids.filter(func(id: StringName) -> bool: return not (FigureText.WIDE.has(id) or not _as_lines and WIDE_TILES.has(id)))
+	var narrow := _ids.filter(func(id: StringName) -> bool: return not FigureText.WIDE.has(id))
 	if _as_lines:
 		for id in _ids:
 			_cell(self, id, narrow.has(id))
@@ -55,15 +57,20 @@ func set_ids(ids: Array[StringName]) -> void:
 		if index % 2 == 0:
 			row = HBoxContainer.new()
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			row.add_theme_constant_override(&"separation", TILE_GAP_PX)
+			row.add_theme_constant_override(&"separation", PAIR_GAP_PX)
 			add_child(row)
-		_cell(row, narrow[index], false)
+			_rows.append(row)
+		_cell(row, narrow[index], true)
 	if narrow.size() % 2 == 1:
 		var empty := Control.new()
 		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(empty)
 	for id in _ids:
-		if not narrow.has(id):
+		if id == FigureText.NEXT_STOP:
+			_values[id] = _label(self, _caption_px, _value_colour)
+			(_values[id] as Label).name = String(id)
+			(_values[id] as Label).mouse_filter = Control.MOUSE_FILTER_PASS
+		elif not narrow.has(id):
 			_cell(self, id, false)
 
 
@@ -73,9 +80,50 @@ func ids() -> Array[StringName]:
 
 ## Writes `figures`; a label is touched only when its text differs.
 func show_figures(figures: FigureSet) -> void:
+	_write_all(figures)
+	_share_width()
+
+
+func _write_all(figures: FigureSet) -> void:
 	for id in _ids:
-		_write(_captions[id], FigureText.caption(id, figures))
+		if not _captions.has(id):
+			var sentence := FigureText.stop_sentence(figures)
+			_write(_values[id], sentence)
+			(_values[id] as Label).tooltip_text = sentence
+			continue
+		_write(_captions[id], FigureText.caption(id, figures) if _as_lines else FigureText.short_caption(id, figures))
 		_write(_values[id], FigureText.value(id, figures))
+
+
+## The two columns of pairs are equal, unless one needs more than its half: then it takes that much from the other.
+func _share_width() -> void:
+	var left := 0.0
+	var right := 0.0
+	for row in _rows:
+		left = maxf(left, _needed(row.get_child(0) as Control))
+		right = maxf(right, _needed(row.get_child(1) as Control))
+	var room := size.x - PAIR_GAP_PX
+	var share := 0.5
+	if left + right > room and left + right > 0.0:
+		share = left / (left + right)
+	elif room > 0.0:
+		share = clampf(0.5, left / room, 1.0 - right / room)
+	for row in _rows:
+		_stretch(row.get_child(0) as Control, share)
+		_stretch(row.get_child(1) as Control, 1.0 - share)
+
+
+static func _stretch(cell: Control, ratio: float) -> void:
+	if not is_equal_approx(cell.size_flags_stretch_ratio, ratio):
+		cell.size_flags_stretch_ratio = ratio
+
+
+## The width at which nothing in `cell` is cut off.
+static func _needed(cell: Control) -> float:
+	var wide := 0.0
+	for label: Label in cell.get_children():
+		wide += ceilf(label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x) + 1.0
+	return wide + (cell.get_theme_constant(&"separation") if cell.get_child_count() > 1 else 0)
 
 
 ## The value of the figure `id` as it is shown.
@@ -105,6 +153,8 @@ func _cell(parent: Control, id: StringName, one_line: bool) -> void:
 		(_captions[id] as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		(_values[id] as Label).text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		(_values[id] as Label).clip_text = false
+	if not _as_lines:
+		(_values[id] as Label).add_theme_font_override(&"font", CoypuLook.font(true))
 
 
 ## The texts are translated already, and a stop's name is the project's.

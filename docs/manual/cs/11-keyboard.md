@@ -32,7 +32,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
 | `Home`, `End` | Přejde na začátek nebo na konec jízdy |
 | `[`, `]` | Zpomalí nebo zrychlí přehrávání |
-| `1`, `2`, `3`, `4` | Kamera **Orbit**, **U trati**, **Kabina**, **Čelo** |
+| `1`, `2`, `3`, `4` | Kamera **Volně**, **Od trati**, **Z kabiny**, **Čelo** |
 | `F` | Kamera sleduje vlak; v kabině a před vlakem vrátí pohled dopředu |
 | `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
 | `B` | Zobrazí nebo skryje hranice zdrojů |
@@ -49,6 +49,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | Šipka nahoru, šipka dolů | Vybere řádek; vybraný prvek ukáže Inspektor |
 | `Enter`, dvojklik | U řádku trasy přeletí kamera na její začátek; u ostatních řádků se nic nestane |
 | Mezerník | Přepne ikonu oka: zobrazí nebo skryje vrstvu, terén nebo snímky na řádku |
+| `Shift+Enter` | U řádku s výstražnou značkou otevře seznam vad tohoto objektu |
 | Šipka vlevo | Sbalí otevřenou skupinu; u řádku pod skupinou vybere tuto skupinu |
 | Šipka vpravo | Rozbalí sbalenou skupinu |
 | `Delete` | Odstraní vybraný zdroj, až po potvrzení |

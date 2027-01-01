@@ -9,7 +9,7 @@
       "id": "connect",
       "pictured": true,
       "title": "Get the headset ready",
-      "text": "Connect the headset to this computer, start its streaming if it is wireless, and switch it on. The button beside [VR] helps you get it ready. Without a headset you can stop here and come back later.",
+      "text": "Connect the headset to this computer, start its streaming if it is wireless, and switch it on. [Connect a headset…] in the menu [Help] helps you get it ready. Without a headset you can stop here and come back later.",
       "targets": ["vr.connect", "vr.enter"],
       "show_me": "connect_headset"
     },
@@ -28,7 +28,7 @@
     {
       "id": "enter",
       "title": "Step in",
-      "text": "Press [VR] on the tab [Home]: the app starts again for VR, and asks about unsaved changes first. Then put the headset on. Choose [Show me how] the first time, and [Leave VR] when you have seen enough.",
+      "text": "Press [Enter VR…] at the right end of the ribbon: the app starts again for VR, and asks about unsaved changes first. Then put the headset on. Choose [Show me how] the first time, and [Leave VR] when you have seen enough.",
       "targets": ["vr.enter"],
       "until": "vr.entered",
       "requires": "project.open",

@@ -181,11 +181,11 @@ func test_the_import_entries_reach_the_import_and_a_reimport_opens_the_change_re
 		asked.append(names)
 		return true
 	var alignments_before := Session.alignments().size()
-	shell.ribbon().button(Ribbon.CMD_IFC_MENU).pressed.emit()
+	shell.open_ifc_menu()
 	await get_tree().process_frame
 	assert_bool(shell.ifc_menu().visible).is_true()
 	shell.ifc_menu().hide()
-	shell.ifc_menu().id_pressed.emit(UiShell.IFC_MENU_IMPORT)
+	assert_bool(FullRibbon.choose(shell.ribbon().menu(&"ifc"), "Import IFC alignments…")).is_true()
 	assert_bool(await _wait_until(func() -> bool: return not sent.is_empty() and not importer.is_busy())).is_true()
 	assert_str(String(sent[0]["method"])).is_equal("import.ifc_alignments")
 	assert_str(String(sent[0]["params"]["path"])).is_equal(_file())

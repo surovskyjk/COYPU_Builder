@@ -308,6 +308,21 @@ func _model(store: LabelStore) -> void:
 	]}, stations, points)
 
 
+## T-349: the platforms, the structures and the crossings are rows of the Layers panel, the platforms first, by chainage; a junction has its own.
+func test_the_places_are_rows_of_the_layers_panel() -> void:
+	var store := LabelStore.new()
+	var place := func(id: String, kind: String, name: String, station: float) -> Dictionary:
+		return {"id": id, "kind": kind, "name": name, "alignment_id": "d1", "station": station, "position": [0, 0, 0], "structure_kind": "bridge"}
+	store.set_model({"tracks": [], "places": [place.call("s2", "structure", "", 2000.0), place.call("s1", "structure", "Mill bridge", 1450.0),
+		place.call("j1", "junction", "", 100.0), place.call("p1", "platform", "Platform 1", 3000.0)]}, PackedFloat64Array(), PackedFloat64Array())
+	var rows := store.place_rows()
+	assert_array(rows.map(func(row: Dictionary) -> String: return row["id"])).is_equal(["p1", "s1", "s2"])
+	assert_array(rows.map(func(row: Dictionary) -> String: return row["text"])).is_equal(
+		["Platform 1", "Mill bridge, " + Fmt.station(1450.0), "Bridge, " + Fmt.station(2000.0)])
+	assert_array(rows.map(func(row: Dictionary) -> StringName: return row["select"])).is_equal(
+		[SelectionState.KIND_OBJECT, SelectionState.KIND_STRUCTURE, SelectionState.KIND_STRUCTURE])
+
+
 func test_the_tracks_are_named_near_the_views_centre_with_the_kilometres_of_the_nearest() -> void:
 	var store := LabelStore.new()
 	_model(store)
