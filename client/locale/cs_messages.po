@@ -1098,6 +1098,10 @@ msgstr "Id {id} označuje víc než jeden bod"
 msgid "drainage.level_needs_track"
 msgstr "Výška „{level}“ potřebuje bod na koleji"
 
+#. '{name}' would be {length:.0f} m long; a link has at most {limit:.0f} m
+msgid "drainage.link_too_long"
+msgstr "„{name}“ by měřil {length:.0f} m; úsek má nejvýš {limit:.0f} m"
+
 #. the water of '{name}' runs round in a circle: turn a link round or delete one
 msgid "drainage.loop"
 msgstr "Voda z „{name}“ teče v kruhu: otočte některý úsek, nebo ho smažte"
@@ -1125,6 +1129,10 @@ msgstr "V bodě není známa výška terénu, od které se hloubka měří. Umí
 #. the water of '{name}' has no way out: lead its system to an outfall or a soakaway
 msgid "drainage.no_outlet"
 msgstr "Voda z „{name}“ nemá kam odtéct: přiveďte její síť k vyústění nebo ke vsakovacímu objektu"
+
+#. '{name}' has no place: give a station of a track, or an easting and a northing
+msgid "drainage.no_place"
+msgstr "„{name}“ nemá místo: zadejte staničení koleje, nebo souřadnice E a N"
 
 #. a {kind} cannot run through points here: only a straight ditch or channel can
 msgid "drainage.no_points"
@@ -1217,6 +1225,10 @@ msgstr "Bod odvodnění s id {id} neexistuje"
 #. there is no drainage part '{ref}'
 msgid "drainage.unknown_part"
 msgstr "Díl odvodnění „{ref}“ neexistuje"
+
+#. say where on '{name}' the node goes: a point or a distance from its upper end
+msgid "drainage.where_on_link"
+msgstr "Uveďte, kam na „{name}“ bod patří: souřadnicemi, nebo vzdáleností od horního konce"
 
 #. a {kind} cannot take the part '{part}', which is a {form}
 msgid "drainage.wrong_part"

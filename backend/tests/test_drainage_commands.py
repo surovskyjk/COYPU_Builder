@@ -7,13 +7,18 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from coypu_design.drainage import checks
+from coypu_design.drainage.levels import MAX_STEPS
+from coypu_design.drainage.network import Level
 from coypu_design.placement import follow
-from coypu_server.drainage_scene import builtin_parts
+from coypu_document import drainage_rows
+from coypu_server import drainage_views
+from coypu_server.drainage_scene import builtin_parts, network_of
 from fixtures.synthetic.placement import bend_session, call, ok, refused, saved
 from test_corridor_sweep import use_ground
 from timing_budget import assert_within_budget
@@ -96,8 +101,6 @@ async def test_a_sections_ditch_has_the_corridors_own_levels_and_none_without_a_
         levels[section.station] = float(section.height[ids].min())
     for node in nodes.values():
         assert node["invert"] == pytest.approx(levels[node["node"]["s"]], abs=1e-9)
-    from coypu_server.drainage_scene import network_of
-
     for laid in network_of(session.project, None).layout.links.values():
         assert len(laid.station) > 10
         for s, h in zip(laid.station, laid.line[:, 2], strict=True):
@@ -248,7 +251,62 @@ async def test_the_nodes_follow_a_longer_design_and_a_copy_of_the_variant_is_clo
     assert len(ids) == len(listed["nodes"]) and not ids & set(before)
     assert all({k["link"]["from_id"], k["link"]["to_id"]} <= ids for k in copy["links"])
     assert {n["node"]["alignment_id"] for n in copy["nodes"]} != {design_id}
-    assert len(copy["links"]) == len(listed["links"]) and made["link_ids"][0] not in ids
+    assert len(copy["links"]) == len(listed["links"]) and made["link_ids"][0] in {
+        k["id"] for k in listed["links"]
+    }
+    assert not {k["id"] for k in copy["links"]} & {k["id"] for k in listed["links"]}
+
+
+async def test_the_moves_of_the_nodes_after_an_edit_are_undone_and_redone_with_it(tmp_path):
+    session, design_id = await cut_session()
+    await network(session, design_id)
+    far = [at(design_id, 2500.0, id="far"), at(design_id, 2450.0, id="near")]
+    await ok(session, "drainage.add_path", {"nodes": far, "links": [pipe("far", "near")]})
+
+    async def places() -> dict[str, float]:
+        return {n["id"]: n["node"]["s"] for n in (await ok(session, "drainage.list"))["nodes"]}
+
+    before, stations = await saved(session, tmp_path / "before.coypub"), await places()
+    edit = {"kind": "move_pi", "index": 0, "e": E0 - 100.0, "n": N0}
+    await ok(session, "design.edit", {"design_id": design_id, "edit": edit})
+    after, moved = await saved(session, tmp_path / "after.coypub"), await places()
+    assert all(moved[key] > stations[key] + 1.0 for key in stations)
+    await ok(session, "history.undo")
+    assert await places() == stations
+    assert await saved(session, tmp_path / "undone.coypub") == before
+    await ok(session, "history.redo")
+    assert await places() == moved
+    assert await saved(session, tmp_path / "redone.coypub") == after
+
+
+async def test_the_drainage_stays_when_its_design_is_deleted_and_says_that_it_lost_its_track(tmp_path):
+    session, design_id = await cut_session()
+    made = await network(session, design_id)
+    await ok(session, "drainage.from_sections", {"alignment_id": design_id, "side": "L"})
+    stream = {"kind": "outfall", "part": "outfall_open", "id": "x", "e": E0, "n": N0 - 60.0}
+    stream["invert"] = {"from": "absolute", "value": 190.0}
+    leaving = pipe(made["node_ids"][0], "x", id="free")
+    await ok(session, "drainage.add_path", {"nodes": [stream], "links": [leaving]})
+    before = await saved(session, tmp_path / "before.coypub")
+    first = await ok(session, "drainage.list")
+    await ok(session, "design.delete", {"design_id": design_id})
+    listed = await ok(session, "drainage.list")
+    assert [n["node"] for n in listed["nodes"]] == [n["node"] for n in first["nodes"]]
+    lost = [n for n in listed["nodes"] if n["node"]["alignment_id"]]
+    assert len(lost) == 7 and {n["reason"] for n in lost} == {"lost_track"}
+    assert all(n["invert"] is None and n["e"] is None for n in lost)
+    assert len(listed["links"]) == 6 and {k["reason"] for k in listed["links"]} == {"lost_track"}
+    assert (await keys_of(session)).count(checks.LOST_TRACK) == 7
+    reply, _blobs = await call(session, "drainage.scene")
+    assert {e["id"] for g in reply["groups"] for e in g["elements"]} <= {n["id"] for n in listed["nodes"]}
+    await ok(session, "checks.run")
+    await ok(session, "history.undo")
+    assert await saved(session, tmp_path / "undone.coypub") == before
+    assert {n["reason"] for n in (await ok(session, "drainage.list"))["nodes"]} <= {"", "no_corridor"}
+    ids = [k["id"] for k in first["links"]] + [n["id"] for n in first["nodes"]]
+    await ok(session, "history.redo")
+    await ok(session, "drainage.delete", {"ids": ids})  # what lost its track can still be taken away
+    assert (await ok(session, "drainage.list"))["nodes"] == ()
 
 
 # --- reads -------------------------------------------------------------------------------------------------
@@ -481,7 +539,7 @@ async def test_the_commands_refuse_what_they_cannot_keep():
     assert await joined(drop_to_m=-1.0) == "drainage.bad_number"
     assert await joined(kind="section_ditch", part="") == "drainage.bad_side"
     assert await joined(kind="culvert", part="", structure_id="none") == "drainage.unknown_culvert"
-    free = at("", 0.0, id="f", invert={"from": "absolute", "value": 1.0})
+    free = at("", 0.0, id="f", e=E0, n=N0, invert={"from": "absolute", "value": 1.0})
     assert await add([free], [pipe("f", a, course="along")]) == "drainage.not_on_one_track"
 
     async def key(method: str, params: dict) -> str:
@@ -497,3 +555,169 @@ async def test_the_commands_refuse_what_they_cannot_keep():
     assert await key("drainage.from_sections", ditches) == "drainage.build_corridor"
     assert await key("drainage.from_sections", {"alignment_id": "none"}) == "drainage.no_track"
     await ok(session, "drainage.delete", {"ids": [a, made["link_ids"][0]]})
+
+
+# --- the repairs of the review ------------------------------------------------------------------------------
+
+
+def free(name: str, e: float, n: float, level: float, kind: str = "manhole", **rest) -> dict:
+    return at("", 0.0, 0.0, kind, id=name, e=E0 + e, n=N0 + n, invert=ABSOLUTE | {"value": level}, **rest)
+
+
+ABSOLUTE = {"from": "absolute"}
+
+
+async def test_a_free_node_without_a_place_and_a_link_that_is_too_long_are_refused():
+    session, design_id = await cut_session()
+    made = await network(session, design_id)
+    a = made["node_ids"][0]
+    nowhere = {k: v for k, v in free("x", 0.0, 0.0, 198.0).items() if k not in ("e", "n")}
+    for lacking in (nowhere, nowhere | {"e": E0}):
+        params = {"nodes": [lacking], "links": [pipe("x", a)]}
+        assert (await refused(session, "drainage.add_path", params)).key == "drainage.no_place"
+        assert (await call(session, "drainage.preview", params | {"seq": 1}))[0]["error"]["key"] == (
+            "drainage.no_place"
+        )
+    origin = {"nodes": [nowhere | {"e": 0.0, "n": 0.0}], "links": [pipe("x", a)]}
+    error = await refused(session, "drainage.add_path", origin)
+    assert error.key == "drainage.link_too_long" and error.message_args["length"] > 1e6
+    assert (await call(session, "drainage.preview", origin | {"seq": 2}))[0]["error"]["key"] == error.key
+    bent = {"kind": "ditch", "part": "ditch_trapezoid", "from_id": "x", "to_id": "y"}
+    path = {"nodes": [free("x", 0, 0, 199.0), free("y", 9.0, 0, 198.0)]}
+    path["links"] = [bent | {"points": [[E0, N0 + 6000.0]]}]
+    assert (await refused(session, "drainage.add_path", path)).key == "drainage.link_too_long"
+    aside = {"nodes": [at(design_id, 0.0, 1e7, id="x"), at(design_id, 900.0, 4.0, id="y")]}
+    aside["links"] = [pipe("x", "y", kind="drain", part="drain_150")]
+    assert (await refused(session, "drainage.add_path", aside)).key == "drainage.link_too_long"
+    moved = nowhere | {"e": 0.0, "n": 0.0, "id": a}
+    assert (await refused(session, "drainage.set_node", {"id": a, "node": moved})).key == (
+        "drainage.link_too_long"
+    )
+    drag, _blobs = await call(session, "drainage.preview", {"nodes": [moved], "seq": 3})
+    assert drag["error"]["key"] == "drainage.link_too_long"
+    ends = [free(k, e, 0.0, 190.0) for k, e in (("p", 0.0), ("q", 7000.0), ("r", 14000.0))]
+    long = await ok(session, "drainage.add_path", {"nodes": ends, "links": [pipe("p", "q"), pipe("q", "r")]})
+    join = {"ids": [long["node_ids"][1]], "join": True}
+    assert (await refused(session, "drainage.delete", join)).key == "drainage.link_too_long"
+
+
+async def test_a_link_across_the_country_in_a_file_is_listed_and_drawn_in_bounded_steps(tmp_path):
+    session, design_id = await cut_session()
+    made = await network(session, design_id)
+    row = session.project.design[made["node_ids"][0]]
+    far = drainage_rows.node_of(row.data)
+    far = replace(far, node=replace(far.node, alignment_id="", invert=Level("absolute", 198.0)))
+    session.project.design[row.id] = replace(row, data=drainage_rows.node_text(far))
+    network_now = network_of(session.project, None)
+    assert max(len(laid.line) for laid in network_now.layout.links.values()) <= MAX_STEPS + 2
+    listed = await ok(session, "drainage.list")
+    assert max(k["length_m"] for k in listed["links"]) > 1e6
+    reply, _blobs = await call(session, "drainage.scene")
+    assert sum(g["vertex_count"] for g in reply["groups"]) < 2_000_000
+    assert sum(g["vertex_count"] for g in reply["groups"] if g["kind"] == "arrow") <= 4 * (500 + 10)
+    assert (await ok(session, "corridor.section", {"design_id": design_id, "station": 150.0}))["drainage"]
+
+
+async def test_a_project_without_drainage_is_answered_before_any_corridor_is_read(monkeypatch):
+    session, design_id = await cut_session()
+    read = []
+    own = drainage_views.corridor_reads
+    monkeypatch.setattr(drainage_views, "corridor_reads", lambda *a: read.append("ends") or own(*a))
+    monkeypatch.setattr(drainage_views, "network_of", lambda *a, **k: read.append("network"))
+    listed = await ok(session, "drainage.list")
+    assert read == [] and listed["ditch_ends"] == () and listed["nodes"] == ()
+    assert listed["revision"] == session.project.revision and len(listed["parts"]) == len(builtin_parts())
+    assert listed["not_checked"] == () and listed["issues"] == ()
+    drawing = await ok(session, "drainage.list", {"ditch_ends": True})
+    assert read == ["ends"] and len(drawing["ditch_ends"]) == 6
+
+
+@pytest.mark.parametrize("course", ["along", "straight"])
+async def test_a_node_is_put_where_the_link_was_clicked_also_on_a_tight_curve(course):
+    session, _bend = await bend_session((E0, N0))
+    plan = [(0.0, 0.0, None), (0.0, 200.0, 60.0), (200.0, 200.0, None)]
+    design = {
+        "name": "Loop",
+        "pis": [{"e": E0 + e, "n": N0 + n, "radius": r} for e, n, r in plan],
+        "vpis": [{"station": 0.0, "height": 200.0}, {"station": 300.0, "height": 200.0}],
+    }
+    design_id = (await ok(session, "design.create", design))["design_id"]
+    ends = [at(design_id, 60.0, 2.0, id="a"), at(design_id, 300.0, 40.0, id="b")]
+    drain = pipe("a", "b", kind="drain", part="drain_150", course=course)
+    made = await ok(session, "drainage.add_path", {"nodes": ends, "links": [drain]})
+    laid = network_of(session.project, None).layout.links[made["link_ids"][0]]
+    for share in (0.1, 0.35, 0.5, 0.8):
+        clicked = laid.at(share * laid.length)[0]
+        beside = {"e": float(clicked[0]) + 0.02, "n": float(clicked[1]) - 0.02, "node": {"kind": "joint"}}
+        new = await ok(session, "drainage.insert_node", {"link_id": made["link_ids"][0], **beside})
+        node = next(n for n in (await ok(session, "drainage.list"))["nodes"] if n["id"] == new["node_id"])
+        assert np.hypot(node["e"] - clicked[0], node["n"] - clicked[1]) < 0.05
+        assert node["invert"] == pytest.approx(clicked[2], abs=1e-3)
+        await ok(session, "history.undo")
+    end = {"e": ends_of(laid)[0], "n": ends_of(laid)[1], "node": {"kind": "joint"}}
+    new = await ok(session, "drainage.insert_node", {"link_id": made["link_ids"][0], **end})
+    rows = (await ok(session, "drainage.list"))["links"]
+    assert min(k["length_m"] for k in rows) == pytest.approx(0.5, abs=0.02)  # not on the end itself
+    lacking = {"link_id": made["link_ids"][0], "node": {"kind": "joint"}}
+    assert (await refused(session, "drainage.insert_node", lacking)).key == "drainage.where_on_link"
+    half = lacking | {"e": E0}
+    assert (await refused(session, "drainage.insert_node", half)).key == "drainage.where_on_link"
+
+
+def ends_of(laid) -> tuple[float, float]:
+    return float(laid.line[-1, 0]), float(laid.line[-1, 1])
+
+
+async def test_a_joined_link_says_that_it_lost_a_corner():
+    session, design_id = await cut_session()
+    nodes = [free("a", 0, -80, 200.0), free("b", 40, -80, 199.0), free("c", 40, -120, 198.0)]
+    nodes += [free("d", 40, -160, 197.0), free("e", 90, -160, 196.0)]
+    links = [pipe(x, y) for x, y in ("ab", "bc", "cd", "de")]
+    made = await ok(session, "drainage.add_path", {"nodes": nodes, "links": links})
+    _a, b, c, d, _e = made["node_ids"]
+    first = made["link_ids"][0]
+    straight = await ok(session, "drainage.delete", {"ids": [c], "join": True})
+    assert straight["straightened"] == ()
+    corner = await ok(session, "drainage.delete", {"ids": [d, b], "join": True})
+    assert corner["straightened"] == (first,) and set(corner["ids"]) > {b, d}
+    (row,) = (await ok(session, "drainage.list"))["links"]
+    assert row["id"] == first and row["length_m"] == pytest.approx(np.hypot(90.0, 80.0))
+    beside = [at(design_id, s, y, id=f"s{s:.0f}") for s, y in ((50.0, 4.0), (100.0, 9.0), (150.0, 4.0))]
+    drains = [pipe(x, y, kind="drain", part="drain_150") for x, y in (("s150", "s100"), ("s100", "s50"))]
+    path = await ok(session, "drainage.add_path", {"nodes": beside, "links": drains})
+    reply = await ok(session, "drainage.delete", {"ids": [path["node_ids"][1]], "join": True})
+    assert reply["straightened"] == (path["link_ids"][0],)
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [("absolute", "absolute", "absolute"), ("track", "track", "track"), ("ditch", "ditch", "ditch")]
+    + [("track", "absolute", "track")],
+)
+async def test_a_node_between_two_takes_the_kind_of_level_they_have(first, last, expected):
+    session, design_id = await cut_session()
+    value = {"absolute": 197.5, "track": -2.0, "ditch": 0.0}
+    nodes = [
+        at(design_id, s, 5.0, id=name, invert={"from": basis, "value": value[basis]})
+        for name, s, basis in (("a", 240.0, first), ("b", 180.0, last))
+    ]
+    made = await ok(session, "drainage.add_path", {"nodes": nodes, "links": [pipe("a", "b")]})
+    link = made["link_ids"][0]
+
+    async def levels() -> dict[str, float]:
+        return {n["id"]: n["invert"] for n in (await ok(session, "drainage.list"))["nodes"]}
+
+    held = await levels()
+    middle = (held[made["node_ids"][0]] + held[made["node_ids"][1]]) / 2.0
+    half = (await ok(session, "drainage.list"))["links"][0]["length_m"] / 2.0
+    new = await ok(
+        session, "drainage.insert_node", {"link_id": link, "at_m": half, "node": {"kind": "joint"}}
+    )
+    node = next(n for n in (await ok(session, "drainage.list"))["nodes"] if n["id"] == new["node_id"])
+    assert node["node"]["alignment_id"] == design_id
+    assert node["node"]["invert"]["from"] == expected
+    assert node["invert"] == pytest.approx(middle, abs=1e-6)
+    if expected == "absolute":
+        edit = {"kind": "move_vpi", "index": 0, "height": 210.0}
+        await ok(session, "design.edit", {"design_id": design_id, "edit": edit})
+        assert (await levels())[new["node_id"]] == pytest.approx(middle, abs=1e-6)

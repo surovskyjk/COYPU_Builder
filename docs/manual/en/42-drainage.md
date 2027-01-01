@@ -28,7 +28,9 @@ of the last stretch.
 - A point near a manhole, or near the end or a low point of a ditch, snaps to it. At a ditch it takes the ditch's level.
 - The corners of a ditch over open ground are not separate points of the network.
 - A click on a pipe or a ditch that is there already puts a point on it. Its line and its levels do not change, and you
-  can go on drawing from it.
+  can go on drawing from it. The new point has the same kind of level as the two beside it.
+
+A pipe or a ditch has at most 10 km between two points.
 
 **Enter**, a double click or **Finish** makes the path. **Backspace** removes the last point, **Esc** cancels. Each path is
 one step for **Undo**.
@@ -53,7 +55,9 @@ its depth, and takes its name, its part with its dimensions, its place, and how 
 - **Over the ground**, for the top of a manhole: the cover stays level with the ground.
 
 A pipe may end above the bottom of its manhole: that is its **Drop**. While you type, the ghost and the values show the
-result. **Apply** makes the change in one step. **Delete** on a manhole between two pipes joins them into one.
+result. **Apply** makes the change in one step. **Delete** on a manhole between two pipes joins them into one. A pipe has no
+corner between two manholes, so when the manhole stood at a corner, the joined pipe leaves that place and the status bar
+says so. A ditch over open ground keeps its corner.
 
 **Kind** makes one point another: water that stands at a low point goes away when its joint becomes an inlet or an
 outfall. **Course** lets a pipe between two points of one track run beside the track instead of straight.
@@ -61,7 +65,7 @@ outfall. **Course** lets a pipe between two points of one track run beside the t
 ## The table, and what the checks find
 
 **Drainage table** lists the pipes and the ditches with the level of both ends, the length, the fall and the part, and the
-points with their top, bottom and depth. A dash means that the value is not known, for example without a corridor or
+points with their top, bottom and depth. The rows stand under their kind and part. A dash means that the value is not known, for example without a corridor or
 without ground. **Copy as a table** puts both lists on the clipboard for a spreadsheet.
 
 Under the table is what the checks find:
@@ -75,8 +79,8 @@ Under the table is what the checks find:
 **Run checks** has the same under **Drainage network** (see [Checking a design](17-checks.md)). None of them needs a rule
 pack.
 
-The dimensions of the built-in parts are examples. The quantities, the sheets and the IFC file do not have the drainage
-yet, and a glTF file says that it is left out.
+The dimensions of the built-in parts are examples. The quantities, the sheets, the IFC file and the glTF file do not have
+the drainage yet. Both exports say so and name what they left out.
 
 ---
 

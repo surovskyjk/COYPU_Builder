@@ -27,7 +27,9 @@ bod. Modrý náhled ukazuje výsledek ještě před dokončením, s délkou a sk
 - Bod u šachty nebo u konce či nejnižšího místa příkopu se k nim přichytí. U příkopu převezme jeho výšku.
 - Rohy příkopu ve volném terénu nejsou samostatné body sítě.
 - Kliknutí na trubku nebo příkop, který už existuje, na něj vloží bod. Jeho trasa ani výšky se nezmění a můžete od něj
-  kreslit dál.
+  kreslit dál. Nový bod má výšku zadanou stejným způsobem jako oba sousední.
+
+Trubka nebo příkop má mezi dvěma body nejvýš 10 km.
 
 **Enter**, dvojklik nebo **Dokončit** trasu vytvoří. **Backspace** odebere poslední bod, **Esc** kreslení zruší. Každá trasa
 je jeden krok příkazu **Zpět**.
@@ -51,7 +53,8 @@ změnit název, díl s jeho rozměry, místo a způsob, jak jsou výšky zadány
 - **Nad terénem**, u vrchu šachty: poklop zůstává v úrovni terénu.
 
 Trubka může končit výš než dno šachty, to je její **Výška nade dnem**. Při psaní ukazují výsledek náhled i hodnoty. **Použít**
-provede změnu v jednom kroku. **Smazat** u šachty mezi dvěma trubkami je spojí v jednu.
+provede změnu v jednom kroku. **Smazat** u šachty mezi dvěma trubkami je spojí v jednu. Trubka nemá mezi dvěma šachtami roh,
+takže když šachta stála v rohu, spojená trubka to místo opustí a stavový řádek to řekne. Příkop ve volném terénu si roh nechá.
 
 **Druh** změní bod na jiný: voda v nejnižším místě zmizí, když se ze spoje stane vpust nebo vyústění. **Vedení** nechá
 trubku mezi dvěma body jedné koleje běžet podél koleje místo přímo.
@@ -59,7 +62,7 @@ trubku mezi dvěma body jedné koleje běžet podél koleje místo přímo.
 ## Tabulka a co našly kontroly
 
 **Tabulka odvodnění** vypíše trubky a příkopy s výškou obou konců, délkou, sklonem a dílem a body s jejich vrchem, dnem a
-hloubkou. Pomlčka znamená, že hodnota není známa, například bez koridoru nebo bez terénu. **Kopírovat jako tabulku** vloží oba
+hloubkou. Řádky jsou pod nadpisy podle druhu a dílu. Pomlčka znamená, že hodnota není známa, například bez koridoru nebo bez terénu. **Kopírovat jako tabulku** vloží oba
 seznamy do schránky pro tabulkový program.
 
 Pod tabulkou je, co našly kontroly:
@@ -73,8 +76,8 @@ Pod tabulkou je, co našly kontroly:
 **Zkontrolovat** má totéž pod názvem **Síť odvodnění** (viz [Kontroly](17-checks.md)). Žádná z nich nepotřebuje
 balíček pravidel.
 
-Rozměry vestavěných dílů jsou příklady. Výkaz množství, listy ani soubor IFC odvodnění zatím nemají a soubor glTF řekne, že v něm
-chybí.
+Rozměry vestavěných dílů jsou příklady. Výkaz množství, listy, soubor IFC ani soubor glTF odvodnění zatím nemají. Oba exporty
+to řeknou a vyjmenují, co vynechaly.
 
 ---
 

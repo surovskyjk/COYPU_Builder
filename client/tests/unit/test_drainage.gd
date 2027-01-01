@@ -18,6 +18,8 @@ var _snap := {}
 var _refuse := false
 var _no_ground := false
 var _empty := false
+var _straightened: Array = []
+var _many := false
 
 
 func before_test() -> void:
@@ -26,6 +28,8 @@ func before_test() -> void:
 	_refuse = false
 	_no_ground = false
 	_empty = false
+	_straightened = []
+	_many = false
 	Fmt.set_decimal_separator("")
 	Origin.clear_base_point()
 	Origin.shift_to(ORIGIN.x, ORIGIN.y, ORIGIN.z)
@@ -70,6 +74,11 @@ func _list() -> Dictionary:
 		return reply
 	reply["nodes"] = [_node("n-1", "MH1", "manhole", 100.0, 198.0), _node("n-2", "MH2", "manhole", 150.0, 197.75), _node("n-3", "J1", "joint", 200.0, null)]
 	reply["links"] = [_link("k-1", "P1", "n-1", "n-2", 5.0), _link("k-2", "P2", "n-2", "n-3", null)]
+	if _many:
+		for index in 12:
+			reply["nodes"].append(_node("m-%d" % index, "MH%d" % (index + 10), "manhole", 300.0 + index, 1198.0))
+			reply["links"].append(_link("l-%d" % index, "P%d" % (index + 10), "m-%d" % index, "m-%d" % ((index + 1) % 12), -112.5))
+			reply["links"][-1]["length_m"] = 9999.9
 	reply["ditch_ends"] = [{"alignment_id": DESIGN, "side": "L", "s": 400.0, "y": 6.0, "e": 400.0, "n": 6.0, "invert": 198.5}]
 	reply["issues"] = [{"message": {"key": "", "args": {}, "message": "The water of P1 has no way out."}, "node_id": "", "link_id": "k-1", "alignment_id": DESIGN,
 		"s_from": 100.0, "s_to": 150.0}]
@@ -97,6 +106,8 @@ func _request(method: String, params: Dictionary) -> IpcEnvelope:
 			return ChecksFakes.envelope("res", {"node_ids": ["n-1", "n-2"], "link_ids": ["k-1"], "revision": 2})
 		"drainage.insert_node":
 			return ChecksFakes.envelope("res", {"node_id": "n-2", "link_id": "k-2", "revision": 2})
+		"drainage.delete":
+			return ChecksFakes.envelope("res", {"ids": params["ids"], "straightened": _straightened, "revision": 2})
 		"drainage.from_sections":
 			return ChecksFakes.envelope("res", {"ids": ["k-1"], "revision": 2})
 	return ChecksFakes.envelope("res", {"id": "k-1", "ids": [], "revision": 2})
@@ -274,24 +285,76 @@ func test_a_culvert_is_drawn_through_a_structure_the_project_has() -> void:
 
 
 func test_a_click_on_a_link_puts_a_node_there_and_the_path_goes_on_from_it() -> void:
-	var rows := _list()
-	assert_float(DrainageEditor.place_on(rows["links"][0], rows["nodes"], 120.0, 9.0)).is_equal_approx(20.0, 1e-6)
-	var along: Dictionary = rows["links"][0].duplicate(true)
-	along["link"]["course"] = "along"
-	assert_float(DrainageEditor.place_on(along, rows["nodes"], 0.0, 0.0, DESIGN, 110.0)).is_equal_approx(10.0, 1e-6)
-	var bent: Dictionary = rows["links"][0].duplicate(true)
-	bent["link"]["points"] = [[100.0, 53.5], [150.0, 53.5]]
-	bent["length_m"] = 150.0
-	assert_float(DrainageEditor.place_on(bent, rows["nodes"], 125.0, 60.0)).is_equal_approx(75.0, 1e-6)
 	var editor := _editor()
 	await editor.start_drawing()
 	editor._hovered_link = {"id": "k-1", "at": Origin.local_of(Origin.to_base64(120.0, 3.5, 198.0))}
 	assert_bool(await editor.insert_on_link()).is_true()
 	var sent: Dictionary = _sent("drainage.insert_node")[0]
 	assert_str(String(sent["link_id"])).is_equal("k-1")
-	assert_float(float(sent["at_m"])).is_equal_approx(20.0, 0.01)
+	assert_array([snappedf(float(sent["e"]), 0.001), snappedf(float(sent["n"]), 0.001)]).override_failure_message(
+		"the point of the click, for the backend to place").is_equal([120.0, 3.5])
+	assert_bool(sent.has("at_m")).is_false()
 	assert_dict(sent["node"]).contains_key_value("kind", "manhole")
 	assert_str(String(editor.tool().stops()[0]["id"])).is_equal("n-2")
+
+
+## A press after a quick move can come before any motion: what lies under the press counts, not what the pointer met before.
+func test_a_press_reads_the_link_under_it_and_not_the_one_the_pointer_left() -> void:
+	var editor := _editor()
+	var view := editor.meshes().get_parent() as SubViewport
+	await editor.start_drawing()
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 20.0
+	view.size = Vector2i(400, 400)
+	view.add_child(camera)
+	camera.look_at_from_position(Vector3(200.2, 50.0, 0.2), Vector3(200.2, 0.0, 0.2), Vector3.FORWARD)
+	camera.make_current()
+	var on_pipe := camera.unproject_position(Vector3(200.2, 1.0, 0.2))
+	var motion := InputEventMouseMotion.new()
+	motion.position = on_pipe
+	editor.handle_world_event(motion)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = on_pipe + Vector2(0.0, 150.0)
+	editor.handle_world_event(press)
+	assert_array(_sent("drainage.insert_node")).override_failure_message("the pointer had left the pipe").is_empty()
+	press.position = on_pipe
+	editor.handle_world_event(press)
+	var sent: Array = _sent("drainage.insert_node")
+	assert_int(sent.size()).is_equal(1)
+	assert_str(String(sent[0]["link_id"])).is_equal("k-1")
+	var placed := Origin.from_render(Vector3(200.2, 1.0, 0.2))
+	assert_float(float(sent[0]["e"])).is_equal_approx(placed[0], 0.01)
+	assert_float(float(sent[0]["n"])).is_equal_approx(placed[1], 0.01)
+
+
+## The ends of the corridors' ditches cost a read of every corridor, so only the tool, which snaps to them, asks for them.
+func test_only_the_drawing_tool_asks_for_the_ends_of_the_ditches() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	assert_array(_sent("drainage.list")).is_equal([{}])
+	await editor.start_drawing()
+	await editor.refresh()
+	assert_array(_sent("drainage.list").slice(1)).is_equal([{"ditch_ends": true}, {"ditch_ends": true}])
+	editor.tool().cancel()
+	await editor.refresh()
+	assert_dict(_sent("drainage.list")[-1]).is_empty()
+
+
+func test_a_joined_link_that_lost_a_corner_is_named() -> void:
+	var editor := _editor()
+	await editor.refresh()
+	var said: Array[String] = []
+	var listen := func(text: String) -> void: said.append(text)
+	EventBus.status_message.connect(listen)
+	await editor.delete_element("n-2", true)
+	_straightened = ["k-1"]
+	await editor.delete_element("n-2", true)
+	EventBus.status_message.disconnect(listen)
+	assert_str(said[0]).is_equal("Deleted. Undo brings it back.")
+	assert_str(said[1]).contains("P1").contains("no longer passes this point")
 
 
 func test_the_scene_is_placed_and_what_lies_in_the_ground_shows_with_its_layer_or_in_xray() -> void:
@@ -342,12 +405,13 @@ func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copi
 	await editor.refresh()
 	var table := editor.table()
 	var row := table.item_of("k-1")
-	assert_array([row.get_text(0), row.get_text(1), row.get_text(2), row.get_text(3), row.get_text(4), row.get_text(5), row.get_text(6)]).is_equal(
-		["P1", "198.000", "197.750", "5.0", "50.0", "Pipe", "Pipe 300"])
+	assert_array([row.get_text(0), row.get_text(1), row.get_text(2), row.get_text(3), row.get_text(4), row.get_parent().get_text(0)]).is_equal(
+		["P1", "198.000", "197.750", "5.0", "50.0", "Pipe, Pipe 300"])
+	assert_bool(row.get_parent().is_selectable(0)).override_failure_message("a heading is no element").is_false()
 	assert_str(table.item_of("k-2").get_text(3)).is_equal(DrainageText.NONE)
 	var joint := table.item_of("n-3")
-	assert_array([joint.get_text(1), joint.get_text(2), joint.get_text(3), joint.get_text(5)]).is_equal(
-		[DrainageText.NONE, DrainageText.NONE, DrainageText.NONE, DrainageText.NONE])
+	assert_array([joint.get_text(1), joint.get_text(2), joint.get_text(3), joint.get_parent().get_text(0)]).is_equal(
+		[DrainageText.NONE, DrainageText.NONE, DrainageText.NONE, DrainageText.kind_name("joint")])
 	assert_str(joint.get_tooltip_text(1)).contains("corridor")
 	var copied: Array[String] = []
 	table.set_copy_seam(func(text: String) -> void: copied.append(text))
@@ -355,6 +419,7 @@ func test_the_table_lists_levels_and_falls_a_dash_for_what_is_not_known_and_copi
 	var lines := copied[0].split("\n")
 	assert_int(lines.size()).is_equal(8)
 	assert_int(lines[1].split("\t").size()).is_equal(7)
+	assert_str(lines[1]).contains("\tPipe\tPipe 300")
 	assert_str(lines[1]).contains("198.000")
 	assert_str(table.issue_texts()[0]).contains("no way out")
 	joint.select(0)
@@ -510,3 +575,61 @@ func test_a_link_of_one_track_can_run_beside_it() -> void:
 	course.select(1)
 	course.item_selected.emit(1)
 	assert_str(String(section.change()[1]["link"]["course"])).is_equal("along")
+
+
+## At 1280 × 720 every column of the drainage's table is whole, head and cells, also beside a scroll bar and in Czech (T-330).
+func test_every_column_of_the_table_is_whole_in_a_window_1280_wide() -> void:
+	var before := TranslationServer.get_locale()
+	_many = true
+	for preset: StringName in [&"engineering", &"sandbox"]:
+		for locale: String in ["en", "cs"]:
+			TranslationServer.set_locale(locale)
+			var table := (await _docked_table(preset)).table()
+			for tree_name: String in ["Links", "Nodes"]:
+				var tree := table.find_child(tree_name, true, false) as Tree
+				var what := "%s %s %s" % [preset, locale, tree_name]
+				var bar: VScrollBar = tree.get_children(true).filter(func(child: Node) -> bool: return child is VScrollBar)[0]
+				assert_bool(bar.visible).override_failure_message(what + ": no scroll bar beside the rows").is_true()
+				var end := 0.0
+				for column in tree.columns:
+					var width := float(tree.get_column_width(column))
+					end += width
+					assert_float(width).append_failure_message("%s: %s" % [what, tree.get_column_title(column)]).is_greater_equal(_needed(tree, column))
+				assert_float(end).append_failure_message(what).is_less_equal(tree.size.x - bar.size.x)
+	TranslationServer.set_locale(before)
+
+
+func _docked_table(preset: StringName) -> DrainageEditor:
+	get_window().size = Vector2i(1280, 720)
+	var host: Control = auto_free(Control.new())
+	host.size = Vector2(1280.0, 720.0)
+	add_child(host)
+	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
+	host.add_child(shell)
+	await get_tree().process_frame
+	shell.apply_preset(preset)
+	var view: SubViewport = auto_free(SubViewport.new())
+	add_child(view)
+	var editor: DrainageEditor = auto_free(DrainageEditor.new())
+	add_child(editor)
+	editor.setup(null, view, shell)
+	editor.set_request_override(_request)
+	await editor.refresh()
+	editor.show_table(true)
+	for index in 4:
+		await get_tree().process_frame
+	return editor
+
+
+## The width that the head of a column and its widest cell take, with the space beside them.
+func _needed(tree: Tree, column: int) -> float:
+	var title := tree.get_theme_stylebox(&"title_button_normal").get_minimum_size().x
+	var needed := title + tree.get_theme_font(&"title_button_font").get_string_size(tree.get_column_title(column), HORIZONTAL_ALIGNMENT_LEFT, -1,
+		tree.get_theme_font_size(&"title_button_font_size")).x
+	var margins := tree.get_theme_constant(&"inner_item_margin_left") + tree.get_theme_constant(&"inner_item_margin_right") \
+		+ tree.get_theme_constant(&"h_separation")
+	for heading: TreeItem in tree.get_root().get_children():
+		for item: TreeItem in heading.get_children():
+			needed = maxf(needed, margins + tree.get_theme_font(&"font").get_string_size(item.get_text(column), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				tree.get_theme_font_size(&"font_size")).x)
+	return needed
