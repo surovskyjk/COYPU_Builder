@@ -9,8 +9,8 @@ signal chosen(id: String)
 
 ## The least widths, which a head that takes more widens: together they fit the 278 px that the dock has in a window 1280 wide while a run
 ## is on the timeline.
-const LINK_W: Array[int] = [48, 64, 64, 46, 54]
-const NODE_W: Array[int] = [48, 64, 64, 54]
+const LINK_W: Array[int] = [48, 62, 62, 51, 53]
+const NODE_W: Array[int] = [48, 68, 64, 60]
 
 var _links := Tree.new()
 var _nodes := Tree.new()

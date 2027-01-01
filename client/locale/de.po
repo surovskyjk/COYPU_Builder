@@ -4060,6 +4060,9 @@ msgstr "Ansichtsfenster löschen…"
 msgid "Delete?"
 msgstr "Löschen?"
 
+msgid "Deleted. %s runs directly between its ends now and no longer passes this point. Undo brings it back."
+msgstr "Gelöscht. %s verläuft jetzt direkt zwischen seinen Enden und nicht mehr durch diesen Punkt. Rückgängig stellt ihn wieder her."
+
 msgid "Deleted. Undo brings it back."
 msgstr "Gelöscht. Rückgängig holt es zurück."
 
@@ -7091,8 +7094,8 @@ msgstr "Schacht"
 msgid "Manhole 1000"
 msgstr "Schacht 1000"
 
-msgid "Manholes and other points"
-msgstr "Schächte und andere Punkte"
+msgid "Manholes and other points [m]"
+msgstr "Schächte und andere Punkte [m]"
 
 msgid "Manual (F1)"
 msgstr "Handbuch (F1)"
@@ -8900,8 +8903,8 @@ msgstr "Rohr 500"
 msgid "Pipes and manholes out of the ground"
 msgstr "Rohre und Schächte über dem Gelände"
 
-msgid "Pipes, drains and ditches"
-msgstr "Rohre, Sickerrohre und Gräben"
+msgid "Pipes, drains and ditches [m]"
+msgstr "Rohre, Sickerrohre und Gräben [m]"
 
 msgid "Place"
 msgstr "Platzieren"
@@ -16157,10 +16160,6 @@ msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
 
-msgctxt "a short head of a table's column"
-msgid "Depth [m]"
-msgstr "Tiefe [m]"
-
 msgctxt "a station range"
 msgid "From"
 msgstr "Von"
@@ -16907,12 +16906,12 @@ msgid "Headset: %s"
 msgstr "Headset: %s"
 
 msgctxt "the level of the lower end"
-msgid "To [m]"
-msgstr "Bis [m]"
+msgid "To"
+msgstr "Bis"
 
 msgctxt "the level of the upper end"
-msgid "From [m]"
-msgstr "Von [m]"
+msgid "From"
+msgstr "Von"
 
 msgctxt "the panel's page of a place on the line"
 msgid "Place"

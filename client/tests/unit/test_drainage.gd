@@ -586,7 +586,7 @@ func test_every_column_of_the_table_is_whole_in_a_window_1280_wide() -> void:
 	var before := TranslationServer.get_locale()
 	_many = true
 	for preset: StringName in [&"engineering", &"sandbox"]:
-		for locale: String in ["en", "cs"]:
+		for locale: String in ["en", "cs", "de"]:
 			TranslationServer.set_locale(locale)
 			var editor := await _docked_table(preset)
 			var table := editor.table()

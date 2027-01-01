@@ -19,6 +19,7 @@ func before() -> void:
 
 func after() -> void:
 	if is_instance_valid(_main):
+		_main.navigation().navigation().set_pin(NavigationCard.Pin.NO)
 		_main.queue_free()
 	if _window != Vector2i.ZERO:
 		get_window().size = _window
@@ -48,6 +49,7 @@ func _scene() -> bool:
 	assert_bool(await _until(func() -> bool: return _main.is_scene_ready(), _ready_s * 4.0)).is_true()
 	assert_bool(await _until(func() -> bool: return _main.playback() != null and _main.playback().is_bound())).is_true()
 	_main.playback().pause()
+	_main.navigation().navigation().set_pin(NavigationCard.Pin.HERE)  # open without the pointer on it (T-348)
 	assert_bool(await _until(func() -> bool: return _main.navigation().card().is_open())).append_failure_message("the map did not come").is_true()
 	return true
 
