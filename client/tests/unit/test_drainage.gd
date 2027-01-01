@@ -693,6 +693,31 @@ func test_the_panel_scrolls_to_the_row_that_is_chosen_and_under_the_wheel() -> v
 	assert_int(scroll.scroll_vertical).is_less(there)
 
 
+## An element chosen while the table is hidden is in sight once the table shows.
+func test_a_row_chosen_while_the_table_is_hidden_is_shown_later() -> void:
+	_many = true
+	var editor := await _docked_table(&"engineering")
+	editor.table().visible = false
+	editor.table().select("m-11")
+	for index in 2:
+		await get_tree().process_frame
+	assert_int(editor._table_dock.scroll().scroll_vertical).is_equal(0)
+	editor.table().visible = true
+	for index in 3:
+		await get_tree().process_frame
+	assert_int(editor._table_dock.scroll().scroll_vertical).is_greater(0)
+
+
+func test_the_headings_of_the_table_follow_the_theme() -> void:
+	var table := (await _docked_table(&"engineering")).table()
+	var heading := (table.find_child("Links", true, false) as Tree).get_root().get_child(0)
+	var other := Theme.new()
+	other.set_color(&"font_color", &"Label", Color.CORAL)
+	table.theme = other
+	await get_tree().process_frame
+	assert_that(heading.get_custom_color(0)).is_equal(Color.CORAL)
+
+
 ## 200 links and their nodes are listed again after every change, all their rows laid out.
 func test_the_table_of_200_links_is_filled_in_time() -> void:
 	var listed := _list()

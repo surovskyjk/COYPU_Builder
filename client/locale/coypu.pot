@@ -4732,7 +4732,7 @@ msgstr ""
 msgid "Copy all"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:42 client/addons/coypu_quantities/solids_inspector_section.gd:439
+#: client/addons/coypu_drainage/drainage_table.gd:43 client/addons/coypu_quantities/solids_inspector_section.gd:439
 msgid "Copy as a table"
 msgstr ""
 
@@ -5352,11 +5352,11 @@ msgstr ""
 msgid "Departures from"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:161 client/addons/coypu_drainage/drainage_table.gd:93 client/addons/coypu_library/parameter_text.gd:16
+#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:161 client/addons/coypu_drainage/drainage_table.gd:94 client/addons/coypu_library/parameter_text.gd:16
 msgid "Depth"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_editor.gd:133 client/addons/coypu_drainage/drainage_table.gd:84 client/addons/coypu_drainage/drainage_text.gd:87
+#: client/addons/coypu_drainage/drainage_editor.gd:133 client/addons/coypu_drainage/drainage_table.gd:85 client/addons/coypu_drainage/drainage_text.gd:87
 msgid "Depth [m]"
 msgstr ""
 
@@ -6584,7 +6584,7 @@ msgstr ""
 msgid "Fall"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:72
+#: client/addons/coypu_drainage/drainage_table.gd:73
 msgid "Fall [‰]"
 msgstr ""
 
@@ -8266,19 +8266,19 @@ msgstr ""
 msgid "Interval [m]"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:133 client/addons/coypu_drainage/drainage_table.gd:92
+#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:133 client/addons/coypu_drainage/drainage_table.gd:93
 msgid "Invert"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:83
+#: client/addons/coypu_drainage/drainage_table.gd:84
 msgid "Invert [m]"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:71
+#: client/addons/coypu_drainage/drainage_table.gd:72
 msgid "Invert from [m]"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:72
+#: client/addons/coypu_drainage/drainage_table.gd:73
 msgid "Invert to [m]"
 msgstr ""
 
@@ -8624,7 +8624,7 @@ msgstr ""
 msgid "Kilometres"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_inspector_section.gd:127 client/addons/coypu_drainage/drainage_table.gd:73 client/addons/coypu_drainage/drainage_table.gd:84 client/addons/coypu_library/model_import_dialog.gd:484 client/addons/coypu_sheets/viewport_options_dialog.gd:902 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3016 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3201 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3431 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:578 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:661 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/compare_dialog.gd:95
+#: client/addons/coypu_drainage/drainage_inspector_section.gd:127 client/addons/coypu_drainage/drainage_table.gd:74 client/addons/coypu_drainage/drainage_table.gd:85 client/addons/coypu_library/model_import_dialog.gd:484 client/addons/coypu_sheets/viewport_options_dialog.gd:902 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3016 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3201 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3431 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:578 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:661 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/compare_dialog.gd:95
 msgid "Kind"
 msgstr ""
 
@@ -8888,7 +8888,7 @@ msgstr ""
 msgid "Legs"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_inspector_section.gd:73 client/addons/coypu_cables/cable_inspector_section.gd:123 client/addons/coypu_drainage/drainage_inspector_section.gd:160 client/addons/coypu_drainage/drainage_table.gd:79 client/addons/coypu_library/parameter_text.gd:14 client/addons/coypu_sheets/table_options_panel.gd:136 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:555 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:754 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:774
+#: client/addons/coypu_cables/cable_inspector_section.gd:73 client/addons/coypu_cables/cable_inspector_section.gd:123 client/addons/coypu_drainage/drainage_inspector_section.gd:160 client/addons/coypu_drainage/drainage_table.gd:80 client/addons/coypu_library/parameter_text.gd:14 client/addons/coypu_sheets/table_options_panel.gd:136 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:555 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:754 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:774
 msgid "Length"
 msgstr ""
 
@@ -8896,7 +8896,7 @@ msgstr ""
 msgid "Length %s"
 msgstr ""
 
-#: client/addons/coypu_cables/cable_table.gd:38 client/addons/coypu_drainage/drainage_table.gd:72 client/addons/coypu_drainage/drainage_text.gd:105
+#: client/addons/coypu_cables/cable_table.gd:38 client/addons/coypu_drainage/drainage_table.gd:73 client/addons/coypu_drainage/drainage_text.gd:105
 msgid "Length [m]"
 msgstr ""
 
@@ -9352,7 +9352,7 @@ msgstr ""
 msgid "Manhole 1000"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:35
+#: client/addons/coypu_drainage/drainage_table.gd:36
 msgid "Manholes and other points [m]"
 msgstr ""
 
@@ -9908,7 +9908,7 @@ msgstr ""
 msgid "N, E"
 msgstr ""
 
-#: client/addons/coypu_alignment/line_design_dialog.gd:182 client/addons/coypu_cables/cable_editor.gd:110 client/addons/coypu_cables/cable_inspector_section.gd:72 client/addons/coypu_cables/cable_inspector_section.gd:124 client/addons/coypu_cables/cable_table.gd:37 client/addons/coypu_drainage/drainage_inspector_section.gd:123 client/addons/coypu_drainage/drainage_inspector_section.gd:162 client/addons/coypu_drainage/drainage_table.gd:71 client/addons/coypu_drainage/drainage_table.gd:78 client/addons/coypu_drainage/drainage_table.gd:83 client/addons/coypu_drainage/drainage_table.gd:92 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1250 client/addons/coypu_library/material_dialog.gd:95 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_output/camera_path_editor.gd:459 client/addons/coypu_quantities/quantities_panel.gd:773 client/addons/coypu_quantities/wbs_editor.gd:676 client/addons/coypu_quantities/wbs_editor.gd:701 client/addons/coypu_sheets/mark_dialog.gd:55 client/addons/coypu_sheets/set_generation_dialog.gd:407 client/addons/coypu_sheets/table_options_panel.gd:158 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3303 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:525 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:548 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:577 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:705 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66 client/addons/coypu_trains/plan_dialog.gd:48 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:50 client/addons/coypu_trains/timetable/dialogs/line_dialog.gd:29 client/addons/coypu_trains/timetable/dialogs/name_dialog.gd:15
+#: client/addons/coypu_alignment/line_design_dialog.gd:182 client/addons/coypu_cables/cable_editor.gd:110 client/addons/coypu_cables/cable_inspector_section.gd:72 client/addons/coypu_cables/cable_inspector_section.gd:124 client/addons/coypu_cables/cable_table.gd:37 client/addons/coypu_drainage/drainage_inspector_section.gd:123 client/addons/coypu_drainage/drainage_inspector_section.gd:162 client/addons/coypu_drainage/drainage_table.gd:72 client/addons/coypu_drainage/drainage_table.gd:79 client/addons/coypu_drainage/drainage_table.gd:84 client/addons/coypu_drainage/drainage_table.gd:93 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1250 client/addons/coypu_library/material_dialog.gd:95 client/addons/coypu_library/model_import_dialog.gd:473 client/addons/coypu_output/camera_path_editor.gd:459 client/addons/coypu_quantities/quantities_panel.gd:773 client/addons/coypu_quantities/wbs_editor.gd:676 client/addons/coypu_quantities/wbs_editor.gd:701 client/addons/coypu_sheets/mark_dialog.gd:55 client/addons/coypu_sheets/set_generation_dialog.gd:407 client/addons/coypu_sheets/table_options_panel.gd:158 client/addons/coypu_shell/ui/dialogs/import_dialog.gd:3303 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:525 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:548 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:577 client/addons/coypu_shell/ui/inspector_panel/inspector_panel.gd:705 client/addons/coypu_shell/ui/references/references_panel.gd:448 client/addons/coypu_shell/ui/variants/variants_dialog.gd:66 client/addons/coypu_trains/plan_dialog.gd:48 client/addons/coypu_trains/timetable/dialogs/day_types_dialog.gd:50 client/addons/coypu_trains/timetable/dialogs/line_dialog.gd:29 client/addons/coypu_trains/timetable/dialogs/name_dialog.gd:15
 msgid "Name"
 msgstr ""
 
@@ -10176,7 +10176,7 @@ msgstr ""
 msgid "No design within reach"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:32
+#: client/addons/coypu_drainage/drainage_table.gd:33
 msgid "No drainage yet. Draw it with Draw…, or take the ditches of a corridor with From the sections, on the Model tab."
 msgstr ""
 
@@ -11582,7 +11582,7 @@ msgstr ""
 msgid "Parcels"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_editor.gd:131 client/addons/coypu_drainage/drainage_inspector_section.gd:268 client/addons/coypu_drainage/drainage_table.gd:73 client/addons/coypu_drainage/drainage_table.gd:84 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1244
+#: client/addons/coypu_drainage/drainage_editor.gd:131 client/addons/coypu_drainage/drainage_inspector_section.gd:268 client/addons/coypu_drainage/drainage_table.gd:74 client/addons/coypu_drainage/drainage_table.gd:85 client/addons/coypu_library/assembly_editor/assembly_editor.gd:1244
 msgid "Part"
 msgstr ""
 
@@ -11754,7 +11754,7 @@ msgstr ""
 msgid "Pipes and manholes out of the ground"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:34
+#: client/addons/coypu_drainage/drainage_table.gd:35
 msgid "Pipes, drains and ditches [m]"
 msgstr ""
 
@@ -15474,7 +15474,7 @@ msgstr ""
 msgid "The checks found nothing on this line, so there is no place to go to. Press [Skip this step]."
 msgstr ""
 
-#: client/addons/coypu_cables/cable_table.gd:123 client/addons/coypu_checks/issue_list.gd:193 client/addons/coypu_drainage/drainage_table.gd:201
+#: client/addons/coypu_cables/cable_table.gd:123 client/addons/coypu_checks/issue_list.gd:193 client/addons/coypu_drainage/drainage_table.gd:202
 msgid "The checks found nothing."
 msgstr ""
 
@@ -15590,7 +15590,7 @@ msgstr ""
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:199
+#: client/addons/coypu_drainage/drainage_table.gd:200
 msgid "The cover over the pipes was not checked: no ground is known."
 msgstr ""
 
@@ -15758,7 +15758,7 @@ msgstr ""
 msgid "The drainage has every ditch of this corridor already."
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:227
+#: client/addons/coypu_drainage/drainage_table.gd:228
 msgid "The drainage was copied as a table."
 msgstr ""
 
@@ -18470,11 +18470,11 @@ msgstr ""
 msgid "Tools"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:135 client/addons/coypu_drainage/drainage_table.gd:92
+#: client/addons/coypu_drainage/drainage_inspector_section.gd:122 client/addons/coypu_drainage/drainage_inspector_section.gd:135 client/addons/coypu_drainage/drainage_table.gd:93
 msgid "Top"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:83
+#: client/addons/coypu_drainage/drainage_table.gd:84
 msgid "Top [m]"
 msgstr ""
 
@@ -22313,12 +22313,12 @@ msgctxt "the headset that answered"
 msgid "Headset: %s"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:79
+#: client/addons/coypu_drainage/drainage_table.gd:80
 msgctxt "the level of the lower end"
 msgid "To"
 msgstr ""
 
-#: client/addons/coypu_drainage/drainage_table.gd:78
+#: client/addons/coypu_drainage/drainage_table.gd:79
 msgctxt "the level of the upper end"
 msgid "From"
 msgstr ""

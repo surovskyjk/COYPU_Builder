@@ -23,7 +23,8 @@ var _copy_seam := Callable()
 var _items := {}
 var _listed := {}
 var _selecting := false
-var _marked := ""  # the element whose row was brought into view last
+var _marked := ""
+var _unseen := false  # the marked row has still to be brought into view
 
 
 func _init() -> void:
@@ -235,19 +236,38 @@ func select(id: String) -> void:
 	if _items.has(id):
 		var item := _items[id] as TreeItem
 		item.select(0)
-		if id != _marked and is_inside_tree():
-			get_tree().process_frame.connect(_reveal.bind(id), CONNECT_ONE_SHOT)
-	_marked = id
+	if id != _marked:
+		_marked = id
+		_unseen = true
+	_reveal_soon()
 	_selecting = false
 
 
-## Scrolls the panel the table stands in until the row of `id` is in sight.
-func _reveal(id: String) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_reveal_soon()
+	elif what == NOTIFICATION_THEME_CHANGED:
+		for tree: Tree in [_links, _nodes]:
+			if tree != null and tree.get_root() != null:
+				for heading: TreeItem in tree.get_root().get_children():
+					heading.set_custom_color(0, get_theme_color(&"font_color", &"Label"))
+
+
+## The rows have their places in the next frame.
+func _reveal_soon() -> void:
+	if _unseen and is_visible_in_tree() and not get_tree().process_frame.is_connected(_reveal):
+		get_tree().process_frame.connect(_reveal, CONNECT_ONE_SHOT)
+
+
+## Scrolls the panel the table stands in until the marked row is in sight.
+func _reveal() -> void:
+	var id := _marked
 	var scroll: Node = get_parent()
 	while scroll != null and not scroll is ScrollContainer:
 		scroll = scroll.get_parent()
 	if scroll == null or not _items.has(id) or not is_visible_in_tree():
 		return
+	_unseen = false
 	var panel := scroll as ScrollContainer
 	var tree := (_items[id] as TreeItem).get_tree()
 	var row := tree.get_item_area_rect(_items[id] as TreeItem)
