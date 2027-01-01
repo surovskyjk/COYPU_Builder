@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+  <Application name="COYPU Builder" version="0.1.0"/>
+  <Units>
+    <Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter"/>
+  </Units>
+  <CoordinateSystem epsgCode="5514" desc="EPSG:5514"/>
+  <Alignments name="alignments">
+    <Alignment name="synthetic_clothoid_r300" length="1640.0" staStart="0.0">
+      <CoordGeom>
+        <Line staStart="0.0" length="300.0">
+          <Start>1024000.0 732000.0</Start>
+          <End>1023911.3439380015 731713.3990532623</End>
+        </Line>
+        <Spiral staStart="300.0" rot="ccw" length="80.0" radiusStart="INF" radiusEnd="300.0" spiType="clothoid">
+          <Start>1023911.3439380015 731713.3990532623</Start>
+          <PI>1023895.5681583076 731662.4002462558</PI>
+          <End>1023884.3518753665 731638.1572974253</End>
+        </Spiral>
+        <Curve rot="ccw" radius="300.0" length="250.0" staStart="380.0" crvType="arc">
+          <Start>1023884.3518753665 731638.1572974253</Start>
+          <Center>1023612.080535436 731764.1268074365</Center>
+          <End>1023701.9194025996 731477.8944229186</End>
+          <PI>1023828.6002412532 731517.6553432461</PI>
+        </Curve>
+        <Spiral staStart="630.0" rot="ccw" length="80.0" radiusStart="300.0" radiusEnd="INF" spiType="clothoid">
+          <Start>1023701.9194025996 731477.8944229186</Start>
+          <PI>1023676.4333670386 731469.8952003039</PI>
+          <End>1023623.8270223992 731460.8218302225</End>
+        </Spiral>
+        <Line staStart="710.0" length="200.0">
+          <Start>1023623.8270223992 731460.8218302225</Start>
+          <End>1023426.7370764015 731426.8284016425</End>
+        </Line>
+        <Spiral staStart="910.0" rot="cw" length="90.0" radiusStart="INF" radiusEnd="400.0" spiType="clothoid">
+          <Start>1023426.7370764015 731426.8284016425</Start>
+          <PI>1023367.5708470272 731416.6236041202</PI>
+          <End>1023338.7319045702 731408.227820378</End>
+        </Spiral>
+        <Curve rot="cw" radius="400.0" length="300.0" staStart="1000.0" crvType="arc">
+          <Start>1023338.7319045702 731408.227820378</Start>
+          <Center>1023450.5407422553 731024.1721163252</Center>
+          <End>1023106.9442063889 731228.9681625289</End>
+          <PI>1023187.557372819 731364.2168904418</PI>
+        </Curve>
+        <Spiral staStart="1300.0" rot="cw" length="90.0" radiusStart="400.0" radiusEnd="INF" spiType="clothoid">
+          <Start>1023106.9442063889 731228.9681625289</Start>
+          <PI>1023091.5659648228 731203.1673200431</PI>
+          <End>1023066.8102972263 731148.4687139113</End>
+        </Spiral>
+        <Line staStart="1390.0" length="250.0">
+          <Start>1023066.8102972263 731148.4687139113</Start>
+          <End>1022963.7301017904 730920.7090306728</End>
+        </Line>
+      </CoordGeom>
+      <Profile>
+        <ProfAlign name="synthetic_clothoid_r300">
+          <PVI>0.0 200.0</PVI>
+          <PVI>820.0 203.0</PVI>
+          <ParaCurve length="120.0">820.0 203.0</ParaCurve>
+          <PVI>1640.0 201.0</PVI>
+        </ProfAlign>
+      </Profile>
+      <Cant name="synthetic_clothoid_r300" gauge="1.435" superelevationBase="1.5" rotationPoint="insideRail">
+        <CantStation station="0.0" appliedCant="0.0" curvature="ccw"/>
+        <CantStation station="300.0" appliedCant="0.0" curvature="ccw"/>
+        <CantStation station="380.0" appliedCant="100.0" curvature="ccw"/>
+        <CantStation station="630.0" appliedCant="100.0" curvature="ccw"/>
+        <CantStation station="710.0" appliedCant="0.0" curvature="ccw"/>
+        <CantStation station="910.0" appliedCant="0.0" curvature="ccw"/>
+        <CantStation station="1000.0" appliedCant="60.0" curvature="cw"/>
+        <CantStation station="1300.0" appliedCant="60.0" curvature="cw"/>
+        <CantStation station="1390.0" appliedCant="0.0" curvature="ccw"/>
+        <CantStation station="1640.0" appliedCant="0.0" curvature="ccw"/>
+      </Cant>
+    </Alignment>
+  </Alignments>
+</LandXML>

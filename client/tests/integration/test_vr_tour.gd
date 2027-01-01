@@ -217,7 +217,7 @@ func test_the_first_three_chapters(left: bool, made_up: bool, test_parameters :=
 	_at(Step.NEXT_STOP)
 	var next := _tour().steps()._next_stop()
 	assert_str(_tour().card().ui().text()).contains(String(next["name"]))
-	assert_bool(await _user.follow_hint(rig.panel().ui().place_button(float(next["station_m"])))).is_true()
+	assert_bool(await _user.follow_to_place(float(next["station_m"]))).is_true()
 	assert_float(_playback.lead_station()).is_equal_approx(float(next["station_m"]), 1.0)
 	_lay_ground(_playback.lead_station())
 	_done(Step.NEXT_STOP)

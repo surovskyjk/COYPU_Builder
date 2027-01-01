@@ -86,9 +86,9 @@ listed below, but the repository ships no Linux start script.
 2. Wait for the window. The script first starts the backend without a window (it prints
    `Starting backend on ws://127.0.0.1:8765, without a window` and the path of the backend's log file),
    waits until the backend is ready (at most 60 seconds), and then opens the COYPU Builder window.
-3. Look at the left end of the status bar at the bottom of the window. When it reads **Backend: ready**,
+3. Look at the left end of the status bar at the bottom of the window. When it reads **Ready**,
    the application is ready to use. The **Layers** panel shows the hint *Nothing to show yet. Open a COYPU
-   run, or import terrain and imagery from the Import group.*
+   run, or import terrain and imagery with Import… on the Project tab.*
 4. Continue with the [Quick start](02-quick-start.md).
 
 When you close the COYPU Builder window, the script stops the backend it started and prints the path of its
@@ -143,7 +143,7 @@ Nothing is written into `<checkout>` except the two folders the set-up creates (
 
 | What | Windows | Linux |
 |---|---|---|
-| Client settings (interface style, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
+| Client settings (appearance, rendering, diagnostics limits, the list of recent files) | `%APPDATA%\Godot\app_userdata\COYPU Builder\settings.cfg` | `~/.local/share/godot/app_userdata/COYPU Builder/settings.cfg` |
 | The list of recent projects for other programs, such as COYPU Launcher | `%LOCALAPPDATA%\COYPU Builder\recent-projects.json` | `$XDG_DATA_HOME/coypu-builder/recent-projects.json`, by default `~/.local/share/coypu-builder/recent-projects.json` |
 | Backend configuration (optional, read only; lists allowed reader plug-ins) | `%APPDATA%\COYPU Builder\config.toml` | `$XDG_CONFIG_HOME/coypu-builder/config.toml`, by default `~/.config/coypu-builder/config.toml` |
 | Record of the running backend (port, process, session token) | `%LOCALAPPDATA%\COYPU Builder\runtime\backend-<pid>.json` | `$XDG_RUNTIME_DIR/coypu-builder/backend-<pid>.json`, else `~/.cache/coypu-builder/runtime/` |

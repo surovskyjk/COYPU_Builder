@@ -315,6 +315,8 @@ func test_outside_edit_mode_the_panel_has_no_handles_and_only_read_only_bands() 
 	await get_tree().create_timer(0.15).timeout
 	assert_bool(panel.is_editing()).is_false()
 	assert_bool(panel.editor().visible).is_false()
+	assert_float(panel.strip_height()).append_failure_message("no band under the profile until one is chosen (T-359)").is_equal(0.0)
+	panel.strip().set_band_visible(&"cant", true)
 	assert_float(panel.strip_height()).is_greater(0.0)
 	var plot_before := panel.plot_rect()
 	await panel.enter_design("design-1")
@@ -375,8 +377,8 @@ func test_the_ghost_is_mapped_over_the_window_with_one_point_either_side() -> vo
 func test_a_refusal_wider_than_the_plot_wraps_inside_the_plot() -> void:
 	var panel := _panel()
 	# 430 px tall: the band strip scrolls in what the plot leaves (T-199 item 14), so the plot keeps its minimum height.
-	panel.custom_minimum_size = Vector2(560.0, 430.0)
-	panel.size = Vector2(560.0, 430.0)
+	panel.custom_minimum_size = Vector2(500.0, 430.0)
+	panel.size = Vector2(500.0, 430.0)
 	await panel.enter_design("design-1")
 	panel.show_profile(_profile(), "design-1")
 	await _frames(2)
@@ -431,8 +433,8 @@ func test_the_readout_shows_the_preview_s_grades_and_curve_and_the_drag_s_height
 ## T-199 item 14: the band strip scrolls in what the plot leaves, so a short panel keeps the plot at its minimum height.
 func test_the_plot_keeps_its_minimum_height_in_a_short_panel() -> void:
 	var panel := _panel()
-	panel.custom_minimum_size = Vector2(560.0, 430.0)
-	panel.size = Vector2(560.0, 430.0)
+	panel.custom_minimum_size = Vector2(500.0, 430.0)
+	panel.size = Vector2(500.0, 430.0)
 	await panel.enter_design("design-1")
 	await _frames(2)
 	assert_float(panel.plot_rect().size.y).is_greater_equal(ProfilePanel.PLOT_MIN_H_PX - 0.5)

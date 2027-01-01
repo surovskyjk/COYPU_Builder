@@ -7,6 +7,8 @@ extends Node3D
 ## terrain, without a depth test, while the Cables layer is on or the view is in X-ray ([method underground_shown]). The trenches are a
 ## translucent band, and a cable has its system's colour, with a one-pixel line through its middle that stays visible from far away.
 ##
+## Inside the train they are left out, since they would lie over the desk and the walls ([method set_inside_train]).
+##
 ## Every group of one kind and system shares a material, and a group fades out past [constant FAR_M] (the lines past [constant LINE_FAR_M]),
 ## both by the drawing distance ([method DrawDistance.limit], T-340).
 
@@ -25,6 +27,8 @@ var _request := Callable()
 var _above := Node3D.new()
 var _below := Node3D.new()
 var _materials := {}
+var _wanted := false
+var _inside_train := false
 var _generation := 0
 var _in_flight := 0
 var _groups: Array = []
@@ -144,7 +148,26 @@ func follow_draw_distance() -> void:
 
 ## Shows or hides what lies in the ground.
 func set_underground(shown: bool) -> void:
-	_below.visible = shown
+	_wanted = shown
+	_below.visible = _wanted and not _inside_train
+
+
+## Whether the view is taken inside the train: what is drawn without a depth test is left out there, and is as it was after it.
+func set_inside_train(inside: bool) -> void:
+	_inside_train = inside
+	_below.visible = _wanted and not _inside_train
+
+
+## The box of what is drawn of the route `route_id`, in render space, or an empty one.
+func bounds_of(route_id: String) -> AABB:
+	var box := AABB()
+	for parent: Node3D in [_above, _below]:
+		for instance: MeshInstance3D in parent.get_children():
+			if instance.get_meta(&"route_id", "") != route_id:
+				continue
+			var part := instance.global_transform * instance.mesh.get_aabb()
+			box = box.merge(part) if box.has_surface() else part
+	return box
 
 
 func underground_shown() -> bool:

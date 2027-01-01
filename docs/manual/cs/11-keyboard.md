@@ -10,12 +10,12 @@ má **fokus**. Výchozí je pohled.
 | **Pohled** | `Esc`, nebo kliknutí do 3D pohledu | Přehrávání, klávesy kamer a klávesy pohledu |
 | **Vrstvy** | `F6` | Strom vrstev a posuvníky neprůhlednosti |
 | **Inspektor** | `F6` | Pole a tlačítka vybraného objektu |
-| **Časová osa** | `F6` | Karta **Časová osa**: tlačítka přehrávání, lišta jízdy, rychlost a výběr jízdy |
+| **Jízda** | `F6` | Karty pod pohledem a na kartě **Jízda** tlačítka přehrávání, rychlost, tlačítko s volbou vlaku a pás trati |
 | **Mapa** | `F6` | Tlačítka mapy a údajů, dokud je vidět mapa nebo její tlačítko |
 | **Začátek** | `F6` | Tlačítka [úvodní karty](02-quick-start.md#úvodní-karta), dokud není otevřen projekt |
 
 `F6` přesune fokus do další oblasti a `Shift+F6` do předchozí; za poslední oblastí následuje zase první. Oblast
-s fokusem má tenký obrys, a když klávesy přijímá pohled, ukazuje stavový řádek **Zobrazení**.
+s fokusem má tenký obrys, i pohled, když přijímá klávesy.
 
 `Tab` přechází mezi ovládacími prvky oblasti, která má fokus, a za posledním pokračuje zase prvním; oblast nikdy
 neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kliknutí do 3D pohledu.
@@ -29,10 +29,10 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | Mezerník | Spustí jízdu, nebo ji pozastaví |
 | Šipka vlevo, šipka vpravo | Posune jízdu zpět nebo vpřed o 1 s |
 | `Shift+šipka vlevo`, `Shift+šipka vpravo` | Přeskočí zpět nebo vpřed o 10 s |
-| `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
+| `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na příští zastávku |
 | `Home`, `End` | Přejde na začátek nebo na konec jízdy |
 | `[`, `]` | Zpomalí nebo zrychlí přehrávání |
-| `1`, `2`, `3`, `4` | Kamera **Orbit**, **U trati**, **Kabina**, **Čelo** |
+| `1`, `2`, `3`, `4` | Kamera **Volně**, **Od trati**, **Z kabiny**, **Čelo** |
 | `F` | Kamera sleduje vlak; v kabině a před vlakem vrátí pohled dopředu |
 | `V` | Přepíná režim zobrazení (**Realistický**, **Drátový model**, **Rentgen**, **Diagnostika**, **Kontroly**) |
 | `B` | Zobrazí nebo skryje hranice zdrojů |
@@ -49,6 +49,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | Šipka nahoru, šipka dolů | Vybere řádek; vybraný prvek ukáže Inspektor |
 | `Enter`, dvojklik | U řádku trasy přeletí kamera na její začátek; u ostatních řádků se nic nestane |
 | Mezerník | Přepne ikonu oka: zobrazí nebo skryje vrstvu, terén nebo snímky na řádku |
+| `Shift+Enter` | U řádku s výstražnou značkou otevře seznam nálezů tohoto objektu |
 | Šipka vlevo | Sbalí otevřenou skupinu; u řádku pod skupinou vybere tuto skupinu |
 | Šipka vpravo | Rozbalí sbalenou skupinu |
 | `Delete` | Odstraní vybraný zdroj, až po potvrzení |
@@ -62,19 +63,21 @@ Sbalená skupina zůstane sbalená, i když se strom znovu sestaví. Klávesy, k
 úpravu a vrátí fokus do pohledu. `F6` opustí textové pole a zahodí, co jste do něj napsali; chcete-li změnu
 zachovat, stiskněte nejdřív `Enter`.
 
-**Časová osa.** `Tab` přechází mezi tlačítky přehrávání, lištou jízdy, ovládáním rychlosti a výběrem jízdy. Na
-liště jízdy posunete šipkou vlevo a vpravo jízdu o 1 s. Přepínač smyčky je jedno z tlačítek přehrávání. Ve
+**Jízda.** `Tab` přechází mezi tlačítky přehrávání, seznamem rychlostí, tlačítkem **Vlak, opakování a přejezdy** a pásem trati. Na
+pásu posunete šipkou vlevo a vpravo jízdu o 1 s. `Enter` na tlačítku otevře volbu vlaku, filtr a opakování; `Tab` mezi nimi
+přechází a `Esc` je zavře. Ve
 výběru jízdy otevřete klávesou `Enter` seznam, šipkami nahoru a dolů zvolíte jízdu a klávesou `Enter` volbu
 potvrdíte. Tabulky na kartě **Jízdní řád** mají
 [vlastní klávesy](39-timetables.md#zápis-do-tabulky) jako tabulkový procesor.
 
 ## Zkratky pro soubory, vrácení změn a nastavení
 
-Fungují v každé oblasti, pokud nemá fokus textové pole a není otevřený dialog ani nabídka.
+Fungují v každé oblasti, pokud nemá fokus textové pole a není otevřený dialog ani nabídka. `Ctrl+K` funguje i z textového pole.
 
 | Klávesa | Co dělá |
 |---|---|
 | `F1` | [Příručka](02-quick-start.md#úvodní-karta), z kteréhokoli okna |
+| `Ctrl+K` | [Pole příkazů](04-viewport-and-navigation.md#pole-příkazů): najde příkazy, objekty, zastavení a staničení |
 | `Ctrl+N` | Nový projekt |
 | `Ctrl+O` | Otevřít projekt |
 | `Ctrl+S` | Uložit projekt |
@@ -110,7 +113,7 @@ klávesy.
 
 ## Dobré vědět
 
-- Po kliknutí na tlačítko přehrávání nebo na lištu jízdy zůstane fokus v pohledu, takže šipky a mezerník dál
+- Po kliknutí na tlačítko přehrávání nebo na pás trati zůstane fokus v pohledu, takže šipky a mezerník dál
   ovládají jízdu.
 - Kliknutím na řádek nebo oko v panelu **Vrstvy**, nebo na ovládací prvek v **Inspektoru**, přesunete fokus do
   dané oblasti. Kliknutím do 3D pohledu nebo klávesou `Esc` ho vrátíte do pohledu.

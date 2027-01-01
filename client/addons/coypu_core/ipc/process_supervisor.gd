@@ -421,7 +421,7 @@ func _with_output_tail(reason: String) -> String:
 	tail = tail.strip_edges(false, true)
 	if tail.is_empty():
 		return reason
-	return tr("%s; the backend's last output:\n%s") % [reason, tail]
+	return tr("%s; the calculation service's last output:\n%s") % [reason, tail]
 
 
 func _log_pid() -> int:

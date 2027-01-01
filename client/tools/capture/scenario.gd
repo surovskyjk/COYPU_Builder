@@ -62,23 +62,23 @@ const LUMA_STD_MIN := 0.005
 const LUMA_MEAN_MIN := 0.05
 const LUMA_MEAN_MAX := 0.95
 
-const LOCALES: Array[String] = ["pseudo", "cs"]
+const LOCALES: Array[String] = ["pseudo", "cs", "de"]
 ## The `project` of a scenario that starts the application with none open (T-306); `tools/capture.ps1` then passes no project.
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation", "states"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
-const TUTORIAL_PANELS: Array[String] = ["checks", "quantities", "estimate"]
+const TUTORIAL_PANELS: Array[String] = ["checks", "findings", "quantities", "estimate"]
 ## The keys of a `round_trip` block (T-145 B).
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "first_look", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
-	"ui", "preset", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
+	"ui", "preset", "colours", "look_menu", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
-	"select_alignment", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
-	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
+	"select_alignment", "select_row", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
+	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "command_text", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
 	"mast_present", "pick_context", "wait_settled",
 	# T-245: the context-shadow check.
 	"context_shadow",
@@ -234,6 +234,8 @@ var headset_helper: Dictionary = {}
 var references: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
+## T-354: the pictures of the states empty, out of date and failed (see [method _read_states]); empty when the file has none.
+var states: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
 var quantities: Dictionary = {}
 ## T-227: the IFC export's pictures (see [method _read_ifc_export]); empty when the file has none.
@@ -469,6 +471,10 @@ func has_output() -> bool:
 
 func has_review_topics() -> bool:
 	return not review_topics.is_empty()
+
+
+func has_states() -> bool:
+	return not states.is_empty()
 
 
 func has_quantities() -> bool:
@@ -846,6 +852,13 @@ func _read(root: Dictionary) -> void:
 		else:
 			_errors.append("review_topics must be an object")
 
+	# T-354
+	if root.has("states"):
+		if root["states"] is Dictionary:
+			_read_states(root["states"] as Dictionary)
+		else:
+			_errors.append("states must be an object")
+
 	# T-214 A
 	if root.has("quantities"):
 		if root["quantities"] is Dictionary:
@@ -1028,6 +1041,17 @@ func _read_shots(raw_shots: Array) -> void:
 			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
+		if raw.has("look_menu"):  # T-362: the menu Appearance open
+			shot["look_menu"] = raw["look_menu"] == true
+		if raw.has("colours"):  # T-362: "theme/accent/chart colours", as "dark/teal/mono"
+			var named := String(raw["colours"]).split("/")
+			if named.size() == 3 and UserSettings.themes().has(StringName(named[0])) and CoypuLook.ACCENTS.has(StringName(named[1])) \
+					and CoypuLook.PALETTES.has(StringName(named[2])):
+				shot["colours"] = named
+			else:
+				_errors.append("%s: colours must be \"theme/accent/chart colours\", got %s" % [label, JSON.stringify(raw["colours"])])
+		if raw.has("command_text"):  # T-352: the command field open with this text
+			shot["command_text"] = String(raw["command_text"])
 		if raw.has("compute_dialog"):
 			_read_compute_dialog(label, raw, shot)
 		if raw.has("import_dialog"):
@@ -1210,8 +1234,8 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 		else:
 			_errors.append("%s: focus must be one of %s, got %s" % [label, ", ".join(FOCUS_REGIONS), JSON.stringify(raw["focus"])])
 	if target.get("ui", DEFAULT_UI) == "hidden":
-		for key in ["preset", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
-				"inspector_details", "pick_context"]:
+		for key in ["preset", "colours", "look_menu", "panel_opacity", "dialog", "bottom_tab", "focus", "pointer", "select_source", "hidden_sources", "select_alignment",
+				"select_row", "inspector_details", "pick_context"]:
 			if raw.has(key):
 				_errors.append("%s: %s needs \"ui\": \"visible\"" % [label, key])
 
@@ -1225,7 +1249,13 @@ func _read_ui(label: String, raw: Dictionary, target: Dictionary, allow_dialog: 
 ## `inspector_details: true` opens the Details of the shown subject before the shot and waits for a source's detail reply.
 ## T-226: `pick_context` names a context kind; once the context has settled, the driver picks the object of that kind nearest the
 ## view's centre, as a click on it does, so the Inspector shows its card.
+## T-350: `select_row` names a row of the Layers panel's structures, which the driver selects.
 func _read_source_keys(label: String, raw: Dictionary, target: Dictionary) -> void:
+	if raw.has("select_row"):
+		if raw["select_row"] is String and not String(raw["select_row"]).is_empty():
+			target["select_row"] = raw["select_row"]
+		else:
+			_errors.append("%s: select_row must be a row's name" % label)
 	if raw.has("select_alignment"):
 		var value: Variant = raw["select_alignment"]
 		if value is String:
@@ -1476,7 +1506,7 @@ func _read_camera(label: String, raw: Dictionary) -> String:
 
 ## T-174 round 2: the tabs a shot can show on the ribbon (ribbon.gd: Home, Construct and, since T-170 B2, Animate; T-193 Model;
 ## integration 7 Review; T-188 Junctions).
-const RIBBON_TABS: Array[String] = ["home", "construct", "review", "junctions", "model", "equip", "animate", "drawings"]
+const RIBBON_TABS: Array[String] = ["home", "construct", "model", "review", "animate", "drawings"]
 ## The tabs of the Output panel a shot's `output_tab` may name, in the panel's order (T-254).
 const OUTPUT_TABS: Array[String] = ["pictures", "video", "offline"]
 ## T-170 B2: the keys of a shot's `runs` block, and the values of its `compute` step.
@@ -2004,7 +2034,7 @@ func _read_level_crossing(raw: Dictionary) -> void:
 
 
 ## T-188: the junction pictures, in each preset, on a design derived from the first import with a parallel track `spacing_m` to its
-## left: the Junctions tab, the turnout tool's ghost and card at `station_m`, the placed turnout selected with its Inspector section,
+## left: the Track and junctions tab, the turnout tool's ghost and card at `station_m`, the placed turnout selected with its Inspector section,
 ## the crossover tool's ghost to the parallel track, the plan view's symbols and labels, and a turnout at `flag_station_m` flagged by
 ## lengthening the transition into PI `flag_pi`'s curve to `flag_transition_m` (its marker, the Layers warning, the Inspector's reason
 ## and the topology dialog). Every change is undone after the preset's pictures.
@@ -2124,9 +2154,9 @@ func _read_library_docks(raw: Dictionary) -> void:
 
 
 ## T-295: `run_plans` takes a run each way on the two designs `tracks`, which stop at a platform between the stations `stop_from` and
-## `stop_to`, and pictures the plan made of them from `view_distance_m` at `pitch` and `yaw` (radians).
+## `stop_to`, and pictures the plan made of them from `view_distance_m` at `pitch` and `yaw` (radians), in the look `preset`.
 func _read_run_plans(raw: Dictionary) -> void:
-	var block := {"tracks": [], "stop_from": 0.0, "stop_to": 0.0, "view_distance_m": 60.0, "pitch": 0.4, "yaw": 0.0}
+	var block := {"tracks": [], "stop_from": 0.0, "stop_to": 0.0, "view_distance_m": 60.0, "pitch": 0.4, "yaw": 0.0, "preset": "engineering"}
 	var keys: Array[String] = []
 	keys.assign(block.keys())
 	_reject_unknown_keys("run_plans", raw, keys)
@@ -2135,6 +2165,7 @@ func _read_run_plans(raw: Dictionary) -> void:
 			var value: Variant = _number("run_plans: %s" % key, raw[key])
 			if value != null:
 				block[key] = value
+	block["preset"] = raw.get("preset", block["preset"])
 	if raw.get("tracks") is Array and (raw["tracks"] as Array).size() == 2:
 		block["tracks"] = raw["tracks"]
 	else:
@@ -2155,9 +2186,9 @@ func _read_section_tables(raw: Dictionary) -> void:
 	section_tables = raw
 
 
-## T-311: `timetable` names a made-up timetable, its line, the note of one trip and the line's stops.
+## T-311: `timetable` names a made-up timetable, its line, the note of one trip, the line's stops and the look (`preset`, optional).
 func _read_timetable(raw: Dictionary) -> void:
-	var keys: Array[String] = ["name", "line", "note", "stops"]
+	var keys: Array[String] = ["name", "line", "note", "stops", "preset"]
 	_reject_unknown_keys("timetable", raw, keys)
 	for key: String in ["name", "line", "note"]:
 		if not raw.get(key) is String:
@@ -2338,6 +2369,21 @@ func _read_review_topics(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	review_topics = block
+
+
+## T-354: `states` pictures, in each preset, the panels of the project as it opens, which have nothing yet; the quantities, the list of issues
+## and the check report after an edit that made them old; and a failed save.
+func _read_states(raw: Dictionary) -> void:
+	_reject_unknown_keys("states", raw, ["presets"] as Array[String])
+	var presets: Array[String] = []
+	for preset: Variant in raw.get("presets", PRESETS) if raw.get("presets", PRESETS) is Array else []:
+		if preset is String and PRESETS.has(preset):
+			presets.append(preset)
+		else:
+			_errors.append("states: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+	if presets.is_empty():
+		_errors.append("states: presets must be a non-empty array")
+	states = {"presets": presets}
 
 
 ## T-214 A: `quantities` places `mast_count` catenary masts `spacing_m` apart from `mast_offset_m` past the start of the design derived

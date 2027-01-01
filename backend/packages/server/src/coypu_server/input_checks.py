@@ -7,7 +7,6 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Final
 from xml.etree.ElementTree import ParseError
 
 from coypu_io_landxml.reader import LandXmlAlignment
@@ -16,9 +15,6 @@ from coypu_kernel.messages import MessageError, keyed
 from coypu_protocol.messages import ErrorCode
 from coypu_server.errors import ProtocolError
 from coypu_server.message_keys import MESSAGES, refusal
-
-READ_ONLY_FILE_WHY: Final = "its file is read-only"
-"""The phrase a refusal of changes gives for a project whose file is marked read-only."""
 
 
 def crs_text(crs: ProjectCRS) -> str:

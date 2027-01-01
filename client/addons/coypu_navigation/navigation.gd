@@ -79,6 +79,15 @@ func set_turning(on: bool) -> void:
 	_choose(&"turning", on)
 
 
+## Where the map stays open, a [enum NavigationCard.Pin].
+func pin() -> int:
+	return _settings.navigation(&"pin")
+
+
+func set_pin(place_of_map: int) -> void:
+	_choose(&"pin", place_of_map)
+
+
 func whose() -> LiveFigures.Whose:
 	return figures.whose
 

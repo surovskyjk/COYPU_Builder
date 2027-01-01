@@ -52,6 +52,14 @@ func _draw() -> void:
 				var y := middle.y + (row - 1) * r * 0.85
 				draw_circle(Vector2(middle.x - r * 0.95, y), wide * 0.8, ink, true, -1.0, true)
 				draw_line(Vector2(middle.x - r * 0.45, y), Vector2(middle.x + r * 1.1, y), ink, wide, true)
+		MapButton.MORE:
+			for column in 3:
+				draw_circle(middle + Vector2((column - 1) * r * 0.95, 0.0), wide * 0.85, ink, true, -1.0, true)
+		MapButton.PIN:
+			draw_polyline(PackedVector2Array([middle + Vector2(-r * 0.5, -r * 1.1), middle + Vector2(-r * 0.5, -r * 0.1), middle + Vector2(-r * 0.9, r * 0.4),
+				middle + Vector2(r * 0.9, r * 0.4), middle + Vector2(r * 0.5, -r * 0.1), middle + Vector2(r * 0.5, -r * 1.1)]), ink, wide, true)
+			draw_line(middle + Vector2(-r * 0.75, -r * 1.1), middle + Vector2(r * 0.75, -r * 1.1), ink, wide, true)
+			draw_line(middle + Vector2(0.0, r * 0.4), middle + Vector2(0.0, r * 1.25), ink, wide, true)
 		MapButton.MAP:
 			var half := Vector2(r * 1.25, r * 0.85)
 			var fold := r * 0.3

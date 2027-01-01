@@ -45,12 +45,13 @@ v Inspektoru.
 
 ## Pásy
 
-Pásy pod profilem sdílejí jeho staničení: dané staničení je v profilu i v každém pásu na stejném místě. Shora:
+Pásy sdílejí staničení profilu: dané staničení je v profilu i v každém pásu na stejném místě. Směrové poměry jsou
+nad profilem, ostatní pod ním, a v levém sloupci mají název a jednotku:
 
 | Pás | Ukazuje |
 |---|---|
 | Staničení | Popis každých 100 m s vyznačenými kilometry |
-| Směrové poměry | Diagram křivosti: přímé na ose, levé oblouky nad ní, pravé pod ní, s R a A |
+| Směrové poměry | Diagram křivosti nad profilem: přímé na čáře, pravé oblouky nad ní, levé pod ní, s R |
 | Sklony | Každý sklon v promile s jeho délkou a poloměr každého výškového oblouku |
 | Převýšení | Diagram převýšení, s převýšením v milimetrech tam, kde je stálé |
 | Výšky | Výšku návrhu u každé značky a výšku terénu pod ní, nebo pomlčku, kde terén chybí |
@@ -58,19 +59,20 @@ Pásy pod profilem sdílejí jeho staničení: dané staničení je v profilu i 
 | Stavební objekty | Každý most, tunel, propustek a zeď jako pruh přes svůj úsek, s druhem objektu (viz [Stavební objekty](19-structures.md)) |
 | Rychlosti | Dovolenou rychlost každého stupně návrhu převýšení a traťovou rychlost (viz [Pás Rychlosti v profilu](05-kinematic-playback.md#pás-rychlosti-v-profilu)) |
 
-Tlačítkem **Pásy** nad profilem každý pás zobrazíte nebo skryjete. Volba se zachová i pro příští spuštění. Kdyby
+Tlačítkem **Pásma ▾** v řádku karet každý pás zobrazíte nebo skryjete. Volba se zachová i pro příští spuštění.
+Dokud si nevyberete, jsou v režimu úprav vidět všechny pásy kromě staničení a jinak jen směrové poměry. Kdyby
 se popisy překrývaly, vynechají se nejdřív ty méně důležité: nejprve popisy po 100 m, pak po 500 m a nakonec
 kilometry. Přiblížením profilu uvidíte všechny. Písmo nikdy není menší než ostatní text aplikace.
 
 ## Půdorysný pohled
 
-Na kartě **Návrh** (Construct) pásu karet stiskněte **Půdorys**. Místo 3D pohledu se ukáže situace, tedy pohled
+Na kartě **Osa a výhybky** (Track and junctions) pásu karet stiskněte **Půdorys**. Místo 3D pohledu se ukáže situace, tedy pohled
 kolmo shora:
 
 - Sever je nahoře. Tlačítka **↺** a **↻** pod severkou otáčejí pohledem vždy o čtvrt otáčky a **N** vrátí sever
   nahoru. O jiný úhel pohled otočit nelze.
 - Půdorys posouváte tažením prostředním tlačítkem myši nebo tažením levým tlačítkem při stisknutém mezerníku. V
-  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na časové ose.
+  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na kartě **Jízda**.
 - Kolečko myši přibližuje a oddaluje kolem bodu pod ukazatelem.
 - Trať je nakreslena osou a obrysem pláně. Značky staničení jsou každých 100 m, při oddálení každých 500 m nebo
   každý kilometr, a staničení je popsáno každých 500 m nebo každý kilometr.
@@ -78,8 +80,8 @@ kolmo shora:
   V levém dolním rohu je měřítko a v pravém horním severka.
 
 V režimu úprav fungují úchyty PI z [kapitoly 12](12-editing-an-alignment.md) v půdorysu stejně jako ve 3D:
-tažení odešle tutéž úpravu. Do 3D se vrátíte volbou jiné kamery: **Orbit**, **U trati** nebo **Kabina** na
-kartě **Domů**. Výběr i kurzor staničení zůstanou zachovány.
+tažení odešle tutéž úpravu. Do 3D se vrátíte volbou jiné kamery: **Volně**, **Od trati** nebo **Z kabiny** nad
+pohledem. Výběr i kurzor staničení zůstanou zachovány.
 
 ## Sdílený kurzor
 

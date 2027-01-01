@@ -61,6 +61,9 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.play_requested.connect(func(plan_id: String) -> void: play(plan_id))
 	_panel.train_chosen.connect(func(index: int) -> void: _trains.follow(index))
 	_panel.scrubbed.connect(_on_scrubbed)
+	_panel.visibility_changed.connect(func() -> void:
+		if _clock != null:
+			_on_time(_clock.time()))
 	_shell.timeline_bar().plan_chosen.connect(func(plan_id: String) -> void: play(plan_id))
 	world.add_child(_WorldInput.new(self))
 	EventBus.project_changed.connect(refresh)
@@ -247,6 +250,7 @@ static func make_trains(entry: Dictionary, tables: Dictionary) -> Array[PlanTrai
 		train.colour = Color(String(service.get("colour", "#1f77b4")))
 		train.service = start[1]
 		train.repeat = start[2]
+		train.service_name = PlanText.service_name(service, start[1])
 		train.name = PlanText.train_name(service, start[1], start[2])
 		out.append(train)
 	return out

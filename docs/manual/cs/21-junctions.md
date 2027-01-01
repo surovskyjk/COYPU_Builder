@@ -11,25 +11,21 @@ Každé spojení patří do **rodiny**: ta určuje typ spojení, poloměr, úhel
 vymyšlené rodiny pro železnici a tramvaj se zaokrouhlenými hodnotami. Jsou to příklady, které nepocházejí z
 žádné normy ani předpisu; skutečné typy spojení načtete z vlastních souborů rodin.
 
-Vše najdete na kartě pásu karet **Výhybky** (Junctions):
+Vše najdete na kartě pásu karet **Osa a výhybky** (Track and junctions):
 
-| Skupina | Ovládací prvek | Co dělá |
+| Tlačítko | Co dělá | Vedle něj |
 |---|---|---|
-| **Rodina** | seznam rodin | Vybere rodinu, kterou nástroje umísťují |
-| | **Importovat rodinu…** | Načte soubor rodiny do projektu |
-| **Umístit** | **Výhybka** | Umístí výhybku nebo souměrnou výhybku |
-| | **Kolejová spojka** | Umístí kolejovou spojku mezi dvěma kolejemi |
-| | **Dvojitá kolejová spojka** | Umístí dvojitou (křižnou) kolejovou spojku mezi dvěma kolejemi |
-| | **Křížení** | Umístí křížení tam, kde se dvě koleje kříží |
-| | **Křižovatková** | Umístí jednoduchou nebo dvojitou křižovatkovou výhybku tam, kde se dvě koleje kříží |
-| **Síť** | **Zkontrolovat topologii** | Zkontroluje síť kolejí a spojení a vypíše závady |
+| **Výhybka** | Umístí výhybku nebo souměrnou výhybku | rodiny výhybek, **Importovat rodinu…** |
+| **Spojka** | Umístí kolejovou spojku mezi dvěma kolejemi | **Dvojitá kolejová spojka**, dvojitá (křižná) kolejová spojka mezi dvěma kolejemi, a rodiny obou |
+| **Křížení** | Umístí křížení tam, kde se dvě koleje kříží | **Křižovatková**, jednoduchá nebo dvojitá křižovatková výhybka tam, kde se dvě koleje kříží, a rodiny obou |
+| **Ověřit napojení** | Zkontroluje síť kolejí a spojení a vypíše závady | — |
 
-Použít lze jen nástroj, který odpovídá druhu vybrané rodiny: vyberete-li rodinu kolejové spojky, můžete použít nástroj
-**Kolejová spojka**.
+Nástroj lze použít, jakmile je v seznamu rodina jeho druhu. Vezme rodinu, kterou jste vybrali, a je-li jiného druhu, první rodinu
+svého druhu.
 
 ## Výběr rodiny
 
-Seznam rodin ukazuje rodiny druhu dopravy vybrané koleje, nebo všech druhů dopravy, když není vybraná žádná
+Nabídka vedle každého nástroje uvádí rodiny jeho druhu, a to druhu dopravy vybrané koleje, nebo všech druhů dopravy, když není vybraná žádná
 kolej. Rodiny jsou seskupené podle druhu (výhybky, souměrné výhybky, kolejové spojky, dvojité kolejové spojky,
 křížení, jednoduché a dvojité křižovatkové výhybky) a každý řádek uvádí název rodiny, její poloměr **R** a
 úhel křížení **1:n**. Nápověda k tomu přidá délky *a* a *b*, popis rodiny a údaj, zda byla importována do projektu.
@@ -85,7 +81,7 @@ Kliknutím spojení vyberete. Inspektor ukáže:
 
 | Řádek | Co dělá |
 |---|---|
-| **Rodina** | Název a druh rodiny |
+| **Rodina** | Druh a rozměr, například *Výhybka 1:9-300*. Vlastní rodina ukáže svůj název a druh |
 | **Staničení** | Staničení na hlavní koleji; zadejte hodnotu a stiskněte `Enter`, spojení se posune |
 | **Strana**, **Otočit stranu** | Na kterou stranu větev odbočuje, a tlačítko, které ji změní |
 | **Směr**, **Otočit směr** | Kterým směrem je spojení obrácené, a tlačítko, které ho otočí |
@@ -113,7 +109,7 @@ Vraťte úpravu zpět, nebo posuňte spojení tam, kde se vejde, a označení zm
 ## Půdorysný pohled
 
 V půdorysném pohledu ([kapitola 15](15-profile-and-plan-view.md)) má každé spojení značku, vidlici pro
-výhybku a X pro křížení, a popis s rodinou a staničením. Popisy, které by se překrývaly s jiným popisem, se
+výhybku a X pro křížení, a popis s druhem, rozměrem a staničením. Popisy, které by se překrývaly s jiným popisem, se
 vynechají.
 
 ## Kontrola topologie
@@ -124,13 +120,13 @@ Kliknutím na řádek vyberete spojení nebo kolej, kterou uvádí; kurzor stani
 
 ## Vrstvy
 
-Panel **Vrstvy** má skupinu **Kolejová spojení** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
+Panel **Vrstvy** má skupinu **Výhybky** s řádkem pro každé spojení. Ikona oka spojení skryje nebo
 zobrazí; řádek označeného spojení má výstražnou ikonu.
 
-## Styl rozhraní Sandbox
+## S panely přes 3D pohled
 
-Ve stylu **Sandbox** má pás karet jen jeden řádek. Místo záhlaví karet je na jeho levém konci tlačítko s názvem
-aktuální karty; klikněte na ně a vyberte jinou kartu. Styl **Technický** má řadu záhlaví karet.
+S panely přes 3D pohled má pás karet jen jeden řádek. Místo záhlaví karet je na jeho levém konci tlačítko s názvem
+aktuální karty; klikněte na ně a vyberte jinou kartu. S panely vedle 3D pohledu zůstává řada záhlaví karet.
 
 ## Klávesnice
 

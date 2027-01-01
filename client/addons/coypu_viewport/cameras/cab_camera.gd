@@ -27,6 +27,10 @@ const CAB_SIDE_SIGN := 1.0
 ## Godot's default cull mask: every one of the twenty visual layers, the orbit and wayside cameras' mask (T-161).
 const ALL_LAYERS := (1 << 20) - 1
 
+const _REST_DOWN := deg_to_rad(9.0)
+const _REST_DOWN_MOST := deg_to_rad(20.0)
+const _KEYS_CLEAR_PX := 12.0
+
 ## The cab never draws the lead car's own body (T-161, F66): the body is on [constant Car.BODY_LAYER] and this mask leaves that layer out.
 ## Built in `_init` with the rig, so the mask holds before any subject binds.
 func _init() -> void:
@@ -34,9 +38,23 @@ func _init() -> void:
 	camera().cull_mask = ALL_LAYERS & ~Car.BODY_LAYER
 
 
-## A little down, so that the desk is in view under the line.
+## A little down, so that the desk is in view under the line; more where a panel floats over the lower part of the view, so that the desk's keys stand
+## over it.
 func rest_pitch() -> float:
-	return deg_to_rad(-9.0)
+	var kit := CabKit.of(_trainset.car(0).spec()) if _has_train() else null
+	if kit == null or kit.layout == null or not is_inside_tree():
+		return -_REST_DOWN
+	var view := camera().get_viewport().get_visible_rect().size
+	var free := view.y
+	for panel in ViewClearance.panels(self):
+		if panel.position.y > view.y * 0.5 and panel.position.x < view.x * 0.5 and panel.end.x > view.x * 0.5:
+			free = minf(free, panel.position.y)
+	var down := 0.0  # of the row's near edge, under the level of the eye
+	for at: Transform3D in kit.fittings().keys.values():
+		var edge := at * Vector3(0, 0, CabModel.KEY_SIZE.z * 0.5) - kit.layout.eye
+		down = maxf(down, atan2(-edge.y, -edge.z))
+	var tall := tan(deg_to_rad(_widest if _widest > 0.0 else camera().fov) * 0.5)
+	return -clampf(down - atan((free - _KEYS_CLEAR_PX - view.y * 0.5) / (view.y * 0.5) * tall), _REST_DOWN, _REST_DOWN_MOST)
 
 
 func place_on(spec: Dictionary) -> Vector3:
@@ -47,7 +65,15 @@ func place_on(spec: Dictionary) -> Vector3:
 ## dictionary. The body's local axes match `CarMeshBuilder.body_mesh` exactly (width across X, height up
 ## Y, length along Z, front face at `-length_m/2`), so the offsets below land inside the car's own shell.
 static func eye_offset(spec: Dictionary) -> Vector3:
-	var layout := CabLayout.of(spec)
+	return _eye_in(CabLayout.of(spec), spec)
+
+
+## The same for a car, whose layout is found only once: the headset asks each frame.
+static func eye_on(car: Car) -> Vector3:
+	return _eye_in(car.cab_layout(), car.spec())
+
+
+static func _eye_in(layout: CabLayout, spec: Dictionary) -> Vector3:
 	if layout != null:
 		return layout.eye
 	var length_m := float(spec.get("length_m", 0.0))

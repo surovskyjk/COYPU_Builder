@@ -7,16 +7,16 @@ the objects it is about, the view it was written in with a picture of that view,
 Topics are exchanged with other BIM tools as BCF files, so a reviewer who works in another program can read them,
 answer them and send them back. Topics are not part of a variant: every variant shows the same topics.
 
-## The Topics group
+## The Topics menu
 
-The **Review** tab holds the **Topics** group after the **Checks** group:
+The **Review** tab holds the menu **Topics ▾**:
 
-| Button | What it does |
+| Command | What it does |
 |---|---|
 | **Add topic** | Takes the current view and opens a small dialog for a new topic. |
-| **Topics** | Opens or closes the review panel. The number on it is the count of open topics. |
+| **Topics** | Opens or closes the review panel. The number beside it is the count of open topics. |
 | **Import BCF…** | Reads a BCF file into the project. |
-| **Export BCF…** | Writes topics, and optionally the open check issues, to a BCF file. While an export runs the button shows its progress, and a press cancels it. |
+| **Export BCF…** | Writes topics, and optionally the open check issues, to a BCF file. While an export runs the command shows its progress, and a press cancels it. |
 
 ## Adding a topic
 
@@ -36,7 +36,7 @@ topic** sends the topic with its picture. One **Ctrl+Z** removes it again.
 
 ## The review panel
 
-**Topics** opens the panel under the **Inspector**; in the Sandbox style it floats left of the Inspector. Its top
+**Topics** opens the panel under the **Inspector**; with the panels over the 3D view it floats left of the Inspector. Its top
 part lists the topics, newest first. Each row has a dot in the colour of the status, the title, the number of
 comments, the type, the priority and the date of the last change. The lists above it show only one status or one
 label, and the field beside them finds a part of a title. Select rows and press **Delete** to delete topics; one

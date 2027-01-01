@@ -21,7 +21,7 @@ func _init(driver: CaptureDriver, main: Node, shell: UiShell) -> void:
 	_editor = main.run_plans()
 
 
-## Coroutine. Runs the block `{tracks, stop_from, stop_to, view_distance_m, pitch, yaw}`.
+## Coroutine. Runs the block `{tracks, stop_from, stop_to, view_distance_m, pitch, yaw, preset}`.
 func run(block: Dictionary) -> void:
 	# A project of designs counts as ready before its runs are read.
 	await _driver._wait_until(func() -> bool: return _main.playback() != null and _main.playback().is_bound(), 60.0)
@@ -35,7 +35,7 @@ func run(block: Dictionary) -> void:
 	if forward == null or reverse == null:
 		_driver._errors.append("run_plans: the tracks %s do not have a run each way" % [block["tracks"]])
 		return
-	_shell.apply_preset(&"engineering")
+	_shell.apply_preset(StringName(String(block["preset"])))
 	_shell.set_chrome_visible(true)
 	_shell.ribbon().set_active_tab(Ribbon.TAB_ANIMATE)
 	_shell.select_bottom_tab(RunPlansEditor.TAB)
@@ -79,10 +79,10 @@ func run(block: Dictionary) -> void:
 	_driver._record_check(CHECK, "run_plans_diagram", _editor.panel().view().line_count() == trains.size() and not _editor.panel().marks().is_empty(),
 		{"lines": _editor.panel().view().line_count(), "marks": _editor.panel().marks().size()})
 	await _driver._shot_png("run_plans_diagram", CHECK)
-	_editor.panel().turn_button().button_pressed = true
+	_editor.panel().set_turned(true)
 	await _driver._frames(10)
 	await _driver._shot_png("run_plans_turned", CHECK)
-	_editor.panel().turn_button().button_pressed = false
+	_editor.panel().set_turned(false)
 	await _measure(tracks[0], forward, block)
 
 

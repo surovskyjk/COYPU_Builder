@@ -274,15 +274,13 @@ func test_the_inspector_section_lists_a_designs_structures_and_asks_to_delete_on
 	assert_array(asked).contains_exactly(["s2"])
 
 
-func test_the_ribbon_has_the_structure_command_on_construct_in_its_own_group() -> void:
+func test_the_ribbon_has_the_structure_command_on_model() -> void:
 	var found := {}
 	for command: Dictionary in Ribbon.default_commands():
 		if command["id"] == Ribbon.CMD_PLACE_STRUCTURE:
 			found = command
-	assert_str(String(found.get("tab", ""))).is_equal(String(Ribbon.TAB_CONSTRUCT))
-	assert_str(String(found.get("group", ""))).is_equal(String(Ribbon.STRUCTURES_GROUP))
 	assert_bool(bool(found.get("check", false))).is_true()
-	assert_int(Ribbon.GROUP_ORDER.find(Ribbon.STRUCTURES_GROUP)).is_equal(Ribbon.GROUP_ORDER.find(Ribbon.VARIANT_GROUP) + 1)
+	assert_str(String(RibbonRows.tab_of(Ribbon.CMD_PLACE_STRUCTURE))).is_equal(String(Ribbon.TAB_MODEL))
 
 
 func test_a_row_a_structure_clears_keeps_its_ground_line_and_reads_no_cut_or_fill() -> void:

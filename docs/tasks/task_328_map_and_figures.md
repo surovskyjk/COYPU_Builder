@@ -55,15 +55,33 @@ all. After this task the user always knows where they are, which way they look a
   view shows. `FigureText` writes a figure in the user's language.
 - The permitted speed is `speeds.get`'s, for the cant design tier of the bound run and else I100, and never above `design.get`'s line speed. A track without computed speeds has a dash: its line speed alone would overstate what a sharp curve permits. The backend calls
   computed speeds stale after any change of the document, so the ones read are kept until the track itself changes, and stale ones are not taken.
+- The backend chooses the cant of the deficiency and says which in `run.get`'s `cant_source`: `track`, the track's own; `design`, for a track without
+  cant anywhere, the one designed for the run's tier (`cant_tier`) by a compute that is not stale, which the blob `cant` then holds; `none`, no cant.
+  The card shows the designed cant for both figures and marks them. A place without a train shows the track's own cant. After a compute `LiveFigures`
+  reads the bound run anew if it was without cant.
+- *The train* takes its figures of the track from the project's table, not from the one it was bound with. While that table is missing after an edit they are
+  dashes, and `LiveFigures` asks for it once if it does not come within a second. Speed, acceleration and stops are the run's; when the backend calls the run stale,
+  or its track has other curves, cant or gradients than when it was bound, the title says *(run out of date)*.
 - A run's column belongs to the track it was read with. When an edit changes the curvature or the cant, the figure is a dash until the run is bound again; `Session` drops the run tables of a changed track, so the run is then read anew.
+- At the end of a run the train stands at its last stop when that lies within 2 m.
+- **Chainage breaks are left out.** The figure is the absolute station, against ADR 0015 §5, as in every other readout of the client. The drawings take the breaks in
+  the backend (`displayed_station`). The client gets them only in `alignment.bands`, which samples the terrain and is read for the one track of the profile or the plan. What is
+  missing: the breaks beside each track's frame table, and one function for every chainage the client writes.
 - The map stands around the centre of the desktop's view, not around the eye, which can be kilometres away; the eye is drawn where it is, or at the map's edge.
 - Imagery is read from the terrain's own list. When the map would need more than 40 tiles, it shows the lines alone.
 - The desktop's card leaves the framing of a fly-to as it was: `UiShell.free_view_rect()` does not count it, `view_exclusions()` does. Where the view is low, the
   figures stand beside the map; where there is no room, a button stands in the corner and offers fewer figures.
 - While a tool takes the pointer in the 3D view (the radial menu's guard), the card folds to its button, so that it never lies over what one has to click.
+- In the cab on the desktop the card stands in the upper right corner when it ends over the desk (`CabRide.desk_top`) and leaves the middle half of the view's
+  width free; the map gets smaller for that, down to its least size. Else the small map of T-348 stands there, which opens over the view only while the
+  pointer or the keyboard is on it. It follows the user's looking round. Outside the cab the card is as the user keeps it.
+- The card of the tutorial (T-323) goes round the map's place, folded or not; where it has no other place the map folds. The tutorial's small button stands over the
+  card in the cab.
 - **N** is the map's key, and the card is a focus region (F6).
 - In VR a jump to a far place can come before its ground is loaded. The user stands at the height of the nearest track, and steps on the ground when it
-  comes, unless they have moved on (`XrMapJump`).
+  comes, unless they have jumped on (`XrMapJump`). Only the height changes then, so who has walked meanwhile stays there.
+- The credit of the imagery stands under the map in VR, on as many lines as it needs; the map gives way. Up to four lines fit under the map's buttons (about 120 characters).
+- The card and the panel's page put the figures into words when `LiveFigures` has made a new set, and the credit when the map's ground is drawn.
 - The panel's tabs have smaller text (1.0°) and share the row by the length of their captions, to make room for the fifth.
 - Pictures: `client/tools/capture/scenarios/navigation_1280.json` and `navigation_vr_1280.json`, each with a Czech twin.
 

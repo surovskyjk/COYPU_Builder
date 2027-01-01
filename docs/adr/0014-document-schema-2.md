@@ -125,18 +125,23 @@ rename that compares first.
 - **What it is for.** Unsaved work of the app's session outlives every end the user did not choose: the VR software that
   ends the app, a crash, a lost connection. It is not an autosave: the user's file is never touched, and there is
   nothing to keep while the project is as it was saved.
-- **How it is known.** While a project is open, its store holds `session.json`: the name, the path, the file's size and
-  time, and the history position that the file holds. Work is unsaved when the working copy's position is another one.
+- **How it is known.** While a project is open, its store holds `session.json`: the name, the path, the stamp of the
+  file (T-342: size, time, file id and SHA-256) and the history position that the file holds. The stamp is the one the
+  session keeps, never a new look at the file: a file that was replaced during the open is then another file for the
+  recovery too. Work is unsaved when the working copy's position is another one.
+  The session holds the note in memory too, and writes it again when the store has none. A change that reached the working
+  copy without a history entry, after a failed write, clears the position: the work is then unsaved whatever its history.
 - **When it is made.** When the app's session ends, or at the next start for the store of a backend that died. The
   working copy then moves to `<app data>/recovery/<id>/` as `project.coypub`, a complete project file, with
   `record.json` beside it. A process that dies in the middle of the move leaves the store as it was, or a copy that the
-  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, and the
-  next start tries again.
+  next start finishes. *Don't save* keeps nothing. A copy that cannot be made leaves the store where it is, the
+  answer of `project.close` says so, and the next start tries again.
 - **How it comes back.** The app offers the newest copy at its next start: open, delete or later. It opens as an unsaved
-  project at its own path. When the file has changed, is gone or is locked by then, it opens without a path, so a save
-  never replaces a newer file unasked. Its stamp (T-342) is of the file at that path, not of the copy. Its links still
-  start from the folder of its own file until it is saved. The copy goes once the project is open, since the open
-  project keeps it safe.
+  project at its own path. When the file has changed, is gone, is locked or does not answer within 2 s, it
+  opens without a path, so a save never replaces a newer file unasked. At its own path it takes over the stamp (T-342)
+  from the note without reading the file, so the next save still sees a replacement from before or during the recovery.
+  Its links still start from the folder of its own file until it is saved. The copy goes once the project is open, since
+  the open project keeps it safe.
 - **How long.** 30 days, and the 10 newest. Work that could not be moved stays in its store for 30 days too.
 - **What it costs.** Up to one more copy of the project on the disk while it is kept. A power loss can take the last
   commits, as §2 says.

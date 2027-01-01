@@ -17,6 +17,7 @@ func after_test() -> void:
 	if is_instance_valid(_shell):
 		_shell.close_dialogs()
 	_shell = null
+	IfcSection.clear_class_cache()  # shared by every section: the fake list has one class
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_window().size = Vector2i(64, 64)

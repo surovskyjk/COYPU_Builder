@@ -30,7 +30,7 @@ func run(block: Dictionary) -> void:
 	var made := await _made(block)
 	if made.is_empty():
 		return
-	_shell.apply_preset(&"engineering")
+	_shell.apply_preset(StringName(String(block.get("preset", "engineering"))))
 	_shell.set_chrome_visible(true)
 	_shell.ribbon().set_active_tab(Ribbon.TAB_ANIMATE)
 	_shell.select_bottom_tab(TimetableEditor.TAB)

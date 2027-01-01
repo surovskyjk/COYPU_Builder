@@ -117,3 +117,35 @@ of `coypu_cables`; the captures `drainage_1280` and `cables_1280`.
 ## Report back
 
 What was moved out of the cables and the proof that they are unchanged; the timing of criterion 7; what T-331 must know about levels.
+
+## As built
+
+What a review of the merged change found, and how it is now.
+
+1. **A recipe rebuilds the drainage.** `drainage.from_sections` and `drainage.insert_node` read a corridor, which no step of a recipe makes. Each
+   writes what it read into its own history step (`ditches`, `placed`; `commands.JOURNAL_KEY`) and takes it from there when the step runs again, so the
+   rebuilt rows are the same to the byte, also after a corridor built with other parameters and without ground. Seeded ids do not depend on it
+   (`id_scope.DERIVED_PARAMS`). A step written before this change has no `ditches`: its recipe still stops with `drainage.build_corridor`.
+2. **Lengths have a limit.** A free node needs `e` and `n`, and a link with a line of its own is at most 10 km long. A longer one in a file is laid out in
+   at most 10 000 steps and 500 arrows.
+3. **`drainage.list` without drainage** reads no corridor, structure or ground. The drawing tool asks for the ends of the ditches with `ditch_ends`.
+4. **`drainage.insert_node` takes the point of the click** (`e`, `n`) and places the node nearest to it; `at_m` still works. The client computes no
+   place. A press reads the link under it, also when no motion came before it. A press on a link commits at once, as contract 8 says.
+5. **A joined pipe that loses a corner says so**: `drainage.delete` answers `straightened`, and the status bar names the link.
+6. **A node put on a link** takes the kind of level both its neighbours have, else a level over the track.
+7. **The table** groups its rows by kind and part, so every column is whole in the 278 px that the dock leaves it in a window 1280 wide while a run is on the
+   timeline. The unit m stands over each list, and the lists show all their rows, so only the panel scrolls. The copied table has kind, part and units.
+8. **`drainage.above_ground`** leaves out the last 5 m only before a ditch that starts at the node, not one that ends there.
+
+9. **The map card folds and the right click opens no ring** while the Draw… tool runs, as with the other tools (`RadialMenuWiring.is_tool_in_progress`; also
+   the cable route, Add label, and a drawing's Make a design from a line and Move by points).
+10. **The numbers of the card and the Inspector** follow the language (`NumberField.in_language`, set by `CableForm.number`, so the cables' too). A comma and a
+    point can both be typed.
+11. **Inside the train nothing buried is drawn**, on the desktop and in VR, also for the cables (`BuriedWiring`, `set_inside_train`): it has no depth
+    test, so it lay over the desk and the walls. The layer keeps its state, and the view in front of the train keeps the pipes.
+12. **Go to on an issue** of the drainage selects and frames its node or link, on a track or off it; one of a cable selects the cable or its route. The
+    issue's second line begins with the element's name.
+13. **The app and the check report name the drainage's checks alike**, in both languages (`test_check_names.py`).
+14. **The table scrolls once** to the row chosen last when the choice changes several times in one frame.
+
+The IFC export did name the drainage it leaves out, as `ifc.unmapped`; a test holds it to that.

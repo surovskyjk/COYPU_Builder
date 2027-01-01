@@ -475,7 +475,7 @@ func _draw_emu() -> void:
 		[VehicleShape.PAINT, _shell.mask_color], [VehicleShape.PAINT, _light], [VehicleShape.ROOF, ROOF_GREY]])
 	_shell.door_color = _light
 	_ends(2.5, 2.7, [[0.0, 0.22], [0.12, 0.05], [0.2, 0.0], [0.30, 0.16], [0.6, 0.95], [0.72, 1.3], [1.0, 1.9]],
-		["M", "M", "AAAMMMMM", "MMMmmmmm", "gggmgggg", "LLmmmmmm", "r"], 0.28)
+		["M", "M", "AAAMMMMM", "MMMmmmmm", "ggmggggg", "LLmmmmmm", "r"], 0.28)
 	var doors: Array = []
 	for f: float in ([-0.17, 0.27] if _length > 17.0 else [0.0]):
 		doors.append([f * _length, 1.5, "door"])
@@ -559,7 +559,7 @@ func _draw_loco() -> void:
 	_shell.pane_radius = 0.07
 	_cabs = [true, true]
 	_ends(1.6, 4.2, [[0.0, 0.18], [0.16, 0.02], [0.3, 0.0], [0.42, 0.1], [0.72, 0.62], [0.84, 0.86], [1.0, 1.3]],
-		[".", "M", "AAAAAAAA", "MMMMMMMM", "gMmggggg", "MMMMmmmm", "r"], 0.2)
+		[".", "M", "AAAAAAAA", "MMMMMMMM", "MMmggggg", "MMMMmmmm", "r"], 0.2)
 	var fixed: Array = []
 	for side: float in [-1.0, 1.0]:
 		fixed.append([side * (_half - 2.25), 0.7, "door_high"])

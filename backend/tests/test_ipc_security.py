@@ -17,6 +17,7 @@ from websockets.sync.client import connect as sync_connect
 
 from backend_process import (
     DEADLINE_EXIT_CODE,
+    SERVE_WITHOUT_WARM_UP,
     finish_backend,
     read_stderr,
     redact,
@@ -399,9 +400,9 @@ def test_the_discovery_warning_carries_the_reason_and_never_none():
     assert "None" not in text
 
 
-def _spawn_backend_with_unusable_runtime(blocker: Path) -> subprocess.Popen:
+def _spawn_backend_with_unusable_runtime(blocker: Path, command: list[str] | None = None) -> subprocess.Popen:
     blocker.write_text("not a directory", encoding="utf-8")
-    return spawn_backend(blocker)
+    return spawn_backend(blocker, command)
 
 
 def test_serve_still_serves_when_the_discovery_record_cannot_be_written(tmp_path):
@@ -436,7 +437,7 @@ def test_a_backend_that_does_not_stop_in_time_has_its_stderr_in_the_failure(tmp_
     """The seam is a zero timeout: the backend is still running, so the helper takes the timeout path. Its
     failure message must carry the backend's stderr (the discovery warning, written before the startup line),
     and never the token."""
-    proc = _spawn_backend_with_unusable_runtime(tmp_path / "blocker")
+    proc = _spawn_backend_with_unusable_runtime(tmp_path / "blocker", SERVE_WITHOUT_WARM_UP)
     try:
         started = json.loads(proc.stdout.readline())
         with pytest.raises(AssertionError, match="discovery record skipped") as failure:
