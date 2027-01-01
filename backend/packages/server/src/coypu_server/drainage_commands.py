@@ -6,6 +6,10 @@ Nodes and links are design rows of the active variant (`drainage_rows`). A comma
 and the part texts it added to the project, so an undo restores them byte for byte. No height and no length is
 stored: `drainage_views` works them out.
 
+A corridor is a result that no step of a recipe makes (ADR 0028). So `drainage.from_sections` and
+`drainage.insert_node` write what they read of one into their own history step (`commands.JOURNAL_KEY`), and
+take it from there when the step runs again.
+
 Follow (ADR 0022 §6): a design edit remaps the stations of the nodes on the design through its span. A node
 whose design is deleted, or that no longer lies on it, is kept, and the checks report it.
 """
@@ -20,7 +24,16 @@ from typing import Any, Final
 import msgspec
 import numpy as np
 
-from coypu_design.drainage.levels import LaidLink, PlacedNode, Site, place_node
+from coypu_design.drainage.levels import (
+    MAX_LINK_M,
+    LaidLink,
+    PlacedNode,
+    Site,
+    away_from,
+    place_node,
+    place_nodes,
+    plan_length,
+)
 from coypu_design.drainage.network import (
     ABSOLUTE,
     ALONG,
@@ -61,7 +74,7 @@ from coypu_kernel.messages import MessageError
 from coypu_protocol import messages_drainage as wire
 from coypu_protocol.spec import ErrorCode
 from coypu_server import handlers, structure_scene
-from coypu_server.commands import CommandOutcome, SpanChange, command
+from coypu_server.commands import JOURNAL_KEY, CommandOutcome, SpanChange, command
 from coypu_server.drainage_scene import (
     PartEntry,
     corridor_reads,
@@ -83,6 +96,10 @@ MAX_POINTS: Final = 10_000
 MAX_NAME: Final = 200
 RANGE_EPS_M: Final = 1e-6
 SAME_PLACE_M: Final = 1e-3
+LEAST_INSERT_M: Final = 0.5
+"""How near an end of a link a click puts a node on it."""
+CORNER_M: Final = 0.05
+"""How far beside a joined link the node that went may have stood: farther away, the line lost a corner."""
 FAR_M: Final = 1e8
 PREFIX: Final[Mapping[str, str]] = {
     "manhole": "MH",
@@ -211,12 +228,15 @@ def checked_node(
     entry, parameters = _part(project, raw, () if raw.kind == JOINT else (raw.kind,))
     if entry is None and raw.kind != JOINT:
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.part_needed", kind=raw.kind)
-    place = {key: _finite(key, getattr(raw, key)) for key in ("s", "y", "e", "n")}
     on_design = bool(raw.alignment_id)
+    invert = _level(raw.invert, "invert", inverts, on_design)
     if on_design:
+        place = {key: _finite(key, getattr(raw, key)) for key in ("s", "y")}
         _on_design(project, raw.alignment_id, raw.s)
-    for unused in ("e", "n") if on_design else ("s", "y"):
-        place[unused] = 0.0
+    elif raw.e is None or raw.n is None:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.no_place", name=name)
+    else:
+        place = {"e": _finite("e", raw.e), "n": _finite("n", raw.n)}
     node = Node(
         name=name,
         kind=raw.kind,
@@ -224,7 +244,7 @@ def checked_node(
         parameters=parameters,
         alignment_id=raw.alignment_id,
         **place,
-        invert=_level(raw.invert, "invert", inverts, on_design),
+        invert=invert,
         top=_level(raw.top, "top", TOP_BASES, on_design),
         receives=_text(raw.receives) if raw.kind == OUTFALL else "",
     )
@@ -235,14 +255,30 @@ def _on_one_track(a: Node, b: Node) -> bool:
     return bool(a.alignment_id) and a.alignment_id == b.alignment_id
 
 
-def _joined(link: Link, a: Node, b: Node) -> Link:
+def _stood(project: ProjectState, a: Node, b: Node) -> tuple[PlacedNode, PlacedNode, Site]:
+    """Two nodes in their places, and the designs they stand on."""
+    held = {design: alignment_of(project, design) for design in {a.alignment_id, b.alignment_id} if design}
+    site = Site({design: alignment for design, alignment in held.items() if alignment is not None})
+    placed = place_nodes({"a": a, "b": b}, site)
+    return placed["a"], placed["b"], site
+
+
+def refuse_long(project: ProjectState, link: Link, a: Node, b: Node) -> None:
+    """A link longer than `MAX_LINK_M` is a slip of its places, and no view could draw it."""
+    length = plan_length(link, *_stood(project, a, b))
+    if length is not None and not length <= MAX_LINK_M:
+        raise refuse(
+            ErrorCode.BAD_PARAMS, "drainage.link_too_long", name=link.name, length=length, limit=MAX_LINK_M
+        )
+
+
+def _joined(project: ProjectState, link: Link, a: Node, b: Node) -> Link:
     """The link when its two nodes can hold it; refused otherwise."""
-    if link.kind != SECTION_DITCH and link.course != ALONG:
-        return link
-    if not _on_one_track(a, b):
+    if (link.kind == SECTION_DITCH or link.course == ALONG) and not _on_one_track(a, b):
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.not_on_one_track", name=link.name)
     if link.kind == SECTION_DITCH and abs(a.s - b.s) <= RANGE_EPS_M:
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.same_station", name=link.name)
+    refuse_long(project, link, a, b)
     return link
 
 
@@ -307,7 +343,7 @@ def checked_link(
         side=side,
         structure_id=_culvert_of(project, raw.structure_id) if raw.kind == CULVERT else "",
     )
-    return _joined(link, a, b), entry
+    return _joined(project, link, a, b), entry
 
 
 # --- rows -------------------------------------------------------------------------------------------------
@@ -415,7 +451,7 @@ def _set_node(session: Session, project: ProjectState, req: wire.DrainageSetNode
     nodes = _nodes(project) | {row.id: node}
     for link in _links(project).values():
         if row.id in (link.from_id, link.to_id) and link.from_id in nodes and link.to_id in nodes:
-            _joined(link, nodes[link.from_id], nodes[link.to_id])
+            _joined(project, link, nodes[link.from_id], nodes[link.to_id])
     keys = _embed(project, entry) | _put(project, row, node)
     return _id_result(project, row.id), frozenset(keys)
 
@@ -432,8 +468,24 @@ def _set_link(session: Session, project: ProjectState, req: wire.DrainageSetLink
 # --- insert a node -----------------------------------------------------------------------------------------
 
 
+def _level_between(laid: LaidLink, node: Node, height: float, bases: set[str], site: Site) -> Level:
+    """The level of a node on a link at `height`, of the kind both its neighbours have, so that one change
+    moves all three alike; over the track where they differ."""
+    if laid.link.kind == SECTION_DITCH:
+        return Level(DITCH_LEVEL)
+    if bases == {ABSOLUTE}:
+        return Level(ABSOLUTE, height)
+    if bases == {DITCH_LEVEL}:
+        bottom = place_node(replace(node, invert=Level(DITCH_LEVEL)), site).invert
+        if bottom is not None:
+            return Level(DITCH_LEVEL, height - bottom)
+    datum = place_node(node, site).datum
+    assert datum is not None  # the node stands on its design
+    return Level(TRACK, height - datum)
+
+
 def _node_on(
-    project: ProjectState, laid: LaidLink, ends: tuple[PlacedNode, PlacedNode], at_m: float
+    project: ProjectState, laid: LaidLink, ends: tuple[PlacedNode, PlacedNode], at_m: float, site: Site
 ) -> dict[str, Any]:
     """The place and the invert of a node on a laid link: on the design both its ends stand on where it lies
     beside it, else at the plan point. A link that follows the design has its stations, so its node stays
@@ -452,26 +504,45 @@ def _node_on(
         placed = place_node(node, Site({design: alignment}))
         follows = math.isfinite(station)
         if placed.place is not None and (follows or math.dist(placed.place, point[:2]) < SAME_PLACE_M):
-            place = {"alignment_id": design, "s": s, "y": y}
-            if laid.link.kind == SECTION_DITCH:
-                return place | {"invert": wire.DrainageLevelDTO(DITCH_LEVEL)}
-            assert placed.datum is not None
-            return place | {"invert": wire.DrainageLevelDTO(TRACK, float(point[2]) - placed.datum)}
+            bases = {a.invert.basis, b.invert.basis}
+            level = _level_between(laid, node, float(point[2]), bases, site)
+            invert = wire.DrainageLevelDTO(level.basis, level.value)
+            return {"alignment_id": design, "s": s, "y": y, "invert": invert}
     level = wire.DrainageLevelDTO(ABSOLUTE, float(point[2]))
     return {"alignment_id": "", "e": float(point[0]), "n": float(point[1]), "invert": level}
 
 
-def _split(laid: LaidLink, at_m: float) -> tuple[tuple[tuple[float, float], ...], ...]:
-    """The plan points of a link before and after a cut at `at_m`."""
-    line = laid.line[:, :2]
-    before, after = [], []
-    for point in laid.link.points:
-        at = float(laid.along[int(np.argmin(np.linalg.norm(line - np.array(point), axis=1)))])
-        (before if at < at_m - SAME_PLACE_M else after).append(point)
-    if after and at_m >= SAME_PLACE_M:
-        first = laid.at(at_m)[0][:2]
-        after = [point for point in after if math.dist(point, first) > SAME_PLACE_M]
-    return tuple(before), tuple(after)
+def _split(laid: LaidLink, start: tuple[float, float], at_m: float) -> tuple[int, int]:
+    """How many of a link's own points lie before and after a cut at `at_m`; one at the cut is the node."""
+    places = np.array([start, *laid.link.points])
+    at = np.cumsum(np.linalg.norm(np.diff(places, axis=0), axis=1))
+    return int(np.sum(at < at_m - SAME_PLACE_M)), int(np.sum(at > at_m + SAME_PLACE_M))
+
+
+def _placed(
+    project: ProjectState, link_id: str, link: Link, req: wire.DrainageInsertNodeParams
+) -> wire.DrainagePlacedDTO:
+    """Where a node goes on a link as it lies now: at the request's distance, or nearest to its point."""
+    network = narrowed(network_of(project, None), (), (link_id,))
+    laid = network.layout.links.get(link_id)
+    if laid is None or laid.length is None or laid.invert_from is None:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.cannot_split", name=link.name)
+    if req.at_m is not None:
+        at_m = _finite("at_m", req.at_m)
+    elif req.e is not None and req.n is not None:
+        end = min(LEAST_INSERT_M, 0.5 * laid.length)
+        at_m = laid.nearest(_finite("e", req.e), _finite("n", req.n))
+        at_m = min(max(at_m, end), laid.length - end)
+    else:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.where_on_link", name=link.name)
+    if not SAME_PLACE_M < at_m < laid.length - SAME_PLACE_M:
+        raise refuse(
+            ErrorCode.BAD_PARAMS, "drainage.off_the_link", name=link.name, at=at_m, length=laid.length
+        )
+    a, b = (network.layout.nodes[end] for end in (link.from_id, link.to_id))
+    place = _node_on(project, laid, (a, b), at_m, network.site)
+    before, after = _split(laid, a.place, at_m) if a.place is not None else (0, 0)
+    return wire.DrainagePlacedDTO(**place, points_before=before, points_after=after)
 
 
 @command("drainage.insert_node", wire.DrainageInsertNodeParams, lambda req: "Insert a drainage node")
@@ -480,33 +551,101 @@ def _insert_node(
 ) -> CommandOutcome:
     row = row_of(project, req.link_id, (LINK_KIND,))
     link = drainage_rows.link_of(row.data).link
-    network = narrowed(network_of(project, None), (), (row.id,))
-    laid = network.layout.links.get(row.id)
-    if link.kind == CULVERT or laid is None or laid.length is None or laid.invert_from is None:
+    if link.kind == CULVERT:
         raise refuse(ErrorCode.BAD_PARAMS, "drainage.cannot_split", name=link.name)
-    at_m = _finite("at_m", req.at_m)
-    if not SAME_PLACE_M < at_m < laid.length - SAME_PLACE_M:
-        raise refuse(
-            ErrorCode.BAD_PARAMS, "drainage.off_the_link", name=link.name, at=at_m, length=laid.length
-        )
-    placed = network.layout.nodes
-    place = _node_on(project, laid, (placed[link.from_id], placed[link.to_id]), at_m)
+    placed = _placed(project, row.id, link, req) if req.placed is None else req.placed
     names = Names(project)
+    place = {name: getattr(placed, name) for name in ("alignment_id", "s", "y", "e", "n", "invert")}
     raw = msgspec.structs.replace(req.node, **place)
     node, entry = checked_node(project, raw, names.of(raw.name, raw.kind) if raw.kind in PREFIX else "")
-    before, after = _split(laid, at_m)
+    count = len(link.points)
+    before = link.points[: max(0, min(placed.points_before, count))]
+    after = link.points[count - max(0, min(placed.points_after, count - len(before))) :]
     if not node.alignment_id:
         link = replace(link, course=STRAIGHT)
+    nodes = _nodes(project)
+    if link.from_id in nodes and link.to_id in nodes:
+        _joined(project, replace(link, points=before), nodes[link.from_id], node)
+        _joined(project, replace(link, points=after), node, nodes[link.to_id])
     keys = _embed(project, entry)
     node_key = _new_row(project, node)
     down = replace(link, name=names.of("", link.kind), from_id=node_key[1], points=after, drop_from_m=0.0)
     link_key = _new_row(project, down)
     keys |= _put(project, row, replace(link, to_id=node_key[1], points=before, drop_to_m=0.0))
     result = wire.DrainageInsertNodeResult(node_key[1], link_key[1], project.revision)
-    return msgspec.to_builtins(result), frozenset({*keys, node_key, link_key})
+    journal = {"placed": msgspec.to_builtins(placed)}
+    return msgspec.to_builtins(result) | {JOURNAL_KEY: journal}, frozenset({*keys, node_key, link_key})
 
 
 # --- the ditches of the sections ----------------------------------------------------------------------------
+
+
+def _held_ditches(
+    nodes: Mapping[str, Node], links: Mapping[str, Link], design: str, side: str
+) -> list[tuple[float, float]]:
+    """The station ranges of a design's ditch the network has on one side."""
+    return [
+        (nodes[link.from_id].s, nodes[link.to_id].s)
+        for link in links.values()
+        if link.kind == SECTION_DITCH
+        and link.side == side
+        and link.from_id in nodes
+        and link.to_id in nodes
+        and nodes[link.from_id].alignment_id == design
+    ]
+
+
+def _found_ditches(
+    project: ProjectState,
+    req: wire.DrainageFromSectionsParams,
+    track: str,
+    held: Mapping[str, list[tuple[float, float]]],
+) -> list[wire.DrainageFoundDitchDTO]:
+    """The stretches of ditch the design's corridor has and the network has not."""
+    if req.side not in ("", *SIDES):
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.bad_side", side=req.side)
+    limits = [None if v is None else _finite("s_from", v) for v in (req.s_from, req.s_to)]
+    read = corridor_reads(project).get(req.alignment_id)
+    if read is None:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.build_corridor", track=track)
+    out = []
+    seen = False
+    for side, line in zip(SIDES, read.ditches, strict=True):
+        if req.side not in ("", side):
+            continue
+        seen = seen or bool(line.runs())
+        for stretch in stretches(line, held[side], *limits):
+            upper, lower = line.at(stretch.upper), line.at(stretch.lower)
+            assert upper is not None and lower is not None  # `stretches` gives only stations with a ditch
+            out.append(wire.DrainageFoundDitchDTO(side, stretch.upper, upper[0], stretch.lower, lower[0]))
+    if not seen:
+        raise refuse(ErrorCode.BAD_PARAMS, "drainage.no_section_ditch", track=track)
+    return out
+
+
+def _given_ditches(
+    project: ProjectState,
+    req: wire.DrainageFromSectionsParams,
+    held: Mapping[str, list[tuple[float, float]]],
+) -> list[wire.DrainageFoundDitchDTO]:
+    """The stretches a history step names, each checked, less those the network has."""
+    out = []
+    taken = {side: list(ranges) for side, ranges in held.items()}
+    for ditch in req.ditches or ():
+        if ditch.side not in SIDES:
+            raise refuse(ErrorCode.BAD_PARAMS, "drainage.bad_side", side=ditch.side)
+        for name in ("s_from", "y_from", "s_to", "y_to"):
+            _finite(name, getattr(ditch, name))
+        for station in (ditch.s_from, ditch.s_to):
+            _on_design(project, req.alignment_id, station)
+        lo, hi = sorted((ditch.s_from, ditch.s_to))
+        if hi - lo <= RANGE_EPS_M:
+            raise refuse(ErrorCode.BAD_PARAMS, "drainage.same_station", name=PREFIX[SECTION_DITCH])
+        if any(min(pair) < hi and max(pair) > lo for pair in taken[ditch.side]):
+            continue
+        taken[ditch.side].append((lo, hi))
+        out.append(ditch)
+    return out
 
 
 @command(
@@ -517,68 +656,46 @@ def _insert_node(
 def _from_sections(
     session: Session, project: ProjectState, req: wire.DrainageFromSectionsParams
 ) -> CommandOutcome:
-    if req.side not in ("", *SIDES):
-        raise refuse(ErrorCode.BAD_PARAMS, "drainage.bad_side", side=req.side)
-    limits = [None if v is None else _finite("s_from", v) for v in (req.s_from, req.s_to)]
     entry = project.design_entry(req.alignment_id)
     if entry is None or entry.variant_id != project.active_variant_id():
         raise refuse(ErrorCode.NOT_FOUND, "drainage.no_track", id=req.alignment_id)
-    read = corridor_reads(project).get(req.alignment_id)
-    if read is None:
-        raise refuse(ErrorCode.BAD_PARAMS, "drainage.build_corridor", track=entry.design.name)
     nodes, links, names = _nodes(project), _links(project), Names(project)
+    held = {side: _held_ditches(nodes, links, req.alignment_id, side) for side in SIDES}
+    if req.ditches is None:
+        ditches = _found_ditches(project, req, entry.design.name, held)
+    else:
+        ditches = _given_ditches(project, req, held)
+    joints: dict[str, dict[float, str]] = {side: {} for side in SIDES}
+    for key, node in sorted(nodes.items()):
+        if node.alignment_id == req.alignment_id and node.invert.basis == DITCH_LEVEL:
+            joints[node.side][node.s] = key
     keys: set[RowKey] = set()
     ids: list[str] = []
-    seen = False
-    for side, line in zip(SIDES, read.ditches, strict=True):
-        if req.side not in ("", side):
-            continue
-        seen = seen or bool(line.runs())
-        held = [
-            (nodes[link.from_id].s, nodes[link.to_id].s)
-            for link in links.values()
-            if link.kind == SECTION_DITCH
-            and link.side == side
-            and link.from_id in nodes
-            and link.to_id in nodes
-            and nodes[link.from_id].alignment_id == req.alignment_id
-        ]
-        at = {
-            node.s: key
-            for key, node in sorted(nodes.items())
-            if node.alignment_id == req.alignment_id
-            and node.side == side
-            and node.invert.basis == DITCH_LEVEL
-        }
-        for stretch in stretches(line, held, *limits):
-            ends = []
-            for station in (stretch.upper, stretch.lower):
-                key = next((key for s, key in at.items() if abs(s - station) <= SAME_PLACE_M), None)
-                if key is None:
-                    found = line.at(station)
-                    assert found is not None  # `stretches` gives only stations with a ditch
-                    offset = found[0]
-                    node = Node(
-                        names.of("", JOINT),
-                        JOINT,
-                        alignment_id=req.alignment_id,
-                        s=station,
-                        y=offset,
-                        invert=Level(DITCH_LEVEL),
-                        top=Level(SURFACE),
-                    )
-                    row_key = _new_row(project, node)
-                    keys.add(row_key)
-                    key = at[station] = row_key[1]
-                    ids.append(key)
-                ends.append(key)
-            link = Link(names.of("", SECTION_DITCH), SECTION_DITCH, *ends, course=ALONG, side=side)
-            row_key = _new_row(project, link)
-            keys.add(row_key)
-            ids.append(row_key[1])
-    if not seen:
-        raise refuse(ErrorCode.BAD_PARAMS, "drainage.no_section_ditch", track=entry.design.name)
-    return _ids_result(project, ids), frozenset(keys)
+    for ditch in ditches:
+        at, ends = joints[ditch.side], []
+        for station, offset in ((ditch.s_from, ditch.y_from), (ditch.s_to, ditch.y_to)):
+            found = next((key for s, key in at.items() if abs(s - station) <= SAME_PLACE_M), None)
+            if found is None:
+                node = Node(
+                    names.of("", JOINT),
+                    JOINT,
+                    alignment_id=req.alignment_id,
+                    s=station,
+                    y=offset,
+                    invert=Level(DITCH_LEVEL),
+                    top=Level(SURFACE),
+                )
+                row_key = _new_row(project, node)
+                keys.add(row_key)
+                found = at[station] = row_key[1]
+                ids.append(found)
+            ends.append(found)
+        name = names.of("", SECTION_DITCH)
+        row_key = _new_row(project, Link(name, SECTION_DITCH, *ends, course=ALONG, side=ditch.side))
+        keys.add(row_key)
+        ids.append(row_key[1])
+    journal = {"ditches": [msgspec.to_builtins(ditch) for ditch in ditches]}
+    return _ids_result(project, ids) | {JOURNAL_KEY: journal}, frozenset(keys)
 
 
 # --- delete ------------------------------------------------------------------------------------------------
@@ -603,6 +720,7 @@ def _delete(session: Session, project: ProjectState, req: wire.DrainageDeletePar
     nodes, before = _nodes(project), _links(project)
     links = {key: link for key, link in before.items() if key not in ids}
     places: Mapping[str, PlacedNode] = network_of(project, None).layout.nodes if req.join else {}
+    passed: dict[str, list[tuple[float, float]]] = {}  # the places of the nodes that went, by joined link
     for node_id in (key for key in ids if key in nodes):
         into = [key for key, link in links.items() if link.to_id == node_id]
         out = [key for key, link in links.items() if link.from_id == node_id]
@@ -614,17 +732,25 @@ def _delete(session: Session, project: ProjectState, req: wire.DrainageDeletePar
             raise refuse(ErrorCode.BAD_PARAMS, "drainage.cannot_join", name=nodes[node_id].name)
         place = places[node_id].place
         links[into[0]] = _merged(nodes[node_id], place, links[into[0]], links.pop(out[0]))
+        went = [] if place is None else [place]
+        passed[into[0]] = passed.get(into[0], []) + passed.pop(out[0], []) + went
         ids.append(out[0])
     remaining = {key: node for key, node in nodes.items() if key not in ids}
     changed = {key: link for key, link in links.items() if link != before[key]}
-    for link in changed.values():
-        _joined(link, remaining[link.from_id], remaining[link.to_id])
+    straightened = []
+    for key, link in changed.items():
+        a, b = remaining[link.from_id], remaining[link.to_id]
+        _joined(project, link, a, b)
+        stood = _stood(project, a, b)
+        if any((away_from(link, *stood, place) or 0.0) > CORNER_M for place in passed[key]):
+            straightened.append(key)
     keys: set[RowKey] = set()
     for key, link in changed.items():
         keys |= _put(project, project.design[key], link)
     for row_id in ids:
         project.design.pop(row_id, None)
-    return _ids_result(project, ids), frozenset({*keys, *((ENTITY, row_id) for row_id in ids)})
+    result = wire.DrainageDeleteResult(tuple(ids), project.revision, tuple(straightened))
+    return msgspec.to_builtins(result), frozenset({*keys, *((ENTITY, row_id) for row_id in ids)})
 
 
 # --- follow -----------------------------------------------------------------------------------------------

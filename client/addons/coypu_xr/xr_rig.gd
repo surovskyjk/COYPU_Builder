@@ -659,6 +659,8 @@ func advance(delta: float) -> void:
 		Mode.TABLE:
 			_table_mode.update(self, _input)
 			_table_mode.level(self, delta)
+	if mode != Mode.TABLE:
+		_table_mode.prepare(self)
 	_comfort.update(self, _input, delta)
 	var trigger := &"trigger_click"
 	# While a jump is aimed only the arc shows: a ray to another place beside it would say two things.
@@ -956,7 +958,7 @@ func choice_texts() -> Dictionary:
 ## The mode whose drawing distance the panel's button changes (T-340): before a mode is chosen the walk's, which VR has then.
 func distance_mode() -> StringName:
 	match mode:
-		Mode.CAB:
+		Mode.CAB, Mode.FRONT:
 			return DrawDistance.CAB
 		Mode.TABLE:
 			return DrawDistance.TABLE

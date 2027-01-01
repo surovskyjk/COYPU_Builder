@@ -45,9 +45,9 @@
         "id": {"type": "string", "minLength": 1},
         "name": {"type": "string"},
         "file_name": {
-          "description": "The name of the file alone, never a path.",
+          "description": "The name of the file alone: no folder, no drive letter, no dot or space at its end.",
           "type": "string",
-          "pattern": "^[^/\\\\]*$"
+          "pattern": "^([^/\\\\:]*[^/\\\\:. ])?$"
         },
         "file_sha256": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/sha256"}]}
       }
@@ -57,11 +57,20 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["token", "state", "messages"],
+        "required": ["token", "outlet_id", "state", "messages"],
         "properties": {
-          "token": {"$ref": "#/$defs/sha256"},
+          "token": {"$ref": "#/$defs/token"},
+          "outlet_id": {"$ref": "#/$defs/uuid"},
           "state": {"enum": ["done", "failed"]},
           "messages": {"type": "array", "items": {"$ref": "#/$defs/message"}}
+        },
+        "if": {"properties": {"state": {"const": "failed"}}, "required": ["state"]},
+        "then": {
+          "properties": {
+            "messages": {
+              "contains": {"properties": {"level": {"const": "error"}}, "required": ["level"]}
+            }
+          }
         }
       }
     },
@@ -131,6 +140,11 @@
       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(@[1-9][0-9]*)?$"
     },
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "token": {
+      "description": "Opaque to a calculation: copy it.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(-[0-9a-f]{64}){3}$"
+    },
     "message": {
       "type": "object",
       "required": ["level", "ids", "text"],

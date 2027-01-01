@@ -1098,6 +1098,10 @@ msgstr "Id {id} označuje víc než jeden bod"
 msgid "drainage.level_needs_track"
 msgstr "Výška „{level}“ potřebuje bod na koleji"
 
+#. '{name}' would be {length:.0f} m long; a link has at most {limit:.0f} m
+msgid "drainage.link_too_long"
+msgstr "„{name}“ by měřil {length:.0f} m; úsek má nejvýš {limit:.0f} m"
+
 #. the water of '{name}' runs round in a circle: turn a link round or delete one
 msgid "drainage.loop"
 msgstr "Voda z „{name}“ teče v kruhu: otočte některý úsek, nebo ho smažte"
@@ -1125,6 +1129,10 @@ msgstr "V bodě není známa výška terénu, od které se hloubka měří. Umí
 #. the water of '{name}' has no way out: lead its system to an outfall or a soakaway
 msgid "drainage.no_outlet"
 msgstr "Voda z „{name}“ nemá kam odtéct: přiveďte její síť k vyústění nebo ke vsakovacímu objektu"
+
+#. '{name}' has no place: give a station of a track, or an easting and a northing
+msgid "drainage.no_place"
+msgstr "„{name}“ nemá místo: zadejte staničení koleje, nebo souřadnice E a N"
 
 #. a {kind} cannot run through points here: only a straight ditch or channel can
 msgid "drainage.no_points"
@@ -1217,6 +1225,10 @@ msgstr "Bod odvodnění s id {id} neexistuje"
 #. there is no drainage part '{ref}'
 msgid "drainage.unknown_part"
 msgstr "Díl odvodnění „{ref}“ neexistuje"
+
+#. say where on '{name}' the node goes: a point or a distance from its upper end
+msgid "drainage.where_on_link"
+msgstr "Uveďte, kam na „{name}“ bod patří: souřadnicemi, nebo vzdáleností od horního konce"
 
 #. a {kind} cannot take the part '{part}', which is a {form}
 msgid "drainage.wrong_part"
@@ -3602,6 +3614,38 @@ msgstr "Soubor „{name}“ se nepodařilo zkopírovat do pracovního úložišt
 msgid "open.parallel_outdated"
 msgstr "Souběžnou kolej „{name}“ odvodila starší verze programu: v obloucích ve sklonu se její výšky liší od výchozí koleje až o {mm:.0f} mm; otevřete ji k úpravám a stiskněte Odvodit znovu"
 
+#. The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name.
+msgid "open.read_only_file"
+msgstr "Soubor „{name}“ je označen jen pro čtení, proto je otevřen jen pro čtení. Chcete-li ho upravovat, uložte ho pod jiným názvem."
+
+#. This folder cannot be written, so '{name}' is open read-only.
+msgid "open.read_only_folder"
+msgstr "Do této složky nelze zapisovat, proto je „{name}“ otevřen jen pro čtení."
+
+#. '{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without reading only to edit it.
+msgid "open.read_only_for_reading"
+msgstr "„{name}“ byl otevřen jen pro čtení: nemá zámek, takže ho nelze měnit. Chcete-li ho upravovat, otevřete ho znovu běžným způsobem."
+
+#. '{name}' is open read-only: its lock is being written by another process. Changes are refused; reopen the file to edit it once that process has finished.
+msgid "open.read_only_lock_busy"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek právě zapisuje jiný program. Změny nelze provádět; až ten program skončí, otevřete soubor znovu."
+
+#. '{name}' is open read-only: pid {pid} on {host} (user {user}) since {since} holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek drží proces {pid} na počítači {host} (uživatel {user}) od {since}. Změny nelze provádět; až ho tento proces zavře, otevřete soubor znovu. Pokud už proces neběží, smažte ručně soubor zámku „{lock}“."
+
+#. '{name}' is open read-only: a process whose lock record is unreadable holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked_unknown"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek drží proces, jehož záznam nelze přečíst. Změny nelze provádět; až ho tento proces zavře, otevřete soubor znovu. Pokud už proces neběží, smažte ručně soubor zámku „{lock}“."
+
+#. '{name}': its lock was left by pid {pid} on {host} (user {user}) since {since}, which has stopped; the lock is taken over
+msgid "open.stale_lock"
+msgstr "„{name}“: zámek z {since} po sobě nechal proces {pid} na počítači {host} (uživatel {user}), který už neběží; zámek se přebírá"
+
+#. '{name}': its lock was left by a process whose lock record is unreadable, which has stopped; the lock is taken over
+msgid "open.stale_lock_unknown"
+msgstr "„{name}“: zámek po sobě nechal proces, jehož záznam nelze přečíst a který už neběží; zámek se přebírá"
+
 #. {count} box answer(s) of {kind} were read
 msgid "osm.answers_read"
 msgstr "{count|Přečtena|Přečteny|Přečteno} {count} {count|odpověď|odpovědi|odpovědí} druhu {kind:word}"
@@ -4198,6 +4242,30 @@ msgstr "Není co změnit: zadejte alespoň jeden údaj"
 msgid "project.number_range"
 msgstr "Číslo je mimo povolený rozsah"
 
+#. the file of '{name}' is marked read-only, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_file"
+msgstr "Soubor projektu „{name}“ je označen jen pro čtení, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. the folder of '{name}' cannot be written, so the project cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_folder"
+msgstr "Do složky projektu „{name}“ nelze zapisovat, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' was opened for reading, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_for_reading"
+msgstr "Projekt „{name}“ byl otevřen jen pro čtení, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. another program was opening '{name}' at the same time, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_lock_busy"
+msgstr "Projekt „{name}“ ve stejnou chvíli otevíral jiný program, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' is open for editing elsewhere (process {pid} on {host}, user {user}, since {since}), so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked"
+msgstr "Projekt „{name}“ je otevřen k úpravám jinde (proces {pid} na počítači {host}, uživatel {user}, od {since}), proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' is open for editing in another program, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked_unknown"
+msgstr "Projekt „{name}“ je otevřen k úpravám v jiném programu, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
 #. unknown alignment_id '{alignment_id}'
 msgid "project.unknown_alignment"
 msgstr "Trasa „{alignment_id}“ v projektu není"
@@ -4750,9 +4818,9 @@ msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho sou
 msgid "recovery.file_locked"
 msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale do jeho souboru teď nelze zapisovat: je jen pro čtení nebo otevřený jinde. Uložte ho pod jiným názvem."
 
-#. '{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.
+#. '{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.
 msgid "recovery.file_missing"
-msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor už není na svém místě. Uložte ho a zvolte, kam."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor nelze na původním místě najít. Uložte ho a zvolte, kam."
 
 #. The kept changes are no longer there.
 msgid "recovery.gone"
@@ -5669,6 +5737,10 @@ msgstr "„{path}“ je složka: zadejte název souboru"
 #. could not save '{name}': its lock is being written by another process
 msgid "save.lock_busy"
 msgstr "Soubor „{name}“ nelze uložit: jeho zámek právě zapisuje jiný program"
+
+#. the project lock of '{name}' keeps changing hands; try again
+msgid "save.lock_changes"
+msgstr "Zámek projektu „{name}“ se stále mění; zkuste to znovu"
 
 #. no such folder: {path}
 msgid "save.no_folder"

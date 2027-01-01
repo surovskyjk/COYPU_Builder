@@ -574,7 +574,7 @@ func _update_levels() -> void:
 ## Frees the tiles the view no longer reaches (T-340), a little later than it stops asking for them.
 func _free_beyond_reach(centre: Vector3) -> void:
 	for key: Vector3i in _tiles.keys():
-		if not _selected.has(key) and _listed.has(key) and distance_of(centre, _listed[key]) > DrawDistance.reach() * DrawDistance.KEEP:
+		if not _selected.has(key) and _listed.has(key) and distance_of(centre, _listed[key]) > DrawDistance.keep():
 			_free_tile(key)
 
 

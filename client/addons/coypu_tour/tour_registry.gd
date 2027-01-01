@@ -24,6 +24,7 @@ var _conditions := {}
 var _actions := {}
 var _settings := {}
 var _clear: Array[Callable] = []
+var _giving_way: Array[Callable] = []
 
 
 func _init(ribbon: Ribbon = null) -> void:
@@ -71,13 +72,23 @@ func put_back(settings: Dictionary) -> void:
 
 
 ## `finder` is `func() -> Array[Rect2]`: places in the window the card keeps clear of, though the step does not point at them.
-func add_clear(finder: Callable) -> void:
-	_clear.append(finder)
+## What gives `way` is itself put aside when the card has no other place.
+func add_clear(finder: Callable, way := false) -> void:
+	(_giving_way if way else _clear).append(finder)
 
 
 func clear_places() -> Array[Rect2]:
+	return _places_of(_clear)
+
+
+## The places the card keeps clear of only while it has another one.
+func places_giving_way() -> Array[Rect2]:
+	return _places_of(_giving_way)
+
+
+static func _places_of(finders: Array[Callable]) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for finder in _clear:
+	for finder in finders:
 		out.append_array(finder.call())
 	return out
 

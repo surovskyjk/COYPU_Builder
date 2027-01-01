@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "coypu/drainage_case/1: the user's values for a drainage calculation",
+  "description": "The shape of the YAML text in a request's case.text once it is parsed. README.md beside this file says what each member means. Unknown members are allowed and ignored.",
+  "type": "object",
+  "required": [
+    "schema", "name", "method", "settings", "rainfall", "runoff", "roughness", "entry_time_min",
+    "drain_inflow_l_s_m"
+  ],
+  "properties": {
+    "schema": {"const": "coypu/drainage_case/1"},
+    "name": {"$ref": "#/$defs/name"},
+    "title": {"type": "string"},
+    "method": {"type": "string", "minLength": 1},
+    "settings": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"type": ["number", "string"]}
+    },
+    "return_period_years": {"type": "number", "exclusiveMinimum": 0},
+    "rainfall": {
+      "description": "Empty where no rainfall has been entered.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["duration_min", "intensity_l_s_ha"],
+        "properties": {
+          "duration_min": {"type": "number", "exclusiveMinimum": 0},
+          "intensity_l_s_ha": {"type": "number", "minimum": 0}
+        }
+      }
+    },
+    "runoff": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "ballast", "formation", "slope", "paved", "roof", "grass", "woodland", "open_ground", "water"
+        ]
+      },
+      "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+    },
+    "roughness": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"type": "number", "exclusiveMinimum": 0}
+    },
+    "entry_time_min": {"type": "number", "minimum": 0},
+    "drain_inflow_l_s_m": {"type": "number", "minimum": 0},
+    "sources": {
+      "type": "object",
+      "propertyNames": {"minLength": 1},
+      "additionalProperties": {
+        "anyOf": [
+          {"type": "string", "minLength": 1},
+          {
+            "type": "object",
+            "properties": {
+              "ref": {"type": "string", "minLength": 1},
+              "typical": {"type": "boolean"},
+              "note": {"type": "string"}
+            },
+            "anyOf": [
+              {"required": ["ref"]},
+              {"required": ["typical"], "properties": {"typical": {"const": true}}}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z_][a-z0-9_]{0,63}$"}
+  }
+}

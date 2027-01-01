@@ -188,19 +188,34 @@ func test_a_user_who_moves_on_is_left_alone() -> void:
 	assert_bool(_rig().map_jump().is_waiting()).is_false()
 
 
-func test_in_the_cab_the_train_goes_there_and_off_its_track_one_walks() -> void:
-	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
-	assert_bool(_rig().nav_place().rides).is_true()
-	assert_bool(_rig().set_mode(XrRig.Mode.FRONT)).is_true()
-	assert_bool(_rig().nav_place().rides).is_true()
-	assert_bool(_rig().set_mode(XrRig.Mode.CAB)).is_true()
-	_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
-	assert_int(_rig().mode).is_equal(XrRig.Mode.CAB)
-	assert_float(_playback.station).is_equal_approx(1200.0, NEAR)
-	_page().place_chosen.emit(Vector2(150.0, -1200.0), 20.0)
-	assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
-	_stands(150.0, 0.0, -1200.0)
-	assert_bool(_rig().nav_place().rides).is_false()
+## Who has walked on over the floor of the room meanwhile stays where they are: only the height changes.
+func test_a_user_who_walks_on_is_not_pulled_back() -> void:
+	_rig().set_mode(XrRig.Mode.WALK)
+	_ground.there = false
+	_page().place_chosen.emit(Vector2(120.0, -400.0), 20.0)
+	_mock.set_head(Transform3D(Basis(), HEAD + Vector3(1.5, 0.0, -2.0)))
+	_frames(1)
+	var walked := _rig().head_position64()
+	assert_float(Vector2(walked[0], walked[2]).distance_to(Vector2(120.0, -400.0))).is_equal_approx(2.5, NEAR)
+	_ground.y = -7.0
+	_ground.there = true
+	_frames(5, 0.1)
+	_stands(walked[0], -7.0, walked[2])
+	assert_bool(_rig().map_jump().is_waiting()).is_false()
+
+
+func test_on_the_train_it_goes_there_and_off_its_track_one_walks() -> void:
+	for ride in XrRig.RIDES:
+		assert_bool(_rig().set_mode(ride)).is_true()
+		assert_bool(_rig().nav_place().rides).is_true()
+		_page().place_chosen.emit(Vector2(-5.0, -1200.0), 20.0)
+		assert_int(_rig().mode).is_equal(ride)
+		assert_float(_playback.station).is_equal_approx(1200.0, NEAR)
+		_page().place_chosen.emit(Vector2(150.0, -1200.0), 20.0)
+		assert_int(_rig().mode).is_equal(XrRig.Mode.WALK)
+		_stands(150.0, 0.0, -1200.0)
+		assert_bool(_rig().nav_place().rides).is_false()
+		_playback.station = 0.0
 
 
 func test_at_the_table_the_model_moves() -> void:
@@ -230,11 +245,13 @@ func test_the_page_shows_the_place_and_its_figures() -> void:
 
 
 class Credited extends MapImagery:
+	var text := "Aerial survey 2026"
+
 	func tiles_about(_centre: Vector2, _half_m: float, _metres_per_px: float) -> Array[Vector3i]:
 		return []
 
 	func attribution(_keys: Array[Vector3i]) -> String:
-		return "Aerial survey 2026"
+		return text
 
 
 ## With every figure chosen the page still ends above the panel's foot, whose imagery it shows can be read, and a choice made here is the desktop's too.
@@ -249,15 +266,53 @@ func test_every_figure_fits_on_the_page() -> void:
 	assert_int(_navigation.whose()).is_equal(LiveFigures.Whose.PLACE)
 	ui.button("MapDone").pressed.emit()
 	assert_str(String(ui.page())).is_equal(String(XrPanelUi.MAP))
-	var credited: MapImagery = auto_free(Credited.new())
+	var credited: Credited = auto_free(Credited.new())
 	add_child(credited)
 	_page().map()._imagery = credited
-	_page().refresh()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var source := _page().find_child("MapSource", true, false) as Label
-	assert_str(source.text).is_equal("Aerial survey 2026")
-	assert_bool(source.is_visible_in_tree()).is_true()
-	assert_float(source.get_global_rect().end.y).is_less_equal(_page().get_global_rect().end.y + 0.5)
 	var foot := ui.button("Recentre").get_global_rect().position.y
-	assert_float(_page().get_global_rect().end.y).is_less_equal(foot)
+	# A short credit, and one of several sources, which takes more lines: all of either can be read, and the map's buttons stay on the map.
+	for text: String in ["Aerial survey 2026", "© ČÚZK, INSPIRE Cadastral Parcels, CC BY 4.0 · © ČÚZK – on-line · Aerial survey of the town 2026"]:
+		credited.text = text
+		_page().map()._redraw()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_page().refresh()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var source := _page().find_child("MapSource", true, false) as Label
+		assert_str(source.text).is_equal(text)
+		assert_bool(source.is_visible_in_tree()).is_true()
+		assert_int(source.text_overrun_behavior).is_equal(TextServer.OVERRUN_NO_TRIMMING)
+		assert_int(source.get_visible_line_count()).is_equal(source.get_line_count())
+		var wide := source.get_theme_font(&"font").get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, source.get_theme_font_size(&"font_size")).x
+		assert_float(source.size.x * source.get_line_count()).append_failure_message("%s lines of %s for %s" % [source.get_line_count(), source.size.x, wide]).is_greater_equal(wide)
+		assert_float(source.get_global_rect().end.y).is_less_equal(_page().get_global_rect().end.y + 0.5)
+		assert_float(_page().get_global_rect().end.y).is_less_equal(foot)
+		var tools := _page().find_child("MapTools", true, false) as Control
+		var frame := _page().find_child("MapFrame", true, false) as Control
+		assert_bool(frame.get_global_rect().encloses(tools.get_global_rect())).append_failure_message("%s in %s" % [tools.get_global_rect(), frame.get_global_rect()]).is_true()
+
+
+## The words that say which cant the deficiency is with, and that the run is stale, are whole on the page in every language, with every figure shown.
+func test_the_marks_fit_the_page() -> void:
+	var before := TranslationServer.get_locale()
+	var ui := _rig().panel().ui()
+	ui.show_page(XrPanelUi.MAP)
+	_page().set_process(false)
+	for id in FigureText.ALL:
+		_navigation.set_chosen(id, true)
+	for locale: String in ["en", "cs", "de"]:
+		TranslationServer.set_locale(locale)
+		for state: String in ["design", "excess", "without"]:
+			var figures := FigureMarks.marked(state)
+			_page().figures_view().show_figures(figures)
+			_page()._title.text = FigureText.title(figures)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var view := _page().figures_view()
+			for label: Label in [_page()._title, view._captions[FigureText.CANT], view._values[FigureText.CANT], view._captions[FigureText.DEFICIENCY], view._values[FigureText.DEFICIENCY]]:
+				assert_bool(label.is_visible_in_tree()).is_true()
+				assert_bool(FigureMarks.fits(label)).append_failure_message("%s: '%s' in %s" % [locale, label.text, label.size.x]).is_true()
+			assert_float(_page().get_global_rect().end.y).is_less_equal(ui.button("Recentre").get_global_rect().position.y)
+			assert_float(view.get_global_rect().end.y).is_less_equal(_page().get_global_rect().end.y + 0.5)
+	TranslationServer.set_locale(before)

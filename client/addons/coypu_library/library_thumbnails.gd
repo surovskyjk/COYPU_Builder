@@ -8,8 +8,9 @@ extends Node
 ## The meshes and the transforms are the backend's ([ObjectMeshes], the catalogue entry's `instance_transforms`); the camera is framed
 ## on their bounds, which is a view, not geometry. [method set_renderer] replaces the render for a test: `(entry) -> Image`.
 
-## Renamed when the look of a thumbnail changes (T-286: its background), so an older picture is not read back.
-const DIRECTORY := "user://library_thumbnails_2"
+## Renamed when the look of a thumbnail changes (T-286: its background), so an older picture is not read back. The third: a picture made
+## while the table in VR was in use could be cut (F594).
+const DIRECTORY := "user://library_thumbnails_3"
 const SIZE_PX := 64
 ## Where the eye stands when the entry names no `view` (T-286): azimuth from the item's x axis towards its y axis, and elevation, degrees.
 const DEFAULT_VIEW := Vector2(310.0, 27.0)

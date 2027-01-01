@@ -19,7 +19,6 @@ client/*.tmp
 *.import.tmp
 # gdUnit4 writes one report_N/ per run
 client/reports/
-client/tmp/
 
 # Local tooling (installed by tools/install_godot.ps1)
 tools/godot/

@@ -317,11 +317,14 @@ class WmtsHandler(BaseHTTPRequestHandler):
             state.log.append(record)
             state.active += 1
             state.max_active = max(state.max_active, state.active)
-        try:
-            self._respond(state, record, path, headers, send_body)
-        finally:
-            with state.lock:
-                state.active -= 1
+        self._respond(state, record, path, headers, send_body)
+
+    def _finish(self) -> None:
+        """The request is over before its answer leaves: a client that has the answer sends the next request
+        at once, and on a busy machine that one arrived before this thread ran again."""
+        state: WmtsState = self.server.state
+        with state.lock:
+            state.active -= 1
 
     def _respond(self, state, record, path, headers, send_body) -> None:
         if path in state.redirects:
@@ -358,6 +361,7 @@ class WmtsHandler(BaseHTTPRequestHandler):
         self, record, status: int, body: bytes, headers: dict[str, str], send_body: bool = True
     ) -> None:
         record["status"] = status
+        self._finish()
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
@@ -368,6 +372,7 @@ class WmtsHandler(BaseHTTPRequestHandler):
 
     def _stream(self, record, count: int, *, declared: bool, send_body: bool) -> None:
         record["status"] = 200
+        self._finish()
         self.send_response(200)
         if declared:
             self.send_header("Content-Length", str(count))

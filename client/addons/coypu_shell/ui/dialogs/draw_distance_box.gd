@@ -1,7 +1,8 @@
 class_name DrawDistanceBox
 extends VBoxContainer
 ## The Drawing distance block of the settings (T-340): for each mode of looking a choice of near, medium and far, and the distance itself
-## in metres, which can be any. A choice is kept in [UserSettings] at once and shows in the view at once.
+## in metres, which can be any. A choice is kept in [UserSettings] at once and shows in the view at once. A typed distance counts when it is
+## whole, on Enter or on leaving the field, so the numbers passed on the way to it never do; the field then shows the distance that holds.
 
 var _settings: UserSettings
 var _choices := {}  # mode -> OptionButton
@@ -74,7 +75,9 @@ func _add_mode(grid: GridContainer, mode: StringName) -> void:
 	metres.arrow_step = 500.0
 	metres.display_decimals = 0
 	metres.custom_minimum_size = Vector2(110, 0)
-	metres.value_edited.connect(func(value: float) -> void: _keep(mode, value))
+	metres.keep_editing_on_text_submit = true
+	metres.text_submitted.connect(func(_text: String) -> void: _take_typed(mode))
+	metres.focus_exited.connect(_take_typed.bind(mode))
 	row.add_child(metres)
 	var unit := Label.new()
 	unit.text = tr("m")
@@ -83,14 +86,24 @@ func _add_mode(grid: GridContainer, mode: StringName) -> void:
 	_fields[mode] = metres
 
 
+## Takes what the field of `mode` holds: a number outside the range as the nearest one in it, and what is no number not at all.
+func _take_typed(mode: StringName) -> void:
+	if _settings == null:
+		return
+	var typed: NumberField = _fields[mode]
+	if typed.is_number():
+		_keep(mode, NumberField.plain(typed.text).to_float())
+	else:
+		_show(mode)
+
+
 func _keep(mode: StringName, metres: float) -> void:
 	if _settings == null:
 		return
-	_settings.set_draw_distance_m(mode, metres)
-	_settings.save()
-	_mark(mode)
-	if not (_fields[mode] as NumberField).has_focus():
-		_show(mode)
+	if DrawDistance.clamp_m(metres) != _settings.draw_distance_m(mode):
+		_settings.set_draw_distance_m(mode, metres)
+		_settings.save()
+	_show(mode)
 
 
 func _show(mode: StringName) -> void:

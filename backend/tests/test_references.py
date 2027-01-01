@@ -1081,9 +1081,11 @@ async def test_a_whole_pack_names_no_folder_its_files_came_from(tmp_path, form):
         target = tmp_path / "unpacked"
     files = [target] if form == "single" else [path for path in target.rglob("*") if path.is_file()]
     assert files
+    home = Path.home()
+    user = str(home) if home.name == "root" else home.name  # "root" is also a word of SQLite and of XML
     for path in files:
         data = path.read_bytes()
-        for text in ("private place", "computer-first", tmp_path.name, Path.home().name):
+        for text in ("private place", "computer-first", tmp_path.name, user):
             assert text.encode() not in data and text.encode("utf-16-le") not in data, (path.name, text)
 
 

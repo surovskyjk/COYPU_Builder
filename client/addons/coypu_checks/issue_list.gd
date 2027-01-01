@@ -399,19 +399,24 @@ func _on_divider_released() -> void:
 	details_resized.emit(_details_px)
 
 
-## The whole text of an issue: the sentence, then the object, the stations and the value against the limit, then the note.
+## The whole text of an issue: the sentence, then the element of the drainage or the cable, the object, the stations and the
+## value against the limit, then the note.
 static func row_line(item: Dictionary, names: Dictionary) -> String:
 	var design := ChecksSession.issue_design(item)
 	var parts := PackedStringArray()
 	var object_name := String(names.get(design, ""))
-	parts.append(object_name if not object_name.is_empty() else design.left(ChecksSession.HASH_DIGITS))
+	for part: String in [ChecksSession.element_name(item), object_name if not object_name.is_empty() else design.left(ChecksSession.HASH_DIGITS)]:
+		if not part.is_empty():
+			parts.append(part)
 	var stations := ChecksSession.range_text(item)
 	if not stations.is_empty():
 		parts.append(stations)
 	var value := ChecksSession.value_text(item)
 	if not value.is_empty():
 		parts.append(value)
-	var line := "%s\n%s" % [ChecksSession.sentence(item), " · ".join(parts)]
+	var line := ChecksSession.sentence(item)
+	if not parts.is_empty():
+		line += "\n" + " · ".join(parts)
 	var source := source_line(item)
 	if not source.is_empty():
 		line += "\n" + source
@@ -649,7 +654,8 @@ func _fill_filters() -> void:
 	var modes: Array[String] = []
 	var objects := {}
 	for item: Dictionary in _checks.issues():
-		objects[ChecksSession.issue_design(item)] = true
+		if not ChecksSession.issue_design(item).is_empty():
+			objects[ChecksSession.issue_design(item)] = true
 	var design_modes := ChecksSession.design_modes()
 	for id: Variant in objects.keys():
 		var mode := String(design_modes.get(id, ""))

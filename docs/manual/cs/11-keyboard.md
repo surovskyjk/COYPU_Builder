@@ -29,7 +29,7 @@ neopustí. `Esc` vrátí fokus do pohledu z kterékoli oblasti, stejně jako kli
 | Mezerník | Spustí jízdu, nebo ji pozastaví |
 | Šipka vlevo, šipka vpravo | Posune jízdu zpět nebo vpřed o 1 s |
 | `Shift+šipka vlevo`, `Shift+šipka vpravo` | Přeskočí zpět nebo vpřed o 10 s |
-| `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na další zastavení |
+| `Ctrl+šipka vlevo`, `Ctrl+šipka vpravo` | Přejde na předchozí nebo na příští zastávku |
 | `Home`, `End` | Přejde na začátek nebo na konec jízdy |
 | `[`, `]` | Zpomalí nebo zrychlí přehrávání |
 | `1`, `2`, `3`, `4` | Kamera **Volně**, **Od trati**, **Z kabiny**, **Čelo** |

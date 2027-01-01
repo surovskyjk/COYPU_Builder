@@ -11,6 +11,9 @@ extends PanelContainer
 ##
 ## Pinned to a panel, the content moves into a side card of the shell ([SideCards]) and the corner stays free.
 ##
+## In the driver's cab ([method set_in_cab]) the card stands in the upper right corner. One that is kept open is the small map there where it would come
+## down to the desk or into the middle half of the view.
+##
 ## A click on the map is [signal place_chosen]. The card keeps the view's keys, as the timeline does; F6 reaches it.
 
 signal place_chosen(at: Vector2, reach_m: float)
@@ -74,9 +77,14 @@ var _waited := 0.0
 var _had_focus := false
 var _by_keys := false
 var _clicked := false  # the last press was the mouse's, not a key's
+var _shown_figures: FigureSet
+var _riding := false
+var _cab_room := Vector2.INF
+var _rest_size := Vector2.ZERO  # of the card while neither the pointer nor the keyboard has opened it
+var _in_the_way := false  # kept open in the cab, it would cover the desk or the middle of the view
 
 
-## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan.
+## `above` gives the pixels at the top of the view that the card leaves to others: the compass of the plan, the tutorial's small button in the cab.
 func setup(navigation: Navigation, shell: UiShell, above: Callable) -> void:
 	name = "NavigationCard"
 	_navigation = navigation
@@ -130,7 +138,7 @@ func is_in_panel() -> bool:
 	return _docked != Pin.NO
 
 
-## Folds the card to its button while a tool needs the view under it, and brings it back after.
+## Folds the card to its button while a tool or the tutorial's card needs the view under it, and brings it back after.
 func set_aside(on: bool) -> void:
 	if _aside == on:
 		return
@@ -145,44 +153,84 @@ func is_aside() -> bool:
 	return _aside and not _kept and _navigation.is_shown() and not is_in_panel()
 
 
+## Whether the camera is in the driver's cab, and the room there is beside the middle half of the view and over the desk, in pixels.
+func set_in_cab(on: bool, room := Vector2.INF) -> void:
+	if _riding == on and _cab_room == room:
+		return
+	_riding = on
+	_cab_room = room
+	_shell.place_corner_card()
+
+
+## How far under the top of its room the card stands in the cab; negative elsewhere, where it stands at the bottom.
+func from_top() -> float:
+	return _above.call() if _riding else -1.0
+
+
+## The window's pixels the card stands on, or would stand on if it were not aside; empty while it is hidden.
+func claimed_rect() -> Rect2:
+	if not is_visible_in_tree():
+		return Rect2()
+	return _shell.corner_rect(_rest_size) if _navigation.is_shown() and _rest_size != Vector2.ZERO else get_global_rect()
+
+
 ## Whether the map is wanted and the view is too small for it.
 func lacks_room() -> bool:
 	return visible and _navigation.is_shown() and not is_aside() and not _fits
 
 
-## The card's size for the free rectangle of `room`: the shell puts it into the lower right corner. An empty size hides it: a project without a track
+## The card's size for the free rectangle of `room`: the shell puts it into its corner. An empty size hides it: a project without a track
 ## has no map, and one in a panel is not here.
 func fit_in(room: Vector2) -> Vector2:
 	if _navigation.model.tracks.is_empty() or is_in_panel() and _navigation.is_shown():
 		return Vector2.ZERO
-	room.y -= _above.call()
+	var above: float = _above.call()
+	room.y -= above
 	var form := Vector2.ZERO
 	if not is_in_panel():
-		form = _open_form(room)
-	var shows := _navigation.is_shown() and _fits and not is_aside()
-	var opens := shows and (_expanded or _kept or _navigation.pin() == Pin.HERE)
-	if not is_in_panel():
-		_whole.visible = opens
-	_closed.visible = shows and not opens
-	_open.visible = not shows
+		form = _open_form(room, room.min(_cab_room - Vector2(0.0, above)) if _riding and not (_expanded or _kept) else room)
 	_open.tooltip_text = no_room_text() if _navigation.is_shown() and not _fits and not is_aside() else tr("Show the map and the figures (N)")
 	_open.accessibility_name = _open.tooltip_text
-	_pad(1 if shows else 3)  # the card's border stays free
+	if _navigation.is_shown() and _fits:
+		_lay(_expanded or _kept or _navigation.pin() == Pin.HERE and not _in_the_way, form)
+		var size_now := get_combined_minimum_size()
+		if not (_expanded or _kept):
+			_rest_size = size_now
+		if not is_aside():
+			_open.visible = false
+			return size_now
+	else:
+		_rest_size = Vector2.ZERO
+	_whole.visible = _whole.visible and is_in_panel()
+	_closed.visible = false
+	_open.visible = true
+	_pad(3)
+	return get_combined_minimum_size() if room.x >= 60.0 and room.y >= 60.0 else Vector2.ZERO
+
+
+## The card open with a map of `form` pixels, or the small map. The button stays as it is, because one that is hidden loses the keyboard's focus; it is
+## smaller than both and does not change the size.
+func _lay(opens: bool, form: Vector2) -> void:
+	if not is_in_panel():
+		_whole.visible = opens
+	_closed.visible = not opens
+	_pad(1)  # the card's border stays free
 	if opens:
 		(_map.get_parent() as Control).custom_minimum_size = form
-	elif room.x < 60.0 or room.y < 60.0:
-		return Vector2.ZERO
-	return get_combined_minimum_size()
 
 
-## Lays the open card out for `room` and gives its map's size; [member _fits] says whether there is room at all.
-func _open_form(room: Vector2) -> Vector2:
+## Lays the open card out for `room` and gives its map's size; [member _fits] says whether there is room at all, and [member _in_the_way] whether it
+## would take more than the part `most` of the room, which the cab leaves.
+func _open_form(room: Vector2, most: Vector2) -> Vector2:
 	var edge := get_theme_stylebox(&"panel").get_minimum_size() + Vector2.ONE * 2.0
 	var header := (_whole.get_child(0) as Control).get_combined_minimum_size().y
 	_below.custom_minimum_size.x = 0.0
 	var least := _below.get_combined_minimum_size()  # its texts do not wrap, so its height is the same in both forms
-	var wide := clampf(roundf(room.x * WIDTH_SHARE), WIDTH_MIN, WIDTH_MAX)
-	var high := minf(roundf(wide * MAP_FORM), room.y - edge.y - header - least.y)
+	var wide := clampf(minf(roundf(room.x * WIDTH_SHARE), most.x - edge.x), WIDTH_MIN, WIDTH_MAX)
+	var high := minf(roundf(wide * MAP_FORM), most.y - edge.y - header - least.y)
+	_in_the_way = most != room and (high < MAP_H_MIN or maxf(wide, least.x) + edge.x > most.x)
+	if _in_the_way:
+		high = minf(roundf(wide * MAP_FORM), room.y - edge.y - header - least.y)
 	var low := high < MAP_H_MIN or wide + edge.x > room.x * MOST_SHARE
 	if low:
 		wide = MAP_LOW_PX.x
@@ -342,6 +390,7 @@ func _build_figures() -> void:
 	_strong(_label(line, "", _chainage))
 	column.add_child(_figures)
 	_figures.setup(false, FIGURE_PX, FIGURE_PX)
+	_figures.laid_out.connect(func() -> void: _shell.place_corner_card())
 	column.add_child(_source)
 	_source.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_source.theme_type_variation = &"HintLabel"
@@ -426,6 +475,7 @@ func _on_choices() -> void:
 	_chainage.visible = ids.has(FigureText.CHAINAGE)
 	ids.erase(FigureText.CHAINAGE)
 	_figures.set_ids(ids)
+	_shown_figures = null
 	_pin.set_pressed_no_signal(_navigation.pin() != Pin.NO)
 	var key := [_navigation.is_shown(), _navigation.chosen(), _navigation.model.tracks.is_empty(), _navigation.pin()]
 	if key != _key:
@@ -478,12 +528,14 @@ func _put_content() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_dock) and _dock.get_parent() == null:
 		_dock.free()
+	elif what == NOTIFICATION_TRANSLATION_CHANGED:
+		_shown_figures = null
 
 
 func open() -> void:
 	if is_aside():
 		_kept = true
-		_expand(_navigation.pin() != Pin.HERE)  # one that stays open in the corner stays so over the tool as well
+		_expand(_navigation.pin() != Pin.HERE or _in_the_way)  # one that stays open in the corner stays so over the tool as well
 	elif _navigation.is_shown():
 		_open_menu(_open)
 	else:
@@ -579,12 +631,14 @@ func _process(delta: float) -> void:
 		_say(_small_text, station, "")
 		return
 	_map.show_place(_navigation.place())
-	_figures.show_figures(figures)
 	_say(_chainage, station, "")
-	_say(_title, FigureText.title(figures), figures.track_name)
+	if figures != _shown_figures:  # LiveFigures makes a new set each time it reads them
+		_shown_figures = figures
+		_figures.show_figures(figures)
+		_say(_title, FigureText.title(figures), FigureText.title_tip(figures))
 	var source := _map.attribution()
-	_say(_source, source, source)
-	if _source.visible == source.is_empty():
+	if source != _source.text:
+		_say(_source, source, source)
 		_source.visible = not source.is_empty()
 		_shell.place_corner_card()
 

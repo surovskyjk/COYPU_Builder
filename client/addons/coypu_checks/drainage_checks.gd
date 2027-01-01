@@ -56,15 +56,15 @@ static func title(check: String) -> String:
 		"drainage.runs_back":
 			return TranslationServer.translate("Drainage that rises in the direction of flow")
 		"drainage.low_point":
-			return TranslationServer.translate("Low points of the ditches")
+			return TranslationServer.translate("Low points where water stands")
 		"drainage.above_ground":
 			return TranslationServer.translate("Pipes and manholes out of the ground")
 		"drainage.cut_by_structure":
-			return TranslationServer.translate("Drainage through a structure")
+			return TranslationServer.translate("Drainage cut by a structure")
 		"drainage.lost_track":
 			return TranslationServer.translate("Drainage that lost its track")
 		"drainage.no_corridor":
-			return TranslationServer.translate("Ditches without a corridor")
+			return TranslationServer.translate("Ditches without a built corridor")
 		"drainage.no_ditch":
-			return TranslationServer.translate("Points where the section has no ditch")
+			return TranslationServer.translate("Drainage where the section has no ditch")
 	return check

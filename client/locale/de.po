@@ -2776,11 +2776,20 @@ msgstr "Überhöhung [mm]"
 msgid "Cant deficiency"
 msgstr "Überhöhungsfehlbetrag"
 
+msgid "Cant deficiency (designed, %s)"
+msgstr "Fehlbetrag (Entwurf, %s)"
+
+msgid "Cant deficiency (without cant)"
+msgstr "Fehlbetrag (ohne Überhöhung)"
+
 msgid "Cant deficiency or excess"
 msgstr "Überhöhungsfehlbetrag oder -überschuss"
 
 msgid "Cant excess"
 msgstr "Überhöhungsüberschuss"
+
+msgid "Cant excess (designed, %s)"
+msgstr "Überschuss (Entwurf, %s)"
 
 msgid "Cant per curve"
 msgstr "Überhöhung je Bogen"
@@ -4078,6 +4087,9 @@ msgstr "Ansichtsfenster löschen…"
 msgid "Delete?"
 msgstr "Löschen?"
 
+msgid "Deleted. %s runs directly between its ends now and no longer passes this point. Undo brings it back."
+msgstr "Gelöscht. %s verläuft jetzt direkt zwischen seinen Enden und nicht mehr durch diesen Punkt. Rückgängig stellt ihn wieder her."
+
 msgid "Deleted. Undo brings it back."
 msgstr "Gelöscht. Rückgängig holt es zurück."
 
@@ -4152,6 +4164,9 @@ msgstr "Entwurf %s"
 
 msgid "Design objects"
 msgstr "Entwurfsobjekte"
+
+msgid "Designed cant"
+msgstr "Soll-Überhöhung"
 
 msgid "Detach"
 msgstr "Lösen"
@@ -4277,8 +4292,8 @@ msgstr "Grabenböschung, Gleisseite"
 msgid "Ditches"
 msgstr "Gräben"
 
-msgid "Ditches without a corridor"
-msgstr "Gräben ohne Korridor"
+msgid "Ditches without a built corridor"
+msgstr "Gräben ohne erzeugten Korridor"
 
 msgid "Do step 1 first. What to press then stands here."
 msgstr "Erledigen Sie zuerst Schritt 1. Dann steht hier, was zu drücken ist."
@@ -4367,6 +4382,9 @@ msgstr "Sickerrohr 150"
 msgid "Drainage"
 msgstr "Entwässerung"
 
+msgid "Drainage cut by a structure"
+msgstr "Entwässerung von einem Bauwerk unterbrochen"
+
 msgid "Drainage gradient"
 msgstr "Gefälle der Entwässerung"
 
@@ -4385,8 +4403,8 @@ msgstr "Entwässerung, die in Fließrichtung ansteigt"
 msgid "Drainage that runs in a circle"
 msgstr "Entwässerung, die im Kreis läuft"
 
-msgid "Drainage through a structure"
-msgstr "Entwässerung durch ein Bauwerk"
+msgid "Drainage where the section has no ditch"
+msgstr "Entwässerung, wo der Querschnitt keinen Graben hat"
 
 msgid "Drainage without an outlet"
 msgstr "Entwässerung ohne Auslauf"
@@ -6998,8 +7016,8 @@ msgstr "Ausreißer unten"
 msgid "Low Vegetation"
 msgstr "Niedriger Bewuchs"
 
-msgid "Low points of the ditches"
-msgstr "Tiefpunkte der Gräben"
+msgid "Low points where water stands"
+msgstr "Tiefpunkte, an denen Wasser steht"
 
 msgid "Low-voltage power"
 msgstr "Niederspannung"
@@ -7112,8 +7130,8 @@ msgstr "Schacht"
 msgid "Manhole 1000"
 msgstr "Schacht 1000"
 
-msgid "Manholes and other points"
-msgstr "Schächte und andere Punkte"
+msgid "Manholes and other points [m]"
+msgstr "Schächte und andere Punkte [m]"
 
 msgid "Manual (F1)"
 msgstr "Handbuch (F1)"
@@ -8936,8 +8954,8 @@ msgstr "Rohr 500"
 msgid "Pipes and manholes out of the ground"
 msgstr "Rohre und Schächte über dem Gelände"
 
-msgid "Pipes, drains and ditches"
-msgstr "Rohre, Sickerrohre und Gräben"
+msgid "Pipes, drains and ditches [m]"
+msgstr "Rohre, Sickerrohre und Gräben [m]"
 
 msgid "Place"
 msgstr "Platzieren"
@@ -9164,9 +9182,6 @@ msgstr "Punkte"
 
 msgid "Points drawn"
 msgstr "Gezeichnete Punkte"
-
-msgid "Points where the section has no ditch"
-msgstr "Stellen, an denen der Querschnitt keinen Graben hat"
 
 msgid "Points' colour"
 msgstr "Farbe der Punkte"
@@ -10405,6 +10420,9 @@ msgstr "Wählen Sie zuerst das Gleis aus, dessen Gräben Sie übernehmen möchte
 msgid "Select, move and resize the viewports on the paper, drag labels, and edit dimensions. Panning and zooming work as before."
 msgstr "Die Ansichtsfenster auf dem Papier auswählen, verschieben und in der Größe ändern, Beschriftungen ziehen und Maße bearbeiten. Verschieben der Ansicht und Zoomen gehen wie zuvor."
 
+msgid "Selected. Its place is not known, so the view stays."
+msgstr "Ausgewählt. Der Ort ist nicht bekannt, deshalb bleibt die Ansicht stehen."
+
 msgid "Selects the leg's design."
 msgstr "Wählt den Entwurf des Strangs aus."
 
@@ -11507,8 +11525,20 @@ msgstr "Die VR-Software läuft, hat Builder aber nicht geantwortet. Schließen S
 msgid "The VR software of this PC did not start. Do step 1 first."
 msgstr "Die VR-Software dieses PCs ist nicht gestartet. Erledigen Sie zuerst Schritt 1."
 
+msgid "The VR software was closed, so Builder started again on the desktop."
+msgstr "Die VR-Software wurde geschlossen, daher startete Builder wieder auf dem Bildschirm."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The new project had no changes yet, so it was not kept."
+msgstr "Die VR-Software wurde geschlossen, daher startete Builder wieder auf dem Bildschirm. Das neue Projekt hatte noch keine Änderungen und wurde daher nicht behalten."
+
 msgid "The VR software was closed, so Builder started again on the desktop. The project is as it was."
 msgstr "Die VR-Software wurde geschlossen, daher startete Builder wieder auf dem Bildschirm. Das Projekt ist, wie es war."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be kept."
+msgstr "Die VR-Software wurde geschlossen, daher startete Builder wieder auf dem Bildschirm. Die ungespeicherten Änderungen konnten nicht behalten werden."
+
+msgid "The VR software was closed, so Builder started again on the desktop. The unsaved changes could not be opened now. They are offered at the next start."
+msgstr "Die VR-Software wurde geschlossen, daher startete Builder wieder auf dem Bildschirm. Die ungespeicherten Änderungen lassen sich jetzt nicht öffnen. Builder bietet sie beim nächsten Start an."
 
 msgid "The VR software was closed. Builder continues on the desktop with this project."
 msgstr "Die VR-Software wurde geschlossen. Builder macht auf dem Bildschirm mit diesem Projekt weiter."
@@ -11671,6 +11701,9 @@ msgstr "Der Berechnungsdienst wurde neu gestartet, daher wurde das Projekt gesch
 
 msgid "The calculation service restarted, so the project was closed. Changes since the last save are lost."
 msgstr "Der Berechnungsdienst wurde neu gestartet, daher wurde das Projekt geschlossen. Änderungen seit dem letzten Speichern sind verloren."
+
+msgid "The calculation service restarted, so the project was closed. The unsaved changes could not be kept now. They are offered at the next start."
+msgstr "Der Berechnungsdienst wurde neu gestartet, daher wurde das Projekt geschlossen. Die ungespeicherten Änderungen konnten jetzt nicht behalten werden. Builder bietet sie beim nächsten Start an."
 
 msgid "The calculation service stayed busy — try again in a moment."
 msgstr "Der Berechnungsdienst blieb beschäftigt. Versuchen Sie es gleich noch einmal."
@@ -12848,6 +12881,9 @@ msgstr "Das Projekt und seine verknüpften Dateien in einer Datei, zum Versenden
 msgid "The project changed after this run was computed. Compute runs again to bring it up to date."
 msgstr "Das Projekt hat sich nach der Berechnung dieser Fahrt geändert. Berechnen Sie die Fahrten erneut, um sie zu aktualisieren."
 
+msgid "The project changed after this run was made. The curve, the cant, the gradient and the height are those of the track now; the speed, the acceleration and the stops are the run's."
+msgstr "Das Projekt wurde nach dieser Fahrt geändert. Bogen, Überhöhung, Neigung und Höhe sind die des Gleises, wie es jetzt ist; Geschwindigkeit, Beschleunigung und Halte stammen aus der Fahrt."
+
 msgid "The project file grows by about %s. Others see the data without any other file."
 msgstr "Die Projektdatei wächst um etwa %s. Andere sehen die Daten ohne eine weitere Datei."
 
@@ -12932,11 +12968,11 @@ msgstr "Das Projekt öffnet sich mit der bevorzugten Variante."
 msgid "The project still shows what it read before."
 msgstr "Das Projekt zeigt noch, was es vorher gelesen hat."
 
+msgid "The project's file cannot be found where it was. The kept version opens without a file."
+msgstr "Die Datei des Projekts ist an ihrem Ort nicht zu finden. Die behaltene Version öffnet ohne Datei."
+
 msgid "The project's file has been saved since. The kept version opens without a file, so saving it does not replace the newer one."
 msgstr "Die Datei des Projekts wurde seitdem gespeichert. Die aufbewahrte Fassung öffnet sich ohne Datei, daher ersetzt ihr Speichern die neuere nicht."
-
-msgid "The project's file is no longer where it was. The kept version opens without a file."
-msgstr "Die Datei des Projekts liegt nicht mehr an ihrem Ort. Die aufbewahrte Fassung öffnet sich ohne Datei."
 
 msgid "The project's lists"
 msgstr "Die Listen des Projekts"
@@ -13405,6 +13441,9 @@ msgstr "Die Gleise „{main}“ und „{second}“ kreuzen sich nicht in der Nä
 
 msgid "The train"
 msgstr "Der Zug"
+
+msgid "The train (run out of date)"
+msgstr "Der Zug (Fahrt veraltet)"
 
 msgid "The train stands at %s"
 msgstr "Der Zug steht bei %s"
@@ -14064,6 +14103,9 @@ msgstr "Gleisabstand %s"
 
 msgid "Track spacing in a station"
 msgstr "Gleisabstand in einem Bahnhof"
+
+msgid "Track's permitted speed"
+msgstr "Zulässige Geschwindigkeit des Gleises"
 
 msgid "Track, terrain (ČÚZK DMR 5G) and imagery layers will list here, each with a visibility toggle and an opacity slider."
 msgstr "Gleis, Gelände (ČÚZK DMR 5G) und Luftbilder erscheinen hier als Ebenen, jede mit einem Schalter für die Sichtbarkeit und einem Regler für die Deckkraft."
@@ -16193,10 +16235,6 @@ msgctxt "a section region: its number, its first and its last station"
 msgid "%s  %s – %s"
 msgstr "%s  %s – %s"
 
-msgctxt "a short head of a table's column"
-msgid "Depth [m]"
-msgstr "Tiefe [m]"
-
 msgctxt "a station range"
 msgid "From"
 msgstr "Von"
@@ -16354,16 +16392,16 @@ msgid "No run"
 msgstr "Keine Fahrt"
 
 msgctxt "cab"
-msgid "Permitted %s km/h, computed for %s"
-msgstr "Zulässig %s km/h, berechnet für %s"
-
-msgctxt "cab"
 msgid "Plan's time %s"
 msgstr "Zeit nach Fahrplan %s"
 
 msgctxt "cab"
 msgid "Radio"
 msgstr "Funk"
+
+msgctxt "cab"
+msgid "Run out of date"
+msgstr "Fahrt veraltet"
 
 msgctxt "cab"
 msgid "Run time %s"
@@ -16392,6 +16430,10 @@ msgstr "Sonnenblende"
 msgctxt "cab"
 msgid "The run has no stops."
 msgstr "Die Fahrt hat keine Halte."
+
+msgctxt "cab"
+msgid "Track's permitted speed for %s: %s km/h"
+msgstr "Auf dem Gleis zulässig für %s: %s km/h"
 
 msgctxt "cab"
 msgid "Wipers"
@@ -16975,12 +17017,12 @@ msgid "Headset: %s"
 msgstr "Headset: %s"
 
 msgctxt "the level of the lower end"
-msgid "To [m]"
-msgstr "Bis [m]"
+msgid "To"
+msgstr "Bis"
 
 msgctxt "the level of the upper end"
-msgid "From [m]"
-msgstr "Von [m]"
+msgid "From"
+msgstr "Von"
 
 msgctxt "the panel's page of a place on the line"
 msgid "Place"
