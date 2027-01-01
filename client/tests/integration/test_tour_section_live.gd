@@ -15,7 +15,7 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 			before.merge(await _computed())
 			await command(Ribbon.CMD_CROSS_SECTION),
 		"along": func() -> void:
-			await press_target("tab.profile")
+			await press_tab("tab.profile", tr("Profile"))
 			await move(await ring_centre()),
 		"dimension": _open_the_change,
 		"stretch": func() -> void:
@@ -29,9 +29,10 @@ func test_the_lesson_goes_on_by_itself_as_each_step_is_done(timeout := 900000) -
 		"rebuild": func() -> void: await command(Ribbon.CMD_BUILD_CORRIDOR),
 		"seen": func() -> void: await move(await ring_centre()),
 		"compute": func() -> void:
-			await click_at(await ring_centre())
+			await click_at(await ring_centre())  # the tab Review
 			await frames(5)
-			await click_at(await ring_centre()),
+			await click_at(await ring_centre())  # the menu Quantities
+			await choose(shell().ribbon().menu(&"quantities").get_popup(), tr("Compute quantities")),
 	})
 
 	if is_failure():

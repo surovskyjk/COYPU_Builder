@@ -13,10 +13,17 @@ const SUCCESS := &"SuccessLabel"
 const KINDS: Array[StringName] = [MUTED, HINT, ERROR, WARNING, SUCCESS]
 
 ## For the small cards over the 3D view, which stay dark in both styles and have no theme of the app's.
-const ON_DARK_ERROR := Color(1.0, 0.45, 0.42)
-const ON_DARK_WARNING := Color(1.0, 0.62, 0.12)
+static var ON_DARK_ERROR := CoypuLook.dark(&"error")
+static var ON_DARK_WARNING := CoypuLook.dark(&"warning")
 
 
 ## The colour of text of `kind` in the theme `control` has now, or that theme's plain text where it names none.
 static func colour(control: Control, kind: StringName) -> Color:
 	return control.get_theme_color(&"font_color", kind if control.has_theme_color(&"font_color", kind) else &"Label")
+
+
+## Writes `text` on a label that says an error, a warning or a success, and hides it without one, because the sign these labels carry
+## never stands without words (T-354).
+static func say(label: Label, text: String) -> void:
+	label.text = text
+	label.visible = not text.is_empty()

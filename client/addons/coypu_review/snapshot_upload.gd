@@ -96,7 +96,7 @@ static func upload(png: PackedByteArray) -> String:
 		var chunk := png.slice(part * PART_BYTES, mini((part + 1) * PART_BYTES, png.size()))
 		var envelope := await _send({"upload_id": upload_id, "part": part, "parts": parts}, {"png": chunk})
 		if envelope == null or envelope.type != "res":
-			_last_error = Messages.of_error(envelope.error) if envelope != null else TranslationServer.translate("The backend did not answer.")
+			_last_error = Messages.of_error(envelope.error) if envelope != null else TranslationServer.translate("The calculation service did not answer.")
 			EventBus.status_message.emit(_last_error)
 			return ""
 		if part == parts - 1:

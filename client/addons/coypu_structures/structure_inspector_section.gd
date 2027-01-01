@@ -46,6 +46,11 @@ static func kind_text(kind: String) -> String:
 	return TranslationServer.translate("Structure")
 
 
+## One structure that was picked: the panel's header names it, so the section has no heading of its own (T-350).
+func hide_title() -> void:
+	(get_node("Title") as Label).visible = false
+
+
 ## The edit form above the list (T-257): hidden until [method open_edit].
 func edit_form() -> StructureEditForm:
 	return _edit_form
@@ -94,7 +99,7 @@ func show_rows(rows: Array) -> void:
 		child.free()
 	if rows.is_empty():
 		var none := Label.new()
-		none.text = tr("No structure on this track. Place one with Structure… on the Construct tab.")
+		none.text = tr("No structure on this track. Place one with Structure… on the Model tab.")
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_list.add_child(none)
 		return

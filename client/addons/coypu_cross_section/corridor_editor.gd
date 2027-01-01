@@ -1,6 +1,6 @@
 class_name CorridorEditor
 extends Node
-## Sections and the corridor in the client (T-180): the Construct tab's Sections group, Build corridor and Cross-section; the corridor's
+## Sections and the corridor in the client (T-180): the Track and junctions tab's Sections group, Build corridor and Cross-section; the corridor's
 ## surfaces in the 3D view ([CorridorSurfaces]); the cross-section dock ([CrossSectionView]); the volumes row under the profile
 ## ([VolumesBand]); and the Inspector's section regions ([SectionRegionsPanel]) and section parameters ([SectionParameterForm]) under a
 ## design.

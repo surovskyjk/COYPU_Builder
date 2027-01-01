@@ -15,8 +15,8 @@ const _ALIGNMENT_2 := {"alignment_id": "al-2", "name": "", "mode": "light_rail_t
 const _NAME_ERROR := "A name needs 1 to 120 characters, with no line breaks or control characters."
 const _ATTRIBUTION_ERROR := "An attribution is at most 500 characters, with no line breaks or control characters."
 const _LICENCE_ERROR := "A licence is at most 120 characters, with no line breaks or control characters."
-const _DETAILS_CLOSED := "Details ▸"
-const _DETAILS_OPEN := "Details ▾"
+const _DETAILS_CLOSED := "More properties"
+const _DETAILS_OPEN := "Fewer properties"
 
 ## The seam's answers by method (a function reference, a held reply, or an envelope); the methods asked, in order; the last params.
 var _replies: Dictionary = {}
@@ -370,8 +370,8 @@ func test_selecting_an_alignment_shows_its_rows() -> void:
 	assert_str(panel.subject_id()).is_equal("al-1")
 	assert_str(_line_text(panel, &"name")).is_equal("Kralupy line")
 	assert_str(_label_text(panel, &"mode")).is_equal("Heavy rail")
-	assert_str(_label_text(panel, &"stations")).is_equal("km 0.000 – km 18.185")
-	assert_str(_label_text(panel, &"length")).is_equal("18184.97 m")
+	assert_str(_label_text(panel, &"stations")).is_equal("km\u00a00.000 – km\u00a018.185")
+	assert_str(_label_text(panel, &"length")).is_equal("18184.97")
 	var idealised := panel.field(&"profile_idealised") as CheckBox
 	assert_bool(idealised.button_pressed).is_false()
 	assert_str(idealised.text).is_equal("Vertical profile is idealised")
@@ -891,8 +891,8 @@ func test_an_alignment_details_show_its_id_and_its_stations_in_metres() -> void:
 	await _settle()
 	await _click(panel.details_toggle())
 	assert_str(_line_text(panel, &"alignment_id")).is_equal("al-1")
-	assert_str(_label_text(panel, &"station_start")).is_equal("0.000 m")
-	assert_str(_label_text(panel, &"station_end")).is_equal("18184.970 m")
+	assert_str(_label_text(panel, &"station_start")).is_equal("0.000")
+	assert_str(_label_text(panel, &"station_end")).is_equal("18184.970")
 
 
 func test_the_project_details_show_the_project_id_and_the_precise_base_point() -> void:

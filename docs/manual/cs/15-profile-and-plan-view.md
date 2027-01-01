@@ -64,13 +64,13 @@ kilometry. Přiblížením profilu uvidíte všechny. Písmo nikdy není menší
 
 ## Půdorysný pohled
 
-Na kartě **Návrh** (Construct) pásu karet stiskněte **Půdorys**. Místo 3D pohledu se ukáže situace, tedy pohled
+Na kartě **Osa a výhybky** (Track and junctions) pásu karet stiskněte **Půdorys**. Místo 3D pohledu se ukáže situace, tedy pohled
 kolmo shora:
 
 - Sever je nahoře. Tlačítka **↺** a **↻** pod severkou otáčejí pohledem vždy o čtvrt otáčky a **N** vrátí sever
   nahoru. O jiný úhel pohled otočit nelze.
 - Půdorys posouváte tažením prostředním tlačítkem myši nebo tažením levým tlačítkem při stisknutém mezerníku. V
-  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na časové ose.
+  půdorysu proto mezerník jízdu nespouští ani nezastavuje; použijte tlačítko přehrávání na kartě **Jízda**.
 - Kolečko myši přibližuje a oddaluje kolem bodu pod ukazatelem.
 - Trať je nakreslena osou a obrysem pláně. Značky staničení jsou každých 100 m, při oddálení každých 500 m nebo
   každý kilometr, a staničení je popsáno každých 500 m nebo každý kilometr.
@@ -78,8 +78,8 @@ kolmo shora:
   V levém dolním rohu je měřítko a v pravém horním severka.
 
 V režimu úprav fungují úchyty PI z [kapitoly 12](12-editing-an-alignment.md) v půdorysu stejně jako ve 3D:
-tažení odešle tutéž úpravu. Do 3D se vrátíte volbou jiné kamery: **Orbit**, **U trati** nebo **Kabina** na
-kartě **Domů**. Výběr i kurzor staničení zůstanou zachovány.
+tažení odešle tutéž úpravu. Do 3D se vrátíte volbou jiné kamery: **Volně**, **Od trati** nebo **Z kabiny** nad
+pohledem. Výběr i kurzor staničení zůstanou zachovány.
 
 ## Sdílený kurzor
 

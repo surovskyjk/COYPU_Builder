@@ -14,7 +14,7 @@ const COLUMN_W := {Column.NAME: 78, Column.SYSTEM: 100, Column.LENGTH: 80, Colum
 
 var _tree := Tree.new()
 var _issues := VBoxContainer.new()
-var _empty := CableForm.note("")
+var _empty := StateNote.new()
 var _total := Label.new()
 var _items := {}
 var _selecting := false
@@ -24,7 +24,7 @@ var _swatches := {}
 func _init() -> void:
 	name = "CableTable"
 	add_theme_constant_override(&"separation", 6)
-	_empty.text = tr("No cable route yet. Draw one with Draw route on the Equip tab.")
+	_empty.text = tr("No cable route yet. Draw one with Draw route on the Model tab.")
 	add_child(_empty)
 	_tree.name = "Rows"
 	_tree.columns = Column.size()

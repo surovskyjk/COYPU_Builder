@@ -155,7 +155,7 @@ func test_compare_with_marks_an_added_turnout_as_only_in_b() -> void:
 	assert_int(view.tree().columns).is_equal(QuantitiesCompareView.PLAIN_COLUMNS)
 	# None ends the comparison.
 	await panel.choose_compare("")
-	assert_bool(view.empty_label().visible).is_true()
+	assert_bool(view.empty_note().visible).is_true()
 	assert_bool(editor.session().comparison().is_empty()).is_true()
 
 
@@ -189,8 +189,8 @@ func test_a_refused_comparison_is_shown_through_messages() -> void:
 	await editor.session().refresh()
 	await editor.panel().choose_compare(VARIANT_B)
 	var view := editor.panel().compare_view()
-	assert_bool(view.empty_label().visible).is_true()
-	assert_str(view.empty_label().text).is_equal(Messages.of_error(editor.session().compare_error()))
+	assert_bool(view.empty_note().visible).is_true()
+	assert_str(view.empty_note().text).is_equal(Messages.of_error(editor.session().compare_error()))
 
 
 # --- the station ranges (contract 7) --------------------------------------------------------------------------------

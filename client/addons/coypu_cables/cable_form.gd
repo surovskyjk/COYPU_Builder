@@ -23,6 +23,13 @@ static func caption(text: String, control: Control, hint := "") -> HBoxContainer
 	return row
 
 
+## The same row in the shape of the Inspector's ([PropertyRow], T-350).
+static func property(text: String, control: Control, hint := "") -> HBoxContainer:
+	var row := caption(text, control, hint)
+	PropertyRow.dress(row, row.get_child(0) as Label, control)
+	return row
+
+
 static func option() -> OptionButton:
 	var button := OptionButton.new()
 	button.fit_to_longest_item = false

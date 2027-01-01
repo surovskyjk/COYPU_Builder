@@ -117,8 +117,10 @@ func place_docked(side: Column, slot: Control, main: Control, opacity: float, ra
 
 
 ## Floating: the cards of both sides go into `layer`, the left column from `left_x` rightwards and the right column leftwards to `right_x`,
-## from `top` down to `bottom` (the top of the timeline pill, less the gap).
-func place_floating(layer: Control, left_x: float, right_x: float, top: float, bottom: float, opacity: float, radius_px: int) -> void:
+## from `top` down to `bottom` (the top of the timeline pill, less the gap). The left column starts `left_drop`
+## lower.
+func place_floating(layer: Control, left_x: float, right_x: float, top: float, bottom: float, opacity: float, radius_px: int,
+		left_drop := 0.0) -> void:
 	var left := shown(Column.LEFT)
 	var right := shown(Column.RIGHT)
 	var widths := column_widths(_wanted_width(left), _least_width(left), _wanted_width(right), _least_width(right), right_x - left_x, GAP_PX)
@@ -130,8 +132,8 @@ func place_floating(layer: Control, left_x: float, right_x: float, top: float, b
 		for card: Dictionary in cards:
 			wanted.append((card["size"] as Vector2).y)
 			least.append((card["min_size"] as Vector2).y)
-		var heights := stack_heights(wanted, least, bottom - top, GAP_PX)
-		var y := top
+		var y := top + (left_drop if side == Column.LEFT else 0.0)
+		var heights := stack_heights(wanted, least, bottom - y, GAP_PX)
 		for index in cards.size():
 			var card := cards[index]
 			var dock := card["dock"] as DockPanel

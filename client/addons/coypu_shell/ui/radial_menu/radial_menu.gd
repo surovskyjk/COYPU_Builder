@@ -22,7 +22,6 @@ const OPEN_FROM_SCALE := 0.82
 const ICON_PX := 24.0
 const THUMBNAIL_PX := 40.0
 const DISABLED_ALPHA := 0.36
-const DANGER := Color("DC2626")
 const PILL_PAD := Vector2(11.0, 6.0)
 const PILL_WRAP_PX := 230.0
 const HUB_TEXT_PX := 88.0
@@ -422,13 +421,14 @@ func _look() -> Dictionary:
 	var normal := get_theme_stylebox(&"normal", &"Button") as StyleBoxFlat
 	var pressed := get_theme_stylebox(&"pressed", &"Button") as StyleBoxFlat
 	var ink := get_theme_color(&"font_color", &"Label")
-	var surface := Color(panel.bg_color, 1.0) if panel != null else Color(0.1, 0.11, 0.13)
+	var surface := Color(panel.bg_color, 1.0) if panel != null else CoypuLook.dark(&"surface")
 	return {
 		"surface": surface,
 		"border": panel.border_color if panel != null else Color(ink, 0.2),
 		"ink": ink,
 		"muted": Color(ink, 0.68),
-		"accent": Color(pressed.border_color, 1.0) if pressed != null else Color("2563EB"),
+		"danger": CoypuLook.of(self, &"error"),
+		"accent": Color(pressed.border_color, 1.0) if pressed != null else CoypuLook.light(&"accent"),
 		"button": surface.lerp(ink, 0.07),
 		"button_border": Color(normal.border_color, normal.border_color.a * 0.8) if normal != null else Color(ink, 0.2),
 	}
@@ -458,7 +458,7 @@ func _draw_sector(index: int, count: int, look: Dictionary) -> void:
 	var middle := RadialLayout.angle_of(index, count)
 	var inner := RadialLayout.HUB_R
 	var width := RadialLayout.PLATE_R - 1.0 - inner
-	var tint := Color(DANGER if bool(entry.get("danger", false)) else look["accent"], 0.13)
+	var tint := Color(look["danger"] if bool(entry.get("danger", false)) else look["accent"], 0.13)
 	draw_arc(Vector2.ZERO, inner + width * 0.5, middle - half, middle + half, 48, tint, width, true)
 
 
@@ -471,11 +471,11 @@ func _draw_button(index: int, entry: Dictionary, focused: bool, look: Dictionary
 	var fill: Color = look["button"]
 	var border: Color = look["button_border"]
 	if enabled and focused:
-		fill = DANGER if bool(entry.get("danger", false)) else look["accent"]
+		fill = look["danger"] if bool(entry.get("danger", false)) else look["accent"]
 		border = fill
-		ink = Color.WHITE
+		ink = look["surface"]
 	elif enabled and bool(entry.get("danger", false)):
-		ink = DANGER.lerp(ink, 0.25)
+		ink = (look["danger"] as Color).lerp(ink, 0.25)
 	elif not enabled:
 		fill = Color(fill, 0.35)
 		border = Color(ink, 0.45) if focused else Color(border, border.a * 0.5)
@@ -572,8 +572,8 @@ func _draw_pill(index: int, count: int, entry: Dictionary) -> void:
 	var font := get_theme_font(&"font", &"Label")
 	var box := StyleBoxFlat.new()
 	var themed := get_theme_stylebox(&"panel", &"TooltipPanel") as StyleBoxFlat
-	box.bg_color = Color(themed.bg_color, 0.96) if themed != null else Color(0.08, 0.09, 0.11, 0.96)
-	box.border_color = themed.border_color if themed != null else Color(1.0, 1.0, 1.0, 0.2)
+	box.bg_color = Color(themed.bg_color, 0.96) if themed != null else CoypuLook.dark(&"surface", 0.96)
+	box.border_color = themed.border_color if themed != null else CoypuLook.dark(&"line_strong")
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(8)
 	var ink := get_theme_color(&"font_color", &"TooltipLabel")
