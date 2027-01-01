@@ -26,7 +26,7 @@ const PROGRAM_FFMPEG := "ffmpeg"
 
 const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
 ## The visible part of a page: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
-const PAGE_SIZE := Vector2(660, 490)
+const PAGE_SIZE := Vector2(700, 490)
 const LIST_PX := 190.0
 const PAGE_LOOK := &"look"
 const PAGE_VIEW := &"view"
@@ -78,7 +78,7 @@ func _init() -> void:
 func _focus_list() -> void:
 	var owner_now := gui_get_focus_owner()
 	if visible and (owner_now == null or owner_now == get_ok_button()):
-		_list.grab_focus()
+		_list.grab_focus(true)
 
 
 ## The name of each page, as the list shows it.

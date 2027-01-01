@@ -370,7 +370,7 @@ kliknutím nebo šipkami. Změny se uplatní okamžitě, kromě jazyka, a řáde
 
 ### Jazyk
 
-**Podle systému**, **English**, **Čeština** nebo **Deutsch**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte;
+**Podle systému** (výchozí), **English**, **Čeština** nebo **Deutsch**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte;
 okno to připomene. V němčině jsou názvy v knihovně, texty protokolů a výkresů a tato příručka anglicky. Přeložena jsou
 i chybová hlášení, výsledky kontrol a názvy kroků v historii; jen několik vzácných hlášení, například o poškozeném
 souboru, zůstává anglicky. Názvy z vašich dat se nepřekládají.
@@ -424,7 +424,7 @@ projeví hned, kromě jazyka, a uloží se v tomto počítači, nikdy v projektu
 | **Motiv** | **Světlý**, **Papír** (teplejší a měkčí), **Tmavý**, **Kontrast** (černé čáry a text na bílé) nebo **Podle systému**, který sleduje světlý nebo tmavý režim počítače |
 | **Barva ovládání** | **Modrá**, **Tyrkysová**, **Fialová** nebo **Grafitová**: co je vybrané a co lze stisknout |
 | **Barvy grafů** | **Klid**, **Barvy** nebo **Černobílé**, pro podélný profil a pás podél trati |
-| **Panely** | **Vedle 3D pohledu** nebo **Přes 3D pohled**, kde se ukáže i **Průsvitnost panelů**, od 40 % do 100 % neprůhlednosti |
+| **Panely** | **Vedle 3D pohledu** (výchozí) nebo **Přes 3D pohled**, kde se ukáže i **Průsvitnost panelů**, od 40 % do 100 % neprůhlednosti, zpočátku 72 % |
 
 Varování a chyby mají v každé volbě stejné barvy. Popisky ve 3D pohledu se řídí motivem, panely ve VR zůstávají tmavé.
 

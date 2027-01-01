@@ -24,7 +24,7 @@ opens at the page somebody asks for and says where its choices are kept.
 2. A page is chosen with the mouse, and by the arrows once the list has the focus; Tab goes into the page; Escape closes.
 3. A choice on the page Appearance shows in the menu Appearance, and the other way round.
 4. The commands that open Settings at a place (rendering programs, VR, the sun) open the right page.
-5. Light, paper, dark and contrast are looked at in pictures.
+5. Light, paper, dark and contrast are looked at in pictures; the name of the chosen page is readable in each (`test_settings_pages.gd`).
 
 ## Decisions
 

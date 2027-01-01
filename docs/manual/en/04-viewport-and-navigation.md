@@ -372,7 +372,7 @@ the arrow keys. Changes apply at once, the language excepted, and the line at th
 
 ### The language
 
-**As the system**, **English**, **Čeština** or **Deutsch**. A change shows after you close COYPU Builder and start it again;
+**As the system** (the first choice), **English**, **Čeština** or **Deutsch**. A change shows after you close COYPU Builder and start it again;
 the window says so. In German, the names in the library, the texts of reports and drawings and this manual are in English.
 The error messages, the results of the checks and the names of steps in **History** are translated as well; a few rare
 messages, such as those about a damaged file, stay English. Names from your data are never translated.
@@ -425,7 +425,7 @@ shows at once, the language excepted, and is kept on this computer, never in a p
 | **Theme** | **Light**, **Paper** (warm and softer), **Dark**, **Contrast** (black lines and text on white) or **As the system**, which follows the light or dark mode of your computer |
 | **Accent colour** | **Blue**, **Teal**, **Violet** or **Graphite**: what is selected and what you can press |
 | **Chart colours** | **Calm**, **Colours** or **Black and white**, for the longitudinal profile and the strip along the line |
-| **Panels** | **Beside the 3D view** or **Over the 3D view**, which also shows the **Panel translucency**, from 40 % to 100 % opaque |
+| **Panels** | **Beside the 3D view** (the first choice) or **Over the 3D view**, which also shows the **Panel translucency**, from 40 % to 100 % opaque, first 72 % |
 
 Warnings and errors have the same colours in every choice. Labels in the 3D view follow the theme; the panels in VR stay dark.
 

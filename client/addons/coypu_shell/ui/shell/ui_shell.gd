@@ -381,7 +381,9 @@ func _ready() -> void:
 	_provider_fetch = ProviderReimportDialog.new()
 	_provider_fetch.name = "ProviderReimportDialog"
 	_provider_fetch.fetch_confirmed.connect(_on_provider_fetch_confirmed)
-	_provider_fetch.settings_requested.connect(open_settings)
+	_provider_fetch.settings_requested.connect(func() -> void:
+		open_settings()
+		_settings_dialog.reveal(_settings_dialog.overpass_field()))
 	_provider_fetch.retry_requested.connect(_on_reimport_requested)
 	add_child(_provider_fetch)
 	_variants_dialog = VariantsDialog.new()

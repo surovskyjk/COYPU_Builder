@@ -43,6 +43,12 @@ func test_every_page_fits_the_window_in_every_language() -> void:
 		var shell := await _make_shell()
 		var dialog := shell.settings_dialog()
 		var size_was := dialog.size
+		shell.settings().set_xr_flag(&"seated", true)  # the longest names a page can show
+		dialog.vr_row().refresh()
+		for mode: String in ["tram", "trolleybus", "service_road"]:
+			dialog.show_diagnostics_limits(shell.settings().diagnostics_limits_by_mode(), mode)
+			await _settle()
+			assert_that(dialog.size).append_failure_message("%s, %s" % [mode, locale]).is_equal(size_was)
 		assert_bool(Rect2(0.0, 0.0, 1280.0, 720.0).encloses(Rect2(Vector2(dialog.position), Vector2(dialog.size)))) \
 				.append_failure_message("%s at %s" % [dialog.size, dialog.position]).is_true()
 		for page in SettingsDialog.PAGES:
@@ -101,3 +107,43 @@ func test_the_arrows_choose_a_page_when_the_window_opens() -> void:
 	dialog.show_roots()
 	await _settle()
 	assert_object(dialog.gui_get_focus_owner()).is_same(dialog.roots_box().new_name_field())
+
+
+func test_the_settings_open_with_what_is_kept_and_what_the_menu_chose() -> void:
+	var shell := await _make_shell()
+	var rows := shell.settings_dialog().look_rows()
+	assert_bool(rows.segment(LookRows.THEME, &"light").button_pressed).is_true()
+	assert_bool(rows.segment(LookRows.PANELS, UiPreset.ENGINEERING).button_pressed).is_true()
+	shell.settings_dialog().hide()
+	shell.ribbon().look_menu().rows().chosen.emit(LookRows.THEME, &"paper")
+	shell.ribbon().look_menu().rows().chosen.emit(LookRows.ACCENT, &"teal")
+	shell.open_settings()
+	assert_bool(rows.segment(LookRows.THEME, &"paper").button_pressed).is_true()
+	assert_bool(rows.segment(LookRows.ACCENT, &"teal").button_pressed).is_true()
+
+
+func test_the_server_of_the_maps_is_shown_when_a_download_asks_for_it() -> void:
+	var shell := await _make_shell()
+	var fetch := shell.find_child("ProviderReimportDialog", true, false) as ProviderReimportDialog
+	fetch.settings_requested.emit()
+	assert_str(String(shell.settings_dialog().current_page())).is_equal("maps")
+
+
+func test_a_page_name_is_readable_in_every_theme() -> void:
+	for look: StringName in CoypuLook.THEMES:
+		for accent: StringName in CoypuLook.ACCENTS:
+			for over_view: bool in [false, true]:
+				var theme := ShellTheme.of(look, accent, &"calm", over_view)
+				var ink := theme.get_color(&"font_selected_color", &"ItemList").get_luminance()
+				for state: StringName in [&"selected", &"selected_focus", &"hovered", &"hovered_selected", &"hovered_selected_focus"]:
+					var ground := (theme.get_stylebox(state, &"PageList") as StyleBoxFlat).bg_color.get_luminance()
+					assert_float(absf(ink - ground)).append_failure_message("%s %s %s" % [look, accent, state]).is_greater(0.4)
+
+
+func test_tab_goes_from_the_list_into_the_page() -> void:
+	var dialog := (await _make_shell()).settings_dialog()
+	var press := InputEventKey.new()
+	press.keycode = KEY_TAB
+	press.pressed = true
+	dialog.push_input(press)
+	assert_bool(dialog.look_rows().is_ancestor_of(dialog.gui_get_focus_owner())).is_true()

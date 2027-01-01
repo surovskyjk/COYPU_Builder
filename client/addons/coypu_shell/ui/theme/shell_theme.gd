@@ -382,7 +382,16 @@ func _lists() -> void:
 		set_stylebox(state, &"Tree", _box(_c.hover, _c.line_strong, [0, 0, 0, 1], [4, 4], 0))
 
 	set_stylebox(&"panel", &"ItemList", _box(_c.surface, _c.surface, [], [8, 4], 0))
-	# The pages of the settings (T-363).
+	for state: StringName in [&"selected_focus", &"hovered_selected_focus"]:
+		set_stylebox(state, &"ItemList", chosen)
+	set_stylebox(&"hovered", &"ItemList", hovered)
+	set_stylebox(&"focus", &"ItemList", _focus())
+	set_stylebox(&"cursor", &"ItemList", _focus())
+	set_stylebox(&"cursor_unfocused", &"ItemList", StyleBoxEmpty.new())
+	for state: StringName in [&"font_color", &"font_selected_color", &"font_hovered_color", &"font_hovered_selected_color"]:
+		set_color(state, &"ItemList", _c.ink)
+	set_color(&"font_disabled_color", &"ItemList", _c.ink_soft)
+	# The pages of the settings (T-363), with the boxes of the list above.
 	set_type_variation(&"PageList", &"ItemList")
 	set_stylebox(&"panel", &"PageList", _box(_c.sunken, _c.sunken, [], [4, 8], 0))
 	set_constant(&"v_separation", &"PageList", 12)
@@ -393,15 +402,6 @@ func _lists() -> void:
 		set_stylebox(state, &"PageList", ground)
 	set_type_variation(&"SampleCard", &"PanelContainer")
 	set_stylebox(&"panel", &"SampleCard", _box(_c.surface, _c.line, [1, 1, 1, 1], [12, 10]))
-	for state: StringName in [&"selected_focus", &"hovered_selected_focus"]:
-		set_stylebox(state, &"ItemList", chosen)
-	set_stylebox(&"hovered", &"ItemList", hovered)
-	set_stylebox(&"focus", &"ItemList", _focus())
-	set_stylebox(&"cursor", &"ItemList", _focus())
-	set_stylebox(&"cursor_unfocused", &"ItemList", StyleBoxEmpty.new())
-	for state: StringName in [&"font_color", &"font_selected_color", &"font_hovered_color", &"font_hovered_selected_color"]:
-		set_color(state, &"ItemList", _c.ink)
-	set_color(&"font_disabled_color", &"ItemList", _c.ink_soft)
 
 
 func _tabs() -> void:
