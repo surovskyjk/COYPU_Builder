@@ -75,6 +75,16 @@ func _labels() -> void:
 	set_type_variation(&"ReadoutValue", &"Label")
 	set_color(&"font_color", &"ReadoutValue", _c.ink)
 	set_font(&"font", &"ReadoutValue", CoypuLook.font(true))
+	# The left column of a drawing: the name of a row, and the lines of its values.
+	for kind: Array in [
+		[&"RowHeading", _c.ink, CoypuLook.font(true), CoypuTokens.SIZE_LABEL], [&"RowValue", _c.ink, CoypuLook.font(true), CoypuTokens.SIZE_TEXT],
+		[&"RowName", _c.ink, CoypuLook.font(), CoypuTokens.SIZE_LABEL], [&"RowUnit", _c.ink_soft, CoypuLook.font(), CoypuTokens.SIZE_LABEL],
+		[&"RowSymbol", _c.ink_soft, CoypuLook.italic(), CoypuTokens.SIZE_LABEL],
+	]:
+		set_type_variation(kind[0], &"Label")
+		set_color(&"font_color", kind[0], kind[1])
+		set_font(&"font", kind[0], kind[2])
+		set_font_size(&"font_size", kind[0], kind[3])
 	# The words beside a value stand on the line of its first row of text.
 	for kind: Array in [[&"RowLabel", _c.ink], [&"SymbolLabel", _c.ink_soft], [&"UnitLabel", _c.ink_soft]]:
 		var beside := StyleBoxEmpty.new()

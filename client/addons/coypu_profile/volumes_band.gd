@@ -207,8 +207,8 @@ func _draw_row(strip_node: BandsStrip, band: Rect2) -> void:
 	var ink := ink_of(strip_node)
 	if not has_data():
 		var note := tr("No corridor is built for this design yet.")
-		var x := band.position.x + INSET_PX
-		var fitted := SpeedBand.elide(font, font_size, note, band.size.x - 2.0 * INSET_PX)
+		var x := strip_node.x_of(strip_node.window().x) + INSET_PX
+		var fitted := SpeedBand.elide(font, font_size, note, band.end.x - x - INSET_PX)
 		strip_node.draw_string(font, Vector2(x, band.position.y + (band.size.y - line_h) * 0.5 + font.get_ascent(font_size)), fitted,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 		_drawn_note = fitted
@@ -224,8 +224,8 @@ func _draw_row(strip_node: BandsStrip, band: Rect2) -> void:
 	var scale := bar_scale(bins, window)
 	_drawn_scale = scale
 	var stale := bool(_result.get("stale", false))
-	var cut_colour := Color(_colour(strip_node, &"cut"), 1.0)
-	var fill_colour := Color(_colour(strip_node, &"fill"), 1.0)
+	var cut_colour := _colour(strip_node, &"cut_bar")
+	var fill_colour := _colour(strip_node, &"fill_bar")
 	if stale:
 		cut_colour.a = 0.45
 		fill_colour.a = 0.45
@@ -281,9 +281,9 @@ static func haul_text(haul_m3: float) -> String:
 	return TranslationServer.translate("Haul %s m³") % Fmt.number(haul_m3, 0)
 
 
-## The strip's ink: the `rail` colour of ProfilePanel, which the strip's own labels use.
+## The strip's ink: the `ink` colour of ProfilePanel, which the strip's own labels use.
 static func ink_of(strip_node: BandsStrip) -> Color:
-	return _colour(strip_node, &"rail")
+	return _colour(strip_node, &"ink")
 
 
 ## The plate under the haul label: the `background` colour of ProfilePanel at the profile's label plate opacity.

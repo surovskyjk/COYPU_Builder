@@ -77,7 +77,7 @@ func setup(panel: ProfilePanel) -> void:
 	name = "SpeedBand"
 	_panel = panel
 	_strip = panel.strip()
-	_build_selector(panel.controls_row())
+	_build_selector(panel.tab_head())
 	_overlay = _Overlay.new()
 	_overlay.name = "SpeedBandOverlay"
 	(_overlay as _Overlay).band = self
@@ -296,7 +296,7 @@ static func axis_top_kmh(values_kmh: Array[float]) -> float:
 
 static func tier_colour(strip: BandsStrip, tier: String) -> Color:
 	var tone := StringName("tier_" + tier)
-	return _colour(strip, tone if _FALLBACK_COLOURS.has(tone) else &"rail")
+	return _colour(strip, tone if _FALLBACK_COLOURS.has(tone) else &"ink")
 
 
 func _clear() -> void:
@@ -477,7 +477,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 		var note := _status_text()
 		if not note.is_empty():
 			var x := left + PAD_PX
-			strip.draw_string(font, Vector2(x, text_top + ascent), elide(font, font_size, note, right - PAD_PX - x), HORIZONTAL_ALIGNMENT_LEFT,
+			strip.draw_string(font, Vector2(x, text_top + ascent), elide(font, font_size, note, right - PAD_PX - x - (_button_rect(band.size).size.x if _wants_button() else 0.0)), HORIZONTAL_ALIGNMENT_LEFT,
 				-1, font_size, _colour(strip, "no_ground"))
 		return
 	var shown := shown_tiers()
@@ -491,7 +491,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 		values.append(float(_line_speed_kmh))
 	var top_kmh := axis_top_kmh(values)
 	var y_of := func(kmh: float) -> float: return plot_bottom - clampf(kmh / top_kmh, 0.0, 1.0) * (plot_bottom - plot_top)
-	var ink := _colour(strip, "rail")
+	var ink := _colour(strip, "ink")
 	var muted := _colour(strip, "no_ground")
 	var grid := _colour(strip, "grid")
 	strip.draw_line(Vector2(left, plot_bottom), Vector2(right, plot_bottom), grid, 1.0)
@@ -583,7 +583,7 @@ func _draw_hover(strip: BandsStrip, font: Font, font_size: int, shown: Array[Dic
 	var at := clampf(x + PAD_PX, span.x, maxf(span.y - w - PAD_PX, span.x))
 	var ascent := font.get_ascent(font_size)
 	_plate(strip, Rect2(at - 2.0, baseline - ascent - 1.0, w + 4.0, font.get_height(font_size) + 2.0))
-	strip.draw_string(font, Vector2(at, baseline), shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour(strip, "rail"))
+	strip.draw_string(font, Vector2(at, baseline), shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour(strip, "ink"))
 
 
 func _status_text() -> String:
@@ -605,11 +605,14 @@ func _wants_button() -> bool:
 	return _status == Status.NOT_COMPUTED or _status == Status.COMPUTING or _status == Status.FAILED or (_status == Status.READY and _stale)
 
 
-## Where the compute button sits, in the row's own coordinates: right of the plot, in the readout column the strip leaves free, centred
-## vertically in the row, so a one-line row keeps it on its line.
+## Where the compute button sits, in the row's own coordinates: in the left column under the band's name, or, in a row of one line, at
+## the right end of the plot.
 func _button_rect(row_size: Vector2) -> Rect2:
 	var minimum := _compute_button.get_combined_minimum_size()
-	return Rect2(Vector2(row_size.x + TEXT_GAP_PX, maxf(0.0, (row_size.y - minimum.y) * 0.5)), minimum)
+	var under := _strip.line_height() + PAD_PX
+	if row_size.y >= under + minimum.y:
+		return Rect2(Vector2(ProfilePanel.COLUMN_X_PX, under), minimum)
+	return Rect2(Vector2(row_size.x - minimum.x, maxf(0.0, (row_size.y - minimum.y) * 0.5)), minimum)
 
 
 ## After each draw of the strip: the layer covers the row while it is shown, and the compute button shows while there are no speeds

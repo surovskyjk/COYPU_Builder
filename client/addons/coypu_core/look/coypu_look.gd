@@ -100,11 +100,17 @@ static func colours(theme: StringName, accent: StringName, palette: StringName) 
 ## The profile, its bands and its handles, by the names their `_colour` asks for. Cut, fill, ground and formation stay apart in every palette,
 ## so they take the lines of the colourful one. A handle that can be dragged is hollow, a locked one is grey.
 static func profile(c := _light) -> Dictionary:
-	var apart := CoypuTokens.series(&"dark" if c[&"surface"].get_luminance() < 0.5 else &"light", &"colourful")
+	var tone := &"dark" if c[&"surface"].get_luminance() < 0.5 else &"light"
+	var apart := CoypuTokens.series(tone, &"colourful")
+	var cut: Color = CoypuTokens.series_area(tone)
+	var accent: Color = c[&"accent"]
+	var fill: Color = c[&"soft"] if tone == &"dark" else Color.from_hsv(accent.h, accent.s * 0.24, 0.93)
 	return {
-		&"rail": c[&"ink"], &"ground": c[&"ink_soft"], &"cut": _with(apart[1], 0.4), &"fill": _with(apart[0], 0.4), &"formation": apart[2],
-		&"no_ground": c[&"ink_soft"], &"background": c[&"surface"], &"grid": c[&"grid_major"], &"cursor": c[&"accent"], &"hover": c[&"ink_soft"],
-		&"structure": apart[3], &"band_left": apart[0], &"band_right": apart[1], &"band_structure": _with(apart[3], 0.35),
+		&"ink": c[&"ink"], &"label": c[&"ink_soft"], &"curve": c[&"soft"], &"rail": c[&"accent"], &"ground": c[&"ink"],
+		&"cut": cut, &"fill": fill,
+		&"cut_bar": c[&"ink_soft"], &"fill_bar": c[&"accent"], &"formation": c[&"ink_off"],
+		&"no_ground": c[&"ink_soft"], &"background": c[&"surface"], &"grid": c[&"line"], &"cursor": c[&"accent"], &"hover": c[&"ink_soft"],
+		&"structure": apart[2], &"band_left": apart[0], &"band_right": apart[1], &"band_structure": _with(apart[2], 0.35),
 		&"axis": c[&"line_strong"], &"stale": c[&"warning"], &"handle": c[&"surface"], &"handle_locked": c[&"line_strong"],
 		&"handle_selected": c[&"accent"], &"tangent": _with(c[&"ink"], 0.85), &"ghost": c[&"accent"], &"refused": c[&"error"], &"readout": c[&"ink"],
 		&"readout_plate": _with(c[&"surface"], 0.85),

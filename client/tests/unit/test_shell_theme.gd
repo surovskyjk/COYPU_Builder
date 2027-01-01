@@ -67,8 +67,10 @@ func test_cut_fill_and_formation_stay_apart_in_every_look() -> void:
 	for theme in _every_look():
 		var cut := theme.get_color(&"cut", &"ProfilePanel")
 		var fill := theme.get_color(&"fill", &"ProfilePanel")
-		assert_float(absf(cut.h - fill.h)).is_greater(0.1)
-		assert_float(absf(theme.get_color(&"formation", &"ProfilePanel").h - fill.h)).is_greater(0.1)
+		var formation := theme.get_color(&"formation", &"ProfilePanel")
+		for pair: Array in [[cut, fill], [formation, fill], [formation, cut]]:
+			var far := Vector3(pair[0].r - pair[1].r, pair[0].g - pair[1].g, pair[0].b - pair[1].b).length()
+			assert_float(far).override_failure_message("%s %s: %s and %s" % [theme.look, theme.accent, pair[0], pair[1]]).is_greater(0.09)
 
 
 func test_the_speed_tiers_and_the_lines_of_a_profile_stay_apart_in_every_look() -> void:

@@ -164,14 +164,14 @@ bands draws the permissible speeds the engines computed for the design, in km/h:
 - the design's line speed as a dashed line, labelled for example *Line speed 120 km/h*;
 - the number at the top left is the top of the band's speed axis, which starts at 0.
 
-The tier list above the profile (**All tiers**, **Tier I150**, …) shows one tier or all of them. Point at the
+The tier list in the row of the tabs (**All tiers**, **Tier I150**, …) shows one tier or all of them. Point at the
 band to read the station and the speed of the nearest line. The band follows the shared station cursor too,
 and reads each tier's speed there.
 
 When the design has no computed speeds, the band says *No speeds computed for this design.* and offers
-**Compute speeds** right of it, which computes the design as **Compute runs** does. After an edit, an undo or
+**Compute speeds**, which computes the design as **Compute runs** does. After an edit, an undo or
 a redo, the lines turn faint and the band says *Stale: compute again*, with **Compute speeds** beside it; an
-undo back to the computed state makes them current again. Hide the band from the **Bands** menu like any
+undo back to the computed state makes them current again. Hide the band from the **Bands ▾** menu like any
 other band.
 
 ## The Ride tab

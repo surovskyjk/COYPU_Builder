@@ -310,37 +310,40 @@ vypnete.
 Karta **Podélný profil** vedle karty **Jízda** (Ride) ukazuje podélný profil vykreslované trasy: výšku
 temene kolejnice, terén pod osou koleje a zářezy a násypy.
 
-![Karta Podélný profil se syntetickým terénem: kolejnice a linie terénu od km 12,5 do km 17,5 při desetinásobném zvětšení výškového měřítka, zářez vystínovaný oranžově, šrafovaný úsek bez dat o terénu, kurzor v km 14,827 a údaje vpravo](../img/06-profile.png)
+![Karta Podélný profil: vlevo názvy a hodnoty v místě kurzoru, vpravo řada směrových poměrů s pravými oblouky nad čárou, pod ní modrá kolejnice a čárkovaný terén s šedým zářezem a světle modrým násypem, šrafovaný úsek bez dat o terénu a svislý kurzor](../img/06-profile.png)
+
+Ovládací prvky karty stojí vpravo v řádku karet:
 
 | Ovládací prvek | Možnosti |
 |---|---|
 | šířka okna (nápověda **Šířka okna**) | **1 km**, **5 km** (výchozí), **Celá trať** |
-| zvětšení výškového měřítka (nápověda **Převýšení měřítka výšek**) | **1×**, **5×**, **10×** (výchozí), **Přizpůsobit** |
+| zvětšení výškového měřítka (nápověda **Převýšení měřítka výšek**) | **1×**, **5×**, **10×**, **Přizpůsobit** (výchozí). Tlačítko ukazuje zvětšení, které právě platí, například *≈ 70×*. |
+| **Pásma ▾** | Řady grafu. Dokud si nevyberete, jsou nad profilem jen **Směrové poměry**; ostatní popisuje [kapitola 15](15-profile-and-plan-view.md#pásy). |
 
 Okno je vystředěno na kurzor, který sleduje čelní vozidlo jízdy (bez jízdy stojí na začátku trasy).
 Kliknutím do grafu přesunete jízdu do tohoto staničení.
 
-Legenda: **Zářez**, **Násyp**, **Bez dat terénu** (šrafovaně: v tomto místě pod kolejí nejsou data o terénu,
-například nad vodou pod mostem).
-
-Údaje vpravo se vztahují ke kurzoru — nebo k ukazateli myši, dokud je nad grafem; pak jsou označeny
-*(ukazatel)*:
+Levý sloupec pojmenovává řady grafu a ukazuje jejich hodnoty v místě kurzoru, nebo pod ukazatelem myši, dokud je
+nad grafem; staničení je pak označeno *ukazatel*. Čára nebo plocha před názvem je ta, kterou je hodnota nakreslena.
+Hodnota, která neexistuje, je pomlčka.
 
 | Řádek | Význam |
 |---|---|
-| *km …* | Staničení. |
-| **Kolejnice** | Výška temene kolejnice v m. |
-| **Terén** | Výška terénu pod osou koleje v m. |
-| **Terén − kolejnice** | Jejich rozdíl; kladný tam, kde je terén výše (zářez). |
+| **Směrové poměry** | *R* oblouku a jeho strana, *A* přechodnice, nebo **Přímá**. Pravé oblouky jsou nad čárou, levé pod ní. |
+| **Kolejnice** | Výška temene kolejnice v m n. m. |
+| **Terén** | Výška terénu pod osou koleje v m n. m. Nápověda řádku má i rozdíl terénu a kolejnice, kladný v zářezu, a zdroj terénu. |
+| *s* | Sklon v ‰, ve směru staničení. |
 | **Zářez**, **Násyp** | Plocha příčného řezu v zářezu a v násypu v m². |
-| **Zdroj** | Zdroj terénu, který v tomto místě určuje terén. |
+| **Staničení** | Kilometrická poloha. |
+
+Šrafovaný úsek nemá data o terénu, například nad vodou pod mostem.
 
 Jak se zářez a násyp počítají: každých 10 m se vede příčný řez kolmo ke koleji. Pláň široká 6,0 m leží 0,8 m pod
 temenem kolejnice; svahy od ní v zářezu stoupají k terénu, v násypu k němu klesají, ve sklonu 1 : 1,5 (svisle :
 vodorovně). Zářez je plocha, kde terén leží nad tímto vzorovým řezem, násyp plocha, kde leží vzorový řez nad
 terénem. Převýšení se nebere v úvahu.
 
-Hlášení v grafu:
+Hlášení v grafu a pod ním:
 
 | Hlášení | Význam |
 |---|---|

@@ -100,7 +100,7 @@ The same report comes from the [command line](08-command-line-tools.md#check--ch
   wrong.
 - **Checks** in the view mode menu (**V** steps to it) dims the scene and shows only a marker at each issue.
 - In edit mode, the bands under the profile end with a **Checks** row: one coloured span per issue over its
-  stations. Hide it from the **Bands** menu like any other band.
+  stations. Hide it from the **Bands ▾** menu like any other band.
 
 ## Objects: the gauge and clashes
 

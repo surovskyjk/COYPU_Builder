@@ -898,6 +898,12 @@ msgstr "%s%s\n%s"
 msgid "%s, %s"
 msgstr "%s, %s"
 
+msgid "%s, A %s m"
+msgstr "%s, A %s m"
+
+msgid "%s, R %s m"
+msgstr "%s, R %s m"
+
 msgid "%s, accurate to %s m"
 msgstr "%s, auf %s m genau"
 
@@ -1504,9 +1510,6 @@ msgstr "{placement} lässt sich mit einer Familie der Art {family} nicht platzie
 
 msgid "A: %s · B: %s"
 msgstr "A: %s · B: %s"
-
-msgid "A=%s"
-msgstr "A=%s"
 
 msgid "Abutment length"
 msgstr "Länge des Widerlagers"
@@ -2211,8 +2214,8 @@ msgstr "Schotter: mit Schwellen"
 msgid "Ballast: without sleepers"
 msgstr "Schotter: ohne Schwellen"
 
-msgid "Bands"
-msgstr "Bänder"
+msgid "Bands ▾"
+msgstr "Bänder ▾"
 
 msgid "Bare ground"
 msgstr "Gelände ohne Bewuchs"
@@ -2787,9 +2790,6 @@ msgstr "Oberleitung"
 
 msgid "Centimetres"
 msgstr "Zentimeter"
-
-msgid "Chain."
-msgstr "Kilom."
 
 msgid "Chainage"
 msgstr "Kilometrierung"
@@ -3816,6 +3816,12 @@ msgstr "Krümmung [1/m]"
 
 msgid "Curve"
 msgstr "Bogen"
+
+msgid "Curve to the left"
+msgstr "Bogen nach links"
+
+msgid "Curve to the right"
+msgstr "Bogen nach rechts"
 
 msgid "Curve, radius %s"
 msgstr "Bogen, Halbmesser %s"
@@ -5546,6 +5552,9 @@ msgstr "Neigung danach %s %%"
 msgid "Gradient"
 msgstr "Neigung"
 
+msgid "Gradient %s ‰"
+msgstr "Neigung %s ‰"
+
 msgid "Gradient [‰]"
 msgstr "Neigung [‰]"
 
@@ -5614,9 +5623,6 @@ msgstr "Gruppieren nach: Ebene %s"
 
 msgid "Group: %s"
 msgstr "Gruppe: %s"
-
-msgid "H"
-msgstr "H"
 
 msgid "H [m]"
 msgstr "H [m]"
@@ -5851,9 +5857,6 @@ msgstr "Halten: Modell bewegen"
 
 msgid "Hold: recentre"
 msgstr "Halten: zentrieren"
-
-msgid "Horizontal"
-msgstr "Lage"
 
 msgid "Horizontal %s"
 msgstr "Waagerecht %s"
@@ -7731,12 +7734,6 @@ msgstr "Noch keine Bildfolge."
 msgid "No free code before %s: rename a node to make room"
 msgstr "Kein freier Code vor %s: Benennen Sie einen Knoten um, um Platz zu schaffen"
 
-msgid "No ground data"
-msgstr "Keine Geländedaten"
-
-msgid "No ground data, e.g. water under a bridge"
-msgstr "Keine Geländedaten, zum Beispiel Wasser unter einer Brücke"
-
 msgid "No ground here: no earthworks."
 msgstr "Hier ist kein Gelände: kein Erdbau."
 
@@ -9432,6 +9429,9 @@ msgstr "Schiene"
 msgid "Rail %s m"
 msgstr "Schiene %s m"
 
+msgid "Rail and ground [m a.s.l.]"
+msgstr "Gleis und Gelände [m ü. M.]"
+
 msgid "Rail foot width"
 msgstr "Breite des Schienenfußes"
 
@@ -11007,6 +11007,9 @@ msgstr "Anfang der Kilometrierung"
 
 msgid "Stationing"
 msgstr "Stationierung"
+
+msgid "Stationing [km]"
+msgstr "Stationierung [km]"
 
 msgid "Stations"
 msgstr "Stationen"
@@ -14065,6 +14068,12 @@ msgstr "Übergang"
 msgid "Transition %s %%"
 msgstr "Übergang %s %%"
 
+msgid "Transition to the left"
+msgstr "Übergang nach links"
+
+msgid "Transition to the right"
+msgstr "Übergang nach rechts"
+
 msgid "Transmission Tower"
 msgstr "Freileitungsmast"
 
@@ -15444,6 +15453,9 @@ msgstr "Lizenz"
 msgid "m"
 msgstr "m"
 
+msgid "m a.s.l."
+msgstr "m ü. M."
+
 msgid "m, at"
 msgstr "m, bei"
 
@@ -15455,6 +15467,9 @@ msgstr "Meter"
 
 msgid "min"
 msgstr "min"
+
+msgid "mm"
+msgstr "mm"
 
 msgid "name"
 msgstr "Name"
@@ -16199,14 +16214,6 @@ msgctxt "backend state"
 msgid "starting"
 msgstr "startet"
 
-msgctxt "bands caption"
-msgid "Plan"
-msgstr "Lage"
-
-msgctxt "bands caption"
-msgid "Str."
-msgstr "Bauw."
-
 msgctxt "between two tracks"
 msgid "Spacing [m]"
 msgstr "Gleisabstand [m]"
@@ -16434,6 +16441,10 @@ msgstr "Nah"
 msgctxt "earthworks"
 msgid "Cut"
 msgstr "Einschnitt"
+
+msgctxt "element of the plan"
+msgid "Straight"
+msgstr "Gerade"
 
 msgctxt "file name"
 msgid "project"
@@ -16744,6 +16755,10 @@ msgctxt "ribbon tab"
 msgid "Run"
 msgstr "Fahrt"
 
+msgctxt "row of the profile"
+msgid "Plan"
+msgstr "Lageplan"
+
 msgctxt "run"
 msgid "None"
 msgstr "Keine"
@@ -16788,6 +16803,14 @@ msgctxt "short figure"
 msgid "Permitted"
 msgstr "Zulässig"
 
+msgctxt "side of a curve"
+msgid "left"
+msgstr "links"
+
+msgctxt "side of a curve"
+msgid "right"
+msgstr "rechts"
+
 msgctxt "signal"
 msgid "Aspect"
 msgstr "Signalbild"
@@ -16815,6 +16838,14 @@ msgstr "Gespeichert"
 msgctxt "status value"
 msgid "none"
 msgstr "keine"
+
+msgctxt "symbol of a radius"
+msgid "R"
+msgstr "R"
+
+msgctxt "symbol of a transition"
+msgid "A"
+msgstr "A"
 
 msgctxt "table-top"
 msgid "Table"

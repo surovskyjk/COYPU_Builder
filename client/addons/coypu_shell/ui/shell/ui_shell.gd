@@ -62,6 +62,7 @@ const _BOTTOM_TAB_INDEX := {BOTTOM_TAB_TIMELINE: 0, BOTTOM_TAB_PROFILE: 1, BOTTO
 ## The space the bottom tabs take around their page, in pixels, docked and floating: the tab bar sits in the same margin as
 ## the page. The floating pill is 56 px high, so its margin is smaller.
 const _BOTTOM_MARGIN_PX := 8
+const TAB_HEAD_GAP_PX := 8.0  # between the tabs and the controls of the chosen one (T-359)
 const STATUS_GAP_PX := 18
 const _PILL_TABS_MARGIN_PX := 4
 ## The transport actions the keys ask for (T-141), and the PlaybackController call each one makes.
@@ -2129,6 +2130,7 @@ func _fit_tab_row() -> void:
 	if current == _BOTTOM_TAB_INDEX[BOTTOM_TAB_TIMELINE]:
 		var least := _tab_width(bar, current) + _more_tabs.get_combined_minimum_size().x
 		room -= _timeline_bar.fit_head(room - least)
+	room -= _place_tab_head(bar, current)
 	var widths := PackedFloat32Array()
 	var all := 0.0
 	for index in count:
@@ -2155,6 +2157,26 @@ func _fit_tab_row() -> void:
 	_more_tabs.size = _more_tabs.get_combined_minimum_size()
 	_more_tabs.position = Vector2(end, (bar.size.y - _more_tabs.size.y) * 0.5).round()
 	_timeline_bar.place_head(bar.size.y)
+
+
+## Puts the controls a page offers with `tab_head() -> Control` at the right end of the row, and hides those of the other pages (T-359).
+## Returns the width they take.
+func _place_tab_head(bar: TabBar, current: int) -> float:
+	var taken := 0.0
+	for index in _bottom_tabs.get_tab_count():
+		var page := _bottom_tabs.get_tab_control(index)
+		if not page.has_method(&"tab_head"):
+			continue
+		var head: Control = page.call(&"tab_head")
+		if head.get_parent() != bar:
+			head.reparent(bar, false)
+			head.minimum_size_changed.connect(_queue_tab_row)
+		head.visible = index == current
+		if head.visible:
+			head.size = head.get_combined_minimum_size()
+			head.position = Vector2(bar.size.x - head.size.x, (bar.size.y - head.size.y) * 0.5).round()
+			taken = head.size.x + TAB_HEAD_GAP_PX + _bottom_tabs.size.x - bar.size.x
+	return taken
 
 
 static func _tab_width(bar: TabBar, index: int) -> float:

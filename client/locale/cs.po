@@ -999,6 +999,12 @@ msgstr "%s%s\n%s"
 msgid "%s, %s"
 msgstr "%s, %s"
 
+msgid "%s, A %s m"
+msgstr "%s, A %s m"
+
+msgid "%s, R %s m"
+msgstr "%s, R %s m"
+
 msgid "%s, accurate to %s m"
 msgstr "%s, přesnost %s m"
 
@@ -1607,9 +1613,6 @@ msgstr "Umístění druhu {placement} nelze provést s rodinou druhu {family}."
 
 msgid "A: %s · B: %s"
 msgstr "A: %s · B: %s"
-
-msgid "A=%s"
-msgstr "A=%s"
 
 msgid "Abutment length"
 msgstr "Délka opěry"
@@ -2313,8 +2316,8 @@ msgstr "Lože: včetně pražců"
 msgid "Ballast: without sleepers"
 msgstr "Lože: bez pražců"
 
-msgid "Bands"
-msgstr "Pásy"
+msgid "Bands ▾"
+msgstr "Pásma ▾"
 
 msgid "Bare ground"
 msgstr "Terén bez porostu"
@@ -2888,9 +2891,6 @@ msgstr "Trakční vedení"
 
 msgid "Centimetres"
 msgstr "Centimetry"
-
-msgid "Chain."
-msgstr "Kilom."
 
 msgid "Chainage"
 msgstr "Staničení"
@@ -3914,6 +3914,12 @@ msgstr "Křivost [1/m]"
 
 msgid "Curve"
 msgstr "Oblouk"
+
+msgid "Curve to the left"
+msgstr "Oblouk vlevo"
+
+msgid "Curve to the right"
+msgstr "Oblouk vpravo"
 
 msgid "Curve, radius %s"
 msgstr "Oblouk o poloměru %s"
@@ -5640,6 +5646,9 @@ msgstr "Sklon za %s %%"
 msgid "Gradient"
 msgstr "Sklon"
 
+msgid "Gradient %s ‰"
+msgstr "Sklon %s ‰"
+
 msgid "Gradient [‰]"
 msgstr "Sklon [‰]"
 
@@ -5708,9 +5717,6 @@ msgstr "Seskupit podle: úroveň %s"
 
 msgid "Group: %s"
 msgstr "Skupina: %s"
-
-msgid "H"
-msgstr "H"
 
 msgid "H [m]"
 msgstr "H [m]"
@@ -5945,9 +5951,6 @@ msgstr "Podržet: posun modelu"
 
 msgid "Hold: recentre"
 msgstr "Podržet: vycentrovat"
-
-msgid "Horizontal"
-msgstr "Směrové poměry"
 
 msgid "Horizontal %s"
 msgstr "Vodorovně %s"
@@ -7824,12 +7827,6 @@ msgstr "Zatím žádná řada snímků."
 msgid "No free code before %s: rename a node to make room"
 msgstr "Před %s není volný kód: přejmenujte některý uzel, aby vzniklo místo"
 
-msgid "No ground data"
-msgstr "Bez dat terénu"
-
-msgid "No ground data, e.g. water under a bridge"
-msgstr "Bez dat terénu, například voda pod mostem"
-
 msgid "No ground here: no earthworks."
 msgstr "Není tu terén: žádné zemní práce."
 
@@ -9522,6 +9519,9 @@ msgstr "Kolejnice"
 msgid "Rail %s m"
 msgstr "Kolejnice %s m"
 
+msgid "Rail and ground [m a.s.l.]"
+msgstr "Niveleta a terén [m n. m.]"
+
 msgid "Rail foot width"
 msgstr "Šířka paty kolejnice"
 
@@ -11093,6 +11093,9 @@ msgstr "Začátek staničení"
 
 msgid "Stationing"
 msgstr "Staničení"
+
+msgid "Stationing [km]"
+msgstr "Staničení [km]"
 
 msgid "Stations"
 msgstr "Staničení"
@@ -14151,6 +14154,12 @@ msgstr "Přechod"
 msgid "Transition %s %%"
 msgstr "Přechod %s %%"
 
+msgid "Transition to the left"
+msgstr "Přechodnice vlevo"
+
+msgid "Transition to the right"
+msgstr "Přechodnice vpravo"
+
 msgid "Transmission Tower"
 msgstr "Stožár vedení"
 
@@ -15528,6 +15537,9 @@ msgstr "licence"
 msgid "m"
 msgstr "m"
 
+msgid "m a.s.l."
+msgstr "m n. m."
+
 msgid "m, at"
 msgstr "m, v"
 
@@ -15539,6 +15551,9 @@ msgstr "metry"
 
 msgid "min"
 msgstr "min"
+
+msgid "mm"
+msgstr "mm"
 
 msgid "name"
 msgstr "název"
@@ -16283,14 +16298,6 @@ msgctxt "backend state"
 msgid "starting"
 msgstr "spouští se"
 
-msgctxt "bands caption"
-msgid "Plan"
-msgstr "Směr"
-
-msgctxt "bands caption"
-msgid "Str."
-msgstr "Obj."
-
 msgctxt "between two tracks"
 msgid "Spacing [m]"
 msgstr "Osová vzdálenost [m]"
@@ -16518,6 +16525,10 @@ msgstr "Blízký"
 msgctxt "earthworks"
 msgid "Cut"
 msgstr "Zářez"
+
+msgctxt "element of the plan"
+msgid "Straight"
+msgstr "Přímá"
 
 msgctxt "file name"
 msgid "project"
@@ -16823,6 +16834,10 @@ msgctxt "ribbon tab"
 msgid "Run"
 msgstr "Jízda"
 
+msgctxt "row of the profile"
+msgid "Plan"
+msgstr "Směrové poměry"
+
 msgctxt "run"
 msgid "None"
 msgstr "Žádná"
@@ -16867,6 +16882,14 @@ msgctxt "short figure"
 msgid "Permitted"
 msgstr "Dovolená"
 
+msgctxt "side of a curve"
+msgid "left"
+msgstr "vlevo"
+
+msgctxt "side of a curve"
+msgid "right"
+msgstr "vpravo"
+
 msgctxt "signal"
 msgid "Aspect"
 msgstr "Návěst"
@@ -16894,6 +16917,14 @@ msgstr "Uloženo"
 msgctxt "status value"
 msgid "none"
 msgstr "žádný"
+
+msgctxt "symbol of a radius"
+msgid "R"
+msgstr "R"
+
+msgctxt "symbol of a transition"
+msgid "A"
+msgstr "A"
 
 msgctxt "table-top"
 msgid "Table"

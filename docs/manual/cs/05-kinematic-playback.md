@@ -160,14 +160,14 @@ návrh vypočetla výpočetní jádra, v km/h:
 - traťovou rychlost návrhu jako čárkovanou čáru s popiskem, například *Traťová rychlost 120 km/h*;
 - číslo vlevo nahoře je horní mez rychlostní osy pásu, která začíná na 0.
 
-Seznam stupňů nad profilem (**Všechny stupně**, **Stupeň I150**, …) ukáže jeden stupeň nebo všechny. Najetím
+Seznam stupňů v řádku karet (**Všechny stupně**, **Stupeň I150**, …) ukáže jeden stupeň nebo všechny. Najetím
 ukazatelem na pás přečtete staničení a rychlost nejbližší čáry. Pás sleduje i sdílený kurzor staničení a ukazuje
 v jeho místě rychlost každého stupně.
 
-Nemá-li návrh vypočtené rychlosti, pás uvede *Pro tento návrh nejsou vypočteny rychlosti.* a vpravo nabídne
+Nemá-li návrh vypočtené rychlosti, pás uvede *Pro tento návrh nejsou vypočteny rychlosti.* a nabídne
 **Vypočítat rychlosti**, které návrh vypočte stejně jako **Vypočítat jízdy**. Po úpravě, vrácení nebo opakování
 kroku čáry zesvětlí a pás uvede *Neaktuální: vypočítejte znovu* a vedle toho **Vypočítat rychlosti**; vrátíte-li
-se příkazem Zpět do vypočteného stavu, budou opět platné. Pás skryjete z nabídky **Pásy** jako kterýkoli jiný
+se příkazem Zpět do vypočteného stavu, budou opět platné. Pás skryjete z nabídky **Pásma ▾** jako kterýkoli jiný
 pás.
 
 ## Karta Jízda pod pohledem

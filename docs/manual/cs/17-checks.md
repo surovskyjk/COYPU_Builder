@@ -104,7 +104,7 @@ Stejný protokol dá i [příkazový řádek](08-command-line-tools.md#check--ko
 - **Kontroly** v nabídce režimů zobrazení (přejdete na ně i klávesou `V`) ztlumí scénu a ukáže jen značku u každého
   nálezu.
 - V režimu úprav končí pásy pod profilem řádkem **Kontroly**: každý nález je barevný úsek ve svém staničení.
-  Skryjete ho v nabídce **Pásy** jako kterýkoli jiný pás.
+  Skryjete ho v nabídce **Pásma ▾** jako kterýkoli jiný pás.
 
 ## Objekty: průjezdný průřez a kolize
 

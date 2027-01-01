@@ -303,37 +303,40 @@ square before a terrain entry in **Data sources** is its tint. Click the button 
 The **Profile** tab beside **Ride** shows a longitudinal section of the drawn alignment: the rail level,
 the ground line under the centreline, and the cut and fill.
 
-![The Profile tab with synthetic terrain: rail and ground line from km 12.5 to km 17.5 at 10× vertical exaggeration, a cut shaded orange, a hatched span without ground data, the cursor at km 14.827 and the readout on the right](../img/06-profile.png)
+![The Profile tab: on the left the names and the values at the cursor, on the right the row Plan with right curves above the line, and under it the blue rail and the dashed ground with grey cut and light blue fill, a hatched stretch without ground data and the vertical cursor](../img/06-profile.png)
+
+The tab's controls stand at the right end of the row of the tabs:
 
 | Control | Choices |
 |---|---|
 | width of the window (tooltip **Window width**) | **1 km**, **5 km** (default), **Whole line** |
-| vertical exaggeration (tooltip **Vertical exaggeration**) | **1×**, **5×**, **10×** (default), **Fit** |
+| vertical exaggeration (tooltip **Vertical exaggeration**) | **1×**, **5×**, **10×**, **Fit** (default). The button reads the factor that applies, for example *≈ 70×*. |
+| **Bands ▾** | The rows of the drawing. Until you choose, only **Plan** is shown, above the profile; [chapter 15](15-profile-and-plan-view.md#the-bands) describes the others. |
 
 The window is centred on the cursor, which follows the leading vehicle of the run (or stands at the start of
 the alignment without a run). Click into the plot to move the run to that station.
 
-The legend: **Cut** (orange), **Fill** (blue), **No ground data** (hatched: no terrain under the track there,
-for example water under a bridge).
-
-The readout on the right shows, for the cursor — or for the pointer while it is over the plot, marked
-*(pointer)*:
+The left column names the rows of the drawing and gives their values at the cursor, or under the pointer while it
+is over the drawing; the station is then marked *pointer*. The line or the area before a name is the one the value
+is drawn with. A value that does not exist is a dash.
 
 | Line | Meaning |
 |---|---|
-| *km …* | The station. |
-| **Rail** | The height of the rail, in m. |
-| **Ground** | The height of the ground under the centreline, in m. |
-| **Ground − rail** | Their difference; positive where the ground is higher (cutting). |
+| **Plan** | *R* of a curve and its side, *A* of a transition, or **Straight**. Right curves are above the line, left curves below. |
+| **Rail** | The height of the rail, in m above sea level. |
+| **Ground** | The height of the ground under the centreline, in m above sea level. Its tooltip also has the difference to the rail, positive in cutting, and the terrain source. |
+| *s* | The gradient in ‰, in the direction of the stations. |
 | **Cut**, **Fill** | The area of the cross-section in cut and in fill, in m². |
-| **Source** | The terrain source that gives the ground there. |
+| **Stationing** | The chainage. |
+
+A hatched stretch has no ground data, for example over water under a bridge.
 
 How cut and fill are computed: at every station (every 10 m) a cross-section is taken perpendicular to the
 track. A formation 6.0 m wide lies 0.8 m below the rail level; its sides rise to the ground in cut, or fall to
 it in fill, with a slope of 1 : 1.5 (vertical : horizontal). Cut is the area where the ground lies above this
 template, fill where the template lies above the ground. Cant is not taken into account.
 
-Messages in the plot:
+Messages in the plot and under it:
 
 | Message | Meaning |
 |---|---|
