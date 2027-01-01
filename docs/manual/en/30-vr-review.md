@@ -237,7 +237,7 @@ roof, the train), or **Too far: aim nearer**.
 
 **Table** puts the scene on a table in front of you, as a model at 1:500. The table stands 0.6 m in front of
 you, its top at waist height, 0.9 m above the floor. At its centre is the place you stood, or, if you came from
-the desktop's view, the centre of that view. You keep your own size: walk around the table and lean over it to
+the desktop's view, the centre of that view. With a large scene the view stays black for a moment until the model is ready. You keep your own size: walk around the table and lean over it to
 look.
 
 - **Move the model**: hold a grip and move that hand. The model follows the hand, as if you slid it across the

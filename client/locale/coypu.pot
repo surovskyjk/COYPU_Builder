@@ -3306,11 +3306,11 @@ msgstr ""
 msgid "Bus"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:949
+#: client/addons/coypu_xr/xr_rig.gd:951
 msgid "Button labels: always"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:949
+#: client/addons/coypu_xr/xr_rig.gd:951
 msgid "Button labels: at first"
 msgstr ""
 
@@ -4406,7 +4406,7 @@ msgstr ""
 msgid "Closest scale of the model on the table"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:951
+#: client/addons/coypu_xr/xr_rig.gd:953
 msgid "Closest scale: %s"
 msgstr ""
 
@@ -5036,11 +5036,11 @@ msgstr ""
 msgid "Cut %s m² · Fill %s m²"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:952
+#: client/addons/coypu_xr/xr_rig.gd:954
 msgid "Cut at the table's edge: off"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:952
+#: client/addons/coypu_xr/xr_rig.gd:954
 msgid "Cut at the table's edge: on"
 msgstr ""
 
@@ -5072,11 +5072,11 @@ msgstr ""
 msgid "Dark edges in motion"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:945
+#: client/addons/coypu_xr/xr_rig.gd:947
 msgid "Dark edges in motion: off"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:945
+#: client/addons/coypu_xr/xr_rig.gd:947
 msgid "Dark edges in motion: on"
 msgstr ""
 
@@ -5832,7 +5832,7 @@ msgstr ""
 msgid "Drawing distance"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:968
+#: client/addons/coypu_xr/xr_rig.gd:970
 msgid "Drawing distance: %s km"
 msgstr ""
 
@@ -12058,11 +12058,11 @@ msgstr ""
 msgid "Pointing hand"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:946
+#: client/addons/coypu_xr/xr_rig.gd:948
 msgid "Pointing hand: left"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:946
+#: client/addons/coypu_xr/xr_rig.gd:948
 msgid "Pointing hand: right"
 msgstr ""
 
@@ -12130,11 +12130,11 @@ msgstr ""
 msgid "Posture"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:947
+#: client/addons/coypu_xr/xr_rig.gd:949
 msgid "Posture: sitting"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:947
+#: client/addons/coypu_xr/xr_rig.gd:949
 msgid "Posture: standing"
 msgstr ""
 
@@ -15078,15 +15078,15 @@ msgstr ""
 msgid "Text table (.csv)"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:942
+#: client/addons/coypu_xr/xr_rig.gd:944
 msgid "Text: large"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:942
+#: client/addons/coypu_xr/xr_rig.gd:944
 msgid "Text: normal"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:942
+#: client/addons/coypu_xr/xr_rig.gd:944
 msgid "Text: very large"
 msgstr ""
 
@@ -16170,15 +16170,15 @@ msgstr ""
 msgid "The headset does not answer. Check that it is connected, or restart in VR mode."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:790
+#: client/addons/coypu_xr/xr_rig.gd:792
 msgid "The headset does not see the controllers. Pick them up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:792
+#: client/addons/coypu_xr/xr_rig.gd:794
 msgid "The headset does not see the left controller. Pick it up and press a button."
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:793
+#: client/addons/coypu_xr/xr_rig.gd:795
 msgid "The headset does not see the right controller. Pick it up and press a button."
 msgstr ""
 
@@ -18822,11 +18822,11 @@ msgstr ""
 msgid "Turning with the stick"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:944
+#: client/addons/coypu_xr/xr_rig.gd:946
 msgid "Turning: by %s°"
 msgstr ""
 
-#: client/addons/coypu_xr/xr_rig.gd:944
+#: client/addons/coypu_xr/xr_rig.gd:946
 msgid "Turning: smooth"
 msgstr ""
 

@@ -96,6 +96,16 @@ func _advance(frames: int) -> void:
 		_rig().advance(_DT)
 
 
+## Advances a frame, and then until the cut has taken up the scene: a slow machine needs more than one frame for it.
+func _open() -> void:
+	_advance(1)
+	for frame in 1000:
+		if not _table().cut().is_opening():
+			break
+		_advance(1)
+	assert_bool(_table().cut().is_opening()).is_false()
+
+
 ## Whether the table shows `node`: neither hidden as a node beyond the footprint, nor in the renderer by the cut.
 func _shows(node: Node3D) -> bool:
 	return node.visible and not _table().cut().is_off(node.get_child(0))
@@ -107,7 +117,7 @@ func test_the_model_ends_at_the_edge_and_the_switch_acts_at_once() -> void:
 	var off := _box(350.0, 350.0, 10.0)  # inside the footprint of whole tiles, off the table
 	var far := _box(3000.0, 0.0, 10.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
-	_advance(1)
+	_open()
 	assert_bool(_table().is_cut()).is_true()
 	assert_float(_table().model_radius()).is_equal_approx(Vector2(1.2, 0.8).length() * 250.0, 1e-6)
 	assert_bool(_shows(on)).is_true()
@@ -120,7 +130,7 @@ func test_the_model_ends_at_the_edge_and_the_switch_acts_at_once() -> void:
 	assert_bool(_shows(far)).is_false()
 	assert_bool(_table().sides().visible).is_false()
 	_settings.set_xr_flag(&"table_edge", true)
-	_advance(1)
+	_open()
 	assert_bool(_shows(off)).is_false()
 	_rig().set_mode(XrRig.Mode.WALK)
 	for node: Node3D in [on, off, far]:
@@ -136,10 +146,10 @@ func test_a_shorter_drawing_distance_ends_the_model_in_a_circle() -> void:
 	_rig().set_mode(XrRig.Mode.TABLE)
 	_table().set_denominator(_rig(), 5000.0)
 	DrawDistance.use(DrawDistance.TABLE, 20000.0)
-	_advance(1)
+	_open()
 	assert_bool(_shows(beyond)).is_true()
 	DrawDistance.use(DrawDistance.TABLE, 1500.0)
-	_advance(1)
+	_open()
 	assert_float(_table().drawn_radius()).is_equal(1500.0)
 	assert_bool(_shows(near)).is_true()
 	assert_bool(_shows(beyond)).is_false()
@@ -286,11 +296,7 @@ func test_the_cut_of_many_parts_is_cheap() -> void:
 	for index in 1500:
 		_box(-600.0 + 40.0 * (index % 30), -900.0 + 36.0 * floorf(index / 30.0), 8.0)
 	_rig().set_mode(XrRig.Mode.TABLE)
-	for frame in 1000:
-		if not _table().cut().is_opening():
-			break
-		_advance(1)
-	assert_bool(_table().cut().is_opening()).is_false()
+	_open()
 	_time_the_cut("at 1 : 500, where many cross the edge", 10)
 	_table().set_denominator(_rig(), 5000.0)
 	_advance(2)

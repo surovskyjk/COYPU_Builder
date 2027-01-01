@@ -237,7 +237,7 @@ Stát můžete na terénu, na tělese trati, na stavebním objektu, například 
 
 **Stůl** postaví scénu před vás na stůl jako model v měřítku 1:500. Stůl stojí 0,6 m před vámi a jeho deska je
 ve výšce pasu, 0,9 m nad podlahou. Uprostřed stolu je místo, kde jste stáli, nebo střed pohledu z plochy
-počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl můžete obejít a naklonit se nad něj.
+počítače, pokud jste přišli odtud. U velké scény zůstane obraz chvíli černý, než je model připravený. Vaše velikost se nemění: stůl můžete obejít a naklonit se nad něj.
 
 - **Posun modelu**: držte jedno boční tlačítko a pohněte rukou. Model se posouvá s ní, jako byste ho tlačili
   po stole.
