@@ -9,18 +9,20 @@ koleje nebo rozptýleně v ploše. Objekt umístěný na koleji si pamatuje stan
 
 Vše najdete na kartě pásu karet **Model**:
 
-| Skupina | Tlačítko | Co dělá |
-|---|---|---|
-| **Knihovna** (Library) | **Knihovna** | Zobrazí nebo skryje panel knihovny |
-| | **Umístit** | Umístí vybranou položku, jeden objekt po druhém |
-| | **Řada** | Umístí vybranou položku podél koleje s danou roztečí |
-| | **Rozptýlit** | Rozptýlí vybranou položku v ploše |
-| | **Importovat…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
-| | **Importovat balíček…** | Načte balíček položek, pravidel a řezů (viz [Katalogové balíčky a pravidla rozmístění](33-catalogue-packs.md)) |
-| | **Štítek** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
-| **Přichycení** | **Kolej** | Přichytí ukazatel k nejbližší koleji do 20 m |
-| | **Výška** | Výška, do které se objekt umístí; aktuální volbu uvádí nápis na tlačítku |
-| | **Připojení** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
+| Tlačítko | Co dělá |
+|---|---|
+| **Knihovna** (Library) | Zobrazí nebo skryje panel knihovny |
+| **Umístit** | Umístí vybranou položku, jeden objekt po druhém |
+| vedle **Umístit**: **Řada** | Umístí vybranou položku podél koleje s danou roztečí |
+| **Rozptýlit** | Rozptýlí vybranou položku v ploše |
+| **Importovat…** | Přenese do knihovny vlastní 3D model (viz [Import modelu](#import-modelu)) |
+| **Popisek** | Přidá jméno do 3D pohledu (viz [kapitola 4](04-viewport-and-navigation.md#jména-ve-3d-pohledu)) |
+| **Přichytit ▾**: **Kolej** | Přichytí ukazatel k nejbližší koleji do 20 m |
+| **Připojení** | Přichytí k bodu připojení umístěného objektu do 0,5 m, například ke konzole stožáru |
+| **Výška** | Výška, do které se objekt umístí; aktuální volbu uvádí nápověda |
+
+Balíček položek, pravidel a řezů načtete příkazem **Importovat balíček…** na kartě **Projekt** (viz [Katalogové balíčky a pravidla
+rozmístění](33-catalogue-packs.md)).
 
 ## Panel knihovny
 
@@ -56,12 +58,12 @@ Obrázky se vykreslí při prvním zobrazení položky a uloží se, takže se s
 - **Texty na tabuli** jsou parametry v Inspektoru: vyberte tabuli, napište nový text, například `80` nebo název
   stanice, a stiskněte `Enter`. Příliš dlouhý název se na tabuli zúží; když tabuli rozšíříte, písmena zůstanou
   stejně široká. Tabule s názvem stanice stojí podél nástupiště, při umístění ji proto otočte o 90°.
-- **Co návěstidlo ukazuje**, určuje parametr **Aspect** (návěst): vyberte ji ze seznamu, například *stop*
+- **Co návěstidlo ukazuje**, určuje parametr **Návěst**: vyberte ji ze seznamu, například *stop*
   (Stůj), *clear* (Volno) nebo *caution* (Výstraha).
 - **Při přehrávání jízdy** ukazuje hlavní návěstidlo, které vlak minul, návěst Stůj a návěstidlo před ním Volno.
   Platí to pro návěstidla na koleji vlaku, která jsou obrácená proti němu. Je to jen zobrazení: vybrané
   návěstidlo ukazuje svou vlastní návěst a na začátku jízdy ji ukazují všechna. Vypnete to řádkem **Návěstidla
-  se řídí vlakem** ve skupině **Objekty** v panelu **Vrstvy**.
+  se řídí vlakem** ve skupině **Zařízení** v panelu **Vrstvy**.
 
 ### Vestavěné vybavení
 
@@ -231,7 +233,7 @@ na kolej. Pokud je jeho kolej smazána, objekt se nevykresluje, dokud jej nepře
 
 ## Vrstvy
 
-Panel **Vrstvy** má skupinu **Objekty** s jedním řádkem pro každý druh, který má objekty, například **Části
+Panel **Vrstvy** má skupinu **Zařízení** s jedním řádkem pro každý druh, který má objekty, například **Části
 konstrukcí** nebo **Vegetace**. Ikona oka je skryje nebo zobrazí.
 
 ## Klávesnice

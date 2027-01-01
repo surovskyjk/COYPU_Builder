@@ -386,17 +386,17 @@ func test_cursor_moves_the_readout_and_there_is_no_line_without_playback() -> vo
 	assert_bool(panel.has_cursor_line()).is_false()
 	panel.set_cursor(13005.0)
 	assert_bool(panel.has_cursor_line()).is_true()
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
-	assert_str(panel.readout_label("rail").text).is_equal("Rail 175.00 m")
-	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
-	assert_str(panel.readout_label("difference").text).is_equal("Ground − rail +17.00 m")
-	assert_str(panel.readout_label("source").text).is_equal("Source ČÚZK DMR 5G")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
+	assert_str(panel.readout_text("rail")).is_equal("Rail 175.00 m")
+	assert_str(panel.readout_text("ground")).is_equal("Ground 192.00 m")
+	assert_str(panel.readout_text("difference")).is_equal("Ground − rail +17.00 m")
+	assert_str(panel.readout_text("source")).is_equal("Source ČÚZK DMR 5G")
 	panel.set_cursor(13015.0)
-	assert_str(panel.readout_label("ground").text).is_equal("Ground no ground data")
+	assert_str(panel.readout_text("ground")).is_equal("Ground no ground data")
 	panel.set_cursor(13020.0)
-	assert_str(panel.readout_label("ground").text).is_equal("Ground no ground data")
-	assert_str(panel.readout_label("difference").text).is_equal("Ground − rail —")
-	assert_str(panel.readout_label("source").text).is_equal("Source none")
+	assert_str(panel.readout_text("ground")).is_equal("Ground no ground data")
+	assert_str(panel.readout_text("difference")).is_equal("Ground − rail —")
+	assert_str(panel.readout_text("source")).is_equal("Source none")
 
 
 func test_no_alignment_and_no_terrain_messages() -> void:
@@ -498,7 +498,7 @@ func test_window_and_exaggeration_selectors_redraw_and_keep_their_values() -> vo
 	await get_tree().process_frame
 	panel.show_profile(_profile(), _ALIGNMENT)
 	assert_int(panel.window_index()).is_equal(ProfilePanel.DEFAULT_WINDOW_INDEX)
-	assert_float(panel.exaggeration()).is_equal_approx(10.0, 1e-9)
+	assert_float(panel.exaggeration()).is_equal_approx(0.0, 1e-9)
 	panel.window_choice().item_selected.emit(0)
 	assert_float(panel.window_width_m()).is_equal_approx(1000.0, 1e-9)
 	panel.exaggeration_choice().item_selected.emit(1)
@@ -531,7 +531,7 @@ func test_tabs_switch_and_profile_grows_the_bottom_slot() -> void:
 	shell.select_bottom_tab(&"timeline")
 
 
-func test_the_profile_drawing_is_at_least_150_px_tall_and_the_readout_does_not_cover_it() -> void:
+func test_the_profile_drawing_is_at_least_120_px_tall_and_the_readout_does_not_cover_it() -> void:
 	var shell := await _make_shell()
 	shell.profile_panel().show_profile(_profile(), _ALIGNMENT)
 	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
@@ -541,7 +541,7 @@ func test_the_profile_drawing_is_at_least_150_px_tall_and_the_readout_does_not_c
 		await get_tree().process_frame
 		var panel := shell.profile_panel()
 		var plot := panel.plot_rect()
-		assert_float(plot.size.y).append_failure_message("%s: the drawing is %f px tall" % [preset_id, plot.size.y]).is_greater_equal(150.0)
+		assert_float(plot.size.y).append_failure_message("%s: the drawing is %f px tall" % [preset_id, plot.size.y]).is_greater_equal(120.0)
 		var global_plot := Rect2(panel.get_global_rect().position + plot.position, plot.size)
 		var readout := panel.readout_column().get_global_rect()
 		assert_bool(global_plot.intersects(readout)).append_failure_message("%s: the readout covers the drawing" % preset_id).is_false()
@@ -635,10 +635,10 @@ func test_a_fetch_for_a_replaced_alignment_is_not_drawn_under_the_new_id() -> vo
 	assert_bool(panel.state() != ProfilePanel.State.READY).is_true()
 
 
-## Decision 3: the controls, the legend and every drawn text stay clear of the readout column, in both presets, and the drawing
-## keeps its height at 1600 x 900 (150 px) and at 1280 x 720 (110 px).
+## Decision 3: the controls and every drawn text stay clear of the readout column, in both presets, and the drawing
+## keeps the height of the approved picture, 120 px, at 1600 x 900 and at least 110 px at 1280 x 720 (T-359).
 func test_the_controls_and_labels_stay_clear_of_the_readout_at_1600_by_900() -> void:
-	await _check_readout_clearance(Vector2(1600.0, 900.0), 150.0)
+	await _check_readout_clearance(Vector2(1600.0, 900.0), 120.0)
 
 
 func test_the_controls_and_labels_stay_clear_of_the_readout_at_1280_by_720() -> void:
@@ -660,10 +660,6 @@ func _check_readout_clearance(window_size: Vector2, min_plot_h: float) -> void:
 		var origin := panel.get_global_rect().position
 		var readout := panel.readout_column().get_global_rect()
 		var controls: Array[Rect2] = [panel.window_choice().get_global_rect(), panel.exaggeration_choice().get_global_rect()]
-		if panel.factor_label().visible:
-			controls.append(panel.factor_label().get_global_rect())
-		for item: Control in panel.legend_items():
-			controls.append(item.get_global_rect())
 		for rect: Rect2 in controls:
 			assert_bool(rect.intersects(readout)).append_failure_message("%s: a control at %s reaches the readout column" % [preset_id, rect]).is_false()
 		var texts := panel.drawn_texts()
@@ -678,9 +674,6 @@ func _check_readout_clearance(window_size: Vector2, min_plot_h: float) -> void:
 				).is_false()
 		var plot := panel.plot_rect()
 		assert_float(plot.size.y).append_failure_message("%s: the drawing is %f px tall" % [preset_id, plot.size.y]).is_greater_equal(min_plot_h)
-	var third: Control = panel.legend_items()[2]
-	assert_str(third.tooltip_text).is_equal("No ground data, e.g. water under a bridge")
-	assert_str((third.get_child(1) as Label).text).is_equal("No ground data")
 	shell.select_bottom_tab(&"timeline")
 
 
@@ -774,19 +767,19 @@ func test_the_panel_follows_a_bound_playback_and_redraws_only_for_a_pixel() -> v
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_float(panel.cursor_station()).is_equal_approx(13005.0, 1e-9)
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
 
 	var draws := panel.draw_count()
 	playback.station = 13005.01
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_int(panel.draw_count()).append_failure_message("a move of 0.01 m redrew the profile").is_equal(draws)
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
 
 	playback.station = 13009.0
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_str(panel.readout_label("station").text).append_failure_message("the readout did not follow the playback").is_equal("km 13.009")
+	assert_str(panel.readout_text("station")).append_failure_message("the readout did not follow the playback").is_equal("km 13.009")
 	assert_int(panel.draw_count()).is_greater(draws)
 
 
@@ -801,14 +794,13 @@ func test_fit_fits_the_data_with_a_margin_and_its_factor_is_labelled() -> void:
 	# The data run from the formation at 174.2 m to the ground at 192 m: 17.8 m, with a tenth of that as margin on each side.
 	assert_float(panel.vertical_span_m()).is_equal_approx(17.8 * 1.2, 1e-6)
 	var plot := panel.plot_rect()
-	assert_bool(panel.factor_label().visible).is_true()
-	assert_str(panel.factor_label().text).is_equal(ProfilePanel.factor_text(0.0, 17.8 * 1.2, 40.0, plot.size.x, plot.size.y))
-	assert_bool(panel.factor_label().text.begins_with("≈")).is_true()
+	assert_str(panel.exaggeration_choice().text).append_failure_message("the closed selector reads the factor").is_equal(panel.factor_shown())
+	assert_str(panel.factor_shown()).is_equal(ProfilePanel.factor_text(0.0, 17.8 * 1.2, 40.0, plot.size.x, plot.size.y))
+	assert_bool(panel.factor_shown().begins_with("≈")).is_true()
 	# At 10x the fitted range is the larger one, so the label shows the factor that applies.
-	panel.set_exaggeration_index(ProfilePanel.DEFAULT_EXAGGERATION_INDEX)
+	panel.set_exaggeration_index(2)
 	await get_tree().process_frame
-	assert_bool(panel.factor_label().visible).is_true()
-	assert_str(panel.factor_label().text).is_equal(ProfilePanel.factor_text(10.0, 17.8 * 1.2, 40.0, plot.size.x, plot.size.y))
+	assert_str(panel.factor_shown()).is_equal(ProfilePanel.factor_text(10.0, 17.8 * 1.2, 40.0, plot.size.x, plot.size.y))
 
 
 func test_fit_span_is_at_least_two_metres_and_the_label_names_only_an_override() -> void:
@@ -872,7 +864,7 @@ func test_the_metre_axis_has_at_least_four_labels_in_a_150_px_plot() -> void:
 	await get_tree().process_frame
 	panel.show_profile(_wide_profile(1800, 100, 120), _ALIGNMENT)
 	panel.set_window_index(1)
-	panel.set_exaggeration_index(ProfilePanel.DEFAULT_EXAGGERATION_INDEX)
+	panel.set_exaggeration_index(2)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var plot := panel.plot_rect()
@@ -888,20 +880,19 @@ func test_the_metre_axis_has_at_least_four_labels_in_a_150_px_plot() -> void:
 	assert_int(labels.size()).append_failure_message("the metre labels are %s" % str(labels)).is_greater_equal(4)
 
 
-## Decision 8: the metre unit sits clear of the top tick label.
-func test_the_metre_unit_does_not_touch_the_top_tick() -> void:
+## T-359: the height labels stay inside the row they belong to, and the left column names the unit.
+func test_the_height_labels_stay_inside_their_row() -> void:
 	var panel := _make_panel()
 	await get_tree().process_frame
 	panel.show_profile(_profile(), _ALIGNMENT)
 	panel.set_exaggeration_index(ProfilePanel.FIT_INDEX)
 	await get_tree().process_frame
-	var strings := panel.drawn_strings()
-	var texts := panel.drawn_texts()
-	var unit := strings.find("m")
-	assert_int(unit).is_greater_equal(0)
-	for k in strings.size():
-		if strings[k].is_valid_float():
-			assert_bool(texts[unit].grow(2.0).intersects(texts[k])).append_failure_message("the unit touches the tick %s" % strings[k]).is_false()
+	var plot := panel.plot_rect()
+	for k in panel.drawn_strings().size():
+		var rect := panel.drawn_texts()[k]
+		if rect.position.x < plot.position.x and panel.drawn_strings()[k].is_valid_float():
+			assert_float(rect.position.y).is_greater_equal(plot.position.y - ProfilePanel.ROW_GAP_PX)
+			assert_float(rect.end.y).is_less_equal(plot.end.y + 6.0)
 
 
 ## Decision 9: the difference reads with a true minus sign.
@@ -914,7 +905,7 @@ func test_the_difference_reads_with_a_true_minus() -> void:
 	await get_tree().process_frame
 	panel.show_profile(profile, _ALIGNMENT)
 	panel.set_cursor(13000.0)
-	assert_str(panel.readout_label("difference").text).is_equal("Ground − rail −0.40 m")
+	assert_str(panel.readout_text("difference")).is_equal("Ground − rail −0.40 m")
 	assert_str(str(panel.summary()["difference_text"])).is_equal("Ground − rail −0.40 m")
 
 
@@ -928,8 +919,8 @@ func test_the_no_ground_colour_reaches_4_5_to_1_on_the_engineering_background() 
 	assert_float(ratio).append_failure_message("the no-ground text is %.2f:1 on the panel" % ratio).is_greater_equal(4.5)
 
 
-## Decision 9: a readout value the column cuts short ends in an ellipsis, and its full text is the tooltip.
-func test_long_readout_values_end_in_an_ellipsis_with_a_tooltip() -> void:
+## T-359: the ground's tooltip has what left the column: the difference to the rail, and the whole name of the source.
+func test_the_tooltip_of_the_ground_has_the_difference_and_the_source() -> void:
 	var profile := _profile()
 	var long_name := "ČÚZK DMR 5G terrain surface for the whole Kralupy corridor, including the cutting near kilometre thirteen"
 	profile["source_names"] = [long_name]
@@ -937,9 +928,11 @@ func test_long_readout_values_end_in_an_ellipsis_with_a_tooltip() -> void:
 	await get_tree().process_frame
 	panel.show_profile(profile, _ALIGNMENT)
 	panel.set_cursor(13005.0)
-	var label := panel.readout_label("source")
-	assert_int(label.text_overrun_behavior).is_equal(TextServer.OVERRUN_TRIM_ELLIPSIS)
-	assert_str(label.tooltip_text).is_equal("Source " + long_name)
+	var tip := (panel.readout_label("ground").get_parent() as Control).tooltip_text
+	assert_str(tip).is_equal("Ground 192.00 m\nGround − rail +17.00 m\nSource " + long_name)
+	assert_str(panel.readout_label("ground").text).is_equal("192.00")
+	panel.set_cursor(13020.0)
+	assert_str(panel.readout_label("ground").text).append_failure_message("no ground there").is_equal("—")
 
 
 ## Decision 2: a terrain import while the Profile tab is hidden drops the fetch in flight, so the result of the old terrain is not
@@ -1073,16 +1066,16 @@ func test_surface_model_only_rows_read_surface_model_only() -> void:
 	await get_tree().process_frame
 	panel.show_profile(profile, _ALIGNMENT)
 	panel.set_cursor(13020.0)
-	assert_str(panel.readout_label("ground").text).is_equal("Ground surface model only")
-	assert_str(panel.readout_label("difference").text).is_equal("Ground − rail —")
-	assert_str(panel.readout_label("source").text).is_equal("Source Copernicus GLO-30")
+	assert_str(panel.readout_text("ground")).is_equal("Ground surface model only")
+	assert_str(panel.readout_text("difference")).is_equal("Ground − rail —")
+	assert_str(panel.readout_text("source")).is_equal("Source Copernicus GLO-30")
 	assert_bool(panel.summary()["readout"]["surface_model"]).is_true()
 	# Halfway between a ground row and the surface-only row the nearer row is the surface one.
 	panel.set_cursor(13015.0)
-	assert_str(panel.readout_label("ground").text).is_equal("Ground surface model only")
+	assert_str(panel.readout_text("ground")).is_equal("Ground surface model only")
 	panel.set_cursor(13005.0)
-	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
-	assert_str(panel.readout_label("source").text).is_equal("Source ČÚZK DMR 5G")
+	assert_str(panel.readout_text("ground")).is_equal("Ground 192.00 m")
+	assert_str(panel.readout_text("source")).is_equal("Source ČÚZK DMR 5G")
 	assert_bool(panel.summary()["readout"]["surface_model"]).is_false()
 
 
@@ -1103,47 +1096,158 @@ func test_the_vertical_range_is_computed_once_per_redraw() -> void:
 	).is_equal(1)
 
 
-## Item 12: the legend's swatches take the theme's colours after a switch of preset, as the theme arrives after they are built.
-func test_legend_swatches_take_the_theme_colours_after_a_switch() -> void:
+## Item 12, T-359: a mark of the left column paints with the theme's colour, whichever theme that is.
+func test_the_marks_of_the_column_take_the_theme_colours_after_a_switch() -> void:
 	var shell := await _make_shell()
 	var panel := shell.profile_panel()
 	for preset_id: StringName in [UiPreset.SANDBOX, UiPreset.ENGINEERING]:
 		shell.apply_preset(preset_id)
 		await get_tree().process_frame
-		await get_tree().process_frame
-		# The legend's items are cut, fill and no ground, in that order; each is a row whose first child is its swatch.
-		var items := panel.legend_items()
-		var keys := ["cut", "fill", "no_ground"]
-		for index in keys.size():
-			var key: String = keys[index]
-			var swatch := (items[index] as Control).get_child(0) as ColorRect
-			var expected := panel.get_theme_color(StringName(key), &"ProfilePanel")
-			assert_bool(swatch.color.is_equal_approx(expected)).append_failure_message(
-				"%s: the %s swatch is %s, not the theme's %s" % [preset_id, key, swatch.color, expected]
-			).is_true()
+		for key: String in ["rail", "ground", "cut", "fill"]:
+			var mark := (panel.readout_label(key).get_parent() as Control).get_child(0) as Control
+			assert_bool((mark.call(&"_colour", StringName(key)) as Color).is_equal_approx(panel.get_theme_color(StringName(key), &"ProfilePanel"))).append_failure_message(
+				"%s: the mark of %s" % [preset_id, key]).is_true()
 	shell.select_bottom_tab(&"timeline")
 
 
-## Item 12: a narrow, then wide, resize leaves the controls row as tall as its children, so the plot takes the full height.
+## Item 12: a narrow, then wide, resize leaves the plot its full height, under the controls while they are in the panel.
 func test_the_plot_keeps_its_height_after_a_narrow_then_wide_resize() -> void:
-	var panel := ProfilePanel.new()
-	panel.custom_minimum_size = Vector2(0.0, 240.0)
-	add_child(panel)
-	auto_free(panel)
-	panel.size = Vector2(1000.0, 240.0)
-	await get_tree().process_frame
-	for width: float in [640.0, 560.0, 1000.0]:
+	var panel := _make_panel()
+	for width: float in [1000.0, 640.0, 560.0, 1000.0]:
 		panel.size = Vector2(width, 240.0)
 		await get_tree().process_frame
 		await get_tree().process_frame
-	var controls := panel.controls_row()
-	var bottom := 0.0
-	for child: Node in controls.get_children():
-		var item := child as Control
-		if item != null and item.is_visible_in_tree():
-			bottom = maxf(bottom, item.position.y + item.size.y)
-	assert_float(controls.size.y).append_failure_message("the controls row is %f px tall, its children end at %f" % [controls.size.y, bottom]).is_equal_approx(bottom, 0.5)
-	assert_float(panel.plot_rect().position.y).is_equal_approx(bottom + ProfilePanel.GAP_PX, 0.5)
+	assert_float(panel.plot_rect().position.y).is_equal_approx(panel.tab_head().size.y + ProfilePanel.GAP_PX + ProfilePanel.ROW_GAP_PX, 0.5)
+
+
+## T-359: the shell puts the tab's controls at the right end of the row of the tabs, and only while the tab is chosen.
+func test_the_controls_stand_in_the_row_of_the_tabs_with_their_tab_only() -> void:
+	var shell := await _make_shell(Vector2(1280.0, 720.0))
+	var panel := shell.profile_panel()
+	for preset_id: StringName in [UiPreset.ENGINEERING, UiPreset.SANDBOX]:
+		shell.apply_preset(preset_id)
+		shell.select_bottom_tab(&"profile")
+		for _i in 3:
+			await get_tree().process_frame
+		var head := panel.tab_head()
+		var bar := shell.bottom_tabs().get_tab_bar()
+		assert_bool(head.is_visible_in_tree()).is_true()
+		assert_bool(bar.get_global_rect().grow(1.0).encloses(head.get_global_rect())).append_failure_message(
+			"%s: the controls %s are not in the row %s" % [preset_id, head.get_global_rect(), bar.get_global_rect()]).is_true()
+		for index in shell.bottom_tabs().get_tab_count():
+			if not shell.bottom_tabs().is_tab_hidden(index):
+				assert_bool(shell.bottom_tab_rect(index).intersects(head.get_global_rect())).append_failure_message("%s: tab %d is under the controls" % [preset_id, index]).is_false()
+		shell.select_bottom_tab(&"timeline")
+		for _i in 3:
+			await get_tree().process_frame
+		assert_bool(head.is_visible_in_tree()).is_false()
+
+
+const _PLAN_ROWS := [
+	{"kind": "line", "s0": 13000.0, "s1": 13010.0, "radius": null, "a": null, "direction": "straight"},
+	{"kind": "clothoid", "s0": 13010.0, "s1": 13020.0, "radius": 500.0, "a": 70.7, "direction": "right"},
+	{"kind": "arc", "s0": 13020.0, "s1": 13030.0, "radius": 500.0, "a": null, "direction": "right"},
+	{"kind": "arc", "s0": 13030.0, "s1": 13040.0, "radius": 250.0, "a": null, "direction": "left"},
+]
+
+
+func _bands_reply(_method: String, _params: Dictionary) -> IpcEnvelope:
+	var envelope := IpcEnvelope.new()
+	envelope.type = "res"
+	envelope.result = {"horizontal": _PLAN_ROWS, "vertical": [{"kind": "grade", "s0": 13000.0, "s1": 13030.0, "grade_permille": -11.34}]}
+	return envelope
+
+
+## T-359: the left column names the element of the plan at the cursor, and its gradient; a dash where there is none.
+func test_the_left_column_reads_the_plan_and_the_gradient() -> void:
+	var panel := _make_panel()
+	panel.set_settings_path("user://test_profile_plan.cfg")
+	panel.set_request_override(_bands_reply)
+	await get_tree().process_frame
+	panel.show_profile(_profile(), _ALIGNMENT)
+	await get_tree().process_frame
+	assert_bool(panel.plan_row().visible).is_true()
+	assert_float(panel.strip_height()).append_failure_message("no band under the profile until one is chosen").is_equal(0.0)
+	var expected := {13005.0: "Straight", 13015.0: "Transition to the right, A 71 m", 13025.0: "Curve to the right, R 500 m", 13035.0: "Curve to the left, R 250 m"}
+	assert_str(panel.readout_label("rail").text).is_equal("175.00")
+	for station: float in expected:
+		panel.set_cursor(station)
+		assert_str(panel.readout_text("plan")).is_equal(expected[station])
+	assert_str(panel.readout_label("gradient").text).append_failure_message("no grade covers 13035").is_equal("—")
+	panel.set_cursor(13005.0)
+	assert_str(panel.readout_label("gradient").text).is_equal("−11.3")
+
+
+## T-359: every kind of transition has its word; the bands of a line no longer shown, and their values, are gone at once.
+func test_every_transition_is_named_and_another_lines_bands_are_forgotten() -> void:
+	var rows := _PLAN_ROWS.duplicate(true)
+	var panel := _make_panel()
+	panel.set_settings_path("user://test_profile_plan.cfg")
+	panel.set_request_override(func(_method: String, _params: Dictionary) -> IpcEnvelope:
+		var envelope := _bands_reply("", {})
+		envelope.result = {"horizontal": rows, "vertical": []}
+		return envelope)
+	await get_tree().process_frame
+	for kind: String in ["bloss", "cubic_parabola"]:
+		rows[1]["kind"] = kind
+		rows[1]["a"] = null
+		panel.show_profile(_profile(), _ALIGNMENT)
+		panel.set_cursor(13015.0)
+		assert_str(panel.readout_text("plan")).is_equal("Transition to the right")
+	panel.set_request_override(func(_method: String, _params: Dictionary) -> IpcEnvelope: return null)
+	panel.show_profile(_profile(), "another_line")
+	assert_str(panel.readout_text("plan")).is_equal("—")
+	assert_bool(panel.plan_row().visible).is_false()
+
+
+## T-359: while a design is edited every band is shown but the stations, which the axis has, until somebody chooses.
+func test_edit_mode_shows_the_bands_but_the_stations() -> void:
+	var panel := _make_panel()
+	panel.set_settings_path("user://test_profile_none.cfg")
+	panel.set_request_override(_bands_reply)
+	await panel.enter_design(_ALIGNMENT)
+	for key: StringName in panel.strip().row_keys():
+		assert_bool(panel.strip().is_band_visible(key)).append_failure_message(key).is_equal(key != &"stations")
+	panel.leave_design()
+	assert_bool(panel.strip().is_band_visible(&"cant")).is_false()
+	# A row with less room leaves the speed tiers out, and nothing else.
+	await panel.enter_design(_ALIGNMENT)
+	panel.fit_tab_head(2000.0)
+	assert_bool(panel.speed_band().selector().visible).is_true()
+	panel.fit_tab_head(300.0)
+	assert_bool(panel.speed_band().selector().visible).is_false()
+	assert_bool(panel.window_choice().visible and panel.bands_menu().visible).is_true()
+	panel.leave_design()
+
+
+## T-359: the names and the values of the left column fit it, in each language.
+func test_the_left_column_fits_in_each_language() -> void:
+	var before := TranslationServer.get_locale()
+	for locale: String in ["en", "cs", "de"]:
+		TranslationServer.set_locale(locale)
+		var panel := _make_panel()
+		panel.theme = load("res://addons/coypu_shell/ui/theme/engineering_theme.tres")
+		panel.set_request_override(_bands_reply)
+		await get_tree().process_frame
+		panel.show_profile(_profile(), _ALIGNMENT)
+		await get_tree().process_frame
+		for station: float in [13005.0, 13025.0]:
+			panel.set_cursor(station)
+			for cell: Node in [panel.get_node("PlanCell"), panel.readout_column(), panel.get_node("StationCell")]:
+				assert_float((cell as Control).get_combined_minimum_size().x).append_failure_message("%s: %s" % [locale, cell.name]).is_less_equal(ProfilePanel.COLUMN_WIDTH_PX)
+				for child: Node in cell.get_children():
+					var label := child as Label
+					if label != null:
+						var wide := label.get_theme_font(&"font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
+						assert_float(wide).append_failure_message("%s: '%s' is cut" % [locale, label.text]).is_less_equal(ProfilePanel.COLUMN_WIDTH_PX)
+		panel.free()
+	TranslationServer.set_locale(before)
+
+
+## The dashes of the ground run on over the corners of its line, and cover the share of it that the dash and the gap give.
+func test_the_dashes_run_on_over_the_corners() -> void:
+	var dashes := ProfilePanel.dash_segments(PackedVector2Array([Vector2.ZERO, Vector2(7.0, 0.0), Vector2(7.0, 9.0)]), 5.0, 3.0)
+	assert_array(Array(dashes)).is_equal([Vector2.ZERO, Vector2(5.0, 0.0), Vector2(7.0, 1.0), Vector2(7.0, 6.0)])
 
 
 ## Item 12: at stations of about 13 000 m, a sliver of a 10 m segment, cut by the formation at a fraction t from 1e-6 to 1 − 1e-6, is
@@ -1245,15 +1349,15 @@ func test_cut_and_fill_read_a_dash_on_a_row_with_no_bare_ground() -> void:
 	await get_tree().process_frame
 	panel.show_profile(_profile(), _ALIGNMENT)
 	panel.set_cursor(13020.0)
-	assert_str(panel.readout_label("cut").text).is_equal("Cut —")
-	assert_str(panel.readout_label("fill").text).is_equal("Fill —")
+	assert_str(panel.readout_text("cut")).is_equal("Cut —")
+	assert_str(panel.readout_text("fill")).is_equal("Fill —")
 	panel.set_cursor(13005.0)
-	assert_str(panel.readout_label("cut").text).is_equal("Cut 18.0 m²")
-	assert_str(panel.readout_label("fill").text).is_equal("Fill 0.0 m²")
+	assert_str(panel.readout_text("cut")).is_equal("Cut 18.0 m²")
+	assert_str(panel.readout_text("fill")).is_equal("Fill 0.0 m²")
 	panel.show_profile(_surface_only_profile(), _ALIGNMENT)
 	panel.set_cursor(13010.0)
-	assert_str(panel.readout_label("cut").text).is_equal("Cut —")
-	assert_str(panel.readout_label("fill").text).is_equal("Fill —")
+	assert_str(panel.readout_text("cut")).is_equal("Cut —")
+	assert_str(panel.readout_text("fill")).is_equal("Fill —")
 
 
 ## T-137 Part C, review item 5: ground within a few millimetres of the formation over hundreds of pixels gives only polygons that
@@ -1330,16 +1434,16 @@ func test_hover_changes_the_readout_and_adds_the_pointer_label() -> void:
 	panel.show_profile(_profile(), _ALIGNMENT)
 	panel.set_cursor(13005.0)
 	await get_tree().process_frame
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
 
 	# A tenth of the way along the 13 000 m to 13 040 m line is 13 004 m, between two rows that both have ground at 192 m (the
 	# gap starts at 13 020 m, so 13 010 m would interpolate across it).
 	panel.pointer_hover(Vector2(_plot_x(panel, 0.1), panel.plot_rect().position.y + 5.0))
 	assert_bool(panel.is_hovering()).is_true()
 	assert_float(panel.hover_station()).is_equal_approx(13004.0, 0.01)
-	assert_str(panel.readout_label("station").text).is_equal("km 13.004 (pointer)")
-	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
-	assert_str(panel.readout_label("rail").text).is_equal("Rail 175.00 m")
+	assert_str(panel.readout_text("station")).is_equal("km 13.004 (pointer)")
+	assert_str(panel.readout_text("ground")).is_equal("Ground 192.00 m")
+	assert_str(panel.readout_text("rail")).is_equal("Rail 175.00 m")
 	# The cursor is still where it was: the pointer does not move it.
 	assert_float(panel.cursor_station()).is_equal_approx(13005.0, 1e-6)
 
@@ -1351,18 +1455,18 @@ func test_leaving_the_plot_restores_the_cursor_readout() -> void:
 	panel.set_cursor(13005.0)
 	await get_tree().process_frame
 	panel.pointer_hover(Vector2(_plot_x(panel, 0.5), panel.plot_rect().position.y + 5.0))
-	assert_str(panel.readout_label("station").text).is_equal("km 13.020 (pointer)")
+	assert_str(panel.readout_text("station")).is_equal("km 13.020 (pointer)")
 
 	panel.pointer_leave()
 	assert_bool(panel.is_hovering()).is_false()
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
-	assert_str(panel.readout_label("ground").text).is_equal("Ground 192.00 m")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
+	assert_str(panel.readout_text("ground")).is_equal("Ground 192.00 m")
 
 	# A pointer on the readout column, outside the plot, is not a hover either.
 	panel.pointer_hover(Vector2(_plot_x(panel, 0.5), panel.plot_rect().position.y + 5.0))
 	panel.pointer_hover(Vector2(panel.size.x - 2.0, panel.plot_rect().position.y + 5.0))
 	assert_bool(panel.is_hovering()).is_false()
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
 
 
 func test_hover_causes_no_backend_request_and_no_profile_rebuild() -> void:
@@ -1406,7 +1510,7 @@ func test_a_click_sets_the_cursor_when_no_playback_is_bound() -> void:
 	panel.show_profile(_profile(), _ALIGNMENT)
 	panel.pointer_click(Vector2(_plot_x(panel, 0.25), panel.plot_rect().position.y + 5.0))
 	assert_float(panel.cursor_station()).is_equal_approx(13010.0, 0.01)
-	assert_str(panel.readout_label("station").text).is_equal("km 13.010")
+	assert_str(panel.readout_text("station")).is_equal("km 13.010")
 
 
 ## The readout is current in the call of a seek while paused: the playback's time signal brings the cursor at once, with no frame
@@ -1420,12 +1524,12 @@ func test_a_seek_while_paused_moves_the_cursor_without_a_frame() -> void:
 	controller.station = 13005.0
 	panel.bind_playback(controller)
 	await get_tree().process_frame
-	assert_str(panel.readout_label("station").text).is_equal("km 13.005")
+	assert_str(panel.readout_text("station")).is_equal("km 13.005")
 
 	controller.station = 13020.0
 	EventBus.playback_time_changed.emit(2.0)
 	assert_float(panel.cursor_station()).is_equal_approx(13020.0, 1e-6)
-	assert_str(panel.readout_label("station").text).is_equal("km 13.020")
+	assert_str(panel.readout_text("station")).is_equal("km 13.020")
 	panel.bind_playback(null)
 
 

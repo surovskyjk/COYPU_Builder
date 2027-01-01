@@ -62,8 +62,8 @@
     {
       "id": "ifc",
       "title": "Hand the model over",
-      "text": "IFC is the format in which building programs exchange models. Press [IFC] and choose [Export IFC…].",
-      "targets": ["command:ifc.menu"],
+      "text": "IFC is the format in which building programs exchange models. On the tab [Model] open the menu [IFC] and choose [Export IFC…].",
+      "targets": ["command:ifc.export"],
       "until": "dialog.ifc",
       "show_me": "open_ifc"
     },
@@ -71,7 +71,7 @@
       "id": "write",
       "title": "Write the IFC file",
       "text": "Choose where the file goes and press [Export]. The app then checks the file and lists what it found.",
-      "targets": ["ifc.ok", "command:ifc.menu"],
+      "targets": ["ifc.ok", "command:ifc.export"],
       "until": "ifc.saved",
       "show_me": "save_ifc"
     }

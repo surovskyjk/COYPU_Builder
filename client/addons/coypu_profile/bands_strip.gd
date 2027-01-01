@@ -5,16 +5,18 @@ extends Control
 ## band maps a station to the same x as the plot above it. It computes no geometry: each value drawn is a value of the reply, and the
 ## only arithmetic is the drawing's (station to x, a value to a band's height, text widths).
 ##
-## The bands, top to bottom: Stations (a label every 100 m, km marks), Horizontal (the curvature diagram: straights on the axis, left
-## curves above and right below, with R= and A= labels), Gradients (‰ and length per grade, the curve R at each VPI), Cant (the cant
+## The bands, top to bottom: Stations (a label every 100 m, km marks), Gradients (‰ and length per grade, the curve R at each VPI), Cant (the cant
 ## diagram, with mm at each plateau), Heights (design and ground at each tick, a dash where there is no ground) and Kilometrage (the
 ## chainage breaks), then Structures (T-195: each bridge, tunnel, culvert and wall a bar over its range, with its kind). An element's label sits at the middle of the part of it inside the window, so a long one keeps its label. Each band can be hidden; [method visibility] and [method set_visibility] are what the panel saves.
+##
+## The row Plan ([constant PLAN_ROW]) is one of the bands by name, so it is hidden and kept like them, but [PlanRow] draws it above the
+## profile and it has no height here (T-359). Each band's name and unit stand in the panel's left column.
 ##
 ## Labels never overlap. All candidate labels of the strip are placed in priority order (km marks before 500 m, 500 m before 100 m,
 ## 100 m before element boundaries); a label that would touch one already placed, or leave the plot's width, is dropped. Text is
 ## drawn at the theme's default size and never smaller.
 ##
-## Another addon may add rows after these ([method add_row], T-190: the checks): each brings its title, caption, height in lines and
+## Another addon may add rows after these ([method add_row], T-190: the checks): each brings its title, unit, height in lines and
 ## a drawer the strip calls inside its own draw. The rows are hidden and kept like the strip's own.
 
 ## The row keys changed (a row was added): the panel's menu and saved choice follow [method row_keys].
@@ -28,14 +30,14 @@ const BAND_ORDER: Array[StringName] = [
 	&"stations", &"horizontal", &"gradients", &"cant", &"heights", &"kilometrage", &"structures",
 ]
 const BAND_LINES := {
-	&"stations": 1.0, &"horizontal": 1.5, &"gradients": 1.0, &"cant": 1.0, &"heights": 2.0, &"kilometrage": 1.0,
+	&"stations": 1.0, &"gradients": 1.0, &"cant": 1.0, &"heights": 2.0, &"kilometrage": 1.0,
 	&"structures": 1.0,
 }
+## The row above the profile, which [PlanRow] draws.
+const PLAN_ROW := &"horizontal"
 const LINE_PAD_PX := 2.0
 const BAND_PAD_PX := 3.0
 const LABEL_GAP_PX := 4.0
-const DIAGRAM_SHARE := 0.38
-const CAPTION_PAD_PX := 4.0
 
 const PRIORITY_KM := 5
 const PRIORITY_HALF_KM := 4
@@ -43,21 +45,13 @@ const PRIORITY_100_M := 3
 const PRIORITY_ELEMENT := 2
 const PRIORITY_BOUNDARY := 1
 
-const _COLOURS := {
-	"rail": Color(0.12, 0.13, 0.16),
-	"grid": Color(0.6, 0.62, 0.66, 0.6),
-	"ground": Color(0.45, 0.32, 0.18),
-	"band_left": Color(0.16, 0.42, 0.75),
-	"band_right": Color(0.78, 0.33, 0.16),
-	"structure": Color(0.36, 0.38, 0.44, 0.35),
-}
+static var _COLOURS := CoypuLook.profile()
 
 var _bands: Dictionary = {}
 var _visible := {}
 var _window := Vector2.ZERO
 var _plot_x := 0.0
 var _plot_w := 0.0
-var _caption_w := 0.0
 var _drawn_rects: Array[Rect2] = []
 var _drawn_texts := PackedStringArray()
 var _font_size_used := 0
@@ -82,12 +76,11 @@ func bands() -> Dictionary:
 
 
 ## The station window shown and where the plot lies across the strip: `plot_x` is the plot's left edge in the strip's own
-## coordinates, `plot_w` its width. The band captions sit left of `plot_x`.
+## coordinates, `plot_w` its width. The bands' names stand left of `plot_x`.
 func set_view(window: Vector2, plot_x: float, plot_w: float) -> void:
 	_window = window
 	_plot_x = plot_x
 	_plot_w = plot_w
-	_caption_w = plot_x
 	queue_redraw()
 
 
@@ -122,10 +115,10 @@ func set_visibility(choice: Dictionary) -> void:
 
 ## Adds a row after the strip's own (T-190). `drawer` is called as `drawer(strip, rect)` while the strip draws, with the row's
 ## rectangle, and draws through the strip's own draw calls. A key already used is refused. The row starts shown.
-func add_row(key: StringName, title: String, caption: String, lines: float, drawer: Callable) -> bool:
+func add_row(key: StringName, title: String, unit: String, lines: float, drawer: Callable) -> bool:
 	if row_keys().has(key):
 		return false
-	_extra_rows.append({"key": key, "title": title, "caption": caption, "lines": lines, "drawer": drawer})
+	_extra_rows.append({"key": key, "title": title, "unit": unit, "lines": lines, "drawer": drawer})
 	_visible[key] = true
 	rows_changed.emit()
 	queue_redraw()
@@ -168,7 +161,7 @@ static func band_title(key: StringName) -> String:
 		&"stations":
 			return TranslationServer.translate("Stations")
 		&"horizontal":
-			return TranslationServer.translate("Horizontal")
+			return TranslationServer.translate("Plan", "row of the profile")
 		&"gradients":
 			return TranslationServer.translate("Gradients")
 		&"cant":
@@ -181,23 +174,25 @@ static func band_title(key: StringName) -> String:
 			return TranslationServer.translate("Kilometrage")
 
 
-## The short caption written left of a band, in the plot's axis column.
-static func band_caption(key: StringName) -> String:
+## The unit of a band's values, written after its name; empty where it has none.
+static func band_unit(key: StringName) -> String:
 	match key:
-		&"stations":
+		&"stations", &"kilometrage":
 			return TranslationServer.translate("km")
-		&"horizontal":
-			return TranslationServer.translate("Plan", "bands caption")
 		&"gradients":
 			return TranslationServer.translate("‰")
 		&"cant":
-			return TranslationServer.translate("Cant")
+			return TranslationServer.translate("mm")
 		&"heights":
-			return TranslationServer.translate("H")
-		&"structures":
-			return TranslationServer.translate("Str.", "bands caption")
-		_:
-			return TranslationServer.translate("Chain.")
+			return TranslationServer.translate("m a.s.l.")
+	return ""
+
+
+## The name of a row with its unit, "Cant [mm]".
+func row_heading(key: StringName) -> String:
+	var row := _extra_row(key)
+	var unit := String(row["unit"]) if not row.is_empty() else band_unit(key)
+	return row_title(key) if unit.is_empty() else "%s [%s]" % [row_title(key), unit]
 
 
 func line_height() -> float:
@@ -206,6 +201,8 @@ func line_height() -> float:
 
 ## The height of one band, from the lines of text it holds.
 func band_height(key: StringName) -> float:
+	if key == PLAN_ROW:
+		return 0.0
 	var lines: float = float(BAND_LINES[key]) if BAND_LINES.has(key) else float(_extra_row(key).get("lines", 1.0))
 	return ceilf(lines * line_height() + 2.0 * BAND_PAD_PX)
 
@@ -223,7 +220,7 @@ func strip_height() -> float:
 func band_rect(key: StringName) -> Rect2:
 	var top := 0.0
 	for each: StringName in row_keys():
-		if not is_band_visible(each):
+		if not is_band_visible(each) or each == PLAN_ROW:
 			continue
 		var h := band_height(each)
 		if each == key:
@@ -308,14 +305,12 @@ func label_candidates() -> Array:
 	var font := _font()
 	var font_size := _font_size()
 	for key: StringName in BAND_ORDER:
-		if not is_band_visible(key):
+		if not is_band_visible(key) or key == PLAN_ROW:
 			continue
 		var band := band_rect(key)
 		match key:
 			&"stations":
 				_station_labels(out, band, font, font_size)
-			&"horizontal":
-				_horizontal_labels(out, band, font, font_size)
 			&"gradients":
 				_gradient_labels(out, band, font, font_size)
 			&"cant":
@@ -383,30 +378,6 @@ func _station_labels(out: Array, band: Rect2, font: Font, font_size: int) -> voi
 		if priority == PRIORITY_KM:
 			text = tr("km %s") % text
 		_label(out, &"stations", PackedStringArray([text]), x_of(station), top, priority, font, font_size)
-
-
-func _horizontal_labels(out: Array, band: Rect2, font: Font, font_size: int) -> void:
-	var line_h := font.get_height(font_size)
-	var axis := band.position.y + band.size.y * 0.5
-	for row: Dictionary in _bands.get("horizontal", []):
-		var s0 := float(row["s0"])
-		var s1 := float(row["s1"])
-		if not _in_window(s0, s1):
-			continue
-		var kind := String(row["kind"])
-		var left := String(row["direction"]) == "left"
-		var text := ""
-		var priority := PRIORITY_ELEMENT
-		if kind == "arc" and row.get("radius") != null:
-			text = tr("R=%s") % Fmt.number(float(row["radius"]), 0)
-			priority = PRIORITY_100_M
-		elif kind == "clothoid" and row.get("a") != null:
-			text = tr("A=%s") % Fmt.number(float(row["a"]), 0)
-		else:
-			continue
-		# A left curve's label sits above the axis, beside its diagram; a right curve's below.
-		var top := axis - line_h - 1.0 if left else axis + 1.0
-		_label(out, &"horizontal", PackedStringArray([text]), _visible_centre(s0, s1), top, priority, font, font_size)
 
 
 func _gradient_labels(out: Array, band: Rect2, font: Font, font_size: int) -> void:
@@ -517,27 +488,24 @@ func _draw() -> void:
 		return
 	var font := _font()
 	var font_size := _font_size()
-	var ink := _colour("rail")
+	var strong := CoypuLook.font(true)
+	var ink := _colour("ink")
 	var grid := _colour("grid")
 	for key: StringName in row_keys():
-		if not is_band_visible(key):
+		if not is_band_visible(key) or key == PLAN_ROW:
 			continue
 		var band := band_rect(key)
 		draw_line(Vector2(0.0, band.position.y), Vector2(_plot_x + _plot_w, band.position.y), grid, 1.0)
 		var extra := _extra_row(key)
-		var caption := String(extra["caption"]) if not extra.is_empty() else band_caption(key)
-		var caption_w := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		if caption_w + CAPTION_PAD_PX <= _caption_w:
-			var baseline := band.position.y + BAND_PAD_PX + font.get_ascent(font_size)
-			draw_string(font, Vector2(_caption_w - caption_w - CAPTION_PAD_PX, baseline), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		var heading := SpeedBand.elide(strong, CoypuTokens.SIZE_LABEL, row_heading(key), _plot_x - 2.0 * ProfilePanel.COLUMN_X_PX)
+		var baseline := band.position.y + BAND_PAD_PX + strong.get_ascent(CoypuTokens.SIZE_LABEL)
+		draw_string(strong, Vector2(ProfilePanel.COLUMN_X_PX, baseline), heading, HORIZONTAL_ALIGNMENT_LEFT, -1, CoypuTokens.SIZE_LABEL, ink)
 		if not extra.is_empty():
 			(extra["drawer"] as Callable).call(self, band)
 			continue
 		match key:
 			&"stations":
 				_draw_station_ticks(band, grid)
-			&"horizontal":
-				_draw_curvature(band)
 			&"gradients":
 				_draw_grade_cells(band, grid)
 			&"cant":
@@ -569,60 +537,6 @@ func _draw_station_ticks(band: Rect2, colour: Color) -> void:
 		var x := x_of(float(k) * 100.0)
 		var long := k % 10 == 0
 		draw_line(Vector2(x, band.end.y - (band.size.y * 0.5 if long else 3.0)), Vector2(x, band.end.y), colour, 2.0 if long else 1.0)
-
-
-## The curvature diagram: a straight on the axis, an arc at its height (left above, right below, in proportion to 1/R against the
-## sharpest curve of the bands), and a transition as the ramp between its neighbours.
-func _draw_curvature(band: Rect2) -> void:
-	var rows: Array = _bands.get("horizontal", [])
-	if rows.is_empty():
-		return
-	var axis := band.position.y + band.size.y * 0.5
-	var amplitude := band.size.y * DIAGRAM_SHARE
-	var sharpest := 0.0
-	for row: Dictionary in rows:
-		if row.get("radius") != null and float(row["radius"]) > 0.0:
-			sharpest = maxf(sharpest, 1.0 / float(row["radius"]))
-	draw_line(Vector2(_plot_x, axis), Vector2(_plot_x + _plot_w, axis), _colour("grid"), 1.0)
-	var points := PackedVector2Array()
-	for i in rows.size():
-		var row: Dictionary = rows[i]
-		var s0 := float(row["s0"])
-		var s1 := float(row["s1"])
-		if not _in_window(s0, s1):
-			continue
-		var ends := _curvature_ends(rows, i)
-		var scale := amplitude / sharpest if sharpest > 0.0 else 0.0
-		points.append(Vector2(_clip_x(x_of(s0)), axis - ends.x * scale))
-		points.append(Vector2(_clip_x(x_of(s1)), axis - ends.y * scale))
-	if points.size() >= 2:
-		draw_polyline(points, _colour("band_left"), 1.5, true)
-
-
-## The signed curvature (left positive) at the start and the end of the row `i`: a line has none, an arc its own, and a transition
-## runs from its neighbour's to its curve's (an entry) or from its curve's to its neighbour's (an exit).
-static func _curvature_ends(rows: Array, i: int) -> Vector2:
-	var row: Dictionary = rows[i]
-	var kind := String(row["kind"])
-	if kind == "line" or row.get("radius") == null or float(row["radius"]) <= 0.0:
-		return Vector2.ZERO
-	var k := 1.0 / float(row["radius"]) * (1.0 if String(row["direction"]) == "left" else -1.0)
-	if kind == "arc":
-		return Vector2(k, k)
-	var previous: Dictionary = rows[i - 1] if i > 0 else {}
-	var next: Dictionary = rows[i + 1] if i + 1 < rows.size() else {}
-	if _same_curve(row, next):
-		return Vector2(0.0, k)
-	if _same_curve(row, previous):
-		return Vector2(k, 0.0)
-	if previous.is_empty() or String(previous["kind"]) == "line":
-		return Vector2(0.0, k)
-	return Vector2(k, 0.0)
-
-
-## Whether `other` is the arc of the curve the transition `row` belongs to: an arc of the same R turning the same way.
-static func _same_curve(row: Dictionary, other: Dictionary) -> bool:
-	return not other.is_empty() and String(other["kind"]) == "arc" and other.get("radius") == row.get("radius") 		and String(other["direction"]) == String(row["direction"])
 
 
 func _draw_grade_cells(band: Rect2, colour: Color) -> void:
@@ -661,7 +575,7 @@ func _draw_cant(band: Rect2) -> void:
 		points.append(Vector2(_clip_x(x_of(s0)), base - float(row["d0_mm"]) * scale))
 		points.append(Vector2(_clip_x(x_of(s1)), base - float(row["d1_mm"]) * scale))
 	if points.size() >= 2:
-		draw_polyline(points, _colour("band_right"), 1.5, true)
+		draw_polyline(points, _colour("ink"), 1.5, true)
 
 
 func _draw_tick_lines(band: Rect2, colour: Color) -> void:
@@ -675,8 +589,8 @@ func _draw_tick_lines(band: Rect2, colour: Color) -> void:
 
 func _draw_structures() -> void:
 	for bar: Rect2 in structure_bars():
-		draw_rect(bar, _colour("structure"))
-		draw_rect(bar, _colour("rail"), false, 1.0)
+		draw_rect(bar, _colour("band_structure"))
+		draw_rect(bar, _colour("ink"), false, 1.0)
 
 
 func _draw_breaks(band: Rect2) -> void:

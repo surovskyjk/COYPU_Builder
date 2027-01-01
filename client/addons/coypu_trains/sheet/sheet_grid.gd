@@ -35,10 +35,6 @@ const EDITOR_LEAST_PX := 64.0
 const DRAG_START_PX := 5.0
 const MARK_PX := 6.0
 const CACHE_MAX := 20000
-const SELECT_COLOUR := Color(0.15, 0.39, 0.92)
-const WRONG_COLOUR := Color(0.78, 0.12, 0.1)
-const WARNING_COLOUR := Color(0.85, 0.5, 0.05)
-const NOTE_COLOUR := Color(0.3, 0.5, 0.75)
 
 enum Zone { NONE, CELL, COLUMN_TITLE, ROW_TITLE, CORNER }
 
@@ -1015,7 +1011,7 @@ func _read_colours() -> void:
 	_paper = box.bg_color if box != null else Color.WHITE
 	# A see-through field, as on a floating panel, is no ground for cells that slide under others.
 	if _paper.a < 0.99:
-		_paper = Color.WHITE if _ink.get_luminance() < 0.5 else Color(0.12, 0.13, 0.15)
+		_paper = CoypuLook.light(&"surface") if _ink.get_luminance() < 0.5 else CoypuLook.dark(&"surface")
 
 
 ## The cells say something else, all of them maybe.
@@ -1074,7 +1070,7 @@ func _draw_titles(first: Vector2i, last: Vector2i, frozen: Vector2i) -> void:
 
 func _draw_title(box: Rect2, text: String, chosen: bool) -> void:
 	if chosen:
-		draw_rect(box, Color(SELECT_COLOUR, 0.18))
+		draw_rect(box, CoypuLook.of(self, &"accent", 0.18))
 	draw_rect(box, Color(_ink, 0.16), false, 1.0)
 	if not text.is_empty():
 		var line := line_of(text, box.size.x - 4.0, SheetModel.LOOK_CENTRE)

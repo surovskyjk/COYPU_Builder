@@ -31,7 +31,7 @@ static func _regex() -> void:
 ## writes it ("60 kg/m" is "60 kg / 1 m"), else as typed.
 static func stored(text: String) -> String:
 	_regex()
-	var body := text.strip_edges()
+	var body := text.strip_edges().replace(Fmt.MINUS, "-")
 	if body.contains(",") and not body.contains("("):
 		body = body.replace(",", ".")
 	return _per_metre.sub(body, PER_METRE)

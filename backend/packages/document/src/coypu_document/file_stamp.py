@@ -43,6 +43,10 @@ def take(path: Path) -> FileStamp:
     return FileStamp(status.st_size, status.st_mtime_ns, status.st_ino, digest)
 
 
+UNKNOWN = FileStamp(-1, -1, -1, "")
+"""Fits no file, so a save over whatever is there asks first."""
+
+
 def look(path: Path, known: FileStamp | None) -> FileStamp | None:
     """Blocking: the stamp of the file at `path` now, or None when there is none. The content is read only
     when the file does not look like `known`. Raises `OSError` when the file cannot be read."""

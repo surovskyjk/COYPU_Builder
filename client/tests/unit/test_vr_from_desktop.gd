@@ -137,15 +137,6 @@ func test_the_arguments_of_the_start_that_takes_over() -> void:
 	assert_bool(XrSession.vr_mode_requested(args)).is_false()
 
 
-## `--read-only` belongs to the project the app was started with, so an editable one opened since comes back editable.
-func test_read_only_goes_along_only_with_a_read_only_project() -> void:
-	var args := PackedStringArray(["--read-only", "--profile-idealised"])
-	assert_array(XrRestart.args_for_open_project(args, false)).is_equal(PackedStringArray(["--profile-idealised"]))
-	assert_array(XrRestart.args_for_open_project(args, true)).is_equal(args)
-	assert_array(XrRestart.args_for_open_project(PackedStringArray(["--profile-idealised"]), true)).is_equal(
-			PackedStringArray(["--profile-idealised"]))
-
-
 ## The view goes through the file once, to the last digit, and an old one is not used.
 func test_the_view_comes_back_once() -> void:
 	var view := {"eye": [2400.123456789, 12.0, -3100.5], "time": 900.25}
@@ -219,6 +210,19 @@ func test_enter_vr_keeps_a_read_only_start() -> void:
 	assert_array(Array(_calls[1][1])).contains(["--read-only"])
 	ProjectFiles._read_only_start = ""
 	Session.replace_project({}, PackedStringArray())
+
+
+## T-343: the start that takes over when the VR software ended keeps it read-only too, and only for the project that the switch opened.
+@warning_ignore("unused_parameter")
+func test_a_hand_over_keeps_a_read_only_start(started_with: String, kept: bool, test_parameters := [
+		["/projects/Trať 1.coypub", true], ["/projects/another.coypub", false]]) -> void:
+	ProjectFiles._read_only_start = started_with
+	Session.set_project_state({"project_id": "p", "name": "Trať 1", "path": "/projects/Trať 1.coypub", "read_only": true})
+	_desktop._on_runtime_quit()
+	ProjectFiles._read_only_start = ""
+	Session.replace_project({}, PackedStringArray())
+	assert_str(_calls[0][0]).is_equal("hand_over")
+	assert_bool((_calls[0][1] as PackedStringArray).has("--read-only")).is_equal(kept)
 
 
 func test_enter_vr_says_what_is_missing() -> void:

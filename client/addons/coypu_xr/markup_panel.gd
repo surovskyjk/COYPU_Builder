@@ -16,9 +16,9 @@ const MARGIN_PX := 18
 const CATEGORY_PX := Vector2(300, 76)
 const TEXT_PX := Vector2(480, 76)
 const ACTION_PX := Vector2(300, 76)
-const BACKGROUND := Color(0.08, 0.09, 0.11, 1.0)
-const HIGHLIGHT := Color(0.25, 0.85, 1.0)
-const ERROR_COLOUR := Color(1.0, 0.55, 0.45)
+static var BACKGROUND := CoypuLook.dark(&"ground")
+static var HIGHLIGHT := CoypuLook.dark(&"accent")
+static var ERROR_COLOUR := CoypuLook.dark(&"error")
 
 var _category := XrMarkupTool.ISSUE
 var _text_key := ""

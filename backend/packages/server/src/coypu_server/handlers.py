@@ -180,7 +180,7 @@ from coypu_kernel.geometry.cant import RotationPivot
 from coypu_kernel.ids import new_id
 from coypu_kernel.imagery import DEFAULT_OVERLAY_OPACITY, ImageryLayer, bounds_meet, is_overlay
 from coypu_kernel.lrs import frames
-from coypu_kernel.messages import MessageError, keyed
+from coypu_kernel.messages import MessageError, Sentence, keyed, said
 from coypu_kernel.sampling import FrameTable, bake_frame_table, bake_stations
 from coypu_kernel.terrain import TerrainGrid, TerrainPoints, TerrainTin
 from coypu_kernel.terrain_surface import (
@@ -615,8 +615,17 @@ def _alignment_of(project: ProjectState, alignment_id: str) -> Alignment:
     return evaluation_of(project.evaluations, alignment_id, design.design).alignment
 
 
-def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
+def _warning_ref(warning: str) -> MessageRef:
+    """A project's warning with its key and values; one raised as plain English has no key."""
+    if isinstance(warning, Sentence):
+        return MessageRef(key=warning.key, args=warning.message_args, message=str(warning))
+    return MessageRef(key="", message=warning)
+
+
+def _project_info(project: ProjectState, epoch: int, *told: str) -> ProjectInfoResult:
+    """The project's state, with the warnings of its open and then those `told` with this reply."""
     summaries = _alignment_list(project)
+    warnings = (*project.open_warnings, *_opened_warnings(project.sources), *told)
     return ProjectInfoResult(
         project_id=project.project_id,
         crs=_crs_str(project.crs),
@@ -628,7 +637,8 @@ def _project_info(project: ProjectState, epoch: int) -> ProjectInfoResult:
         dirty=project.dirty,
         revision=project.revision,
         saved_revision=project.saved_revision,
-        warnings=(*project.open_warnings, *_opened_warnings(project.sources)),
+        warnings=tuple(str(warning) for warning in warnings),
+        warning_refs=tuple(_warning_ref(warning) for warning in warnings),
         read_only=project.read_only,
         holder=_holder_dto(project.lock_holder),
     )
@@ -642,44 +652,27 @@ def _holder_dto(holder: project_lock.LockHolder | None) -> LockHolderDTO | None:
     )
 
 
-READ_ONLY_OPEN_WARNING = (
-    "'{name}' is open read-only: {holder} holds its lock. Changes are refused; reopen the file to edit it "
-    "once "
-    "that process has closed it. If that process is gone, delete the lock file '{lock}' by hand."
-)
-"""The warning an open gives for a file another live process is editing (ADR 0014 §3). Raised again on each
-open."""
-WRITING_OPEN_WARNING = (
-    "'{name}' is open read-only: its lock is being written by another process. Changes are refused; reopen "
-    "the "
-    "file to edit it once that process has finished."
-)
-"""The warning of an unreadable lock written in the last two seconds: another process is writing it now."""
-UNWRITABLE_OPEN_WARNING = "This folder cannot be written, so '{name}' is open read-only."
-"""The warning of a file whose folder takes no lock file: it is open read-only, with no holder named."""
-READ_ONLY_FILE_WARNING = (
-    "The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name."
-)
-"""The warning of a project file that takes no write (T-297): said on opening, not at the first save."""
-FOR_READING_WARNING = (
-    "'{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without "
-    "reading only to edit it."
-)
-"""The warning of a read-only open (`project.open` with `read_only`, the assistant's read-only open)."""
-STALE_LOCK_WARNING = "'{name}': its lock was left by {holder}, which has stopped; the lock is taken over"
-"""The warning an open or a save gives when it takes over the lock of a process of another user that has
-stopped. This user's own is taken over in silence: every exit of the app ends its backend and leaves one."""
 UNREADABLE_LOCK_HOLDER = "a process whose lock record is unreadable"
-READ_ONLY_REFUSAL = "'{name}' is open read-only: {why}, so '{method}' is refused"
 
 
-def _lock_warnings(name: str, acquisition: project_lock.Acquisition) -> tuple[str, ...]:
+def _by_holder(key: str, holder: project_lock.LockHolder | None, **args: str) -> Sentence:
+    """The sentence `key` with the values of the lock's holder, or `<key>_unknown` when its record is
+    unreadable."""
+    if holder is None:
+        return said(SERVER_MESSAGES, f"{key}_unknown", **args)
+    return said(
+        SERVER_MESSAGES, key, pid=holder.pid, host=holder.host, user=holder.user, since=holder.since, **args
+    )
+
+
+def _lock_warnings(name: str, acquisition: project_lock.Acquisition) -> tuple[Sentence, ...]:
+    """What an open or a save says when it takes over the lock of a process of another user that has stopped.
+    This user's own is taken over in silence: an app that was ended by force leaves one."""
     if not acquisition.took_over or (
         acquisition.previous is not None and project_lock.own(acquisition.previous)
     ):
         return ()
-    who = UNREADABLE_LOCK_HOLDER if acquisition.previous is None else acquisition.previous.describe()
-    return (STALE_LOCK_WARNING.format(name=name, holder=who),)
+    return (_by_holder("open.stale_lock", acquisition.previous, name=name),)
 
 
 def _acquire_lock(target: Path) -> project_lock.Acquisition:
@@ -707,10 +700,8 @@ def read_only_refusal(
         return None
     if method == "project.save" and _is_save_as(project, params):
         return None
-    return ProtocolError(
-        ErrorCode.READ_ONLY,
-        READ_ONLY_REFUSAL.format(name=project.name, why=project.read_only_why, method=method),
-    )
+    why = project.read_only_why or said(SERVER_MESSAGES, "project.read_only_for_reading", name=project.name)
+    return ProtocolError(ErrorCode.READ_ONLY, str(why), key=why.key, args=why.message_args)
 
 
 def _is_save_as(project: ProjectState, params: dict[str, Any] | None) -> bool:
@@ -845,24 +836,58 @@ def note_for_recovery(session: Session, project: ProjectState) -> None:
     position = project.saved_position
     if position is None and not project.recovered:  # what an open read differently is not the user's work
         position = (project.history_cursor, project.cursor_revision)
-    recovery.note_session(project.store.root, project.name, project.path, position, project.links_from)
+    project.recovery_note, project.recovery_noted = recovery.note_session(
+        project.store.root, project.name, project.path, position, project.links_from, project.file_stamp
+    )
 
 
-def keep_and_release(project: ProjectState | None) -> str | None:
-    """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
-    recovery folder, then the project is released. Work that cannot be moved now stays in its store for the
-    next start. Returns the id of the copy that was made, or None. Never raises."""
-    if project is None:
-        return None
-    release_working(project)  # the log is in the file, and nothing holds the file open
-    kept = None
+def renew_note(project: ProjectState) -> None:
+    """Before a change of the project, and before its end: the store holds the session's note (T-326). One
+    that could not be written is tried again. A stale working copy holds a change without a history entry, so
+    the note then says that no file holds the project's state, whatever the position. Never raises."""
+    note = project.recovery_note
+    if note is None or project.store is None:
+        return
+    if project.working_copy_stale and project.dirty and note.position is not None:
+        project.recovery_note = note = replace(note, position=None)
+        project.recovery_noted = False
+    if not project.recovery_noted:
+        project.recovery_noted = recovery.write_note(project.store.root, note)
+
+
+def forget_recovery(project: ProjectState) -> None:
+    """The user has decided about the project's changes: nothing of it is kept (T-326)."""
+    project.recovery_note = None
     if project.store is not None:
-        kept = recovery.keep_if_unsaved(project.store.root)
-        if recovery.has_note(project.store.root):
+        recovery.forget_session(project.store.root)
+
+
+def keep_and_release(project: ProjectState | None) -> recovery.Outcome:
+    """Blocking: the end of an app's project that nobody was asked about (T-326): unsaved work moves to the
+    recovery folder, then the project is released. A stale working copy is written from memory first. Work
+    that cannot be moved stays in its store, which is never discarded with it. Never raises."""
+    if project is None:
+        return recovery.Outcome()
+    renew_note(project)
+    if project.recovery_note is not None and project.working_copy_stale and project.working is not None:
+        try:
+            commands.flush_working(project.working, _snapshot(project))
+            project.working_copy_stale = False
+        except Exception as exc:  # the copy then holds everything but the change that failed
+            log.warning("the last change is not in the recovery copy: %s", type(exc).__name__)
+    release_working(project)  # the log is in the file, and nothing holds the file open
+    outcome = recovery.Outcome()
+    note = project.recovery_note
+    if project.store is not None and note is not None:
+        outcome = recovery.keep_if_unsaved(project.store.root, note)
+        unsaved = note.position != (project.history_cursor, project.cursor_revision)
+        if unsaved and outcome == recovery.Outcome():  # the working copy itself is gone
+            outcome = recovery.Outcome(unkept=recovery.LOST)
+        if outcome.unkept:
             project.store.leave()
             project.store = None
     release_project(project)
-    return kept
+    return outcome
 
 
 def _replace_project(session: Session, project: ProjectState, pinned: tuple[ImportOutcome, ...] = ()) -> None:
@@ -1217,7 +1242,9 @@ def _scrubbed(project: ProjectState, exc: BaseException) -> str:
 
 async def settle_working(session: Session, project: ProjectState) -> None:
     """Before a write, command, undo, redo or save: a stale working copy is written in full from memory, so it
-    holds what the session shows (T-166 B1, item A1). A failure raises, and the copy stays stale."""
+    holds what the session shows (T-166 B1, item A1). A failure raises, and the copy stays stale. The note
+    for a recovery copy is written again if it is not there (T-326)."""
+    renew_note(project)
     if not project.working_copy_stale or project.working is None:
         return
     try:
@@ -1835,7 +1862,7 @@ def _settle_open(
 
 
 def _open_blocking(
-    path: Path, store: ProjectStore, links_from: Path | None
+    path: Path, store: ProjectStore, links_from: Path | None, recovered: Recovered | None = None
 ) -> tuple[
     coypub.ProjectDocument,
     dict[str, SourceEntry],
@@ -1843,7 +1870,7 @@ def _open_blocking(
     tuple[str, ...],
     bool,
     WorkingCopy,
-    file_stamp.FileStamp,
+    file_stamp.FileStamp | None,
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
@@ -1856,14 +1883,17 @@ def _open_blocking(
 
     token = parse_jobs.current_token()
     # before the copy: a file put in its place from here on is another file at the next save (T-342)
-    try:
-        stamp = file_stamp.take(path)
-    except OSError as exc:
-        reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
-        raise refusal(
-            ErrorCode.BAD_PARAMS,
-            keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
-        ) from exc
+    if recovered is not None:  # a save goes to the user's own file, not to the recovery copy at `path`
+        stamp = recovered.stamp
+    else:
+        try:
+            stamp = file_stamp.take(path)
+        except OSError as exc:
+            reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
+            raise refusal(
+                ErrorCode.BAD_PARAMS,
+                keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
+            ) from exc
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
@@ -2008,7 +2038,7 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
         project.lock = new_lock
         # a read-only session that saves as another file edits that file from now on (T-166 B1)
         project.read_only = False
-        project.read_only_why = ""
+        project.read_only_why = None
         project.lock_holder = None
     if moved is not None:
         reference_saves.settle(project, moved)
@@ -2024,9 +2054,9 @@ async def handle_project_save(session: Session, params: dict[str, Any] | None) -
     project.links_from = None
     note_for_recovery(session, project)
     _settle_saved(project)
-    info = msgspec.to_builtins(_project_info(project, session.epoch))
     # an unavailable source is named; a stale lock taken over for this save is named too
-    info["warnings"] = [*info["warnings"], *lock_warnings, *_kept_as_read_warnings(project)]
+    told = (*lock_warnings, *_kept_as_read_warnings(project))
+    info = msgspec.to_builtins(_project_info(project, session.epoch, *told))
     if moved is not None and moved.warnings:
         reference_saves.say(info, moved)
     return info, {}
@@ -2044,7 +2074,7 @@ def _same_file(target: Path, own: Path) -> bool:
 
 async def _lock_for_save(
     session: Session, project: ProjectState, target: Path
-) -> tuple[project_lock.HeldLock | None, tuple[str, ...]]:
+) -> tuple[project_lock.HeldLock | None, tuple[Sentence, ...]]:
     """The lock a save to `target` must take: None when the project already holds the target's lock (ADR 0014
     §3). A target another live process edits is refused with `E_BAD_PARAMS` and nothing is written. The
     acquisition may wait on a guard file, so it runs off the event loop (T-166 B1, item 6)."""
@@ -2134,8 +2164,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
 @dataclass(frozen=True)
 class Recovered:
     """What an open of a recovery copy knows besides the copy (T-326): the project's name, the path a save
-    writes to (None when a save has to ask), the stamp of the file at that path (T-342) and what the user is
-    told."""
+    writes to (None when a save has to ask), the stamp of the file there that the work began from (T-342) and
+    what the user is told. The file is not read for it, so a slow drive does not hold the open."""
 
     name: str
     path: str | None
@@ -2156,7 +2186,7 @@ async def open_file(
     store = ProjectStore.create()
     try:
         document, entries, outcomes, open_warnings, changed, working, stamp = await _offload(
-            session, _open_blocking, path, store, links_from
+            session, _open_blocking, path, store, links_from, recovered
         )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
@@ -2232,7 +2262,7 @@ async def open_file(
             # the file's history position; a re-read that changed the project leaves it unsaved (T-166 B1)
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
-            file_stamp=stamp if recovered is None else recovered.stamp,
+            file_stamp=stamp,
             recovered=recovered is not None,
             links_from=None if links_from is None else str(links_from),
             working=working,
@@ -2268,17 +2298,16 @@ async def open_file(
 class _OpenLock:
     """The lock an open of a file takes (ADR 0014 §3). `held` is set when the project is editable. `reused` is
     true when it is the session's own lock, kept by a reopen of the same file: a failed open must not release
-    it. `why` is the phrase a refusal of changes gives for a read-only project, and `warnings` are the open's
-    own."""
+    it. `why` is the refusal of changes to a read-only project, and `warnings` are the open's own."""
 
     held: project_lock.HeldLock | None
     holder: project_lock.LockHolder | None
-    why: str
-    warnings: tuple[str, ...]
+    why: Sentence | None
+    warnings: tuple[Sentence, ...]
     reused: bool = False
 
 
-NO_LOCK = _OpenLock(None, None, "", ())
+NO_LOCK = _OpenLock(None, None, None, ())
 
 
 async def _open_lock(session: Session, path: Path, *, read_only: bool) -> _OpenLock:
@@ -2286,33 +2315,32 @@ async def _open_lock(session: Session, path: Path, *, read_only: bool) -> _OpenL
     edits keeps the lock it holds. Otherwise the lock is acquired off the event loop, since a guard may be
     waited for."""
     if read_only:
-        return _OpenLock(
-            None, None, "it was opened for reading", (FOR_READING_WARNING.format(name=path.name),)
-        )
+        return _read_only_lock(path, "for_reading")
     if input_checks.is_read_only(path):
-        return _OpenLock(
-            None, None, input_checks.READ_ONLY_FILE_WHY, (READ_ONLY_FILE_WARNING.format(name=path.name),)
-        )
+        return _read_only_lock(path, "file")
     current = session.project
     if current is not None and current.lock is not None and current.lock.path == project_lock.lock_path(path):
-        return _OpenLock(current.lock, None, "", (), reused=True)
+        return _OpenLock(current.lock, None, None, (), reused=True)
     acquisition = await _offload(session, _acquire_lock, path)
     if acquisition.held is not None:
-        return _OpenLock(acquisition.held, None, "", _lock_warnings(path.name, acquisition))
+        return _OpenLock(acquisition.held, None, None, _lock_warnings(path.name, acquisition))
     if acquisition.unwritable:
-        return _OpenLock(
-            None, None, "this folder cannot be written", (UNWRITABLE_OPEN_WARNING.format(name=path.name),)
-        )
+        return _read_only_lock(path, "folder")
     if acquisition.writing:  # its record is still being written: the holder is not known yet (T-166 B1)
-        why = "its lock is being written by another process"
-        return _OpenLock(None, None, why, (WRITING_OPEN_WARNING.format(name=path.name),))
+        return _read_only_lock(path, "lock_busy")
     holder = acquisition.holder
-    holder_text = holder.describe() if holder is not None else UNREADABLE_LOCK_HOLDER
-    why = f"{holder_text} holds its lock"
-    warning = READ_ONLY_OPEN_WARNING.format(
-        name=path.name, holder=holder_text, lock=project_lock.lock_path(path).name
+    why = _by_holder("project.read_only_locked", holder, name=path.stem)
+    warning = _by_holder(
+        "open.read_only_locked", holder, name=path.name, lock=project_lock.lock_path(path).name
     )
     return _OpenLock(None, holder, why, (warning,))
+
+
+def _read_only_lock(path: Path, reason: str) -> _OpenLock:
+    """No lock, for a file that opens read-only for a `reason` that names no holder: the refusal of its
+    changes and the open's warning have a key for each."""
+    why = said(SERVER_MESSAGES, f"project.read_only_{reason}", name=path.stem)
+    return _OpenLock(None, None, why, (said(SERVER_MESSAGES, f"open.read_only_{reason}", name=path.name),))
 
 
 def _release_failed_open(lock: _OpenLock) -> None:

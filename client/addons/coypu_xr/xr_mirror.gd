@@ -28,7 +28,7 @@ func setup(viewport: SubViewport, view: Control) -> void:
 	_caption.add_theme_font_size_override(&"font_size", 20)
 	_caption.add_theme_color_override(&"font_color", Color.WHITE)
 	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(0.05, 0.06, 0.08, 0.85)
+	plate.bg_color = CoypuLook.dark(&"ground", 0.85)
 	plate.set_corner_radius_all(6)
 	plate.set_content_margin_all(10)
 	_caption.add_theme_stylebox_override(&"normal", plate)

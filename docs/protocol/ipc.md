@@ -5938,7 +5938,7 @@ None.
 
 **Stability**: `internal`  ·  **Changes state**: yes  ·  **Effects**: none
 
-Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. The file's lock is released. The app's own connection only.
+Close the project before the app ends (T-326). With `keep`, unsaved changes are kept as a recovery copy, which the next start offers; without it they are dropped. `unkept` says why unsaved changes have no copy. The file's lock is released. The app's own connection only.
 
 **Params**
 
@@ -5952,6 +5952,7 @@ Close the project before the app ends (T-326). With `keep`, unsaved changes are 
 |---|---|---|
 | `kept` | `bool` | required |
 | `recovery_id` | `str` | `''` |
+| `unkept` | `str` | `''` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
 
@@ -5970,6 +5971,7 @@ None.
 | Field | Type | Default |
 |---|---|---|
 | `copies` | `tuple[RecoveryCopyDTO, ...]` | required |
+| `waiting` | `int` | `0` |
 
 **Errors**: `E_BAD_PARAMS`, `E_NO_SESSION`, `E_FORBIDDEN`, `E_BUSY`
 

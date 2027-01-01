@@ -2376,7 +2376,7 @@ msgstr "Síť {key} má index mimo svých {count} vrcholů"
 
 #. place labels are not written to a glTF file
 msgid "gltf.labels"
-msgstr "Štítky míst se do souboru glTF nezapisují"
+msgstr "Popisky míst se do souboru glTF nezapisují"
 
 #. mesh {key} gives {materials} materials for {triangles} triangles
 msgid "gltf.material_count"
@@ -3602,6 +3602,38 @@ msgstr "Soubor „{name}“ se nepodařilo zkopírovat do pracovního úložišt
 msgid "open.parallel_outdated"
 msgstr "Souběžnou kolej „{name}“ odvodila starší verze programu: v obloucích ve sklonu se její výšky liší od výchozí koleje až o {mm:.0f} mm; otevřete ji k úpravám a stiskněte Odvodit znovu"
 
+#. The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name.
+msgid "open.read_only_file"
+msgstr "Soubor „{name}“ je označen jen pro čtení, proto je otevřen jen pro čtení. Chcete-li ho upravovat, uložte ho pod jiným názvem."
+
+#. This folder cannot be written, so '{name}' is open read-only.
+msgid "open.read_only_folder"
+msgstr "Do této složky nelze zapisovat, proto je „{name}“ otevřen jen pro čtení."
+
+#. '{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without reading only to edit it.
+msgid "open.read_only_for_reading"
+msgstr "„{name}“ byl otevřen jen pro čtení: nemá zámek, takže ho nelze měnit. Chcete-li ho upravovat, otevřete ho znovu běžným způsobem."
+
+#. '{name}' is open read-only: its lock is being written by another process. Changes are refused; reopen the file to edit it once that process has finished.
+msgid "open.read_only_lock_busy"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek právě zapisuje jiný program. Změny nelze provádět; až ten program skončí, otevřete soubor znovu."
+
+#. '{name}' is open read-only: pid {pid} on {host} (user {user}) since {since} holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek drží proces {pid} na počítači {host} (uživatel {user}) od {since}. Změny nelze provádět; až ho tento proces zavře, otevřete soubor znovu. Pokud už proces neběží, smažte ručně soubor zámku „{lock}“."
+
+#. '{name}' is open read-only: a process whose lock record is unreadable holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.
+msgid "open.read_only_locked_unknown"
+msgstr "„{name}“ je otevřen jen pro čtení: jeho zámek drží proces, jehož záznam nelze přečíst. Změny nelze provádět; až ho tento proces zavře, otevřete soubor znovu. Pokud už proces neběží, smažte ručně soubor zámku „{lock}“."
+
+#. '{name}': its lock was left by pid {pid} on {host} (user {user}) since {since}, which has stopped; the lock is taken over
+msgid "open.stale_lock"
+msgstr "„{name}“: zámek z {since} po sobě nechal proces {pid} na počítači {host} (uživatel {user}), který už neběží; zámek se přebírá"
+
+#. '{name}': its lock was left by a process whose lock record is unreadable, which has stopped; the lock is taken over
+msgid "open.stale_lock_unknown"
+msgstr "„{name}“: zámek po sobě nechal proces, jehož záznam nelze přečíst a který už neběží; zámek se přebírá"
+
 #. {count} box answer(s) of {kind} were read
 msgid "osm.answers_read"
 msgstr "{count|Přečtena|Přečteny|Přečteno} {count} {count|odpověď|odpovědi|odpovědí} druhu {kind:word}"
@@ -3768,47 +3800,47 @@ msgstr "Ořez se stahuje po {windows} {windows|okně|oknech|oknech} se stranou n
 
 #. a label stands at a 'world' place or on a design ('lrs')
 msgid "place_label.bad_anchor"
-msgstr "Štítek stojí na místě v prostoru („world“), nebo na návrhu („lrs“)"
+msgstr "Popisek stojí na místě v prostoru („world“), nebo na návrhu („lrs“)"
 
 #. '{category}' is not a label category: {choices}
 msgid "place_label.bad_category"
-msgstr "„{category}“ není druh štítku: {choices}"
+msgstr "„{category}“ není druh popisku: {choices}"
 
 #. a label's colour is written #rrggbb
 msgid "place_label.bad_colour"
-msgstr "Barva štítku se píše jako #rrggbb"
+msgstr "Barva popisku se píše jako #rrggbb"
 
 #. a label stands 0 to {limit:g} m above its place
 msgid "place_label.bad_height"
-msgstr "Štítek stojí 0 až {limit:g} m nad svým místem"
+msgstr "Popisek stojí 0 až {limit:g} m nad svým místem"
 
 #. '{value}' is not a height reference of a label: absolute or ground
 msgid "place_label.bad_height_ref"
-msgstr "„{value}“ není vztažná výška štítku: absolutní (absolute), nebo od terénu (ground)"
+msgstr "„{value}“ není vztažná výška popisku: absolutní (absolute), nebo od terénu (ground)"
 
 #. a label's importance is 1, 2 or 3
 msgid "place_label.bad_importance"
-msgstr "Důležitost štítku je 1, 2, nebo 3"
+msgstr "Důležitost popisku je 1, 2, nebo 3"
 
 #. the label's '{name}' is one line of at most {limit} characters with no control character
 msgid "place_label.bad_line"
-msgstr "Hodnota „{name}“ štítku je jeden řádek nejvýše {limit} znaků bez řídicích znaků"
+msgstr "Hodnota „{name}“ popisku je jeden řádek nejvýše {limit} znaků bez řídicích znaků"
 
 #. a label needs a text
 msgid "place_label.no_text"
-msgstr "Štítek potřebuje text"
+msgstr "Popisek potřebuje text"
 
 #. the label's '{name}' is not a finite number within 1e8
 msgid "place_label.not_number"
-msgstr "Hodnota „{name}“ štítku není konečné číslo do 1e8"
+msgstr "Hodnota „{name}“ popisku není konečné číslo do 1e8"
 
 #. the label's '{name}' is missing or is not what it should be
 msgid "place_label.not_record"
-msgstr "Hodnota „{name}“ štítku chybí, nebo není taková, jaká má být"
+msgstr "Hodnota „{name}“ popisku chybí, nebo není taková, jaká má být"
 
 #. a place label row holds no place label record
 msgid "place_label.row_shape"
-msgstr "Záznam štítku v projektu neobsahuje štítek"
+msgstr "Záznam popisku v projektu neobsahuje popisek"
 
 #. the station {station:.3f} m is outside the design, which runs from {start:.3f} m to {end:.3f} m
 msgid "place_label.station_outside"
@@ -3816,11 +3848,11 @@ msgstr "{station:km} leží mimo návrh, který vede od {start:km} do {end:km}"
 
 #. no place label has the id {id}
 msgid "place_label.unknown"
-msgstr "Žádný štítek nemá id {id}"
+msgstr "Žádný popisek nemá id {id}"
 
 #. the label names the design {id}, which the variant does not hold
 msgid "place_label.unknown_design"
-msgstr "Štítek uvádí návrh {id}, který varianta nemá"
+msgstr "Popisek uvádí návrh {id}, který varianta nemá"
 
 #. no design '{alignment_id}' in the active variant || the design is not in the active variant
 msgid "placement.alignment_missing"
@@ -4197,6 +4229,30 @@ msgstr "Není co změnit: zadejte alespoň jeden údaj"
 #. a number is out of range
 msgid "project.number_range"
 msgstr "Číslo je mimo povolený rozsah"
+
+#. the file of '{name}' is marked read-only, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_file"
+msgstr "Soubor projektu „{name}“ je označen jen pro čtení, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. the folder of '{name}' cannot be written, so the project cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_folder"
+msgstr "Do složky projektu „{name}“ nelze zapisovat, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' was opened for reading, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_for_reading"
+msgstr "Projekt „{name}“ byl otevřen jen pro čtení, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. another program was opening '{name}' at the same time, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_lock_busy"
+msgstr "Projekt „{name}“ ve stejnou chvíli otevíral jiný program, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' is open for editing elsewhere (process {pid} on {host}, user {user}, since {since}), so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked"
+msgstr "Projekt „{name}“ je otevřen k úpravám jinde (proces {pid} na počítači {host}, uživatel {user}, od {since}), proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
+
+#. '{name}' is open for editing in another program, so it cannot be changed or saved: save it under another name to work in a copy
+msgid "project.read_only_locked_unknown"
+msgstr "Projekt „{name}“ je otevřen k úpravám v jiném programu, proto ho nelze měnit ani uložit: uložte ho pod jiným názvem a pracujte s kopií"
 
 #. unknown alignment_id '{alignment_id}'
 msgid "project.unknown_alignment"
@@ -4750,9 +4806,9 @@ msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho sou
 msgid "recovery.file_locked"
 msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale do jeho souboru teď nelze zapisovat: je jen pro čtení nebo otevřený jinde. Uložte ho pod jiným názvem."
 
-#. '{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.
+#. '{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.
 msgid "recovery.file_missing"
-msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor už není na svém místě. Uložte ho a zvolte, kam."
+msgstr "Projekt „{name}“ byl otevřen se zachovanými změnami, ale jeho soubor nelze na původním místě najít. Uložte ho a zvolte, kam."
 
 #. The kept changes are no longer there.
 msgid "recovery.gone"
@@ -5216,11 +5272,11 @@ msgstr "Id připomínky není UUID"
 
 #. a label is 1 to {limit} characters, with no control character
 msgid "review.bad_label"
-msgstr "Štítek má 1 až {limit} znaků bez řídicích znaků"
+msgstr "Popisek má 1 až {limit} znaků bez řídicích znaků"
 
 #. a topic takes at most {limit} labels
 msgid "review.bad_labels"
-msgstr "Připomínka má nejvýše {limit} štítků"
+msgstr "Připomínka má nejvýše {limit} popisků"
 
 #. a name is 1 to {limit} characters, with no control character
 msgid "review.bad_name"
@@ -5669,6 +5725,10 @@ msgstr "„{path}“ je složka: zadejte název souboru"
 #. could not save '{name}': its lock is being written by another process
 msgid "save.lock_busy"
 msgstr "Soubor „{name}“ nelze uložit: jeho zámek právě zapisuje jiný program"
+
+#. the project lock of '{name}' keeps changing hands; try again
+msgid "save.lock_changes"
+msgstr "Zámek projektu „{name}“ se stále mění; zkuste to znovu"
 
 #. no such folder: {path}
 msgid "save.no_folder"
@@ -6572,7 +6632,7 @@ msgstr "Smazat pravidlo"
 
 #. Run the outdated rules again
 msgid "step.generator.rerun_outdated"
-msgstr "Znovu spustit zastaralá pravidla"
+msgstr "Znovu spustit neaktuální pravidla"
 
 #. Change a generator
 msgid "step.generator.set"
@@ -6616,15 +6676,15 @@ msgstr "Změnit kolejové spojení"
 
 #. Add the label '{text}'
 msgid "step.label.add"
-msgstr "Přidat štítek „{text}“"
+msgstr "Přidat popisek „{text}“"
 
 #. Delete a label
 msgid "step.label.delete"
-msgstr "Smazat štítek"
+msgstr "Smazat popisek"
 
 #. Change the label '{text}'
 msgid "step.label.set"
-msgstr "Změnit štítek „{text}“"
+msgstr "Změnit popisek „{text}“"
 
 #. Import a material
 msgid "step.material.import"

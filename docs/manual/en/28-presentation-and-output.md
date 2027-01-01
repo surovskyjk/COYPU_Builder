@@ -11,7 +11,7 @@ as it is now.
 The view has two looks. The **engineering** look is the working view: plain colours, the editing overlays, a
 light that does not change. The **presentation** look draws the scene for showing it: a sky, the sun at the
 project's place and time with its shadows, softer edges and the terrain and context drawn farther out. Choose the
-look in the view mode menu (the mode button in the **View** group, **Realistic ▾**), under **Look**. **Show editing
+look in the menu **View ▾** beside the cameras, under **Look**. **Show editing
 overlays** in the same menu adds the handles and labels to either look.
 
 In the presentation look each surface is drawn as what it is: the ballast as stones, grass with its blades and
@@ -59,7 +59,7 @@ alone lights the scene and the status bar says so.
 
 ## The Output mode
 
-**Output**, on the **Animate** tab after the **Runs** group, opens the Output mode: a panel at the top right of
+**Output**, on the **Run** tab, opens the Output mode: a panel at the top right of
 the 3D view. It has three tabs, **Pictures** (stills and panoramas), **Video** (camera paths and video) and
 **Offline** (rendering with Blender, [chapter 29](29-offline-rendering.md)), and below them the results folder
 and the progress of the outputs.

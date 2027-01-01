@@ -1133,6 +1133,14 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `material.unknown_image` | `sha256` | `no material of the project holds the image '{sha256}'` |
 | `material.value` | `reason` | `the material is not valid: {reason}` |
 | `open.parallel_outdated` | `name`, `mm` | `the parallel track '{name}' was derived by an earlier version of Builder: on grades in curves its heights are up to {mm:.0f} mm from those of its reference; edit it and press Derive again` |
+| `open.read_only_file` | `name` | `The file '{name}' is marked read-only, so it is open read-only. To edit it, save it under another name.` |
+| `open.read_only_folder` | `name` | `This folder cannot be written, so '{name}' is open read-only.` |
+| `open.read_only_for_reading` | `name` | `'{name}' was opened for reading: it takes no lock, so its changes are refused. Open it again without reading only to edit it.` |
+| `open.read_only_lock_busy` | `name` | `'{name}' is open read-only: its lock is being written by another process. Changes are refused; reopen the file to edit it once that process has finished.` |
+| `open.read_only_locked` | `name`, `pid`, `host`, `user`, `since`, `lock` | `'{name}' is open read-only: pid {pid} on {host} (user {user}) since {since} holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.` |
+| `open.read_only_locked_unknown` | `name`, `lock` | `'{name}' is open read-only: a process whose lock record is unreadable holds its lock. Changes are refused; reopen the file to edit it once that process has closed it. If that process is gone, delete the lock file '{lock}' by hand.` |
+| `open.stale_lock` | `name`, `pid`, `host`, `user`, `since` | `'{name}': its lock was left by pid {pid} on {host} (user {user}) since {since}, which has stopped; the lock is taken over` |
+| `open.stale_lock_unknown` | `name` | `'{name}': its lock was left by a process whose lock record is unreadable, which has stopped; the lock is taken over` |
 | `output.path_in_repository` | `root`, `path` | `path must be outside the repository ({root}): '{path}'` |
 | `output.path_not_absolute` | `path` | `path must be absolute, got '{path}'` |
 | `pack.activate_twice` | `mode` | `the pack holds two rule packs for the mode '{mode}': make one active by hand` |
@@ -1175,6 +1183,12 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `project.file_read_only` | `name` | `'{name}' is marked read-only, so it was not saved: save under another name, or clear the mark in the file's properties` |
 | `project.file_replaced` | `name` | `'{name}' was replaced on disk while it was open, so nothing was saved; save under another name, or overwrite the new file` |
 | `project.none_open` | — | `No project is open. Make a new project or open one first.` |
+| `project.read_only_file` | `name` | `the file of '{name}' is marked read-only, so it cannot be changed or saved: save it under another name to work in a copy` |
+| `project.read_only_folder` | `name` | `the folder of '{name}' cannot be written, so the project cannot be changed or saved: save it under another name to work in a copy` |
+| `project.read_only_for_reading` | `name` | `'{name}' was opened for reading, so it cannot be changed or saved: save it under another name to work in a copy` |
+| `project.read_only_lock_busy` | `name` | `another program was opening '{name}' at the same time, so it cannot be changed or saved: save it under another name to work in a copy` |
+| `project.read_only_locked` | `name`, `pid`, `host`, `user`, `since` | `'{name}' is open for editing elsewhere (process {pid} on {host}, user {user}, since {since}), so it cannot be changed or saved: save it under another name to work in a copy` |
+| `project.read_only_locked_unknown` | `name` | `'{name}' is open for editing in another program, so it cannot be changed or saved: save it under another name to work in a copy` |
 | `realitymesh.file_unread` | `name`, `reason` | `'{name}' cannot be shown on this computer: its files cannot be read ({reason})` |
 | `realitymesh.no_file` | `name` | `'{name}' cannot be shown on this computer: its files are not here, or they are not the ones that were imported` |
 | `realitymesh.no_tile` | `tile`, `tiles` | `there is no display tile {tile}; the mesh has {tiles}` |
@@ -1205,7 +1219,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `recovery.app_only` | — | `Only the app itself may use its recovery copies or close its project.` |
 | `recovery.file_changed` | `name` | `'{name}' was opened with its kept changes, but its file has changed since. Save it under another name to keep both.` |
 | `recovery.file_locked` | `name` | `'{name}' was opened with its kept changes, but its file cannot be written now: it is read-only or open elsewhere. Save it under another name.` |
-| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file is no longer where it was. Save it to choose a place.` |
+| `recovery.file_missing` | `name` | `'{name}' was opened with its kept changes, but its file cannot be found where it was. Save it to choose a place.` |
 | `recovery.gone` | — | `The kept changes are no longer there.` |
 | `recovery.not_deleted` | — | `The kept changes could not be deleted: another program holds them.` |
 | `reference.already` | `name`, `storage` | `'{name}' is already {storage}` |
@@ -1789,6 +1803,7 @@ Every user-facing backend sentence is a template with a stable key (ADR 0019). T
 | `save.held_suffix` | `name`, `accepted` | `'{name}' cannot be held in a project file: rename it to end in one of {accepted}` |
 | `save.is_folder` | `path` | `'{path}' is a folder; give a file name` |
 | `save.lock_busy` | `name` | `could not save '{name}': its lock is being written by another process` |
+| `save.lock_changes` | `name` | `the project lock of '{name}' keeps changing hands; try again` |
 | `save.no_folder` | `path` | `no such folder: {path}` |
 | `save.no_working_copy` | `name` | `'{name}' has no working copy to save` |
 | `save.not_saved_yet` | — | `the project has not been saved yet; give a path` |

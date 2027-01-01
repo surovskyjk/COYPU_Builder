@@ -36,35 +36,35 @@ Klávesou `Tab` přecházíte mezi tlačítky, klávesou `Enter` tlačítko stis
 ## Otevření ukázkové jízdy
 
 1. Spusťte aplikaci skriptem `tools\run_dev.ps1`.
-2. Počkejte, až bude ve stavovém řádku **Backend: připraven**. Dokud není otevřen žádný projekt, jsou příkazy,
+2. Počkejte, až bude ve stavovém řádku **Připraveno**. Dokud není otevřen žádný projekt, jsou příkazy,
    které ho potřebují, zašedlé a důvod uvádí jejich nápověda.
-3. Klikněte na **Otevřít jízdu…** ve skupině **Soubor** na pásu karet.
+3. Na kartě **Projekt** klikněte na šipku vedle **Otevřít…** a zvolte **Otevřít jízdu…**.
 4. V souborovém dialogu **Otevřít jízdu COYPU** přejděte do složky `<checkout>\backend\tests\fixtures\kralupy`.
 5. Vyberte soubor `kralupy_neratovice_092.coypu` a potvrďte.
 6. Počkejte, dokud je zobrazeno okno *Otevírá se kralupy_neratovice_092…*. Potom 3D pohled ukáže kolej a na ní
    vlak.
 
-![Okno COYPU Builder s otevřenou ukázkovou jízdou: pás karet, panel Vrstvy, 3D pohled s vlakem na koleji, panel Inspektor, časová osa a stavový řádek](../img/02-main-window.png)
+![Okno COYPU Builder s otevřenou ukázkovou jízdou: pás karet, panel Vrstvy, 3D pohled s vlakem na koleji, panel Inspektor, karta Jízda a stavový řádek](../img/02-main-window.png)
 
 *Okno po otevření ukázkové jízdy. Vlak je obecný model vytvořený z rozměrů a barvy vozidla (viz
 [kapitola 5](05-kinematic-playback.md#jak-vozidla-vypadají)).*
 
 Zkontrolujte, co okno ukazuje:
 
-- Stavový řádek uvádí **Projekt: Bez názvu**, **Souř. systém: EPSG:5514** a **Trasa: Track 1, 18,18 km**.
-- Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Kolej**.
+- Záhlaví ukazuje název projektu, *Bez názvu*, a stavový řádek jeho souřadnicový systém, *EPSG:5514*.
+- Panel **Vrstvy** (Layers) uvádí **Track 1** pod položkou **Koleje**.
 - Panel **Inspektor** (Inspector) ukazuje projekt: jeho název, souřadnicový systém, **Základní bod** a **Obsah**
   (*1 trasa · 2 jízdy · 0 zdrojů*). Pohled přehrává první jízdu.
-- Karta **Časová osa** (Timeline) pod 3D pohledem ukazuje jízdu: průběh rychlosti, zastavení jako oranžové
-  značky a celkovou dobu jízdy (*19:19,1*).
+- Karta **Jízda** (Ride) pod 3D pohledem ukazuje jízdu podél trati: oblouky, rychlost, zastavení jako kroužky s
+  názvy a celkovou dobu jízdy (*19:19*).
 
 ## Přehrání jízdy
 
-1. Stiskněte mezerník nebo klikněte na tlačítko přehrávání na kartě **Časová osa**. Vlak se
-   rozjede a údaje ukazují čas, staničení (*km …*) a rychlost (*km/h*).
+1. Stiskněte mezerník nebo klikněte na tlačítko přehrávání na kartě **Jízda** pod pohledem. Vlak se
+   rozjede a údaje ukazují staničení (*km*), rychlost (*v*) a čas (*t*).
 2. Otevřete seznam rychlosti přehrávání vedle ovládacích tlačítek (ukazuje **1×**) a zvolte **8×**. Jízda
    se nyní přehrává osmkrát rychleji.
-3. Klikněte kamkoli na lištu jízdy pod tlačítky; přehrávání skočí na tento okamžik jízdy.
+3. Klikněte kamkoli na pás trati pod tlačítky; přehrávání skočí na okamžik, kdy tam vlak je.
 4. Stiskněte `Ctrl+šipka vpravo` a přehrávání skočí na další zastavení.
 5. Dalším stisknutím mezerníku přehrávání pozastavíte.
 
@@ -73,15 +73,15 @@ Zkontrolujte, co okno ukazuje:
 1. Táhněte ve 3D pohledu levým tlačítkem myši; kamera se otáčí kolem vlaku.
 2. Kolečkem myši pohled přibližujete a oddalujete.
 3. Tažením prostředním tlačítkem myši posunete pohled do strany.
-4. Klikněte na **U trati** ve skupině **Zobrazení** nebo stiskněte `2`. Stojíte teď vedle koleje a
+4. Klikněte na **Od trati** vlevo nahoře ve 3D pohledu nebo stiskněte `2`. Stojíte teď vedle koleje a
    sledujete projíždějící vlak.
-5. Klikněte na **Kabina** nebo stiskněte `3`; sedíte na místě řidiče čelního vozidla. **Čelo**
+5. Klikněte na **Z kabiny** nebo stiskněte `3`; sedíte na místě řidiče čelního vozidla. **Čelo**
    (`4`) ukáže tutéž trať bez čehokoli ve výhledu.
-6. Klikněte na **Orbit** nebo stiskněte `1` a vrátíte se ke kameře, která se otáčí kolem vlaku.
+6. Klikněte na **Volně** nebo stiskněte `1` a vrátíte se ke kameře, která se otáčí kolem vlaku.
 
 ## Barevné zobrazení geometrie
 
-1. Klikněte na tlačítko režimu ve skupině **Zobrazení**; ukazuje aktuální režim, **Realistický ▾**.
+1. Otevřete nabídku **Zobrazení ▾** vedle kamer.
 2. V seznamu zvolte **Diagnostika**. Kolej je nyní obarvena podle křivosti a vlevo dole ve 3D pohledu se objeví
    legenda.
 3. Otevřete seznam znovu a zvolte **Sklon**; kolej se obarví podle sklonu. (Ukázková trať nemá převýšení,
@@ -90,7 +90,7 @@ Zkontrolujte, co okno ukazuje:
 
 ## Uložení projektu
 
-1. Klikněte na **Uložit jako…** ve skupině **Soubor** nebo stiskněte `Ctrl+Shift+S`.
+1. Na kartě **Projekt** klikněte na šipku vedle **Uložit** a zvolte **Uložit jako…**, nebo stiskněte `Ctrl+Shift+S`.
 2. V dialogu **Uložit projekt jako** přejděte do své datové složky, například `${COYPU_DATA}\Projects`. Nevolte
    složku uvnitř `<checkout>`.
 3. Zadejte název souboru, například `kralupy`, a potvrďte. Přípona `.coypub` se doplní sama.

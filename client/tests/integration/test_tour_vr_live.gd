@@ -28,7 +28,7 @@ func test_the_lesson_ends_as_vr_begins(timeout := 600000) -> void:
 	await _open_sample()
 	if is_failure():
 		return
-	var group := shell().ribbon().added_group(&"view") as XrRibbonGroup
+	var group := shell().ribbon().added_group(Ribbon.XR_GROUP) as XrRibbonGroup
 	await walk("virtual_reality", {"enter": func() -> void: await press(group.enter_button())})
 	assert_bool(main.xr_session().is_in_vr()).is_true()
 	assert_str(shell().settings().tour_resume()).is_empty()

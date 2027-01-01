@@ -26,7 +26,6 @@ const LOCK_PX := 4.0
 const ZOOM := 1.25
 const MIN_VIEW_M := 2.0
 const FIT_MARGIN := 0.35
-const CURVE_COLOUR := Color(0.93, 0.58, 0.10)
 const FONT_PX := 11
 
 var _pairs: Array = []  # [station, value] per point
@@ -303,7 +302,7 @@ func _draw() -> void:
 	var plot := _plot()
 	var ink := get_theme_color(&"font_color", &"Label")
 	var muted := get_theme_color(&"font_color", &"MutedLabel")
-	var accent := get_theme_color(&"font_pressed_color", &"RibbonButton")
+	var accent := CoypuLook.of(self, &"accent")
 	var font := get_theme_default_font()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(ink, 0.05))
 	_drawn_curves.clear()
@@ -354,4 +353,4 @@ func _shade(from: float, to: float, alpha: float) -> void:
 	var x0 := to_pixel(a, _low).x
 	var rect := Rect2(x0, INSET.y - 4.0, to_pixel(b, _low).x - x0, _plot().end.y - INSET.y + 4.0)
 	_drawn_curves.append(rect)
-	draw_rect(rect, Color(CURVE_COLOUR, alpha))
+	draw_rect(rect, CoypuLook.of(self, &"accent", alpha))

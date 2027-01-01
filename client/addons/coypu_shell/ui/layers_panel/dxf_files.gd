@@ -248,7 +248,7 @@ func _refresh(source_id: String, changed_settings: Dictionary) -> bool:
 	EventBus.status_message.emit(tr("Reading “%s” again…") % String(detail.get("name", "")))
 	var reply: IpcEnvelope = await requester.call("import.run", params)
 	if reply == null or reply.type != "res":
-		var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the backend.")
+		var sentence := Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service.")
 		EventBus.status_message.emit(tr("“%s” was not refreshed: %s") % [String(detail.get("name", "")), sentence])
 		return false
 	_states[source_id] = SAME
