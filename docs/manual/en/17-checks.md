@@ -84,7 +84,7 @@ what passed and what could not be checked.
   place, the parameter of the pack and its source, and says **typical value** when no rule gives the limit. For a
   rule that was not checked it says why: the pack has no such limit, the corridor is not built, no alignment has
   that speed or category, or the project has nothing to check.
-- **The model has changed since the last check** stands above the list after an edit, and the values are grey until
+- **Out of date** stands above the list after an edit, and the values are grey until
   **Run checks** beside it runs them again.
 - **Export report…** writes the report in the language of the window: an Excel workbook with a summary and a
   sheet for each group of checks, or a PDF on A4 pages. Both name the project, the packs with their hashes and

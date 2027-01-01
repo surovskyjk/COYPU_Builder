@@ -61,7 +61,7 @@ func test_an_old_result_is_grey_and_offers_the_checks_again() -> void:
 	assert_bool(again.is_visible_in_tree()).is_false()
 	checks.apply_reply("entity.set_status", {"revision": 8})
 	await get_tree().process_frame
-	assert_str(section.note_text()).is_equal("The model has changed since the last check.")
+	assert_str(section.note_text()).is_equal("Out of date. The project has changed.")
 	assert_str((section.find_child("Sentence", true, false) as Label).theme_type_variation).is_equal("MutedLabel")
 
 

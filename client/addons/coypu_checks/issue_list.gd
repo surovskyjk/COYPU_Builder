@@ -530,7 +530,7 @@ func _refresh_header() -> void:
 		state = tr("The run was cancelled; the previous result stays.")
 	if not _checks.is_running() and _checks.has_result() and _checks.is_stale():
 		kind = StateNote.OUTDATED
-		state = (state + " " if not state.is_empty() else "") + tr("The model has changed since the last check.")
+		state = (state + " " if not state.is_empty() else "") + tr("Out of date. The project has changed.")
 	_state.say(kind, state)
 	_again.visible = kind == StateNote.OUTDATED and _checks.has_active_pack()
 	StateNote.fade(_tree, kind == StateNote.OUTDATED)

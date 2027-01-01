@@ -604,7 +604,7 @@ func _refresh_state() -> void:
 	elif not _has_run():
 		_stale.say(StateNote.EMPTY, tr("The checks have not run yet."))
 	else:
-		_stale.say(StateNote.OUTDATED, tr("The model has changed since the last check.") if old else "")
+		_stale.say(StateNote.OUTDATED, tr("Out of date. The project has changed.") if old else "")
 	_run.visible = not _checks.is_running()
 	StateNote.fade(_tree, old and _has_run())
 	_export.disabled = not _has_run()

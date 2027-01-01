@@ -269,7 +269,7 @@ func test_each_result_has_its_own_icon() -> void:
 
 func test_a_result_older_than_the_design_says_so_and_runs_the_checks() -> void:
 	var view := await _view(_report(_rows(), true))
-	assert_str(view.stale_text()).is_equal("The model has changed since the last check.")
+	assert_str(view.stale_text()).is_equal("Out of date. The project has changed.")
 	assert_str(view.tree().theme_type_variation).append_failure_message("the old numbers stand in grey").is_equal("OutdatedTree")
 	_replies["checks.run"] = ChecksFakes.envelope("res", {"revision": 7})
 	_replies["checks.report"] = ChecksFakes.envelope("res", _report(_rows(), false))

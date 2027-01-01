@@ -8664,11 +8664,11 @@ msgstr "Ostatní jej uvidí, když se souborem projektu dostanou i složku „%s
 msgid "Other…"
 msgstr "Jiná…"
 
+msgid "Out of date. The project has changed."
+msgstr "Neaktuální. Projekt se změnil."
+
 msgid "Out of date: %s changed since the rule ran."
 msgstr "Neaktuální. Od posledního spuštění pravidla se změnilo: %s."
-
-msgid "Out of date: the project changed after these quantities were computed."
-msgstr "Neaktuální. Projekt se po výpočtu těchto výměr změnil."
 
 msgid "Out: %s"
 msgstr "Odtok: %s"
@@ -12605,9 +12605,6 @@ msgstr "Měření je vymazané. Pokračujte tlačítkem Další."
 
 msgid "The model"
 msgstr "Model"
-
-msgid "The model has changed since the last check."
-msgstr "Model se od poslední kontroly změnil."
 
 msgid "The model has no triangles to import."
 msgstr "Model nemá trojúhelníky, které by šlo importovat."

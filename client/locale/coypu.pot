@@ -11314,12 +11314,12 @@ msgstr ""
 msgid "Other…"
 msgstr ""
 
-#: client/addons/coypu_systems/systems_text.gd:376
-msgid "Out of date: %s changed since the rule ran."
+#: client/addons/coypu_checks/issue_list.gd:533 client/addons/coypu_checks/report/check_report_view.gd:607 client/addons/coypu_quantities/quantities_panel.gd:404 client/addons/coypu_shell/ui/inspector_panel/findings_section.gd:159
+msgid "Out of date. The project has changed."
 msgstr ""
 
-#: client/addons/coypu_quantities/quantities_panel.gd:404
-msgid "Out of date: the project changed after these quantities were computed."
+#: client/addons/coypu_systems/systems_text.gd:376
+msgid "Out of date: %s changed since the rule ran."
 msgstr ""
 
 #: client/addons/coypu_drainage/drainage_inspector_section.gd:203
@@ -16556,10 +16556,6 @@ msgstr ""
 
 #: client/addons/coypu_xr/guide/xr_tour_chapters.gd:49
 msgid "The model"
-msgstr ""
-
-#: client/addons/coypu_checks/issue_list.gd:533 client/addons/coypu_checks/report/check_report_view.gd:607 client/addons/coypu_shell/ui/inspector_panel/findings_section.gd:159
-msgid "The model has changed since the last check."
 msgstr ""
 
 #: client/addons/coypu_library/model_import_dialog.gd:171

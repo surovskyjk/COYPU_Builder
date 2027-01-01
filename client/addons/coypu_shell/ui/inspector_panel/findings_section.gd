@@ -156,7 +156,7 @@ func _state_text(count: int) -> String:
 	if not _checks.has_active_pack() and count == 0:
 		return tr("No rules are chosen, so nothing is checked.")
 	if _checks.has_result() and _checks.is_stale():
-		return tr("The model has changed since the last check.")
+		return tr("Out of date. The project has changed.")
 	if count > 0:
 		return ""
 	if _checks.has_result() and not _checks.issues().is_empty():

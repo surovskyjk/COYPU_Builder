@@ -88,7 +88,7 @@ vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
   parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typická hodnota**.
   U nezkontrolovaného pravidla uvádí důvod: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
   rychlost ani kategorii, nebo v projektu není co kontrolovat.
-- Po úpravě stojí nad seznamem **Model se od poslední kontroly změnil** a hodnoty zešednou, dokud je tlačítko
+- Po úpravě stojí nad seznamem **Neaktuální** a hodnoty zešednou, dokud je tlačítko
   **Zkontrolovat** vedle nespočítá znovu.
 - **Exportovat protokol…** zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
   každou skupinu kontrol, nebo PDF na stránkách A4. Oba uvádějí projekt, balíčky s jejich otisky a datum,

@@ -401,7 +401,7 @@ func _refresh_stale() -> void:
 	if computing and _session.has_result():
 		_stale.say(StateNote.WORKING, _computing_text())
 	else:
-		_stale.say(StateNote.OUTDATED, tr("Out of date: the project changed after these quantities were computed.") if old else "")
+		_stale.say(StateNote.OUTDATED, tr("Out of date. The project has changed.") if old else "")
 	_compute_again.visible = not computing
 	for tree: Tree in [_table, _estimate]:
 		StateNote.fade(tree, old)
