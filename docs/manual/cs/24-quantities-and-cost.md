@@ -87,7 +87,7 @@ například `0.11 m3`, je objem jednoho pražce.
 ## Objem tělesa
 
 Klikněte ve 3D pohledu na povrch koridoru ([kapitola 34](34-targets-and-picking.md)), nebo vyberte návrh se
-sestaveným koridorem. Inspektor ukáže **Kubatury**: každou vrstvu, násyp s jeho zónami, výkop a ornici, vždy
+sestaveným koridorem. Inspektor ukáže pod tlačítkem **Další vlastnosti** oddíl **Kubatury**: každou vrstvu, násyp s jeho zónami, výkop a ornici, vždy
 s materiálem, objemem podle pravidel měření projektu, objemem podle druhého pravidla a plochou v místě, na které
 jste klikli.
 
@@ -209,7 +209,7 @@ klíče WBS, pochází ze šablony WBS použité na projekt; prvky, které šabl
 
 Každá z těchto akcí je jeden krok historie: `Ctrl+Z` ji vrátí, i v editoru.
 
-**Inspektor** (Inspector) umístěného objektu, kolejového spojení nebo návrhu má řádek **WBS**: uzel, pod který
+**Inspektor** (Inspector) umístěného objektu, kolejového spojení nebo návrhu má pod tlačítkem **Další vlastnosti** řádek **WBS**: uzel, pod který
 objekt patří, a důvod (*přiřazeno zde*, *podle pravidla šablony n*, nebo *žádný uzel*). V seznamu můžete objekt
 přiřadit jinému uzlu, nebo zvolit **Podle pravidel šablony**.
 

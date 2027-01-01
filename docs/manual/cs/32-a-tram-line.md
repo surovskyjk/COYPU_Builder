@@ -176,7 +176,7 @@ krokem 5 m. Každá pláň leží v násypu, protože každá niveleta je na kon
 
 ## Blok 9: etapy, WBS a ceny
 
-1. Otevřete dialog etap tlačítkem **Etapy…** v řádku **Etapa** v Inspektoru a přidejte `Stage 1` a `Stage 2`
+1. Otevřete dialog etap tlačítkem **…** v řádku **Etapa** v Inspektoru a přidejte `Stage 1` a `Stage 2`
    (viz [Historie, varianty a stavební etapy](14-history-and-variants.md)). **Bez nástroje:** v dialogu lze
    etapu pojmenovat, ale ne jí zadat termíny. Krok předpisu `stage.create` dává etapě Stage 1 termín od
    2027-04-01 do 2028-03-31 a etapě Stage 2 od 2028-04-01 do 2028-10-31; export IFC je zapíše jako své úlohy.

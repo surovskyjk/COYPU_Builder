@@ -189,8 +189,8 @@ jedno těleso, které backend vytvoří tažením podél hrany nástupiště, a 
 
 ## Systém v Inspektoru
 
-Vyberte kterýkoli objekt, který umístilo pravidlo. Pod vlastními poli objektu ukáže Inspektor oddíl **Systémy**
-s jeho pravidlem:
+Vyberte kterýkoli objekt, který umístilo pravidlo. Pod tlačítkem **Další vlastnosti** ukáže Inspektor oddíl **Systémy**
+s jeho pravidlem; u přejezdu, a když pravidlo něco nemohlo provést, stojí oddíl hned mezi řádky:
 
 - pravidlo, jeho druh a druh dopravy;
 - **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou

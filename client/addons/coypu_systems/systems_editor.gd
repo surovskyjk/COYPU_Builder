@@ -484,10 +484,14 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 		return
 	if _rules.is_empty():
 		await refresh_rules()
+		if not Session.selection().is_selected(SelectionState.KIND_OBJECT, id):
+			return
 	var rule_kind := String(rule_of(SystemsText.rule_sha(generator)).get("kind", ""))
 	if rule_kind in [SystemsText.PLATFORM, SystemsText.CROSSING]:
-		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(SystemsText.kind_title(rule_kind), String(generator.get("name", ""))))
-	show_section(_shell.inspector_panel().more() if (generator.get("flags", []) as Array).is_empty() else content, generator)
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(SystemsText.kind_title(rule_kind), String(generator.get("name", ""))), true)
+	# A level crossing says at once whether its road users see the train.
+	show_section(content if rule_kind == SystemsText.CROSSING else _shell.inspector_panel().more(), generator)
+	_bring_up(_section, content)
 	_section.status_changed.connect(_bring_up.bind(_section, content))
 
 

@@ -455,6 +455,8 @@ func _fill_section() -> void:
 	if not _section.show_subject(String(_section.get_meta(&"cable")), _listed) and not _listed.is_empty() \
 			and Session.selection().is_selected(SelectionState.KIND_CABLE, String(_section.get_meta(&"cable"))):
 		Session.selection().clear()
+	if _shell != null and not _section.title.is_empty():
+		_shell.inspector_panel().set_subject_title(_section.title)
 
 
 # --- the pointer -----------------------------------------------------------------------------------------------------

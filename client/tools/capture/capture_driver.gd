@@ -5692,6 +5692,8 @@ func _capture_ifc_export() -> void:
 		await _ifc_dialog_in_preset(preset, file)
 		Session.selection().select(SelectionState.KIND_OBJECT, mast)
 		var section := _shell.inspector_panel().ifc_section()
+		await _frames(3)
+		_shell.inspector_panel().set_details_open(true)
 		await _wait_until(func() -> bool: return section.is_visible_in_tree() and not section.entries().is_empty(), 20.0)
 		if not overridden:
 			section.choose_class("IfcColumn", "STANDCOLUMN")

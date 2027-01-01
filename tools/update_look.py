@@ -44,6 +44,7 @@ ICONS = {
     "import_sources": "import",
     "junction_turnout": "turnout",
     "junction_warning": "signs/warning",
+    "finding_error": "signs/error",
     "level_crossing": "crossing",
     "library": "library",
     "measure": "measure",

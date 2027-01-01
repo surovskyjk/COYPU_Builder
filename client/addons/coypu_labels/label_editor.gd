@@ -170,6 +170,7 @@ func _on_store_changed() -> void:
 			Session.selection().clear()
 		else:
 			_section.show_label(entry)
+			_name_subject(entry)
 	elif Session.selection().kind() == SelectionState.KIND_LABEL and not _store.entry(Session.selection().id()).is_empty():
 		if _shell != null:
 			_on_inspector_rebuilt(InspectorPanel.SUBJECT_LABEL, Session.selection().id())
@@ -454,7 +455,12 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 	_section.bind(func(method: String, params: Dictionary) -> IpcEnvelope: return await _request.call(method, params))
 	content.add_child(_section)
 	_section.show_label(_store.entry(id))
-	_shell.inspector_panel().set_subject_title(InspectorPanel.titled(tr("Place label"), String((_store.entry(id).get("label", {}) as Dictionary).get("text", ""))))
+	_name_subject(_store.entry(id))
+
+
+func _name_subject(entry: Dictionary) -> void:
+	if _shell != null:
+		_shell.inspector_panel().set_subject_title(InspectorPanel.titled(tr("Place label"), String((entry.get("label", {}) as Dictionary).get("text", ""))))
 
 
 ## Reads the pointer in the view's own tree, as the other editors do. It is added last, so it sees a press first.

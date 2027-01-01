@@ -9,7 +9,8 @@ signal all_requested()
 
 const MAX_SHOWN := 3
 const SIGN_PX := 18.0
-const SIGN_ICON := "junction_warning"
+## Each severity has a sign of its own, so it is not told by its colour alone.
+const SIGN_ICONS := {ChecksSession.ERROR: "finding_error", ChecksSession.WARNING: "junction_warning", ChecksSession.INFO: "help"}
 
 var _checks: ChecksSession
 var _rows := VBoxContainer.new()
@@ -147,10 +148,14 @@ func _state_text(count: int) -> String:
 		return tr("Checking…")
 	if not _checks.has_active_pack() and count == 0:
 		return tr("No rules are chosen, so nothing is checked.")
+	if _checks.has_result() and _checks.is_stale():
+		return tr("The model has changed since the last check.")
 	if count > 0:
-		return tr("The model has changed since the last check.") if _checks.is_stale() else ""
+		return ""
 	if _checks.has_result() and not _checks.issues().is_empty():
 		return tr("Every issue is accepted.")
+	if _checks.has_result() and not _checks.not_checked().is_empty():
+		return tr("Nothing was found, but some checks could not run.")
 	return IssueList.empty_sentence(_checks.has_result(), 0, false)
 
 
@@ -160,7 +165,7 @@ func _row(item: Dictionary, names: Dictionary) -> Control:
 	var severity := String(item.get("severity", ChecksSession.ERROR))
 	var mark := TextureRect.new()
 	mark.name = "Sign"
-	mark.texture = Ribbon.load_icon(SIGN_ICON)
+	mark.texture = Ribbon.load_icon(SIGN_ICONS.get(severity, "junction_warning"))
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mark.custom_minimum_size = Vector2(SIGN_PX, SIGN_PX)

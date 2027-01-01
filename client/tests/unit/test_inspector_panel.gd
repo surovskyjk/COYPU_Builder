@@ -370,7 +370,7 @@ func test_selecting_an_alignment_shows_its_rows() -> void:
 	assert_str(panel.subject_id()).is_equal("al-1")
 	assert_str(_line_text(panel, &"name")).is_equal("Kralupy line")
 	assert_str(_label_text(panel, &"mode")).is_equal("Heavy rail")
-	assert_str(_label_text(panel, &"stations")).is_equal("km 0.000 – km 18.185")
+	assert_str(_label_text(panel, &"stations")).is_equal("km\u00a00.000 – km\u00a018.185")
 	assert_str(_label_text(panel, &"length")).is_equal("18184.97")
 	var idealised := panel.field(&"profile_idealised") as CheckBox
 	assert_bool(idealised.button_pressed).is_false()

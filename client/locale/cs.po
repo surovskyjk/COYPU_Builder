@@ -8202,6 +8202,9 @@ msgstr "Zatím není co ukázat. Otevřete jízdu COYPU, nebo importujte terén 
 msgid "Nothing was changed: the source is as it was."
 msgstr "Nic se nezměnilo: zdroj je, jaký byl."
 
+msgid "Nothing was found, but some checks could not run."
+msgstr "Nic se nenašlo, ale některé kontroly nemohly proběhnout."
+
 msgid "Nothing was left out."
 msgstr "Nic se nevynechalo."
 

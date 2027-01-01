@@ -172,7 +172,7 @@ section and junction is in place, at a spacing of 5 m. Every formation lies in f
 
 ## Block 9: stages, the WBS and the prices
 
-1. Open the Stages dialog from the Inspector's **Stage** row, **Stages…**, and add `Stage 1` and `Stage 2` (see
+1. Open the Stages dialog from the Inspector's **Stage** row, with the button **…**, and add `Stage 1` and `Stage 2` (see
    [History, variants and construction stages](14-history-and-variants.md)).
    **No tool:** the dialog names a stage but has no dates. The recipe's `stage.create` gives Stage 1 the dates
    2027-04-01 to 2028-03-31 and Stage 2 the dates 2028-04-01 to 2028-10-31, which the IFC export writes as its

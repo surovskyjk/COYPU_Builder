@@ -186,8 +186,8 @@ pieces.
 
 ## A system in the Inspector
 
-Select any object a rule placed. Below the object's own fields, the Inspector shows a **Systems** section
-for its rule:
+Select any object a rule placed. Under **More properties**, the Inspector shows a **Systems** section
+for its rule; it stands among the rows at once for a level crossing, and where the rule could not do something:
 
 - the rule, its kind and mode;
 - a **flag** when the rule cannot run as it is, in words: for example, a rule pack without a limit the rule

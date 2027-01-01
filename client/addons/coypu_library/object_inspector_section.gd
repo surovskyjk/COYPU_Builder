@@ -400,9 +400,10 @@ func caption_tooltip(key: String) -> String:
 
 
 ## One row: the caption, the tags of [method _annotate] and the field. The row flows (T-272, F391): where the card is too narrow for a
-## caption with its tags and the field side by side, the field takes the next line over the whole width.
+## caption with its tags and the field side by side, the value takes the next line, in its own column at the right.
 func _add_row(caption: String, key: String, field: LineEdit, unit := "", symbol := "") -> void:
 	var row := HFlowContainer.new()
+	row.last_wrap_alignment = FlowContainer.LAST_WRAP_ALIGNMENT_END
 	var label := Label.new()
 	label.text = caption
 	label.tooltip_text = caption

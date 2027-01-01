@@ -666,6 +666,8 @@ func _after_layer_refresh() -> void:
 			Session.selection().clear()
 		else:
 			_section.show_junction(record, _leg_names(record))
+			if _shell != null:
+				_shell.inspector_panel().set_subject_title(_section.heading_text())
 	elif not selected.is_empty() and _shell != null and _shell.inspector_panel().subject() == InspectorPanel.SUBJECT_JUNCTION \
 			and _shell.inspector_panel().subject_id() == selected:
 		# A junction selected as it was placed: the Inspector rebuilt before the layer held it, so its section is added now.

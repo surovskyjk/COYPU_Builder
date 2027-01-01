@@ -101,7 +101,7 @@ Stejný protokol dá i [příkazový řádek](08-command-line-tools.md#check--ko
 
 - Ve 3D pohledu i v půdorysném pohledu je nález se staničením vyznačen pásem podél příslušného úseku návrhu, v
   barvě své závažnosti. Nález bez staničení je kulatá značka. Když na nález ukážete, přečtete si, co je špatně.
-- **Kontroly** v nabídce režimů zobrazení (přejdete na ně i klávesou `V`) ztlumí scénu a ukáže jen značku u každé
+- **Kontroly** v nabídce režimů zobrazení (přejdete na ně i klávesou `V`) ztlumí scénu a ukáže jen značku u každého
   nálezu.
 - V režimu úprav končí pásy pod profilem řádkem **Kontroly**: každý nález je barevný úsek ve svém staničení.
   Skryjete ho v nabídce **Pásy** jako kterýkoli jiný pás.

@@ -681,6 +681,8 @@ func _fill_section() -> void:
 	var id := String(_section.get_meta(&"drainage"))
 	if not _section.show_subject(id, _listed) and not _listed.is_empty() and Session.selection().is_selected(SelectionState.KIND_DRAINAGE, id):
 		Session.selection().clear()
+	if _shell != null and not _section.title.is_empty():
+		_shell.inspector_panel().set_subject_title(_section.title)
 
 
 ## The Inspector's edit as a ghost, before it is applied.

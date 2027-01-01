@@ -7,9 +7,9 @@ extends VBoxContainer
 ## runs at the end of the frame, once however many triggers arrive, so it never runs inside the signal of the control it draws. A
 ## text field that has the focus keeps its rebuild waiting until the focus leaves.
 
-## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 ## The header's text changed (T-350).
 signal title_changed(text: String)
+## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
 ## "References…" on a source's card (T-312): the References window opens at the source.
 signal reference_requested(source_id: String)
@@ -133,8 +133,8 @@ var _references: ReferenceStore  # T-312
 ## person edits there keep their focus. The addon moves it to its place and reads its values again on [signal rebuilt].
 const KEEP_META := &"kept_over_rebuild"
 
-## The rows whose value is sentences: they take the whole width under their caption.
-const STACKED_ROWS: Array[StringName] = [&"warnings"]
+## The rows whose value is sentences or a long id: they take the whole width under their caption.
+const STACKED_ROWS: Array[StringName] = [&"warnings", &"project_id", &"alignment_id", &"source_id", &"guid", &"global_id"]
 
 var _row_target: VBoxContainer
 var _rebuild_queued := false
@@ -148,7 +148,10 @@ var _design_was_shown := false
 var _ifc_section: IfcSection
 ## The column "More properties" opens (T-350), below the rows, with its button. Both outlive a rebuild; what is in the column does not.
 var _more: VBoxContainer
+## Below everything: "Remove from project…".
+var _footer: VBoxContainer
 var _title := ""
+var _title_is_firm := false
 ## The project's map scale and height system (T-309): parked like [member _design_sections], and shown under the project's rows.
 var _accuracy_section: AccuracySection
 
@@ -179,6 +182,9 @@ func _ready() -> void:
 	_more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_more.child_order_changed.connect(_show_more)
 	add_child(_more)
+	_footer = VBoxContainer.new()
+	_footer.name = "Footer"
+	add_child(_footer)
 
 	# Parked, hidden, at the end of the panel while no design is shown: in the tree, so it is never a node outside it, and a reply it
 	# still awaits finds it alive.
@@ -236,8 +242,12 @@ func title() -> String:
 	return _title
 
 
-## Names the subject as only its addon can: a placed object, a junction, a structure. It holds until the next rebuild.
-func set_subject_title(text: String) -> void:
+## Names the subject as only its addon can: a placed object, a junction, a structure. It holds until the next rebuild; one that is set
+## `firmly`, by the addon that knows the whole system an object belongs to, is not replaced by another.
+func set_subject_title(text: String, firmly := false) -> void:
+	if _title_is_firm and not firmly:
+		return
+	_title_is_firm = firmly
 	if text == _title:
 		return
 	_title = text
@@ -374,7 +384,11 @@ func _rebuild() -> void:
 	_errors.clear()
 	_baselines.clear()
 	_remove_button = null
+	for child: Node in _footer.get_children():
+		_footer.remove_child(child)
+		child.free()
 	_heading.text = _heading_text()
+	_title_is_firm = false
 	set_subject_title(_title_text())
 	_row_target = _content
 	_content.add_theme_constant_override(&"separation", _row_gap())
@@ -428,7 +442,7 @@ func _focused_path() -> String:
 	if not is_inside_tree():
 		return ""
 	var owner := get_viewport().gui_get_focus_owner()
-	if owner == null or not (_content.is_ancestor_of(owner) or _more.is_ancestor_of(owner) or owner == _details_button):
+	if owner == null or not (_content.is_ancestor_of(owner) or _more.is_ancestor_of(owner) or _footer.is_ancestor_of(owner) or owner == _details_button):
 		return ""
 	return String(get_path_to(owner))
 
@@ -462,7 +476,10 @@ func _title_text() -> String:
 
 
 static func titled(kind: String, subject_name: String) -> String:
-	return kind if subject_name.strip_edges().is_empty() else TranslationServer.translate("%s %s", "kind and name") % [kind, subject_name.strip_edges()]
+	var shown := subject_name.strip_edges()
+	if shown.begins_with(kind + " "):
+		return shown  # "Platform 2" says its kind itself
+	return kind if shown.is_empty() else TranslationServer.translate("%s %s", "kind and name") % [kind, shown]
 
 
 func _heading_text() -> String:
@@ -529,7 +546,7 @@ func _build_alignment(id: String) -> void:
 		Fmt.station(float(alignment.get("station_start", 0.0))),
 		Fmt.station(float(alignment.get("station_end", 0.0))),
 	]
-	_add_row(&"stations", tr("Stations"), _value_label(stations))
+	_add_row(&"stations", tr("Stations"), _value_label(stations.replace("km ", "km\u00a0")))
 	_add_row(&"length", tr("Length"), _value_label(Fmt.number(float(alignment.get("length", 0.0)), 2)), "", PropertyRow.unit_of("length"))
 	_add_check_row(&"profile_idealised", tr("Profile"), SUBJECT_ALIGNMENT, id, tr("Vertical profile is idealised"),
 		bool(alignment.get("profile_idealised", false)), tr("The heights are a design approximation, not measured. The Profile tab says so."), true)
@@ -1003,7 +1020,7 @@ func _make_remove_button() -> Button:
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_color_override(&"font_color", _colour(&"danger"))
 	button.pressed.connect(_on_remove_pressed)
-	_content.add_child(button)
+	_footer.add_child(button)
 	return button
 
 

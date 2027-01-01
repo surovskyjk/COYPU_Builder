@@ -13,7 +13,7 @@ The fourth part of the main screen Jakub approved on 2026-12-31: the right panel
 2. **One heading.** The header of the panel says what is selected, its kind and its name (`InspectorPanel.title_changed`). An addon names the
    subjects only it knows with `InspectorPanel.set_subject_title(text)`. The second heading inside the panel goes.
 3. **"More properties"** replaces "Details": `InspectorPanel.more()` is the column it opens. It holds the former details, the IFC
-   identity, the work breakdown and the volumes. It is closed at first, and its state is remembered for each kind of subject while the app runs.
+   identity, the work breakdown, the volumes and the rule that placed an object. A rule that could not do something, and a level crossing's, stands among the rows. It is closed at first, and its state is remembered for each kind of subject while the app runs.
 4. **Checks**, `FindingsSection` (`coypu_shell/ui/inspector_panel/findings_section.gd`), below the properties after a line: at most three open findings,
    those of the selected object first, each with the sign of its severity, its sentence and the link to its place. Below them "All issues (n)" opens the list.
    The sentence, the value and the limit are the backend's. With nothing to show it says why: no rules chosen, not run yet, nothing found.

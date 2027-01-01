@@ -73,3 +73,39 @@ func test_only_one_number_or_one_chainage_stands_at_the_right() -> void:
 		assert_bool(PropertyRow.is_quantity(text)).append_failure_message(text).is_true()
 	for text: String in ["km 0.000 – km 18.185", "Track 1", "", "2 alignments"]:
 		assert_bool(PropertyRow.is_quantity(text)).append_failure_message(text).is_false()
+
+
+func test_the_title_says_the_kind_once_and_a_firm_one_stays() -> void:
+	assert_str(InspectorPanel.titled("Platform", "Platform 2")).is_equal("Platform 2")
+	assert_str(InspectorPanel.titled("Bridge", "New bridge")).is_equal("Bridge New bridge")
+	assert_str(InspectorPanel.titled("Cable", "")).is_equal("Cable")
+	var panel: InspectorPanel = auto_free(InspectorPanel.new())
+	add_child(panel)
+	panel.set_subject_title("Platform 2", true)
+	panel.set_subject_title("Platform 2 section")
+	assert_str(panel.title()).is_equal("Platform 2")
+
+
+func test_the_ifc_section_reads_again_what_changed_while_it_was_folded_away() -> void:
+	var asked := [0]
+	var holder: VBoxContainer = auto_free(VBoxContainer.new())
+	add_child(holder)
+	var section := IfcSection.new()
+	section.requester = func(method: String, _params: Dictionary) -> IpcEnvelope:
+		if method != "ifc.classes":
+			asked[0] += 1
+		var envelope := IpcEnvelope.new()
+		envelope.type = "res"
+		envelope.result = {"entries": [], "classes": []}
+		return envelope
+	holder.add_child(section)
+	section.show_entities(PackedStringArray(["a"]))
+	await get_tree().process_frame
+	var before: int = asked[0]
+	holder.visible = false
+	Backend.document_changed.emit({})
+	await get_tree().process_frame
+	assert_int(asked[0]).is_equal(before)
+	holder.visible = true
+	await get_tree().process_frame
+	assert_int(asked[0]).is_equal(before + 1)

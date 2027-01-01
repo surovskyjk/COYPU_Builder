@@ -92,7 +92,7 @@ and the parameter `sleeper_volume`, for example `0.11 m3`, is the volume of one 
 ## The volume of a solid
 
 Click a corridor's surface in the 3D view ([chapter 34](34-targets-and-picking.md)), or select a design with a built
-corridor. The Inspector shows **Volumes**: each layer, the fill with its zones, the cut and the topsoil, with its
+corridor. Under **More properties** the Inspector shows **Volumes**: each layer, the fill with its zones, the cut and the topsoil, with its
 material, its volume by the project's measuring rules, the volume by the other rule, and its area at the place you
 clicked.
 
@@ -219,7 +219,7 @@ the template does not place are shown as **Unassigned**.
 
 Each of these is one step of the history: Ctrl+Z, in the editor too, undoes it.
 
-The **Inspector** of a placed object, a junction or a design has a **WBS** row: the node the object falls under,
+The **Inspector** of a placed object, a junction or a design has a **WBS** row under **More properties**: the node the object falls under,
 and why (*assigned here*, *by the template's rule n*, or *no node*). Its list assigns the object to another
 node, or to **By the template's rules**.
 
