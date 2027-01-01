@@ -409,28 +409,6 @@ func test_the_render_rows_take_focus_like_the_other_rows() -> void:
 	assert_int(shell.settings_dialog().taa_box().focus_mode).is_equal(Control.FOCUS_ALL)
 
 
-## The Rendering rows share the grid of the style and translucency rows, so their columns line up (review item 6).
-func test_the_rendering_rows_share_the_grid_of_the_other_rows() -> void:
-	var shell := await _make_shell()
-	shell.open_settings()
-	await _settle()
-	var dialog := shell.settings_dialog()
-	var grid := dialog.style_choice().get_parent()
-	assert_bool(grid is GridContainer).is_true()
-	assert_object(dialog.msaa_choice().get_parent()).is_same(grid)
-	assert_object(dialog.taa_box().get_parent()).is_same(grid)
-	var headings := PackedStringArray()
-	for child in grid.get_children():
-		if child is Label and (child as Label).theme_type_variation == &"PanelTitle":
-			headings.append((child as Label).text)
-	assert_array(headings).is_equal(["Rendering", "Sun"])
-	var section := grid.get_parent()
-	var limits_heading := false
-	for child in section.get_children():
-		limits_heading = limits_heading or (child is Label and (child as Label).text == "Diagnostics limits")
-	assert_bool(limits_heading).is_true()
-
-
 ## Clicking the anti-aliasing list picks 8x, which the viewport takes at once and the settings file keeps; then the TAA box is clicked.
 ## The viewport is wired by main.gd's `wire_view`, as the scene wires it (T-144 A, review item 1).
 func test_changing_the_render_rows_applies_them_at_once_and_saves_them() -> void:
@@ -441,6 +419,8 @@ func test_changing_the_render_rows_applies_them_at_once_and_saves_them() -> void
 	shell.open_settings()
 	await _settle()
 	var dialog := shell.settings_dialog()
+	dialog.reveal(dialog.msaa_choice())
+	await _settle()
 	var choice := dialog.msaa_choice()
 	await _click_at(_centre_of(choice))
 	await _click_at(_popup_item_point(choice.get_popup(), 3))

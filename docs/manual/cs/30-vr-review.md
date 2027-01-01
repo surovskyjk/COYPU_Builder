@@ -303,8 +303,8 @@ v místnosti. Špendlík se ukládá jen do projektu, protože formát BCF pro n
 
 ## Pro každého
 
-Tyto volby jsou na uvítacím panelu, na stránce **Nastavení** panelu a na ploše počítače v okně **Nastavení** v
-oddílu **VR**. Zůstanou uložené pro příště.
+Tyto volby jsou na uvítacím panelu, na stránce **Nastavení** panelu a na ploše počítače v okně **Nastavení** na
+stránce **VR**. Zůstanou uložené pro příště.
 
 - **Ruka s paprskem**: pravá, nebo levá. Druhá ruka drží panel.
 - **Poloha**: vestoje, nebo vsedě. Vsedě se oči zvednou do výšky stojícího člověka, takže můžete pracovat ze

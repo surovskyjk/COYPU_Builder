@@ -401,16 +401,13 @@ func _ready() -> void:
 		stacked.visibility_changed.connect(_on_stacked_window_visibility.bind(stacked))
 	_settings_dialog = SettingsDialog.new()
 	_settings_dialog.bind_rules_date(_checks)
-	_settings_dialog.preset_selected.connect(_on_settings_preset_selected)
-	_settings_dialog.opacity_changed.connect(_on_settings_opacity_changed)
-	_settings_dialog.language_selected.connect(_on_settings_language_selected)
+	_bind_look_rows(_settings_dialog.look_rows())
 	_settings_dialog.visibility_changed.connect(_on_settings_visibility_changed)
 	_settings_dialog.msaa_selected.connect(_on_settings_msaa_selected)
 	_settings_dialog.sun_time_chosen.connect(func(utc: String) -> void: sun_time_chosen.emit(utc))
 	_settings_dialog.taa_toggled.connect(_on_settings_taa_toggled)
 	_settings_dialog.diagnostics_limit_changed.connect(_on_settings_diagnostics_limit_changed)
 	_settings_dialog.overpass_endpoint_changed.connect(_on_settings_overpass_endpoint_changed)
-	_settings_dialog.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
 	add_child(_settings_dialog)
 
 	_diagnostics_legend = DiagnosticsLegend.new()
@@ -917,9 +914,7 @@ func _build_start_page() -> void:
 	add_child(help)
 	var look_menu := _ribbon.look_menu()  # T-362
 	look_menu.about_to_show.connect(func() -> void: _show_look(look_menu.rows()))
-	look_menu.rows().chosen.connect(_on_look_chosen)
-	look_menu.rows().opacity_changed.connect(_on_settings_opacity_changed)
-	look_menu.rows().opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
+	_bind_look_rows(look_menu.rows())
 	look_menu.popup().popup_hide.connect(func() -> void: _settings.save())  # the keyboard and the wheel move the slider without a drag
 	look_menu.settings_requested.connect(open_settings)
 	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:  # T-323
@@ -1261,8 +1256,7 @@ func apply_preset(id: StringName, opacity: float = -1.0) -> void:
 	_view_container.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	_relayout()
-	if _ribbon.look_menu().is_open():
-		_show_look(_ribbon.look_menu().rows())
+	_refresh_look_rows()
 	preset_changed.emit(_preset.id)
 
 
@@ -1398,8 +1392,7 @@ func _floating_opacity() -> float:
 
 
 func open_settings() -> void:
-	_settings_dialog.show_values(_preset.id, _floating_opacity())
-	_settings_dialog.show_language(_settings.language())
+	_show_look(_settings_dialog.look_rows())
 	_settings_dialog.show_render(_settings.msaa(), _settings.taa())
 	_settings_dialog.show_diagnostics_limits(_settings.diagnostics_limits_by_mode(), _drawn_mode)
 	_settings_dialog.show_overpass(_settings.overpass_endpoint())
@@ -3241,18 +3234,33 @@ func _on_settings_preset_selected(id: StringName) -> void:
 	apply_preset(id, _settings.panel_opacity())
 
 
-## A choice of the menu Appearance (T-362), which shows at once and is kept.
-func _on_look_chosen(what: StringName, id: StringName) -> void:
+## Does what is chosen in `rows`: those of the menu Appearance or of the settings (T-362, T-363).
+func _bind_look_rows(rows: LookRows) -> void:
+	rows.chosen.connect(_on_look_chosen.bind(rows))
+	rows.opacity_changed.connect(_on_settings_opacity_changed)
+	rows.opacity_slider().drag_ended.connect(func(_changed: bool) -> void: _settings.save())
+
+
+## The rows that are open show what holds now.
+func _refresh_look_rows() -> void:
+	if _ribbon.look_menu().is_open():
+		_show_look(_ribbon.look_menu().rows())
+	if _settings_dialog != null and _settings_dialog.visible:
+		_show_look(_settings_dialog.look_rows())
+
+
+## A choice shows at once and is kept.
+func _on_look_chosen(what: StringName, id: StringName, rows: LookRows) -> void:
 	match what:
 		LookRows.LANGUAGE:
 			_on_settings_language_selected(String(id))
-			_show_look(_ribbon.look_menu().rows())
+			_refresh_look_rows()
 		LookRows.PANELS:
 			# The ribbon moves to its other place with the menu, which takes the keyboard from the segment.
-			var pressed := _ribbon.look_menu().rows().segment(what, id)
+			var pressed := rows.segment(what, id)
 			var by_keyboard := pressed.has_focus(true)
 			_on_settings_preset_selected(id)
-			if _ribbon.look_menu().is_open():
+			if pressed.is_visible_in_tree() and not pressed.has_focus():
 				pressed.grab_focus(not by_keyboard)
 		_:
 			if what == LookRows.THEME:

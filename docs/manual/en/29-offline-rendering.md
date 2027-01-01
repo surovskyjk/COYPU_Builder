@@ -22,7 +22,7 @@ Without Blender everything else in COYPU Builder works as before.
    - the usual install folders: on Windows `%ProgramFiles%\Blender Foundation\Blender <version>\` (the newest
      version first), the same under `%LOCALAPPDATA%\Programs` and Steam's folder; on macOS `/Applications`; on
      Linux `/usr/bin`, `/usr/local/bin`, Snap, Flatpak and `/opt`.
-3. If you installed Blender elsewhere, set its path in **Settings…**, under **Rendering**: type it, or press
+3. If you installed Blender elsewhere, set its path in **Settings…**, on the page **Other programs**: type it, or press
    **Choose…** beside it and choose the program file itself, `blender.exe` on Windows. A path that names no Blender
    is reported as such; COYPU Builder does not then pick another Blender on its own. Empty the field to let COYPU
    Builder look for Blender again. The path is kept in this computer's settings, never in a project.

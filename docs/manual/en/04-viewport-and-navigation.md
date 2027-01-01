@@ -353,21 +353,34 @@ those of the nearest place on a track while you look elsewhere. **The train** an
 
 ## Settings
 
-Click **Settings…** on the **Project** tab (or press **Ctrl+,**). Changes apply at once, the language
-excepted; **Close** closes the window.
+Click **Settings…** on the **Project** tab (or press **Ctrl+,**). The list on the left has the pages; click one, or use
+the arrow keys. Changes apply at once, the language excepted, and the line at the bottom says where they are kept.
+**Close** or **Esc** closes the window. It opens again at the page you left.
 
-![The Settings window: language, panels, panel translucency, rendering options and the paths of Blender and FFmpeg; the sun and the Diagnostics limits follow below](../img/04-settings.png)
+![The Settings window: the list of eight pages on the left, and the page Appearance with the language, the theme, the colours, the panels and a sample](../img/04-settings.png)
 
-| Setting | Choices | Default |
-|---|---|---|
-| **Language** | **As the system**, **English**, **Čeština**, **Deutsch**. In German, the names in the library, the texts of reports and drawings and this manual are in English. A change shows after you close COYPU Builder and start it again; the window says so. The error messages, the results of the checks and the names of steps in **History** are translated as well; a few rare messages, such as those about a damaged file, stay English. Names from your data are never translated. | **As the system** |
-| **Panels** | **Beside the 3D view**: the panels stand around it. **Over the 3D view**: the 3D view fills the window and the panels lie on it. The themes and the colours are in [**Appearance ▾**](#the-appearance). | **Beside the 3D view** |
-| **Panel translucency** | 40 % to 100 % opaque; applies to panels **Over the 3D view**. | 72 % |
-| **Anti-aliasing** | **Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Smooths jagged edges in the 3D view; higher settings use more video memory. | **MSAA 4×** |
-| **Temporal anti-aliasing** | on or off. Smooths shimmering edges further; it can blur motion. | off |
-| **Drawing distance** | **Near** (1,500 m), **Medium** (5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the **Table in VR** each; see [below](#the-drawing-distance). | **Far** for the 3D view and the table, **Medium** for the cab and the walk |
-| **Date for rules** | a date such as `2027-01-01`, or empty for today: the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)) | empty |
-| **Diagnostics limits** | **Max cant [mm]**, **Min radius [m]** and **Max gradient [‰]** for each mode of line: **Heavy rail**, **Tram**, **Trolleybus**, **Service road**. 0 means no limit. A value is kept when you press **Enter** or leave the field. | see below |
+| Page | What you set there |
+|---|---|
+| **Appearance** | The language, the theme, the colours and the place of the panels, the same choices as in the menu [**Appearance ▾**](#the-appearance), with a sample that shows them together. |
+| **3D view** | **Anti-aliasing** (**Off**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**; first **MSAA 4×**) smooths jagged edges; higher settings use more video memory. **Temporal anti-aliasing** (first off) smooths shimmering edges further; it can blur motion. **Drawing distance**: see [below](#the-drawing-distance). |
+| **Sun** | The time of the sun in this project ([chapter 28](28-presentation-and-output.md#the-sun)). |
+| **VR** | The choices for the headset ([chapter 30](30-vr-review.md#for-everyone)). |
+| **Diagnostics limits** | The limits that colour the view, for each mode of line, and the **Date for rules** of this project: a date such as `2027-01-01`, or empty for today, the day the checks read the rule packs' limits at ([chapter 17](17-checks.md)). |
+| **Named folders** | Where this computer has the folders the team knows by name ([chapter 38](38-working-in-a-team.md)). |
+| **Online maps** | The OpenStreetMap server that online imports ask. |
+| **Other programs** | The program files of **Blender** and **FFmpeg** ([chapter 29](29-offline-rendering.md)). |
+
+### The language
+
+**As the system**, **English**, **Čeština** or **Deutsch**. A change shows after you close COYPU Builder and start it again;
+the window says so. In German, the names in the library, the texts of reports and drawings and this manual are in English.
+The error messages, the results of the checks and the names of steps in **History** are translated as well; a few rare
+messages, such as those about a damaged file, stay English. Names from your data are never translated.
+
+### The Diagnostics limits
+
+**Max cant [mm]**, **Min radius [m]** and **Max gradient [‰]** are set for each mode of line. 0 means no limit. A value is
+kept when you press **Enter** or leave the field.
 
 The default limits are placeholders, not values taken from a standard; set your own:
 
@@ -380,10 +393,6 @@ The default limits are placeholders, not values taken from a standard; set your 
 
 These limits only colour the view. The limits the checks use come from the rule pack ([chapter 17](17-checks.md)).
 
-The window also sets the time of the **Sun** ([chapter 28](28-presentation-and-output.md#the-sun)), the program files of
-**Blender** and **FFmpeg** ([chapter 29](29-offline-rendering.md)) and the **OpenStreetMap server** that online
-imports ask.
-
 The row of the mode of the drawn alignment is printed in bold and marked *(in use)*. The mode of an alignment
 is shown in the **Inspector** ([chapter 3](03-projects-and-alignments.md#looking-at-an-alignment)).
 
@@ -393,7 +402,9 @@ time are the project's own: they are kept in it and can be undone.
 
 ### The drawing distance
 
-The drawing distance says how far the land, the track and the objects are drawn. At its end the land fades into haze,
+The drawing distance says how far the land, the track and the objects are drawn. Choose **Near** (1,500 m), **Medium**
+(5,000 m), **Far** (20,000 m) or a distance of your own from 500 to 20,000 m, for the **3D view**, the **Cab**, **Walk** and the
+**Table in VR** each. At first it is **Far** for the 3D view and the table and **Medium** for the cab and the walk. At its end the land fades into haze,
 which has the colour of the horizon, so there is no hard edge. In the 3D view the distance counts from the point you
 look at, however far out you zoom; in the cab and in the walk it counts from your eyes. The camera beside the track
 (**Wayside**) uses the distance of **Walk**. The plan view is always drawn whole.
@@ -414,7 +425,7 @@ shows at once, the language excepted, and is kept on this computer, never in a p
 | **Theme** | **Light**, **Paper** (warm and softer), **Dark**, **Contrast** (black lines and text on white) or **As the system**, which follows the light or dark mode of your computer |
 | **Accent colour** | **Blue**, **Teal**, **Violet** or **Graphite**: what is selected and what you can press |
 | **Chart colours** | **Calm**, **Colours** or **Black and white**, for the longitudinal profile and the strip along the line |
-| **Panels** | **Beside the 3D view** or **Over the 3D view**, which also shows the **Panel translucency** |
+| **Panels** | **Beside the 3D view** or **Over the 3D view**, which also shows the **Panel translucency**, from 40 % to 100 % opaque |
 
 Warnings and errors have the same colours in every choice. Labels in the 3D view follow the theme; the panels in VR stay dark.
 

@@ -75,7 +75,7 @@ const TUTORIAL_PANELS: Array[String] = ["checks", "findings", "quantities", "est
 const _ROUND_TRIP_KEYS: Array[String] = ["reopen_before"]
 const _SHOT_KEYS: Array[String] = [
 	"name", "first_look", "camera", "time_s", "focus_station_m", "settle_frames", "orbit_zoom_notches", "orbit_drag_px",
-	"ui", "preset", "colours", "look_menu", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
+	"ui", "preset", "colours", "look_menu", "settings_page", "panel_opacity", "dialog", "dialog_offset_px", "overlay_text", "source_boundaries",
 	"scene_fraction_max", "import_dialog", "bottom_tab", "focus", "between_stops", "pointer", "select_source", "hidden_sources",
 	"select_alignment", "select_row", "inspector_details", "view_mode", "msaa", "terrain_opacity", "diagnostics_quantity", "diagnostics_scale",
 	"context_checks", "frame_s", "tint_poses", "orbit_view", "ribbon_tab", "runs", "run_picker", "command_text", "look", "overlays", "sun_utc", "mast_at_focus", "mast_offset_e_m",
@@ -1041,6 +1041,11 @@ func _read_shots(raw_shots: Array) -> void:
 			_read_output_tab(label, raw, shot)
 		if raw.has("runs") or raw.has("run_picker"):
 			_read_runs(label, raw, shot)
+		if raw.has("settings_page"):  # T-363: the settings open on this page
+			if SettingsDialog.PAGES.has(StringName(raw["settings_page"])):
+				shot["settings_page"] = StringName(raw["settings_page"])
+			else:
+				_errors.append("%s: settings_page must be one of %s" % [label, ", ".join(SettingsDialog.PAGES)])
 		if raw.has("look_menu"):  # T-362: the menu Appearance open
 			shot["look_menu"] = raw["look_menu"] == true
 		if raw.has("colours"):  # T-362: "theme/accent/chart colours", as "dark/teal/mono"

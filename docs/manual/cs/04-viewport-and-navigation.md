@@ -351,21 +351,34 @@ sleduje, a údaje nejbližšího místa na koleji, když se díváte jinam. **Vl
 
 ## Nastavení
 
-Klikněte na **Nastavení…** na kartě **Projekt** (nebo stiskněte `Ctrl+,`). Změny se uplatní
-okamžitě, kromě jazyka; tlačítko **Zavřít** okno zavře.
+Klikněte na **Nastavení…** na kartě **Projekt** (nebo stiskněte `Ctrl+,`). Vlevo je seznam stránek; stránku vyberete
+kliknutím nebo šipkami. Změny se uplatní okamžitě, kromě jazyka, a řádek dole říká, kam se ukládají. Okno zavře
+**Zavřít** nebo `Esc`. Příště se otevře na stránce, kterou jste opustili.
 
-![Okno Nastavení: jazyk, panely, průsvitnost panelů, volby vykreslování a cesty k programům Blender a FFmpeg; níže následuje slunce a meze diagnostiky](../img/04-settings.png)
+![Okno Nastavení: vlevo seznam osmi stránek, vpravo stránka Vzhled s jazykem, motivem, barvami, panely a ukázkou](../img/04-settings.png)
 
-| Nastavení | Možnosti | Výchozí hodnota |
-|---|---|---|
-| **Jazyk** | **Podle systému**, **English**, **Čeština**, **Deutsch**. V němčině jsou názvy v knihovně, texty protokolů a výkresů a tato příručka anglicky. Změna se projeví, až COYPU Builder zavřete a znovu spustíte; okno to připomene. Přeložena jsou i chybová hlášení, výsledky kontrol a názvy kroků v historii; jen několik vzácných hlášení, například o poškozeném souboru, zůstává anglicky. Názvy z vašich dat se nepřekládají. | **Podle systému** |
-| **Panely** | **Vedle 3D pohledu**: panely stojí kolem něj. **Přes 3D pohled**: 3D pohled vyplní celé okno a panely leží na něm. Motivy a barvy jsou v nabídce [**Vzhled ▾**](#vzhled). | **Vedle 3D pohledu** |
-| **Průsvitnost panelů** | Neprůhlednost 40 % až 100 %; platí pro panely **Přes 3D pohled**. | 72 % |
-| **Vyhlazování hran** | **Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**. Vyhlazuje zubaté hrany ve 3D pohledu; vyšší stupně spotřebují více grafické paměti. | **MSAA 4×** |
-| **Časové vyhlazování hran** | zapnuto nebo vypnuto. Dále vyhlazuje mihotající se hrany; pohyb může rozmazat. | vypnuto |
-| **Dohled** | **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký** (20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**; viz [níže](#dohled). | **Daleký** pro 3D pohled a stůl, **Střední** pro kabinu a chůzi |
-| **Datum pro pravidla** | datum, například `2027-01-01`, nebo prázdné pro dnešek: den, ke kterému kontroly čtou meze balíčků ([kapitola 17](17-checks.md)) | prázdné |
-| **Meze diagnostiky** | **Největší převýšení [mm]**, **Nejmenší poloměr [m]** a **Největší sklon [‰]** pro každý druh dopravy: **Železnice**, **Tramvaj**, **Trolejbus**, **Obslužná komunikace**. 0 znamená bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte. | viz níže |
+| Stránka | Co se na ní nastavuje |
+|---|---|
+| **Vzhled** | Jazyk, motiv, barvy a umístění panelů, stejné volby jako v nabídce [**Vzhled ▾**](#vzhled), a ukázka, na které je vidíte pohromadě. |
+| **3D pohled** | **Vyhlazování hran** (**Vypnuto**, **MSAA 2×**, **MSAA 4×**, **MSAA 8×**; zpočátku **MSAA 4×**) vyhlazuje zubaté hrany; vyšší stupně spotřebují více grafické paměti. **Časové vyhlazování hran** (zpočátku vypnuté) dále vyhlazuje mihotající se hrany; pohyb může rozmazat. **Dohled**: viz [níže](#dohled). |
+| **Slunce** | Čas slunce v tomto projektu ([kapitola 28](28-presentation-and-output.md#slunce)). |
+| **VR** | Volby pro brýle ([kapitola 30](30-vr-review.md#pro-každého)). |
+| **Meze diagnostiky** | Meze, podle kterých se obarvuje pohled, pro každý druh dopravy, a **Datum pro pravidla** tohoto projektu: datum, například `2027-01-01`, nebo prázdné pro dnešek. K tomuto dni kontroly čtou meze balíčků ([kapitola 17](17-checks.md)). |
+| **Pojmenované složky** | Kde má tento počítač složky, které tým zná pod názvem ([kapitola 38](38-working-in-a-team.md)). |
+| **Mapy online** | Server OpenStreetMap, ze kterého berou data online importy. |
+| **Další programy** | Soubory programů **Blender** a **FFmpeg** ([kapitola 29](29-offline-rendering.md)). |
+
+### Jazyk
+
+**Podle systému**, **English**, **Čeština** nebo **Deutsch**. Změna se projeví, až COYPU Builder zavřete a znovu spustíte;
+okno to připomene. V němčině jsou názvy v knihovně, texty protokolů a výkresů a tato příručka anglicky. Přeložena jsou
+i chybová hlášení, výsledky kontrol a názvy kroků v historii; jen několik vzácných hlášení, například o poškozeném
+souboru, zůstává anglicky. Názvy z vašich dat se nepřekládají.
+
+### Meze diagnostiky
+
+**Největší převýšení [mm]**, **Nejmenší poloměr [m]** a **Největší sklon [‰]** se nastavují pro každý druh dopravy. 0 znamená
+bez omezení. Hodnota se uloží, když stisknete `Enter` nebo pole opustíte.
 
 Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nastavte si vlastní.
 
@@ -379,10 +392,6 @@ Výchozí meze jsou zástupné hodnoty, nikoli hodnoty převzaté z normy; nasta
 Tyto meze slouží jen k obarvení pohledu. Meze, podle kterých se návrh kontroluje, pocházejí z balíčku pravidel
 ([kapitola 17](17-checks.md)).
 
-V okně se nastavuje také čas pro **Slunce** ([kapitola 28](28-presentation-and-output.md#slunce)), programy
-**Blender** a **FFmpeg** ([kapitola 29](29-offline-rendering.md)) a **Server OpenStreetMap (Overpass)**, ze
-kterého berou data online importy.
-
 Řádek druhu dopravy vykreslované trasy je tučný a označený *(používá se)*. Druh dopravy
 trasy ukazuje **Inspektor** ([kapitola 3](03-projects-and-alignments.md#prohlížení-trasy)).
 
@@ -392,7 +401,9 @@ slunce patří projektu: ukládají se do něj a lze je vrátit zpět.
 
 ### Dohled
 
-Dohled určuje, jak daleko se kreslí krajina, kolej a objekty. Na jeho konci krajina zmizí v oparu, který má barvu
+Dohled určuje, jak daleko se kreslí krajina, kolej a objekty. Zvolte **Blízký** (1 500 m), **Střední** (5 000 m), **Daleký**
+(20 000 m), nebo vlastní vzdálenost od 500 do 20 000 m, zvlášť pro **3D pohled**, **Kabinu**, **Chůzi** a **Stůl ve VR**. Zpočátku
+je **Daleký** pro 3D pohled a stůl a **Střední** pro kabinu a chůzi. Na jeho konci krajina zmizí v oparu, který má barvu
 obzoru, takže nikde není ostrá hrana. Ve 3D pohledu se vzdálenost počítá od místa, na které se díváte, ať pohled
 oddálíte jakkoli; v kabině a při chůzi se počítá od vašich očí. Kamera **Od trati** se řídí dohledem pro **Chůzi**.
 Půdorys se kreslí vždy celý.
@@ -413,7 +424,7 @@ projeví hned, kromě jazyka, a uloží se v tomto počítači, nikdy v projektu
 | **Motiv** | **Světlý**, **Papír** (teplejší a měkčí), **Tmavý**, **Kontrast** (černé čáry a text na bílé) nebo **Podle systému**, který sleduje světlý nebo tmavý režim počítače |
 | **Barva ovládání** | **Modrá**, **Tyrkysová**, **Fialová** nebo **Grafitová**: co je vybrané a co lze stisknout |
 | **Barvy grafů** | **Klid**, **Barvy** nebo **Černobílé**, pro podélný profil a pás podél trati |
-| **Panely** | **Vedle 3D pohledu** nebo **Přes 3D pohled**, kde se ukáže i **Průsvitnost panelů** |
+| **Panely** | **Vedle 3D pohledu** nebo **Přes 3D pohled**, kde se ukáže i **Průsvitnost panelů**, od 40 % do 100 % neprůhlednosti |
 
 Varování a chyby mají v každé volbě stejné barvy. Popisky ve 3D pohledu se řídí motivem, panely ve VR zůstávají tmavé.
 

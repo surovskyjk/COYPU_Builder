@@ -82,10 +82,8 @@ func _desktop_dialog() -> void:
 	await _driver._shot_png("vr_desktop_restart", CHECK)
 	desktop.dialog().hide()
 	_shell.settings_dialog().popup_centered()
-	_shell.settings_dialog()._body.ensure_control_visible(_shell.settings_dialog().vr_row())
+	_shell.settings_dialog().show_page(SettingsDialog.PAGE_VR)
 	await _driver._frames(10)
-	_shell.settings_dialog()._body.scroll_vertical = int(_shell.settings_dialog().vr_row().position.y)
-	await _driver._frames(5)
 	await _driver._shot_png("vr_desktop_settings", CHECK)
 	_shell.settings_dialog().hide()
 

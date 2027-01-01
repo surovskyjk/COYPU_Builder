@@ -52,7 +52,7 @@ likely there. Build a corridor to see the real cutting.
 ## The sun
 
 In the presentation look the sun stands where it stands at the project's place at the project's sun time. Set
-the time in **Settings…**, under **Sun**: write it in UTC as year-month-dayThour:minute:secondZ, for example
+the time in **Settings…**, on the page **Sun**: write it in UTC as year-month-dayThour:minute:secondZ, for example
 2026-06-21T11:00:00Z, and press **Set**. The dialog shows the sun's elevation and grid azimuth at that time.
 Leave the field empty for the default, midsummer at 14:00 local time. When the sun is below the horizon, the sky
 alone lights the scene and the status bar says so.

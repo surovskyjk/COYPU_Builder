@@ -182,6 +182,7 @@ func _settings_dialog(size_px: Vector2i) -> SettingsDialog:
 	dialog.size = size_px
 	dialog.popup_centered(size_px)
 	dialog.show_overpass(DEFAULT_URL)
+	dialog.show_page(SettingsDialog.PAGE_MAPS)
 	await _settle()
 	return dialog
 
@@ -252,8 +253,7 @@ func test_a_refused_server_is_not_kept_and_is_said_under_the_field_without_the_a
 	assert_float(refusal.get_global_position().y).is_greater_equal(field.get_global_position().y + field.size.y - 1.0)
 
 
-## The user scrolls the block down, then presses Enter on a refused address that is out of view: the refusal is scrolled into
-## the view, inside the scroll rectangle of the block (at a window of 1280 by 680 and of 1600 by 900).
+## The user presses Enter on a refused address: the refusal is in view, inside the scroll rectangle of the block (at a window of 1280 by 680 and of 1600 by 900).
 func _refusal_is_scrolled_into_view(size_px: Vector2i) -> void:
 	var dialog := await _settings_dialog(size_px)
 	var body := _body_of(dialog)
@@ -262,13 +262,6 @@ func _refusal_is_scrolled_into_view(size_px: Vector2i) -> void:
 	await _settle()
 	field.select_all()
 	await _type_into(field, REFUSED_URL)
-	# The user scrolls the block up to its top, away from the field, which keeps the focus. The scroll range settles over a
-	# few frames, so the top is asked for on each.
-	for frame in 10:
-		body.scroll_vertical = 0
-		await get_tree().process_frame
-	assert_bool(body.get_global_rect().encloses(field.get_global_rect())) \
-		.append_failure_message("the field is still in view at the top of the block").is_false()
 	await _key(field, KEY_ENTER)
 	await _settle()
 	var refusal := dialog.overpass_refusal_label()

@@ -286,9 +286,8 @@ func test_settings_dialog_choices_are_stored_and_restored_on_the_next_start() ->
 	shell.open_settings()
 	await get_tree().process_frame
 
-	dialog.style_choice().select(1)
-	dialog.style_choice().item_selected.emit(1)
-	dialog.opacity_slider().value = 0.55
+	dialog.look_rows().segment(LookRows.PANELS, UiPreset.SANDBOX).pressed.emit()
+	dialog.look_rows().opacity_slider().value = 0.55
 	dialog.hide()
 	await get_tree().process_frame
 	assert_str(String(shell.preset().id)).is_equal("sandbox")

@@ -46,27 +46,29 @@ func test_the_systems_language_leaves_the_engines_choice() -> void:
 	assert_str(TranslationServer.get_locale()).is_equal("cs")
 
 
-func test_the_dialog_offers_each_language_and_says_when_it_needs_a_restart() -> void:
-	var dialog := SettingsDialog.new()
-	add_child(dialog)
-	auto_free(dialog)
-	var choice := dialog.language_choice()
-	var names := range(choice.item_count).map(func(index: int) -> String: return choice.get_item_text(index))
-	assert_array(names).is_equal(["As the system", "English", "Čeština", "Deutsch"])
-	dialog.show_language("system")
-	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
-	var sent: Array[String] = []
-	dialog.language_selected.connect(func(code: String) -> void: sent.append(code))
-	choice.select(2)
-	choice.item_selected.emit(2)
-	assert_array(sent).is_equal(["cs"])
-	assert_str(dialog.language_note().text).is_equal("Close COYPU Builder and start it again to change the language.")
-	choice.select(3)
-	choice.item_selected.emit(3)
-	assert_str(dialog.language_note().text).ends_with("\nIn German, the library's names, the reports, the drawings and the manual are in English.")
-	choice.select(0)
-	choice.item_selected.emit(0)
-	assert_str(dialog.language_note().text).is_equal("A change of the language shows after the next start.")
+func _show_language(rows: LookRows, code: StringName) -> void:
+	rows.show_values({LookRows.LANGUAGE: code, LookRows.THEME: &"light", LookRows.ACCENT: &"blue", LookRows.CHARTS: &"calm",
+		LookRows.PANELS: UiPreset.ENGINEERING}, &"light", 1.0)
+
+
+func test_the_rows_offer_each_language_and_say_when_it_needs_a_restart() -> void:
+	var rows: LookRows = auto_free(LookRows.new())
+	add_child(rows)
+	var names := {&"system": "As the system", &"en": "English", &"cs": "Čeština", &"de": "Deutsch"}
+	var sent: Array[StringName] = []
+	rows.chosen.connect(func(what: StringName, id: StringName) -> void:
+		assert_str(String(what)).is_equal("language")
+		sent.append(id))
+	for code: StringName in names:
+		assert_str(rows.segment(LookRows.LANGUAGE, code).text).is_equal(names[code])
+		rows.segment(LookRows.LANGUAGE, code).pressed.emit()
+	assert_array(sent).is_equal(names.keys())
+	_show_language(rows, &"system")
+	assert_str(rows.language_note().text).is_equal("A change of the language shows after the next start.")
+	_show_language(rows, &"cs")
+	assert_str(rows.language_note().text).is_equal("Close COYPU Builder and start it again to change the language.")
+	_show_language(rows, &"de")
+	assert_str(rows.language_note().text).ends_with("\nIn German, the library's names, the reports, the drawings and the manual are in English.")
 
 
 func test_the_catalogue_gives_czech_texts_contexts_and_three_plural_forms() -> void:
@@ -92,10 +94,10 @@ func test_the_engines_own_controls_are_czech() -> void:
 ## T-356: "As the system" on a German system says it too.
 func test_the_note_on_what_german_leaves_english_shows_for_a_german_system() -> void:
 	TranslationServer.set_locale("de_DE")
-	var dialog: SettingsDialog = auto_free(SettingsDialog.new())
-	add_child(dialog)
-	dialog.show_language("system")
-	assert_str(dialog.language_note().text).contains(tr("In German, the library's names, the reports, the drawings and the manual are in English."))
+	var rows: LookRows = auto_free(LookRows.new())
+	add_child(rows)
+	_show_language(rows, &"system")
+	assert_str(rows.language_note().text).contains(tr("In German, the library's names, the reports, the drawings and the manual are in English."))
 
 
 ## T-356.

@@ -2013,6 +2013,9 @@ msgstr "Vzhled"
 msgid "Appearance: the language, the theme and the colours"
 msgstr "Vzhled: jazyk, motiv a barvy"
 
+msgid "Applies at once. Kept on this computer, not in the project."
+msgstr "Platí hned. Uloží se v tomto počítači, ne v projektu."
+
 msgid "Apply"
 msgstr "Použít"
 
@@ -6021,9 +6024,6 @@ msgstr "Na jaké délce nová hodnota platí, než se změní zpět."
 msgid "How many triangles and how much picture memory the photogrammetric meshes may take. More show finer detail farther away and need a stronger graphics card. VR uses the lowest."
 msgstr "Kolik trojúhelníků a paměti pro obrázky smějí fotogrammetrické modely zabrat. Vyšší hodnota ukáže podrobnosti i ve větší dálce a potřebuje výkonnější grafickou kartu. VR používá nejnižší."
 
-msgid "How much of the 3D view shows through the panels over it (40 % to 100 % opaque)."
-msgstr "Jak moc 3D pohled prosvítá panely, které leží na něm (neprůhlednost 40 % až 100 %)."
-
 msgid "How opaque '%s' is drawn over the imagery beneath it"
 msgstr "Jak neprůhledně se „%s“ kreslí přes snímky pod ním"
 
@@ -6635,6 +6635,12 @@ msgstr "Uloží se pro další připomínky a komentáře. Beze jména nesou „
 
 msgid "Kept in this computer's settings, never in a project. A key in the address is stored as typed."
 msgstr "Ukládá se do nastavení tohoto počítače, nikdy do projektu. Klíč v adrese se uloží tak, jak je napsán."
+
+msgid "Kept on this computer. The date for rules is kept with the project."
+msgstr "Uloží se v tomto počítači. Datum pro pravidla se uloží s projektem."
+
+msgid "Kept with the project."
+msgstr "Uloží se s projektem."
 
 msgid "Key plan"
 msgstr "Přehledná situace"
@@ -7650,8 +7656,8 @@ msgstr "Název místa"
 msgid "Name: %s"
 msgstr "Název: %s"
 
-msgid "Named folders (this computer)"
-msgstr "Pojmenované složky (tento počítač)"
+msgid "Named folders"
+msgstr "Pojmenované složky"
 
 msgid "Named folders…"
 msgstr "Pojmenované složky…"
@@ -8421,6 +8427,9 @@ msgstr "Vzdálenost desky s jedním pruhem"
 msgid "Online"
 msgstr "Online"
 
+msgid "Online maps"
+msgstr "Mapy online"
+
 msgid "Online source"
 msgstr "Online zdroj"
 
@@ -8691,6 +8700,9 @@ msgstr "Jiný druh dopravy: %s"
 msgid "Other objects"
 msgstr "Jiné objekty"
 
+msgid "Other programs"
+msgstr "Další programy"
+
 msgid "Other track"
 msgstr "Druhá kolej"
 
@@ -8741,6 +8753,9 @@ msgstr "Výstupní souřadnicový systém"
 
 msgid "Over"
 msgstr "Na délce"
+
+msgid "Over %s mm"
+msgstr "Nad %s mm"
 
 msgid "Over the 3D view"
 msgstr "Přes 3D pohled"
@@ -9897,9 +9912,6 @@ msgstr "Vykreslí Blenderem snímky zvolené kamerové dráhy jako frame_000000.
 msgid "Render the still from the current view once the view has settled."
 msgstr "Vykreslí snímek ze současného pohledu, jakmile se pohled ustálí."
 
-msgid "Rendering"
-msgstr "Vykreslování"
-
 msgid "Rendering was cancelled."
 msgstr "Vykreslování bylo zrušeno."
 
@@ -10238,6 +10250,9 @@ msgstr "Bezpečnostní pás u hrany nástupiště"
 
 msgid "Same along the region"
 msgstr "Stejná v celém úseku"
+
+msgid "Sample"
+msgstr "Ukázka"
 
 msgid "Saturday"
 msgstr "Sobota"
@@ -12824,9 +12839,6 @@ msgstr "Podrobnosti balíčku se nepodařilo načíst"
 
 msgid "The pack's file {file} does not load, so nothing was imported: {reason}"
 msgstr "Soubor balíčku {file} nelze načíst, proto se nic neimportovalo: {reason}"
-
-msgid "The panels stand around the 3D view."
-msgstr "Panely stojí kolem 3D pohledu."
 
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr "Velikost panoramatu v pixelech: šířka je dvojnásobek výšky."
@@ -15666,6 +15678,9 @@ msgstr[2] "objektů"
 msgid "objects"
 msgstr "objekty"
 
+msgid "of %s mm"
+msgstr "z %s mm"
+
 msgid "offset m"
 msgstr "odsazení m"
 
@@ -17020,6 +17035,10 @@ msgstr "R"
 msgctxt "symbol of a transition"
 msgid "A"
 msgstr "A"
+
+msgctxt "symbol of the cant"
+msgid "D"
+msgstr "D"
 
 msgctxt "table-top"
 msgid "Table"

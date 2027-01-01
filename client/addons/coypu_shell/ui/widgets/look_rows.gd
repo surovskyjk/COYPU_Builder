@@ -150,6 +150,10 @@ func segment(what: StringName, id: StringName) -> Button:
 	return _segments[what].get(id)
 
 
+func language_note() -> Label:
+	return _language_note
+
+
 func opacity_slider() -> HSlider:
 	return _opacity
 

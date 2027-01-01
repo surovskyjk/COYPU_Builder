@@ -304,7 +304,7 @@ keep their size in the room. The pin is kept in the project, not in BCF, which h
 ## For everyone
 
 These choices are on the welcome panel, on the panel's **Settings** page, and on the desktop in **Settings**,
-under **VR**. They are kept for the next time.
+on the page **VR**. They are kept for the next time.
 
 - **Pointing hand**: the hand with the ray, right or left. The other one holds the panel.
 - **Posture**: sitting raises your eyes to the height of a standing person, so you can work from a chair. Press

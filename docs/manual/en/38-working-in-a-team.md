@@ -67,7 +67,7 @@ beside the project. **Save As…** to another folder does not take the linked fi
 stay behind.
 
 **In a named folder.** Large data often lies on a network drive, which has another letter or path on each
-computer. Give it a name in **Settings**, under **Named folders**, for example `projectdata`, and choose the
+computer. Give it a name in **Settings**, on the page **Named folders**, for example `projectdata`, and choose the
 folder on your computer. The project keeps only the name. Everyone in the team uses the same name and sets their
 own place for it.
 

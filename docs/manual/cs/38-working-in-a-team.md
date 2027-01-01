@@ -67,7 +67,7 @@ to upozorní, když projekt ještě nebyl uložen, a nabídne zkopírovat soubor
 do jiné složky připojené soubory nepřenese; aplikace vypíše ty, které zůstaly na původním místě.
 
 **Do pojmenované složky.** Velká data často leží na síťovém disku, který má v každém počítači jiné písmeno
-nebo cestu. V okně **Nastavení** v části **Pojmenované složky (tento počítač)** napište název složky,
+nebo cestu. V okně **Nastavení** na stránce **Pojmenované složky** napište název složky,
 například `projectdata`, stiskněte **Přidat složku…** a zvolte složku ve svém počítači. Projekt uchovává jen
 název. Všichni v týmu používají stejný název a každý si k němu nastaví vlastní umístění.
 

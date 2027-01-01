@@ -20,10 +20,6 @@ var _models := CheckBox.new()
 func _init() -> void:
 	name = "Vr"
 	add_theme_constant_override(&"separation", 8)
-	var heading := Label.new()
-	heading.text = tr("VR")
-	heading.theme_type_variation = &"PanelTitle"
-	add_child(heading)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override(&"h_separation", 16)
@@ -72,6 +68,7 @@ func _choice(grid: GridContainer, button: OptionButton, button_name: String, cap
 	grid.add_child(label)
 	button.name = button_name
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.fit_to_longest_item = false  # the longest choice would widen the window (T-363)
 	for item: String in items:
 		button.add_item(item)
 	button.item_selected.connect(func(_index: int) -> void: _keep())

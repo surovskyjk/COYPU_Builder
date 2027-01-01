@@ -104,7 +104,7 @@ func _settings() -> void:
 	_shell.open_settings()
 	var row := _shell.settings_dialog().rules_date_row()
 	await _driver._frames(10)
-	(_shell.settings_dialog().find_child("SettingsBody", true, false) as ScrollContainer).ensure_control_visible(row)
+	_shell.settings_dialog().reveal(row)
 	await _driver._frames(10)
 	await _driver._shot_png("rules_date_1280", CHECK)
 	_driver._record_check(CHECK, "rules_date_1280", row.field().text == "2027-01-01", {"shown": row.field().text})

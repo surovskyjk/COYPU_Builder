@@ -550,6 +550,12 @@ func _capture_shot(shot: Dictionary) -> void:
 		await _frames(3)
 		picker.show_popup()
 		await _frames(3)
+	if shot.has("settings_page"):
+		_shell.open_settings()
+		_shell.settings_dialog().show_page(shot["settings_page"])
+		await _frames(3)
+	elif _shell.settings_dialog().visible and not shot.has("dialog"):
+		_shell.settings_dialog().hide()
 	if shot.get("look_menu", false) != _shell.ribbon().look_menu().is_open():
 		_shell.ribbon().look_menu().toggle()
 		await _frames(3)

@@ -1913,6 +1913,9 @@ msgstr "Darstellung"
 msgid "Appearance: the language, the theme and the colours"
 msgstr "Darstellung: die Sprache, das Farbschema und die Farben"
 
+msgid "Applies at once. Kept on this computer, not in the project."
+msgstr "Gilt sofort. Wird auf diesem Computer gespeichert, nicht im Projekt."
+
 msgid "Apply"
 msgstr "Übernehmen"
 
@@ -5927,9 +5930,6 @@ msgstr "Wie lange der neue Wert gilt, bevor er zurückwechselt."
 msgid "How many triangles and how much picture memory the photogrammetric meshes may take. More show finer detail farther away and need a stronger graphics card. VR uses the lowest."
 msgstr "Wie viele Dreiecke und wie viel Bildspeicher die Netze aus Luftbildern belegen dürfen. Mehr zeigt feinere Einzelheiten in größerer Entfernung und braucht eine stärkere Grafikkarte. VR verwendet die niedrigste Stufe."
 
-msgid "How much of the 3D view shows through the panels over it (40 % to 100 % opaque)."
-msgstr "Wie stark die 3D-Ansicht durch die Bereiche darüber scheint (40 % bis 100 % deckend)."
-
 msgid "How opaque '%s' is drawn over the imagery beneath it"
 msgstr "Wie deckend „%s“ über die Luftbilder darunter gezeichnet wird"
 
@@ -6538,6 +6538,12 @@ msgstr "Gilt für Ihre nächsten Themen und Kommentare. Ohne Namen tragen sie �
 
 msgid "Kept in this computer's settings, never in a project. A key in the address is stored as typed."
 msgstr "Steht in den Einstellungen dieses Computers, nie in einem Projekt. Ein Schlüssel in der Adresse wird so gespeichert, wie er eingegeben ist."
+
+msgid "Kept on this computer. The date for rules is kept with the project."
+msgstr "Wird auf diesem Computer gespeichert, das Datum für die Regeln mit dem Projekt."
+
+msgid "Kept with the project."
+msgstr "Wird mit dem Projekt gespeichert."
 
 msgid "Key plan"
 msgstr "Übersichtsplan"
@@ -7553,8 +7559,8 @@ msgstr "Name des Ortes"
 msgid "Name: %s"
 msgstr "Name: %s"
 
-msgid "Named folders (this computer)"
-msgstr "Benannte Ordner (dieser Computer)"
+msgid "Named folders"
+msgstr "Benannte Ordner"
 
 msgid "Named folders…"
 msgstr "Benannte Ordner…"
@@ -8329,6 +8335,9 @@ msgstr "Abstand der einstreifigen Bake"
 msgid "Online"
 msgstr "Online"
 
+msgid "Online maps"
+msgstr "Online-Karten"
+
 msgid "Online source"
 msgstr "Online-Quelle"
 
@@ -8598,6 +8607,9 @@ msgstr "Andere Verkehrsart: %s"
 msgid "Other objects"
 msgstr "Andere Objekte"
 
+msgid "Other programs"
+msgstr "Andere Programme"
+
 msgid "Other track"
 msgstr "Anderes Gleis"
 
@@ -8648,6 +8660,9 @@ msgstr "KBS der Ausgabe"
 
 msgid "Over"
 msgstr "Über"
+
+msgid "Over %s mm"
+msgstr "Über %s mm"
 
 msgid "Over the 3D view"
 msgstr "Über der 3D-Ansicht"
@@ -9807,9 +9822,6 @@ msgstr "Die Bilder des gewählten Kamerawegs mit Blender rendern, als frame_0000
 msgid "Render the still from the current view once the view has settled."
 msgstr "Das Standbild aus der aktuellen Ansicht rendern, sobald die Ansicht fertig geladen ist."
 
-msgid "Rendering"
-msgstr "Rendern"
-
 msgid "Rendering was cancelled."
 msgstr "Das Rendern wurde abgebrochen."
 
@@ -10151,6 +10163,9 @@ msgstr "Sicherheitsstreifen an der Bahnsteigkante"
 
 msgid "Same along the region"
 msgstr "Gleich in der ganzen Region"
+
+msgid "Sample"
+msgstr "Muster"
 
 msgid "Saturday"
 msgstr "Samstag"
@@ -12737,9 +12752,6 @@ msgstr "Die Einzelheiten des Pakets ließen sich nicht lesen"
 
 msgid "The pack's file {file} does not load, so nothing was imported: {reason}"
 msgstr "Die Datei {file} des Pakets lässt sich nicht laden, daher wurde nichts importiert: {reason}"
-
-msgid "The panels stand around the 3D view."
-msgstr "Die Bereiche stehen um die 3D-Ansicht herum."
 
 msgid "The panorama's size in pixels: twice as wide as it is high."
 msgstr "Die Größe des Panoramas in Pixeln: doppelt so breit wie hoch."
@@ -15581,6 +15593,9 @@ msgstr[1] "Objekte"
 msgid "objects"
 msgstr "Objekte"
 
+msgid "of %s mm"
+msgstr "von %s mm"
+
 msgid "offset m"
 msgstr "Abstand m"
 
@@ -16941,6 +16956,10 @@ msgstr "R"
 msgctxt "symbol of a transition"
 msgid "A"
 msgstr "A"
+
+msgctxt "symbol of the cant"
+msgid "D"
+msgstr "D"
 
 msgctxt "table-top"
 msgid "Table"

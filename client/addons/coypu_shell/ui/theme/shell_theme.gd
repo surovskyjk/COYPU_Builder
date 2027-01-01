@@ -82,7 +82,7 @@ func _labels() -> void:
 	for kind: Array in [
 		[&"MutedLabel", _c.ink_soft, 0], [&"HintLabel", _c.ink_soft, CoypuTokens.SIZE_LABEL], [&"ErrorLabel", _c.error, 0],
 		[&"WarningLabel", _c.warning, 0], [&"SuccessLabel", _c.ok, 0], [&"GroupCaption", _c.ink_soft, CoypuTokens.SIZE_NOTE],
-		[&"PanelTitle", _c.ink, CoypuTokens.SIZE_TEXT], [&"StatusLabel", _c.ink_soft, CoypuTokens.SIZE_LABEL],
+		[&"PanelTitle", _c.ink, CoypuTokens.SIZE_TEXT], [&"PageTitle", _c.ink, CoypuTokens.SIZE_TITLE], [&"StatusLabel", _c.ink_soft, CoypuTokens.SIZE_LABEL],
 		[&"AppName", _c.ink, CoypuTokens.SIZE_VALUE], [&"AppNameLight", _c.ink, CoypuTokens.SIZE_VALUE],
 	]:
 		set_type_variation(kind[0], &"Label")
@@ -91,7 +91,7 @@ func _labels() -> void:
 			set_font_size(&"font_size", kind[0], kind[2])
 	for kind: Array in [[&"ErrorLabel", &"error", _c.error], [&"WarningLabel", &"warning", _c.warning], [&"SuccessLabel", &"ok", _c.ok]]:
 		set_stylebox(&"normal", kind[0], SignBox.new(kind[1], kind[2], default_font.get_height(default_font_size)))
-	for name: StringName in [&"PanelTitle", &"AppName"]:
+	for name: StringName in [&"PanelTitle", &"PageTitle", &"AppName"]:
 		set_font(&"font", name, CoypuLook.font(true))
 	for name: StringName in [&"ValueLabel", &"ValueNumber"]:
 		set_type_variation(name, &"Label")
@@ -382,6 +382,17 @@ func _lists() -> void:
 		set_stylebox(state, &"Tree", _box(_c.hover, _c.line_strong, [0, 0, 0, 1], [4, 4], 0))
 
 	set_stylebox(&"panel", &"ItemList", _box(_c.surface, _c.surface, [], [8, 4], 0))
+	# The pages of the settings (T-363).
+	set_type_variation(&"PageList", &"ItemList")
+	set_stylebox(&"panel", &"PageList", _box(_c.sunken, _c.sunken, [], [4, 8], 0))
+	set_constant(&"v_separation", &"PageList", 12)
+	set_color(&"guide_color", &"PageList", Color.TRANSPARENT)
+	for state: StringName in [&"selected", &"selected_focus", &"hovered", &"hovered_selected", &"hovered_selected_focus"]:
+		var ground := get_stylebox(state, &"ItemList").duplicate() as StyleBoxFlat
+		ground.content_margin_left = 10
+		set_stylebox(state, &"PageList", ground)
+	set_type_variation(&"SampleCard", &"PanelContainer")
+	set_stylebox(&"panel", &"SampleCard", _box(_c.surface, _c.line, [1, 1, 1, 1], [12, 10]))
 	for state: StringName in [&"selected_focus", &"hovered_selected_focus"]:
 		set_stylebox(state, &"ItemList", chosen)
 	set_stylebox(&"hovered", &"ItemList", hovered)

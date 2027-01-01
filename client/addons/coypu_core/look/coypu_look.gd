@@ -24,9 +24,9 @@ const _SIGNS := {
 }
 
 ## The light theme with the blue accent: what a panel falls back to before it has a theme.
-static var _light := CoypuTokens.colours()
+static var _light := colours(&"light", &"blue", &"calm")
 ## Cards and labels over the 3D view stay dark in every theme, as the panel in VR does.
-static var _dark := CoypuTokens.colours(&"dark")
+static var _dark := colours(&"dark", &"blue", &"calm")
 static var _fonts := {}
 static var _painted := {}
 

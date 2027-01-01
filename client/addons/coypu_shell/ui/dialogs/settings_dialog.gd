@@ -1,16 +1,12 @@
 class_name SettingsDialog
 extends AcceptDialog
-## "Settings..." (T-140): the interface style and the translucency of floating panels. Changes apply as they
-## are made (the shell listens to the two signals) and are stored by the shell through [UserSettings]; the
-## window only has a Close button.
+## "Settings..." (T-140): a list of pages on the left and the chosen page beside it (T-363). Changes apply as they are made: the shell
+## listens to the signals and stores them through [UserSettings], so the window only has a Close button. What is asked for from elsewhere,
+## such as the named folders, opens on its page ([method reveal]).
 ##
-## T-236 B: the Rendering block also holds the program files of Blender and FFmpeg, which offline rendering uses. They are kept in the
+## T-236 B: the page Other programs holds the program files of Blender and FFmpeg, which offline rendering uses. They are kept in the
 ## settings bound with [method bind_programs].
 
-signal preset_selected(id: StringName)
-signal opacity_changed(value: float)
-## The user chose the interface's language (T-307), one of [constant UserSettings.LANGUAGES]; it shows from the next start.
-signal language_selected(code: String)
 ## The user chose an anti-aliasing count (0, 2, 4 or 8), or switched temporal anti-aliasing on or off (T-144 A).
 signal msaa_selected(samples: int)
 ## The Sun row's time was chosen (T-234): an ISO 8601 UTC time, which the shell sends to the project's sun.utc setting.
@@ -29,16 +25,25 @@ const PROGRAM_BLENDER := "blender"
 const PROGRAM_FFMPEG := "ffmpeg"
 
 const DIAGNOSTIC_KEY_STEPS := {"cant_mm": 1.0, "min_radius_m": 1.0, "gradient_permille": 0.5}
-## The visible part of the settings body: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
-const SETTINGS_BODY_SIZE := Vector2(760, 520)
+## The visible part of a page: the rest scrolls, so the dialog fits a 1280 by 680 window (T-154 C).
+const PAGE_SIZE := Vector2(660, 490)
+const LIST_PX := 190.0
+const PAGE_LOOK := &"look"
+const PAGE_VIEW := &"view"
+const PAGE_SUN := &"sun"
+const PAGE_VR := &"vr"
+const PAGE_LIMITS := &"limits"
+const PAGE_FOLDERS := &"folders"
+const PAGE_MAPS := &"maps"
+const PAGE_PROGRAMS := &"programs"
+const PAGES: Array[StringName] = [
+	PAGE_LOOK, PAGE_VIEW, PAGE_SUN, PAGE_VR, PAGE_LIMITS, PAGE_FOLDERS, PAGE_MAPS, PAGE_PROGRAMS]
 
-var _style: OptionButton
-var _language: OptionButton  # T-307
-var _language_note: Label
-var _style_note: Label
-var _opacity: HSlider
-var _opacity_value: Label
-var _opacity_note: Label
+var _list := ItemList.new()
+var _pages := {}  # page -> VBoxContainer
+var _page := PAGE_LOOK
+var _kept := Label.new()  # where the page's choices are kept
+var _look_rows := LookRows.new()  # T-362
 var _msaa: OptionButton
 var _sun_time: LineEdit
 var _sun_status: Label
@@ -63,32 +68,65 @@ var _program_settings: UserSettings  # T-236 B: the settings the program paths a
 func _init() -> void:
 	title = tr("Settings")
 	ok_button_text = tr("Close")
-	min_size = Vector2i(760, 0)
 	exclusive = true
 	_build()
+	show_page(PAGE_LOOK)
+	about_to_popup.connect(_focus_list, CONNECT_DEFERRED)
 
 
-## Shows the current choices without emitting anything.
-func show_values(preset_id: StringName, opacity: float) -> void:
-	for index in _style.item_count:
-		if _style.get_item_metadata(index) == preset_id:
-			_style.select(index)
-	_opacity.set_value_no_signal(UiPreset.clamp_opacity(opacity))
-	_refresh_labels()
+## The arrows choose a page at once; whoever opened the window at a field keeps the focus there.
+func _focus_list() -> void:
+	var owner_now := gui_get_focus_owner()
+	if visible and (owner_now == null or owner_now == get_ok_button()):
+		_list.grab_focus()
 
 
-## Shows the kept language without emitting anything (T-307).
-func show_language(code: String) -> void:
-	_language.select(maxi(UserSettings.LANGUAGES.find(code), 0))
-	_refresh_language_note()
+## The name of each page, as the list shows it.
+static func page_names() -> Dictionary:
+	return {
+		PAGE_LOOK: TranslationServer.translate("Appearance"), PAGE_VIEW: TranslationServer.translate("3D view"),
+		PAGE_SUN: TranslationServer.translate("Sun"), PAGE_VR: TranslationServer.translate("VR"),
+		PAGE_LIMITS: TranslationServer.translate("Diagnostics limits"), PAGE_FOLDERS: TranslationServer.translate("Named folders"),
+		PAGE_MAPS: TranslationServer.translate("Online maps"), PAGE_PROGRAMS: TranslationServer.translate("Other programs"),
+	}
 
 
-func language_choice() -> OptionButton:
-	return _language
+func show_page(page: StringName) -> void:
+	if not _pages.has(page):
+		return
+	_page = page
+	_list.select(PAGES.find(page))
+	for other: StringName in _pages:
+		(_pages[other] as Control).visible = other == page
+	_body.scroll_vertical = 0
+	match page:
+		PAGE_SUN:
+			_kept.text = tr("Kept with the project.")
+		PAGE_LIMITS:
+			_kept.text = tr("Kept on this computer. The date for rules is kept with the project.")
+		_:
+			_kept.text = tr("Applies at once. Kept on this computer, not in the project.")
 
 
-func language_note() -> Label:
-	return _language_note
+func current_page() -> StringName:
+	return _page
+
+
+func page_list() -> ItemList:
+	return _list
+
+
+## Opens the page that holds `control` and scrolls to it.
+func reveal(control: Control) -> void:
+	for page: StringName in _pages:
+		if (_pages[page] as Control).is_ancestor_of(control):
+			show_page(page)
+			_body.ensure_control_visible.call_deferred(control)
+
+
+## The rows of the page Appearance, the same as in the ribbon's menu (T-362).
+func look_rows() -> LookRows:
+	return _look_rows
 
 
 ## The languages by code, each under its own name, so that a user who cannot read the present one finds theirs.
@@ -99,37 +137,6 @@ static func language_names() -> Dictionary:
 		"cs": "Čeština",
 		"de": "Deutsch",
 	}
-
-
-func _build_language(grid: GridContainer) -> void:
-	var label := Label.new()
-	label.text = tr("Language")
-	grid.add_child(label)
-	_language = OptionButton.new()
-	_language.name = "LanguageChoice"
-	_language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var names := language_names()
-	for code in UserSettings.LANGUAGES:
-		_language.add_item(names[code])
-		_language.set_item_metadata(_language.item_count - 1, code)
-	_language.item_selected.connect(_on_language_selected)
-	grid.add_child(_language)
-	grid.add_child(Control.new())
-	_language_note = Label.new()
-	_language_note.theme_type_variation = &"HintLabel"
-	_language_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_language_note.custom_minimum_size = Vector2(520, 0)
-	grid.add_child(_language_note)
-	_refresh_language_note()
-
-
-func _on_language_selected(index: int) -> void:
-	_refresh_language_note()
-	language_selected.emit(String(_language.get_item_metadata(index)))
-
-
-func _refresh_language_note() -> void:
-	_language_note.text = language_note_for(String(_language.get_item_metadata(maxi(_language.selected, 0))))
 
 
 ## What is said beside the choice `code` (T-307, T-362).
@@ -149,19 +156,14 @@ static func _shown_language(code: String) -> String:
 	return (TranslationServer.get_locale() if UserSettings.started_language() == code else OS.get_locale()).left(2)
 
 
-## The Sun block (T-234): a heading, the sun time in UTC with its Set button, and the sun's answer. The time is saved through the
+## The Sun page (T-234): the sun time in UTC with its Set button, and the sun's answer. The time is saved through the
 ## shell (`project.set_setting`, key `sun.utc`); the answer is shown with [method show_sun].
 func _build_sun(grid: GridContainer) -> void:
-	var heading := Label.new()
-	heading.text = tr("Sun")
-	heading.theme_type_variation = &"PanelTitle"
-	grid.add_child(heading)
-	grid.add_child(Control.new())
-
 	var time_label := Label.new()
 	time_label.text = tr("Sun time (UTC)")
 	grid.add_child(time_label)
 	var time_row := HBoxContainer.new()
+	time_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sun_time = LineEdit.new()
 	_sun_time.placeholder_text = tr("2026-06-21T11:00:00Z")
 	_sun_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -177,7 +179,7 @@ func _build_sun(grid: GridContainer) -> void:
 	_sun_status = Label.new()
 	_sun_status.theme_type_variation = &"HintLabel"
 	_sun_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sun_status.custom_minimum_size = Vector2(520, 0)
+	_sun_status.custom_minimum_size = Vector2(430, 0)
 	_sun_status.text = tr("The sun is set from the project's place at the time given here, in UTC. Leave it empty for the default: midsummer at 14:00 local time.")
 	grid.add_child(Control.new())
 	grid.add_child(_sun_status)
@@ -270,7 +272,7 @@ func program_refusal_label() -> Label:
 
 ## Scrolls the Blender path into view of the body (T-236 B): the Output mode's Settings… button opens the dialog there.
 func show_programs_row() -> void:
-	_body.ensure_control_visible.call_deferred(_program_fields[PROGRAM_BLENDER])
+	reveal(_program_fields[PROGRAM_BLENDER])
 
 
 ## Shows and keeps the project's date for the rules through `checks` (T-289).
@@ -308,7 +310,7 @@ func roots_box() -> ReferenceRootsBox:
 
 ## Scrolls the settings to the named folders ("Named folders…" of the References window).
 func show_roots() -> void:
-	_body.ensure_control_visible(_roots.add_button())
+	reveal(_roots.add_button())
 	_roots.new_name_field().grab_focus()
 
 
@@ -338,7 +340,7 @@ func limit_field(mode: String, key: String) -> NumberField:
 
 ## Scrolls the Diagnostics limit field of one mode and key into view of the body (T-144 C, T-154 C): the body scrolls on a short screen.
 func show_limit(mode: String, key: String) -> void:
-	_body.ensure_control_visible(limit_field(mode, key))
+	reveal(limit_field(mode, key))
 
 
 func msaa_choice() -> OptionButton:
@@ -349,94 +351,78 @@ func taa_box() -> CheckBox:
 	return _taa
 
 
-func style_choice() -> OptionButton:
-	return _style
-
-
-func opacity_slider() -> HSlider:
-	return _opacity
-
-
 func _build() -> void:
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override(&"separation", 16)
+	add_child(halves)
+	_list.name = "Pages"
+	_list.theme_type_variation = &"PageList"
+	_list.custom_minimum_size.x = LIST_PX
+	_list.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_list.accessibility_name = title
+	_list.item_selected.connect(func(index: int) -> void: show_page(PAGES[index]))
+	halves.add_child(_list)
 	# The body scrolls, so the window keeps its size on a short screen (1280 by 680) and its Close button stays on screen (T-154 C).
 	_body = ScrollContainer.new()
 	_body.name = "SettingsBody"
-	_body.custom_minimum_size = SETTINGS_BODY_SIZE
+	_body.custom_minimum_size = PAGE_SIZE
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(_body)
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override(&"separation", 8)
-	_body.add_child(column)
+	halves.add_child(_body)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override(&"margin_right", 12)
+	_body.add_child(margin)
+	var names := page_names()
+	for page in PAGES:
+		_list.add_item(names[page])
+		var column := VBoxContainer.new()
+		column.name = "Page_" + String(page)
+		column.add_theme_constant_override(&"separation", 10)
+		margin.add_child(column)
+		_pages[page] = column
+		var heading := Label.new()
+		heading.text = names[page]
+		heading.theme_type_variation = &"PageTitle"
+		column.add_child(heading)
 
+	_pages[PAGE_LOOK].add_child(_look_rows)
+	_pages[PAGE_LOOK].add_child(LookSample.new())
+	_build_rendering(_grid(PAGE_VIEW))
+	_pages[PAGE_VIEW].add_child(_distance)
+	_build_sun(_grid(PAGE_SUN))
+	_vr = VrSettingsRow.new()
+	_pages[PAGE_VR].add_child(_vr)
+	_build_diagnostics(_pages[PAGE_LIMITS])
+	_rules_date = RulesDateRow.new()
+	_pages[PAGE_LIMITS].add_child(_rules_date)
+	_pages[PAGE_FOLDERS].add_child(_roots)
+	_build_overpass(_pages[PAGE_MAPS])
+	_build_programs(_grid(PAGE_PROGRAMS))
+	_build_foot()
+
+
+func _grid(page: StringName) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override(&"h_separation", 16)
 	grid.add_theme_constant_override(&"v_separation", 8)
-	column.add_child(grid)
+	_pages[page].add_child(grid)
+	return grid
 
-	_build_language(grid)
-	var style_label := Label.new()
-	style_label.text = tr("Panels", "where they stand")
-	grid.add_child(style_label)
-	_style = OptionButton.new()
-	_style.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for preset_id in UiPreset.ids():
-		_style.add_item(UiPreset.builtin(preset_id).display_name)
-		_style.set_item_metadata(_style.item_count - 1, preset_id)
-	_style.item_selected.connect(_on_style_selected)
-	grid.add_child(_style)
 
-	var spacer := Control.new()
-	grid.add_child(spacer)
-	_style_note = Label.new()
-	_style_note.theme_type_variation = &"HintLabel"
-	_style_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_style_note.custom_minimum_size = Vector2(520, 0)
-	_style_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_child(_style_note)
-
-	var opacity_label := Label.new()
-	opacity_label.text = tr("Panel translucency")
-	grid.add_child(opacity_label)
-	var slider_row := HBoxContainer.new()
-	slider_row.add_theme_constant_override(&"separation", 10)
-	_opacity = HSlider.new()
-	_opacity.min_value = UiPreset.OPACITY_MIN
-	_opacity.max_value = UiPreset.OPACITY_MAX
-	_opacity.step = 0.01
-	_opacity.value = UiPreset.OPACITY_MAX
-	_opacity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_opacity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_opacity.custom_minimum_size = Vector2(200, 24)
-	_opacity.value_changed.connect(_on_opacity_changed)
-	slider_row.add_child(_opacity)
-	_opacity_value = Label.new()
-	_opacity_value.custom_minimum_size = Vector2(48, 0)
-	_opacity_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	slider_row.add_child(_opacity_value)
-	grid.add_child(slider_row)
-
-	var spacer_two := Control.new()
-	grid.add_child(spacer_two)
-	_opacity_note = Label.new()
-	_opacity_note.theme_type_variation = &"HintLabel"
-	_opacity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_opacity_note.custom_minimum_size = Vector2(520, 0)
-	_opacity_note.text = tr("How much of the 3D view shows through the panels over it (40 % to 100 % opaque).")
-	grid.add_child(_opacity_note)
-
-	_build_rendering(grid)
-	_build_sun(grid)
-	_rules_date = RulesDateRow.new()
-	column.add_child(_rules_date)
-	column.add_child(_distance)
-	_vr = VrSettingsRow.new()
-	column.add_child(_vr)
-	column.add_child(_roots)
-	_build_diagnostics(column)
-	_build_overpass(column)
+## Where the choices are kept, left of the Close button.
+func _build_foot() -> void:
+	var foot := get_ok_button().get_parent() as HBoxContainer
+	for spare in foot.get_children():
+		if spare != get_ok_button():
+			(spare as Control).size_flags_horizontal = Control.SIZE_FILL
+	_kept.name = "Kept"
+	_kept.theme_type_variation = &"HintLabel"
+	_kept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(_kept)
+	foot.move_child(_kept, 0)
 
 
 ## The OpenStreetMap server block (T-154 C): a heading, the address with a Reset button, one line saying the public server is shared,
@@ -467,20 +453,20 @@ func _build_overpass(column: VBoxContainer) -> void:
 	_overpass_refusal.name = "OverpassRefusal"
 	_overpass_refusal.theme_type_variation = &"ErrorLabel"
 	_overpass_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_overpass_refusal.custom_minimum_size = Vector2(520, 0)
+	_overpass_refusal.custom_minimum_size = Vector2(430, 0)
 	_overpass_refusal.visible = false
 	column.add_child(_overpass_refusal)
 	var gentle := Label.new()
 	gentle.theme_type_variation = &"HintLabel"
 	gentle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gentle.custom_minimum_size = Vector2(520, 0)
+	gentle.custom_minimum_size = Vector2(430, 0)
 	gentle.text = tr("The public server is shared by everyone: use it gently, and keep to a few imports at a time.")
 	column.add_child(gentle)
 	var kept := Label.new()
 	kept.name = "OverpassKept"
 	kept.theme_type_variation = &"HintLabel"
 	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	kept.custom_minimum_size = Vector2(520, 0)
+	kept.custom_minimum_size = Vector2(430, 0)
 	kept.text = tr("Kept in this computer's settings, never in a project. A key in the address is stored as typed.")
 	column.add_child(kept)
 
@@ -506,16 +492,9 @@ func _reset_overpass() -> void:
 	_commit_overpass(_overpass_field.text)
 
 
-## The Rendering block (T-144 A), in the same grid as the rows above so the columns line up (review item 6): a section heading, then
-## anti-aliasing and temporal anti-aliasing, both for the 3D view only. Its rows take focus like the others, as a dialog is outside the
+## The first rows of the page 3D view (T-144 A): anti-aliasing and temporal anti-aliasing, both for the 3D view only. Its rows take focus like the others, as a dialog is outside the
 ## shell's focus guard.
 func _build_rendering(grid: GridContainer) -> void:
-	var heading := Label.new()
-	heading.text = tr("Rendering")
-	heading.theme_type_variation = &"PanelTitle"
-	grid.add_child(heading)
-	grid.add_child(Control.new())
-
 	var msaa_label := Label.new()
 	msaa_label.text = tr("Anti-aliasing")
 	grid.add_child(msaa_label)
@@ -530,7 +509,7 @@ func _build_rendering(grid: GridContainer) -> void:
 	var msaa_note := Label.new()
 	msaa_note.theme_type_variation = &"HintLabel"
 	msaa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	msaa_note.custom_minimum_size = Vector2(520, 0)
+	msaa_note.custom_minimum_size = Vector2(430, 0)
 	msaa_note.text = (
 		tr("Smooths jagged edges in the 3D view, such as far-away track. The panels and the ribbon are not affected.")
 		+ " "
@@ -549,14 +528,13 @@ func _build_rendering(grid: GridContainer) -> void:
 	var taa_note := Label.new()
 	taa_note.theme_type_variation = &"HintLabel"
 	taa_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	taa_note.custom_minimum_size = Vector2(520, 0)
+	taa_note.custom_minimum_size = Vector2(430, 0)
 	taa_note.text = tr("Smooths shimmering edges further. It can blur motion.")
 	grid.add_child(Control.new())
 	grid.add_child(taa_note)
-	_build_programs(grid)
 
 
-## The programs of offline rendering (T-236 B), in the Rendering block: Blender's and FFmpeg's program files, each with a Choose…
+## The programs of offline rendering (T-236 B): Blender's and FFmpeg's program files, each with a Choose…
 ## button. A path is kept on Enter, when its field loses focus, or when a file is chosen; an empty field lets the backend look for the
 ## program itself.
 func _build_programs(grid: GridContainer) -> void:
@@ -569,6 +547,7 @@ func _build_programs(grid: GridContainer) -> void:
 		label.text = String(rows[program][0])
 		grid.add_child(label)
 		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_constant_override(&"separation", 8)
 		var field := LineEdit.new()
 		field.name = "%sPath" % program.capitalize()
@@ -590,12 +569,12 @@ func _build_programs(grid: GridContainer) -> void:
 	_program_refusal.name = "ProgramRefusal"
 	_program_refusal.theme_type_variation = &"ErrorLabel"
 	_program_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_program_refusal.custom_minimum_size = Vector2(520, 0)
+	_program_refusal.custom_minimum_size = Vector2(430, 0)
 	_program_refusal.visible = false
 	var note := Label.new()
 	note.theme_type_variation = &"HintLabel"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(520, 0)
+	note.custom_minimum_size = Vector2(430, 0)
 	note.text = tr("Offline rendering uses Blender 4.2 or newer, and encoding to MP4 uses Blender or FFmpeg. Only a program whose file is named blender or ffmpeg is run. Leave a field empty to let COYPU Builder look for the program.")
 	# The refusal shares the note's cell: a hidden control is no cell of a grid, and the rows below would move by one (T-301).
 	var messages := VBoxContainer.new()
@@ -657,15 +636,16 @@ func _keep_program(program: String, path: String) -> void:
 ## The Diagnostics limits (T-144 C), one block per alignment mode in the same grid: a mode heading, then the three limits. A value of 0
 ## means no limit. The fields take focus like the other rows, as the dialog is outside the shell's focus guard.
 func _build_diagnostics(column: VBoxContainer) -> void:
-	var heading := Label.new()
-	heading.text = tr("Diagnostics limits")
-	heading.theme_type_variation = &"PanelTitle"
-	heading.tooltip_text = (
+	var about := Label.new()
+	about.theme_type_variation = &"HintLabel"
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(430, 0)
+	about.text = (
 		tr("The limits Diagnostics colours against, for the mode of the drawn alignment. 0 sets no limit.")
 		+ " "
 		+ tr("A value is kept on Enter or when its field loses focus.")
 	)
-	column.add_child(heading)
+	column.add_child(about)
 	_bold_font = FontVariation.new()
 	_bold_font.base_font = ThemeDB.fallback_font
 	_bold_font.variation_embolden = 0.6
@@ -738,22 +718,3 @@ func _on_msaa_selected(index: int) -> void:
 
 func _on_taa_toggled(on: bool) -> void:
 	taa_toggled.emit(on)
-
-
-func _on_style_selected(index: int) -> void:
-	_refresh_labels()
-	preset_selected.emit(_style.get_item_metadata(index))
-
-
-func _on_opacity_changed(value: float) -> void:
-	_refresh_labels()
-	opacity_changed.emit(value)
-
-
-func _refresh_labels() -> void:
-	_opacity_value.text = tr("%s %%") % Fmt.count(roundi(_opacity.value * 100.0))
-	var chosen: StringName = _style.get_item_metadata(maxi(_style.selected, 0))
-	if chosen == UiPreset.SANDBOX:
-		_style_note.text = LookRows.over_note()
-	else:
-		_style_note.text = tr("The panels stand around the 3D view.")
