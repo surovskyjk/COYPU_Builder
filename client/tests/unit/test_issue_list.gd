@@ -87,11 +87,31 @@ func test_a_row_shows_the_sentence_object_stations_and_value_against_limit() -> 
 	assert_str(list.details_text()).is_equal(
 		"Error: The radius at PI 2 is below the minimum\nAlpha · km 3.530 – km 3.740 · 200.0 m, limit 250 m")
 	var icon := list.tree().get_root().get_child(0).get_icon(0)
-	assert_object(icon).is_same(IssueList.severity_icon("error"))
-	var centre := icon.get_image().get_pixel(IssueList.ICON_PX / 2, IssueList.ICON_PX / 2)
-	var expected := ChecksSession.severity_colour("error")
+	assert_object(icon).is_same(IssueList.severity_icon("error", list))
+	var centre := icon.get_image().get_pixel(2, 8)  # the octagon's side, left of the cross cut out of it
+	var expected := CoypuLook.of(list, &"error")
 	for channel in 3:
 		assert_float(centre[channel]).is_equal_approx(expected[channel], 1.0 / 255.0)
+
+
+## An issue of the drainage or of a cable says the element's name before the track's, and only its own off every track, which is then no
+## choice of the filter by object.
+func test_an_issue_of_the_drainage_or_a_cable_names_its_element() -> void:
+	var checks := _session()
+	_with_pack(checks)
+	var list := _list(checks)
+	var make := func(id: String, check: String, design: String, args: Dictionary) -> Dictionary:
+		return ChecksFakes.issue(id, design, null if design.is_empty() else 5.0, null if design.is_empty() else 5.0, "error", check).merged(
+			{"args": args.merged({"design": design}), "value": null, "limit": null}, true)
+	_result(checks, [make.call("off", "drainage.no_outlet", "", {"name": "P7"}), make.call("on", "drainage.loop", DESIGN_A, {"name": "P8"}),
+		make.call("cable", "cable.missing_end", "", {"route": "R1", "cable": "W1"}), make.call("route", "cable.missing_track", "", {"route": "R2", "piece": 1})])
+	var second := {}
+	for row in list.shown().size():
+		list.select_row(row)
+		second[String(list.selected_issue()["id"])] = list.details_text().get_slice("\n", 1)
+	assert_dict(second).is_equal({"off": "P7", "on": "P8 · Alpha · km 0.005", "cable": "W1", "route": "R2"})
+	var choice := list._object_filter
+	assert_int(choice.item_count).override_failure_message("an empty name in the filter").is_equal(2)
 
 
 ## An accepted issue is grey, sorted last, and shows its note; an open issue with a note shows it too.
@@ -197,11 +217,13 @@ func test_the_header_names_the_pack_hash_and_revision_and_stale_clears() -> void
 	var list := _list(checks)
 	_result(checks, [], 7, true)
 	assert_str(list.header_text()).is_equal("Example heavy rail (01234567) · revision 7")
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("Out of date")
 	_result(checks, [], 7, false)
-	assert_str(list.state_text()).not_contains("stale")
+	assert_str(list.state_text()).not_contains("Out of date")
+	assert_str(list.tree().theme_type_variation).is_empty()
 	checks.apply_reply("entity.set_status", {"revision": 8})
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("Out of date")
+	assert_str(list.tree().theme_type_variation).append_failure_message("old rows stand in grey").is_equal("OutdatedTree")
 
 
 ## Acceptance criterion 5: a pack without `vertical_radius.min` lists it in the footer, never as a pass.
@@ -326,7 +348,7 @@ func test_an_old_result_is_stale_after_its_pack_is_switched_off() -> void:
 	checks._known_revision = 8
 	checks.changed.emit()
 	assert_bool(checks.has_active_pack()).is_false()
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("Out of date")
 	assert_str(list.header_text()).ends_with("· revision 7")
 
 
@@ -428,7 +450,7 @@ func test_the_count_button_opens_the_list_under_the_inspector() -> void:
 	accepted["accepted"] = true
 	_result(checks, [ChecksFakes.issue("e", DESIGN_A, 5.0, 6.0), ChecksFakes.issue("w", DESIGN_A, 5.0, 6.0, "warning"), accepted])
 	var group := shell.ribbon().checks_group()
-	assert_dict(group.count_texts()).is_equal({"error": "1", "warning": "1", "info": "0"})
+	assert_str(group.count_button().text).contains("2")
 	assert_bool(shell.is_issue_list_open()).is_false()
 	group.count_button().pressed.emit()
 	await get_tree().process_frame

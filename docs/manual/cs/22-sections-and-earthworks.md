@@ -10,7 +10,7 @@ a kubatury výkopů a násypů.
 Builder obsahuje vymyšlené ukázkové řezy pro železnici, tramvaj a trolejbus. Jejich rozměry jsou zaokrouhlené a
 nepocházejí z žádné normy ani předpisu; než se na kubatury spolehnete, nastavte je podle svých pravidel.
 
-Příkazy jsou ve skupině **Řezy** na kartě **Návrh** (Construct) pásu karet:
+Příkazy jsou na konci karty **Osa a výhybky** (Track and junctions) pásu karet:
 
 | Příkaz | Co dělá |
 |---|---|
@@ -189,10 +189,10 @@ Po dokončení:
   objekty](19-structures.md));
 - mezi pásy pod podélným profilem přibude řádek **Kubatury** (viz níže).
 
-### Zastaralý koridor
+### Neaktuální koridor
 
 Po úpravě návrhu, jeho řezů, souběžné koleje přiřazené řezu, objektu na trase nebo terénu je koridor
-**zastaralý**: už neodpovídá návrhu. Plochy zešednou a zprůhlední a skupina **Koridor** v panelu **Vrstvy**
+**neaktuální**: už neodpovídá návrhu. Plochy zešednou a zprůhlední a skupina **Koridor** v panelu **Vrstvy**
 ukáže výstražnou značku. Kliknutím na **Sestavit koridor** ho sestavíte znovu. Builder přepočítá jen příčné
 řezy, které úprava změnila, a 3D pohled načte jen kusy ploch kolem nich, takže nové sestavení po malé úpravě je
 rychlé.
@@ -204,7 +204,7 @@ Ve výchozím stavu je vypnuto.
 
 Projekt se může otevřít bez některého ze svých terénů: jeho služba není dostupná, nebo nyní vrací jiné výšky než
 ty, se kterými projekt vznikl. Builder pak žádné kubatury nepočítá, protože zbylý terén není ten, na kterém jste
-navrhovali. Koridor zůstane zastaralý, řádek **Kubatury** uvede *Žádné kubatury* a který terén chybí, a panel
+navrhovali. Koridor zůstane neaktuální, řádek **Kubatury** uvede *Žádné kubatury* a který terén chybí, a panel
 **Výměry** (Quantities) uvede, které návrhy nejsou změřeny. Ani stavební objekty, umístěné objekty a
 kabely neberou výšky ze zbylého terénu a oznámí to. Nové sestavení to nezmění. Udělejte jedno z
 následujícího a pak koridor sestavte znovu:
@@ -239,12 +239,12 @@ Bez koridoru to panel oznámí a nabídne **Sestavit koridor**.
 ## Řádek Kubatury
 
 Pásy pod podélným profilem (viz [Editor podélného profilu a půdorysný pohled](15-profile-and-plan-view.md))
-končí řádkem **Kubatury**: na každých 100 m koridoru sloupec výkopu (oranžový, nad čarou) a sloupec násypu
-(modrý, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek
+končí řádkem **Kubatury**: na každých 100 m koridoru sloupec výkopu (šedý, nad čarou) a sloupec násypu
+(v barvě zvýraznění, pod ní), kreslené v měřítku největšího sloupce v zobrazeném úseku, takže řádek vždy vyplní; řádek
 uvádí, čemu odpovídá plný sloupec (*Sloupce do … m³*). Čára je **hmotnice**: výkop minus násyp od začátku
 koridoru, v jednom měřítku pro celý koridor, popsaná svou hodnotou u pravého okraje zobrazeného úseku. Pod
 nimi první řádek udává celkový výkop, násyp a jejich bilanci koridoru a druhý revizi, při které byl sestaven,
-s označením *(zastaralá)*, je-li koridor zastaralý. Text, který se do úzkého okna nevejde, se vynechá celý.
+s označením *(neaktuální)*, je-li koridor neaktuální. Text, který se do úzkého okna nevejde, se vynechá celý.
 
 Každý metr krychlový se počítá jednou: výkop sahá od terénu po skrývce ornice ke spodnímu líci podkladní vrstvy,
 násyp od terénu po tutéž úroveň a vrstvy nad ní se měří samostatně.
@@ -259,7 +259,7 @@ kladné) a výšky nad temenem kolejnice, v metrech. Kontrola průjezdného prů
 balíček pravidel. **Importovat průřez…** vytvoří takový průřez z nakresleného obrysu:
 
 1. Aktivujte balíček pravidel pro druh dopravy návrhu (viz [Kontroly](17-checks.md)).
-2. Na kartě **Kontrola** (Review) otevřete ve skupině **Kontroly** seznam balíčků pravidel a zvolte
+2. Na kartě **Kontrola** (Review) otevřete nabídku **Pravidla ▾** a zvolte
    **Importovat průřez…**. Položka tam je, jen když je aktivní balíček pravidel.
 3. **Soubor obrysu** je výkres: DXF s obrysem jako uzavřenou křivkou LWPOLYLINE nebo POLYLINE, nebo CSV s
    dvojicemi `odsazení,výška`, jeden bod na řádek. **Zvolit…** ho vybere.

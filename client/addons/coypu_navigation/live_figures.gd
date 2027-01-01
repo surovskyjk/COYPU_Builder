@@ -11,6 +11,8 @@ enum Whose { AUTO, TRAIN, PLACE }
 const REFRESH_MS := 100
 ## A curvature below this is a straight: a radius over 100 km.
 const STRAIGHT_CURVATURE := 1e-5
+## A train this near to a stop, at the end of its run, stands at it: a last stop can lie up to 1.5 m past the run's last row.
+const AT_STOP_M := 2.0
 
 var whose := Whose.AUTO
 
@@ -19,7 +21,9 @@ var _view := Callable()
 var _permitted: PermittedSpeeds
 var _set := FigureSet.new()
 var _made := -REFRESH_MS
-var _compared := []  # the train's table, the project's, and whether they have the same curvature and cant
+var _line := DrivenLine.new()
+var _runs_changed := false
+var _run_again: Array[RunTable] = []  # the train's run, and the same one read anew
 
 
 ## `view` gives the user's [NavPlace].
@@ -29,6 +33,7 @@ func setup(model: NavModel, view: Callable) -> void:
 	_view = view
 	_permitted = PermittedSpeeds.new()
 	add_child(_permitted)
+	EventBus.runs_changed.connect(func() -> void: _runs_changed = true)
 
 
 func permitted() -> PermittedSpeeds:
@@ -65,15 +70,19 @@ func of_train(driven: PlaybackController) -> FigureSet:
 	if driven == null or not driven.is_bound():
 		return out
 	var run := driven.run_table()
-	var table := bound_table(driven)
+	_line.look(driven.alignment_id(), run.run_id(), bound_table(driven))
 	var t := driven.time()
-	_track_figures(out, table, driven.lead_station(), run.direction())
+	_track_figures(out, _line.table, driven.lead_station(), run.direction())
+	out.alignment_id = driven.alignment_id()
+	out.track_name = _name_of(out.alignment_id)
+	out.station_m = driven.lead_station()
 	out.offset_m = 0.0
 	out.speed_ms = run.speed_at(t)
 	out.accel_ms2 = run.accel_at(t)
-	if _column_holds(table):
-		out.deficiency_mm = run.cant_deficiency_at(t)
-	out.permitted_kmh = _permitted.kmh(out.alignment_id, _tier_of(run.run_id()), out.station_m)
+	out.run_is_old = _line.run_is_old
+	if _line.column_holds:
+		_cant_figures(out, run, t)
+	out.permitted_kmh = _permitted.of_run_kmh(run, out.alignment_id, out.station_m)
 	for entry: Dictionary in driven.stop_times():
 		if t < float(entry["depart_s"]):
 			var stop: Dictionary = entry["stop"]
@@ -81,7 +90,46 @@ func of_train(driven: PlaybackController) -> FigureSet:
 			_next_stop(out, stop, 0.0 if out.at_stop else absf(float(stop.get("station_m", out.station_m)) - out.station_m))
 			out.next_stop_s = maxf(float(entry["arrive_s"]) - t, 0.0)
 			break
+	if not out.has_next_stop and t >= run.end_s() and not driven.stop_times().is_empty():
+		var last: Dictionary = driven.stop_times()[-1]["stop"]
+		if absf(float(last.get("station_m", INF)) - out.station_m) <= AT_STOP_M:
+			out.at_stop = true
+			_next_stop(out, last, 0.0)
+			out.next_stop_s = 0.0
 	return out
+
+
+## The cant deficiency at `t`, and the designed cant where the backend took that: the client only shows which.
+func _cant_figures(out: FigureSet, run: RunTable, t: float) -> void:
+	var source := run
+	if run.cant_source() == RunTable.WITHOUT_CANT:
+		if _runs_changed:
+			_runs_changed = false
+			_read_again(run, out.alignment_id)
+		if _run_again.size() == 2 and _run_again[0] == run and run.is_under_way(t):
+			source = _run_again[1]
+			t -= run.start_s()
+	out.deficiency_mm = source.cant_deficiency_at(t)
+	out.without_cant = source.cant_source() == RunTable.WITHOUT_CANT
+	var designed := source.design_cant_at(t)
+	if not is_nan(designed):
+		out.cant_mm = designed
+		out.cant_tier = source.cant_tier()
+
+
+## Coroutine. Reads the train's run anew after the project's runs changed: a compute may have designed a cant for its track, which had none.
+## An answer that an edit of the track overtook is not taken.
+func _read_again(run: RunTable, alignment_id: String) -> void:
+	if DrivenLine.summary_of(run.run_id()).is_empty():
+		return
+	var track := Session.alignment_table(alignment_id)
+	var again := await Session.fetch_run_table(run.run_id(), run.dt())
+	if not is_instance_valid(self):
+		return
+	if Session.alignment_table(alignment_id) != track:
+		_runs_changed = true
+	elif again != null and again.row_count() == run.row_count():
+		_run_again = [run, again]
 
 
 ## The figures of the place on a track nearest to (`x`, `z`) (base-relative, Godot axes). They are along the increasing chainage, and those of a moving
@@ -95,7 +143,7 @@ func of_place(x: float, z: float) -> FigureSet:
 	_track_figures(out, (found["track"] as NavTrack).table, found["station"], 1)
 	out.offset_m = found["distance"]
 	var on_run := driven != null and driven.alignment_id() == out.alignment_id
-	out.permitted_kmh = _permitted.kmh(out.alignment_id, _tier_of(driven.run_table().run_id()) if on_run else "", out.station_m)
+	out.permitted_kmh = _permitted.kmh(out.alignment_id, "", out.station_m)
 	if on_run:
 		var best := {}
 		for stop: Dictionary in driven.run_table().stops():
@@ -121,8 +169,7 @@ func _track_figures(out: FigureSet, table: AlignmentTable, station: float, way: 
 	var at := table.sample(station)
 	var plan := Origin.plan_of(at.position.x, at.position.z)
 	out.alignment_id = table.alignment_id()
-	var line := _model.track(out.alignment_id)
-	out.track_name = line.name if line != null else ""
+	out.track_name = _name_of(out.alignment_id)
 	out.station_m = station
 	out.gradient = at.gradient * way
 	var straight := absf(at.curvature) < STRAIGHT_CURVATURE
@@ -141,19 +188,6 @@ static func _next_stop(out: FigureSet, stop: Dictionary, distance_m: float) -> v
 	out.next_stop_m = distance_m
 
 
-## Whether the run's column of cant deficiency is that of the track as it is now. The train keeps the table it was bound with, and an edit gives
-## the project another one: the column holds while the curvature and the cant are the same.
-func _column_holds(bound: AlignmentTable) -> bool:
-	var current: AlignmentTable = Session.alignment_table(bound.alignment_id()) if bound != null else null
-	if current == null or current == bound:
-		return bound != null
-	if _compared.is_empty() or _compared[0] != bound or _compared[1] != current:
-		_compared = [bound, current, bound.curvature_column() == current.curvature_column() and bound.cant_mm_column() == current.cant_mm_column()]
-	return _compared[2]
-
-
-static func _tier_of(run_id: String) -> String:
-	for summary: Dictionary in Session.runs():
-		if summary.get("run_id") == run_id and summary.get("tier") is String:
-			return summary["tier"]
-	return ""
+func _name_of(id: String) -> String:
+	var line := _model.track(id)
+	return line.name if line != null else ""

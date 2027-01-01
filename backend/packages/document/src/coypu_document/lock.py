@@ -84,8 +84,13 @@ class LockHolder:
     app_version: str
     started: str = ""  # `process_started` of the holder; empty in a record of an older version
 
+    @property
+    def since(self) -> str:
+        """When the lock was taken, in local time to the minute."""
+        return _local_minute(self.time)
+
     def describe(self) -> str:
-        return f"pid {self.pid} on {self.host} (user {self.user}) since {_local_minute(self.time)}"
+        return f"pid {self.pid} on {self.host} (user {self.user}) since {self.since}"
 
 
 def _local_minute(text: str) -> str:

@@ -105,8 +105,9 @@ var _events: Array[String] = []
 var _log_dir := ""
 var _progress := ""
 var _supervisors: Array[IpcProcessSupervisor] = []
-var _virtual_env_was_set := false
-var _saved_virtual_env := ""
+## Variables that make `uv` print a warning of its own beside the fake backend's output: not set during a test.
+const _UV_WARNS_OF: Array[String] = ["VIRTUAL_ENV", "UV_NATIVE_TLS"]
+var _saved_environment := {}
 
 
 func before_test() -> void:
@@ -114,9 +115,11 @@ func before_test() -> void:
 	var stamp := str(Time.get_ticks_usec())
 	_log_dir = "%s/%s" % [_LOG_ROOT, stamp]
 	_progress = "user://t159_progress_%s.txt" % stamp
-	_virtual_env_was_set = OS.has_environment("VIRTUAL_ENV")
-	_saved_virtual_env = OS.get_environment("VIRTUAL_ENV")
-	OS.unset_environment("VIRTUAL_ENV")
+	_saved_environment.clear()
+	for variable in _UV_WARNS_OF:
+		if OS.has_environment(variable):
+			_saved_environment[variable] = OS.get_environment(variable)
+			OS.unset_environment(variable)
 
 
 func after_test() -> void:
@@ -124,10 +127,8 @@ func after_test() -> void:
 		supervisor.stop()
 		supervisor.queue_free()
 	_supervisors.clear()
-	if _virtual_env_was_set:
-		OS.set_environment("VIRTUAL_ENV", _saved_virtual_env)
-	else:
-		OS.unset_environment("VIRTUAL_ENV")
+	for variable: String in _saved_environment:
+		OS.set_environment(variable, _saved_environment[variable])
 	_remove_folder(_log_dir)
 	_remove_file(_progress)
 	_remove_file(_FAKE_SCRIPT)

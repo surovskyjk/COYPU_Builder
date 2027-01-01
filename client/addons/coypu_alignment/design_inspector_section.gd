@@ -6,6 +6,8 @@ extends VBoxContainer
 ## field whose value is the backend's own is not sent. A refusal shows its sentence under the field and puts the old value back.
 ## The end PIs cannot be deleted: their Delete is disabled and its tooltip says why.
 ##
+## The rows are made anew after every change of the design. What the user types in a field at that moment goes on in the new one (F611).
+##
 ## The owner binds [method bind] to a Callable `(edit: Dictionary) -> IpcEnvelope`, a coroutine that sends one `design.edit`.
 
 signal keep_chainage_toggled(on: bool)
@@ -13,7 +15,7 @@ signal keep_chainage_toggled(on: bool)
 const TRANSITION_KINDS: Array[String] = ["none", "clothoid", "cubic_parabola", "bloss"]
 const SHAPES: Array[String] = ["", "linear", "bloss"]
 const CAPTION_WIDTH_PX := 120.0
-const FIELD_WIDTH_PX := 110.0
+const FIELD_WIDTH_PX := PropertyRow.WIDE_PX
 ## The room a picker's arrow takes beside its longest item (T-199 item 3).
 const CHOICE_ARROW_PX := 40.0
 ## The widest the section may be: the caption column, the field and the row's separation, under the narrowest Inspector (T-174 round 3).
@@ -31,6 +33,7 @@ var _choices := {}
 var _delete: Button
 var _keep: CheckBox
 var _rebuilding := false
+var _built: Array = []  # the design, the kind and the index the rows are of
 
 
 func _ready() -> void:
@@ -194,6 +197,9 @@ static func _ramp_with_shape(ramp: Variant, shape: String) -> Variant:
 
 
 func _build() -> void:
+	var wanted := [_session.design_id if _session != null else "", _kind, _index]
+	var typing := NumberField.typing_in(_fields) if wanted == _built else {}
+	_built = wanted
 	_rebuilding = true
 	for child in _rows.get_children():
 		_rows.remove_child(child)
@@ -214,6 +220,7 @@ func _build() -> void:
 	_delete.disabled = end
 	_delete.tooltip_text = tr("The end PIs of an alignment cannot be deleted.") if end else ""
 	_keep.set_pressed_no_signal(_session.keep_chainage_default)
+	NumberField.go_on_in(_fields, typing)
 
 
 func _build_pi() -> void:
@@ -222,13 +229,13 @@ func _build_pi() -> void:
 	_add_number("e", tr("E"), float(pi.get("e", 0.0)), 3)
 	_add_number("n", tr("N"), float(pi.get("n", 0.0)), 3)
 	var radius: Variant = pi.get("radius")
-	_add_number("radius", tr("R"), float(radius) if radius != null else 0.0, 3, radius == null)
+	_add_number("radius", tr("Radius"), float(radius) if radius != null else 0.0, 3, radius == null, "m", "R")
 	_add_choice("entry_kind", tr("Entry transition"), pi.get("entry"), TRANSITION_KINDS, "kind")
-	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 3)
+	_add_number("entry_length", tr("Entry length"), _length_of(pi.get("entry")), 3, false, "m", "L")
 	_add_choice("exit_kind", tr("Exit transition"), pi.get("exit"), TRANSITION_KINDS, "kind")
-	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 3)
+	_add_number("exit_length", tr("Exit length"), _length_of(pi.get("exit")), 3, false, "m", "L")
 	var row := _session.cant_of(_index)
-	_add_number("cant", tr("Cant"), float(row.get("cant_mm", 0.0)), 1)
+	_add_number("cant", tr("Cant"), float(row.get("cant_mm", 0.0)), 1, false, "mm", "D")
 	_add_choice("ramp_in_shape", tr("Entry ramp shape"), row.get("ramp_in"), SHAPES, "shape")
 	_add_choice("ramp_out_shape", tr("Exit ramp shape"), row.get("ramp_out"), SHAPES, "shape")
 
@@ -237,29 +244,28 @@ func _build_vpi() -> void:
 	_heading.text = tr("VPI %d") % _index
 	var vpi := _session.vpi(_index)
 	_add_number("station", tr("Station"), float(vpi.get("station", 0.0)), 3)
-	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 3)
+	_add_number("height", tr("Height"), float(vpi.get("height", 0.0)), 3, false, "m")
 	var radius: Variant = vpi.get("radius")
-	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 3, radius == null)
+	_add_number("vradius", tr("Vertical radius"), float(radius) if radius != null else 0.0, 3, radius == null, "m", "R")
 
 
-func _add_number(key: String, caption: String, value: float, decimals: int, blank := false) -> void:
+func _add_number(key: String, caption: String, value: float, decimals: int, blank := false, unit := "", symbol := "") -> void:
 	var row := HBoxContainer.new()
 	row.name = "Row_" + key
 	var label := Label.new()
 	label.text = caption
-	_fit_caption(label)
 	row.add_child(label)
 	var edit: NumberField = StationField.new() if key == "station" else NumberField.new()
 	edit.name = "Field"
-	edit.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
 	edit.display_decimals = decimals
 	if blank:
-		edit.text = ""
+		edit.set_blank()
 	else:
 		edit.set_value(value)
 	edit.text_submitted.connect(func(_text: String) -> void: _commit_number(key))
 	edit.focus_exited.connect(func() -> void: _commit_number(key))
 	row.add_child(edit)
+	PropertyRow.dress(row, label, edit, {"unit": unit, "symbol": symbol})
 	_rows.add_child(row)
 	_fields[key] = edit
 	_errors[key] = _add_error_label(key)
@@ -283,12 +289,11 @@ func _add_choice(key: String, caption: String, current: Variant, options: Array[
 	row.add_child(label)
 	if stacked:
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	else:
-		picker.custom_minimum_size = Vector2(FIELD_WIDTH_PX, 0.0)
-		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.select(_choice_index(current, options, field_name))
 	picker.item_selected.connect(func(item: int) -> void: _commit_choice(key, options[item]))
 	row.add_child(picker)
+	if not stacked:
+		PropertyRow.dress(row, label, picker)
 	_rows.add_child(row)
 	_choices[key] = picker
 	_errors[key] = _add_error_label(key)
@@ -314,6 +319,7 @@ func _fit_caption(label: Label) -> void:
 func _add_error_label(key: String) -> Label:
 	var error := Label.new()
 	error.name = "Error_" + key
+	error.visible = false
 	error.theme_type_variation = &"ErrorLabel"
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rows.add_child(error)
@@ -397,7 +403,7 @@ func _send(key: String, edit: Dictionary) -> void:
 func _show_error(key: String, sentence: String) -> void:
 	var error := _errors.get(key) as Label
 	if error != null:
-		error.text = sentence
+		ThemeText.say(error, sentence)
 
 
 ## Puts a field back to the backend's value after a refusal, so the old value is shown again.

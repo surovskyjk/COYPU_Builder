@@ -12,14 +12,14 @@ Jízdy pocházejí ze dvou míst:
   jízdu…** ([kapitola 3](03-projects-and-alignments.md#otevření-jízdy-z-programu-coypu-coypu));
 - **Vypočítat jízdy** je vypočte přímo v Builderu stejnými výpočetními jádry ([níže](#výpočet-jízd)).
 
-Dokud projekt žádnou jízdu nemá, karta **Časová osa** (Timeline) uvádí *Chcete-li tu přehrát vlak, vypočítejte
-jízdy na kartě Animace, nebo otevřete jízdu COYPU*.
+Dokud projekt žádnou jízdu nemá, karta **Jízda** (Ride) pod 3D pohledem uvádí *Chcete-li tu
+přehrát vlak, vypočítejte jízdy nahoře na kartě Jízda, nebo otevřete jízdu COYPU*.
 
 ## Která jízda se přehrává
 
 Projekt programu COYPU může obsahovat několik jízd; **Inspektor** (Inspector) ukazuje jejich počet pod položkou
 **Obsah** (například *1 trasa · 2 jízdy · 0 zdrojů*). Po otevření se přehrává první jízda. Jinou zvolíte ve
-výběru jízdy na levém konci lišty jízdy na kartě **Časová osa** ([níže](#jízdy-seskupené-podle-vozidla)).
+výběru jízdy: klikněte na vlak ve stavovém řádku, nebo na poslední tlačítko v řádku karty **Jízda** pod pohledem ([níže](#jízdy-seskupené-podle-vozidla)).
 
 Každé vozidlo projektu COYPU se stane vlakem projektu a ponechá si název z COYPU, ať pro něj COYPU jízdu uložil,
 nebo ne. Vlak se vykreslí podle vestavěného katalogu vozidel aplikace Builder, shoduje-li se název s některým
@@ -28,7 +28,7 @@ jeho vozidlem: *DMU BR 650 (CD 840)*, *Generic BEMU* (bateriová jednotka), *Gen
 tramvaje, trolejbus, autobus a služební automobil). Jiné vozidlo se vykreslí jako obecná souprava stejné délky.
 Výpočetní jádra počítají vozidlo vždy s jízdními daty, která pro ně COYPU uložil, takže vzhled vozidla nemá na
 jízdu vliv (viz také [Řešení
-problémů](10-troubleshooting.md#po-příkazu-otevřít-jízdu-zůstane-časová-osa-prázdná)).
+problémů](10-troubleshooting.md#po-příkazu-otevřít-jízdu-zůstane-karta-jízda-prázdná)).
 
 ### Jak vozidla vypadají
 
@@ -47,7 +47,7 @@ Modely představují obecné druhy vozidel, ne kopie skutečných, a čísla na 
 výška pocházejí z katalogu, takže skříň nikdy není větší, než uvádí katalog. Do 30 m od kamery se vlak kreslí
 se všemi podrobnostmi, do 150 m jednodušeji a dál jen jako prostý tvar. Vzhled pro VR začíná druhým stupněm.
 
-Nabídka **Nátěr** ve skupině **Jízdy** na kartě **Animace** natře zobrazený vlak jedním ze šesti vzorů:
+Nabídka **Nátěr** na kartě **Jízda** natře zobrazený vlak jedním ze šesti vzorů:
 **Pás**, **Šikmá čela**, **Dvě půlky**, **Stuha**, **Linky** nebo **Lamely**. Vzor si ponechá barvu vozidla a
 volba **Obvyklý pro vozidlo** vrátí ten, který zvolil Builder. Volba se uloží s vozidlem do projektu; příkaz
 **Zpět** ji vrátí.
@@ -61,7 +61,7 @@ jízdy*. Projekt, ve kterém je uložena jen část jízdy, Builder odmítne, pr
 ## Výpočet jízd
 
 Builder umí jízdy také sám vypočítat, a to stejnými výpočetními jádry, jaká používá COYPU. Příkaz **Vypočítat
-jízdy** najdete ve skupině **Jízdy** na kartě pásu karet **Animace**; ve stylu Sandbox se jmenuje
+jízdy** najdete na kartě pásu karet **Jízda**; ve stylu Sandbox se jmenuje
 **Vypočítat**.
 
 1. Vyberte trasu na panelu **Vrstvy** (Layers). V projektu s jedinou trasou není výběr potřeba.
@@ -120,15 +120,15 @@ COYPU, přesahuje-li soubor velikost, jakou smí ponechaný text mít, nebo ulo�
 Builder. Pak výpočetní jádra čtou LandXML aplikace Builder a stavový řádek připojí *Výpočet čte vlastní
 geometrii Builderu, ne importovaný soubor, proto se jízdy nemusí s COYPU shodovat na bit přesně.*
 
-### Vypočtené a zastaralé jízdy ve výběru jízdy
+### Vypočtené a neaktuální jízdy ve výběru jízdy
 
-Výběr jízdy na levém konci lišty jízdy uvádí vypočtené jízdy za importovanými, každou se značkou za
+Výběr jízdy uvádí vypočtené jízdy za importovanými, každou se značkou za
 názvem:
 
 - **vypočteno**: jízdu vypočetla výpočetní jádra z projektu v jeho současné podobě;
-- **vypočteno, zastaralé**: projekt se od výpočtu jízdy změnil (úpravou, vrácením nebo opakováním kroku). Jízda
+- **vypočteno, neaktuální**: projekt se od výpočtu jízdy změnil (úpravou, vrácením nebo opakováním kroku). Jízda
   se dál přehrává, ale už nemusí odpovídat trati. Aktualizujete ji novým kliknutím na **Vypočítat jízdy**;
-- samotné **zastaralé** označuje importovanou jízdu, jejíž návrh se od připojení změnil nebo zmizel.
+- samotné **neaktuální** označuje importovanou jízdu, jejíž návrh se od připojení změnil nebo zmizel.
 
 Jízdu určuje trasa, vozidlo, směr, stupeň a vzor. Výpočet nahradí jen dřívější vypočtené jízdy, které se shodují
 ve všech pěti údajích; importované jízdy zůstanou, stejně jako jízdy ostatních stupňů a vzorů. Jízdy patří ke
@@ -160,35 +160,32 @@ návrh vypočetla výpočetní jádra, v km/h:
 - traťovou rychlost návrhu jako čárkovanou čáru s popiskem, například *Traťová rychlost 120 km/h*;
 - číslo vlevo nahoře je horní mez rychlostní osy pásu, která začíná na 0.
 
-Seznam stupňů nad profilem (**Všechny stupně**, **Stupeň I150**, …) ukáže jeden stupeň nebo všechny. Najetím
+Seznam stupňů v řádku karet (**Všechny stupně**, **Stupeň I150**, …) ukáže jeden stupeň nebo všechny. Najetím
 ukazatelem na pás přečtete staničení a rychlost nejbližší čáry. Pás sleduje i sdílený kurzor staničení a ukazuje
 v jeho místě rychlost každého stupně.
 
-Nemá-li návrh vypočtené rychlosti, pás uvede *Pro tento návrh nejsou vypočteny rychlosti.* a vpravo nabídne
+Nemá-li návrh vypočtené rychlosti, pás uvede *Pro tento návrh nejsou vypočteny rychlosti.* a nabídne
 **Vypočítat rychlosti**, které návrh vypočte stejně jako **Vypočítat jízdy**. Po úpravě, vrácení nebo opakování
-kroku čáry zesvětlí a pás uvede *Zastaralé: vypočítejte znovu* a vedle toho **Vypočítat rychlosti**; vrátíte-li
-se příkazem Zpět do vypočteného stavu, budou opět platné. Pás skryjete z nabídky **Pásy** jako kterýkoli jiný
+kroku čáry zesvětlí a pás uvede *Neaktuální: vypočítejte znovu* a vedle toho **Vypočítat rychlosti**; vrátíte-li
+se příkazem Zpět do vypočteného stavu, budou opět platné. Pás skryjete z nabídky **Pásma ▾** jako kterýkoli jiný
 pás.
 
-## Karta Časová osa
+## Karta Jízda pod pohledem
 
-![Karta Časová osa: ovládací tlačítka, seznam rychlosti přehrávání s hodnotou 1×, tlačítko opakování, údaje 3:05,3 / 19:19,1, km 3,082, 104,7 km/h a pod nimi lišta jízdy s průběhem rychlosti a značkami zastavení; nápověda uvádí zastavení Neratovice, km 0.376, pobyt 30 s](../img/05-timeline.png)
+![Karta Jízda: karty panelu, ovládací tlačítka, údaje km, v a t, rychlost přehrávání a tlačítko s volbou vlaku, pod nimi pás trati s oblouky, rychlostí, zastaveními jako kroužky s názvy a kurzorem v místě vlaku](../img/05-timeline.png)
 
-Horní řádek zleva doprava (tlačítka mají ikony; jejich názvy jsou v nápovědách):
+Řádek vedle karet zleva doprava (tlačítka mají ikony; jejich názvy jsou v nápovědách):
 
 | Tlačítko (nápověda) | Klávesa | Činnost |
 |---|---|---|
 | **Na začátek (Home)** | `Home` | Přejít na začátek jízdy. |
-| **Předchozí zastavení (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozího zastavení. |
+| **Předchozí zastávka (Ctrl+šipka vlevo)** | `Ctrl+šipka vlevo` | Přejít na příjezd do předchozí zastávky. |
 | **Přehrát (mezerník)** / **Pozastavit (mezerník)** | mezerník | Přehrát nebo pozastavit. |
-| **Další zastavení (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do dalšího zastavení. |
+| **Příští zastávka (Ctrl+šipka vpravo)** | `Ctrl+šipka vpravo` | Přejít na příjezd do příští zastávky. |
 | **Na konec (End)** | `End` | Přejít na konec jízdy. |
+| údaje | — | *km*: staničení čelního vozidla. *v*: jeho rychlost v km/h. *t*: čas od začátku a tam, kde je místo, i doba celé jízdy. |
 | seznam rychlostí, **Rychlost přehrávání (mění ji klávesy [ a ])** | `[` pomaleji, `]` rychleji | Zvolit rychlost přehrávání. |
-| **Opakovat jízdu** | — | Po skončení jízdy ji spustit znovu od začátku. |
-
-Za nimi následují údaje: čas jízdy a její celková doba (*minuty:sekundy,desetiny*, od jedné hodiny
-*hodiny:minuty:sekundy*), staničení čelního vozidla (*km 3,082*) a jeho rychlost (*104,7 km/h*). Je-li okno dost
-široké, je za nimi ještě název jízdy.
+| **Vlak, opakování a přejezdy** | — | Otevře volbu vlaku s tlačítkem **Filtr**, dále **Opakovat jízdu**, které jízdu po skončení spustí znovu, a **Přejezdy se před vlakem zavírají**; to je tam, když jízda vede přes přejezd. |
 
 Rychlosti přehrávání jsou **0,25×**, **0,5×**, **1×**, **2×**, **4×**, **8×** a **16×**. Při **1×** trvá jízda
 stejně dlouho jako skutečná cesta.
@@ -205,28 +202,28 @@ Na české klávesnici se `[` a `]` píší klávesami `AltGr+F` a `AltGr+G`; Bu
 Klávesy nefungují, když píšete do textového pole, když je otevřen dialog nebo nabídka nebo když se projekt
 otevírá či ukládá. Je-li aktivní nějaké pole, klikněte nejprve do 3D pohledu.
 
-### Lišta jízdy
+### Pás trati
 
-Dolní řádek ukazuje celou jízdu v čase:
+Pod řádkem je trať, po které jízda vede, od nejnižšího staničení vlevo po nejvyšší vpravo:
 
-- slabá křivka je průběh rychlosti vlaku v čase;
-- každé zastavení je oranžová značka v okamžiku příjezdu a stínovaný úsek až do odjezdu. Když na něj najedete
-  ukazatelem myši, zobrazí se název zastavení, jeho staničení a doba pobytu, například
-  *Neratovice – km 0,376, pobyt 30 s*;
-- modrá čára je aktuální čas.
+- černá čára je křivost. V přímé leží na nulové čáře, v pravých obloucích je nad ní a v levých pod ní;
+- každý kroužek je zastavení, dole s názvem, pokud je pro něj místo. Když na kroužek najedete ukazatelem myši, zobrazí se
+  název zastavení, jeho staničení a doba pobytu, například *Neratovice – km 0,376, pobyt 30 s*;
+- modrá křivka je rychlost vlaku v daném místě. U každého zastavení klesne na nulu;
+- modrá svislá čára s úchytem je vlak.
 
-Když najedete ukazatelem na jiné místo lišty, zobrazí se čas a staničení v tomto místě, například
+Když najedete ukazatelem na jiné místo pásu, zobrazí se čas a staničení v tomto místě, například
 *10:00,0 · km 9,690*.
 
-Pohyb v čase:
+Posun vlaku:
 
-1. Klikněte na místo na liště; přehrávání skočí na tento čas.
-2. Nebo táhněte podél lišty. Během tažení se přehrávaná jízda pozastaví; po uvolnění tlačítka myši se
+1. Klikněte na místo na pásu; přehrávání skočí na okamžik, kdy tam vlak poprvé dojede.
+2. Nebo táhněte podél pásu. Během tažení se přehrávaná jízda pozastaví; po uvolnění tlačítka myši se
    přehrává dál.
 
 ### Na konci jízdy
 
-Na konci jízdy se čas zastaví. **Přehrát** pak spustí jízdu znovu od začátku. Je-li zapnuto tlačítko opakování,
+Na konci jízdy se čas zastaví. **Přehrát** pak spustí jízdu znovu od začátku. Je-li zapnuto **Opakovat jízdu**,
 jízda se spustí znovu sama.
 
 ## Několik vlaků najednou
@@ -236,7 +233,7 @@ zastávce. Je součástí projektu: každá jeho změna je jeden krok historie a
 nepočítá. Každý jeho **spoj** je jedna z jízd projektu, vypočtená nebo importovaná, která začne v
 zadaném čase a může se opakovat.
 
-![Dvě tramvaje stojí v opačných směrech u nástupišť zastávky a výběr na kartě Časová osa ukazuje název plánu](../img/05-several-trains.png)
+![Dvě tramvaje stojí v opačných směrech u nástupišť zastávky a pod 3D pohledem je název plánu](../img/05-several-trains.png)
 
 1. Vypočtěte nebo importujte jízdy, pro každý směr jednu. Na dvoukolejné trati vypočtěte jízdu opačného
    směru na druhé koleji ([Výpočet jízd](#výpočet-jízd)).
@@ -281,16 +278,16 @@ přejdete na jejich čas:
 
 Všechny čtyři kamery vlak sledují ([kapitola 4](04-viewport-and-navigation.md#čtyři-kamery)):
 
-- **Orbit** drží čelní vozidlo s mírným zpožděním uprostřed pohledu, zatímco kamerou otáčíte a přibližujete;
-- **U trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
-- **Kabina** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
+- **Volně** drží čelní vozidlo s mírným zpožděním uprostřed pohledu, zatímco kamerou otáčíte a přibližujete;
+- **Od trati** sleduje vlak ze strany od koleje a jakmile projede, přesune se vpřed podél trati;
+- **Z kabiny** vás posadí na místo řidiče, s hodnotami jízdy na pultu;
 - **Čelo** ukazuje trať z místa těsně před vlakem, bez čehokoli ve výhledu.
 
 [Mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) v rohu pohledu ukazují, kde vlak je a jaká je tam kolej.
 
 ## Sledování jízdy na kartě Podélný profil
 
-Karta **Podélný profil** vedle karty **Časová osa** ukazuje terén a výšku temene kolejnice v okolí vlaku s
+Karta **Podélný profil** vedle karty **Jízda** ukazuje terén a výšku temene kolejnice v okolí vlaku s
 kurzorem u čelního vozidla, který se pohybuje spolu s přehráváním. Kliknutím do podélného řezu přesunete jízdu
 do okamžiku, kdy vlak poprvé dosáhne staničení, na které jste klikli. Viz [kapitola
 6](06-terrain-and-imagery.md#karta-podélný-profil).

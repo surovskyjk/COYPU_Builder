@@ -96,7 +96,7 @@ zvlášť ty, které nemají jízdu, a ty, které jedou jen po části linky.
 
 ## Co najde kontrola
 
-**Vady** otevřou seznam vedle tabulky; kliknutím přejdete na buňku, která má v rohu malou značku. Kontrola
+**Nálezy** otevřou seznam vedle tabulky; kliknutím přejdete na buňku, která má v rohu malou značku. Kontrola
 najde časy, které jdou pozpátku, spoje rychlejší než jejich vypočítaná jízda, dva spoje se stejným číslem a
 spoje bez výkonu. Ve výkonu najde spoje, které se překrývají, spoj, který začíná jinde, než předchozí skončil,
 a obrat kratší než nejkratší povolený.

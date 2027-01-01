@@ -47,8 +47,8 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
 
      | Method | Params | Result |
      |---|---|---|
-     | `project.close` | `keep: bool` | `kept: bool`, `recovery_id` |
-     | `recovery.list` | none | `copies: [{recovery_id, name, path, kept_at, size_bytes, file_state}]`, newest first |
+     | `project.close` | `keep: bool` | `kept: bool`, `recovery_id`, `unkept` |
+     | `recovery.list` | none | `copies: [{recovery_id, name, path, kept_at, size_bytes, file_state}]`, newest first; `waiting: int` |
      | `recovery.open` | `recovery_id` | the project, as `project.open` gives it; unsaved |
      | `recovery.delete` | `recovery_id` | `deleted: bool` |
 
@@ -86,6 +86,21 @@ T-313 (Enter VR restarts the app, `XrRestart`), T-325 (the tour), T-166 (the wor
 5. In the sample: a jump lands and a markup is placed in VR; the tour runs from start to end on its ground; the project's revision is unchanged by both.
 6. Labels meet the drawn button on a model whose buttons stand elsewhere than ours, and a model without named buttons is not drawn.
 7. With the camera in the cab, above the train, and far away, VR begins outside every car's box, beside the track, facing the train.
+
+## As built
+
+- **Work without a copy is told apart from saved work.** `project.close` answers `unkept`: `waiting` when unsaved work could not be moved and stays in its store for
+  the next start, `lost` when not even a note of it could be written, and an empty text when nothing was unsaved. `recovery.list` counts in `waiting` the
+  projects whose work could not be moved yet. The app that takes over says so in a dialog, and says that the project is as it was only when it is.
+- **The note is kept in memory too.** One that could not be written is written again before the next change and at the end. A store with unsaved work is
+  never discarded: it is left where it is when the work cannot be moved.
+- **A change without a history entry.** When a write of the working copy failed, the copy is written from memory later, without an entry. The note then has no
+  position, so the work counts as unsaved. The end of the app writes such a change before it makes the copy.
+- **Not kept:** a new project without a change (its coordinate system or its template alone are not a change; the app that takes over says so), and what an open
+  read differently from the file, which is not the user's work and is read the same way again.
+- **The user's files are looked at for 2 s in all.** One whose drive does not answer counts as `missing`, so its copy opens without a path.
+- **The app that takes over has used up the offer.** Copies of an earlier time are offered at the next start, never over the project just opened.
+- On Windows the locks of a killed process are let go some milliseconds after it is gone. A rescue in that moment leaves its store for the next one.
 
 ## Out of scope
 

@@ -21,8 +21,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(WIDTH_PX, 0.0)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.09, 0.105, 0.13, 0.96)
-	box.border_color = Color(1.0, 1.0, 1.0, 0.18)
+	box.bg_color = CoypuLook.dark(&"surface", 0.96)
+	box.border_color = CoypuLook.dark(&"line")
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(6)
 	box.set_content_margin_all(10)

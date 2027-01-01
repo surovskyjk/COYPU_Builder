@@ -1,6 +1,6 @@
 class_name CableEditor
 extends Node
-## The cables in the app (T-282, contract 8, ADR 0031): the Cables group on the Equip tab, the Draw route tool with its card, the Connect
+## The cables in the app (T-282, contract 8, ADR 0031): the Cables group on the Model tab, the Draw route tool with its card, the Connect
 ## dialog, the table of the cables, their meshes in the 3D view and their section in the Inspector. `main.gd` adds it after the systems
 ## editor and joins [signal scheme_requested] to the sheets.
 ##
@@ -91,7 +91,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 		_group.visible = false
 		add_child(_group)
 	else:
-		_shell.ribbon().add_group(Ribbon.CABLES_GROUP, Ribbon.TAB_EQUIP, _group)
+		_shell.ribbon().add_group(Ribbon.CABLES_GROUP, _group)
 		_shell.side_cards().add(ROUTE_CARD, _route_dock, SideCards.Column.LEFT, {"order": CARD_ORDER, "size": ROUTE_CARD_SIZE})
 		_shell.side_cards().add(TABLE_CARD, _table_dock, SideCards.Column.LEFT,
 			{"order": CARD_ORDER + 1, "size": TABLE_CARD_SIZE, "docked_width": TABLE_DOCKED_W})
@@ -350,6 +350,26 @@ func select_cable(id: String) -> void:
 	Session.selection().select(SelectionState.KIND_CABLE, id)
 
 
+## The cable or the route that `ids`, the objects of an issue, name: the last of them that is in the project, or "".
+func element_in(ids: Array) -> String:
+	for index in range(ids.size() - 1, -1, -1):
+		for kind: String in ["cables", "routes"]:
+			for row: Dictionary in _listed.get(kind, []):
+				if String(row["id"]) == String(ids[index]):
+					return String(ids[index])
+	return ""
+
+
+## Where the route `id`, or that of the cable `id`, is drawn: `{at, size_m}`, or empty when nothing of it is.
+func place_of(id: String) -> Dictionary:
+	var route_id := id
+	for row: Dictionary in _listed.get("cables", []):
+		if String(row["id"]) == id:
+			route_id = String(row["cable"]["route_id"])
+	var box := _meshes.bounds_of(route_id)
+	return {"at": Origin.render_to_base(box.get_center()), "size_m": box.get_longest_axis_size()} if box.has_surface() else {}
+
+
 ## Coroutine. Deletes a route with its cables, or a cable.
 func delete_cable(id: String) -> void:
 	var envelope: IpcEnvelope = await _send("cable.delete", {"ids": [id]})
@@ -416,6 +436,13 @@ func _show_underground() -> void:
 	_meshes.set_underground(on or Session.view().mode() == ViewState.XRAY)
 
 
+## Whether the view is taken inside the train. The meshes and the tool's line, drawn without a depth test, are left out there; the layer
+## keeps its state.
+func set_inside_train(inside: bool) -> void:
+	_meshes.set_inside_train(inside)
+	_tool.visible = _tool.is_active() and not inside
+
+
 func _on_project_changed(_info: Variant = null) -> void:
 	_tool.cancel()
 	_dialog.hide()
@@ -455,6 +482,8 @@ func _fill_section() -> void:
 	if not _section.show_subject(String(_section.get_meta(&"cable")), _listed) and not _listed.is_empty() \
 			and Session.selection().is_selected(SelectionState.KIND_CABLE, String(_section.get_meta(&"cable"))):
 		Session.selection().clear()
+	if _shell != null and not _section.title.is_empty():
+		_shell.inspector_panel().set_subject_title(_section.title)
 
 
 # --- the pointer -----------------------------------------------------------------------------------------------------

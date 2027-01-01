@@ -1640,7 +1640,7 @@ func test_the_assembly_editor_block_reads_its_fields_and_defaults_and_states_its
 
 
 ## T-188: the junction block reads its presets, stations and the flagging edit with defaults, and states its errors; a shot may name
-## the Junctions tab; the shipped scenarios, at 1600 and at 1280 px, are valid.
+## a tab of the ribbon; the shipped scenarios, at 1600 and at 1280 px, are valid.
 func test_the_junction_place_block_reads_its_fields_and_defaults_and_states_its_errors() -> void:
 	var valid := Scenario.parse('{"project": "p.coypu", "shots": [{"name": "a", "camera": "orbit"}], "junction_place": {"station_m": 2400}}')
 	assert_bool(valid.is_valid()).append_failure_message(str(valid.errors())).is_true()
@@ -1657,8 +1657,8 @@ func test_the_junction_place_block_reads_its_fields_and_defaults_and_states_its_
 	_assert_error_mentions(bad, "station_m must be positive")
 	_assert_error_mentions(bad, "flag_pi must be an inner PI")
 	_assert_error_mentions(bad, "unknown key 'kind'")
-	var tab := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "junctions"}')
-	assert_str(tab.shots[0]["ribbon_tab"]).is_equal("junctions")
+	var tab := _shot('{"name": "a", "camera": "orbit", "ui": "visible", "ribbon_tab": "construct"}')
+	assert_str(tab.shots[0]["ribbon_tab"]).is_equal("construct")
 	for file: String in ["junction_place.json", "junction_place_1280.json"]:
 		var shipped := Scenario.parse(FileAccess.get_file_as_string("res://tools/capture/scenarios/" + file))
 		assert_bool(shipped.is_valid()).append_failure_message("%s: %s" % [file, str(shipped.errors())]).is_true()

@@ -138,8 +138,7 @@ func weight_box() -> SpinBox:
 ## Shows the base-map sources of `sources` (`Session.sources()` entries) with what `options` chooses.
 func show_options(options: Dictionary, sources: Array[Dictionary]) -> void:
 	for child: Node in _list.get_children():
-		_list.remove_child(child)
-		child.queue_free()
+		child.free()
 	_rows.clear()
 	var ids := record_ids(options)
 	var layers := chosen_layers(options)

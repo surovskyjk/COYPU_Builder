@@ -95,6 +95,7 @@ func setup(main: Node, world: SubViewport, shell: UiShell) -> void:
 	_panel.breakpoints_bar().breakpoints_edited.connect(func(track: String, stations: PackedFloat64Array) -> void:
 		set_breakpoints(track, stations))
 	_panel.export_requested.connect(open_export)
+	_panel.compute_requested.connect(func() -> void: compute())
 	_group.wbs_requested.connect(func() -> void: open_wbs_editor())
 	_group.export_requested.connect(open_export)
 	_group.rules_requested.connect(func() -> void: open_rules())
@@ -380,7 +381,7 @@ func _on_inspector_rebuilt(kind: StringName, id: String) -> void:
 		return
 	_wbs_section = WbsInspectorSection.new()
 	_wbs_section.assign_requested.connect(func(entity_id: String, node_id: String) -> void: assign_wbs(entity_id, node_id))
-	content.add_child(_wbs_section)
+	_shell.inspector_panel().more().add_child(_wbs_section)
 	read_wbs_row(id)
 
 
@@ -395,7 +396,7 @@ func _add_solids(kind: StringName, id: String) -> void:
 	_solids_section.set_request(_session.send)
 	_solids_section.range_chosen.connect(func(station_from: float, station_to: float) -> void:
 		_solids_kept = {"id": id, "range": Vector2(station_from, station_to)})
-	content.add_child(_solids_section)
+	_shell.inspector_panel().more().add_child(_solids_section)
 	var kept: Vector2 = _solids_kept["range"] if _solids_kept.get("id", "") == id else Vector2(NAN, NAN)
 	var detail := Session.selection().detail() if kind == InspectorPanel.SUBJECT_CORRIDOR else {}
 	var cursor := float(_cursors.get(detail.get("design_id", id), NAN))

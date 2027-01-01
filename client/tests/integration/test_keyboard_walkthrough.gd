@@ -300,7 +300,7 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	_tap(KEY_SPACE)
 	await _settle()
 
-	# 5. F6 three times reaches the timeline; Tab reaches the run picker; Enter opens it, Down and Enter choose the other run.
+	# 5. F6 three times reaches the bottom panel; Tab reaches the run's choices; Enter opens them on the run picker; Enter opens that, Down and Enter choose the other run.
 	for _step in 3:
 		_press(KEY_F6)
 		await _settle()
@@ -308,13 +308,16 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	var picker := shell.timeline_bar().run_picker()
 	var reached := false
 	for _tab in _MAX_TABS:
-		if get_viewport().gui_get_focus_owner() == picker:
+		if get_viewport().gui_get_focus_owner() == shell.timeline_bar().options_button():
 			reached = true
 			break
 		_press(KEY_TAB)
 		await _settle(1)
-	assert_bool(reached).append_failure_message("Tab did not reach the run picker").is_true()
+	assert_bool(reached).append_failure_message("Tab did not reach the run's choices").is_true()
 	assert_str(_region(shell)).is_equal("bottom")
+	_tap(KEY_ENTER)
+	await _settle()
+	assert_bool(picker.has_focus()).append_failure_message("Enter did not open the run's choices").is_true()
 	_press(KEY_ENTER)
 	await _settle()
 	assert_bool(picker.get_popup().visible).append_failure_message("Enter did not open the run picker").is_true()
@@ -322,7 +325,33 @@ func test_the_keyboard_walkthrough_of_acceptance_1() -> void:
 	_press(KEY_ENTER)
 	await _settle()
 	assert_bool(await _await_run(main, second_run)).append_failure_message("the run picker did not bind the second run").is_true()
+	_press(KEY_ESCAPE)
+	await _settle()
+	assert_bool(shell.timeline_bar().options_popup().visible).append_failure_message("Escape did not close the run's choices").is_false()
 	assert_str(_bound_run_id(main)).is_not_equal(first_run)
+
+	# T-353: the train has a label, but not in the cab, where the view is in it.
+	assert_str(main.label_editor().train_item().text).contains(Fmt.station(main.playback().lead_station()))
+	var mode: CameraManager.Mode = main.camera_manager().mode()
+	for riding: CameraManager.Mode in [CameraManager.Mode.CAB, CameraManager.Mode.FRONT]:
+		main.camera_manager().set_mode(riding)
+		assert_object(main.label_editor().train_item()).is_null()
+	main.camera_manager().set_mode(mode)
+	# T-352: Ctrl+K, a chainage and Enter show that place of the track the view shows.
+	var middle := 0.0
+	for alignment: Dictionary in Session.alignments():
+		if String(alignment["alignment_id"]) == String(main.annotated_alignment_id()):
+			middle = (float(alignment["station_start"]) + float(alignment["station_end"])) * 0.5
+	assert_float(middle).is_greater(0.0)
+	_press_ctrl(KEY_K)
+	await _settle()
+	shell.command_field().text_field().text = Fmt.station(middle)
+	shell.command_field().refresh()
+	_press(KEY_ENTER)
+	await _settle(4)
+	assert_bool(main.camera_manager().is_held()).append_failure_message("the chainage was not shown").is_true()
+	shell.focus_regions().focus(&"bottom")
+	await _settle()
 
 	# 6. Shift+F6 goes back to the Inspector.
 	_press(KEY_F6, true)

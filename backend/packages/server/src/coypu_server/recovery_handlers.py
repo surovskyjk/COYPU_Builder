@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -11,7 +10,7 @@ from typing import Any
 import msgspec
 
 from coypu_document import file_stamp, recovery
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import keyed, said
 from coypu_protocol.messages_recovery import (
     ProjectCloseParams,
     ProjectCloseResult,
@@ -33,41 +32,44 @@ async def handle_project_close(session: Session, params: dict[str, Any] | None) 
     handlers._require_hello(session)
     req = handlers._convert(params, ProjectCloseParams)
     project = session.project
-    kept = None
+    outcome = recovery.Outcome()
     if project is not None:
         if req.keep:
             try:
                 await handlers.settle_working(session, project)
             except ProtocolError as exc:  # the copy then holds everything but the change that failed
                 log.warning("the last change is not in the recovery copy: %s", exc.code)
-        elif project.store is not None:
-            recovery.forget_session(project.store.root)
+        else:
+            handlers.forget_recovery(project)
         session.checkpoint.stop()
         session.project = None
         handlers.release_working(project)  # on this thread, which its connection belongs to
-        kept = await handlers._offload(session, handlers.keep_and_release, project)
-    return msgspec.to_builtins(ProjectCloseResult(kept=kept is not None, recovery_id=kept or "")), {}
+        outcome = await handlers._offload(session, handlers.keep_and_release, project)
+    kept = outcome.recovery_id
+    result = ProjectCloseResult(kept=kept is not None, recovery_id=kept or "", unkept=outcome.unkept)
+    return msgspec.to_builtins(result), {}
 
 
 async def handle_recovery_list(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
     handlers._require_hello(session)
-    found = await handlers._offload(session, _rescued_copies)
-    return msgspec.to_builtins(RecoveryListResult(copies=found)), {}
+    return msgspec.to_builtins(await handlers._offload(session, _rescued_copies)), {}
 
 
-def _rescued_copies() -> tuple[RecoveryCopyDTO, ...]:
-    recovery.rescue_dead()
-    return tuple(
+def _rescued_copies() -> RecoveryListResult:
+    waiting = recovery.rescue_dead()
+    found = recovery.copies()
+    listed = tuple(
         RecoveryCopyDTO(
             recovery_id=copy.recovery_id,
             name=copy.note.name,
             path=copy.note.path or "",
             kept_at=copy.kept_at,
             size_bytes=copy.size_bytes,
-            file_state=copy.file_state(),
+            file_state=state,
         )
-        for copy in recovery.copies()
+        for copy, state in zip(found, recovery.file_states(found), strict=True)
     )
+    return RecoveryListResult(copies=listed, waiting=waiting)
 
 
 async def handle_recovery_open(session: Session, params: dict[str, Any] | None) -> handlers.HandlerResult:
@@ -86,16 +88,17 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     if original is not None and state == recovery.SAME:
         lock = await handlers._open_lock(session, original, read_only=False)
         if lock.held is None:
-            warnings.append(keyed(MESSAGES, "recovery.file_locked", name=name).message)
+            warnings.append(said(MESSAGES, "recovery.file_locked", name=name))
             lock = handlers.NO_LOCK
         else:
             warnings.extend(lock.warnings)
     elif original is not None:
-        warnings.append(keyed(MESSAGES, f"recovery.file_{state}", name=name).message)
+        warnings.append(said(MESSAGES, f"recovery.file_{state}", name=name))
+    at_its_path = lock.held is not None
     recovered = handlers.Recovered(
         name=name,
-        path=str(original) if lock.held is not None else None,
-        stamp=stamp if lock.held is not None else None,
+        path=str(original) if at_its_path else None,
+        stamp=stamp if at_its_path else None,
         warnings=tuple(warnings),
     )
     reply = await handlers.open_file(
@@ -112,13 +115,17 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
 
 
 def _own_file(copy: recovery.Copy) -> tuple[str, file_stamp.FileStamp | None]:
-    """Blocking: the state of the user's file, and its stamp for the saves to come (T-342). The stamp is taken
-    first, so a file put in its place at any moment is seen here or by the next save. One that cannot be read
-    counts as changed: without a stamp a save would replace it unasked."""
-    stamp = None
-    if copy.note.path is not None:
-        with contextlib.suppress(OSError):
-            stamp = file_stamp.take(Path(copy.note.path))
+    """Blocking: the state of the user's file, and the stamp for the saves to come (T-342): the note's own,
+    without a look into the file. A note of an earlier Builder holds only its size and time: the stamp is then
+    taken now, before the state, and a file that cannot be read counts as changed."""
+    stamp = copy.note.stamp
+    state = copy.file_state()
+    if state != recovery.SAME or copy.note.path is None or copy.note.file_id is not None:
+        return state, stamp
+    try:
+        stamp = file_stamp.take(Path(copy.note.path))
+    except OSError:
+        stamp = None
     state = copy.file_state()
     return (recovery.CHANGED if state == recovery.SAME and stamp is None else state), stamp
 

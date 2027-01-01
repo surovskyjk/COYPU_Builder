@@ -7,7 +7,7 @@ pravidla rozmístění a balíček pravidel pro českou železnici, `cz_street`,
 [Uliční balíček](#uliční-balíček)), a `cz_tram` a `cz_trolleybus`, každý s jedním balíčkem pravidel. U každé
 hodnoty v nich je zdroj, český předpis nebo norma s vydáním a článkem, nebo poznámka, že ji žádný citovaný zdroj
 neuvádí. V této kapitole první balíček importujete a uvidíte, kde aplikace zdroje zobrazuje: u parametru řezu,
-pod vadou v seznamu vad a v okně **Podrobnosti balíčku…**. Potom uvádí [stavební pravidla](#stavební-pravidla),
+pod nálezem v seznamu nálezů a v okně **Podrobnosti balíčku…**. Potom uvádí [stavební pravidla](#stavební-pravidla),
 která balíčky kontrolují, s jejich hodnotami.
 
 Citované dokumenty nejsou součástí aplikace. Hodnoty byly přečteny z vydání, která balíček uvádí. Než se na
@@ -89,24 +89,24 @@ Vyberte návrh, který používá některý řez balíčku. V oddílu **Úseky �
 
 Inspektor umístěné položky nebo sestavy ukazuje zdroje jejích parametrů stejně.
 
-## Vada s pravidlem a zdrojem
+## Nález s pravidlem a zdrojem
 
-![Panel Vady s vybranou vadou převýšení: pod větou a staničením řádek cant.max a jeho zdroj](../img/35-issue-source.png)
+![Panel Nálezy s vybraným nálezem převýšení: pod větou a staničením řádek cant.max a jeho zdroj](../img/35-issue-source.png)
 
-Když je balíček aktivní, u každé vady, která porušuje některou jeho mez, je na třetím řádku tato mez a její
+Když je balíček aktivní, u každého nálezu, který porušuje některou jeho mez, je na třetím řádku tato mez a její
 zdroj, například `cant.max · Učební texty pro kurz mistrů tratí (2025) kap. 8.2 …`. Dlouhý odkaz se zkrátí třemi
-tečkami; celý i s poznámkou ho ukáže nápověda vady. U meze, kterou balíček označuje jako typickou, je uvedeno
-**typická hodnota**. U vady průjezdného průřezu je uveden průřez (`gauges.ep_2_2_45`), do kterého objekt
+tečkami; celý i s poznámkou ho ukáže nápověda nálezu. U meze, kterou balíček označuje jako typickou, je uvedeno
+**typická hodnota**. U nálezu průjezdného průřezu je uveden průřez (`gauges.ep_2_2_45`), do kterého objekt
 zasahuje.
 
-Pravidlo a zdroj se přenesou s vadou i do připomínky: její popis má řádky **Pravidlo:** a **Zdroj:** (viz
+Pravidlo a zdroj se přenesou s nálezem i do připomínky: její popis má řádky **Pravidlo:** a **Zdroj:** (viz
 [Připomínky k revizi](27-review-topics.md)). Uvádí je i prostředek MCP `coypu://issues`.
 
 ## Podrobnosti balíčku
 
 ![Podrobnosti balíčku CZ heavy rail: jeho popis, každá mez s hodnotou a zdrojem a průjezdné průřezy podle názvu s počtem bodů a zdrojem](../img/35-pack-details.png)
 
-**Podrobnosti balíčku…** v nabídce balíčků pravidel ve skupině **Kontroly** (na kartě **Kontrola** (Review))
+**Podrobnosti balíčku…** v nabídce **Pravidla ▾** (na kartě **Kontrola** (Review))
 uvádí aktivní balíček pro vybraný druh dopravy: jeho popis, každou mez s hodnotou, jak je v balíčku zapsána, a
 jejím zdrojem, a každý průjezdný průřez podle názvu s počtem bodů a zdrojem. Seznam je jen ke čtení.
 **Kopírovat** ho uloží do schránky jako text oddělený tabulátory, se záhlavím, který vložíte do tabulkového
@@ -122,7 +122,7 @@ balíčku není; README ho uvádí mezi otevřenými body.
 
 ## Stavební pravidla
 
-![Panel Vady s aktivním českým balíčkem pro železnici: vady hrany nástupiště, sklonu ve stanici a přejezdu, každá s pravidlem a zdrojem](../img/35-building-checks.png)
+![Panel Nálezy s aktivním českým balíčkem pro železnici: nálezy hrany nástupiště, sklonu ve stanici a přejezdu, každý s pravidlem a zdrojem](../img/35-building-checks.png)
 
 Balíčky pravidel pro tři druhy dopravy jsou k dispozici i bez importu: v nabídce balíčků pravidel ve skupině
 **Kontroly** pod nadpisem **Dodané balíčky (hodnoty se zdroji)**, vždy pro návrh daného druhu dopravy. Výběrem
@@ -202,7 +202,7 @@ nástupiště nebo návěstidlo a vzdálenost nastavte ručně.
 
 - Podmínkou přejezdu jen s výstražnými kříži je i nízký dopravní moment, který model neobsahuje.
 - Dvě trasy, které se kříží v úrovni, se považují za přejezd bez zabezpečení, dokud tam přejezd neumístíte
-  příkazem **Přejezd** ze skupiny **Systémy**. Zabezpečení se pozná podle toho, co pravidlo přejezdu umístilo:
+  příkazem **Přejezd**. Zabezpečení se pozná podle toho, co pravidlo přejezdu umístilo:
   závora, světlo, jinak výstražné kříže.
 - Zvětšení osové vzdálenosti tramvajových a železničních kolejí v ostrém oblouku ani rozhledové trojúhelníky
   přejezdu v balíčcích nejsou.

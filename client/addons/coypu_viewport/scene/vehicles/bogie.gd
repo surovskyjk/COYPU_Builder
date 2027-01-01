@@ -60,6 +60,12 @@ func set_levels(near: bool) -> void:
 	_plain_wheels.visibility_range_end = VehicleModel.FAR_FROM_M
 
 
+## Puts the bogie on the visual layers `layers`, those of its car's body.
+func set_layers(layers: int) -> void:
+	for node: MeshInstance3D in [_frame, _gear, _plain_wheels, _wheelsets[0], _wheelsets[1]]:
+		node.layers = layers
+
+
 ## Turns the wheels to where they stand after `distance_m` along the track, in the track's own direction (a bogie looks along the rising
 ## station whichever way the train runs). The angle is taken in float64 and kept under one turn, so it stays exact far along a line.
 func roll_to(distance_m: float) -> void:

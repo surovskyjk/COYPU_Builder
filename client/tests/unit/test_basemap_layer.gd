@@ -347,8 +347,8 @@ func _check_view_exclusions(shell: UiShell, preset: String) -> int:
 		var panel := shell.panel(id)
 		if panel.is_visible_in_tree() and panel.get_global_rect().intersection(view).has_area():
 			overlapping += 1
-	# The ribbon and the status bar float over a full-bleed view (Sandbox), so they cover it too (T-199 item 1).
-	for chrome: Control in [shell.ribbon(), shell.status_bar()]:
+	# The ribbon, the status bar and the cameras float over a full-bleed view (Sandbox), so they cover it too (T-199 item 1, T-347).
+	for chrome: Control in [shell.ribbon(), shell.status_bar(), shell.ribbon().view_bar()]:
 		if chrome.is_visible_in_tree() and chrome.get_global_rect().intersection(view).has_area():
 			overlapping += 1
 	var rects := shell.view_exclusions()

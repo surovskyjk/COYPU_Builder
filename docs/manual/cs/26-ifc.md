@@ -8,10 +8,11 @@ etapami a vlastnostmi. Soubor zkontroluje bez připojení k síti, takže víte,
 Trasy ze souboru IFC 4.3 umí také načíst jako trasy, ze kterých lze navrhovat, a cizí model IFC ukáže v pohledu
 jako okolí.
 
-## Skupina IFC
+## Nabídka IFC
 
-Karta pásu karet **Model** má za skupinou **Přichycení** skupinu **IFC**. Její jediné tlačítko, **IFC ▾**,
-otevře nabídku se čtyřmi příkazy:
+Nabídka **IFC ▾** je na konci karty **Model**. Má čtyři příkazy, které jsou také na kartě **Projekt**: exporty v nabídce
+**Export ▾** a import vedle **Importovat…**.
+
 
 - **Exportovat IFC…** otevře dialog exportu.
 - **Exportovat glTF…** zapíše 3D model pro prohlížeč nebo jiný 3D program (viz [Export glTF](#export-gltf)).
@@ -108,7 +109,7 @@ tří míst, v tomto pořadí:
 2. **Vlastní třída položky**, uvedená v definici položky knihovny.
 3. **Převodní tabulka**: třída, kterou export dává každému druhu objektu.
 
-Vyberte umístěný prvek, výhybku nebo návrh: Inspektor ukáže oddíl **IFC** se třídou, předdefinovaným typem,
+Vyberte umístěný prvek, výhybku nebo návrh: Inspektor ukáže pod tlačítkem **Další vlastnosti** oddíl **IFC** se třídou, předdefinovaným typem,
 jejich původem a s GlobalId, které export pro objekt zapíše, s tlačítkem **Kopírovat**.
 
 Chcete-li třídu změnit, vyhledejte ji v seznamu tříd IFC 4.3 pod **Přepsat třídu**, vyberte ji a pak zvolte

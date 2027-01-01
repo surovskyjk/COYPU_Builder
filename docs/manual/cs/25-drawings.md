@@ -9,7 +9,7 @@ souborech PDF, DXF, SVG a PNG.
 
 ## Karta Výkresy
 
-Karta **Výkresy** (Drawings) je poslední kartou pásu karet. Její skupina **Listy** obsahuje:
+Karta **Výkresy** (Drawings) je poslední kartou pásu karet. Obsahuje:
 
 | Ovládací prvek | Co dělá |
 |---|---|

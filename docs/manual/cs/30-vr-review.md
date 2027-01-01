@@ -10,8 +10,7 @@ na ploše počítače.
 
 ## Připojení brýlí
 
-Klikněte na **Připojit brýle…**, malé tlačítko vedle **VR** na kartě **Domů** (Home). Najdete ho i v nabídce
-**Nápověda** a v každém hlášení, které říká, proč VR nezačala. Řádek nahoře v okně vždy říká to jediné, co máte
+Zvolte **Připojit brýle…** v nabídce **Nápověda ▾** na kartě **Projekt**. Najdete ho i v každém hlášení, které říká, proč VR nezačala. Řádek nahoře v okně vždy říká to jediné, co máte
 udělat teď, a provede to modré tlačítko. Pod ním je pět kroků a každý má svou značku: *Hotovo*, *Zbývá*,
 *Závada* nebo *Není známo*.
 
@@ -40,8 +39,8 @@ nejsou. Během VR totéž okno ukazuje obnovovací frekvenci, čas na jeden sní
 ## Prvních pět minut
 
 1. **Připojte brýle k počítači** podle části [Připojení brýlí](#připojení-brýlí). Vezměte si do rukou oba ovladače.
-2. Na ploše počítače otevřete projekt a klikněte na **VR** (nápověda tlačítka: **Vstoupit do VR**) na konci
-   skupiny **Zobrazení** na kartě **Domů** (Home). Builder oznámí, že se musí znovu spustit v režimu VR, a
+2. Na ploše počítače otevřete projekt a klikněte na **Vstoupit do VR…** na pravém konci
+   pásu karet. Builder oznámí, že se musí znovu spustit v režimu VR, a
    zeptá se na neuložené změny. Klikněte na **Restartovat v režimu VR**: Builder se spustí znovu se stejným
    projektem a stejným pohledem.
 3. **Nasaďte si brýle.** Stojíte vedle koleje a před sebou máte vlak. Není-li v projektu vlak, stojíte vedle koleje
@@ -158,13 +157,13 @@ panel to oznámí.
 ## Když VR nezačne
 
 OpenXR se může spustit jen zároveň s aplikací a při běžném spuštění Builder brýle nehledá. Proto se po
-stisknutí tlačítka **VR** spustí znovu. Když něco chybí, hlášení řekne co. Jeho tlačítko
+stisknutí tlačítka **Vstoupit do VR…** spustí znovu. Když něco chybí, hlášení řekne co. Jeho tlačítko
 **Připojit brýle…** vás provede vším ostatním krok za krokem a najde, co chybí
 ([Připojení brýlí](#připojení-brýlí)):
 
 | Hlášení | Co udělat |
 |---|---|
-| *V tomto počítači není běhové prostředí OpenXR. …* | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu klikněte na **VR**. |
+| *V tomto počítači není běhové prostředí OpenXR. …* | Nainstalujte software brýlí pro počítač a v jeho nastavení ho zvolte jako běhové prostředí OpenXR. Pak znovu klikněte na **Vstoupit do VR…**. |
 | *Brýle pro VR se při spuštění aplikace neozvaly. …* | Připojte brýle, u bezdrátových spusťte přenos obrazu, nasaďte si je a klikněte na **Restartovat v režimu VR**. |
 | *Nasaďte si brýle pro VR. Prohlídka začne, jakmile budou připravené.* | Nasaďte si brýle a probuďte je. Prohlídka začne sama. **Zrušit** v liště nad 3D pohledem čekání ukončí. |
 | *Brýle neodpovídají. …* | Software brýlí ukončil spojení, například po vypadnutí kabelu, nebo se brýle neozvaly 30 sekund. Připojte je znovu. Když prohlídka nezačne, klikněte v téže liště na **Restartovat v režimu VR**. |
@@ -173,7 +172,7 @@ Projekt, který ještě nemá soubor, se po restartu neotevře: když se Builder
 
 V režimu VR můžete začít i rovnou. Ve složce `<checkout>` spusťte `tools\run_dev.ps1 -VR`. Spouštíte-li klienta
 sami, uveďte `--xr-mode on` před oddělovač `--`, za kterým začínají vlastní parametry Builderu, a `--vr` za něj.
-Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete projekt a klikněte na **VR**.
+Builder se pak nemusí spouštět znovu, prohlídka ale sama nezačne: otevřete projekt a klikněte na **Vstoupit do VR…**.
 
 ## Panel
 
@@ -182,16 +181,18 @@ otevřete natrvalo. Panel, který vidíte, zavře **Y** vždy, ať jste ho otev�
 vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m před vás, takže máte obě ruce volné;
 **K zápěstí** ho vrátí. Má pět stránek:
 
-- **Místa**: režimy **Kabina**, **Čelo**, **Chůze** a **Stůl**, místa na trati a přehrávání jízdy. Místa jsou seřazená
-  podle staničení: začátek trasy, zastávky, mosty a jiné stavební objekty a kolejové konstrukce. Stisknutím
-  místa se na něj přenesete. **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například
-  13,45, a potvrdíte ho tlačítkem **Přejít**. V kabině se na zvolené místo přesune vlak, při chůzi se ocitnete
-  vedle koleje, u stolu se posune model.
+- **Místo**: pás trati s oblouky, zastávkami a vlakem, režimy **Kabina**, **Čelo**, **Chůze** a **Stůl** a přehrávání
+  jízdy. Namiřte na pás, stiskněte spoušť a případně táhněte: nahoře vidíte staničení a zastávky, mezi kterými místo
+  leží. U zastávky nebo na jejím názvu se vybere přímo ona. **Jít sem** vás na vybrané místo přenese. V kabině se na něj přesune vlak, při
+  chůzi se ocitnete vedle koleje, u stolu se posune model. **Seznam míst** nabízí začátek trasy, zastávky, mosty
+  a jiné stavební objekty a kolejové konstrukce podle staničení; stisknutím místa se na něj přenesete.
+  **Staničení…** otevře číselnou klávesnici, na které zadáte jiné místo, například 13,45, a potvrdíte ho tlačítkem
+  **Přejít**.
 - **Mapa**: [mapa a údaje o trati](04-viewport-and-navigation.md#mapa-a-údaje-o-trati) jako na ploše počítače. Namiřte na místo na mapě a stiskněte
   spoušť: při chůzi se ocitnete vedle koleje nebo na terénu, v kabině popojede vlak po své koleji a u stolu se posune
   model. Když v kabině namíříte mimo kolej vlaku, budete na tom místě stát. Tlačítka na mapě ji přibližují a
   oddalují, otáčejí s pohledem, po posunutí ji vrátí na vaše místo a otevřou výběr údajů. Při chůzi patří údaje
-  nejbližšímu místu na koleji.
+  nejbližšímu místu na koleji. Pod mapou je uveden původ snímků.
 - **Nástroje**: **Měření**, **Poznámka** a měřítko modelu na stole.
 - **Nastavení**: volby z oddílu [Pro každého](#pro-každého), dohled v místě, kde právě jste, nejbližší měřítko a
   okraj [modelu na stole](#model-na-stole) a doba vykreslování snímků za poslední sekundu,
@@ -201,7 +202,7 @@ vidět i skrz zeď nebo svah. **Nechat tady** ho postaví do místnosti 1 m pře
 **Vycentrovat** a **Opustit VR** jsou dole na každé stránce. Šedé tlačítko použít nelze; když na něj namíříte
 paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízdu se soupravou načtenou na ploše počítače.
 
-![Stránka Místa na panelu: kabina, chůze a stůl, místa na trati a přehrávání](../img/30-vr-panel.png)
+![Stránka Místo na panelu: pás trati s vybraným místem, režimy a přehrávání](../img/30-vr-panel.png)
 
 ![Stránka Mapa na panelu: mapa s vlakem a směrem pohledu a vedle ní údaje o trati](../img/30-vr-map.png)
 
@@ -211,7 +212,7 @@ paprsek, dozvíte se proč. Například **Kabina** a **Čelo** potřebují jízd
 kabiny na ploše počítače. Jedete s vozem: oblouky, převýšení i sklon vnímáte ve skutečné velikosti a okraje
 pohledu ztmavnou, když vlak zrychluje nebo brzdí. Hlavou v kabině pohybujete volně. **Vycentrovat** vás vrátí
 na místo strojvedoucího, čelem ve směru jízdy. Páčka vás otáčí na sedadle. Kabina se kolem
-vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#kabina-3).
+vás kreslí ve skutečné velikosti, s displejem řidiče a s ukazateli z [kapitoly 4](04-viewport-and-navigation.md#z-kabiny-3).
 
 Pět kláves na pultu ovládáte paprskem: namiřte na klávesu, nad ní si přečtěte její název a stiskněte spoušť. Jsou to
 reflektory, světlo v kabině, stěrače, roleta a jas displeje. Páka se pohybuje podle jízdy a pohnout s ní nelze.
@@ -236,7 +237,7 @@ Stát můžete na terénu, na tělese trati, na stavebním objektu, například 
 
 **Stůl** postaví scénu před vás na stůl jako model v měřítku 1:500. Stůl stojí 0,6 m před vámi a jeho deska je
 ve výšce pasu, 0,9 m nad podlahou. Uprostřed stolu je místo, kde jste stáli, nebo střed pohledu z plochy
-počítače, pokud jste přišli odtud. Vaše velikost se nemění: stůl můžete obejít a naklonit se nad něj.
+počítače, pokud jste přišli odtud. U velké scény zůstane obraz chvíli černý, než je model připravený. Vaše velikost se nemění: stůl můžete obejít a naklonit se nad něj.
 
 - **Posun modelu**: držte jedno boční tlačítko a pohněte rukou. Model se posouvá s ní, jako byste ho tlačili
   po stole.
@@ -383,7 +384,7 @@ programy, které na pozadí hodně počítají, a po zapnutí počítače mu dej
 ## Bez brýlí
 
 Pro vývoj nahradí parametr `--xr-mock` mezi vlastními parametry Builderu (za `--`) prostředí OpenXR
-simulovanými brýlemi: hlásí dvě oči o 2 064 × 2 208 pixelech a běžící relaci, takže tlačítko **VR** funguje a
+simulovanými brýlemi: hlásí dvě oči o 2 064 × 2 208 pixelech a běžící relaci, takže tlačítko **Vstoupit do VR…** funguje a
 plocha počítače ukazuje levé oko tak, jak by je dostaly brýle. Nepotřebuje žádné běhové prostředí OpenXR.
 
 ```powershell
