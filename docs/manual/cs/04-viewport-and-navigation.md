@@ -325,7 +325,7 @@ V příliš malém pohledu tlačítko otevře výběr údajů, protože méně �
 měříte, mapa v rohu se složí do svého tlačítka; vrátí se, až nástroj skončí. Složí se také, když se karta
 výuky jinam nevejde.
 
-V [kabině](#kabina-3) stojí mapa v pravém horním rohu, nad pultem a stranou od středu pohledu. Karta, kterou necháváte otevřenou v rohu,
+V [kabině](#z-kabiny-3) stojí mapa v pravém horním rohu, nad pultem a stranou od středu pohledu. Karta, kterou necháváte otevřenou v rohu,
 se tam otevře jen tehdy, když se nad pult vejde; v menším okně, například 1280 × 800, zůstane malá mapa a kartu otevřete ukazatelem
 nebo klávesou `F6`. Mimo kabinu je karta zase taková, jakou jste ji tam nechali.
 
