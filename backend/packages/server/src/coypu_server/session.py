@@ -32,6 +32,7 @@ from coypu_kernel.cancel import CancelToken
 from coypu_kernel.crs import BasePoint, ProjectCRS
 from coypu_kernel.geometry.alignment import Alignment
 from coypu_kernel.ids import EntityId
+from coypu_kernel.messages import Sentence
 from coypu_kernel.terrain_surface import TerrainStack
 from coypu_kinematics.run import KinematicsRun, Stop
 from coypu_kinematics.trainset_def import Trainset
@@ -637,9 +638,9 @@ class ProjectState:
     lock: HeldLock | None = field(default=None, repr=False)
     read_only: bool = False
     lock_holder: LockHolder | None = None
-    # Why the project is read-only, as a phrase for a refusal: the holder, a lock being written, a folder that
-    # cannot take a lock, or an open for reading (T-166 B1).
-    read_only_why: str = ""
+    # The refusal of a change while the project is read-only (T-344): the holder, a lock being written, a
+    # folder that cannot take a lock, a file marked read-only, or an open for reading (T-166 B1).
+    read_only_why: Sentence | None = None
     created_at: str = field(default_factory=_now_iso)
     saved_at: str | None = None
     terrain: TerrainCache = field(default_factory=TerrainCache, repr=False)

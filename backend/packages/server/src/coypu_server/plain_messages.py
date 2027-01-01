@@ -57,6 +57,7 @@ MESSAGES: Final[MessageTable] = {
     "save.folder_read_only": "could not save '{name}': this folder cannot be written",
     "save.open_elsewhere": "could not save '{name}': it is open for editing by {holder}",
     "save.lock_busy": "could not save '{name}': its lock is being written by another process",
+    "save.lock_changes": "the project lock of '{name}' keeps changing hands; try again",
     "save.failed": "could not save '{name}': {reason}",
     "save.refused": "could not save: {reason}",
     "save.no_working_copy": "'{name}' has no working copy to save",

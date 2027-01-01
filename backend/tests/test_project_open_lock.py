@@ -105,6 +105,36 @@ async def test_a_failed_read_releases_the_lock_the_open_took(server_url, tmp_pat
     assert not project_lock.lock_path(target).exists()
 
 
+def _keyed(state) -> dict[str, dict]:
+    """The values of each warning of a project's state, by key; the references stand beside the sentences."""
+    assert [ref["message"] for ref in state["warning_refs"]] == state["warnings"]
+    return {ref["key"]: ref["args"] for ref in state["warning_refs"]}
+
+
+@pytest.mark.parametrize("reason", ["for_reading", "file", "folder", "lock_busy"])
+def test_every_reason_without_a_holder_has_its_refusal_and_its_warning(reason):
+    lock = handlers._read_only_lock(Path("line.coypub"), reason)
+    assert lock.why.key == f"project.read_only_{reason}" and "'line'" in lock.why
+    assert [warning.key for warning in lock.warnings] == [f"open.read_only_{reason}"]
+
+
+@pytest.mark.parametrize("key", ["project.read_only_locked", "open.read_only_locked", "open.stale_lock"])
+def test_an_unreadable_lock_record_has_a_sentence_without_its_values(key):
+    said = handlers._by_holder(key, None, name="line", lock="line.coypub.lock")
+    assert said.key == f"{key}_unknown" and "line" in said
+
+
+def test_a_lock_that_is_taken_over_names_who_left_it():
+    left = project_lock.LockHolder(
+        pid=7, host="elsewhere", user="somebody", time="2026-01-01T10:00:00+00:00", app_version="0"
+    )
+    taken = project_lock.Acquisition(held=None, holder=None, previous=left, took_over=True)
+    (said,) = handlers._lock_warnings("line.coypub", taken)
+    ref = handlers._warning_ref(said)
+    assert (ref.key, ref.message) == ("open.stale_lock", str(said)) and left.describe() in ref.message
+    assert (ref.args["pid"], ref.args["host"], ref.args["user"]) == (7, "elsewhere", "somebody")
+
+
 # --- a second session, a folder that takes no lock, a pipelined write --------------------------------------
 
 
@@ -120,7 +150,10 @@ async def test_a_second_session_opens_read_only_and_names_the_holder_and_the_loc
             assert LOCAL_MINUTE.search(warning)  # the time in local minutes
             refused, _ = await second.call("s", "project.save", None)
             assert (refused.type, refused.error.code) == ("err", "E_READ_ONLY")
-            assert "holds its lock" in refused.error.message and LOCAL_MINUTE.search(refused.error.message)
+            assert refused.error.key == "project.read_only_locked"
+            assert "is open for editing elsewhere" in refused.error.message
+            assert refused.error.args["pid"] == os.getpid() and LOCAL_MINUTE.search(refused.error.message)
+            assert _keyed(opened)["open.read_only_locked"]["lock"] == "shared.coypub.lock"
 
 
 async def test_a_folder_that_takes_no_lock_file_opens_read_only_with_no_holder(
@@ -140,6 +173,7 @@ async def test_a_folder_that_takes_no_lock_file_opens_read_only_with_no_holder(
     assert opened["read_only"] is True and opened["holder"] is None
     assert "This folder cannot be written, so 'folder.coypub' is open read-only." in opened["warnings"]
     assert not any(".tmp" in w for w in opened["warnings"])
+    assert _keyed(opened)["open.read_only_folder"] == {"name": "folder.coypub"}
 
 
 async def test_a_write_pipelined_behind_an_open_of_a_locked_file_is_refused(server_url, tmp_path):
@@ -174,6 +208,7 @@ async def test_a_write_pipelined_behind_an_open_of_a_locked_file_is_refused(serv
             imported = await _raw_reply(ws, "i")
             assert opened.type == "res" and opened.result["read_only"] is True
             assert (imported.type, imported.error.code) == ("err", "E_READ_ONLY")
+            assert imported.error.key.startswith("project.read_only_")
             state = await second.ok("g", "project.get")
             assert state["dirty"] is False and state["read_only"] is True
 
@@ -185,7 +220,15 @@ async def test_a_read_only_open_takes_no_lock_and_is_clean(server_url, tmp_path)
     target = _doc_file(tmp_path, "reading.coypub")
     async with _session(server_url) as client:
         opened = await client.ok("o", "project.open", {"path": str(target), "read_only": True})
+        for method in ("project.save", "history.undo"):
+            refused, _ = await client.call(method, method, None)
+            assert (refused.error.code, refused.error.key, refused.error.args) == (
+                "E_READ_ONLY",
+                "project.read_only_for_reading",
+                {"name": "reading"},
+            )
     assert opened["read_only"] is True and opened["holder"] is None and opened["dirty"] is False
+    assert _keyed(opened) == {"open.read_only_for_reading": {"name": "reading.coypub"}}
     assert any("was opened for reading" in w for w in opened["warnings"])
     assert not project_lock.lock_path(target).exists()
 

@@ -168,3 +168,22 @@ func test_a_step_of_the_history_is_named_by_its_key_and_an_older_one_by_its_text
 	assert_str(shown).is_equal("Posunout 3 objekty")
 	assert_str(older).is_equal("Move things")
 	assert_str(blocked).contains("„Importovat zdroj“")
+
+
+## T-344: a project's warnings are read by their keys; one without a key or without a reference keeps its English.
+func test_the_warnings_of_a_project_read_in_the_language_of_the_app() -> void:
+	var state := {
+		"warnings": ["'line.coypub' was opened for reading", "a plugin's own words", "one more"],
+		"warning_refs": [
+			{"key": "open.read_only_for_reading", "args": {"name": "line.coypub"}, "message": "'line.coypub' was opened for reading"},
+			{"key": "", "args": {}, "message": "a plugin's own words"},
+		],
+	}
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("cs")
+	var czech := Messages.warnings_of(state)
+	TranslationServer.set_locale(locale)
+	assert_str(czech[0]).contains("„line.coypub“ byl otevřen jen pro čtení")
+	assert_array(Array(czech.slice(1))).is_equal(["a plugin's own words", "one more"])
+	assert_array(Array(Messages.warnings_of({"warnings": ["old backend"]}))).is_equal(["old backend"])
+	assert_bool(Messages.warnings_of({}).is_empty()).is_true()

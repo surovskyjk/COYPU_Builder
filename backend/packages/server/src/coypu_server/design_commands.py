@@ -48,7 +48,7 @@ from coypu_document.design_codec import RegionRecord, design_key
 from coypu_document.design_tables import DesignRow, status_after_edit
 from coypu_document.recorder import ENTITY, RowKey
 from coypu_kernel.ids import new_id
-from coypu_kernel.messages import keyed
+from coypu_kernel.messages import keyed, said
 from coypu_kernel.modes import Mode
 from coypu_params.template import Template
 from coypu_protocol import messages as wire
@@ -879,8 +879,7 @@ def outdated_warnings(project: ProjectState) -> tuple[str, ...]:
         entry = project.design_entry(row.id) if row.kind == migrations.ALIGNMENT_DESIGN_KIND else None
         mm = 0.0 if entry is None else outdated_mm(project, entry)
         if entry is not None and mm > 0.0:
-            text = keyed(SERVER_MESSAGES, "open.parallel_outdated", name=entry.design.name, mm=mm).message
-            found.append(text)
+            found.append(said(SERVER_MESSAGES, "open.parallel_outdated", name=entry.design.name, mm=mm))
     return tuple(found)
 
 

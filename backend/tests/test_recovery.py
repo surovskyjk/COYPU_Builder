@@ -210,6 +210,7 @@ async def test_a_newer_or_missing_file_is_never_overwritten(server_url, tmp_path
     opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
     assert opened["path"] is None and opened["name"] == "a"
     assert len(opened["warnings"]) == 1
+    assert opened["warning_refs"][0]["key"].startswith("recovery.file_")
     assert _code(await app.call("project.save")) == "E_BAD_PARAMS"  # a save has to ask for a name
     await _leave(stack)
 
