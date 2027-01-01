@@ -1,0 +1,11 @@
+{
+  "project": "backend/tests/fixtures/kralupy/kralupy_neratovice_092.coypu",
+  "resolution": [1280, 720],
+  "ready_timeout_s": 300,
+  "locale": "cs",
+  "first_look": true,
+  "states": {"presets": ["engineering", "sandbox"]},
+  "shots": [
+    {"name": "states_start", "camera": "orbit", "time_s": 900.0, "settle_frames": 10, "ui": "visible", "preset": "engineering", "ribbon_tab": "review"}
+  ]
+}

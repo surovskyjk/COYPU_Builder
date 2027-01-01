@@ -20,24 +20,29 @@ counted instead of the track's.
 - **Sleepers, kerbs and other pieces** that a section counts by its length are rounded up to whole pieces for each
   section region, and the estimate prices the whole pieces.
 
-## The Quantities group
+## The Quantities menu
 
-The **Review** tab holds the **Quantities** group after the **Topics** group:
+The **Review** tab holds the menus **Quantities ▾** and **Price list ▾**. **Quantities ▾** has:
 
-| Control | What it does |
+| Command | What it does |
 |---|---|
-| **Price list** | Chooses the active price list: **No price list**, a list of the project, one of the shipped examples, or **Import price list…**, which reads a list from a YAML file and makes it active. |
-| **Compute quantities** | Measures the design of the active variant. While it runs the button reads **Cancel** with its progress, and a press cancels it; the previous quantities stay. |
-| The dot | Shown when the quantities are out of date: an edit, an undo or a new price list came after the last computation. Its tooltip says "Quantities are out of date: compute again". |
+| **Compute quantities** | Measures the design of the active variant. While it runs the command reads **Cancel** with its progress, and a press cancels it; the previous quantities stay. |
 | **Table** | Opens or closes the Quantities panel. |
-| **▾** | A menu with **Measuring rules…**, how a fill and a ballast bed are measured, **Work breakdown…**, the WBS editor, and **Export report…**, the report export. |
+| **Measuring rules…** | How a fill and a ballast bed are measured. |
+| **Work breakdown…** | The WBS editor. |
+| **Export report…** | The report export. |
 
-In the Sandbox style the button is shorter and reads **Compute**. Choosing a price list is one step of the
+A dot on **Quantities ▾** says that the quantities are out of date: an edit, an undo or a new price list came after the last
+computation.
+
+**Price list ▾** chooses the active price list: **No price list**, a list of the project, one of the shipped examples, or
+**Import price list…**, which reads a list from a YAML file and makes it active.
+Choosing a price list is one step of the
 history, so it makes the quantities out of date too, and one Ctrl+Z goes back to the previous list.
 
 ## Measuring rules
 
-**▾** › **Measuring rules…** asks two questions, each with a small drawing of your answer and the volume the whole
+**Quantities ▾** › **Measuring rules…** asks two questions, each with a small drawing of your answer and the volume the whole
 project has either way:
 
 - **From which ground is a fill measured?** *From the original ground*, or *from the ground after the topsoil is
@@ -87,7 +92,7 @@ and the parameter `sleeper_volume`, for example `0.11 m3`, is the volume of one 
 ## The volume of a solid
 
 Click a corridor's surface in the 3D view ([chapter 34](34-targets-and-picking.md)), or select a design with a built
-corridor. The Inspector shows **Volumes**: each layer, the fill with its zones, the cut and the topsoil, with its
+corridor. Under **More properties** the Inspector shows **Volumes**: each layer, the fill with its zones, the cut and the topsoil, with its
 material, its volume by the project's measuring rules, the volume by the other rule, and its area at the place you
 clicked.
 
@@ -112,7 +117,8 @@ covers another. The panel's top part has the bars, its lower part three tabs.
   up, chips of different kinds narrow each other. The track list keeps one track's quantities.
 - **Station ranges.** While **Station range** is one of the keys, a bar of breakpoints shows above the tabs (see
   below).
-- **Out of date.** A line under the bars repeats the group's dot.
+- **Out of date.** A note with a dashed edge under the bars repeats the group's dot, and the numbers are grey.
+  **Compute again** in it computes them.
 - **The rules.** The next line names the measuring rules the volumes shown follow.
 
 ### The Quantities tab
@@ -196,7 +202,7 @@ the template does not place are shown as **Unassigned**.
 
 ## The WBS editor
 
-**▾ › Work breakdown…** opens the project's WBS as a tree, with the number of objects assigned to each node.
+**Quantities ▾ › Work breakdown…** opens the project's WBS as a tree, with the number of objects assigned to each node.
 
 - **Add** adds a node beside the selected one (or at the top), **Add under** a node under it. The form under the
   tree suggests the next free code; type a name and press **Create**.
@@ -214,13 +220,13 @@ the template does not place are shown as **Unassigned**.
 
 Each of these is one step of the history: Ctrl+Z, in the editor too, undoes it.
 
-The **Inspector** of a placed object, a junction or a design has a **WBS** row: the node the object falls under,
+The **Inspector** of a placed object, a junction or a design has a **WBS** row under **More properties**: the node the object falls under,
 and why (*assigned here*, *by the template's rule n*, or *no node*). Its list assigns the object to another
 node, or to **By the template's rules**.
 
 ## Exporting a report
 
-**▾ › Export report…**, or **Export report…** under the table, writes the quantities and the estimate to a file:
+**Quantities ▾ › Export report…**, or **Export report…** under the table, writes the quantities and the estimate to a file:
 
 - **Format**: **CSV**, one file with every section, or **XLSX (Excel)**, one workbook with a sheet per section.
 - **Sections**: Summary, Quantities, Estimate, Unpriced, Comparison and Records; Quantities and Estimate are

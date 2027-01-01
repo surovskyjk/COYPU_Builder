@@ -39,20 +39,8 @@ const TEXT_GAP_PX := 12.0
 const MARK_RADIUS_PX := 3.0
 const DASH_PX := 6.0
 const HOVER_SOURCE := &"speeds"
-## The colours of the tiers, in [constant TIERS] order: distinct from each other and from the profile's lines.
-const TIER_COLOURS := {
-	"I100": Color(0.16, 0.42, 0.75),
-	"I130": Color(0.13, 0.55, 0.33),
-	"I150": Color(0.80, 0.36, 0.10),
-	"K": Color(0.55, 0.25, 0.65),
-}
 ## The row's ink, by the profile's theme names, as the strip reads them; these when the theme has none.
-const _FALLBACK_COLOURS := {
-	"rail": Color(0.12, 0.16, 0.2),
-	"no_ground": Color(0.3725, 0.4118, 0.4667),
-	"grid": Color(0.5, 0.5, 0.5, 0.22),
-	"background": Color(1.0, 1.0, 1.0),
-}
+static var _FALLBACK_COLOURS := CoypuLook.profile()
 
 enum Status { NONE, LOADING, NOT_COMPUTED, READY, FAILED, COMPUTING }
 
@@ -89,7 +77,7 @@ func setup(panel: ProfilePanel) -> void:
 	name = "SpeedBand"
 	_panel = panel
 	_strip = panel.strip()
-	_build_selector(panel.controls_row())
+	_build_selector(panel.tab_head())
 	_overlay = _Overlay.new()
 	_overlay.name = "SpeedBandOverlay"
 	(_overlay as _Overlay).band = self
@@ -306,8 +294,9 @@ static func axis_top_kmh(values_kmh: Array[float]) -> float:
 	return (floorf(most / AXIS_STEP_KMH + 1e-9) + 1.0) * AXIS_STEP_KMH
 
 
-static func tier_colour(tier: String) -> Color:
-	return TIER_COLOURS.get(tier, _FALLBACK_COLOURS["rail"])
+static func tier_colour(strip: BandsStrip, tier: String) -> Color:
+	var tone := StringName("tier_" + tier)
+	return _colour(strip, tone if _FALLBACK_COLOURS.has(tone) else &"ink")
 
 
 func _clear() -> void:
@@ -488,7 +477,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 		var note := _status_text()
 		if not note.is_empty():
 			var x := left + PAD_PX
-			strip.draw_string(font, Vector2(x, text_top + ascent), elide(font, font_size, note, right - PAD_PX - x), HORIZONTAL_ALIGNMENT_LEFT,
+			strip.draw_string(font, Vector2(x, text_top + ascent), elide(font, font_size, note, right - PAD_PX - x - (_button_rect(band.size).size.x if _wants_button() else 0.0)), HORIZONTAL_ALIGNMENT_LEFT,
 				-1, font_size, _colour(strip, "no_ground"))
 		return
 	var shown := shown_tiers()
@@ -502,7 +491,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 		values.append(float(_line_speed_kmh))
 	var top_kmh := axis_top_kmh(values)
 	var y_of := func(kmh: float) -> float: return plot_bottom - clampf(kmh / top_kmh, 0.0, 1.0) * (plot_bottom - plot_top)
-	var ink := _colour(strip, "rail")
+	var ink := _colour(strip, "ink")
 	var muted := _colour(strip, "no_ground")
 	var grid := _colour(strip, "grid")
 	strip.draw_line(Vector2(left, plot_bottom), Vector2(right, plot_bottom), grid, 1.0)
@@ -517,7 +506,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 	items.append([Fmt.number(top_kmh, 0) + " km/h", muted])
 	for entry: Dictionary in shown:
 		var tier := String(entry["tier"])
-		items.append([tier if bool(entry["converged"]) else tr("%s (provisional)") % tier, _faded(tier_colour(tier))])
+		items.append([tier if bool(entry["converged"]) else tr("%s (provisional)") % tier, _faded(tier_colour(strip, tier).lerp(ink, 0.35))])
 	if shown.is_empty():
 		items.append([tr("No speeds for this tier."), muted])
 	var x := left + PAD_PX
@@ -551,7 +540,7 @@ func _draw_row(strip: BandsStrip, band: Rect2) -> void:
 				continue
 			points.append(Vector2(strip.x_of(stations[i]), float(y_of.call(speeds[i] * KMH_PER_MS))))
 			kept.append(stations[i])
-		var colour := _faded(tier_colour(tier))
+		var colour := _faded(tier_colour(strip, tier))
 		var clipped := ProfilePanel.clip_polyline_x(points, left, right)
 		if clipped.size() >= 2:
 			strip.draw_polyline(clipped, colour, LINE_WIDTH_PX, true)
@@ -576,7 +565,7 @@ func _draw_hover(strip: BandsStrip, font: Font, font_size: int, shown: Array[Dic
 		if is_nan(v):
 			continue
 		var y := float(y_of.call(v * KMH_PER_MS))
-		strip.draw_circle(Vector2(x, y), MARK_RADIUS_PX, _faded(tier_colour(tier)))
+		strip.draw_circle(Vector2(x, y), MARK_RADIUS_PX, _faded(tier_colour(strip, tier)))
 		parts.append("%s %s" % [tier, Fmt.number(maxf(v, 0.0) * KMH_PER_MS, 1)])
 		if not is_nan(_pointer_y) and absf(y - _pointer_y) < nearest_gap:
 			nearest_gap = absf(y - _pointer_y)
@@ -594,7 +583,7 @@ func _draw_hover(strip: BandsStrip, font: Font, font_size: int, shown: Array[Dic
 	var at := clampf(x + PAD_PX, span.x, maxf(span.y - w - PAD_PX, span.x))
 	var ascent := font.get_ascent(font_size)
 	_plate(strip, Rect2(at - 2.0, baseline - ascent - 1.0, w + 4.0, font.get_height(font_size) + 2.0))
-	strip.draw_string(font, Vector2(at, baseline), shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour(strip, "rail"))
+	strip.draw_string(font, Vector2(at, baseline), shown_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _colour(strip, "ink"))
 
 
 func _status_text() -> String:
@@ -616,11 +605,14 @@ func _wants_button() -> bool:
 	return _status == Status.NOT_COMPUTED or _status == Status.COMPUTING or _status == Status.FAILED or (_status == Status.READY and _stale)
 
 
-## Where the compute button sits, in the row's own coordinates: right of the plot, in the readout column the strip leaves free, centred
-## vertically in the row, so a one-line row keeps it on its line.
+## Where the compute button sits, in the row's own coordinates: in the left column under the band's name, or, in a row of one line, at
+## the right end of the plot.
 func _button_rect(row_size: Vector2) -> Rect2:
 	var minimum := _compute_button.get_combined_minimum_size()
-	return Rect2(Vector2(row_size.x + TEXT_GAP_PX, maxf(0.0, (row_size.y - minimum.y) * 0.5)), minimum)
+	var under := _strip.line_height() + PAD_PX
+	if row_size.y >= under + minimum.y:
+		return Rect2(Vector2(ProfilePanel.COLUMN_X_PX, under), minimum)
+	return Rect2(Vector2(row_size.x - minimum.x, maxf(0.0, (row_size.y - minimum.y) * 0.5)), minimum)
 
 
 ## After each draw of the strip: the layer covers the row while it is shown, and the compute button shows while there are no speeds

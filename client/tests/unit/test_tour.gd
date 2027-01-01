@@ -345,7 +345,7 @@ func test_a_command_on_another_tab_points_at_the_tab() -> void:
 	ribbon.set_active_tab(Ribbon.TAB_MODEL)
 	var found: Dictionary = _tour.registry().find(["command:corridor.build"], get_window())
 	assert_object(found["control"]).is_same(ribbon.tab_button(Ribbon.TAB_CONSTRUCT))
-	assert_str(found["note"]).is_equal("Open the tab “Construct” first.")
+	assert_str(found["note"]).is_equal("Open the tab “Track and junctions” first.")
 	ribbon.set_active_tab(Ribbon.TAB_CONSTRUCT)
 	assert_object(_tour.registry().find(["command:corridor.build"], get_window())["control"]).is_same(ribbon.button(Ribbon.CMD_BUILD_CORRIDOR))
 

@@ -85,7 +85,7 @@ func import_file(path: String) -> Dictionary:
 func import_text(text: String) -> Dictionary:
 	var reply: IpcEnvelope = await requester.call("drawing.import_definition", {"text": text})
 	if reply == null or reply.type != "res":
-		return _refuse(Messages.of_error(reply.error) if reply != null else tr("No answer from the backend."))
+		return _refuse(Messages.of_error(reply.error) if reply != null else tr("No answer from the calculation service."))
 	var result: Dictionary = reply.result
 	var summary := tr("Imported %s: %s") % [kind_title(String(result.get("kind", ""))), String(result.get("name", ""))]
 	if _session != null:

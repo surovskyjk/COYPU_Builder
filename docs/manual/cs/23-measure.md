@@ -9,8 +9,8 @@ výsledky se do něj neukládají.
 
 ## Spuštění nástroje
 
-Stiskněte `M` nebo **Měření** (Measure) na kartě **Kontrola** (Review). Ve volném rohu 3D pohledu se otevře
-panel a stavový řádek napoví, kam kliknout. Dalším stisknutím **Měření** nebo dvojím stisknutím `Esc` nástroj
+Stiskněte `M` nebo **Změřit** (Measure) na kartě **Model** nebo **Kontrola** (Review). Ve volném rohu 3D pohledu se otevře
+panel a stavový řádek napoví, kam kliknout. Dalším stisknutím **Změřit** nebo dvojím stisknutím `Esc` nástroj
 opustíte. Klávesa `M` funguje všude tam, kde zkratky pro soubory (viz [Klávesnice](11-keyboard.md)).
 
 ## Čtyři režimy

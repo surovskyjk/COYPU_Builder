@@ -27,14 +27,13 @@ Otevřete ukázkovou trať, pohnete pohledem, spustíte vlak a svezete se v kabi
 3. **Přibližte se.** Otáčejte nad pohledem kolečkem myši. Jedním směrem se přiblížíte, druhým oddálíte.
 4. **Posuňte pohled.** Stiskněte kolečko myši, podržte je a táhněte. Pohled se posouvá do stran, nahoru a
    dolů.
-5. **Rozjeďte vlak.** Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Křivka vedle něj je rychlost
-   vlaku a oranžové značky jsou jeho zastávky.
-6. **Jízda v kabině.** Stiskněte **Kabina**. Trať vidíte jako strojvedoucí.
-7. **Vystupte z kabiny.** Stiskněte **Orbit**. To je pohled, se kterým jste začínali a který budete používat
+5. **Rozjeďte vlak.** Stiskněte tlačítko přehrávání pod pohledem, nebo mezerník. Pod ním je trať: modrá křivka
+   je rychlost vlaku a kroužky jsou jeho zastavení.
+6. **Jízda v kabině.** Stiskněte **Z kabiny**. Trať vidíte jako strojvedoucí.
+7. **Vystupte z kabiny.** Stiskněte **Volně**. To je pohled, se kterým jste začínali a který budete používat
    nejčastěji.
-8. **Vyberte vzhled.** Na kartě **Domů** otevřete nabídku vedle kamer a pod nadpisem **Vzhled** vyberte
-   **Prezentační**. Přidá oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě **Technický**, která
-   je jednoduchá a rychlá.
+8. **Vyberte vzhled.** Otevřete nabídku vedle kamer a pod nadpisem **Vzhled** vyberte **Prezentační**. Přidá
+   oblohu, slunce a skutečné povrchy. Pro práci se vraťte k volbě **Technický**, která je jednoduchá a rychlá.
 
 ![Lekce 1: karta kroku „Otočte pohled“ vedle prvku, kterého se týká](../img/41-look-around.png)
 
@@ -118,13 +117,13 @@ Umístíte lampu, pravidlem postavíte řadu stožárů, spustíte kontroly a po
 5. **Postavte stožáry.** Pravidlo čte meze, třeba největší rozpětí stožárů, z balíčku pravidel: stiskněte
    tlačítko s ukázkovým. **Celý návrh** vezme trasu od začátku do konce. Pak stiskněte **Umístit**.
 6. **Zkontrolujte trasu.** Aplikace porovnává trasu s balíčkem pravidel: poloměry, sklony, vzdálenosti. Po
-   každé změně to dělá sama. Tlačítkem **Spustit kontroly** to spustíte hned: stiskněte ho.
+   každé změně to dělá sama. Tlačítkem **Zkontrolovat** to spustíte hned: stiskněte ho.
 7. **Chtějte po ní příliš.** Teď po trase chtějte víc, než zvládne. V panelu **Inspektor** napište do pole
    **Traťová rychlost** hodnotu 60 a stiskněte Enter. Oblouky jsou na takovou rychlost příliš ostré a aplikace
    to sama zjistí.
-8. **Podívejte se, co se našlo.** Tlačítko vedle **Spustit kontroly** počítá vady: chyby červeně, varování
-   oranžově. Stiskněte ho a otevře se seznam.
-9. **Jděte na to místo.** Klikněte v seznamu na vadu: pod ním si přečtete, co je špatně a o kolik. **Přejít**
+8. **Podívejte se, co se našlo.** **Nálezy** počítá, co se našlo. Stiskněte tlačítko a otevře se seznam: chyby
+   jsou červené, varování oranžová.
+9. **Jděte na to místo.** Klikněte v seznamu na nález: pod ním si přečtete, co je špatně a o kolik. **Přejít**
    vás na to místo přenese.
 
 ![Lekce 4: karta kroku „Jděte na to místo“ vedle prvku, kterého se týká](../img/41-along-the-line.png)
@@ -150,7 +149,7 @@ Spočítáte jízdu tramvaje, podíváte se na ni a sestavíte malý jízdní ř
 7. **Doplňte spoje.** Stiskněte **Přidat spoje**. Aplikace nabídne spoj každých deset minut od 6:00 do 8:00.
    Stiskněte **Přidat** a tabulka se vyplní.
 8. **Přejděte k vozidlům.** První tabulka má v řádcích zastávky a ve sloupcích spoje. Druhá říká, které
-   vozidlo jede který spoj. Otevřete kartu **Vozový**.
+   vozidlo jede který spoj. Přepněte na **Vozový**.
 
 ![Lekce 5: karta kroku „Přejděte k vozidlům“ vedle prvku, kterého se týká](../img/41-trains-and-timetables.png)
 
@@ -173,8 +172,8 @@ Vytvoříte výkresy, přidáte přehlednou situaci, uložíte je do PDF a model
 5. **Předejte výkresy.** Stiskněte **Exportovat**. Umí zapsat PDF, DXF nebo SVG.
 6. **Uložte PDF.** Nechte zaškrtnuté **PDF**, zvolte, kam se má soubor uložit, a stiskněte **Exportovat**.
    Zapsané soubory pak uvidíte v okně.
-7. **Předejte model dál.** IFC je formát, ve kterém si stavební programy předávají modely. Stiskněte **IFC** a
-   vyberte **Exportovat IFC**.
+7. **Předejte model dál.** IFC je formát, ve kterém si stavební programy předávají modely. Na kartě **Model**
+   otevřete nabídku **IFC** a vyberte **Exportovat IFC**.
 8. **Zapište soubor IFC.** Zvolte, kam se má soubor uložit, a stiskněte **Exportovat**. Aplikace pak soubor
    zkontroluje a vypíše, co našla.
 
@@ -188,14 +187,15 @@ lekce vás s brýlemi postaví přímo na kolej.
 Připravíte brýle, naučíte se tlačítka ovladačů a vstoupíte na trať. (asi 4 min)
 
 1. **Připravte brýle.** Zapněte brýle a připojte je k počítači, u bezdrátových spusťte přenos obrazu. S
-   přípravou vám pomůže tlačítko vedle **VR**. Bez brýlí můžete tady skončit a vrátit se později.
+   přípravou vám pomůže **Připojit brýle** v nabídce **Nápověda**. Bez brýlí můžete tady skončit a vrátit se
+   později.
 2. **Jak se pohybovat.** Při chůzi zatlačte pravou páčku dopředu: oblouk ukáže, kam se postavíte. Pusťte ji a
    jste tam. Stejnou páčkou do strany se otáčíte.
 3. **Jak vybírat.** Namiřte na tlačítko a stiskněte spoušť pod ukazovákem, tak se tiskne všechno. Horní
    tlačítko levého ovladače, Y, otevírá a zavírá panel. Když se ztratíte, podržte ho vteřinu a vrátí vás zpět.
-4. **Vstupte.** Na kartě **Domů** stiskněte **VR**: aplikace se spustí znovu pro VR a předtím se zeptá na
-   neuložené změny. Pak si nasaďte brýle. Poprvé vyberte **Ukažte mi, jak na to**, a až budete chtít skončit,
-   **Opustit VR**.
+4. **Vstupte.** Na pravém konci pásu karet stiskněte **Vstoupit do VR**: aplikace se spustí znovu pro VR a
+   předtím se zeptá na neuložené změny. Pak si nasaďte brýle. Poprvé vyberte **Ukažte mi, jak na to**, a až
+   budete chtít skončit, **Opustit VR**.
 
 ![Lekce 7: karta kroku „Připravte brýle“ vedle prvku, kterého se týká](../img/41-virtual-reality.png)
 
