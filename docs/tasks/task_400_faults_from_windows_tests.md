@@ -25,6 +25,8 @@ Jakub ran the tests on Windows 11 on 2027-01-01 and reported faults that are on 
 - B: `backend/tests/network_guard.py`, `test_network_guard.py`
 - C: `client/project.godot`, `client/tests/unit/test_import_threads.gd` (new)
 - D: `client/tests/integration/test_systems_live.gd`
+- Taken over unchanged from pull request 19 (T-344, F596 to F598), because GitHub's run of this branch failed by the first of them: `client/tests/unit/test_layers_basemap.gd`,
+  `client/tests/integration/test_terrain_field.gd`, `backend/tests/test_items_assemblies.py`
 
 ## Contract
 
