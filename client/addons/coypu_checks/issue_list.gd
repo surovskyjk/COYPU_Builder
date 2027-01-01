@@ -20,7 +20,7 @@ signal close_requested()
 ## The user moved the divider: the details' width beside the rows and height under them, 0 for one not moved. The shell keeps it.
 signal details_resized(sizes: Vector2)
 
-const ICON_PX := 12
+const ICON_PX := 16
 const NOTE_MAX_CHARS := 500
 ## The longest source line a row shows (T-266): a longer one ends in an ellipsis, and the tooltip holds it whole.
 const SOURCE_LINE_CHARS := 72
@@ -39,7 +39,8 @@ const ANY := ""
 
 var _checks: ChecksSession
 var _header: Label
-var _state: Label
+var _state: StateNote
+var _again := Button.new()
 var _close: Button
 var _no_pack: VBoxContainer
 var _unserved: VBoxContainer
@@ -56,7 +57,7 @@ var _tree: Tree
 var _details_scroll: ScrollContainer
 var _details: Label
 var _details_px := Vector2.ZERO  # what the user dragged the divider to, 0 for the default
-var _empty: Label
+var _empty: StateNote
 var _actions: HBoxContainer
 var _go: Button
 var _accept: Button
@@ -318,7 +319,7 @@ func refresh() -> void:
 		var row := _tree.create_item(root)
 		var accepted := bool(item.get("accepted", false))
 		var severity := String(item.get("severity", ChecksSession.ERROR))
-		row.set_icon(0, severity_icon(severity))
+		row.set_icon(0, severity_icon(severity, self, accepted))
 		row.set_text(0, ChecksSession.sentence(item))
 		row.set_text(COLUMN_PLACE, place_text(item))
 		row.set_text_alignment(COLUMN_PLACE, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -329,7 +330,6 @@ func refresh() -> void:
 		if accepted:
 			for column in [0, COLUMN_PLACE]:
 				row.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
-			row.set_icon_modulate(0, Color(1.0, 1.0, 1.0, 0.45))
 		if String(item.get("id", "")) == selected:
 			row.select(0)
 	_fit_place_column()
@@ -474,27 +474,35 @@ static func _source_of(item: Dictionary) -> String:
 	return String(item.get("source", ""))
 
 
-## A round icon in the severity's colour.
-static func severity_icon(severity: String) -> Texture2D:
-	if _icons.has(severity):
-		return _icons[severity]
-	var image := Image.create(ICON_PX, ICON_PX, false, Image.FORMAT_RGBA8)
-	var colour := ChecksSession.severity_colour(severity)
-	var centre := Vector2(ICON_PX, ICON_PX) * 0.5
-	for y in ICON_PX:
-		for x in ICON_PX:
-			var inside := Vector2(x + 0.5, y + 0.5).distance_to(centre) <= ICON_PX * 0.5 - 0.5
-			image.set_pixel(x, y, colour if inside else Color(0.0, 0.0, 0.0, 0.0))
-	var texture := ImageTexture.create_from_image(image)
-	_icons[severity] = texture
-	return texture
+## The manual's sign of a severity in its colour on `on`: an octagon for an error, a triangle for a warning, which keeps its outline once it is
+## accepted. News has no sign of its own, so it is a disc.
+static func severity_icon(severity: String, on: Control = null, accepted := false) -> Texture2D:
+	if accepted:
+		return CoypuLook.painted_sign(&"accepted", CoypuLook.of(on, &"ink_soft"))
+	if severity != ChecksSession.INFO:
+		var state := &"warning" if severity == ChecksSession.WARNING else &"error"
+		return CoypuLook.painted_sign(state, CoypuLook.of(on, state))
+	var colour := CoypuLook.of(on, &"accent")
+	var key := colour.to_html()
+	if not _icons.has(key):
+		var image := Image.create(ICON_PX, ICON_PX, false, Image.FORMAT_RGBA8)
+		var centre := Vector2(ICON_PX, ICON_PX) * 0.5
+		for y in ICON_PX:
+			for x in ICON_PX:
+				var inside := Vector2(x + 0.5, y + 0.5).distance_to(centre) <= ICON_PX * 0.5 - 2.0
+				image.set_pixel(x, y, colour if inside else Color(0.0, 0.0, 0.0, 0.0))
+		_icons[key] = ImageTexture.create_from_image(image)
+	return _icons[key]
 
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_THEME_CHANGED or _checks == null or _tree == null or _tree.get_root() == null:
 		return
 	for row in _tree.get_root().get_children():
-		if bool(_checks.issue(String(row.get_metadata(0))).get("accepted", false)):
+		var item := _checks.issue(String(row.get_metadata(0)))
+		var accepted := bool(item.get("accepted", false))
+		row.set_icon(0, severity_icon(String(item.get("severity", ChecksSession.ERROR)), self, accepted))
+		if accepted:
 			for column in [0, COLUMN_PLACE]:
 				row.set_custom_color(column, ThemeText.colour(self, ThemeText.MUTED))
 
@@ -513,15 +521,18 @@ func _refresh_header() -> void:
 	# With no pack and no result the no-pack box says it all; the header does not repeat it.
 	_header.text = " · ".join(parts)
 	var state := ""
+	var kind := StateNote.EMPTY
 	if _checks.is_running():
+		kind = StateNote.WORKING
 		var progress := _checks.progress()
 		state = tr("Checking… %s of %s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Checking…")
 	elif _checks.last_error() == Backend.CANCELLED_CODE:
 		state = tr("The run was cancelled; the previous result stays.")
-	if _checks.has_result() and _checks.is_stale():
-		state = (state + " " if not state.is_empty() else "") + tr("stale")
-	_state.text = state
-	_state.visible = not state.is_empty()
+	if not _checks.is_running() and _checks.has_result() and _checks.is_stale():
+		kind = StateNote.OUTDATED
+		state = (state + " " if not state.is_empty() else "") + tr("The model has changed since the last check.")
+	_state.say(kind, state)
+	_again.visible = kind == StateNote.OUTDATED and _checks.has_active_pack()
 	var counts := _checks.open_counts()
 	_header.tooltip_text = "\n".join(PackedStringArray([_header.text, tr("Open issues: %s") % ChecksSession.counts_text(counts)])).strip_edges()
 
@@ -710,9 +721,13 @@ func _build() -> void:
 	_close.tooltip_text = tr("Close the issue list")
 	_close.pressed.connect(close_requested.emit)
 	top.add_child(_close)
-	_state = Label.new()
+	_state = StateNote.new()
 	_state.name = "State"
-	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_again.name = "Again"
+	_again.text = tr("Run checks")
+	_again.focus_mode = Control.FOCUS_NONE
+	_again.pressed.connect(func() -> void: _checks.run_checks())
+	_state.add_action(_again)
 	_state.visible = false
 	add_child(_state)
 
@@ -744,9 +759,8 @@ func _build() -> void:
 	_severity_filter = _filter_choice("SeverityFilter", "severity", tr("Show the issues of one severity"))
 	_object_filter = _filter_choice("ObjectFilter", "object", tr("Show the issues of one object"))
 
-	_empty = Label.new()
+	_empty = StateNote.new()
 	_empty.name = "Empty"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.custom_minimum_size.x = 200.0
 	_empty.visible = false
 	add_child(_empty)

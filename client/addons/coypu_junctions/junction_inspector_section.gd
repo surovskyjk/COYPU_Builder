@@ -44,6 +44,7 @@ func _init() -> void:
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.theme_type_variation = &"ErrorLabel"
+	_message.visible = false
 	add_child(_message)
 
 
@@ -147,9 +148,9 @@ func _commit(method: String, params: Dictionary) -> IpcEnvelope:
 	_sent += 1
 	var envelope: IpcEnvelope = await _send.call(method, params)
 	if envelope != null and envelope.type != "res":
-		_message.text = JunctionMessages.text_of(envelope.error)
+		ThemeText.say(_message, JunctionMessages.text_of(envelope.error))
 	elif envelope != null:
-		_message.text = ""
+		ThemeText.say(_message, "")
 	committed.emit(method, envelope)
 	return envelope
 
@@ -159,7 +160,7 @@ func _build() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	_leg_links.clear()
-	_message.text = ""
+	ThemeText.say(_message, "")
 	var placement: Dictionary = _junction.get("placement", {})
 	var family := String(_junction.get("family_name", ""))
 	var title := JunctionMessages.family_title(_junction)
@@ -167,7 +168,7 @@ func _build() -> void:
 	_heading.tooltip_text = family
 	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	var flagged := String(_junction.get("status", "")) == "flagged"
-	_status.text = status_sentence(_junction)
+	ThemeText.say(_status, status_sentence(_junction))
 	if flagged:
 		_status.theme_type_variation = &"WarningLabel"
 	else:

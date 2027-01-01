@@ -67,6 +67,16 @@ ICONS = {
     "vr_enter": "vr",
 }
 
+# The signs of a state (T-354) stand beside the tokens under the manual's own names, for every addon.
+SIGNS = ("accepted", "error", "ok", "outdated", "running", "warning")
+
+
+def copy_drawing(source: Path, target: Path) -> None:
+    """Copy one SVG, white: Godot does not know currentColor, and the theme colours a white icon."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    drawing = re.sub("currentColor", "#ffffff", source.read_text(encoding="utf-8"))
+    target.write_text(drawing.rstrip() + "\n", encoding="utf-8", newline="\n")
+
 
 def update(manual: Path) -> str:
     """Copy everything and return the version of the manual."""
@@ -81,11 +91,9 @@ def update(manual: Path) -> str:
         found = list(CLIENT.glob(f"*/assets/icons/{name}.svg"))
         if len(found) != 1:
             raise SystemExit(f"{name}.svg: expected one file, found {len(found)}")
-        # Godot does not know currentColor. The theme colours a white icon.
-        drawing = (manual / "icons" / f"{shared}.svg").read_text(encoding="utf-8")
-        found[0].write_text(
-            re.sub("currentColor", "#ffffff", drawing).rstrip() + "\n", encoding="utf-8", newline="\n"
-        )
+        copy_drawing(manual / "icons" / f"{shared}.svg", found[0])
+    for sign in SIGNS:
+        copy_drawing(manual / "icons" / "signs" / f"{sign}.svg", LOOK / "signs" / f"{sign}.svg")
     return str(version.get("version") or version.get("$version") or "unknown")
 
 

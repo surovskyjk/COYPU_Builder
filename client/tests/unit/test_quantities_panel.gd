@@ -318,12 +318,12 @@ func test_the_empty_states_say_what_to_do() -> void:
 	var editor := _editor()
 	var panel := editor.panel()
 	await editor.session().refresh()
-	assert_str(panel.table_empty_label().text).is_equal("Open a project to see its quantities")
+	assert_str(panel.table_empty_note().text).is_equal("Open a project to see its quantities")
 	assert_bool(panel.table().visible).is_false()
 	_replies["quantities.get"] = ChecksFakes.envelope("res", {"variant_id": VARIANT, "history_position": null, "stale": true, "keys": [],
 		"groups": [], "total": [], "count": 0})
 	await editor.session().refresh()
-	assert_str(panel.table_empty_label().text).is_equal("Compute quantities to see them")
+	assert_str(panel.table_empty_note().text).is_equal("Compute quantities to see them")
 	assert_bool(panel.select_button().disabled).is_true()
 	before_test()
 	_active = null
@@ -331,7 +331,7 @@ func test_the_empty_states_say_what_to_do() -> void:
 	await editor.session().refresh()
 	assert_bool(panel.table().visible).is_true()
 	assert_int(panel.table().columns).is_equal(QuantitiesPanel.PLAIN_COLUMNS)
-	assert_str(panel.estimate_empty_label().text).is_equal("Choose a price list to see costs")
+	assert_str(panel.estimate_empty_note().text).is_equal("Choose a price list to see costs")
 	assert_int(_sent.filter(func(entry: Dictionary) -> bool: return entry["method"] == "estimate.get").size()).is_equal(0)
 
 
@@ -348,7 +348,7 @@ func test_a_stale_result_shows_the_marker_on_the_group_and_the_panel() -> void:
 	await editor.session().refresh()
 	assert_bool(editor.group().is_marked_stale()).is_true()
 	assert_str(editor.group().compute_button().tooltip_text).ends_with("Quantities are out of date: compute again")
-	assert_bool(editor.panel().stale_label().visible).is_true()
+	assert_bool(editor.panel().stale_note().visible).is_true()
 
 
 # --- the bars -------------------------------------------------------------------------------------------------------

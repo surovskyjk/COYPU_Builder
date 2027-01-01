@@ -91,7 +91,7 @@ Tyto soubory nemění. Jeho vlastní projektový soubor má příponu `.coypub` 
 21. [Výhybky a křížení](21-junctions.md) — rodiny spojení a jejich import, umístění výhybek, kolejových spojek,
     křížení a křižovatkových výhybek, Inspektor, označená spojení, značky v půdorysu, kontrola topologie
 22. [Příčné řezy a zemní práce](22-sections-and-earthworks.md) — úseky řezů, parametry řezu a soubor řezu,
-    sestavení koridoru, zastaralý koridor, panel příčného řezu, řádek Kubatury
+    sestavení koridoru, neaktuální koridor, panel příčného řezu, řádek Kubatury
 23. [Měření](23-measure.md) — vzdálenosti, lomené čáry, plochy a staničení, odsazení a výška bodu na návrhu,
     přichytávání, zadaná délka a úhel, kopírování výsledků
 24. [Výkaz výměr a náklady](24-quantities-and-cost.md) — výpočet výměr, panel výměr s jeho seskupením a filtry,

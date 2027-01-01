@@ -28,6 +28,7 @@ func _init() -> void:
 	_rows.name = "Rows"
 	_message.name = "Message"
 	_message.theme_type_variation = &"ErrorLabel"
+	_message.visible = false
 	for label: Label in [_heading, _flags, _message]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_heading.visible = false  # T-350: the panel's header says it
@@ -58,7 +59,7 @@ func show_label(entry: Dictionary) -> void:
 	for child in _rows.get_children():
 		child.queue_free()
 	_controls.clear()
-	_message.text = ""
+	ThemeText.say(_message, "")
 	var label: Dictionary = _entry.get("label", {})
 	DataText.show(_heading, String(label.get("text", "")))
 	var sentences := PackedStringArray()
@@ -132,7 +133,7 @@ func _call(method: String, params: Dictionary) -> IpcEnvelope:
 	var envelope: IpcEnvelope = await _send.call(method, params)
 	if envelope != null and is_instance_valid(self):
 		var refused := envelope.type != "res"
-		_message.text = Messages.of_error(envelope.error) if refused else ""
+		ThemeText.say(_message, Messages.of_error(envelope.error) if refused else "")
 	return envelope
 
 

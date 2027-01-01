@@ -231,7 +231,7 @@ static var FALLBACK_COLOURS := {&"dimmed": CoypuLook.light(&"ink_soft"), &"warni
 ## A DXF colour swatch: a square of this many pixels, with a one-pixel border in the theme's outline colour (T-183 round 2).
 const SWATCH_PX := 12
 
-var _hint: Label
+var _hint: StateNote
 var _tree: Tree
 ## True while the panel moves the tree's selection itself (T-162), so the tree's item_selected is not taken for the user's choice.
 var _syncing_selection := false
@@ -297,11 +297,8 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override(&"separation", SEPARATION_PX)
 
-	_hint = Label.new()
+	_hint = StateNote.new(StateNote.EMPTY, tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab."))
 	_hint.name = "Hint"
-	_hint.theme_type_variation = &"HintLabel"
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.text = tr("Nothing to show yet. Open a COYPU run, or import terrain and imagery with Import… on the Project tab.")
 	add_child(_hint)
 
 	_tree = Tree.new()
@@ -541,7 +538,7 @@ func add_controls(controls: Control) -> void:
 	move_child(controls, _tree.get_index() + 1)
 
 
-func hint_label() -> Label:
+func hint_label() -> StateNote:
 	return _hint
 
 

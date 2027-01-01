@@ -190,7 +190,7 @@ func empty_text() -> String:
 func say(text: String) -> void:
 	_said.text = text
 	_said.tooltip_text = text
-	_said.theme_type_variation = &"WarningLabel"
+	_said.theme_type_variation = &"MutedLabel" if text.is_empty() else &"WarningLabel"  # no sign without words
 
 
 ## Shows a line, a direction and a day type in the line timetable.

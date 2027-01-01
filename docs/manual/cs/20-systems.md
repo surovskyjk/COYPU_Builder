@@ -196,10 +196,10 @@ s jeho pravidlem; u přejezdu, a když pravidlo něco nemohlo provést, stojí o
 - **upozornění**, když pravidlo nelze použít tak, jak je: například když v balíčku pravidel chybí mez, kterou
   pravidlo potřebuje (*Aktivnímu balíčku pravidel (Železnice) chybí mez „Klikatost“, kterou pravidlo čte. …*).
   Upozornění zmizí, jakmile pravidlo znovu proběhne bez potíží, například když aktivujete úplný balíček;
-- **Zastaralé** a co se od posledního spuštění pravidla změnilo: sousední kolej, nástupiště nebo stavební objekt.
-  Objekty zůstanou, kde jsou, dokud pravidlo neproběhne znovu. **Znovu spustit zastaralá pravidla** spustí všechna
-  taková pravidla projektu jedním krokem; totéž dělá tlačítko pro zastaralá pravidla na konci systémů na kartě **Model**. Je tam, jen
-  když je některé pravidlo zastaralé, a jeho popisek pravidla vypíše. Ručně posunutý objekt zůstane na svém místě;
+- **Neaktuální** a co se od posledního spuštění pravidla změnilo: sousední kolej, nástupiště nebo stavební objekt.
+  Objekty zůstanou, kde jsou, dokud pravidlo neproběhne znovu. **Znovu spustit neaktuální pravidla** spustí všechna
+  taková pravidla projektu jedním krokem; totéž dělá tlačítko pro neaktuální pravidla na konci systémů na kartě **Model**. Je tam, jen
+  když je některé pravidlo neaktuální, a jeho popisek pravidla vypíše. Ručně posunutý objekt zůstane na svém místě;
 - **vstupy** (úseky, strana a u přejezdu komunikace) a **parametry** pravidla. Změňte hodnotu a stiskněte
   `Enter`: objekty se jedním krokem rozmístí znovu. Odmítne-li pravidlo hodnotu, pole ukáže zase tu původní a
   vedle ní důvod;

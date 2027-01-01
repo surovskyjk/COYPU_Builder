@@ -113,6 +113,7 @@ const REGION_BOTTOM := &"bottom"
 const REGION_ISSUES := &"issues"
 const REGION_CORNER := &"map"  # the map's card (T-328)
 const REGION_CORNER_ORDER := 7
+const REGION_SAVE := &"save"  # the notice of a failed save (T-354), a stop of F6 while it shows
 const REGION_START := &"start"  # the start card (T-306): no control to focus, so no stop of F6, while it is hidden
 ## The 3D view as a page of [method show_view_page] (T-221 A).
 const WORLD_PAGE := &"world"
@@ -238,6 +239,7 @@ var _setting_out_dialog: SettingOutExportDialog
 var _ifc_import: IfcAlignmentImport
 var _settings_dialog: SettingsDialog
 var _diagnostics_legend: DiagnosticsLegend  # the Diagnostics card over the 3D view's lower-left corner (T-144 C)
+var _save_notice: SaveNotice
 var _start_page: StartPage  # the card shown while no project is open (T-306)
 var _legend_on := false  # whether the Diagnostics state wants the legend; a page in the view's place hides it (T-221 A)
 var _view_pages := {}  # page id -> Control: the pages that take the 3D view's place (T-221 A)
@@ -456,6 +458,7 @@ func _build_focus_model() -> void:
 	_focus.register(REGION_BOTTOM, _bottom_tabs, 3)
 	_focus.register(REGION_ISSUES, _issues_panel, 4)
 	_focus.register(REGION_START, _start_page, 5)
+	_focus.register(REGION_SAVE, _save_notice, 6)
 	_start_page.visibility_changed.connect(_on_start_page_shown)
 	_focus.region_changed.connect(_on_region_changed)
 
@@ -911,6 +914,10 @@ func _build_start_page() -> void:
 	_ribbon.help_menu().add_source(func(menu: HelpMenu) -> void:
 		menu.entry(tr("Find a command… (Ctrl+K)"), tr("Find a command, an object, a stop or a chainage (Ctrl+K)"),
 			func() -> void: open_command_field.call_deferred()), true)
+	_save_notice = SaveNotice.new()
+	add_child(_save_notice)
+	_save_notice.setup(_project_files, func() -> Rect2:
+		return Rect2(view_rect().position + free_view_rect().position, free_view_rect().size) if _world_shown() else view_rect())
 	_start_page = StartPage.new()
 	add_child(_start_page)
 	_start_page.setup(_project_files, _settings, help, func() -> Rect2:
@@ -921,6 +928,10 @@ func _build_start_page() -> void:
 func _on_start_page_shown() -> void:
 	if _start_page.visible and (_focus.current() == REGION_VIEW or _focus.current().is_empty()):
 		_focus.focus(REGION_START)
+
+
+func save_notice() -> SaveNotice:
+	return _save_notice
 
 
 func start_page() -> StartPage:
@@ -2204,6 +2215,7 @@ func _relayout() -> void:
 		return
 	if _start_page != null:
 		_start_page.place.call_deferred()
+		_save_notice.place.call_deferred()
 	var width := size.x
 	var height := size.y
 	if not _chrome_visible:

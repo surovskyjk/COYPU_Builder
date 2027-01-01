@@ -910,7 +910,9 @@ func _add_source_details(id: String) -> void:
 		_add_row(&"details_loading", "", _value_label(tr("Loading…")))
 		return
 	if _detail_failed:
-		_add_row(&"details_error", "", _value_label(tr("Details could not be loaded.")))
+		var failed := _value_label(tr("Details could not be loaded."))
+		failed.theme_type_variation = &"ErrorLabel"
+		_add_row(&"details_error", "", failed)
 		return
 	if _detail.is_empty() or _detail_key != _subject_key(SUBJECT_SOURCE, id):
 		return

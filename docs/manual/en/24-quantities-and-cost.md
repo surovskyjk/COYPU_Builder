@@ -117,7 +117,8 @@ covers another. The panel's top part has the bars, its lower part three tabs.
   up, chips of different kinds narrow each other. The track list keeps one track's quantities.
 - **Station ranges.** While **Station range** is one of the keys, a bar of breakpoints shows above the tabs (see
   below).
-- **Out of date.** A line under the bars repeats the group's dot.
+- **Out of date.** A note with a dashed edge under the bars repeats the group's dot, and the numbers are grey.
+  **Compute again** in it computes them.
 - **The rules.** The next line names the measuring rules the volumes shown follow.
 
 ### The Quantities tab

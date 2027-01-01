@@ -39,14 +39,13 @@ var _filters := {"result": ANY, "pack": ANY}
 var _sort_column := -1
 var _descending := false
 var _totals := Label.new()
-var _stale_row := HBoxContainer.new()
-var _stale := Label.new()
+var _stale := StateNote.new()
 var _run := Button.new()
 var _filter_row := HBoxContainer.new()
 var _result_filter := OptionButton.new()
 var _pack_filter := OptionButton.new()
 var _tree := Tree.new()
-var _empty := Label.new()
+var _empty := StateNote.new()
 var _detail := Label.new()
 var _export := Button.new()
 var _dialog := CheckReportExportDialog.new()
@@ -111,7 +110,7 @@ func totals_text() -> String:
 
 ## What the view says of an old result, or "" while the result is the design's.
 func stale_text() -> String:
-	return _stale.text if _stale_row.visible else ""
+	return _stale.text if _stale.visible else ""
 
 
 func run_button() -> Button:
@@ -359,11 +358,11 @@ static func detail_of(row: Dictionary, pack: String) -> String:
 	return "\n".join(lines)
 
 
-## The icon of a row's result, told apart by its shape as well as its colour: a tick, the severity's disc, or a dash.
+## The icon of a row's result, told apart by its shape as well as its colour: a tick, the severity's sign, or a dash.
 static func result_icon(row: Dictionary, on: Control = null) -> Texture2D:
 	var result := String(row.get("result", ""))
 	if result == ISSUE:
-		return IssueList.severity_icon(String(row.get("severity", ChecksSession.ERROR)))
+		return IssueList.severity_icon(String(row.get("severity", ChecksSession.ERROR)), on)
 	var colour := CoypuLook.of(on, &"ok" if result == PASSED else &"ink_soft")
 	var key := result + colour.to_html()
 	if _icons.has(key):
@@ -544,7 +543,7 @@ func _has_run() -> bool:
 
 func _empty_sentence() -> String:
 	if not _has_run():
-		return tr("The checks have not run yet.")
+		return ""  # said at the top, beside the way to run them
 	return tr("No rule matches the filters.") if not (_report.get("rows", []) as Array).is_empty() else tr("No rule pack is active")
 
 
@@ -599,13 +598,15 @@ func _refresh_state() -> void:
 		tr("Not checked: %s") % Fmt.count(int(_report.get("not_checked", 0)))]))
 	_totals.visible = _has_run()
 	var old := not _has_run() or bool(_report.get("stale", true)) or _checks.is_stale()
-	_stale_row.visible = old or _checks.is_running()
 	if _checks.is_running():
 		var progress := _checks.progress()
-		_stale.text = tr("Checking… %s of %s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Checking…")
+		_stale.say(StateNote.WORKING, tr("Checking… %s of %s") % [Fmt.count(progress.x), Fmt.count(progress.y)] if progress.y >= 0 else tr("Checking…"))
+	elif not _has_run():
+		_stale.say(StateNote.EMPTY, tr("The checks have not run yet."))
 	else:
-		_stale.text = tr("Older than the design") if _has_run() else tr("No results yet")
-	_run.disabled = _checks.is_running()
+		_stale.say(StateNote.OUTDATED, tr("The model has changed since the last check.") if old else "")
+	_run.visible = not _checks.is_running()
+	StateNote.fade(_tree, old and _has_run())
 	_export.disabled = not _has_run()
 
 
@@ -658,18 +659,13 @@ func _build() -> void:
 	_totals.name = "Totals"
 	_totals.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_totals)
-	_stale_row.name = "Stale"
-	add_child(_stale_row)
-	_stale.name = "StaleText"
-	_stale.theme_type_variation = ThemeText.WARNING
-	_stale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stale.clip_text = true
-	_stale_row.add_child(_stale)
+	_stale.name = "Stale"
+	add_child(_stale)
 	_run.name = "Run"
 	_run.text = tr("Run checks")
 	_run.focus_mode = Control.FOCUS_NONE
 	_run.pressed.connect(func() -> void: _checks.run_checks())
-	_stale_row.add_child(_run)
+	_stale.add_action(_run)
 
 	_filter_row.name = "Filters"
 	add_child(_filter_row)
@@ -688,7 +684,6 @@ func _build() -> void:
 		_filter_row.add_child(choice)
 
 	_empty.name = "Empty"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.custom_minimum_size.x = 200.0
 	add_child(_empty)
 

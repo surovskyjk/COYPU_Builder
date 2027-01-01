@@ -27,9 +27,9 @@ const CHANGE_TEXT := {
 
 var _session: QuantitiesSession
 var _caption := Label.new()
-var _stale := Label.new()
+var _stale := StateNote.new(StateNote.OUTDATED)
 var _tree := Tree.new()
-var _empty := Label.new()
+var _empty := StateNote.new()
 
 
 func _init() -> void:
@@ -49,7 +49,7 @@ func tree() -> Tree:
 	return _tree
 
 
-func empty_label() -> Label:
+func empty_note() -> StateNote:
 	return _empty
 
 
@@ -78,10 +78,10 @@ func refresh() -> void:
 	_tree.clear()
 	var found := _session.comparison()
 	var empty := _empty_text()
-	_empty.text = empty
-	_empty.visible = not empty.is_empty()
+	_empty.say(_empty_kind(), empty)
 	_tree.visible = empty.is_empty()
 	_stale.visible = empty.is_empty() and bool(found.get("stale", false))
+	StateNote.fade(_tree, _stale.visible)
 	var a_name := _variant_name(String(found.get("variant_a", _session.variant_id())))
 	var b_name := _variant_name(String(found.get("variant_b", _session.compare_with())))
 	_caption.text = tr("A: %s · B: %s") % [a_name, b_name] if not _session.compare_with().is_empty() else ""
@@ -156,6 +156,12 @@ func _empty_text() -> String:
 	if _session.comparison().is_empty():
 		return tr("Reading the comparison…")
 	return ""
+
+
+func _empty_kind() -> StringName:
+	if _session.compare_with().is_empty() or not _session.has_result():
+		return StateNote.EMPTY
+	return StateNote.WORKING if _session.compare_error().is_empty() else StateNote.FAILED
 
 
 func _code_rows(parent: TreeItem, labels: PackedStringArray, sums: Variant, pairs: Variant) -> void:
@@ -286,8 +292,6 @@ func _build() -> void:
 	add_child(_caption)
 	_stale.name = "Stale"
 	_stale.text = tr("A side is out of date: compute that variant again")
-	_stale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stale.theme_type_variation = &"WarningLabel"
 	_stale.visible = false
 	add_child(_stale)
 	_tree.name = "CompareTable"
@@ -298,7 +302,5 @@ func _build() -> void:
 	_tree.columns = PLAIN_COLUMNS
 	add_child(_tree)
 	_empty.name = "Empty"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.theme_type_variation = &"MutedLabel"
-	_empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_empty.size_flags_vertical = Control.SIZE_EXPAND
 	add_child(_empty)

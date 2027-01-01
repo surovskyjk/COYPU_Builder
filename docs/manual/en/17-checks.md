@@ -46,10 +46,10 @@ it.
 
 The list opens under the Inspector, which gives it the lower part of its column, in both styles.
 
-- The header names the pack, the first eight characters of its hash and the revision checked, then **stale**
-  while the result is older than the project.
-- Each row shows the severity, what is wrong (for example *The radius at PI 4 is below the minimum*) and the
-  station where it starts.
+- The header names the pack, the first eight characters of its hash and the revision checked. While the result is
+  older than the project, a note with a dashed edge says so, and **Run checks** in it checks again.
+- Each row shows the severity (a triangle for a warning, an octagon for an error), what is wrong (for example *The
+  radius at PI 4 is below the minimum*) and the station where it starts.
 - Select a row to read its details below the rows: the design or the object, the stations in km, the value
   against the limit with units, the rule with its source, and your note. Drag the divider to give the details
   more room; its place is kept for the next session. In a wide panel the details stand beside the rows.
@@ -76,15 +76,16 @@ what passed and what could not be checked.
 
 - The totals on top count the rules that **passed**, those **with issues** and those **not checked**.
 - Each line is one rule: its limit, the worst value found and the number of issues. A check with several rules,
-  for example one per speed, is a heading over them. A tick is a pass, a coloured disc an issue and a dash a rule
-  that was not checked.
+  for example one per speed, is a heading over them. A tick is a pass, a triangle a warning, an octagon an error
+  and a dash a rule that was not checked.
 - The two dropdowns show one result or one rule pack. A click on a column's title sorts by it; the second click
   turns the order round, and the third gives the first order back.
 - A click on a rule (or **Enter**) goes to the place of its worst value. The text below gives the result, the
   place, the parameter of the pack and its source, and says **typical value** when no rule gives the limit. For a
   rule that was not checked it says why: the pack has no such limit, the corridor is not built, no alignment has
   that speed or category, or the project has nothing to check.
-- **Older than the design** means the design changed after the checks ran. **Run checks** beside it runs them.
+- **The model has changed since the last check** stands above the list after an edit, and the values are grey until
+  **Run checks** beside it runs them again.
 - **Export report…** writes the report in the language of the window: an Excel workbook with a summary and a
   sheet for each group of checks, or a PDF on A4 pages. Both name the project, the packs with their hashes and
   the date the rules are read at, and take the owner and the names of the people from the title block of the

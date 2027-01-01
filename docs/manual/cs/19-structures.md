@@ -81,7 +81,7 @@ nepocházejí z žádné normy: než se na rozvržení spolehnete, importujte vl
   Kříží kolej ve svém počátečním staničení, jako propustek, se stejnými kontrolami, a jeho dno leží pod temenem
   kolejnice o součet hloubky pláně, tloušťky desky a světlé výšky.
 
-Po umístění jsou kubatury koridoru zastaralé, dokud se koridor znovu nesestaví. Při novém sestavení se přepočítá
+Po umístění jsou kubatury koridoru neaktuální, dokud se koridor znovu nesestaví. Při novém sestavení se přepočítá
 jen úsek objektu.
 
 ## V podélném profilu a v pásech

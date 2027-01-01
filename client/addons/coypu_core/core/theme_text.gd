@@ -20,3 +20,10 @@ static var ON_DARK_WARNING := CoypuLook.dark(&"warning")
 ## The colour of text of `kind` in the theme `control` has now, or that theme's plain text where it names none.
 static func colour(control: Control, kind: StringName) -> Color:
 	return control.get_theme_color(&"font_color", kind if control.has_theme_color(&"font_color", kind) else &"Label")
+
+
+## Writes `text` on a label that says an error, a warning or a success, and hides it without one, because the sign these labels carry
+## never stands without words (T-354).
+static func say(label: Label, text: String) -> void:
+	label.text = text
+	label.visible = not text.is_empty()

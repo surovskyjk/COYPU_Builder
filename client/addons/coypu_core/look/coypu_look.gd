@@ -10,12 +10,20 @@ const PALETTES: Array[StringName] = [&"calm", &"colourful", &"mono"]
 const _REGULAR := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Regular.ttf")
 const _ITALIC := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-Italic.ttf")
 const _STRONG := preload("res://addons/coypu_core/look/fonts/IBMPlexSans-SemiBold.ttf")
+const _SIGNS := {
+	&"accepted": preload("res://addons/coypu_core/look/signs/accepted.svg"),
+	&"error": preload("res://addons/coypu_core/look/signs/error.svg"), &"ok": preload("res://addons/coypu_core/look/signs/ok.svg"),
+	&"outdated": preload("res://addons/coypu_core/look/signs/outdated.svg"),
+	&"running": preload("res://addons/coypu_core/look/signs/running.svg"),
+	&"warning": preload("res://addons/coypu_core/look/signs/warning.svg"),
+}
 
 ## The light theme with the blue accent: what a panel falls back to before it has a theme.
 static var _light := CoypuTokens.colours()
 ## Cards and labels over the 3D view stay dark in every theme, as the panel in VR does.
 static var _dark := CoypuTokens.colours(&"dark")
 static var _fonts := {}
+static var _painted := {}
 
 
 ## The font of the interface: regular for text, `strong` for titles and values. A sign the font has not is taken from the engine's.
@@ -36,6 +44,25 @@ static func italic() -> Font:
 		made.fallbacks = [ThemeDB.fallback_font]
 		_fonts[&"italic"] = made
 	return _fonts[&"italic"]
+
+
+## The manual's sign of a state, white for the colour it is drawn in, or null for a state without one (T-354).
+static func sign_of(state: StringName) -> Texture2D:
+	return _SIGNS.get(state)
+
+
+## The sign in `colour`, for the icon of a row in a list, which takes no colour of its theme.
+static func painted_sign(state: StringName, colour: Color) -> Texture2D:
+	var key := String(state) + colour.to_html()
+	if not _painted.has(key):
+		var image := sign_of(state).get_image()
+		image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		for y in image.get_height():
+			for x in image.get_width():
+				image.set_pixel(x, y, Color(colour, image.get_pixel(x, y).a))
+		_painted[key] = ImageTexture.create_from_image(image)
+	return _painted[key]
 
 
 static func light(name: StringName, alpha := 1.0) -> Color:

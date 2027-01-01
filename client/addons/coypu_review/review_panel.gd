@@ -48,7 +48,7 @@ var _label_filter := OptionButton.new()
 var _search := LineEdit.new()
 var _tree := Tree.new()
 var _delete := Button.new()
-var _empty := Label.new()
+var _empty := StateNote.new()
 var _scroll := ScrollContainer.new()
 var _editor := VBoxContainer.new()
 var _title := LineEdit.new()
@@ -645,8 +645,6 @@ func _build() -> void:
 	_tree.multi_selected.connect(_on_row_selected)
 	add_child(_tree)
 	_empty.name = "Empty"
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.theme_type_variation = &"MutedLabel"
 	add_child(_empty)
 	var actions := HBoxContainer.new()
 	actions.name = "Actions"

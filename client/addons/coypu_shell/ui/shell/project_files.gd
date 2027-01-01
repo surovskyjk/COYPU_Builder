@@ -23,6 +23,8 @@ extends RefCounted
 signal busy_changed(busy: bool)
 ## Emitted when a save ends, with whether it saved. A close request that arrives during a save waits for this.
 signal save_settled(saved: bool)
+## [method save_failure] changed.
+signal save_failure_changed()
 
 const DEFAULT_TIMEOUT_SEC := 30.0
 ## `project.new`, `project.save` and `project.open` are barriers and can queue behind an import of up to 600 s (decision 3).
@@ -107,6 +109,9 @@ var _follow_pending := false  # a joined switch that waited for the command in f
 var _prompting := false
 var _picking := false
 var _saving := false
+var _save_failure := ""
+## The user is leaving the project, so a save that fails now says so in a window.
+var _leaving := false
 var _prompt: UnsavedChangesDialog
 var _failure: AcceptDialog
 var _replaced: ReplacedFileDialog
@@ -283,7 +288,18 @@ func replaced_dialog() -> ReplacedFileDialog:
 	return _replaced
 
 
-## The message dialog of a failed save, open or run (decision 3), for the tests.
+## Why the last save failed, in a sentence, or "" since the project was saved (T-354).
+func save_failure() -> String:
+	return _save_failure
+
+
+func _set_save_failure(sentence: String) -> void:
+	if sentence != _save_failure:
+		_save_failure = sentence
+		save_failure_changed.emit()
+
+
+## The message dialog of a failed open or run, and of a failed save while leaving the project (decision 3), for the tests.
 func failure_dialog() -> AcceptDialog:
 	return _failure
 
@@ -336,6 +352,11 @@ func dismiss_prompt() -> void:
 func show_replaced_preview(saving: bool) -> void:
 	var file := _project_name() + SAVE_EXTENSION
 	_show_fitted(_replaced, _replaced.pose_save(file) if saving else _replaced.pose_notice(file, true))
+
+
+## Shows the notice of a failed save without a save (a capture pose); "" takes it away.
+func show_save_failure_preview(sentence: String) -> void:
+	_set_save_failure(sentence)
 
 
 func close_recent_menu() -> void:
@@ -560,6 +581,8 @@ func confirm_close() -> bool:
 	if _saving:
 		EventBus.status_message.emit(tr("Closing when the save finishes"))
 		var saved: bool = await save_settled
+		if not saved and not _save_failure.is_empty():
+			show_failure(_save_failure)
 		return saved
 	if _busy:
 		return true
@@ -924,7 +947,10 @@ func _confirm_discard() -> bool:
 	if choice == UnsavedChangesDialog.CHOICE_DISCARD:
 		return true
 	if choice == UnsavedChangesDialog.CHOICE_SAVE:
-		return await _save_current()
+		_leaving = true
+		var saved := await _save_current()
+		_leaving = false
+		return saved
 	return false
 
 
@@ -1063,10 +1089,13 @@ func _save_to(path: String, overwrite: String = "") -> bool:
 	if envelope.type != "res" and String(envelope.error.get("code", "")) == FILE_REPLACED:
 		return await _save_over_replaced(path, envelope.error.get("args", {}))
 	if envelope.type != "res":
-		await _after_failure(envelope, true, true)
+		await _after_failure(envelope, true, _leaving)
+		if not _reloading:
+			_set_save_failure(_message(envelope))
 		save_settled.emit(false)
 		return false
 	_noticed = ""
+	_set_save_failure("")
 	Session.set_project_state(envelope.result)
 	_remember(String(envelope.result.get("path", path)))
 	EventBus.status_message.emit(tr("Saved %s") % _project_name())

@@ -14,7 +14,8 @@ const SIGN_ICONS := {ChecksSession.ERROR: "finding_error", ChecksSession.WARNING
 
 var _checks: ChecksSession
 var _rows := VBoxContainer.new()
-var _note := Label.new()
+var _note := StateNote.new()
+var _again := Button.new()
 var _all := LinkButton.new()
 var _queued := false
 
@@ -33,8 +34,10 @@ func _init() -> void:
 	_rows.add_theme_constant_override(&"separation", 10)
 	add_child(_rows)
 	_note.name = "Note"
-	_note.theme_type_variation = &"MutedLabel"
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_again.name = "Again"
+	_again.text = tr("Run checks")
+	_again.pressed.connect(func() -> void: _checks.run_checks())
+	_note.add_action(_again)
 	add_child(_note)
 	_all.name = "All"
 	_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -128,8 +131,10 @@ func _fill() -> void:
 	for item: Dictionary in items.slice(0, MAX_SHOWN):
 		_rows.add_child(_row(item, names))
 	_rows.visible = not items.is_empty()
-	_note.text = _state_text(items.size())
-	_note.visible = not _note.text.is_empty()
+	var old := _checks.has_result() and _checks.is_stale()
+	var kind := StateNote.WORKING if _checks.is_running() else StateNote.OUTDATED if old else StateNote.EMPTY
+	_note.say(kind, _state_text(items.size()))
+	_again.visible = kind == StateNote.OUTDATED and _checks.has_active_pack()
 	_all.text = tr("All issues (%s)") % Fmt.count(items.size()) if not items.is_empty() else tr("Open the list of issues")
 	if focused >= 0 and focused < _rows.get_child_count():
 		links()[focused].grab_focus()

@@ -176,6 +176,8 @@ Pravidla pro název a umístění souboru:
 - Složka musí existovat a musí ležet **mimo** složku se zdrojovým kódem `<checkout>`.
 - Ukládání je odolné proti přerušení: Builder zapíše vedle cílového souboru dočasný soubor a cílový soubor
   nahradí, až když je dočasný soubor kompletní.
+- Když se uložení nepodaří, například na plný disk, stojí nad prací zpráva s důvodem, dokud projekt neuložíte.
+  Vaše změny zůstávají otevřené; **Uložit znovu** to zkusí ještě jednou a **Uložit jako…** uloží jinam.
 
 Co obsahuje soubor `.coypub`:
 

@@ -48,6 +48,7 @@ func _init() -> void:
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.theme_type_variation = &"ErrorLabel"
+	_message.visible = false
 	add_child(_message)
 
 
@@ -115,7 +116,7 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			if parts[1] == "spacing":
 				var parsed: Variant = ArrayTool.parse_spacing(String(value))
 				if parsed == null:
-					_message.text = tr("Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60.")
+					ThemeText.say(_message, tr("Type a spacing in metres, such as 60, or a table, such as 0: 45; 2000: 60."))
 					return null
 				spec["spacing"] = parsed
 			elif parts[1] in ["side", "seed"]:
@@ -128,9 +129,9 @@ func commit(key: String, value: Variant) -> IpcEnvelope:
 			return null
 	var envelope: IpcEnvelope = await _send.call(method, params)
 	if envelope != null and envelope.type != "res":
-		_message.text = Messages.of_error(envelope.error)
+		ThemeText.say(_message, Messages.of_error(envelope.error))
 	elif envelope != null:
-		_message.text = ""
+		ThemeText.say(_message, "")
 	committed.emit(method, envelope)
 	return envelope
 
@@ -158,7 +159,7 @@ func _build() -> void:
 	_fields.clear()
 	_choices.clear()
 	_captions.clear()
-	_message.text = ""
+	ThemeText.say(_message, "")
 	var title := ItemTitle.of_object(_object, _entry)
 	_heading.text = title if not title.is_empty() else tr("Placed object")
 	_heading.tooltip_text = String(_entry.get("name", ""))
@@ -278,9 +279,9 @@ func give_material(part: String, sha: String) -> IpcEnvelope:
 	var envelope: IpcEnvelope = await _send.call("object.set_material", params)
 	var done := envelope != null and envelope.type == "res"
 	if done:
-		_message.text = ""
+		ThemeText.say(_message, "")
 	else:
-		_message.text = Messages.of_error(envelope.error if envelope != null else {})
+		ThemeText.say(_message, Messages.of_error(envelope.error if envelope != null else {}))
 	committed.emit("object.set_material", envelope)
 	return envelope
 

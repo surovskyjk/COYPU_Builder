@@ -62,6 +62,8 @@ func _labels() -> void:
 		set_color(&"font_color", kind[0], kind[1])
 		if kind[2] > 0:
 			set_font_size(&"font_size", kind[0], kind[2])
+	for kind: Array in [[&"ErrorLabel", &"error", _c.error], [&"WarningLabel", &"warning", _c.warning], [&"SuccessLabel", &"ok", _c.ok]]:
+		set_stylebox(&"normal", kind[0], SignBox.new(kind[1], kind[2], default_font.get_height(default_font_size)))
 	for name: StringName in [&"PanelTitle", &"AppName"]:
 		set_font(&"font", name, CoypuLook.font(true))
 	for name: StringName in [&"ValueLabel", &"ValueNumber"]:
@@ -323,6 +325,8 @@ func _lists() -> void:
 	set_stylebox(&"hovered", &"Tree", hovered)
 	set_color(&"font_color", &"Tree", _c.ink)
 	set_color(&"font_selected_color", &"Tree", _c.ink)
+	set_type_variation(&"OutdatedTree", &"Tree")
+	set_color(&"font_color", &"OutdatedTree", _c.ink_soft)
 	set_color(&"font_hovered_color", &"Tree", _c.ink)
 	set_color(&"font_hovered_selected_color", &"Tree", _c.ink)
 	set_color(&"title_button_color", &"Tree", _c.ink)

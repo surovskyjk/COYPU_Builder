@@ -171,6 +171,8 @@ Rules for the file name and place:
 - The folder must exist and must lie **outside** the source folder `<checkout>`.
 - Saving is safe against interruption: Builder writes a temporary file beside the target and replaces the
   target only when the temporary file is complete.
+- When a save fails, for example on a full disk, a message with the reason stands above the work until the project
+  is saved. Your changes stay open; **Save again** tries once more and **Save As…** saves to another place.
 
 What a `.coypub` file contains:
 

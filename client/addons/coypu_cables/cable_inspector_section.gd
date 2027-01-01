@@ -48,7 +48,7 @@ func show_subject(id: String, listed: Dictionary) -> bool:
 	_id = id
 	_route = {}
 	_cable = {}
-	_error.text = ""
+	ThemeText.say(_error, "")
 	for route: Dictionary in listed.get("routes", []):
 		if String(route["id"]) == id:
 			_route = route
@@ -164,6 +164,7 @@ func _field(key: String, text: String, control: Control, hint := "") -> void:
 func _actions(delete_tip: String) -> void:
 	add_child(_error)
 	_error.theme_type_variation = &"ErrorLabel"
+	_error.visible = false
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	var apply := Button.new()
@@ -213,13 +214,13 @@ func change() -> Array:
 func apply_changes() -> IpcEnvelope:
 	var sent := change()
 	if sent.is_empty():
-		_error.text = tr("A number is missing or out of range.")
+		ThemeText.say(_error, tr("A number is missing or out of range."))
 		return null
 	var envelope: IpcEnvelope = await requester.call(String(sent[0]), sent[1] as Dictionary)
 	if not is_instance_valid(self):
 		return envelope
 	if envelope == null or envelope.type != "res":
-		_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The change could not be made.")
+		ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The change could not be made."))
 	else:
-		_error.text = ""
+		ThemeText.say(_error, "")
 	return envelope

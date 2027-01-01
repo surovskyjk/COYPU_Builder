@@ -6572,7 +6572,7 @@ msgstr "Smazat pravidlo"
 
 #. Run the outdated rules again
 msgid "step.generator.rerun_outdated"
-msgstr "Znovu spustit zastaralá pravidla"
+msgstr "Znovu spustit neaktuální pravidla"
 
 #. Change a generator
 msgid "step.generator.set"

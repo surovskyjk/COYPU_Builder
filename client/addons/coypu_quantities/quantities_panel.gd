@@ -58,15 +58,16 @@ var _keys: Array[OptionButton] = []
 var _chips := HFlowContainer.new()
 var _chip_buttons := {}  # "key=value" -> Button
 var _track := OptionButton.new()
-var _stale := Label.new()
+var _stale := StateNote.new(StateNote.OUTDATED)
+var _compute_again := Button.new()
 var _rules := Label.new()
 var _tabs := TabContainer.new()
 var _table := Tree.new()
-var _table_empty := Label.new()
+var _table_empty := StateNote.new()
 var _footer := Label.new()
 var _select := Button.new()
 var _estimate := Tree.new()
-var _estimate_empty := Label.new()
+var _estimate_empty := StateNote.new()
 var _highlighted: Array[Dictionary] = []
 var _rebuilds := 0
 var _filling := false
@@ -93,6 +94,11 @@ func setup(session: QuantitiesSession) -> void:
 	session.estimate_changed.connect(refresh)
 	session.pricelists_changed.connect(refresh)
 	session.stale_changed.connect(func(_variant: String, _stale_now: bool) -> void: _refresh_stale())
+	session.compute_changed.connect(func() -> void:
+		_refresh_stale()
+		if not session.has_result():
+			_fill_table()
+			_fill_estimate())
 	session.compare_changed.connect(_fill_compare_choice)
 	session.compare_changed.connect(_refresh_rules)
 	EventBus.alignments_changed.connect(_fill_filters)
@@ -130,7 +136,7 @@ func select_button() -> Button:
 	return _select
 
 
-func stale_label() -> Label:
+func stale_note() -> StateNote:
 	return _stale
 
 
@@ -139,11 +145,11 @@ func rules_label() -> Label:
 	return _rules
 
 
-func table_empty_label() -> Label:
+func table_empty_note() -> StateNote:
 	return _table_empty
 
 
-func estimate_empty_label() -> Label:
+func estimate_empty_note() -> StateNote:
 	return _estimate_empty
 
 
@@ -388,7 +394,15 @@ func _sync_keys() -> void:
 
 
 func _refresh_stale() -> void:
-	_stale.visible = _session != null and _session.has_result() and _session.is_stale()
+	var computing := _session != null and _session.is_computing()
+	var old := _session != null and _session.has_result() and _session.is_stale()
+	if computing and _session.has_result():
+		_stale.say(StateNote.WORKING, _computing_text())
+	else:
+		_stale.say(StateNote.OUTDATED, tr("Out of date: the project changed after these quantities were computed.") if old else "")
+	_compute_again.visible = not computing
+	for tree: Tree in [_table, _estimate]:
+		StateNote.fade(tree, old)
 
 
 ## The rules the values of the shown tab were computed with, in one line at the top; hidden while nothing shown depends on one.
@@ -520,8 +534,7 @@ static func unpriced_text(count: int) -> String:
 func _fill_table() -> void:
 	_table.clear()
 	var empty := _empty_text()
-	_table_empty.text = empty
-	_table_empty.visible = not empty.is_empty()
+	_table_empty.say(_empty_kind(), empty)
 	_table.visible = empty.is_empty()
 	_select.disabled = not empty.is_empty()
 	var priced := _priced()
@@ -579,8 +592,21 @@ func _empty_text() -> String:
 	if not _session.read_error().is_empty():
 		return Messages.of_error(_session.read_error())
 	if not _session.has_result():
-		return tr("Compute quantities to see them")
+		return _computing_text() if _session.is_computing() else tr("Compute quantities to see them")
 	return ""
+
+
+func _empty_kind() -> StringName:
+	if _session.has_project() and not _session.read_error().is_empty():
+		return StateNote.FAILED
+	return StateNote.WORKING if _session.is_computing() and not _session.has_result() else StateNote.EMPTY
+
+
+func _computing_text() -> String:
+	var progress := _session.progress()
+	if progress.y < 0:
+		return tr("Computing the quantities…")
+	return tr("Computing the quantities… %s of %s") % [Fmt.count(progress.x), Fmt.count(progress.y)]
 
 
 func _code_row(parent: TreeItem, labels: PackedStringArray, item_sum: Dictionary, total: bool, priced: bool) -> void:
@@ -736,8 +762,8 @@ func _estimate_empty_text() -> String:
 func _fill_estimate() -> void:
 	_estimate.clear()
 	var empty := _estimate_empty_text()
-	_estimate_empty.text = empty
-	_estimate_empty.visible = not empty.is_empty()
+	var failed := _session.has_result() and not _session.active_pricelist().is_empty() and not _session.estimate_error().is_empty()
+	_estimate_empty.say(StateNote.FAILED if failed else _empty_kind(), empty)
 	_estimate.visible = empty.is_empty()
 	var found := _session.estimate()
 	var unpriced: Array = found.get("unpriced", []) if empty.is_empty() else []
@@ -911,10 +937,11 @@ func _build() -> void:
 	_chips.add_child(_track)
 
 	_stale.name = "Stale"
-	_stale.text = tr("Quantities are out of date: compute again")
-	_stale.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stale.theme_type_variation = &"WarningLabel"
 	_stale.visible = false
+	_compute_again.name = "ComputeAgain"
+	_compute_again.text = tr("Compute again")
+	_compute_again.pressed.connect(func() -> void: _session.compute())
+	_stale.add_action(_compute_again)
 	add_child(_stale)
 
 	_rules.name = "Rules"
@@ -965,10 +992,8 @@ func _build() -> void:
 	_table.item_selected.connect(_on_row_selected)
 	_table.item_activated.connect(select_in_view_requested.emit)
 	quantities.add_child(_table)
-	for label: Label in [_table_empty, _estimate_empty]:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.theme_type_variation = &"MutedLabel"
-		label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for note: StateNote in [_table_empty, _estimate_empty]:
+		note.size_flags_vertical = Control.SIZE_EXPAND
 	_table_empty.name = "Empty"
 	quantities.add_child(_table_empty)
 	_footer.name = "NotMeasured"

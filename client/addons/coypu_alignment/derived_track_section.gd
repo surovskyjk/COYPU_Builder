@@ -52,6 +52,7 @@ func _ready() -> void:
 	_error.name = "Error"
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.theme_type_variation = &"ErrorLabel"
+	_error.visible = false
 	add_child(_error)
 	_outdated = Label.new()
 	_outdated.name = "Outdated"
@@ -203,7 +204,7 @@ func _build() -> void:
 	visible = _session != null and _session.is_derived()
 	if not visible:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_source.text = tr("Derived from “%s”") % _reference_name
 	var outdated := _session.outdated_mm()
 	_outdated.visible = outdated > 0.0
@@ -323,7 +324,7 @@ func _commit(key: String) -> void:
 		return
 	var number := _fields.get(key) as NumberField
 	if number != null and not number.text.strip_edges().is_empty() and not number.is_valid():
-		_error.text = tr("Enter a number.") if not number.is_number() else tr("Enter a positive number.")
+		ThemeText.say(_error, tr("Enter a number.") if not number.is_number() else tr("Enter a positive number."))
 		return
 	var rule := _rule_for(key)
 	if not rule.is_empty():
@@ -344,13 +345,13 @@ func _on_remove_widening(row: int) -> void:
 func _send_rule(rule: Dictionary) -> void:
 	if not _request.is_valid() or _session == null:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_busy = true
 	var envelope: IpcEnvelope = await _request.call("design.set_spacing_rule", {"design_id": _session.design_id, "rule": rule})
 	_busy = false
 	if envelope != null and envelope.type == "res":
 		return
-	_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer.")
+	ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer."))
 	_restore()
 
 
@@ -363,12 +364,12 @@ func _on_derive_again() -> void:
 func _on_detach_pressed() -> void:
 	if not _request.is_valid() or _session == null or _busy:
 		return
-	_error.text = ""
+	ThemeText.say(_error, "")
 	_busy = true
 	var envelope: IpcEnvelope = await _request.call("design.detach", {"design_id": _session.design_id})
 	_busy = false
 	if envelope == null or envelope.type != "res":
-		_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer.")
+		ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The calculation service did not answer."))
 
 
 ## Puts every field back to the value the backend holds, keeping the refusal's sentence.
@@ -377,4 +378,4 @@ func _restore() -> void:
 		return
 	var sentence := _error.text
 	_build()
-	_error.text = sentence
+	ThemeText.say(_error, sentence)

@@ -67,7 +67,7 @@ const LOCALES: Array[String] = ["pseudo", "cs"]
 const NO_PROJECT := "none"
 ## The context kinds a shot's `pick_context` may name (T-226).
 const PICK_CONTEXT_KINDS: Array[String] = ["buildings", "vegetation", "water", "models"]
-const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation"]
+const _TOP_KEYS: Array[String] = ["project", "resolution", "ready_timeout_s", "imports", "shots", "perf", "profile_idealised", "locale", "round_trip", "alignment_drag", "design_start", "profile_vpi_drag", "plan_view", "parallel_track", "checks", "cross_section_gauge", "library_placement", "structures", "systems", "assembly_editor", "junction_place", "double_track_section", "measure", "mast", "output", "review_topics", "quantities", "ifc_export", "sheets", "structures_authoring", "packs", "czech_pack", "radial_menu", "place_labels", "dxf_attach", "track_detail", "materials", "signs_signals", "cables", "drainage", "level_crossing", "equipment", "exports", "library_docks", "run_plans", "timetable", "first_hour", "first_look", "point_clouds", "vr_first_use", "headset_helper", "references", "surroundings", "reality_meshes", "measure_rules", "section_tables", "tour", "navigation", "states"]
 ## T-242: the panels a shot's `panel` opens: the issue list after a run of the checks, or the quantities panel on its Quantities or
 ## Estimate tab, grouped by stage.
 const TUTORIAL_PANELS: Array[String] = ["checks", "findings", "quantities", "estimate"]
@@ -234,6 +234,8 @@ var headset_helper: Dictionary = {}
 var references: Dictionary = {}
 ## T-230: the review topics' pictures (see [method _read_review_topics]); empty when the file has none.
 var review_topics: Dictionary = {}
+## T-354: the pictures of the states empty, out of date and failed (see [method _read_states]); empty when the file has none.
+var states: Dictionary = {}
 ## T-214 A: the quantities' pictures (see [method _read_quantities]); empty when the file has none.
 var quantities: Dictionary = {}
 ## T-227: the IFC export's pictures (see [method _read_ifc_export]); empty when the file has none.
@@ -469,6 +471,10 @@ func has_output() -> bool:
 
 func has_review_topics() -> bool:
 	return not review_topics.is_empty()
+
+
+func has_states() -> bool:
+	return not states.is_empty()
 
 
 func has_quantities() -> bool:
@@ -845,6 +851,13 @@ func _read(root: Dictionary) -> void:
 			_read_review_topics(root["review_topics"] as Dictionary)
 		else:
 			_errors.append("review_topics must be an object")
+
+	# T-354
+	if root.has("states"):
+		if root["states"] is Dictionary:
+			_read_states(root["states"] as Dictionary)
+		else:
+			_errors.append("states must be an object")
 
 	# T-214 A
 	if root.has("quantities"):
@@ -2346,6 +2359,21 @@ func _read_review_topics(raw: Dictionary) -> void:
 			elif value != null:
 				block[key] = value
 	review_topics = block
+
+
+## T-354: `states` pictures, in each preset, the panels of the project as it opens, which have nothing yet; the quantities, the list of issues
+## and the check report after an edit that made them old; and a failed save.
+func _read_states(raw: Dictionary) -> void:
+	_reject_unknown_keys("states", raw, ["presets"] as Array[String])
+	var presets: Array[String] = []
+	for preset: Variant in raw.get("presets", PRESETS) if raw.get("presets", PRESETS) is Array else []:
+		if preset is String and PRESETS.has(preset):
+			presets.append(preset)
+		else:
+			_errors.append("states: presets must name %s, got %s" % [", ".join(PRESETS), JSON.stringify(preset)])
+	if presets.is_empty():
+		_errors.append("states: presets must be a non-empty array")
+	states = {"presets": presets}
 
 
 ## T-214 A: `quantities` places `mast_count` catenary masts `spacing_m` apart from `mast_offset_m` past the start of the design derived

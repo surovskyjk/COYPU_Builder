@@ -217,7 +217,7 @@ func test_an_empty_journal_shows_the_start_row_and_the_empty_sentence() -> void:
 	await panel.refresh()
 	assert_int(panel.rows().size()).is_equal(1)
 	assert_bool(panel.rows()[0]["current"]).is_true()
-	assert_bool((panel.get_node("Empty") as Label).visible).is_true()
+	assert_bool((panel.get_node("Empty") as StateNote).visible).is_true()
 
 
 ## The time column is the entry's UTC time in the local zone, by [method Fmt.local_time].

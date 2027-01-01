@@ -195,7 +195,7 @@ func test_an_edit_to_a_vpi_shows_the_stale_marker_within_200_ms_and_compute_clea
 		assert_bool(await _until(func() -> bool: return _editor.group().is_marked_stale())).is_true()
 		shown.append(float(Time.get_ticks_usec() - replied) / 1000.0)
 	TimingBudget.assert_within_budget(self, shown, _STALE_BUDGET_MS, "the stale marker after the edit's reply")
-	assert_bool(_editor.panel().stale_label().visible).is_true()
+	assert_bool(_editor.panel().stale_note().visible).is_true()
 	await _compute()
 	assert_bool(await _until(func() -> bool: return not _editor.group().is_marked_stale())).is_true()
 	assert_bool(_editor.session().is_stale()).is_false()

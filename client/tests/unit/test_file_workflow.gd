@@ -493,7 +493,7 @@ func test_save_on_a_saved_project_saves_without_a_picker() -> void:
 	assert_bool(_params[0].has("path")).is_false()
 
 
-## A failed save names its reason in the status bar and in the message dialog, and keeps the project dirty (decision 3).
+## A failed save names its reason in the status bar and in the notice above the work, and keeps the project dirty (decision 3, T-354).
 func test_a_failed_save_keeps_the_project_and_says_why() -> void:
 	var files := _files()
 	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
@@ -501,10 +501,38 @@ func test_a_failed_save_keeps_the_project_and_says_why() -> void:
 	EventBus.status_message.connect(_record_status)
 	await files.save_project()
 	assert_array(_statuses).contains(["could not save: the disk is full"])
-	assert_str(files.failure_dialog().dialog_text).is_equal("could not save: the disk is full")
-	assert_bool(files.failure_dialog().visible).is_true()
+	assert_str(files.save_failure()).is_equal("could not save: the disk is full")
+	assert_bool(files.failure_dialog().visible).append_failure_message("no window while the user goes on working").is_false()
 	assert_int(_reloads).is_equal(0)
 	assert_bool(Session.project_state()["dirty"]).is_true()
+
+
+## The notice stays until the project is saved, here or at another place, and its buttons do that.
+func test_the_notice_of_a_failed_save_stays_until_a_save_succeeds() -> void:
+	var shell := await _make_shell()
+	var files := shell.project_files()
+	var notice := shell.save_notice()
+	assert_bool(notice.visible).is_false()
+	files.set_request_override(func(method: String, params: Dictionary, _timeout: float) -> IpcEnvelope:
+		_methods.append(method)
+		_params.append(params)
+		return _replies.get(method, _envelope("res", {"project_id": Session.project_id()})))
+	_replies["project.save"] = _failed("E_BAD_PARAMS", "could not save: the disk is full")
+	_set_project(true, _ABSOLUTE_PROJECT)
+	await files.save_project()
+	await get_tree().process_frame
+	assert_bool(notice.is_visible_in_tree()).is_true()
+	assert_str(notice.text).contains("could not save: the disk is full").contains("Your changes are kept here")
+	assert_object(notice.sign_texture()).is_same(CoypuLook.sign_of(&"error"))
+	assert_bool(shell.view_rect().encloses(notice.get_global_rect())).append_failure_message(str(notice.get_global_rect())).is_true()
+	EventBus.status_message.emit("something else")
+	EventBus.project_state_changed.emit()
+	assert_bool(notice.visible).is_true()
+	_replies["project.save"] = _envelope("res", _saved_result(_ABSOLUTE_PROJECT))
+	(notice.find_child("SaveAgain", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_bool(notice.visible).is_false()
+	assert_str(files.save_failure()).is_empty()
 
 
 func test_a_save_refreshes_the_project_state_from_its_result() -> void:

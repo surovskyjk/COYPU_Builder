@@ -40,17 +40,17 @@ Než se na kontrolu spolehnete, naimportujte ho a nastavte jako aktivní.
 
 Každá úprava návrhu, například tažení PI, poloměr, převýšení nebo traťová rychlost, hned zkontroluje úsek,
 kterého se dotkla. Výsledek je ihned vidět v seznamu, v pohledu i v pásech. Zbytek výsledku je označen
-**zastaralé**, dokud nedoběhne další běh celého projektu. `Ctrl+Z` vrátí s úpravou i nálezy, které vznikly její
+**neaktuální**, dokud nedoběhne další běh celého projektu. `Ctrl+Z` vrátí s úpravou i nálezy, které vznikly její
 průběžnou kontrolou.
 
 ## Seznam nálezů
 
 Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téhož sloupce.
 
-- Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi, a dokud je výsledek starší než
-  projekt, také **zastaralé**.
-- Každý řádek ukazuje závažnost, co je špatně (například *Poloměr u PI 4 je pod minimem*) a staničení, kde nález
-  začíná.
+- Záhlaví jmenuje balíček, prvních osm znaků jeho otisku a zkontrolovanou revizi. Dokud je výsledek starší
+  než projekt, říká to poznámka s čárkovaným okrajem a **Zkontrolovat** v ní spustí kontroly znovu.
+- Každý řádek ukazuje závažnost (trojúhelník je varování, osmiúhelník chyba), co je špatně (například *Poloměr
+  u PI 4 je pod minimem*) a staničení, kde nález začíná.
 - Vyberte řádek a pod řádky si přečtete podrobnosti: návrh nebo objekt, staničení v km, hodnotu a mez s
   jednotkami, pravidlo s jeho zdrojem a svou poznámku. Tažením dělicí čáry dáte podrobnostem víc místa; její
   poloha se uloží pro příští spuštění. V širokém panelu stojí podrobnosti vedle řádků.
@@ -62,7 +62,7 @@ Seznam se v obou stylech rozhraní otevře pod Inspektorem v dolní části téh
 - **Přijmout…** požádá o poznámku a označí nález jako přijatý. Přijatý nález zešedne, přesune se na konec
   a nepočítá se mezi otevřené. **Znovu otevřít…** přijetí zruší. Obojí lze vrátit.
 - **Nezkontrolováno** dole vypisuje kontroly, které neproběhly, protože pro ně balíček nemá mez.
-  Také to jsou kontroly, které čtou koridor, když koridor návrhu není sestaven, je zastaralý, nebo se nedá sestavit,
+  Také to jsou kontroly, které čtou koridor, když koridor návrhu není sestaven, je neaktuální, nebo se nedá sestavit,
   dokud některý terén projektu není k dispozici. Taková kontrola neznamená, že návrh vyhověl: neprovedla se.
 
 Není-li aktivní žádný balíček, seznam to řekne a nabídne čtyři ukázkové balíčky. Druh dopravy, který vaše návrhy
@@ -80,16 +80,16 @@ vidíte i to, co vyhovělo a co se zkontrolovat nedalo.
 - Souhrn nahoře počítá pravidla, která vyhověla (**Vyhovuje**), pravidla s nálezy (**S nálezy**) a pravidla
   nezkontrolovaná (**Nezkontrolováno**).
 - Každý řádek je jedno pravidlo: jeho mez, nejhorší nalezená hodnota a počet nálezů. Má-li kontrola více pravidel,
-  například podle rychlosti, je uvedena jako nadpis nad nimi. Fajfka znamená, že pravidlo vyhovělo, barevný kruh
-  nález a pomlčka nezkontrolované pravidlo.
+  například podle rychlosti, je uvedena jako nadpis nad nimi. Fajfka znamená, že pravidlo vyhovělo,
+  trojúhelník varování, osmiúhelník chybu a pomlčka nezkontrolované pravidlo.
 - Dva rozbalovací seznamy ukážou jen jeden výsledek nebo jeden balíček pravidel. Kliknutí na záhlaví sloupce podle
   něj seřadí, druhé kliknutí pořadí obrátí a třetí vrátí původní.
 - Kliknutí na pravidlo (nebo `Enter`) přejde na místo jeho nejhorší hodnoty. Text dole uvádí výsledek, místo,
   parametr balíčku a jeho zdroj, a pokud mez nedává žádný předpis, slova **typická hodnota**.
   U nezkontrolovaného pravidla uvádí důvod: balíček takovou mez nemá, koridor není sestaven, žádná trasa nemá tuto
   rychlost ani kategorii, nebo v projektu není co kontrolovat.
-- **Starší než návrh** znamená, že se návrh po kontrolách změnil. Tlačítko **Zkontrolovat** vedle nich
-  kontroly zopakuje.
+- Po úpravě stojí nad seznamem **Model se od poslední kontroly změnil** a hodnoty zešednou, dokud je tlačítko
+  **Zkontrolovat** vedle nespočítá znovu.
 - **Exportovat protokol…** zapíše protokol v jazyce okna: sešit Excelu se souhrnem a listem pro
   každou skupinu kontrol, nebo PDF na stránkách A4. Oba uvádějí projekt, balíčky s jejich otisky a datum,
   ke kterému pravidla platí, a vlastníka a jména osob přebírají z popisového pole první sady výkresů.

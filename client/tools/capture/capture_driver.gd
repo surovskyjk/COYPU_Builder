@@ -288,6 +288,9 @@ func _capture_all() -> void:
 		await _capture_output()
 	if _scenario.has_review_topics():
 		await _capture_review_topics()
+	# T-354
+	if _scenario.has_states():
+		await _capture_states()
 	# T-214 A
 	if _scenario.has_quantities():
 		await _capture_quantities()
@@ -5484,6 +5487,55 @@ func _review_topics_in_preset(preset: String, editor: ReviewEditor, topic_id: St
 
 
 # --- T-214 A ---
+
+## T-354: the states empty, out of date and failed (scenario `states`). See [method CaptureScenario._read_states].
+func _capture_states() -> void:
+	var checks := _shell.checks()
+	checks.set_auto_run_delay(-1.0)
+	var quantities: QuantitiesEditor = _main.quantities_editor()
+	_shell.ribbon().set_active_tab(Ribbon.TAB_REVIEW)
+	for preset: String in _scenario.states["presets"]:
+		_shell.apply_preset(StringName(preset))
+		_shell.set_chrome_visible(true)
+		_main.review_editor().show_panel(true)
+		quantities.show_panel(true)
+		_shell.show_issue_list(true)
+		_shell.select_bottom_tab(UiShell.BOTTOM_TAB_HISTORY)
+		await _frames(20)
+		await _shot_png("states_%s_empty" % preset, "states")
+	var design := await _derive_first_import(_main.alignment_editor())
+	var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join(_EXAMPLE_PACK_PATH).simplify_path())
+	var imported := await checks.import_pack(text, ChecksSession.DEFAULT_MODE)
+	var run := await checks.run_checks()
+	var computed := await quantities.compute()
+	for reply: IpcEnvelope in [imported, run, computed]:
+		if design.is_empty() or reply == null or reply.type != "res":
+			_errors.append("states: the results could not be made: %s" % (str(reply.error) if reply != null else "no reply"))
+			return
+	var edited := await Backend.request("design.edit", {"design_id": design, "edit": {"kind": "set_cant", "pi_index": 1, "cant_mm": 35.0}, "keep_chainage": true})
+	if edited.type != "res":
+		_errors.append("states: the edit was refused: %s" % str(edited.error))
+		return
+	await _wait_until(func() -> bool: return checks.is_stale() and quantities.session().is_stale(), 20.0)
+	_main.review_editor().show_panel(false)
+	for preset: String in _scenario.states["presets"]:
+		_shell.apply_preset(StringName(preset))
+		quantities.show_panel(true)
+		_shell.show_issue_list(true)
+		for report: bool in [false, true]:
+			_shell.check_report().show_report(report)
+			await _frames(20)
+			await _shot_png("states_%s_%s" % [preset, "report" if report else "out_of_date"], "states")
+		_record_check("states", "states_%s_out_of_date" % preset, quantities.panel().stale_note().is_visible_in_tree(), {})
+		_shell.check_report().show_report(false)
+		quantities.show_panel(false)
+		_shell.show_issue_list(false)
+		_shell.project_files().show_save_failure_preview("Disk je plný.")
+		await _frames(10)
+		await _shot_png("states_%s_save_failed" % preset, "states")
+		_record_check("states", "states_%s_save_failed" % preset, _shell.save_notice().is_visible_in_tree(), {})
+		_shell.project_files().show_save_failure_preview("")
+
 
 ## T-214 A: the quantities (scenario `quantities`). See [method CaptureScenario._read_quantities]. The masts are a catenary array placed by
 ## `generator.create`; the WBS template and the price list are the shipped examples, read from the backend's package data.

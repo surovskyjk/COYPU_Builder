@@ -102,6 +102,9 @@ msgstr "%s\n%s"
 msgid "%s\n%s, %s priority, %s\nModified %s"
 msgstr "%s\n%s, priorita: %s, %s\nZměněno %s"
 
+msgid "%s\nYour changes are kept here. Save them again, or to another place."
+msgstr "%s\nVaše změny zůstávají otevřené. Uložte je znovu, nebo jinam."
+
 msgid "%s   %s"
 msgstr "%s   %s"
 
@@ -1144,10 +1147,10 @@ msgid "%s: set by you (%s)"
 msgstr "%s: nastavili jste vy (%s)"
 
 msgid "%s: the corridor is out of date; build it again"
-msgstr "%s: koridor je zastaralý; sestavte ho znovu"
+msgstr "%s: koridor je neaktuální; sestavte ho znovu"
 
 msgid "%s: the corridor of %s is out of date"
-msgstr "%s: koridor návrhu %s je zastaralý"
+msgstr "%s: koridor návrhu %s je neaktuální"
 
 msgid "%s: the default for its subclass"
 msgstr "%s: výchozí hodnota podtřídy"
@@ -1501,7 +1504,7 @@ msgid "A sheet the set does not hold"
 msgstr "List, který v sadě není"
 
 msgid "A side is out of date: compute that variant again"
-msgstr "Jedna strana je zastaralá: vypočítejte tuto variantu znovu"
+msgstr "Jedna strana je neaktuální: vypočítejte tuto variantu znovu"
 
 msgid "A single project file"
 msgstr "Jediný soubor projektu"
@@ -3543,6 +3546,9 @@ msgstr "List se skládá…"
 msgid "Compute"
 msgstr "Vypočítat"
 
+msgid "Compute again"
+msgstr "Spočítat znovu"
+
 msgid "Compute quantities"
 msgstr "Vypočítat výměry"
 
@@ -3596,6 +3602,12 @@ msgstr "Jízdy se počítají: probíhá výpočet…"
 
 msgid "Computing speeds: the engines are running…"
 msgstr "Rychlosti se počítají…"
+
+msgid "Computing the quantities…"
+msgstr "Počítají se výměry…"
+
+msgid "Computing the quantities… %s of %s"
+msgstr "Počítají se výměry… %s z %s"
 
 msgid "Concrete"
 msgstr "Beton"
@@ -7890,9 +7902,6 @@ msgstr "Zatím není uvedena žádná varianta projektu."
 msgid "No recent files"
 msgstr "Žádné nedávné soubory"
 
-msgid "No results yet"
-msgstr "Zatím žádné výsledky"
-
 msgid "No review topics yet. Add topic, on the Review tab, takes the current view."
 msgstr "Zatím žádné připomínky. Příkaz Přidat připomínku na kartě Kontrola převezme současný pohled."
 
@@ -7903,7 +7912,7 @@ msgid "No road design in the project: draw one first"
 msgstr "V projektu není návrh komunikace: nejdřív ho nakreslete"
 
 msgid "No rule is out of date."
-msgstr "Žádné pravidlo není zastaralé."
+msgstr "Žádné pravidlo není neaktuální."
 
 msgid "No rule matches the filters."
 msgstr "Filtrům neodpovídá žádné pravidlo."
@@ -8116,7 +8125,7 @@ msgid "Not measured: the corridor is not built"
 msgstr "Nezměřeno: koridor není sestaven"
 
 msgid "Not measured: the corridor is out of date"
-msgstr "Nezměřeno: koridor je zastaralý"
+msgstr "Nezměřeno: koridor je neaktuální"
 
 msgid "Not named"
 msgstr "Neuveden"
@@ -8318,9 +8327,6 @@ msgstr "Odsazení: klikněte na bod, přečte se jeho staničení, odsazení a v
 
 msgid "Offsets [m]"
 msgstr "Odsazení [m]"
-
-msgid "Older than the design"
-msgstr "Starší než návrh"
 
 msgid "On design"
 msgstr "Na návrhu"
@@ -8659,7 +8665,10 @@ msgid "Other…"
 msgstr "Jiná…"
 
 msgid "Out of date: %s changed since the rule ran."
-msgstr "Zastaralé. Od posledního spuštění pravidla se změnilo: %s."
+msgstr "Neaktuální. Od posledního spuštění pravidla se změnilo: %s."
+
+msgid "Out of date: the project changed after these quantities were computed."
+msgstr "Neaktuální. Projekt se po výpočtu těchto výměr změnil."
 
 msgid "Out: %s"
 msgstr "Odtok: %s"
@@ -9460,7 +9469,7 @@ msgid "Quantities"
 msgstr "Výměry"
 
 msgid "Quantities are out of date: compute again"
-msgstr "Výměry jsou zastaralé: vypočítejte je znovu"
+msgstr "Výměry jsou neaktuální: vypočítejte je znovu"
 
 msgid "Quantities computed: %s"
 msgstr "Výměry jsou vypočítány: %s"
@@ -9985,7 +9994,7 @@ msgid "Revision %s"
 msgstr "Revize %s"
 
 msgid "Revision %s (stale)"
-msgstr "Revize %s (zastaralá)"
+msgstr "Revize %s (neaktuální)"
 
 msgid "Revision and status"
 msgstr "Revize a status"
@@ -10144,10 +10153,10 @@ msgid "Run every rule whose surroundings changed again, in one undo step. Object
 msgstr "Znovu spustí všechna pravidla, jejichž okolí se změnilo, jako jeden krok zpět. Ručně posunuté objekty zůstanou na svém místě."
 
 msgid "Run outdated rules again"
-msgstr "Znovu spustit zastaralá pravidla"
+msgstr "Znovu spustit neaktuální pravidla"
 
 msgid "Run the outdated rules again, in one undo step."
-msgstr "Znovu spustí zastaralá pravidla, jako jeden krok zpět."
+msgstr "Znovu spustí neaktuální pravidla, jako jeden krok zpět."
 
 msgid "Run the shared COYPU engines on the selected alignment with the project's vehicles. Press again to cancel."
 msgstr "Spustí na vybrané trase sdílené výpočty COYPU s vozidly projektu. Dalším stisknutím je zrušíte."
@@ -10202,6 +10211,9 @@ msgstr "Uložit jako… zachová obě verze. Přepsat nahradí nový soubor vaš
 
 msgid "Save a PDF"
 msgstr "Uložte PDF"
+
+msgid "Save again"
+msgstr "Uložit znovu"
 
 msgid "Save as file…"
 msgstr "Uložit jako soubor…"
@@ -10996,10 +11008,10 @@ msgid "Stagger"
 msgstr "Klikatost"
 
 msgid "Stale"
-msgstr "Zastaralé"
+msgstr "Neaktuální"
 
 msgid "Stale: compute again"
-msgstr "Zastaralé: vypočítejte znovu"
+msgstr "Neaktuální: vypočítejte znovu"
 
 msgid "Standing"
 msgstr "Vestoje"
@@ -11821,10 +11833,10 @@ msgid "The corridor has no volumes: %s"
 msgstr "Koridor nemá kubatury: %s"
 
 msgid "The corridor is out of date: build it again to see its volumes."
-msgstr "Koridor je zastaralý: objemy uvidíte po novém sestavení."
+msgstr "Koridor je neaktuální: objemy uvidíte po novém sestavení."
 
 msgid "The corridor is stale: the design, its sections or the ground changed since it was built. Build it again."
-msgstr "Koridor je zastaralý: od jeho sestavení se změnil návrh, jeho řezy nebo terén. Sestavte ho znovu."
+msgstr "Koridor je neaktuální: od jeho sestavení se změnil návrh, jeho řezy nebo terén. Sestavte ho znovu."
 
 msgid "The corridor's surfaces could not be read; the corridor shown is as it was."
 msgstr "Plochy koridoru se nepodařilo načíst; zobrazený koridor zůstává, jak byl."
@@ -12431,9 +12443,9 @@ msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory 
 
 msgid "The layers and earthworks of %s design are not measured: its corridor is out of date. Build it and compute again."
 msgid_plural "The layers and earthworks of %s designs are not measured: their corridors are out of date. Build them and compute again."
-msgstr[0] "Vrstvy a zemní práce %s návrhu nejsou změřeny: jeho koridor je zastaralý. Sestavte ho znovu a spočítejte výkaz znovu."
-msgstr[1] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou zastaralé. Sestavte je znovu a spočítejte výkaz znovu."
-msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou zastaralé. Sestavte je znovu a spočítejte výkaz znovu."
+msgstr[0] "Vrstvy a zemní práce %s návrhu nejsou změřeny: jeho koridor je neaktuální. Sestavte ho znovu a spočítejte výkaz znovu."
+msgstr[1] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou neaktuální. Sestavte je znovu a spočítejte výkaz znovu."
+msgstr[2] "Vrstvy a zemní práce %s návrhů nejsou změřeny: jejich koridory jsou neaktuální. Sestavte je znovu a spočítejte výkaz znovu."
 
 msgid "The layout rule to run: a built-in example or one imported into the project."
 msgstr "Pravidlo rozmístění, které se má spustit: vestavěná ukázka, nebo pravidlo importované do projektu."
@@ -13522,7 +13534,7 @@ msgid "The view kept: the plan view (orthogonal)"
 msgstr "Uloží se pohled: půdorysný pohled (pravoúhlý)"
 
 msgid "The volumes are those of the last computation, which is out of date."
-msgstr "Objemy jsou z posledního výpočtu, který je zastaralý."
+msgstr "Objemy jsou z posledního výpočtu, který je neaktuální."
 
 msgid "The volumes are those of the last computation: every fill, and every ballast bed, of the project together."
 msgstr "Kubatury jsou z posledního výpočtu: všechny násypy a všechna kolejová lože projektu dohromady."
@@ -15684,9 +15696,6 @@ msgstr "křižovatková větev %s"
 msgid "stage"
 msgstr "etapa"
 
-msgid "stale"
-msgstr "zastaralé"
-
 msgid "status"
 msgstr "stav"
 
@@ -15736,7 +15745,7 @@ msgid "the corridor is not built"
 msgstr "koridor není sestaven"
 
 msgid "the corridor is out of date"
-msgstr "koridor je zastaralý"
+msgstr "koridor je neaktuální"
 
 msgid "the default corridor around the track"
 msgstr "výchozí koridor kolem trati"
@@ -16812,11 +16821,11 @@ msgstr "vypočteno"
 
 msgctxt "run mark"
 msgid "computed, stale"
-msgstr "vypočteno, zastaralé"
+msgstr "vypočteno, neaktuální"
 
 msgctxt "run mark"
 msgid "stale"
-msgstr "zastaralé"
+msgstr "neaktuální"
 
 msgctxt "setting out"
 msgid "Lines"

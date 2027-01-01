@@ -14,7 +14,7 @@ const COLUMN_W := {Column.NAME: 78, Column.SYSTEM: 100, Column.LENGTH: 80, Colum
 
 var _tree := Tree.new()
 var _issues := VBoxContainer.new()
-var _empty := CableForm.note("")
+var _empty := StateNote.new()
 var _total := Label.new()
 var _items := {}
 var _selecting := false

@@ -35,6 +35,7 @@ func _init() -> void:
 	add_theme_constant_override(&"separation", 6)
 	_parameters.add_theme_constant_override(&"separation", 6)
 	_error.theme_type_variation = &"ErrorLabel"
+	_error.visible = false
 
 
 func _notification(what: int) -> void:
@@ -90,7 +91,7 @@ func _clear() -> void:
 			child.free()
 	_fields.clear()
 	_values.clear()
-	_error.text = ""
+	ThemeText.say(_error, "")
 
 
 ## Makes the node another kind, a joint at a low point an inlet for one, and shows what the new kind has. Apply keeps it.
@@ -323,7 +324,7 @@ func _fill_values(row: Dictionary) -> void:
 ## Shows the rows of a `drainage.preview` reply, or why there is none.
 func show_draft(reply: Dictionary) -> void:
 	var error: Variant = reply.get("error")
-	_error.text = Messages.ref_text(error as Dictionary) if error is Dictionary else ""
+	ThemeText.say(_error, Messages.ref_text(error as Dictionary) if error is Dictionary else "")
 	for row: Dictionary in reply.get("links" if _is_link else "nodes", []):
 		if String(row["id"]) == _id:
 			_fill_values(row)
@@ -381,13 +382,13 @@ func _take_part(spec: Dictionary) -> void:
 func apply_changes() -> IpcEnvelope:
 	var sent := change()
 	if sent.is_empty():
-		_error.text = tr("A number is missing or out of range.")
+		ThemeText.say(_error, tr("A number is missing or out of range."))
 		return null
 	var envelope: IpcEnvelope = await requester.call(String(sent[0]), sent[1] as Dictionary)
 	if not is_instance_valid(self):
 		return envelope
 	if envelope == null or envelope.type != "res":
-		_error.text = Messages.of_error(envelope.error) if envelope != null else tr("The change could not be made.")
+		ThemeText.say(_error, Messages.of_error(envelope.error) if envelope != null else tr("The change could not be made."))
 	else:
-		_error.text = ""
+		ThemeText.say(_error, "")
 	return envelope

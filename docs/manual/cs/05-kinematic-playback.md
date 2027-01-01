@@ -120,15 +120,15 @@ COYPU, přesahuje-li soubor velikost, jakou smí ponechaný text mít, nebo ulo�
 Builder. Pak výpočetní jádra čtou LandXML aplikace Builder a stavový řádek připojí *Výpočet čte vlastní
 geometrii Builderu, ne importovaný soubor, proto se jízdy nemusí s COYPU shodovat na bit přesně.*
 
-### Vypočtené a zastaralé jízdy ve výběru jízdy
+### Vypočtené a neaktuální jízdy ve výběru jízdy
 
 Výběr jízdy uvádí vypočtené jízdy za importovanými, každou se značkou za
 názvem:
 
 - **vypočteno**: jízdu vypočetla výpočetní jádra z projektu v jeho současné podobě;
-- **vypočteno, zastaralé**: projekt se od výpočtu jízdy změnil (úpravou, vrácením nebo opakováním kroku). Jízda
+- **vypočteno, neaktuální**: projekt se od výpočtu jízdy změnil (úpravou, vrácením nebo opakováním kroku). Jízda
   se dál přehrává, ale už nemusí odpovídat trati. Aktualizujete ji novým kliknutím na **Vypočítat jízdy**;
-- samotné **zastaralé** označuje importovanou jízdu, jejíž návrh se od připojení změnil nebo zmizel.
+- samotné **neaktuální** označuje importovanou jízdu, jejíž návrh se od připojení změnil nebo zmizel.
 
 Jízdu určuje trasa, vozidlo, směr, stupeň a vzor. Výpočet nahradí jen dřívější vypočtené jízdy, které se shodují
 ve všech pěti údajích; importované jízdy zůstanou, stejně jako jízdy ostatních stupňů a vzorů. Jízdy patří ke
@@ -166,7 +166,7 @@ v jeho místě rychlost každého stupně.
 
 Nemá-li návrh vypočtené rychlosti, pás uvede *Pro tento návrh nejsou vypočteny rychlosti.* a vpravo nabídne
 **Vypočítat rychlosti**, které návrh vypočte stejně jako **Vypočítat jízdy**. Po úpravě, vrácení nebo opakování
-kroku čáry zesvětlí a pás uvede *Zastaralé: vypočítejte znovu* a vedle toho **Vypočítat rychlosti**; vrátíte-li
+kroku čáry zesvětlí a pás uvede *Neaktuální: vypočítejte znovu* a vedle toho **Vypočítat rychlosti**; vrátíte-li
 se příkazem Zpět do vypočteného stavu, budou opět platné. Pás skryjete z nabídky **Pásy** jako kterýkoli jiný
 pás.
 

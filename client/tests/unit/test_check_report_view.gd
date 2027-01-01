@@ -269,7 +269,8 @@ func test_each_result_has_its_own_icon() -> void:
 
 func test_a_result_older_than_the_design_says_so_and_runs_the_checks() -> void:
 	var view := await _view(_report(_rows(), true))
-	assert_str(view.stale_text()).is_equal("Older than the design")
+	assert_str(view.stale_text()).is_equal("The model has changed since the last check.")
+	assert_str(view.tree().theme_type_variation).append_failure_message("the old numbers stand in grey").is_equal("OutdatedTree")
 	_replies["checks.run"] = ChecksFakes.envelope("res", {"revision": 7})
 	_replies["checks.report"] = ChecksFakes.envelope("res", _report(_rows(), false))
 	_replies["checks.issues"] = ChecksFakes.envelope("res", {"issues": [], "not_checked": [], "revision": 7, "stale": false, "packs": []})
@@ -282,8 +283,9 @@ func test_a_result_older_than_the_design_says_so_and_runs_the_checks() -> void:
 
 func test_without_a_run_nothing_can_be_exported() -> void:
 	var view := await _view(_report([], true, null))
-	assert_str(view.empty_text()).is_equal("The checks have not run yet.")
-	assert_str(view.stale_text()).is_equal("No results yet")
+	assert_str(view.stale_text()).is_equal("The checks have not run yet.")
+	assert_str(view.empty_text()).append_failure_message("said once").is_empty()
+	assert_bool(view.run_button().is_visible_in_tree()).is_true()
 	assert_bool(view.export_button().disabled).is_true()
 	assert_str(view.totals_text()).contains("0")
 

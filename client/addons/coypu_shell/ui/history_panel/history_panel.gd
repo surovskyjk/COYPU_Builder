@@ -28,7 +28,7 @@ const ORIGIN_MIN_PX := 90
 const ORIGIN_PAD_PX := 24
 
 var _tree: Tree
-var _empty: Label
+var _empty: StateNote
 ## The loaded entries, oldest first: `HistoryEntryDTO` dictionaries.
 var _entries: Array[Dictionary] = []
 var _cursor := 0
@@ -65,10 +65,8 @@ func _ready() -> void:
 	_tree.item_activated.connect(_on_item_activated)
 	add_child(_tree)
 	_fit_origin_column()
-	_empty = Label.new()
+	_empty = StateNote.new(StateNote.EMPTY, tr("No changes yet. Each change to the project lists here and can be undone."))
 	_empty.name = "Empty"
-	_empty.text = tr("No changes yet. Each change to the project lists here and can be undone.")
-	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_empty.visible = false
 	add_child(_empty)
 	Backend.document_changed.connect(_on_document_changed)

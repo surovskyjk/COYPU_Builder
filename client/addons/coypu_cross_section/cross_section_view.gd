@@ -130,8 +130,7 @@ var _fit: Button
 var _auto: CheckBox
 var _canvas: Control
 var _footer: Label
-var _empty: VBoxContainer
-var _empty_text: Label
+var _empty: StateNote
 var _build: Button
 
 
@@ -175,17 +174,14 @@ func _init() -> void:
 	_footer.name = "Footer"
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_footer)
-	_empty = VBoxContainer.new()
+	_empty = StateNote.new()
 	_empty.name = "NoCorridor"
-	_empty_text = Label.new()
-	_empty_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_empty.add_child(_empty_text)
 	_build = Button.new()
 	_build.name = "BuildCorridor"
 	_build.text = tr("Build corridor")
 	_build.tooltip_text = tr("Build the corridor of this design from its sections.")
 	_build.pressed.connect(func() -> void: build_requested.emit())
-	_empty.add_child(_build)
+	_empty.add_action(_build)
 	add_child(_empty)
 	_refresh_state()
 
@@ -220,7 +216,7 @@ func header() -> HBoxContainer:
 
 
 func message() -> String:
-	return _empty_text.text if _empty.visible else ""
+	return _empty.text if _empty.visible else ""
 
 
 ## The design shown, and whether its corridor is built: without a corridor the view says so and offers "Build corridor". `spacing_m` is
@@ -493,10 +489,10 @@ func _refresh_state() -> void:
 	_fit.disabled = not shows
 	_empty.visible = not shows
 	if _design_id.is_empty():
-		_empty_text.text = tr("Select a design to see its cross-sections.")
+		_empty.text = tr("Select a design to see its cross-sections.")
 		_build.visible = false
 	elif not _built:
-		_empty_text.text = tr("No corridor is built for this design yet.")
+		_empty.text = tr("No corridor is built for this design yet.")
 		_build.visible = true
 	_title.text = Fmt.station(_station) if not is_nan(_station) else tr("Cross-section")
 

@@ -87,9 +87,9 @@ func test_a_row_shows_the_sentence_object_stations_and_value_against_limit() -> 
 	assert_str(list.details_text()).is_equal(
 		"Error: The radius at PI 2 is below the minimum\nAlpha · km 3.530 – km 3.740 · 200.0 m, limit 250 m")
 	var icon := list.tree().get_root().get_child(0).get_icon(0)
-	assert_object(icon).is_same(IssueList.severity_icon("error"))
-	var centre := icon.get_image().get_pixel(IssueList.ICON_PX / 2, IssueList.ICON_PX / 2)
-	var expected := ChecksSession.severity_colour("error")
+	assert_object(icon).is_same(IssueList.severity_icon("error", list))
+	var centre := icon.get_image().get_pixel(2, 8)  # the octagon's side, left of the cross cut out of it
+	var expected := CoypuLook.of(list, &"error")
 	for channel in 3:
 		assert_float(centre[channel]).is_equal_approx(expected[channel], 1.0 / 255.0)
 
@@ -197,11 +197,11 @@ func test_the_header_names_the_pack_hash_and_revision_and_stale_clears() -> void
 	var list := _list(checks)
 	_result(checks, [], 7, true)
 	assert_str(list.header_text()).is_equal("Example heavy rail (01234567) · revision 7")
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("changed since the last check")
 	_result(checks, [], 7, false)
-	assert_str(list.state_text()).not_contains("stale")
+	assert_str(list.state_text()).not_contains("changed since the last check")
 	checks.apply_reply("entity.set_status", {"revision": 8})
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("changed since the last check")
 
 
 ## Acceptance criterion 5: a pack without `vertical_radius.min` lists it in the footer, never as a pass.
@@ -326,7 +326,7 @@ func test_an_old_result_is_stale_after_its_pack_is_switched_off() -> void:
 	checks._known_revision = 8
 	checks.changed.emit()
 	assert_bool(checks.has_active_pack()).is_false()
-	assert_str(list.state_text()).contains("stale")
+	assert_str(list.state_text()).contains("changed since the last check")
 	assert_str(list.header_text()).ends_with("· revision 7")
 
 

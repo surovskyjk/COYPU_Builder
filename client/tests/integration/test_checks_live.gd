@@ -282,7 +282,7 @@ func test_run_checks_shows_progress_then_counts_and_a_cancel_keeps_the_previous_
 	var counts: Dictionary = reply.result["counts_by_severity"]
 	assert_int(checks.open_counts()["error"]).is_equal(int(counts.get("error", 0)))
 	assert_str(group.count_button().text).contains(Fmt.count(int(counts.get("error", 0)) + int(counts.get("warning", 0)) + int(counts.get("info", 0))))
-	assert_str(_main.shell().issue_list().state_text()).not_contains("stale")
+	assert_str(_main.shell().issue_list().state_text()).not_contains("changed since the last check")
 	var kept := _ids_of(checks.issues())
 	var revision := checks.revision()
 	var current := String((await Backend.request("entity.get", {"id": _design_id})).result.get("status", ""))

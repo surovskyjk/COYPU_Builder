@@ -151,7 +151,7 @@ func _show_amounts(answer: Dictionary) -> void:
 
 
 func _show_note(text: String, problem := false) -> void:
-	_note.text = text
+	ThemeText.say(_note, text)
 	_note.theme_type_variation = &"ErrorLabel" if problem else &"MutedLabel"
 
 
@@ -179,6 +179,7 @@ func _build() -> void:
 		(_drawings[MeasureRules.BALLAST] as Control).get_parent().get_node(^"Texts").add_child(label)
 	_source.theme_type_variation = &"MutedLabel"
 	_note.name = "Note"
+	_note.visible = false
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.custom_minimum_size.x = TEXT_W + DRAWING.x
 	column.add_child(_note)
