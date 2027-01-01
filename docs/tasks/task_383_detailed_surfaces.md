@@ -21,7 +21,7 @@ Close to the track the materials look flat: ballast, sleepers, concrete, grass a
 
 ## Acceptance criteria
 
-1. Tests: the switch, values outside the realistic look unchanged, picking and measuring give the same points at every level.
+1. Tests: the switch, values outside *Presentation* unchanged, picking and measuring give the same points at every level.
 2. Pictures at eye height, at 1 m and at 100 m of ballasted track, slab track, a platform and a road, for the three values.
 3. The cost of each part, measured as T-380 says, and the video memory used.
 4. The manual, in every language it has. All gates and the client's unit tests pass.

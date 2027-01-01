@@ -1,4 +1,4 @@
-# T-382: Weather in the realistic look
+# T-382: Weather in the look *Presentation*
 
 **Milestone:** M12
 **Decisions this implements:** [ADR 0025](../adr/0025-rendering-and-output.md) §3.
@@ -23,7 +23,7 @@ With advanced graphics on, the user wants to see the design in rain, snow and fo
 
 ## Acceptance criteria
 
-1. Tests: the states, the crossing over, clear weather gives exactly T-380's picture values, no effect outside the realistic look, nothing left
+1. Tests: the states, the crossing over, clear weather gives exactly T-380's picture values, no effect outside *Presentation*, nothing left
    behind after a change of project.
 2. Pictures of one scene with a station, a bridge and catenary in each weather, by day and in the evening, and from the cab.
 3. The cost of each weather beside `clear`, measured as T-380 says.

@@ -10,7 +10,7 @@
 The user wants a live picture that comes as close to reality as the engine allows, switched on when it is wanted. The engineering view
 must stay what it is: plain, with good visibility, measures and scales.
 
-The realistic look (`ViewState.PRESENTATION`, applied by `ViewLook`) already has a physical sky, screen-space shading and reflections, four shadow
+The look *Presentation* (`ViewState.PRESENTATION`, applied by `ViewLook`) already has a physical sky, screen-space shading and reflections, four shadow
 cascades and haze. What it lacks is choice: every computer gets the same effects.
 
 ## Contract
@@ -18,11 +18,11 @@ cascades and haze. What it lacks is choice: every computer gets the same effects
 ### 1. The levels
 
 - `GraphicsLevel` in `client/addons/coypu_viewport/view_looks/graphics_level.gd`: `STANDARD` (default), `HIGH`, `FULL`, `CUSTOM`.
-- `STANDARD` is the realistic look of today, value for value (`ViewLook.snapshot`).
+- `STANDARD` is the look *Presentation* of today, value for value (`ViewLook.snapshot`).
 - `UserSettings.graphics_level()` / `set_graphics_level()`, section `[graphics]`. Each switch of §2 has a key of its own; changing one turns the
   level to `CUSTOM`. An unknown level, key or value in the file falls back to its default.
 - **Advanced graphics** is one switch in the menu *View* above the 3D view, under the looks: off is `STANDARD`, on is the level last chosen (first time
-  `HIGH`). It is enabled only in the realistic look and says so otherwise. Settings has the levels and the switches in a group *Graphics*.
+  `HIGH`). It is enabled only in the look *Presentation* and says so otherwise. Settings has the levels and the switches in a group *Graphics*.
 
 ### 2. The switches
 
@@ -45,7 +45,7 @@ and shows the picture.
 
 - `ColourFilter`: `none` (default), `warm`, `cool`, `overcast`, `old_film`, `black_and_white`, and an amount from 0 to 100 %.
 - They are made in code as a colour table of the `Environment`. No image file of others is added.
-- They act on the 3D view alone, never on the interface, and only in the realistic look.
+- They act on the 3D view alone, never on the interface, and only in the look *Presentation*.
 
 ### 4. It stays quick and safe
 

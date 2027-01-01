@@ -47,7 +47,7 @@ that it is tested without a scene. `OrbitCamera` keeps its public methods and th
 2. Tests of the whole path from the mouse event to the view, with a moved render origin in the middle of a drag.
 3. The work of a frame while dragging: one ray at the start of a drag, none for each frame; median of the camera's update at most 0.1 ms.
 4. Before and after, measured the same way: how far the ground slips from the pointer in a pan of 400 px at 20° tilt.
-5. The manual's chapters 04 and 11, in every language it has, and the Keyboard window follow.
+5. The manual's chapters 04 and 11, in every language the manual has, follow.
 6. All gates and the client's unit tests pass.
 
 ## Limits
