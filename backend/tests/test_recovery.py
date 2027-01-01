@@ -28,6 +28,7 @@ from coypu_protocol import discovery, paths
 from coypu_server import app as server_app
 from coypu_server import commands, design_commands, handlers
 from coypu_server.session import Session
+from test_input_refusals import marks_count  # noqa: F401 (a fixture)
 from test_pointcloud import scan_file
 from test_reality_mesh import TRIANGLE, _obj
 from test_references import SETTINGS, _las
@@ -557,6 +558,67 @@ async def test_a_recovered_project_knows_its_users_file(server_url, tmp_path, re
     await _leave(stack)
 
 
+async def test_work_that_cannot_be_kept_now_is_said_to_wait(server_url, own_home):  # noqa: F811
+    """The recovery folder cannot be made. The answer says so, the store stays, and the work is offered as
+    soon as it can be moved."""
+    stack: list = []
+    app = await _app(server_url, stack)
+    await _ok(app, "project.new", {"crs": "EPSG:5514"})
+    await _ok(app, "project.set_setting", SETTING)
+    recovery.rescue_dead()  # the start's own clean-up is over
+    folder = paths.recovery_dir()
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    folder.write_bytes(b"in the way")
+    closed = await _ok(app, "project.close", {"keep": True})
+    assert closed == {"kept": False, "recovery_id": "", "unkept": "waiting"}
+    assert [root for root in store.stores_root().iterdir() if recovery.has_note(root)]
+    assert await _ok(app, "recovery.list") == {"copies": [], "waiting": 1}
+    folder.unlink()
+    listed = await _ok(app, "recovery.list")
+    assert len(listed["copies"]) == 1 and listed["waiting"] == 0
+    await _leave(stack)
+
+
+@pytest.mark.parametrize("readable", [True, False])
+async def test_a_copy_from_before_the_whole_stamp_knows_its_file(
+    server_url,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    readable,
+):
+    """A note of an earlier Builder has the size and the time of the user's file only (T-384 A)."""
+    stack: list = []
+    target = tmp_path / "a.coypub"
+    app = await _app(server_url, stack)
+    await _saved(app, target)
+    await _ok(app, "project.set_setting", SETTING)
+    await _ok(app, "project.close", {"keep": True})
+    (copy,) = (await _ok(app, "recovery.list"))["copies"]
+    record = paths.recovery_dir() / copy["recovery_id"] / recovery.RECORD_FILE
+    told = json.loads(record.read_bytes())
+    for key in ("file_id", "sha256"):
+        del told["note"][key]
+    record.write_text(json.dumps(told), encoding="utf-8")
+    if not readable:
+        take = file_stamp.take
+
+        def held(path):
+            if path == target:
+                raise PermissionError(13, "Permission denied", str(path))
+            return take(path)
+
+        monkeypatch.setattr(file_stamp, "take", held)
+    opened = await _ok(app, "recovery.open", {"recovery_id": copy["recovery_id"]})
+    if readable:
+        assert opened["path"] == str(target)
+        assert (await _ok(app, "project.file_state"))["state"] == "same"
+        assert not (await _ok(app, "project.save"))["dirty"]
+    else:
+        assert opened["path"] is None and len(opened["warnings"]) == 1
+    await _leave(stack)
+
+
 def _without_note(monkeypatch, failures: list[int]) -> None:
     """The next `failures[0]` writes of a session's note fail."""
     write = recovery._write_json
@@ -729,6 +791,7 @@ def test_many_silent_files_share_one_limit(tmp_path, monkeypatch):
         back.set()
 
 
+@pytest.mark.usefixtures("marks_count")
 @pytest.mark.parametrize("why", ["locked", "read_only"])
 async def test_a_copy_whose_file_cannot_be_written_opens_without_it(server_url, tmp_path, why):  # noqa: F811
     stack: list = []

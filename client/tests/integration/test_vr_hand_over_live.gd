@@ -95,6 +95,8 @@ func test_a_normal_close_leaves_no_lock(timeout := 300000) -> void:
 	assert_int(quits[0]).is_equal(3)
 	assert_array((await Backend.request("recovery.list", {})).result["copies"]).is_equal(kept_before)
 	DirAccess.remove_absolute(path)
+
+
 ## Stops every thread of the process `pid`, as if it hung: it stays there, holds its files and answers nothing. Windows has no signal for
 ## it; the call its own task manager suspends a process with is reached through PowerShell. The test fails when it did not work, since a
 ## backend that answers would prove nothing.

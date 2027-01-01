@@ -9,7 +9,7 @@ from typing import Any
 
 import msgspec
 
-from coypu_document import recovery
+from coypu_document import file_stamp, recovery
 from coypu_kernel.messages import keyed, said
 from coypu_protocol.messages_recovery import (
     ProjectCloseParams,
@@ -82,7 +82,7 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     name = copy.note.name
     original = None if copy.note.path is None else Path(copy.note.path)
     links_from = copy.note.path or copy.note.links_from
-    state = await handlers._offload(session, copy.file_state)
+    state, stamp = await handlers._offload(session, _own_file, copy)
     lock = handlers.NO_LOCK
     warnings: list[str] = []
     if original is not None and state == recovery.SAME:
@@ -98,7 +98,7 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
     recovered = handlers.Recovered(
         name=name,
         path=str(original) if at_its_path else None,
-        stamp=copy.note.stamp if at_its_path else None,
+        stamp=stamp if at_its_path else None,
         warnings=tuple(warnings),
     )
     reply = await handlers.open_file(
@@ -112,6 +112,22 @@ async def handle_recovery_open(session: Session, params: dict[str, Any] | None) 
         if recovery.has_note(session.project.store.root):
             await handlers._offload(session, _delete_quietly, copy.recovery_id)
     return reply
+
+
+def _own_file(copy: recovery.Copy) -> tuple[str, file_stamp.FileStamp | None]:
+    """Blocking: the state of the user's file, and the stamp for the saves to come (T-342): the note's own,
+    without a look into the file. A note of an earlier Builder holds only its size and time: the stamp is then
+    taken now, before the state, and a file that cannot be read counts as changed."""
+    stamp = copy.note.stamp
+    state = copy.file_state()
+    if state != recovery.SAME or copy.note.path is None or copy.note.file_id is not None:
+        return state, stamp
+    try:
+        stamp = file_stamp.take(Path(copy.note.path))
+    except OSError:
+        stamp = None
+    state = copy.file_state()
+    return (recovery.CHANGED if state == recovery.SAME and stamp is None else state), stamp
 
 
 def _delete_quietly(recovery_id: str) -> None:
