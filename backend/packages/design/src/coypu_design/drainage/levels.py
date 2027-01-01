@@ -301,6 +301,22 @@ def _plan(
     return plan, _measured(plan), np.full(len(plan), np.nan)
 
 
+def surely_within(link: Link, a: Node, b: Node, site: Site, limit: float) -> bool:
+    """Whether a link between two nodes of one design is no longer than `limit`, found without laying it out:
+    a way at least as long leads to the axis, along it and out again. Beside the design the stations count at
+    its sharpest curvature. Half the limit is asked for, since a file's stations can be shorter than its
+    geometry. False says nothing."""
+    alignment = site.alignments.get(a.alignment_id) if a.alignment_id == b.alignment_id else None
+    if alignment is None or link.points:
+        return False
+    stretch = 1.0
+    if link.course == ALONG:
+        ends = ((seg.curvature_start, seg.curvature_end) for seg in alignment.horizontal.segments)
+        sharpest = max((abs(k) for pair in ends for k in pair), default=0.0)
+        stretch += sharpest * max(abs(a.y), abs(b.y))
+    return abs(b.s - a.s) * stretch + abs(a.y) + abs(b.y) <= 0.5 * limit
+
+
 def plan_length(link: Link, a: PlacedNode, b: PlacedNode, site: Site) -> float | None:
     """The plan length of a link; None when it cannot be laid out, or its line is not its own: that of a
     section's ditch or of a culvert."""
