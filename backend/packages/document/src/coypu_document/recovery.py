@@ -27,11 +27,12 @@ import sqlite3
 import threading
 import time
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
 from coypu_document import coypub, history, store, working_copy
+from coypu_document.file_stamp import UNKNOWN, FileStamp
 from coypu_protocol import paths
 
 log = logging.getLogger("coypu_builder.recovery")
@@ -68,7 +69,8 @@ class SessionNote:
     """What a session of the app says of the project it holds. `position` is the history position the user's
     file holds, as (cursor, the revision of the entry there), or None when no file holds the project's state:
     it is unsaved whatever its history says, as after a recovery copy was opened. `links_from` is the file
-    whose folder the links start from while there is no `path`."""
+    whose folder the links start from while there is no `path`. `size` to `sha256` are the stamp of the user's
+    file as the session knows it (T-342), not of whatever lies at `path` when the note is written."""
 
     name: str
     path: str | None
@@ -76,6 +78,22 @@ class SessionNote:
     modified_ns: int | None
     position: tuple[int, int] | None
     links_from: str | None = None
+    file_id: int | None = None
+    sha256: str = ""
+
+    @property
+    def stamp(self) -> FileStamp | None:
+        """The stamp of the user's file: `UNKNOWN` when the note lacks a part of it, None without a file."""
+        if self.path is None:
+            return None
+        if self.size is None or self.modified_ns is None or self.file_id is None or not self.sha256:
+            return UNKNOWN
+        return FileStamp(self.size, self.modified_ns, self.file_id, self.sha256)
+
+    def with_stamp(self, stamp: FileStamp) -> SessionNote:
+        return replace(
+            self, size=stamp.size, modified_ns=stamp.mtime_ns, file_id=stamp.file_id, sha256=stamp.sha256
+        )
 
 
 @dataclass(frozen=True)
@@ -143,12 +161,20 @@ def _stamps(files: Sequence[str]) -> dict[str, tuple[int | None, int | None]]:
 
 
 def note_session(
-    root: Path, name: str, path: str | None, position: tuple[int, int] | None, links_from: str | None = None
+    root: Path,
+    name: str,
+    path: str | None,
+    position: tuple[int, int] | None,
+    links_from: str | None = None,
+    stamp: FileStamp | None = None,
 ) -> tuple[SessionNote, bool]:
     """Write the note of the store at `root`. Returns it, and whether it was written: the caller tries again
-    with `write_note` before the next change, and gives the note to `keep_if_unsaved`."""
-    size, modified = (None, None) if path is None else _stamps([path])[path]
-    note = SessionNote(name, path, size, modified, position, links_from)
+    with `write_note` before the next change, and gives the note to `keep_if_unsaved`. `stamp` is the one the
+    session keeps of the file at `path`. The file is not looked at here: another program may have replaced it
+    since the session read it, and the note would then vouch for a file the session never saw."""
+    note = SessionNote(name, path, None, None, position, links_from)
+    if path is not None:
+        note = note.with_stamp(stamp or UNKNOWN)
     return note, write_note(root, note)
 
 
@@ -193,6 +219,7 @@ def _note_from(raw: object) -> SessionNote | None:
     if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
         return None
     path, size, modified, position = (raw.get(key) for key in ("path", "size", "modified_ns", "position"))
+    file_id, sha256 = raw.get("file_id"), raw.get("sha256")
     if path is not None and not isinstance(path, str):
         return None
     if position is not None:
@@ -206,6 +233,8 @@ def _note_from(raw: object) -> SessionNote | None:
         modified if type(modified) is int else None,
         position,
         raw["links_from"] if isinstance(raw.get("links_from"), str) else None,
+        file_id if type(file_id) is int else None,
+        sha256 if isinstance(sha256, str) else "",
     )
 
 

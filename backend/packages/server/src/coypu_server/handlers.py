@@ -837,7 +837,7 @@ def note_for_recovery(session: Session, project: ProjectState) -> None:
     if position is None and not project.recovered:  # what an open read differently is not the user's work
         position = (project.history_cursor, project.cursor_revision)
     project.recovery_note, project.recovery_noted = recovery.note_session(
-        project.store.root, project.name, project.path, position, project.links_from
+        project.store.root, project.name, project.path, position, project.links_from, project.file_stamp
     )
 
 
@@ -1862,7 +1862,7 @@ def _settle_open(
 
 
 def _open_blocking(
-    path: Path, store: ProjectStore, links_from: Path | None
+    path: Path, store: ProjectStore, links_from: Path | None, recovered: Recovered | None = None
 ) -> tuple[
     coypub.ProjectDocument,
     dict[str, SourceEntry],
@@ -1870,7 +1870,7 @@ def _open_blocking(
     tuple[str, ...],
     bool,
     WorkingCopy,
-    file_stamp.FileStamp,
+    file_stamp.FileStamp | None,
 ]:
     """Blocking: copy the file into the working copy and migrate the copy (T-166 B1), read the copy (its files
     extracted into `store`), re-read each source, and settle what the re-reads changed (T-156). The result is
@@ -1883,14 +1883,17 @@ def _open_blocking(
 
     token = parse_jobs.current_token()
     # before the copy: a file put in its place from here on is another file at the next save (T-342)
-    try:
-        stamp = file_stamp.take(path)
-    except OSError as exc:
-        reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
-        raise refusal(
-            ErrorCode.BAD_PARAMS,
-            keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
-        ) from exc
+    if recovered is not None:  # a save goes to the user's own file, not to the recovery copy at `path`
+        stamp = recovered.stamp
+    else:
+        try:
+            stamp = file_stamp.take(path)
+        except OSError as exc:
+            reason = exc.strerror or type(exc).__name__  # the error's own text would name the folder
+            raise refusal(
+                ErrorCode.BAD_PARAMS,
+                keyed(plain_messages.MESSAGES, "open.cannot_open", name=path.name, reason=reason),
+            ) from exc
     working = WorkingCopy.from_file(path, store.root)
     document = coypub.read_document(working.path, store, readers=INSTALLED, name=path.name)
     alignments = {alignment_id: stored.alignment for alignment_id, stored in document.alignments.items()}
@@ -2161,8 +2164,8 @@ async def handle_project_open(session: Session, params: dict[str, Any] | None) -
 @dataclass(frozen=True)
 class Recovered:
     """What an open of a recovery copy knows besides the copy (T-326): the project's name, the path a save
-    writes to (None when a save has to ask), the stamp of the file at that path (T-342) and what the user is
-    told."""
+    writes to (None when a save has to ask), the stamp of the file there that the work began from (T-342) and
+    what the user is told. The file is not read for it, so a slow drive does not hold the open."""
 
     name: str
     path: str | None
@@ -2183,7 +2186,7 @@ async def open_file(
     store = ProjectStore.create()
     try:
         document, entries, outcomes, open_warnings, changed, working, stamp = await _offload(
-            session, _open_blocking, path, store, links_from
+            session, _open_blocking, path, store, links_from, recovered
         )
     except BaseException as exc:
         reason = store.scrub(str(exc))  # a working copy's path is never shown (review decision 9)
@@ -2259,7 +2262,7 @@ async def open_file(
             # the file's history position; a re-read that changed the project leaves it unsaved (T-166 B1)
             cursor_revision=cursor_revision,
             saved_position=None if changed else (document.history_cursor, cursor_revision),
-            file_stamp=stamp if recovered is None else recovered.stamp,
+            file_stamp=stamp,
             recovered=recovered is not None,
             links_from=None if links_from is None else str(links_from),
             working=working,
