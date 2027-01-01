@@ -217,7 +217,7 @@ func test_an_empty_journal_shows_the_start_row_and_the_empty_sentence() -> void:
 	await panel.refresh()
 	assert_int(panel.rows().size()).is_equal(1)
 	assert_bool(panel.rows()[0]["current"]).is_true()
-	assert_bool((panel.get_node("Empty") as Label).visible).is_true()
+	assert_bool((panel.get_node("Empty") as StateNote).visible).is_true()
 
 
 ## The time column is the entry's UTC time in the local zone, by [method Fmt.local_time].
@@ -369,7 +369,7 @@ func test_the_history_tab_is_third_reads_when_shown_and_f6_then_tab_reach_the_li
 	var shell := await _make_shell()
 	var tabs := shell.history_panel().get_parent() as TabContainer
 	assert_int(shell.history_panel().get_index()).is_equal(2)
-	assert_str(tabs.get_tab_title(0)).is_equal(tr("Timeline"))
+	assert_str(tabs.get_tab_title(0)).is_equal(tr("Ride", "bottom tab"))
 	assert_str(tabs.get_tab_title(1)).is_equal(tr("Profile"))
 	assert_str(tabs.get_tab_title(2)).is_equal(tr("History"))
 	Backend.document_changed.emit({"revision": 9, "full": false})

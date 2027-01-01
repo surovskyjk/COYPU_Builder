@@ -27,8 +27,8 @@ const COMPARE_SHARE := 0.3
 const COMPARE_MIN_W := 200.0
 const COMPARE_MAX_W := 480.0
 const COMPARE_MARGIN := 12.0
-const COMPARE_BACKGROUND := Color(0.08, 0.09, 0.1, 0.88)
-const COMPARE_BORDER := Color(0.55, 0.6, 0.7, 0.9)
+static var COMPARE_BACKGROUND := CoypuLook.dark(&"surface", 0.92)
+static var COMPARE_BORDER := CoypuLook.dark(&"line_strong")
 const COMPONENT_KINDS: Array[StringName] = [SelectionState.KIND_OBJECT, SelectionState.KIND_ALIGNMENT, SelectionState.KIND_JUNCTION]
 const BCF_PATTERNS := "*.bcf, *.bcfzip"
 

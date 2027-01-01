@@ -30,6 +30,7 @@ signal run_changed()
 signal go_requested(issue: Dictionary)
 
 const ERROR := "error"
+const MAX_FINDING_LINES := 5
 const WARNING := "warning"
 const INFO := "info"
 const SEVERITIES: Array[String] = [ERROR, WARNING, INFO]
@@ -55,11 +56,11 @@ const LIVE_PREFIXES: Array[String] = ["design.", "object.", "generator.", "struc
 const GAUGE_CHECK := "clearance.gauge"
 const CLASH_CHECK := "clash.objects"
 const OBJECT_ARGS: Array[String] = ["object", "a", "b"]
-## The colours of the severities. Red and amber are T-144's diagnostics colours (over the limit, near it); info is a blue.
-const SEVERITY_COLOURS := {
+## The colours of the severities. Red and amber are T-144's diagnostics colours (over the limit, near it); info is blue.
+static var SEVERITY_COLOURS := {
 	ERROR: TrackDiagnostics.OVER_COLOUR,
 	WARNING: TrackDiagnostics.AMBER_COLOUR,
-	INFO: Color(0.16, 0.47, 0.86),
+	INFO: CoypuLook.anywhere(),
 }
 
 var _request := Callable()
@@ -180,6 +181,25 @@ func open_counts() -> Dictionary:
 		var severity := String(item.get("severity", ERROR))
 		counts[severity] = int(counts.get(severity, 0)) + 1
 	return counts
+
+
+## What the open errors and warnings say, by the id of each object they name: one sentence a line (T-349).
+func findings() -> Dictionary:
+	var out := {}
+	for item: Dictionary in _merged:
+		if bool(item.get("accepted", false)) or String(item.get("severity", ERROR)) == INFO:
+			continue
+		for id: Variant in item.get("objects", []):
+			var lines: PackedStringArray = out.get_or_add(String(id), PackedStringArray())
+			lines.append(sentence(item))
+			out[String(id)] = lines
+	for id: String in out:
+		var lines: PackedStringArray = out[id]
+		var more := lines.size() - MAX_FINDING_LINES
+		out[id] = "\n".join(lines.slice(0, MAX_FINDING_LINES))
+		if more > 0:
+			out[id] += "\n" + TranslationServer.translate_plural("and %s more", "and %s more", more) % Fmt.count(more)
+	return out
 
 
 ## The counts of [method open_counts] in words, each noun in the form its count takes: "1 error, 2 warnings, 3 info".
@@ -926,6 +946,13 @@ func run_checks() -> IpcEnvelope:
 		_rerun = false
 		_schedule_run()
 	return envelope
+
+
+## Coroutine. "Run checks" as a button does it: a run that could not be made says why in the status bar.
+func run_and_tell() -> void:
+	var envelope := await run_checks()
+	if envelope != null and envelope.type != "res" and not Backend.is_cancelled(envelope):
+		EventBus.status_message.emit(Messages.of_error(envelope.error))
 
 
 ## Coroutine. Cancels the run going (the progress control's Cancel): it ends with `E_CANCELLED`, and the previous result stays.

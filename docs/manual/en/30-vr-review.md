@@ -9,8 +9,7 @@ stay on the desktop.
 
 ## Connect a headset
 
-Press **Connect a headset…**, the small button beside **VR** on the **Home** tab. It is also in the **Help**
-menu, and in every message that says why VR did not start. The line at the top of its window always says the one
+Choose **Connect a headset…** in the menu **Help ▾** on the **Project** tab. It is also in every message that says why VR did not start. The line at the top of its window always says the one
 thing to do next. The blue button does it. Below stand five steps, each with its mark: *Done*, *To do*, *Fault* or
 *Not known*.
 
@@ -39,8 +38,7 @@ picture takes, and the controllers.
 ## The first five minutes
 
 1. **Connect the headset to the PC** as in [Connect a headset](#connect-a-headset). Pick up both controllers.
-2. Open your project on the desktop, and press **VR** (Enter VR) at the end of the **View** group on the
-   **Home** tab. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
+2. Open your project on the desktop, and press **Enter VR…** at the right end of the ribbon. Builder says that it has to start again in VR mode and asks about unsaved changes. Press
    **Restart in VR mode**: it comes back with the same project and the same view.
 3. **Put the headset on.** You stand beside the track with the train in front of you. Without a train you stand
    beside the track nearest to the place the desktop camera looked at. As soon as your head is still for a moment, a
@@ -172,7 +170,7 @@ A project that has no file yet does not come back after the restart: save it whe
 
 You can also start in VR mode at once. From `<checkout>`, run `tools\run_dev.ps1 -VR`. If you start the client
 yourself, put Godot's `--xr-mode on` before the `--` that starts Builder's own arguments, and `--vr` after it.
-Builder then does not have to start again, but VR does not begin by itself: open the project and press **VR**.
+Builder then does not have to start again, but VR does not begin by itself: open the project and press **Enter VR…**.
 
 ## The panel
 

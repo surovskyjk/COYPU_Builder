@@ -272,6 +272,20 @@ func press_target(name: String) -> void:
 		await frames(10)
 
 
+## Presses the tab of the bottom panel that the target `name` rings. Where the row has no room for the tab, its menu opens, and the tab is
+## chosen there.
+func press_tab(name: String, title: String) -> void:
+	await press_target(name)
+	var popup := main.shell().more_tabs().get_popup() as PopupMenu
+	if not popup.visible:
+		return
+	for index in popup.item_count:
+		if popup.get_item_text(index) == title:
+			await click_at(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, (index + 0.5) / popup.item_count))
+			await frames(10)
+			return
+
+
 ## The card of `lesson` offers to make the practice project, and its button makes it, with the line and its body.
 func make_practice(lesson: String) -> void:
 	tour().start(lesson)

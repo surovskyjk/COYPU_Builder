@@ -7,6 +7,8 @@ extends VBoxContainer
 ## runs at the end of the frame, once however many triggers arrive, so it never runs inside the signal of the control it draws. A
 ## text field that has the focus keeps its rebuild waiting until the focus leaves.
 
+## The header's text changed (T-350).
+signal title_changed(text: String)
 ## Emitted when the "Remove from project…" button is pressed. The shell asks for the confirmation.
 signal remove_requested(source_id: String)
 ## "References…" on a source's card (T-312): the References window opens at the source.
@@ -99,11 +101,7 @@ static func headings() -> Dictionary:
 		"imagery": TranslationServer.translate("Imagery source"),
 	}
 ## The colours when the theme has no `InspectorPanel` token, so the panel reads the same without a theme.
-const FALLBACK_COLOURS := {
-	&"caption": Color(0.3569, 0.4039, 0.451, 1.0),
-	&"error": Color(0.7059, 0.1373, 0.0941, 1.0),
-	&"danger": Color(0.7059, 0.1373, 0.0941, 1.0),
-}
+static var FALLBACK_COLOURS := {&"caption": CoypuLook.light(&"ink"), &"error": CoypuLook.light(&"error"), &"danger": CoypuLook.light(&"error")}
 
 var _heading: Label
 var _content: VBoxContainer
@@ -135,6 +133,10 @@ var _references: ReferenceStore  # T-312
 ## person edits there keep their focus. The addon moves it to its place and reads its values again on [signal rebuilt].
 const KEEP_META := &"kept_over_rebuild"
 
+## The rows whose value is sentences or a long id: they take the whole width under their caption.
+const STACKED_ROWS: Array[StringName] = [&"warnings", &"project_id", &"alignment_id", &"source_id", &"guid", &"global_id"]
+
+var _row_target: VBoxContainer
 var _rebuild_queued := false
 var _rebuild_waits_for_focus := false
 ## A design object's Status, Stage and Properties (T-182). It is kept across rebuilds: taken out of the rows before they are freed and
@@ -144,6 +146,12 @@ var _design_was_shown := false
 ## The IFC section of a design object (T-227): parked like [member _design_sections], and placed last in the rows of a design,
 ## a placed object or a junction, after the sections the addons append on [signal rebuilt].
 var _ifc_section: IfcSection
+## The column "More properties" opens (T-350), below the rows, with its button. Both outlive a rebuild; what is in the column does not.
+var _more: VBoxContainer
+## Below everything: "Remove from project…".
+var _footer: VBoxContainer
+var _title := ""
+var _title_is_firm := false
 ## The project's map scale and height system (T-309): parked like [member _design_sections], and shown under the project's rows.
 var _accuracy_section: AccuracySection
 
@@ -156,12 +164,27 @@ func _ready() -> void:
 	_heading.name = "Heading"
 	_heading.theme_type_variation = &"PanelTitle"
 	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading.visible = false  # T-350: the panel's header says it, with the name
 	add_child(_heading)
 
 	_content = VBoxContainer.new()
 	_content.name = "Content"
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(_content)
+	_details_button = Button.new()
+	_details_button.name = "DetailsToggle"
+	_details_button.focus_mode = Control.FOCUS_ALL
+	_details_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_details_button.pressed.connect(_on_details_pressed)
+	add_child(_details_button)
+	_more = VBoxContainer.new()
+	_more.name = "More"
+	_more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_more.child_order_changed.connect(_show_more)
+	add_child(_more)
+	_footer = VBoxContainer.new()
+	_footer.name = "Footer"
+	add_child(_footer)
 
 	# Parked, hidden, at the end of the panel while no design is shown: in the tree, so it is never a node outside it, and a reply it
 	# still awaits finds it alive.
@@ -212,6 +235,28 @@ func accuracy_section() -> AccuracySection:
 ## What the panel shows now: [constant SUBJECT_PROJECT], [constant SUBJECT_ALIGNMENT] or [constant SUBJECT_SOURCE].
 func subject() -> StringName:
 	return _subject_kind
+
+
+## The header's text: the kind and the name of what is shown (T-350).
+func title() -> String:
+	return _title
+
+
+## Names the subject as only its addon can: a placed object, a junction, a structure. It holds until the next rebuild; one that is set
+## `firmly`, by the addon that knows the whole system an object belongs to, is not replaced by another.
+func set_subject_title(text: String, firmly := false) -> void:
+	if _title_is_firm and not firmly:
+		return
+	_title_is_firm = firmly
+	if text == _title:
+		return
+	_title = text
+	title_changed.emit(text)
+
+
+## The column "More properties" opens: the details and the sections that are read less often. An addon appends its own on [signal rebuilt].
+func more() -> VBoxContainer:
+	return _more
 
 
 ## The id of the shown alignment or source, or "" for the project.
@@ -323,6 +368,10 @@ func _rebuild() -> void:
 	_accuracy_section.get_parent().remove_child(_accuracy_section)
 	var ifc_ids := _ifc_section.ids()
 	_ifc_section.get_parent().remove_child(_ifc_section)
+	_design_sections.properties_section().reparent(_design_sections, false)
+	for child: Node in _more.get_children():
+		_more.remove_child(child)
+		child.free()
 	# Freed at once: the rebuild runs at the end of a frame, never inside a signal of these controls, and a queued free would
 	# leave the old rows alive until the next frame.
 	for child: Node in _content.get_children():
@@ -335,7 +384,13 @@ func _rebuild() -> void:
 	_errors.clear()
 	_baselines.clear()
 	_remove_button = null
+	for child: Node in _footer.get_children():
+		_footer.remove_child(child)
+		child.free()
 	_heading.text = _heading_text()
+	_title_is_firm = false
+	set_subject_title(_title_text())
+	_row_target = _content
 	_content.add_theme_constant_override(&"separation", _row_gap())
 	match kind:
 		SUBJECT_ALIGNMENT:
@@ -357,9 +412,11 @@ func _rebuild() -> void:
 		add_child(_accuracy_section)
 	if kind == SUBJECT_SOURCE:
 		_remove_button = _make_remove_button()
-	_restore_focus(focus_path)
+	_show_more()  # before the addons append: a section reads its values when it is seen
 	rebuilt.emit(kind, id)
 	_place_ifc_section(kind, id, ifc_ids)
+	_show_more()
+	_restore_focus(focus_path)
 
 
 ## Appends the IFC section after the rows and the addons' sections when the subject is a design object; parks it otherwise.
@@ -369,7 +426,7 @@ func _place_ifc_section(kind: StringName, id: String, shown: PackedStringArray) 
 		_ifc_section.visible = false
 		add_child(_ifc_section)
 		return
-	_content.add_child(_ifc_section)
+	_more.add_child(_ifc_section)
 	_ifc_section.visible = true
 	if shown != PackedStringArray([id]):
 		_ifc_section.show_entities(PackedStringArray([id]))
@@ -385,9 +442,9 @@ func _focused_path() -> String:
 	if not is_inside_tree():
 		return ""
 	var owner := get_viewport().gui_get_focus_owner()
-	if owner == null or not _content.is_ancestor_of(owner):
+	if owner == null or not (_content.is_ancestor_of(owner) or _more.is_ancestor_of(owner) or _footer.is_ancestor_of(owner) or owner == _details_button):
 		return ""
-	return String(_content.get_path_to(owner))
+	return String(get_path_to(owner))
 
 
 ## Gives the focus back to the control at `path` after a rebuild, when it is still there and can take the focus (T-162). A control that is
@@ -395,12 +452,34 @@ func _focused_path() -> String:
 func _restore_focus(path: String) -> void:
 	if path.is_empty():
 		return
-	var control := _content.get_node_or_null(path) as Control
-	if control == null or control.focus_mode == Control.FOCUS_NONE or not control.is_visible_in_tree():
+	var control := get_node_or_null(path) as Control
+	if control == null or control.has_focus() or control.focus_mode == Control.FOCUS_NONE or not control.is_visible_in_tree():
 		return
 	if control is BaseButton and (control as BaseButton).disabled:
 		return
 	control.grab_focus()
+
+
+## "Alignment Track 1": the kind, then the name where the subject has one.
+func _title_text() -> String:
+	var subject_name := ""
+	match _subject_kind:
+		SUBJECT_ALIGNMENT:
+			subject_name = String(_alignment_by_id(_subject_id).get("name", ""))
+		SUBJECT_SOURCE:
+			subject_name = String(_source_by_id(_subject_id).get("name", ""))
+		SUBJECT_CONTEXT, SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL, SUBJECT_CABLE, SUBJECT_DRAINAGE:
+			pass
+		_:
+			subject_name = String(Session.project_state().get("name", ""))
+	return titled(_heading_text(), subject_name)
+
+
+static func titled(kind: String, subject_name: String) -> String:
+	var shown := subject_name.strip_edges()
+	if shown.begins_with(kind + " "):
+		return shown  # "Platform 2" says its kind itself
+	return kind if shown.is_empty() else TranslationServer.translate("%s %s", "kind and name") % [kind, shown]
 
 
 func _heading_text() -> String:
@@ -467,8 +546,8 @@ func _build_alignment(id: String) -> void:
 		Fmt.station(float(alignment.get("station_start", 0.0))),
 		Fmt.station(float(alignment.get("station_end", 0.0))),
 	]
-	_add_row(&"stations", tr("Stations"), _value_label(stations))
-	_add_row(&"length", tr("Length"), _value_label(Fmt.length_m(float(alignment.get("length", 0.0)), 2)))
+	_add_row(&"stations", tr("Stations"), _value_label(stations.replace("km ", "km\u00a0")))
+	_add_row(&"length", tr("Length"), _value_label(Fmt.number(float(alignment.get("length", 0.0)), 2)), "", PropertyRow.unit_of("length"))
 	_add_check_row(&"profile_idealised", tr("Profile"), SUBJECT_ALIGNMENT, id, tr("Vertical profile is idealised"),
 		bool(alignment.get("profile_idealised", false)), tr("The heights are a design approximation, not measured. The Profile tab says so."), true)
 	var warnings: Array = alignment.get("warnings", [])
@@ -477,10 +556,11 @@ func _build_alignment(id: String) -> void:
 	# The position tolerance a design was derived within (T-256, ADR 0015 §7).
 	var tolerance: Variant = alignment.get("derived_tolerance_m")
 	if tolerance != null:
-		_add_row(&"derived_tolerance", tr("Derived within"), _value_label(tr("%s mm") % Fmt.number(float(tolerance) * 1000.0, 1)))
+		_add_row(&"derived_tolerance", tr("Derived within"), _value_label(Fmt.number(float(tolerance) * 1000.0, 1)), "", PropertyRow.unit_of("cant"))
 	if bool(alignment.get("design", false)):
 		_content.add_child(_design_sections)
 		_design_sections.visible = true
+		_design_sections.properties_section().reparent(_more, false)
 		if not _design_was_shown or _design_sections.object_id() != id:
 			_design_sections.show_object(id)
 
@@ -785,18 +865,22 @@ static func _value_text(value: Variant) -> String:
 	return String(value)
 
 
-## The Details below the rows: the toggle, then the rows of the shown subject's detail when they are open.
+## Shows the button of "More properties" where there are any, and the column while it is open.
+func _show_more() -> void:
+	var has_rows := _subject_kind in [SUBJECT_PROJECT, SUBJECT_ALIGNMENT, SUBJECT_SOURCE]
+	_details_button.visible = has_rows or _more.get_child_count() > 0
+	_details_button.text = tr("Fewer properties") if details_open() else tr("More properties")
+	_details_button.icon = Ribbon.load_icon("fold_open" if details_open() else "add")
+	_more.visible = details_open()
+
+
+## The details of the shown subject, in the column of "More properties", while it is open.
 func _build_details(kind: StringName, id: String) -> void:
 	if kind in [SUBJECT_CONTEXT, SUBJECT_OBJECT, SUBJECT_JUNCTION, SUBJECT_CORRIDOR, SUBJECT_STRUCTURE, SUBJECT_LABEL, SUBJECT_CABLE, SUBJECT_DRAINAGE]:
 		return
-	_details_button = Button.new()
-	_details_button.name = "DetailsToggle"
-	_details_button.focus_mode = Control.FOCUS_ALL
-	_details_button.text = tr("Details ▾") if details_open() else tr("Details ▸")
-	_details_button.pressed.connect(_on_details_pressed)
-	_content.add_child(_details_button)
 	if not details_open():
 		return
+	_row_target = _more
 	match kind:
 		SUBJECT_ALIGNMENT:
 			_add_alignment_details(id)
@@ -806,6 +890,7 @@ func _build_details(kind: StringName, id: String) -> void:
 			_add_source_details(id)
 		_:
 			_add_project_details()
+	_row_target = _content
 
 
 func _add_project_details() -> void:
@@ -816,8 +901,8 @@ func _add_project_details() -> void:
 func _add_alignment_details(id: String) -> void:
 	var alignment := _alignment_by_id(id)
 	_add_id_row(&"alignment_id", tr("Alignment id"), id)
-	_add_row(&"station_start", tr("Station start"), _value_label(Fmt.length_m(float(alignment.get("station_start", 0.0)), 3)))
-	_add_row(&"station_end", tr("Station end"), _value_label(Fmt.length_m(float(alignment.get("station_end", 0.0)), 3)))
+	_add_row(&"station_start", tr("Station start"), _value_label(Fmt.number(float(alignment.get("station_start", 0.0)), 3)), "", PropertyRow.unit_of("length"))
+	_add_row(&"station_end", tr("Station end"), _value_label(Fmt.number(float(alignment.get("station_end", 0.0)), 3)), "", PropertyRow.unit_of("length"))
 
 
 func _add_source_details(id: String) -> void:
@@ -825,7 +910,9 @@ func _add_source_details(id: String) -> void:
 		_add_row(&"details_loading", "", _value_label(tr("Loading…")))
 		return
 	if _detail_failed:
-		_add_row(&"details_error", "", _value_label(tr("Details could not be loaded.")))
+		var failed := _value_label(tr("Details could not be loaded."))
+		failed.theme_type_variation = &"ErrorLabel"
+		_add_row(&"details_error", "", failed)
 		return
 	if _detail.is_empty() or _detail_key != _subject_key(SUBJECT_SOURCE, id):
 		return
@@ -855,27 +942,35 @@ func _add_source_details(id: String) -> void:
 		_add_row(&"warnings", tr("Warnings"), _value_label(_lines(warnings)))
 
 
-func _add_row(key: StringName, caption: String, value: Control, hint: String = "") -> void:
+func _add_row(key: StringName, caption: String, value: Control, hint: String = "", unit: String = "") -> void:
 	var row := VBoxContainer.new()
 	row.name = "Row_%s" % String(key)
 	row.add_theme_constant_override(&"separation", CAPTION_GAP_PX)
+	value.name = "Value"
+	var beside := not caption.is_empty() and not value is CheckBox and not STACKED_ROWS.has(key)
+	var line: Container = HBoxContainer.new() if beside else row
 	if not caption.is_empty():
 		var caption_label := Label.new()
 		caption_label.name = "Caption"
 		caption_label.text = caption
 		caption_label.add_theme_color_override(&"font_color", _colour(&"caption"))
-		row.add_child(caption_label)
-	value.name = "Value"
-	row.add_child(value)
+		line.add_child(caption_label)
+		line.add_child(value)
+		if beside:
+			line.name = "Line"
+			row.add_child(line)
+			PropertyRow.dress(line, caption_label, value, {"symbol": PropertyRow.symbol_of(String(key)), "unit": unit})
+	else:
+		row.add_child(value)
 	if not hint.is_empty():
 		row.add_child(_hint_label(hint))
 	var error := Label.new()
 	error.name = "Error"
 	error.visible = false
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error.add_theme_color_override(&"font_color", _colour(&"error"))
+	error.theme_type_variation = &"ErrorLabel"
 	row.add_child(error)
-	_content.add_child(row)
+	_row_target.add_child(row)
 	_fields[key] = value
 	_errors[key] = error
 
@@ -927,7 +1022,7 @@ func _make_remove_button() -> Button:
 	button.focus_mode = Control.FOCUS_ALL
 	button.add_theme_color_override(&"font_color", _colour(&"danger"))
 	button.pressed.connect(_on_remove_pressed)
-	_content.add_child(button)
+	_footer.add_child(button)
 	return button
 
 
@@ -1218,7 +1313,7 @@ func _abandon_edit(focused: LineEdit, return_to_view: bool) -> void:
 	var key := _editor_key_of(focused)
 	if not key.is_empty():
 		_cancel(key)
-	elif _design_sections.is_ancestor_of(focused):
+	elif _design_sections.owns(focused):
 		_design_sections.cancel_edit(focused)
 	_leave_field(focused, return_to_view)
 

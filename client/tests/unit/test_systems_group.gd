@@ -114,31 +114,8 @@ func test_a_disabled_kind_is_not_chosen_and_an_enabled_one_is() -> void:
 	assert_array(chosen).is_equal(["catenary"])
 
 
-func test_the_compact_group_is_one_menu_button_with_the_same_kinds() -> void:
-	var group := _group()
-	group.set_rules(_rules())
-	group.set_compact(true)
-	assert_bool(group.menu_button().visible).is_true()
-	for kind in SystemsText.KINDS:
-		assert_bool(group.button(kind).visible).is_false()
-	var popup := group.menu_button().get_popup()
-	assert_int(popup.item_count).is_equal(SystemsText.KINDS.size())
-	for kind in SystemsText.KINDS:
-		var index := group.menu_index(kind)
-		assert_str(popup.get_item_text(index)).is_equal(SystemsText.kind_title(kind))
-		assert_bool(popup.is_item_disabled(index)).append_failure_message(kind).is_equal(kind == "signals")
-	assert_str(popup.get_item_tooltip(group.menu_index("signals"))).contains(group.reason("signals"))
-	var chosen: Array = []
-	group.kind_chosen.connect(func(kind: String) -> void: chosen.append(kind))
-	popup.id_pressed.emit(popup.get_item_id(group.menu_index("platform")))
-	assert_array(chosen).is_equal(["platform"])
-	group.set_compact(false)
-	assert_bool(group.menu_button().visible).is_false()
-	assert_bool(group.button("catenary").visible).is_true()
-
-
 ## T-264 contract 1: the group has a Posts button; with no posts rule in the project it is disabled and says how to bring one in, and a
-## posts rule enables it, in the compact menu too.
+## posts rule enables it.
 func test_posts_have_a_button_disabled_until_a_posts_rule_is_in_the_project() -> void:
 	var group := _group()
 	group.set_rules(_rules().filter(func(rule: Dictionary) -> bool: return rule["kind"] != "posts"))
@@ -151,34 +128,28 @@ func test_posts_have_a_button_disabled_until_a_posts_rule_is_in_the_project() ->
 	group.kind_chosen.connect(func(kind: String) -> void: chosen.append(kind))
 	group.button(SystemsText.POSTS).pressed.emit()
 	assert_array(chosen).is_equal(["posts"])
-	group.set_compact(true)
-	var popup := group.menu_button().get_popup()
-	assert_str(popup.get_item_text(group.menu_index(SystemsText.POSTS))).is_equal("Posts")
-	assert_bool(popup.is_item_disabled(group.menu_index(SystemsText.POSTS))).is_false()
 
 
-## T-286: Platform ▾ is a menu of the platform and its furniture, one button for both, and it is enabled while one of them is.
-func test_the_platforms_button_is_a_menu_of_the_platform_and_its_furniture() -> void:
+## T-286, T-347: the platform has its furniture in the menu beside it, and each is enabled by its own rule, with the reason in its tooltip.
+func test_the_furniture_is_in_the_menu_beside_the_platform() -> void:
+	var ribbon: Ribbon = auto_free(Ribbon.new())
+	add_child(ribbon)
 	var group := _group()
+	ribbon.add_group(Ribbon.SYSTEMS_GROUP, group)
 	group.set_rules(_rules())
-	var button := group.button(SystemsText.PLATFORM) as MenuButton
-	assert_object(button).is_not_null()
-	assert_object(group.button(SystemsText.PLATFORM_FURNITURE)).is_same(button)
-	assert_str(button.text).is_equal("Platform" + SystemsGroup.MENU_MARK)
-	var popup := button.get_popup()
-	assert_int(popup.item_count).is_equal(2)
+	var platform := group.button(SystemsText.PLATFORM)
+	var beside := platform.get_parent().get_node("Arrow") as RibbonMenu
+	assert_array(FullRibbon.names(beside)).is_equal([SystemsText.kind_title(SystemsText.PLATFORM_FURNITURE)])
 	var chosen: Array = []
 	group.kind_chosen.connect(func(kind: String) -> void: chosen.append(kind))
-	for index in popup.item_count:
-		popup.id_pressed.emit(popup.get_item_id(index))
+	RibbonMenu.press(platform)
+	assert_bool(FullRibbon.choose(beside, SystemsText.kind_title(SystemsText.PLATFORM_FURNITURE))).is_true()
 	assert_array(chosen).is_equal(["platform", "platform_furniture"])
 	group.set_rules([_rule("platform", SHA_CATENARY, true)])
-	assert_bool(button.disabled).is_false()
-	assert_bool(popup.is_item_disabled(0)).is_false()
-	assert_bool(popup.is_item_disabled(1)).is_true()
-	assert_str(popup.get_item_tooltip(1)).contains(group.reason(SystemsText.PLATFORM_FURNITURE))
-	group.set_rules([])
-	assert_bool(button.disabled).is_true()
+	assert_bool(platform.disabled).is_false()
+	beside.fill()
+	assert_bool(beside.get_popup().is_item_disabled(0)).is_true()
+	assert_str(beside.get_popup().get_item_tooltip(0)).contains(group.reason(SystemsText.PLATFORM_FURNITURE))
 
 
 ## T-300: the messenger wire of a span has its own words, and the catenary rule's own parameters too.
@@ -231,45 +202,3 @@ func test_signals_open_their_dialog_only_when_the_rule_list_marks_them_available
 	assert_str(editor.dialog().kind()).is_equal("signals")
 	assert_str(String(editor.dialog().rule().get("sha256", ""))).is_equal(SHA_SIGNALS)
 	editor.dialog().hide()
-
-
-## Criterion 6: the Equip tab with the Systems group fits, and so does every other tab, in both presets at 1280 px.
-func test_every_tab_with_the_systems_group_fits_both_presets_at_1280_px() -> void:
-	var window_size := get_window().size
-	get_window().size = Vector2i(1280, 720)
-	var host := Control.new()
-	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	host.size = Vector2(1280.0, 720.0)
-	add_child(host)
-	var shell := (load(_SHELL_SCENE) as PackedScene).instantiate() as UiShell
-	host.add_child(shell)
-	await get_tree().process_frame
-	var ribbon := shell.ribbon()
-	var group := SystemsGroup.new()
-	group.set_rules(_rules())
-	group.set_outdated([{"name": "Signals", "outdated": ["track"]}])  # the button for outdated rules is the widest state (T-317)
-	ribbon.add_group(Ribbon.SYSTEMS_GROUP, Ribbon.TAB_EQUIP, group)
-	assert_object(ribbon.added_group(Ribbon.SYSTEMS_GROUP)).is_same(group)
-	for preset: StringName in [&"engineering", &"sandbox"]:
-		shell.apply_preset(preset)
-		await get_tree().process_frame
-		assert_bool(group.is_compact()).is_equal(preset == &"sandbox")
-		var limit := 1256.0 if preset == &"engineering" else 1280.0
-		for tab: StringName in ribbon.tab_ids():
-			ribbon.set_active_tab(tab)
-			await get_tree().process_frame
-			await get_tree().process_frame
-			var width := ribbon.get_combined_minimum_size().x
-			print("T-198 ribbon tab %s in %s at 1280 px: %.1f px (limit %.1f)" % [tab, preset, width, limit])
-			assert_float(width).append_failure_message("the %s tab is %.1f px wide in %s" % [tab, width, preset]).is_less_equal(limit)
-		ribbon.set_active_tab(Ribbon.TAB_EQUIP)
-		await get_tree().process_frame
-		assert_bool(group.is_visible_in_tree()).append_failure_message(preset).is_true()
-	# A rebuild of the ribbon keeps the group.
-	shell.apply_preset(&"engineering")
-	await get_tree().process_frame
-	assert_bool(is_instance_valid(group)).is_true()
-	assert_object(ribbon.added_group(Ribbon.SYSTEMS_GROUP)).is_same(group)
-	host.queue_free()
-	await get_tree().process_frame
-	get_window().size = window_size

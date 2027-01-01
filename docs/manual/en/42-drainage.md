@@ -6,8 +6,7 @@ The ditches of a section, the pipes, the drains, the manholes and the outfalls m
 direction the water runs. Its lengths, falls and depths follow from the track, the corridor and the ground, and they
 follow the track when you move it. The app does not compute how much water runs through it.
 
-The **Drainage** group is on the **Model** tab: **Draw…**, **From the sections** and **Drainage table**. In the Sandbox
-layout, and where the window is too narrow for them, the three are in one **Drainage** menu.
+The menu **Drainage ▾** is on the **Model** tab: **Draw…**, **From the sections** and **Drainage table**.
 
 ## Taking the ditches of a corridor
 

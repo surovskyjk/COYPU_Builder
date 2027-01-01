@@ -11,7 +11,6 @@ extends VBoxContainer
 ## A command the section sent was answered.
 signal committed(method: String, envelope: IpcEnvelope)
 
-const CAPTION_WIDTH_PX := 110.0
 ## Metres to the millimetre in the station field; the chainage in km to the metre's thousandth, which is the millimetre (T-199 item 12).
 const CHAINAGE_KM_DECIMALS := 6
 
@@ -35,6 +34,7 @@ func _init() -> void:
 	_heading.name = "Heading"
 	_heading.theme_type_variation = &"PanelTitle"
 	_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading.visible = false  # T-350: the panel's header says it
 	add_child(_heading)
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -44,6 +44,7 @@ func _init() -> void:
 	_message.name = "Message"
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.theme_type_variation = &"ErrorLabel"
+	_message.visible = false
 	add_child(_message)
 
 
@@ -147,9 +148,9 @@ func _commit(method: String, params: Dictionary) -> IpcEnvelope:
 	_sent += 1
 	var envelope: IpcEnvelope = await _send.call(method, params)
 	if envelope != null and envelope.type != "res":
-		_message.text = JunctionMessages.text_of(envelope.error)
+		ThemeText.say(_message, JunctionMessages.text_of(envelope.error))
 	elif envelope != null:
-		_message.text = ""
+		ThemeText.say(_message, "")
 	committed.emit(method, envelope)
 	return envelope
 
@@ -159,11 +160,15 @@ func _build() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	_leg_links.clear()
-	_message.text = ""
+	ThemeText.say(_message, "")
 	var placement: Dictionary = _junction.get("placement", {})
-	_heading.text = tr("%s · %s") % [String(_junction.get("family_name", "")), JunctionMessages.kind_title(String(_junction.get("kind", "")))]
+	var family := String(_junction.get("family_name", ""))
+	var title := JunctionMessages.family_title(_junction)
+	_heading.text = title if title != family else tr("%s · %s") % [family, JunctionMessages.kind_title(String(_junction.get("kind", "")))]
+	_heading.tooltip_text = family
+	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	var flagged := String(_junction.get("status", "")) == "flagged"
-	_status.text = status_sentence(_junction)
+	ThemeText.say(_status, status_sentence(_junction))
 	if flagged:
 		_status.theme_type_variation = &"WarningLabel"
 	else:
@@ -235,9 +240,7 @@ func _row(caption: String, field: Control) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = caption
-	label.custom_minimum_size = Vector2(CAPTION_WIDTH_PX, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(label)
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(field)
 	_rows.add_child(row)
+	PropertyRow.dress(row, label, field)

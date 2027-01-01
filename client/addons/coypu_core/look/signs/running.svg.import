@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2h1lspbrjqlc"
-path="res://.godot/imported/radio_off_ink.svg-3a8db0b762ff72d6d849863253f8c53e.ctex"
+uid="uid://dr8xbi3gino5k"
+path="res://.godot/imported/running.svg-4251cc8c0822020f22af3264ac7f02a3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://addons/coypu_shell/assets/icons/radio_off_ink.svg"
-dest_files=["res://.godot/imported/radio_off_ink.svg-3a8db0b762ff72d6d849863253f8c53e.ctex"]
+source_file="res://addons/coypu_core/look/signs/running.svg"
+dest_files=["res://.godot/imported/running.svg-4251cc8c0822020f22af3264ac7f02a3.ctex"]
 
 [params]
 

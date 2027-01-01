@@ -35,8 +35,7 @@ its root, a `README.md` and any `*.recipe.yaml`, are not read and not listed.
 
 ![The Import pack dialog over the Model tab: the pack's folder name, its counts by kind (1 section, 6 items, 3 assemblies, 7 layout rules and 1 rule pack), the rule packs' mode, no conflicts, and Make its rule packs active ticked](../img/33-pack-summary.png)
 
-1. Press **Import pack…** in the **File** group of the **Home** tab (at 1280 pixels it is in the group's
-   **More ▾** menu), in the **Library** group of the **Model** tab, or at the bottom of the library panel.
+1. On the **Project** tab, choose **Import pack…** beside **Import…**, or press it at the bottom of the library panel.
 2. Press **Choose…** and pick the pack's folder or its ZIP. The **Pack** field shows the folder's name; hold
    the pointer over it for the whole path. Click into the field to see or type the whole path, and press Enter.
 3. The dialog reads the pack and shows its summary:
@@ -88,7 +87,7 @@ limits: []
 ```
 
 The pack's `pack_platform_low` is the same with 0.55 m, a 1.65 m edge offset and a plain slab. Place each with
-**Platform ▾** and **Platform** in the **Systems** group (see [Systems by rule](20-systems.md)): the dialog lists the pack's rules
+**Platform** on the **Model** tab (see [Systems by rule](20-systems.md)): the dialog lists the pack's rules
 beside the built-in one. The `section` role may place an assembly. It gets `length` and `width`, and the height
 and edge offset when it declares them.
 
@@ -135,7 +134,7 @@ station in metres. The station goes with the post into the exports: the IFC expo
 
 ![A hectometre post: a yellow board with a red cap, its station, 1.1, written on the board](../img/33-post-hectometre.png)
 
-Once a pack with a posts rule is in the project, place the posts with **Posts** in the **Systems** group (see
+Once a pack with a posts rule is in the project, place the posts with **Posts** beside **Signals** on the **Model** tab (see
 [Systems by rule](20-systems.md#posts)). The dialog makes the same generator as `generator.create` with the
 rule's name:
 
