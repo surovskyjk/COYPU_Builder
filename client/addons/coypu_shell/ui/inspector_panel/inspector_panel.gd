@@ -5,7 +5,7 @@ extends VBoxContainer
 ## or an alignment on demand. It is built in code, as [LayersPanel] is. It keeps no project state: it reads [Session] and
 ## [SelectionState], and every edit goes through [method Session.update_alignment] or [method Session.update_source]. The rebuild
 ## runs at the end of the frame, once however many triggers arrive, so it never runs inside the signal of the control it draws. A
-## text field that has the focus keeps its rebuild waiting until the focus leaves.
+## text field that has the focus keeps its rebuild waiting until the focus leaves, and a field of an addon's section until Enter.
 
 ## The header's text changed (T-350).
 signal title_changed(text: String)
@@ -139,6 +139,9 @@ const STACKED_ROWS: Array[StringName] = [&"warnings", &"project_id", &"alignment
 var _row_target: VBoxContainer
 var _rebuild_queued := false
 var _rebuild_waits_for_focus := false
+## The text field of an addon's section that has the focus (T-357), and whether its text is settled: confirmed with Enter and not changed since.
+var _addon_field: LineEdit
+var _addon_field_settled := false
 ## A design object's Status, Stage and Properties (T-182). It is kept across rebuilds: taken out of the rows before they are freed and
 ## put back when the subject is a design, so its replies and its form outlive a rebuild.
 var _design_sections: DesignSections
@@ -200,6 +203,7 @@ func _ready() -> void:
 	_accuracy_section.edit_finished.connect(_on_design_edit_finished)
 	add_child(_accuracy_section)
 
+	get_viewport().gui_focus_changed.connect(_on_focus_moved)
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.source_list_changed.connect(_queue_rebuild)
 	EventBus.project_warnings_changed.connect(_queue_rebuild)
@@ -354,7 +358,7 @@ func _rebuild() -> void:
 	var kind: StringName = target[0]
 	var id: String = target[1]
 	if kind == _subject_kind and id == _subject_id and (not _focused_editor_key().is_empty() or _design_sections.has_field_focus()
-			or _accuracy_section.heights_field().has_focus()):
+			or _accuracy_section.heights_field().has_focus() or _edits_addon_field()):
 		_rebuild_waits_for_focus = true
 		return
 	_rebuild_waits_for_focus = false
@@ -458,6 +462,7 @@ func _restore_focus(path: String) -> void:
 	if control is BaseButton and (control as BaseButton).disabled:
 		return
 	control.grab_focus()
+	_addon_field_settled = true  # the user has not touched the new field yet
 
 
 ## "Alignment Track 1": the kind, then the name where the subject has one.
@@ -1223,6 +1228,48 @@ func _on_focus_exited(key: StringName, edit: LineEdit, kind: StringName, id: Str
 
 
 func _on_design_edit_finished() -> void:
+	if _rebuild_waits_for_focus:
+		_queue_rebuild()
+
+
+## Watches a text field of an addon's section while it has the focus (T-357): a rebuild frees such a section, and a number half typed in it
+## was lost to any change that arrived meanwhile.
+func _on_focus_moved(control: Control) -> void:
+	if control == _addon_field:
+		return
+	var edit := control as LineEdit
+	if edit == null or not edit.editable or not (_content.is_ancestor_of(edit) or _more.is_ancestor_of(edit)) or _editors.values().has(edit) \
+			or _design_sections.is_ancestor_of(edit) or _accuracy_section.is_ancestor_of(edit) or _is_kept(edit):
+		return
+	_addon_field = edit
+	_addon_field_settled = false
+	edit.text_changed.connect(func(_text: String) -> void: _addon_field_settled = false)
+	edit.text_submitted.connect(func(_text: String) -> void: _settle_addon_field())
+	edit.focus_exited.connect(_on_addon_field_left.bind(edit), CONNECT_ONE_SHOT)
+
+
+func _is_kept(control: Control) -> bool:
+	var node: Node = control
+	while node != _content and node != _more:
+		if node.has_meta(KEEP_META):
+			return true
+		node = node.get_parent()
+	return false
+
+
+func _edits_addon_field() -> bool:
+	return is_instance_valid(_addon_field) and _addon_field.has_focus() and not _addon_field_settled
+
+
+func _settle_addon_field() -> void:
+	_addon_field_settled = true
+	if _rebuild_waits_for_focus:
+		_queue_rebuild()
+
+
+func _on_addon_field_left(edit: LineEdit) -> void:
+	if _addon_field == edit:
+		_addon_field = null
 	if _rebuild_waits_for_focus:
 		_queue_rebuild()
 
