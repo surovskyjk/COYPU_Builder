@@ -575,7 +575,7 @@ func _draw_cant(band: Rect2) -> void:
 		points.append(Vector2(_clip_x(x_of(s0)), base - float(row["d0_mm"]) * scale))
 		points.append(Vector2(_clip_x(x_of(s1)), base - float(row["d1_mm"]) * scale))
 	if points.size() >= 2:
-		draw_polyline(points, _colour("band_right"), 1.5, true)
+		draw_polyline(points, _colour("ink"), 1.5, true)
 
 
 func _draw_tick_lines(band: Rect2, colour: Color) -> void:
